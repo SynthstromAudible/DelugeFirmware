@@ -28,19 +28,14 @@
 #include "dsp/float/wavetable/table.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
 #include "synth/pool/stage.h"
 #include "synth/pool/tone.h"
 #include "synth/pool/wfm_kernels.h"
 #include "synth/pool/wfm_topology.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <span>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its
@@ -169,7 +164,7 @@ struct WfmStage {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
 		    std::tuple{&StateT::phase,   &StateT::level,    &StateT::before,  &StateT::env,
-		               &StateT::started, &StateT::released, &StateT::release, &StateT::decimator};
+			           &StateT::started, &StateT::released, &StateT::release, &StateT::decimator};
 	};
 
 	/// @brief Each operator's envelope over a block: its level at the block's first render sample and its step a
@@ -263,7 +258,7 @@ struct WfmStage {
 			for (std::size_t l = 0; l < kN; ++l) {
 				programs[l] =
 				    dsp::fp::adsr(dsp::fp::lane_of(o.attack, l), dsp::fp::lane_of(o.decay, l),
-				                  dsp::fp::lane_of(o.sustain, l), dsp::fp::lane_of(o.release, l), dsp::fp::Curves{});
+					              dsp::fp::lane_of(o.sustain, l), dsp::fp::lane_of(o.release, l), dsp::fp::Curves{});
 				if (dsp::fp::lane_of(state.started[k], l) == 0.f && !released[l]) {
 					dsp::fp::env_start(programs[l], state.env[k], l);
 				}

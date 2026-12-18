@@ -18,7 +18,7 @@
 #include "io/midi/midi_settings_app.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -26,15 +26,18 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_files.h"
 #include "model/project_bridge/midi_command.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_projection.h"
+#include "project/midi_settings_store.h"
+#include "storage/byte_channel.h"
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <array>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::midi::settings {
 

@@ -15,17 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/sysex_reassembler.h"
-#include "midi/ump.h"
-
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
+
+import deluge.midi.wire;
 
 using namespace deluge::midi;
 

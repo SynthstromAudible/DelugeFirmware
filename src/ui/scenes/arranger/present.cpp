@@ -2,21 +2,37 @@
 /// @brief The arranger scene's present step: the instance rows and the track sidebar from the arrangement's facts, the
 ///        tick squares beside them, and main's screens.
 
+#include "project/doc_clip.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_scene.h"
-#include "ui/scenes/arranger/results.h"
+#include "ui/scenes/arranger/arranger_state.h"
 
 #include "base/divide.h"
 #include "project/song.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/shell/profile.h"
 #include "ui/views/grid/arrangement.h"
+#include "ui/views/grid/track_sidebar.h"
+#include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/repaint_gate.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/instance_row.h"
 #include "ui/widgets/grid/sidebar.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
+#include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 

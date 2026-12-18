@@ -16,11 +16,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/param_shortcut_overview.h"
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

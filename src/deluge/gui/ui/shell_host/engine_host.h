@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
 #include "model/session/output_swaps.h"
 #include "storage/load/randomize_drums.h"
 

@@ -19,7 +19,7 @@
 
 #include "effects/delay_arena.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::model {
 

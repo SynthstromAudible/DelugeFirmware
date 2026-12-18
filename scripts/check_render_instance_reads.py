@@ -38,7 +38,7 @@ def _strip_comments(text: str) -> str:
 def main() -> int:
     offenders = []
     for path in sorted((ROOT / "src").rglob("*")):
-        if path.suffix not in {".cpp", ".h", ".hpp"}:
+        if path.suffix not in {".cpp", ".cppm", ".h", ".hpp"}:
             continue
         rel = str(path.relative_to(ROOT))
         if rel in ALLOWED:

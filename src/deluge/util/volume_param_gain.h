@@ -1,7 +1,5 @@
 #pragma once
-#include <algorithm>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 /// A volume param's final linear gain is a square law of the "pos" value the matrix's multiply chain builds from the
 /// preset (MatrixFixed::preset_term and multiply_step):

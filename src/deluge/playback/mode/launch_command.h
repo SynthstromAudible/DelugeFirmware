@@ -2,7 +2,7 @@
 
 #include "project/topology/ids.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::playback {
 

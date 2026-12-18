@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The streaming benchmark: a device image built with DELUGE_STREAM_BENCH plays two songs from the card

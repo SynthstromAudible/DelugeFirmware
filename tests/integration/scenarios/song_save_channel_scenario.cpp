@@ -40,6 +40,8 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app`. Inert unless called.
 
+#include "definitions_cxx.hpp"
+#include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -48,7 +50,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/file.hpp"
 #include "libdeluge/clock.h"
 #include "libdeluge/file_bytes.h"
@@ -57,6 +58,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "storage/byte_channel.h"
+#include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
 #include "storage/save/document_saver.h"
@@ -65,6 +67,7 @@
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "util/string.h"
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>

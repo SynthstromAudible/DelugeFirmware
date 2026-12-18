@@ -2,53 +2,53 @@
 /// @brief `MarkerScene`. See `marker_scene.h`.
 
 #include "ui/scenes/marker/marker_scene.h"
-#include "ui/scenes/marker/pins.h"
-
-#include "instruments/classic/words.h"
-#include "project/sample_marker.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/tween.h"
-
-#include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/sound_writes.h"
-#include "ui/scenes/bind/ports/waveforms.h"
-#include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/registry.h"
-#include "ui/scenes/services/view_state.h"
-#include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/waveform.h"
-#include "ui/views/grid/zoom_slide.h"
-
 #include "base/divide.h"
-#include "ui/views/waveform/view.h"
-
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
 #include "project/device_settings.h"
+#include "project/sample_marker.h"
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/grid/tween.h"
+#include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/marker/pins.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/registry.h"
+#include "ui/scenes/services/peak_retry.h"
+#include "ui/scenes/services/view_state.h"
+#include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/marker.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/grid/waveform.h"
+#include "ui/views/grid/zoom_slide.h"
+#include "ui/views/oled/marker.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/views/waveform/view.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/waveform.h"
+#include "ui/widgets/grid/zoom_transition.h"
+#include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
-#include <limits>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::marker {
 
-/// @brief The pad grid's main columns and rows.
+/// @brief The pad grid's main columns.
 constexpr int32_t kMainCols = deluge::ui::gfx::grid::kDelugeGrid.main_cols;
-constexpr int32_t kRows = deluge::ui::gfx::grid::kDelugeGrid.rows;
 
 using deluge::l10n::String;
 using deluge::ui::shell::Action;
@@ -180,7 +180,7 @@ std::optional<services::ViewKey> MarkerScene::view_key_of() const {
 	}
 	const std::optional<uint64_t> range =
 	    ctx_.ports.sound != nullptr ? ctx_.ports.sound->range_identity(where_.slot, where_.source, where_.range)
-	                                : std::nullopt;
+		                            : std::nullopt;
 	if (!range) {
 		return std::nullopt;
 	}
@@ -248,8 +248,8 @@ bool MarkerScene::on_enter(const SceneId& id) {
 	const services::SampleView remembered = view();
 	view_ = views::waveform::WaveformView::open(
 	    info->length_samples, remembered.zoom != 0 ? std::optional{views::waveform::Window{.scroll = remembered.scroll,
-	                                                                                       .zoom = remembered.zoom}}
-	                                               : std::nullopt);
+		                                                                                   .zoom = remembered.zoom}}
+		                                           : std::nullopt);
 	identity_ = info->identity;
 	retry_.restart();
 
@@ -1056,9 +1056,9 @@ void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	f.region(
 	    deluge::ui::gfx::grid::Rect{0, 0, main_cols, f.bounds().h}, [&](deluge::ui::widgets::grid::GridFrame& main) {
 		    if (const std::optional<services::WaveformFrame> wf =
-		            services::read_waveform(*waveforms(), where_, view_.window())) {
+			        services::read_waveform(*waveforms(), where_, view_.window())) {
 			    deluge::ui::views::grid::waveform(main, present_waveform(*wf, main_cols),
-			                                      deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
+				                                  deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
 			    if (retry_.after(wf->read, view_.window(), f.now_ms()) == services::PeakRetry::Next::ASK_AGAIN) {
 				    f.grid_gate().request_repaint_after(services::kPeakRetryPollMs, f.now_ms());
 			    }

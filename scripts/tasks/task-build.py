@@ -11,10 +11,6 @@ Two steps:
 cargo does not track the C++ sources, so step 1 runs every time; editing a .cpp and running only
 cargo would link stale objects.
 
-The GCC tree (`dbt configure --toolchain gcc`, `build-gcc/`) cannot feed this link: GCC mangles
-`int32_t` as `long` where clang mangles it as `int`, so a GCC object's references do not resolve
-against clang ones.
-
 NOTE: CMake produces only library targets — there is no standalone C++-only `deluge` executable
 target to build against.
 """
@@ -25,10 +21,12 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import build_identity
+import llvm_root
+import memory_routines
 import stage_uf2
 import util
 import zero_sections
@@ -37,6 +35,7 @@ import zero_sections
 CPP_TARGETS = [
     "deluge_app",
     "eyalroz_printf",
+    "deluge_platform_mem",
     "deluge_dsp_fixed",
     "deluge_dsp_float",
     "deluge_instruments_float",
@@ -44,6 +43,7 @@ CPP_TARGETS = [
     "deluge_base",
     "deluge_serialization",
     "deluge_music",
+    "deluge_midi",
     "deluge_control",
     "deluge_project",
     "deluge_ui_controls",
@@ -127,6 +127,12 @@ def toolchain_dir(root: Path) -> Path:
     return Path(os.environ.get("DBT_TOOLCHAIN_PATH") or root) / "toolchain/current"
 
 
+def atfe_bin(root: Path) -> Path:
+    """The toolchain's LLVM tools (Arm Toolchain for Embedded): the device build's, unless DELUGE_LLVM_ROOT replaces
+    them, and always the ones that read the finished image."""
+    return toolchain_dir(root) / "atfe/bin"
+
+
 def toolchain_remap_flags(root: Path) -> list[str]:
     """The `-fmacro-prefix-map` for a toolchain kept outside the repo (DBT_TOOLCHAIN_PATH), else nothing."""
     tc_root = toolchain_dir(root).parent.parent
@@ -163,67 +169,26 @@ def path_remap_flags(root: Path) -> list[str]:
     return flags
 
 
-def device_cxx_env(root: Path, config: str) -> dict[str, str]:
-    """Env for the pieces of the build that shell out to a C++ compiler themselves.
-
-    sample_convert's build.rs compiles a device shim directly rather than through
-    cmake, so it needs the same compiler and flags — a GCC-built shim would not
-    link against a clang-built app (see the int32_t mangling note above).
-    """
+def gnu_runtime_flags(root: Path) -> tuple[list[str], list[str], list[str]]:
+    """The compile, C++ include and link flags that take the runtimes from the toolchain's GCC sysroot: newlib, libstdc++ and
+    libgcc, from the hard-float NEON multilib."""
     gcc = toolchain_dir(root) / "arm-none-eabi-gcc"
     sysroot = gcc / "arm-none-eabi"
     # The GCC version dir moves with toolchain bumps; discover it.
     cxx_inc = sorted((sysroot / "include/c++").glob("*"))
     if not cxx_inc:
         raise SystemExit(f"no libstdc++ headers under {sysroot / 'include/c++'}")
-
-    flags = [
-        "--target=armv7a-none-eabihf",
-        "-mcpu=cortex-a9",
-        # neon-fp16, not neon: -mfpu=neon DISABLES fp16, which rustc leaves on by
-        # the cortex-a9 default, and that mismatch blocks cross-language inlining.
-        "-mfpu=neon-fp16",
-        "-mfloat-abi=hard",
-        "-mthumb",
-        "-mlittle-endian",
-        "-stdlib=libstdc++",
-        f"--sysroot={sysroot}",
-        f"--gcc-toolchain={gcc}",
-        # __FILE__ names repo-relative paths, as the app's own objects do (CMakeLists.txt).
-        f"-fmacro-prefix-map={root}/=",
-        *toolchain_remap_flags(root),
-        # bits/c++config.h is per-multilib, and the fallback copy is soft-float.
-        f"-isystem{cxx_inc[0]}/arm-none-eabi/{MULTILIB}",
-    ]
-    # Absolute paths, not bare names: the build scripts check is_file() on these.
-    clangxx = shutil.which("clang++")
-    if clangxx is None:
-        raise SystemExit("clang++ not found on PATH (needed for the device shim)")
-    # GNU ar cannot index LLVM bitcode: it would write an archive whose symbol
-    # index is empty for every member, and the linker would pull in none of them.
-    llvm_ar = shutil.which("llvm-ar")
-    if llvm_ar is None:
-        raise SystemExit("llvm-ar not found on PATH (GNU ar cannot index bitcode)")
-
-    # The clang/lld device link's flags, emitted here rather than hardcoded in
-    # .cargo/config.toml, because the toolchain/sysroot paths are per-checkout
-    # (derived from the repo root, not one developer's absolute paths).
-    # A per-target RUSTFLAGS env var REPLACES the config's rustflags array, so
-    # this list must be complete.
     gcc_lib = sorted((gcc / "lib/gcc/arm-none-eabi").glob("*"))
     if not gcc_lib:
         raise SystemExit(f"no libgcc under {gcc / 'lib/gcc/arm-none-eabi'}")
-    link_args = [
-        "--target=armv7a-none-eabihf",
-        "-mcpu=cortex-a9",
-        # neon-fp16, not neon: clang's -mfpu=neon DISABLES fp16, which rustc
-        # leaves on by the cortex-a9 default, and that one callee-only feature
-        # mismatch blocks every cross-language inline.
-        "-mfpu=neon-fp16",
-        "-mfloat-abi=hard",
-        "-nostartfiles",
-        "-fuse-ld=lld",
-        "-flto=thin",
+    compile_flags = [
+        "-stdlib=libstdc++",
+        f"--sysroot={sysroot}",
+        f"--gcc-toolchain={gcc}",
+    ]
+    # bits/c++config.h is per-multilib, and the fallback copy is soft-float.
+    include_flags = [f"-isystem{cxx_inc[0]}/arm-none-eabi/{MULTILIB}"]
+    link_flags = [
         f"--sysroot={sysroot}",
         f"--gcc-toolchain={gcc}",
         "-stdlib=libstdc++",
@@ -236,6 +201,77 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         # the std::lround()-returns-0 failure.
         f"-L{sysroot}/lib/{MULTILIB}",
         f"-L{gcc_lib[0]}/{MULTILIB}",
+    ]
+    return compile_flags, include_flags, link_flags
+
+
+def llvm_runtime_flags(root: Path) -> tuple[list[str], list[str], list[str]]:
+    """The compile, C++ include and link flags that take the runtimes from the toolchain's llvm-runtimes/: picolibc, compiler-rt's
+    builtins, libunwind, libc++abi and libc++, built for exactly these target flags and installed flat."""
+    sysroot = toolchain_dir(root) / "llvm-runtimes"
+    if not (sysroot / "include/c++/v1").is_dir():
+        raise SystemExit(
+            f"no libc++ headers under {sysroot}: the toolchain predates the LLVM runtimes"
+        )
+    compile_flags = ["-stdlib=libc++", f"--sysroot={sysroot}"]
+    link_flags = [f"--sysroot={sysroot}", f"-L{sysroot}/lib"]
+    return compile_flags, [], link_flags
+
+
+def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
+    """Env for the pieces of the build that shell out to a C++ compiler themselves.
+
+    sample_convert's build.rs compiles a device shim directly rather than through
+    cmake, so it needs the same compiler and flags — a GCC-built shim would not
+    link against a clang-built app (see the int32_t mangling note above).
+    """
+    if runtimes == "llvm":
+        runtime_compile, runtime_include, runtime_link = llvm_runtime_flags(root)
+    else:
+        runtime_compile, runtime_include, runtime_link = gnu_runtime_flags(root)
+
+    flags = [
+        "--target=armv7a-none-eabihf",
+        "-mcpu=cortex-a9",
+        # neon-fp16, not neon: -mfpu=neon DISABLES fp16, which rustc leaves on by
+        # the cortex-a9 default, and that mismatch blocks cross-language inlining.
+        "-mfpu=neon-fp16",
+        "-mfloat-abi=hard",
+        "-mthumb",
+        "-mlittle-endian",
+        # The app's ARCH_FLAGS carry it, and the runtimes are built with it: the shim must not access memory
+        # unaligned either.
+        "-mno-unaligned-access",
+        *runtime_compile,
+        # __FILE__ names repo-relative paths, as the app's own objects do (CMakeLists.txt).
+        f"-fmacro-prefix-map={root}/=",
+        *toolchain_remap_flags(root),
+        *runtime_include,
+    ]
+    # Absolute paths, not bare names: the build scripts check is_file() on these. Resolved as the toolchain file
+    # resolves clang (DELUGE_LLVM_ROOT, else the toolchain's), so the link uses the compiler that built the objects.
+    clangxx = llvm_root.llvm_tool("clang++", atfe_bin(root))
+    # The archiver must read the compiler's bitcode to index it: one that cannot writes an archive whose symbol
+    # index is empty for every member, and the linker then pulls in none of them.
+    llvm_ar = llvm_root.llvm_tool("llvm-ar", atfe_bin(root))
+
+    # The clang/lld device link's flags, emitted here rather than hardcoded in
+    # .cargo/config.toml, because the toolchain/sysroot paths are per-checkout
+    # (derived from the repo root, not one developer's absolute paths).
+    # A per-target RUSTFLAGS env var REPLACES the config's rustflags array, so
+    # this list must be complete. The libraries themselves are device.rs's.
+    link_args = [
+        "--target=armv7a-none-eabihf",
+        "-mcpu=cortex-a9",
+        # neon-fp16, not neon: clang's -mfpu=neon DISABLES fp16, which rustc
+        # leaves on by the cortex-a9 default, and that one callee-only feature
+        # mismatch blocks every cross-language inline.
+        "-mfpu=neon-fp16",
+        "-mfloat-abi=hard",
+        "-nostartfiles",
+        "-fuse-ld=lld",
+        "-flto=thin",
+        *runtime_link,
         # The app's inline threshold (the root CMakeLists.txt's Inlining note), at the ThinLTO link, where most of
         # the app's inlining happens
         "-Wl,-mllvm,-inline-threshold=5",
@@ -284,39 +320,31 @@ def stage_artifacts(root: Path, config: str) -> int:
     staging = out_dir / "deluge.elf.staging"
     shutil.copy2(src_elf, staging)
 
-    gcc_bin = toolchain_dir(root) / "arm-none-eabi-gcc/bin"
-    objcopy = gcc_bin / "arm-none-eabi-objcopy"
-    nm = gcc_bin / "arm-none-eabi-nm"
+    llvm_bin = atfe_bin(root)
+    objcopy = llvm_bin / "llvm-objcopy"
+    nm = llvm_bin / "llvm-nm"
 
     try:
-        zero_sections.check(staging, gcc_bin / "arm-none-eabi-readelf", objcopy, nm)
+        zero_sections.check(staging, llvm_bin / "llvm-readelf", objcopy, nm)
     except zero_sections.ZeroSectionError as e:
+        print(f"stage: {e}", file=sys.stderr)
+        return 1
+    try:
+        memory_routines.check(staging, nm)
+    except memory_routines.MemoryRoutineError as e:
         print(f"stage: {e}", file=sys.stderr)
         return 1
 
     staging.replace(elf)
 
     # Code the boot runs before it has restarted SDRAM, or the audio, streaming and interrupt tiers run, must stay in SRAM
-    # (tools/check_placement.py). llvm-tools has no readelf or c++filt; the gcc toolchain's read the same ELF and
-    # demangle Rust's v0 names.
-    llvm_bin = next(
-        toolchain_dir(root).glob(
-            "rust/rustup/toolchains/*/lib/rustlib/*/bin/llvm-objdump"
-        ),
-        None,
-    )
-    if llvm_bin is None:
-        print(
-            "stage: no llvm-tools in the toolchain for the placement check",
-            file=sys.stderr,
-        )
-        return 1
+    # (tools/check_placement.py).
     tools = {
-        "objdump": llvm_bin,
-        "nm": llvm_bin.with_name("llvm-nm"),
-        "objcopy": llvm_bin.with_name("llvm-objcopy"),
-        "readelf": gcc_bin / "arm-none-eabi-readelf",
-        "cxxfilt": gcc_bin / "arm-none-eabi-c++filt",
+        "objdump": llvm_bin / "llvm-objdump",
+        "nm": nm,
+        "objcopy": objcopy,
+        "readelf": llvm_bin / "llvm-readelf",
+        "cxxfilt": llvm_bin / "llvm-cxxfilt",
     }
     placement = subprocess.run(
         [
@@ -389,6 +417,19 @@ def bench_tree(build_dir: Path) -> bool:
     return False
 
 
+def runtimes_mismatch(configured: str, env: Mapping[str, str]) -> str | None:
+    """Why the build must stop when the environment's DELUGE_RUNTIMES disagrees with the tree's; None when it agrees
+    or is unset. The C++ objects are compiled against one set of runtime headers at configure, so the link must take
+    the same libraries."""
+    wanted = env.get("DELUGE_RUNTIMES")
+    if not wanted or wanted == configured:
+        return None
+    return (
+        f"DELUGE_RUNTIMES={wanted}, but this tree is configured for {configured}; "
+        f"./dbt configure -f --runtimes {wanted}"
+    )
+
+
 def check_tree_is_clang(build_dir: str) -> int:
     """Fail loudly if an existing build_dir was configured with a non-clang compiler.
 
@@ -457,15 +498,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Via task-configure so the generator, cross-configs and compile_commands
     # export stay identical to `dbt configure` (which clang-tidy CI relies on).
     if not os.path.exists(BUILD_DIR):
-        result = importlib.import_module("task-configure").main(
-            ["--toolchain", "clang"]
-        )
+        result = importlib.import_module("task-configure").main([])
         if result != 0:
             return result
     else:
         result = check_tree_is_clang(BUILD_DIR)
         if result != 0:
             return result
+        mismatch = llvm_root.tree_compiler_mismatch(
+            BUILD_DIR, llvm_root.llvm_tool("clang++", atfe_bin(root))
+        )
+        if mismatch:
+            print(mismatch, file=sys.stderr)
+            return 1
+
+    runtimes = util.configured_runtimes(Path(BUILD_DIR))
+    mismatch = runtimes_mismatch(runtimes, os.environ)
+    if mismatch:
+        print(mismatch, file=sys.stderr)
+        return 1
 
     # ── Step 1: build the C++ app objects (bitcode under Release) ────────────
     cmake_args = [
@@ -486,6 +537,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = util.run(cmake_args)
     if result != 0:
         return result
+    # Step 1 reconfigures a tree whose CMake inputs changed, and a cache that lacked DELUGE_RUNTIMES then takes the
+    # default: the link must follow what the objects were just compiled against.
+    runtimes = util.configured_runtimes(Path(BUILD_DIR))
+    mismatch = runtimes_mismatch(runtimes, os.environ)
+    if mismatch:
+        print(mismatch, file=sys.stderr)
+        return 1
 
     # ── Step 2: archive the C++ objects + link the Rust firmware with lld ────
     # -Zbuild-std because the target is a JSON spec with no prebuilt core; the
@@ -515,8 +573,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     # The commit and dirty flag, rewritten only when they change, so a build with nothing changed stays fresh.
     env = {
         **os.environ,
-        **device_cxx_env(root, config),
+        **device_cxx_env(root, config, runtimes),
         **build_identity.identity_env(root, root / "build"),
+        # The link libraries (device.rs) and the sample-convert shim's flags follow the tree's runtimes.
+        "DELUGE_RUNTIMES": runtimes,
     }
     result = subprocess.run(cargo_args, cwd=root, env=env, check=False).returncode
     if result != 0 or args.clippy:

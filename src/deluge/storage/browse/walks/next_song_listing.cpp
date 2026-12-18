@@ -1,4 +1,6 @@
 #include "storage/browse/walks/next_song_listing.h"
+#include "ui/scenes/bind/ports/lister.h"
+import std.compat;
 
 namespace deluge::storage::browse {
 

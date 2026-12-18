@@ -16,22 +16,25 @@
  */
 
 #include "storage/browse/dx_cartridge_bank.h"
+#include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
+#include "instruments/classic/source_constants.h"
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "memory/allocate_unique.h"
 #include "memory/sdram_allocator.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
-#include "processing/dx7/dx_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
-#include "processing/sound/source_resources.h"
+#include "serialization/value.h"
 #include "storage/DX7Cartridge.h"
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/outcome.h"
 #include "util/try.h"
-#include <memory>
+import std.compat;
 
 namespace {
 
@@ -135,7 +138,7 @@ void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program) {
 		char name[11];
 		cartridge.getProgramName(program, name);
 		if (name[0] != 0) {
-			deluge::edits::trackSettingFor(*instrument, "name", deluge::serialization::Value::makeScalar(name));
+			deluge::edits::trackSettingFor(*instrument, "name", deluge::serialization::Value::make_text(name));
 		}
 	}
 }

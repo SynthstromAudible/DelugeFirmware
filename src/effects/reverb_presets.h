@@ -21,9 +21,7 @@
 /// @brief The reverb's presets, which a gold-knob push cycles: their room sizes and dampings, in the song menu's
 ///        units (0 to 50).
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -19,9 +19,7 @@
 
 #include "dsp/core/frame.h"
 
-#include <concepts>
-#include <cstddef>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Pack: N lanes as one value, whose operations apply their scalar counterparts lane by lane.

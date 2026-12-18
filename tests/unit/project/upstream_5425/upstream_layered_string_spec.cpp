@@ -6,11 +6,13 @@
 #include "project/automation_codec.h"
 #include "project/param_node.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

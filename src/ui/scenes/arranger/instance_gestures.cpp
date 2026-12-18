@@ -3,14 +3,21 @@
 ///        second pad, deleted by a tap on its head, entered by a tap on its body, cloned white with SHIFT, and cycled
 ///        through its track's session clips by SELECT while held.
 
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
 
 #include "project/song.h"
 #include "ui/gfx/grid/exp_table.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/shell/scene.h"
 
-#include <limits>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -184,8 +191,8 @@ void ArrangerScene::press_time(project::TrackId track, uint8_t x, uint8_t y, con
 		const std::optional<project::ClipId> clip = clip_for_new_instance(track);
 		const int32_t length =
 		    clip ? clip_length(*clip).value_or(0)
-		         : static_cast<int32_t>(gfx::grid::increase_magnitude(
-		               kDefaultInstanceLength, model_ != nullptr ? model_->transport.inside_world_tick_magnitude : 0));
+			     : gfx::grid::increase_magnitude(kDefaultInstanceLength,
+			                                     model_ != nullptr ? model_->transport.inside_world_tick_magnitude : 0);
 		const std::expected<project::InstanceId, bind::EditRefusal> added =
 		    e->add_instance({.track = track, .pos = start}, clip, length);
 		return added ? instance_now(track, *added) : std::nullopt;

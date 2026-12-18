@@ -16,14 +16,20 @@
  */
 
 #include "storage/browse/folder_import.h"
+#include "base/error.h"
 #include "base/notify/outcome.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "memory/heaps.h"
 #include "model/edits/setting_edit.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
 #include "util/outcome.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
 
 #include "definitions_cxx.hpp"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "memory/general_memory_allocator.h"
@@ -35,25 +41,31 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
+#include "model/sample/pitch_scan.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
-#include "music/pitch.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "project/param_address.h"
+#include "runtime/app_loop.h"
+#include "serialization/value.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/browse/sample_claim.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/functions.h"
-#include "util/notify.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <iterator>
+import std.compat;
+
+import deluge.music.core;
 
 using deluge::model::SoundTarget;
 
@@ -79,7 +91,7 @@ namespace {
 /// Set the import target's source's repeat mode through its setting Edit.
 void setImportRepeatMode(const SoundTarget& target, SampleRepeatMode mode) {
 	deluge::edits::settingFor(*target.sound, deluge::edits::oscSettingPath(target.sourceIndex, "loopMode"),
-	                          deluge::serialization::Value::makeNumber(std::to_underlying(mode)));
+	                          deluge::serialization::Value::make_integer(std::to_underlying(mode)));
 }
 
 /// Make range @p index of the import's source the one it works on, and tell an opener that asked.
@@ -931,7 +943,7 @@ getOut:
 					request_.target.sound->killAllVoices();
 					deluge::edits::settingFor(*request_.target.sound,
 					                          deluge::edits::oscSettingPath(request_.target.sourceIndex, "type"),
-					                          deluge::serialization::Value::makeScalar("sample"));
+					                          deluge::serialization::Value::make_text("sample"));
 				}
 
 				// Reset osc volume, if it's not automated
@@ -1016,13 +1028,13 @@ getOut:
 				}
 
 				deluge::edits::laneSettingFor(*drum, "name",
-				                              deluge::serialization::Value::makeScalar(std::string{newName.c_str()}));
+				                              deluge::serialization::Value::make_text(std::string{newName.c_str()}));
 			}
 skipNameStuff:
 
 			deluge::edits::settingFor(
 			    *drum, "osc1/loopMode",
-			    deluge::serialization::Value::makeNumber(std::to_underlying(
+			    deluge::serialization::Value::make_integer(std::to_underlying(
 			        (thisSample->getLengthInMSec() < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut)));
 
 #if ALPHA_OR_BETA_VERSION

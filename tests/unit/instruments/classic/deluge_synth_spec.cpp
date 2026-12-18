@@ -1,16 +1,26 @@
+#include "dsp/fixed/pitch/fine_tune.h"
+#include "effects/words.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/sync.h"
+#include "plugin/types/voice_priority.h"
 #include "support/fake_voice_host.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/unison.h"
 
-#include <cppspec.hpp>
-#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::dsp::fixed::FineTune;

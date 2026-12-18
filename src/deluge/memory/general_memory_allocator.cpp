@@ -16,19 +16,17 @@
  */
 
 #include "memory/general_memory_allocator.h"
+#include "base/panic.h"
 #include "deluge_base_alloc.h"
-#include "libdeluge/memory.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"    // resource manager: the sole SDRAM reclaim coordinator
 #include "deluge_storage_sample_fill.h" // deluge_streamed_chunk_payload_offset(): Rust chunk's slot geometry
-#include "io/debug/log.h"
+#include "memory/heaps.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h" // setCardRead() — commit the cluster size before slab sizing
 #include "storage/cluster/cluster.h"          // kChunkPayloadOffset/kChunkTrailingGuard + Cluster::size: slab slot
-#include <algorithm>
-#include <cstdlib> // getenv/strtol for the sim-only DELUGE_SIM_HEAP_PAD knob
-#include <cstring>
+import std.compat;
 
 namespace {
 // Under DELUGE_DETERMINISTIC_ALLOC (the off-target sim / golden builds only) every block is zeroed before it's

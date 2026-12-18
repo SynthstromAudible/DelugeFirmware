@@ -18,7 +18,7 @@
 
 #include "dsp/core/sample.h"        // q31, f32, SampleType
 #include "dsp/core/stereo_sample.h" // StereoSample
-#include <span>
+import std;
 
 /// @file
 /// @brief The signal vocabulary for the DSP library components: samples, blocks, stereo.

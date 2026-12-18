@@ -3,9 +3,10 @@
 
 #include "gui/ui/shell_clock.h"
 
+#include <cstdint>
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
-#include <cstdint>
 
 using deluge::gui::ui::SampleClockMs;
 

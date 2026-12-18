@@ -1,6 +1,10 @@
 #include "ui/widgets/grid/columns.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/rows.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 
@@ -20,7 +24,7 @@ int32_t table_rows(const GridFrame& f) {
 int32_t vu_max_row(float level) {
 	// gui/views/view.cpp -- including the `double` literal and the narrowing to
 	// `float`, both of which are observable at a threshold (see the header).
-	float dBFS = (level - 16.7) * 4;
+	const auto dBFS = static_cast<float>((static_cast<double>(level) - 16.7) * 4);
 	int32_t maxYDisplay = kVuSilent;
 
 	for (int32_t yDisplay = 0; yDisplay < kColumnRows; yDisplay++) {

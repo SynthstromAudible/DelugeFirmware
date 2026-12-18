@@ -3,6 +3,7 @@
 ///        session's gestures drive it, and each outcome the swaps raise as the presenters show it. The refusals (no
 ///        channel free, a clip in the arranger or recording) need songs no rig makes; they are pinned at the
 ///        presenters.
+#include "gui/l10n/strings.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
@@ -15,14 +16,14 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"
+#include "support/session_song.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "util/outcome.h"
-
-#include "cppspec.hpp"
 
 #include <cstdint>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

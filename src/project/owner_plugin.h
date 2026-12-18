@@ -20,9 +20,10 @@
 /// @file
 /// @brief Whose param table an owner's ENGINE ids are in.
 
+#include "plugin/types/param.h"
 #include "project/param_address.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

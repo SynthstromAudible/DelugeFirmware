@@ -1,6 +1,6 @@
 #include "project/node_state.h"
 
-#include <atomic>
+import std.compat;
 
 namespace deluge::project {
 

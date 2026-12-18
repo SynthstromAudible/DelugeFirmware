@@ -20,9 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "synth/modulation/patch_routing.h" // Globality
 #include "synth/modulation/patch_source.h"
-#include <array>
-#include <concepts>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

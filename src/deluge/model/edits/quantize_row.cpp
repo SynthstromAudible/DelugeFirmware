@@ -1,17 +1,22 @@
 #include "model/edits/quantize_row.h"
 
+#include "base/error.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/note/note_vector.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::edits {
 

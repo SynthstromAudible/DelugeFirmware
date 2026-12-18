@@ -23,6 +23,7 @@
 
 #include "bench/cases.h"
 
+#include "base/int_limits.h"
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -35,13 +36,7 @@
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/live_pitch_shifter.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <new>
-#include <optional>
-#include <tuple>
+import std.compat;
 
 namespace deluge::bench {
 
@@ -131,7 +126,7 @@ constexpr uint32_t hash32(uint32_t x) {
 /// The harness's percussive test signal on one channel at frame @p n (src/platform/device/src/audio/host.rs).
 constexpr int32_t percussive_channel(uint32_t n, const std::array<uint32_t, 5>& periods, uint32_t seed) {
 	const uint32_t period = periods[(n / 4096) % 5];
-	const int32_t saw = static_cast<int32_t>(((n % 4096) % period) * (UINT32_MAX / period)) >> 1;
+	const int32_t saw = static_cast<int32_t>(((n % 4096) % period) * (base::kMaxOf<uint32_t> / period)) >> 1;
 	const uint32_t window = n / 6000;
 	const uint32_t start = window * 6000 + hash32(window ^ seed) % 3000;
 	int32_t burst = 0;
@@ -254,7 +249,7 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 		    perc ? percussive_channel(f, {97, 131, 173, 211, 149}, 0) : static_cast<int32_t>(f * 0x0200'0000U);
 		input_ring[f * NUM_MONO_INPUT_CHANNELS + 1] =
 		    perc ? percussive_channel(f, {149, 97, 211, 131, 173}, 0x5bd1'e995U)
-		         : static_cast<int32_t>(f * 0x0100'0000U);
+			     : static_cast<int32_t>(f * 0x0100'0000U);
 	}
 	rig.port.make_input(config_.stereo);
 	const auto channel = config_.stereo ? synth::InputChannel::Stereo : synth::InputChannel::Left;

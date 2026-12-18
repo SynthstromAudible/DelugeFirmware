@@ -17,7 +17,10 @@
 /// this file's subject is the three hooks, not column focus, which
 /// `menu_horizontal_controls_spec.cpp` already covers.
 
+#include "base/notify/dirty_set.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -25,24 +28,24 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/widgets/oled/columns.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "model/song/song.h"
 
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -51,6 +54,8 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -98,8 +103,8 @@ void do_adjust_col(const menu::MenuContext&, int32_t offset) {
 }
 constexpr menu::Node adjust_col =
     menu::with_adjust(menu::int_item(sid(String::STRING_FOR_VELOCITY), get_adjust_col, set_adjust_col,
-                                     deluge::ui::widgets::oled::Range{0, 127, 1}),
-                      do_adjust_col);
+	                                 deluge::ui::widgets::oled::Range{0, 127, 1}),
+	                  do_adjust_col);
 constexpr const menu::Node* kAdjustKids[] = {&adjust_col};
 constexpr menu::Node adjust_page =
     menu::submenu(sid(String::STRING_FOR_VELOCITY), kAdjustKids, menu::Layout::Horizontal);
@@ -120,8 +125,8 @@ void set_permit_col(const menu::MenuContext&, int32_t) {
 }
 constexpr menu::Node permit_col =
     menu::with_permitted(menu::int_item(sid(String::STRING_FOR_PAN), get_permit_col, set_permit_col,
-                                        deluge::ui::widgets::oled::Range{0, 50, 1}),
-                         permitted_permit_col);
+	                                    deluge::ui::widgets::oled::Range{0, 50, 1}),
+	                     permitted_permit_col);
 constexpr const menu::Node* kPermitKids[] = {&permit_col};
 constexpr menu::Node permit_page = menu::submenu(sid(String::STRING_FOR_PAN), kPermitKids, menu::Layout::Horizontal);
 
@@ -145,8 +150,8 @@ menu::ValueText value_text_text_col(const menu::MenuContext&, int32_t, menu::Val
 }
 constexpr menu::Node text_col =
     menu::with_value_text(menu::int_item(sid(String::STRING_FOR_FILL), get_text_col, set_text_col,
-                                         deluge::ui::widgets::oled::Range{0, 100, 1}),
-                          value_text_text_col);
+	                                     deluge::ui::widgets::oled::Range{0, 100, 1}),
+	                      value_text_text_col);
 constexpr const menu::Node* kTextKids[] = {&text_col};
 constexpr menu::Node text_page = menu::submenu(sid(String::STRING_FOR_FILL), kTextKids, menu::Layout::Horizontal);
 
@@ -164,8 +169,8 @@ void set_strike_col(const menu::MenuContext&, int32_t) {
 }
 constexpr menu::Node strike_col =
     menu::with_value_text(menu::int_item(sid(String::STRING_FOR_FILL), get_strike_col, set_strike_col,
-                                         deluge::ui::widgets::oled::Range{0, 1, 1}),
-                          value_text_strike_col);
+	                                     deluge::ui::widgets::oled::Range{0, 1, 1}),
+	                      value_text_strike_col);
 constexpr const menu::Node* kStrikeKids[] = {&strike_col};
 constexpr menu::Node strike_page = menu::submenu(sid(String::STRING_FOR_FILL), kStrikeKids, menu::Layout::Horizontal);
 

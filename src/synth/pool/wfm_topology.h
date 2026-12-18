@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The Wavetable FM grid's topology: which operators run, in what order, which of them run sample by sample

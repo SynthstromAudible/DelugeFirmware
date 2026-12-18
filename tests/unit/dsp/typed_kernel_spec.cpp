@@ -21,6 +21,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_lanes.h"
 #include "dsp/core/fixed_point_neon.h"
+#include "dsp/core/frame.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
@@ -30,14 +31,17 @@
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
+#include "dsp/core/vector_step.h"
 #include "support/printers/fixed_point_printer.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

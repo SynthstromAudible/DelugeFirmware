@@ -1,5 +1,8 @@
 #include "model/edits/param_address_for.h"
+#include "definitions.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/param_tree.h"
 
 #include "base/panic.h"        // FREEZE_WITH_ERROR
@@ -19,8 +22,13 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+import std.compat;
 
 namespace deluge::edits {
 
@@ -61,10 +69,10 @@ std::optional<deluge::project::ParamAddress> ownerAddressAt(::Song* song, Timeli
                                                             const deluge::model::LaneOwner& owner, NoteRow* row) {
 	return ownerAddressFor(
 	    deluge::bridge::LaneTarget{.song = song,
-	                               .timeline = timeline,
-	                               .note_row_id = row != nullptr && row->drum == nullptr ? row->y() : 0,
-	                               .note_row = row,
-	                               .owner = owner});
+		                           .timeline = timeline,
+		                           .note_row_id = row != nullptr && row->drum == nullptr ? row->y() : 0,
+		                           .note_row = row,
+		                           .owner = owner});
 }
 
 std::optional<deluge::project::ParamAddress> ownerAddressFor(const deluge::bridge::LaneTarget& lane) {
@@ -180,6 +188,13 @@ deluge::project::DocParamManager* existingManagerForAddress(deluge::project::Son
 	}
 	return nullptr;
 }
+// The tree key of `address`'s manager (the one managerForAddress makes): a clip's, or an instrument's or drum's.
+deluge::bridge::ParamOwnerKey treeKeyFor(const deluge::project::ParamAddress& address) {
+	if (address.owner.kind == deluge::project::OwnerId::Kind::CLIP) {
+		return deluge::project::ClipId{address.owner.id};
+	}
+	return deluge::project::BackedParamKey{.owner = address.owner, .clip_id = address.clip_id};
+}
 } // namespace
 
 deluge::project::DocParamManager* tree_manager_at(deluge::project::Song& proj,
@@ -258,17 +273,18 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 	if (mgr == nullptr) {
 		return nullptr;
 	}
+	const deluge::bridge::ParamStoreHandle handle{.model = &proj, .owner = treeKeyFor(*address)};
 	if (isCable) {
 		auto* pcs = static_cast<PatchCableSet*>(pc);
 		if (!pcs->depthsRelocated()) {
-			pcs->relocateDepthsInto(mgr->cable_depths);
-			pcs->bindCables(mgr->cables);
+			pcs->relocateDepthsInto(handle);
+			pcs->bindCables(handle);
 		}
 	}
 	else if (midi != nullptr) {
 		if (midi->domMidi() == nullptr) {
 			mgr->midi_params = std::move(midiLanes);
-			midi->bindDomMidiExternal(&mgr->midi_params);
+			midi->bindTreeMidi(handle);
 			midi->setBaselineOwner(nullptr, {}); // a copy over baseline 0, which the rebase below converts
 		}
 	}
@@ -276,13 +292,13 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 		std::optional<deluge::project::DocParamSet>& slot = *deluge::bridge::storeFor(*mgr, set->getParamKind());
 		if (!slot.has_value()) {
 			slot = std::move(*set->domStore()); // move the engine set's own store into the tree slot
-			set->bindDomStoreExternal(&*slot);  // rebind the engine set at the tree copy
+			set->bindTreeStore(handle);         // rebind the engine set at the tree copy
 		}
 	}
 	// The relocated lanes become offsets from their owner's baselines, as at every bind
 	const std::optional<deluge::project::OwnerId> owner =
 	    deluge::project::baseline_owner_of(proj, deluge::project::OwnerKey::of(*address));
-	pc->rebaseTo(owner ? &proj.baselines : nullptr, owner.value_or(deluge::project::OwnerId{}));
+	pc->rebaseTo(owner ? &proj : nullptr, owner.value_or(deluge::project::OwnerId{}));
 	return proj.resolveParam(*address);
 }
 

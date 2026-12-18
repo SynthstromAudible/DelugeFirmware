@@ -27,15 +27,14 @@
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/menu_entry.h"
 
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
-#include <iterator>
-#include <optional>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::gui::ui {
 

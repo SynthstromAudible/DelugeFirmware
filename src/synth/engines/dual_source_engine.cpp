@@ -16,17 +16,23 @@
  */
 
 #include "synth/engines/dual_source_engine.h"
-#include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/phasor.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/interpolation_buffer_size.h"
-#include <algorithm>
+#include "synth/sources/source.h"
+#include "synth/sources/source_slot.h"
+#include "synth/types/limits.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/unison_part.h"
+#include "synth/voice/voice_inputs.h"
+import std.compat;
 #include <cassert>
-#include <optional>
-#include <utility>
 
 namespace deluge::synth {
 
@@ -164,8 +170,8 @@ bool DualSourceEngine::render_source(const EngineBlock& block, int32_t s, bool s
 
 		const SourceRenderResult result =
 		    render_part(block, u, s, stereo_buffer, source_amplitude, amplitude_increment, phase_increment, do_osc_sync,
-		                sync_pos, sync_increments, wave_index_increment, stereo_unison, unison_pan_amplitudes.left,
-		                unison_pan_amplitudes.right);
+			            sync_pos, sync_increments, wave_index_increment, stereo_unison, unison_pan_amplitudes.left,
+			            unison_pan_amplitudes.right);
 		if (result == SourceRenderResult::Unassign) {
 			unison_part_became_inactive = true;
 			slot.unassign(false);
@@ -205,8 +211,8 @@ SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32
 	    .phase_increment = phase_increment,
 	    .sync = sync,
 	    .controls = make_block_controls(source_amplitude, amplitude_increment, pulse_width, /*apply_amplitude=*/true,
-	                                    do_osc_sync, sync_pos_this_unison, sync_increment_this_unison,
-	                                    osc_retrigger_phase, cfg.cpu_direness),
+		                                do_osc_sync, sync_pos_this_unison, sync_increment_this_unison,
+		                                osc_retrigger_phase, cfg.cpu_direness),
 	    .stereo_scratch = block.stereo_scratch,
 	    .sync_scratch = block.sync_scratch.data(),
 	    .noise = block.noise,

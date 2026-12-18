@@ -1,4 +1,5 @@
 #include "base/notify/dirty_set.h"
+import std.compat;
 
 namespace deluge::base::notify {
 

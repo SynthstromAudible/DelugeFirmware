@@ -18,17 +18,12 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/math/countdown.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::RandomSlope: the layered drum's random modulator, a ramp between random targets that jumps mid-ramp.

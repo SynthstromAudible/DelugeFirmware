@@ -25,19 +25,25 @@
 //     start, not from an interior base; a synth preset or kit row whose build runs out of memory fails with
 //     INSUFFICIENT_RAM, no throw escaping, as does a kit preset whose read does (main #4996)
 
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_drum.h"
+#include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
+#include "support/current_song.h"
+#include "util/exceptions.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <new>
 #include <span>
@@ -84,9 +90,9 @@ void expectFailure(std::string_view text, bool isJson, OutputType type, const ch
 constexpr size_t kThrowingAllocation = 384;
 
 /// An allocation that throws when it fails while a kit preset is read: the song's drum record a drum's adoption makes
-/// (`Song::adoptDrum`), its shared payload of 304 bytes. Found as kThrowingAllocation was, on kTwoDrumKit; a read that
-/// stops making it fails the leg on `consumed`.
-constexpr size_t kThrowingKitReadAllocation = 304;
+/// (`Song::adoptDrum`), its shared payload of 328 bytes (its retire link included). Found as kThrowingAllocation was,
+/// on kTwoDrumKit; a read that stops making it fails the leg on `consumed`.
+constexpr size_t kThrowingKitReadAllocation = 328;
 
 /// A kit preset of two subtractive drums, in JSON.
 constexpr std::string_view kTwoDrumKit =
@@ -176,7 +182,7 @@ Song* freshSong() {
 
 int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	io = driverIo;
-	currentSong = freshSong(); // the driver step puts the booted song back afterwards
+	deluge::test::make_current(freshSong()); // the driver step puts the booted song back afterwards
 	expectFailure(R"(<?xml version="1.0" encoding="UTF-8"?><sound mode="subtractive"></sound>)", false,
 	              OutputType::SYNTH, "a synth preset without params");
 	expectFailure(R"({"firmwareVersion": "c1.3.0", "sound": {"mode": "subtractive"}})", true, OutputType::SYNTH,

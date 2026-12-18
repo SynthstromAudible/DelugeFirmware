@@ -1,11 +1,11 @@
 #pragma once
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -16,8 +16,9 @@
  */
 
 #include "project/mapping_table.h"
+#include "project/shared.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::project {
 

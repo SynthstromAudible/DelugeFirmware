@@ -1,10 +1,5 @@
 #pragma once
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 // NB: these live in a *named* nested namespace, not an anonymous one, and every use below is
 // qualified. This header shares translation units with `util/functions.h`, which is included
@@ -312,12 +307,12 @@ private:
 	static constexpr float c = 0.5403f;
 	static constexpr float s = 0.8414f;
 	static constexpr uint32_t RMat[4][4] = {
-	    {(uint32_t)(c * deluge::ui::gfx::grid::detail::kOneQ15), 0,
-	     (uint32_t)(s* deluge::ui::gfx::grid::detail::kOneQ15), 0},
-	    {(uint32_t)(s * deluge::ui::gfx::grid::detail::kOneQ15), (uint32_t)(c* deluge::ui::gfx::grid::detail::kOneQ15),
-	     0, 0},
-	    {0, (uint32_t)(s* deluge::ui::gfx::grid::detail::kOneQ15),
-	     (uint32_t)(c* deluge::ui::gfx::grid::detail::kOneQ15), 0},
+	    {static_cast<uint32_t>(c * deluge::ui::gfx::grid::detail::kOneQ15), 0,
+		 static_cast<uint32_t>(s * deluge::ui::gfx::grid::detail::kOneQ15), 0},
+	    {static_cast<uint32_t>(s * deluge::ui::gfx::grid::detail::kOneQ15),
+		 static_cast<uint32_t>(c * deluge::ui::gfx::grid::detail::kOneQ15), 0, 0},
+	    {0, static_cast<uint32_t>(s * deluge::ui::gfx::grid::detail::kOneQ15),
+		 static_cast<uint32_t>(c * deluge::ui::gfx::grid::detail::kOneQ15), 0},
 	    {0, 0, 0, deluge::ui::gfx::grid::detail::kOneQ15},
 	};
 

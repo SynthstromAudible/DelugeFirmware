@@ -31,11 +31,14 @@
 ///       fall back to `FlashStorage::defaultBendRange` when there is none. That is a `ParamManager` call, not a param
 ///       *read*, so these are `get`/`set` items rather than `ParamRef` ones.
 
+#include "gui/l10n/strings.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/relevance.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -66,10 +69,10 @@ inline constexpr Node bend_range_main = setting_item(sid(deluge::l10n::String::S
 /// not here.)
 inline constexpr Node bend_range_per_finger =
     setting_item(sid(deluge::l10n::String::STRING_FOR_POLY_FINGER_MPE), Kind::Int,
-                 {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                  .path = "bendRangeMPE",
-                  .group = deluge::project::SettingGroupId::CLIP_VALUES},
-                 Hint::Knob);
+	             {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	              .path = "bendRangeMPE",
+	              .group = deluge::project::SettingGroupId::CLIP_VALUES},
+	             Hint::Knob);
 
 inline constexpr const Node* kBendChildren[] = {&bend_range_main, &bend_range_per_finger};
 inline constexpr Node bend =

@@ -18,9 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// A forward-reading byte stream over an audio file — the input the WAV/AIFF header parser consumes. It
 /// hides *how* bytes are fetched (SD clusters, a FatFS deserializer buffer, or an in-memory test buffer)

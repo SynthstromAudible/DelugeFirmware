@@ -1,9 +1,5 @@
 #pragma once
-#include <concepts> // IWYU pragma: keep this is actually needed for std::integral, clangd is messing it up
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 namespace util {
 /// @brief Calls `f.template operator()<i>()` for i = Start, Start + Inc, ... while i < End, unrolled at compile

@@ -3,12 +3,9 @@
 /// @file
 /// @brief What a song context menu asks of the song and the views beneath it.
 
-#include "music/scales.h"
+import std.compat;
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
+import deluge.music.core;
 
 namespace deluge::ui::scenes::bind {
 

@@ -1,7 +1,11 @@
 #include "ui/widgets/grid/sidebar.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

@@ -17,9 +17,10 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/lane_owner.h"
 #include "modulation/params/param_manager.h"
-#include <cstdint>
+import std.compat;
 
 class Song;
 class Sound;

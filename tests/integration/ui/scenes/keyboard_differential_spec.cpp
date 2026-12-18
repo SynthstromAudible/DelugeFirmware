@@ -10,16 +10,21 @@
 #include "support/differential/frozen.h"
 #include "support/keyboard_rig.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

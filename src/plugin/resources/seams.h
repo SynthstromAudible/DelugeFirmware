@@ -16,12 +16,7 @@
  */
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <optional>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 /// @file
 /// @brief The host seams the resource provider builds through: who runs a build, where a file's samples come from,

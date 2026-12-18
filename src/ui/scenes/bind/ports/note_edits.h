@@ -9,9 +9,7 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

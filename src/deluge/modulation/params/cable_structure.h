@@ -17,7 +17,7 @@
 #pragma once
 
 #include "synth/modulation/cable.h"
-#include <span>
+import std;
 
 namespace deluge::modulation {
 class CompiledRouting;

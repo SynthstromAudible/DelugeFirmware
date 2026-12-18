@@ -16,6 +16,8 @@
  */
 
 #include "modulation/params/param_manager.h"
+#include "arp/params.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -28,14 +30,12 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
-#include "modulation/params/tick_interpolation.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/binding.h"
+#include "project/owner_key.h"
 #include "util/played_automation.h"
-#include <algorithm>
-#include <new>
-#include <span>
+import std.compat;
 
 ParamManager::ParamManager() {
 	for (auto& summary : summaries) {
@@ -293,7 +293,7 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 	// First, allocate the memories
 	ParamCollectionSummary
 	    newSummaries[PARAM_COLLECTIONS_STORAGE_NUM]; // Temporary separate storage, so we can clone from self (when this
-	                                                 // function is called from beenCloned()).
+		                                             // function is called from beenCloned()).
 
 	ParamCollectionSummary* __restrict__ newSummary = newSummaries;
 	ParamCollectionSummary const* otherSummary =

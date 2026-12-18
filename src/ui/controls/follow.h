@@ -26,9 +26,7 @@
 #include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::controls {
 

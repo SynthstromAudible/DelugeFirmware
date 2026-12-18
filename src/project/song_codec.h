@@ -24,8 +24,8 @@
 #include "project/transport.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <expected>
+import std.compat;
+import deluge.music.core;
 
 namespace deluge::project {
 

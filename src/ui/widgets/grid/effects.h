@@ -2,7 +2,7 @@
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

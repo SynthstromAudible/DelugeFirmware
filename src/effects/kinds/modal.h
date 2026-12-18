@@ -23,12 +23,14 @@
 #include "dsp/float/physical/voicing.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.modal: a 64-mode fp::ModalResonator as a slot kind, excited by the mono sum of its input, its pitch
@@ -71,11 +73,11 @@ public:
 		    kResonatorParams[3],
 		    kResonatorParams[4],
 		    plugin::FloatParam{.id = kSpread,
-		                       .name = "spread",
-		                       .min = 0.f,
-		                       .max = 1.f,
-		                       .default_value = 1.f,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "spread",
+			                   .min = 0.f,
+			                   .max = 1.f,
+			                   .default_value = 1.f,
+			                   .scope = plugin::ModScope::Layer},
 		    kDryWet,
 		};
 		return kParams;

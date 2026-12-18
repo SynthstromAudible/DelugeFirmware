@@ -20,10 +20,7 @@
 #include "base/error.h"
 #include "model/edits/scale_change_request.h"
 
-#include <cstddef>
-#include <expected>
-#include <memory>
-#include <optional>
+import std.compat;
 
 namespace deluge::edits {
 

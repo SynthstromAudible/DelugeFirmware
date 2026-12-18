@@ -204,8 +204,12 @@ layer is model-only.
   lane's node-state id lives in its version, each lane record holds the versions either side,
   and an edit writes a version nothing else holds in place. The owners' records are versions found by id (1b-i),
   made of shared parts, and a converted owner edit's step holds the record's versions either side, undone part by
-  part and refused only where a part it changed has changed since (1b-ii). The render comes off the live model in 1c;
-  the other records stay exact inverses per edit until they join the parts.
+  part and refused only where a part it changed has changed since (1b-ii). The render reads only publications (1c-i):
+  the topology is published at each operation's end and at a song swap, the lanes, bases and baselines before a player
+  binds them, a kit's rows in the track table; model payloads are freed two render blocks after they are let go of,
+  and the param managers find their stores by id. The audio hold for converted stores lifts in 1c-ii; the end state
+  is one published model root swapped at each operation's end. The other records stay exact inverses per edit until
+  they join the parts.
 
 ---
 

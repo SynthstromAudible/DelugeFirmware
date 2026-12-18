@@ -9,15 +9,16 @@
 /// started from, so leaving puts it back. `InstrumentLoad` calls the session's decide and swaps; the browser binds
 /// the session as it opens and asks it where to land, what may change type, and to revert.
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-
 #include "base/error.h"
+
 #include "definitions_cxx.hpp"
 #include "project/note_address.h"
+#include "storage/browse/walks/preset_navigation.h"
 #include "storage/load/instrument_load.h"
+#include "storage/preset_acquisition.h"
+#include "storage/storage_manager.h"
+
+import std.compat;
 
 class NoteRow;
 

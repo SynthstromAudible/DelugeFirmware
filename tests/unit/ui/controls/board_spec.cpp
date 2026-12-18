@@ -1,6 +1,9 @@
 // clang-format off
 #include "board_controls.hpp"
 #include "ui/controls/board.h"
+#include <cstdint>
+#include <optional>
+
 #include <cppspec.hpp>
 
 using namespace deluge::ui::controls;

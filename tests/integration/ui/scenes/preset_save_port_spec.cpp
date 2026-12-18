@@ -17,19 +17,20 @@
 #include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+
+#include "ui/scenes/bind/ports/preset_save.h"
+#include "ui/scenes/bind/ports/song_save.h"
 
 #include "definitions_cxx.hpp"
 #include "serialization/value.h"
-#include "support/spec_main.h"
-#include "ui/scenes/bind/ports/preset_save.h"
-#include "ui/scenes/bind/ports/song_save.h"
 #include <expected>
-#include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::storage::save::documentSaver;
 
@@ -135,7 +136,7 @@ describe preset_save_port("the host's preset saver", $ {
 		Song* const saved = currentSong;
 		fx::make_current(kit.song);
 		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
-		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(std::string{"KICK"}));
+		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(std::string{"KICK"}));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			drum->set_path("SYNTHS/DRUMS");

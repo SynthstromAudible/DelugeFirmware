@@ -6,8 +6,8 @@
 #include "ui/shell/scene.h"
 
 #include <cstddef>
-#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::shell::SceneKind;

@@ -16,7 +16,7 @@
  */
 
 #include "util/name_compare.h"
-#include <cstring>
+import std.compat;
 
 // Returns 100000 if the string is not a note name.
 // The returned number is *not* a MIDI note. It's arbitrary, used for comparisons only.
@@ -53,7 +53,7 @@ ComparativeNoteNumber getComparativeNoteNumberFromChars(char const* string, char
 	}
 
 	if (*string < '1' || *string > '9') { // There has to be at least some number there if we're to consider this a note
-		                                  // name. And it can't start with 0.
+	                                      // name. And it can't start with 0.
 		toReturn.noteNumber = 100000;
 		toReturn.stringLength = 0;
 		return toReturn;

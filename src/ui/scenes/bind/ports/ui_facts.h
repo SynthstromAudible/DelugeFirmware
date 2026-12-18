@@ -4,8 +4,7 @@
 /// @brief What a scene reads of the UI around it: audition, popups, the performance view's mode, the battery and the
 ///        firmware version.
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

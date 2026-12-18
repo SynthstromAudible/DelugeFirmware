@@ -18,8 +18,7 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

@@ -17,15 +17,13 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/owner_key.h"
 #include "project/param_automation.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 namespace deluge::edits {
 

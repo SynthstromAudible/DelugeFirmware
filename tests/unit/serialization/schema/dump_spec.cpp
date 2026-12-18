@@ -1,15 +1,18 @@
 #include "serialization/parse_json.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/dump.h"
+#include "serialization/value.h"
 #include "support/printers/value_printer.h"
 #include "test_schemas.h"
-
-#include <cppspec.hpp>
 
 #include <cstdlib>
 
 #include <array>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::serialization;
 using namespace deluge::serialization::schema;
@@ -43,17 +46,17 @@ describe schema_dump("the schema dump", ${
 	it("describes each shape", _ {
 		const Value& panel = dump.find("records")->items().back();
 		expect(panel.find("open")->str()).to_equal(std::string{"true"});
-		expect(field_named(panel, "level")).to_equal(*parseJson(
+		expect(field_named(panel, "level")).to_equal(*parse_json(
 		    R"({"key": "level", "kind": "scalar", "form": "integer", "min": -10, "max": 10})"));
-		expect(field_named(panel, "colour")).to_equal(*parseJson(
+		expect(field_named(panel, "colour")).to_equal(*parse_json(
 		    R"({"key": "colour", "kind": "scalar", "form": "word", "words": ["red", "green", "blue"]})"));
-		expect(field_named(panel, "pair")).to_equal(*parseJson(
+		expect(field_named(panel, "pair")).to_equal(*parse_json(
 		    R"({"key": "pair", "kind": "list", "capacity": 2, "element": {"kind": "scalar", "form": "integer", "min": -5, "max": 5}})"));
-		expect(field_named(panel, "labels")).to_equal(*parseJson(
+		expect(field_named(panel, "labels")).to_equal(*parse_json(
 		    R"({"key": "labels", "kind": "list", "idKey": "cc", "element": {"kind": "record", "record": "label"}})"));
-		expect(field_named(panel, "figure")).to_equal(*parseJson(
+		expect(field_named(panel, "figure")).to_equal(*parse_json(
 		    R"({"key": "figure", "kind": "variant", "alternatives": [{"word": "circle", "record": "circle"}, {"word": "square", "record": "square"}]})"));
-		expect(field_named(panel, "plugin")).to_equal(*parseJson(
+		expect(field_named(panel, "plugin")).to_equal(*parse_json(
 		    R"({"key": "plugin", "kind": "plugin", "plugin": "test.plugin", "version": 1})"));
 	});
 });

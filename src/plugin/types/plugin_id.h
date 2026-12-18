@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <string_view>
+import std;
 
 namespace deluge::plugin {
 

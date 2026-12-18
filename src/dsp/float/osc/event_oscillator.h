@@ -25,10 +25,7 @@
 #include "dsp/float/math/events.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::EventOscillator: MI's event-BLEP oscillators (Oscillator, VariableShapeOscillator,
@@ -107,7 +104,7 @@ struct EventOscillator {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::frequency, &CoefficientsT::master_frequency, &CoefficientsT::pw,
-		               &CoefficientsT::waveshape, &CoefficientsT::phase_mod};
+			           &CoefficientsT::waveshape, &CoefficientsT::phase_mod};
 	};
 	using Coefficients = CoefficientsT<f32>;
 

@@ -4,7 +4,7 @@
 /// @brief The clips' row colours as the device follows them: the hook that tells a connected controller (Lumi Keys)
 ///        the current clip's colours.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::model {
 

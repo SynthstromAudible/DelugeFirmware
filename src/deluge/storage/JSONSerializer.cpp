@@ -16,31 +16,12 @@
  */
 
 #include "definitions_cxx.hpp"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
-#include "io/debug/log.h"
-#include "memory/general_memory_allocator.h"
-#include "model/clip/instrument_clip.h"
-#include "model/drum/gate_drum.h"
-#include "model/drum/midi_drum.h"
-#include "model/instrument/cv_instrument.h"
-#include "model/instrument/kit.h"
-#include "model/instrument/midi_instrument.h"
-#include "model/song/song.h"
-#include "modulation/midi/midi_param.h"
-#include "modulation/midi/midi_param_collection.h"
-#include "processing/engines/audio_engine.h"
-#include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
 #include "serialization/json_escape.h"
-#include "serialization/release_version.h"
 #include "serialization/value.h"
-#include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
-#include "util/try.h"
+#include "util/c_string.h"
+import std.compat;
 #include <string.h>
-#include <string>
 
 /*******************************************************************************
 
@@ -171,9 +152,7 @@ void JsonSerializer::writeAttribute(char const* name, char const* value, bool on
 
 void JsonSerializer::writeEscaped(char const* text) {
 	if (sevenBit_) {
-		std::string escaped;
-		deluge::serialization::append_json_escaped(escaped, text);
-		write(escaped.c_str());
+		write(deluge::serialization::json_escaped(text).c_str());
 		return;
 	}
 	// Characters a JSON string holds as they are go out in chunks; the rest are escaped.
@@ -240,14 +219,13 @@ void JsonSerializer::writeValue(const deluge::serialization::Value& members) {
 }
 
 void JsonSerializer::writeMember(char const* name, const deluge::serialization::Value& value) {
-	using deluge::serialization::ScalarKind;
-	if (value.isMap()) {
+	if (value.is_map()) {
 		writeOpeningTagBeginning(name);
 		writeValue(value);
 		writeClosingTag(name);
 		return;
 	}
-	if (value.isArray()) {
+	if (value.is_array()) {
 		writeArrayStart(name);
 		for (const auto& item : value.items()) {
 			writeMember(nullptr, item);
@@ -263,7 +241,7 @@ void JsonSerializer::writeMember(char const* name, const deluge::serialization::
 		write(name);
 		write("\": ");
 	}
-	if (value.scalarKind() == ScalarKind::TEXT) {
+	if (value.is_text()) {
 		write("\"");
 		writeEscaped(value.str().c_str());
 		write("\"");

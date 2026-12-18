@@ -11,7 +11,7 @@
 /// the count below. Fixing the port, or breaking another node the same way, turns the example red.
 
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 
 #include <cstddef>
 

@@ -24,6 +24,7 @@
 // delay's first blocks as the dry signal while the secondary fills.
 
 #include "delay_workloads.h"
+#include "dsp/core/chain.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
@@ -33,13 +34,10 @@
 #include "dsp/fixed/delay/feedback_shaper.h"
 #include "reference_delay_processor.h"
 
-#include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <iterator>
 #include <ostream>
 #include <set>
 #include <span>
@@ -48,6 +46,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::Mono;
 using deluge::dsp::StereoSample;
@@ -189,14 +188,14 @@ delay_workloads::Workload modeSwitches() {
 	        .step = [](size_t b) {
 		        const uint32_t rate = b < 8 ? kRate2048 : b < 16 ? kRate2048 / 2 * 3 : kRate1024;
 		        return delay_workloads::BlockStep{.frames = delay_workloads::kMaxFrames,
-		                                          .rate = rate,
-		                                          .settings = {.rate = static_cast<int32_t>(rate),
-		                                                       .feedback = deluge::dsp::Q<31>::from_raw(0x38000000),
-		                                                       .analog = b % 2 == 1,
-		                                                       .analog_saturation = 5,
-		                                                       .ping_pong = (b / 2) % 2 == 1,
-		                                                       .render_in_stereo = true},
-		                                          .input = b < 34};
+				                                  .rate = rate,
+				                                  .settings = {.rate = static_cast<int32_t>(rate),
+				                                               .feedback = deluge::dsp::Q<31>::from_raw(0x38000000),
+				                                               .analog = b % 2 == 1,
+				                                               .analog_saturation = 5,
+				                                               .ping_pong = (b / 2) % 2 == 1,
+				                                               .render_in_stereo = true},
+				                                  .input = b < 34};
 	        }};
 }
 
@@ -210,14 +209,14 @@ delay_workloads::Workload pingPong(bool ping_pong, bool stereo) {
 	        .step = [=](size_t b) {
 		        constexpr uint32_t kRate = kRate2048 / 2 * 3;
 		        return delay_workloads::BlockStep{.frames = delay_workloads::kMaxFrames,
-		                                          .rate = kRate,
-		                                          .settings = {.rate = static_cast<int32_t>(kRate),
-		                                                       .feedback = deluge::dsp::Q<31>::from_raw(0x38000000),
-		                                                       .analog = true,
-		                                                       .analog_saturation = 8,
-		                                                       .ping_pong = ping_pong,
-		                                                       .render_in_stereo = stereo},
-		                                          .input = b < 16};
+				                                  .rate = kRate,
+				                                  .settings = {.rate = static_cast<int32_t>(kRate),
+				                                               .feedback = deluge::dsp::Q<31>::from_raw(0x38000000),
+				                                               .analog = true,
+				                                               .analog_saturation = 8,
+				                                               .ping_pong = ping_pong,
+				                                               .render_in_stereo = stereo},
+				                                  .input = b < 16};
 	        }};
 }
 

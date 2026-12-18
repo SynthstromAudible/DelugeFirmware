@@ -21,17 +21,12 @@
 /// @brief The card cache of built float wavetables: its record (a fixed header, then the table's samples) and where a
 /// source's record lives.
 
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/table.h"
 #include "storage/audio/audio_file_format.h" // RawDataFormat
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::storage {
 

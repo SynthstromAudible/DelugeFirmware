@@ -17,13 +17,17 @@
 
 #include "modulation/params/lane_snapshot.h"
 
+#include "definitions.h"
 #include "memory/heaps.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/patch/compiled_routing.h"
+#include "project/lane_view.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "synth/modulation/cable.h"
 
-#include <algorithm>
-#include <cstring>
-#include <new>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::modulation {
 

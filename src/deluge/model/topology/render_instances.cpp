@@ -18,10 +18,16 @@
 
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
+#include "model/topology/topology_snapshot.h"
+#include "model/topology/track_table.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 
-#include <atomic>
+import std.compat;
 
 namespace deluge::model {
 
@@ -41,6 +47,22 @@ InstanceList records_of(const ::Song& song, const Output& output) {
 	return InstanceList{track != nullptr ? std::span<const project::Instance>{track->instances}
 	                                     : std::span<const project::Instance>{},
 	                    song, &clip_named};
+}
+
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_missing_reads{0};
+} // namespace
+#endif
+
+InstanceList untabled_instances(const ::Song& song, const Output& output) {
+	if (memory::onRenderTier()) {
+#ifdef DELUGE_HOST
+		g_missing_reads.fetch_add(1, std::memory_order_relaxed);
+#endif
+		return InstanceList{std::span<const InstanceView>{}};
+	}
+	return records_of(song, output);
 }
 
 InstanceList instances_of(const ::Song& song, const Output& output) {
@@ -89,7 +111,8 @@ InstanceReadCounts instance_read_counts() noexcept {
 	return {.snapshot = g_snapshot_reads.load(std::memory_order_relaxed),
 	        .render_snapshot = g_render_snapshot_reads.load(std::memory_order_relaxed),
 	        .lists = g_list_reads.load(std::memory_order_relaxed),
-	        .mismatches = g_mismatches.load(std::memory_order_relaxed)};
+	        .mismatches = g_mismatches.load(std::memory_order_relaxed),
+	        .missing = g_missing_reads.load(std::memory_order_relaxed)};
 }
 #endif
 

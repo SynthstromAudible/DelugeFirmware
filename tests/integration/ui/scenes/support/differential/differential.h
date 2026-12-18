@@ -26,7 +26,7 @@
 /// writes its two sides and its cases.
 
 #include "support/popup_capture.h"
-#include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
 #include <algorithm>
@@ -40,6 +40,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace deluge::ui::test::differential {

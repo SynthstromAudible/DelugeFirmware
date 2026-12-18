@@ -20,17 +20,19 @@
 // fixed::fft::RealFft against the recorded transforms: forward and inverse at every size the firmware transforms, over
 // every input set, bit for bit; and the smallest forward kept inside the spans it is lent.
 
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/real_fft.h"
 #include "dsp/fixed/fft/twiddles.h"
 #include "real_fft_records.h"
 #include "real_fft_workloads.h"
 #include <algorithm>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <type_traits>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

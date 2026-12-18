@@ -19,18 +19,19 @@
 // scalars, and the same bits on the host and the A9.
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

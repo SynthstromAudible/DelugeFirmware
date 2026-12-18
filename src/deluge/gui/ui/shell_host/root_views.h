@@ -4,8 +4,7 @@
 /// @brief The host's RootViews, built in `shell_host/root_views.cpp`.
 
 #include "project/clip_address.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Output;
 

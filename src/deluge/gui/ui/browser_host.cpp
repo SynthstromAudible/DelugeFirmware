@@ -20,7 +20,17 @@
 ///        browser.
 
 #include "gui/ui/browser_host.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "model/fx/master_channel.h"
+#include "model/lane_owner.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
@@ -33,10 +43,10 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/led/pad_leds.h"
 #include "io/file.hpp"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/instrument/sound_target.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/packed_owner.h"
@@ -63,14 +73,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
-#include <atomic>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 using deluge::storage::browse::SamplePreviewer;
 
@@ -180,7 +183,7 @@ void unlinkInline(void*) {
 	shellFileDeleteDone(pendingDelete(), removed.has_value() ? FileDeleteOutcome::Removed
 	                                     : removed.error() == deluge::io::Status::NOT_FOUND
 	                                         ? FileDeleteOutcome::Missing
-	                                         : FileDeleteOutcome::Failed);
+											 : FileDeleteOutcome::Failed);
 }
 
 /// @brief The shipped deleter: `DeleteFile::acceptCurrentOption`'s removal, through the card's byte channel.
@@ -353,9 +356,9 @@ void requestMidiDefinitionLoad(std::string_view path) {
 	}
 	const deluge::storage::load::LoadTicket ticket = deluge::storage::load::instrumentLoad.request(
 	    {.commit = true,
-	     .completion = midiDefinitionLoaded,
-	     .kind = deluge::storage::load::InstrumentLoadRequest::Kind::MidiDefinition,
-	     .definition = {.path = std::string{path}, .instrument = static_cast<MIDIInstrument*>(output)}});
+		 .completion = midiDefinitionLoaded,
+		 .kind = deluge::storage::load::InstrumentLoadRequest::Kind::MidiDefinition,
+		 .definition = {.path = std::string{path}, .instrument = static_cast<MIDIInstrument*>(output)}});
 	if (ticket.generation == 0) {
 		// Refused: no completion will answer.
 		answerBrowser({.kind = BrowserAnswer::Kind::DeferredLoadDone, .success = false});

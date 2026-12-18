@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/learn_sink.h"
 #include "gui/ui/shell_host/learn_sink.h"
 #include "gui/ui/shell_host/ports.h"
 
@@ -11,27 +12,30 @@
 #include "model/clip/clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/instrument.h"
+#include "model/lane_owner.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/knob_target.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
 #include "project/device_settings.h"
+#include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
 
-#include "midi/device_id.h"
 #include "plugin/types/param.h"
-#include "plugin/types/param_kind.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
-#include "synth/types/limits.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -8,14 +8,40 @@
 /// Every param of the two engine tables has a name equal to `getParamDisplayName`'s, the morph params under each pair
 /// of filter modes included, and an id outside an engine's table has none.
 
-#include "support/descriptor_cases.h"
+#include "effects/settings.h"
+#include "effects/words.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/settings.h"
+#include "model/edits/setting_edit.h"
+#include "model/fx/effects_owner.h"
+#include "model/lane_owner.h"
+#include "modulation/params/param.h"
+#include "plugin/types/arp.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "processing/engines/audio_engine.h"
+#include "project/setting_group.h"
 #include "support/menu_engine.h"
 
 #include "gui/l10n/setting_names.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/descriptor_cases.h"
+
+#include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
 
 namespace {
 
@@ -83,14 +109,14 @@ constexpr NoMenu kNoMenu[] = {
     {SettingGroupId::LANE, "name", "a text row: the rename UI edits it, and `editNameMenu` is an action, not a value"},
     {SettingGroupId::CLIP, "name", "a text row: the rename UI edits it, and `editNameMenu` is an action, not a value"},
     {SettingGroupId::INSTRUMENT_DEVICE, "channel",
-     "no menu item: the MIDI channel is set by the channel selector gesture"},
+	 "no menu item: the MIDI channel is set by the channel selector gesture"},
     {SettingGroupId::INSTRUMENT_DEVICE, "channelSuffix",
-     "no menu item: the channel selector gesture sets the suffix with the channel"},
+	 "no menu item: the channel selector gesture sets the suffix with the channel"},
     {SettingGroupId::INSTRUMENT_DEVICE, "ccLabels/", "text rows: the CC rename UI edits each label"},
     {SettingGroupId::TRACK, "bendRange",
-     "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
+	 "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
     {SettingGroupId::TRACK, "bendRangeMPE",
-     "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
+	 "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
 };
 
 bool no_menu(SettingGroupId group, std::string_view path) {
@@ -257,10 +283,10 @@ void check_morphs(auto& self) {
 			const int hpf = static_cast<int>(hpf_mode);
 			deluge::edits::effectSettingFor(deluge::ui::scenes::spec::menu_engine(ctx, song_of(Where::SYNTH)).mod,
 			                                "lpfMode",
-			                                Value::makeScalar(std::string{deluge::effects::to_string(lpf_mode)}));
+			                                Value::make_text(std::string{deluge::effects::to_string(lpf_mode)}));
 			deluge::edits::effectSettingFor(deluge::ui::scenes::spec::menu_engine(ctx, song_of(Where::SYNTH)).mod,
 			                                "hpfMode",
-			                                Value::makeScalar(std::string{deluge::effects::to_string(hpf_mode)}));
+			                                Value::make_text(std::string{deluge::effects::to_string(hpf_mode)}));
 			const std::optional<deluge::model::EffectsOwner> owner =
 			    deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(ctx, song_of(Where::SYNTH)).mod);
 			for (const Morph& morph : morphs) {

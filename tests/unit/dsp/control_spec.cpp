@@ -16,19 +16,20 @@
  */
 #include "dsp/core/concepts.h"
 #include "dsp/core/control.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/types.h"
+#include "dsp/core/sample.h"
 #include "raw_words.h"
 
 #include <concepts>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
 #include <utility>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

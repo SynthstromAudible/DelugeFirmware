@@ -19,12 +19,7 @@
 
 #include "plugin/types/param.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <variant>
+import std.compat;
 
 /// @file
 /// @brief The events a host sends an instrument in a block and the ones it sends back, with CLAP's meanings: a note

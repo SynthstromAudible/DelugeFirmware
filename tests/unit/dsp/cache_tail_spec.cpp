@@ -18,12 +18,12 @@
 // The time stretcher's cache tail (dsp/fixed/timestretch/cache_tail.h) against the legacy stretcher's records: its
 // limit (C1) over the goldens and a sweep of a chunk's end, the copy of the cache's words (C2), and its mix (C4).
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 
 #include "time_stretcher_records.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Q;
@@ -50,7 +51,7 @@ int32_t limit_mismatches(const Rows& rows) {
 		bad += limit(row.frames_to_hop, row.channels, row.chunk_offset, row.chunk_size, row.bytes_written_ahead)
 		               != row.frames
 		           ? 1
-		           : 0;
+				   : 0;
 	}
 	return bad;
 }

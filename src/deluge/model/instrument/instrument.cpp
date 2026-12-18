@@ -17,20 +17,22 @@
 
 #include "model/instrument/instrument.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/player_block.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "project/lane_write_scope.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/deserializer.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
-#include <cstring>
-#include <new>
+import std.compat;
 
 /*
 Instrument::~Instrument() {
@@ -236,7 +238,7 @@ Clip* Instrument::createNewClipForArrangementRecording(ModelStack* modelStack) {
 	newInstrumentClip->setInstrument(this, modelStackWithTimelineCounter->song, &newParamManager);
 	newInstrumentClip->setupAsNewKitClipIfNecessary(
 	    modelStackWithTimelineCounter); // Fix added Sept 2020 to stop Kits from screwing up when recording in Arranger.
-	                                    // Michael B discovered. Also could cause E314
+		                                // Michael B discovered. Also could cause E314
 
 	return newInstrumentClip;
 }

@@ -6,6 +6,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -14,10 +15,14 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include <cstdint>
+#include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

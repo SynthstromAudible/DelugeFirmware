@@ -23,17 +23,13 @@
 /// edit and its undo moves what the undo restores by the save's move (the step's versions of the baselines and its
 /// BaselineLanes' shift), so undo moves every value by what the edit did.
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/baseline_address.h"
 #include "project/baselines.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 struct DocBaselines;

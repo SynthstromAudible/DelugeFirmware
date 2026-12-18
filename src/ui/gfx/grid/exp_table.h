@@ -2,7 +2,7 @@
 // Duplicated from util/lookuptables + util/functions so gfx stays a leaf; the audio copy is the
 // original. Same arrangement (and the same drift hazard) as ui/gfx/grid/sine_table.h -- see
 // src/ui/gfx/README.md.
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::gfx::grid {
 

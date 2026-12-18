@@ -21,11 +21,7 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h" // ShortcutPad
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

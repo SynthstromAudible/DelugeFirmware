@@ -19,23 +19,24 @@
 /// @file
 /// @brief The schemas of the MIDI settings documents: a device's settings, a mappings file, MIDI follow's settings.
 
+#include "project/device_settings.h"
 #include "project/midi_settings.h"
 #include "project/schema/mapping_schema.h"
 #include "project/schema/param_target_schema.h"
+#include "serialization/schema/containers.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/typed_ops.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace midi_settings_detail {
 
 /// The words of the channels past 0 to 15, from kLowerZoneChannel up.
@@ -43,8 +44,7 @@ inline constexpr std::array<std::string_view, 3> kChannelWords{"lowerZone", "upp
 static_assert(kChannelWords.size() == kFollowChannel - kLowerZoneChannel + 1);
 
 /// Writes a channel 0 to 15 as 1 to 16, and one past them as its word.
-inline void write_channel(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	const uint8_t channel = *static_cast<const uint8_t*>(member);
+inline void write_channel(const uint8_t& channel, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
 	if (channel < kLowerZoneChannel) {
 		out.integer(channel + 1);
 		return;
@@ -53,12 +53,11 @@ inline void write_channel(const void* member, const sch::ScalarRule& /*rule*/, s
 }
 
 /// Reads 1 to 16 (clamped, with a note) or a word up to the rule's max (else noted and left as it was).
-inline std::expected<void, sch::LoadError::Kind> read_channel(void* member, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_channel(uint8_t& channel, const sch::ScalarRule& rule,
                                                               sch::Reader& in, sch::WalkContext& context) {
-	auto& channel = *static_cast<uint8_t*>(member);
-	if (in.peek() == sch::Token::TEXT) {
+	if (in.peek() == sch::Token::Text) {
 		const std::optional<std::string> word = in.text();
-		const auto* const named = std::ranges::find(kChannelWords, word.value_or(std::string{}));
+		const auto named = std::ranges::find(kChannelWords, word.value_or(std::string{}));
 		const int64_t value = int64_t{kLowerZoneChannel} + (named - kChannelWords.begin());
 		if (named == kChannelWords.end() || value > rule.max) {
 			context.note(sch::LoadNote::Kind::UnknownWord);
@@ -69,7 +68,7 @@ inline std::expected<void, sch::LoadError::Kind> read_channel(void* member, cons
 	}
 	const std::optional<int64_t> number = in.integer();
 	if (!number) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	const int64_t held = std::clamp<int64_t>(*number, 1, 16);
 	if (held != *number) {
@@ -80,7 +79,7 @@ inline std::expected<void, sch::LoadError::Kind> read_channel(void* member, cons
 }
 
 /// A channel: 1 to 16, or a word.
-inline constexpr sch::ScalarCodec kChannelCodec{.form = "channel", .write = &write_channel, .read = &read_channel};
+inline constexpr sch::ScalarCodec kChannelCodec = sch::scalar_codec_of<&write_channel, &read_channel>("channel");
 
 inline constexpr std::array<std::string_view, 3> kControlTypeWords{"note", "cc", "programChange"};
 static_assert(kControlTypeWords.size() == std::to_underlying(MidiControlType::ProgramChange) + 1);
@@ -108,19 +107,19 @@ inline constexpr std::array kConnectionFields{
     sch::scalar<&MidiConnection::velocity_to_level>("velocityToLevel"),
 };
 inline constexpr sch::RecordDesc kConnectionDesc =
-    sch::open_record<&MidiConnection::extras>("midiConnection", kConnectionFields);
+    sch::open_record<&MidiConnection::extras, kConnectionFields>("midiConnection");
 
 inline constexpr std::array kZoneCountsFields{
     sch::scalar<&MidiZoneCounts::lower_members>("lowerMembers", {.min = 0, .max = 15, .words = {}}),
     sch::scalar<&MidiZoneCounts::upper_members>("upperMembers", {.min = 0, .max = 15, .words = {}}),
 };
 inline constexpr sch::RecordDesc kZoneCountsDesc =
-    sch::open_record<&MidiZoneCounts::extras>("midiZoneCounts", kZoneCountsFields);
+    sch::open_record<&MidiZoneCounts::extras, kZoneCountsFields>("midiZoneCounts");
 inline constexpr std::array kZonesFields{
     sch::record<&MidiZones::in>("in", kZoneCountsDesc),
     sch::record<&MidiZones::out>("out", kZoneCountsDesc),
 };
-inline constexpr sch::RecordDesc kZonesDesc = sch::open_record<&MidiZones::extras>("midiZones", kZonesFields);
+inline constexpr sch::RecordDesc kZonesDesc = sch::open_record<&MidiZones::extras, kZonesFields>("midiZones");
 
 inline constexpr std::array kDeviceSettingsFields{
     sch::variant<&MidiDeviceSettings::device>("device", kMidiDeviceKinds),
@@ -138,18 +137,18 @@ inline constexpr std::array kControlFields{
     sch::scalar_with<&MidiControl::channel>("channel", kChannelCodec, {.min = 0, .max = kFollowChannel, .words = {}}),
     sch::optional<&MidiControl::number>("number", kNoteOrCc),
 };
-inline constexpr sch::RecordDesc kControlDesc = sch::open_record<&MidiControl::extras>("midiControl", kControlFields);
+inline constexpr sch::RecordDesc kControlDesc = sch::open_record<&MidiControl::extras, kControlFields>("midiControl");
 inline constexpr sch::FieldDesc kControlValue = sch::value_record(kControlDesc);
 
 inline constexpr std::array kParamBindingFields{
     sch::record<&ParamBindingTarget::param>("param", kParamTargetDesc),
     sch::scalar<&ParamBindingTarget::scope>("scope", {.words = kParamScopeWords}),
 };
-inline constexpr sch::RecordDesc kParamBindingDesc = sch::closed_record("midiParamBinding", kParamBindingFields);
+inline constexpr sch::RecordDesc kParamBindingDesc = sch::closed_record<kParamBindingFields>("midiParamBinding");
 inline constexpr std::array kCommandBindingFields{
     sch::scalar<&CommandBindingTarget::command>("command", {.words = kCommandWords}),
 };
-inline constexpr sch::RecordDesc kCommandBindingDesc = sch::closed_record("midiCommandBinding", kCommandBindingFields);
+inline constexpr sch::RecordDesc kCommandBindingDesc = sch::closed_record<kCommandBindingFields>("midiCommandBinding");
 
 /// One per alternative of BindingTarget, in its order.
 inline constexpr std::array kBindingTargetAlternatives{
@@ -163,7 +162,7 @@ inline constexpr std::array kBindingFields{
     sch::optional<&MidiBinding::control>("control", kControlValue),
     sch::variant<&MidiBinding::target>("target", kBindingTargetKinds),
 };
-inline constexpr sch::RecordDesc kBindingDesc = sch::open_record<&MidiBinding::extras>("midiBinding", kBindingFields);
+inline constexpr sch::RecordDesc kBindingDesc = sch::open_record<&MidiBinding::extras, kBindingFields>("midiBinding");
 inline constexpr sch::FieldDesc kBindingValue = sch::value_record(kBindingDesc);
 
 inline constexpr std::array kMappingsFields{
@@ -174,11 +173,11 @@ inline constexpr std::array kMappingsFields{
 
 inline constexpr std::array kFollowChannelFields{
     sch::scalar_with<&FollowChannel::channel_or_zone>("channel", kChannelCodec,
-                                                      {.min = 0, .max = kUpperZoneChannel, .words = {}}),
+	                                                  {.min = 0, .max = kUpperZoneChannel, .words = {}}),
     sch::optional<&FollowChannel::device>("device", mapping_detail::kDevice),
 };
 inline constexpr sch::RecordDesc kFollowChannelDesc =
-    sch::open_record<&FollowChannel::extras>("midiFollowChannel", kFollowChannelFields);
+    sch::open_record<&FollowChannel::extras, kFollowChannelFields>("midiFollowChannel");
 inline constexpr sch::FieldDesc kFollowChannelValue = sch::value_record(kFollowChannelDesc);
 
 using FollowChannels = decltype(MidiFollowSettings::channels);
@@ -196,7 +195,7 @@ template <std::size_t... I>
 }
 inline constexpr auto kFollowChannelsFields = follow_channels_fields(std::make_index_sequence<kNumFollowChannels>{});
 static_assert(sch::keys_unique(kFollowChannelsFields));
-inline constexpr sch::RecordDesc kFollowChannelsDesc = sch::closed_record("midiFollowChannels", kFollowChannelsFields);
+inline constexpr sch::RecordDesc kFollowChannelsDesc = sch::closed_record<kFollowChannelsFields>("midiFollowChannels");
 
 inline constexpr std::array kFeedbackFields{
     sch::scalar<&FollowFeedback::channel>("channel", {.words = kFeedbackChannelWords}),
@@ -204,7 +203,7 @@ inline constexpr std::array kFeedbackFields{
     sch::scalar<&FollowFeedback::filter>("filter"),
 };
 inline constexpr sch::RecordDesc kFeedbackDesc =
-    sch::open_record<&FollowFeedback::extras>("midiFollowFeedback", kFeedbackFields);
+    sch::open_record<&FollowFeedback::extras, kFeedbackFields>("midiFollowFeedback");
 
 inline constexpr std::array kFollowFields{
     sch::record<&MidiFollowSettings::channels>("channels", kFollowChannelsDesc),
@@ -221,13 +220,13 @@ static_assert(sch::keys_unique(kFollowFields));
 
 /// @brief A device's settings (SETTINGS/MIDI/Devices/<label>.json): unknown keys kept.
 inline constexpr sch::RecordDesc kMidiDeviceSettingsDesc =
-    sch::open_record<&MidiDeviceSettings::extras>("midiDevice", midi_settings_detail::kDeviceSettingsFields);
+    sch::open_record<&MidiDeviceSettings::extras, midi_settings_detail::kDeviceSettingsFields>("midiDevice");
 /// @brief A mappings file (SETTINGS/MIDI/Mappings/<name>.json): unknown keys kept.
 inline constexpr sch::RecordDesc kMidiMappingsDesc =
-    sch::open_record<&MidiMappings::extras>("midiMappings", midi_settings_detail::kMappingsFields);
+    sch::open_record<&MidiMappings::extras, midi_settings_detail::kMappingsFields>("midiMappings");
 /// @brief MIDI follow's settings (SETTINGS/MIDI/Follow.json): unknown keys kept.
 inline constexpr sch::RecordDesc kMidiFollowDesc =
-    sch::open_record<&MidiFollowSettings::extras>("midiFollow", midi_settings_detail::kFollowFields);
+    sch::open_record<&MidiFollowSettings::extras, midi_settings_detail::kFollowFields>("midiFollow");
 
 inline constexpr sch::Schema<MidiDeviceSettings> kMidiDeviceSettingsSchema{&kMidiDeviceSettingsDesc};
 inline constexpr sch::Schema<MidiMappings> kMidiMappingsSchema{&kMidiMappingsDesc};

@@ -18,17 +18,22 @@
 // The sample read head's reads and read loop (dsp/fixed/sample_read/read_head.h) against the legacy reader's records:
 // its native, windowed-sinc and linear runs (R7 to R9) and its whole reads (R11), with their faults.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/sample_read/mixed_in.h"
 #include "dsp/fixed/sample_read/read_head.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
+#include "dsp/fixed/sample_read/stage.h"
 #include "read_head_chunks.h"
 #include "time_stretcher_records.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 /// The reads' staging, as the engine owns one.
@@ -132,7 +137,7 @@ bool loop_matches(const Row& row, bool low_level_loop, int32_t& misses) {
 	std::vector<std::byte> cache(static_cast<std::size_t>(row.frames) * 6 + 64);
 	const bool reading =
 	    ReadHead::read(state, chunks, bounds, output, row.frames, Increment::from_raw(row.increment), row.width,
-	                   row.kernel, row.cache ? cache.data() : nullptr, staging, direction(row.direction));
+		               row.kernel, row.cache ? cache.data() : nullptr, staging, direction(row.direction));
 	misses += chunks.misses();
 	return reading == row.reading_after && same_words(out, row.out_after) && same(state, row.after, src);
 }

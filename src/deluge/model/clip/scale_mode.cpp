@@ -2,15 +2,19 @@
 /// @brief An instrument clip into and out of scale mode, and the key's root moved under it.
 
 #include "model/clip/scale_mode.h"
-
+#include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/scale_change_request.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
-#include "util/notify.h"
+#include "project/clip_address.h"
+
+import std.compat;
+import deluge.music.core;
 
 namespace deluge::model {
 
@@ -61,7 +65,7 @@ int32_t change_root_note(InstrumentClip& clip, Song& song, int32_t root, int32_t
 	const int32_t pitch = clip.getYNoteFromYVisual(visual, &song);
 	(void)deluge::edits::change_scale(
 	    song, deluge::edits::scale::ChangeRoot{.root = static_cast<int16_t>(root),
-	                                           .clip_keeping_scroll = project::ClipAddress{.clip_id = clip.id()}});
+		                                       .clip_keeping_scroll = project::ClipAddress{.clip_id = clip.id()}});
 	const int32_t change = clip.getYVisualFromYNote(pitch, &song) - visual;
 	clip.yScroll += change;
 	return change;

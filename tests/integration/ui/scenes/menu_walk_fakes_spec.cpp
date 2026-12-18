@@ -7,19 +7,26 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/groups.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 
 #include "support/fake_menu_shell.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

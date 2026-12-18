@@ -1,5 +1,6 @@
 #include "playback/clock_output_scheduler.h"
 
+#include <cstdint>
 #include <utility>
 
 #include "cppspec.hpp"

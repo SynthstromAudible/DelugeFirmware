@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
@@ -27,13 +26,8 @@
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
 
 /// @file
 /// @brief fp::String: a Karplus-Strong string with dispersion, over delay lines its owner holds, in float, written once

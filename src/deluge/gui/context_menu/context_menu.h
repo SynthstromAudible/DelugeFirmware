@@ -17,10 +17,11 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
-#include <cstdint>
-#include <span>
+#include "hid/display/oled_canvas/canvas.h"
+import std.compat;
 
 namespace deluge::gui {
 

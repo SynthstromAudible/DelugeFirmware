@@ -1,15 +1,24 @@
-#include "modulation/params/param.h"
+#include "host/chains/params.h"
+#include "instruments/classic/params.h"
+#include "modulation/params/param.h" // IWYU pragma: keep — declares namespace deluge::modulation::params, which an alias names
+#include "plugin/types/param.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/scene.h" // for the CustomItem concrete override in this file only -- node.h never
                             // includes this itself, see its file-level note.
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/meters.h"
-#include "ui/widgets/oled/values.h"
+#include "ui/widgets/oled/value_steps.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
 #include <type_traits>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::menu;

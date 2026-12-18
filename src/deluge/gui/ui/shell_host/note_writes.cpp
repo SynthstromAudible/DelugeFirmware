@@ -4,11 +4,14 @@
 ///        held notes' semitone move and their ride on the clip view's scroll, each one `MoveNotes` that carries the
 ///        presses to where their notes went.
 
-#include "gui/ui/shell_host/note_writes.h"
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 
 #include "base/fixed_vector.h"
 #include "board_config.h"
@@ -16,8 +19,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_note_mode.h"
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -25,6 +26,7 @@
 #include "model/edits/add_note.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/pad_notes.h"
@@ -38,14 +40,16 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
-#include "music/western/accidental_display.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
@@ -54,21 +58,14 @@
 #include "gui/ui/shell_host/note_popup.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
-#include "project/drum_type.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_writes.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
+
+import deluge.music.western;
 
 namespace deluge::gui::shell_host {
 
@@ -177,7 +174,7 @@ void knobs_on_held_note() {
 		    bridge::row_target(*currentSong, note_edit::span_of(*single).row);
 		Note* note =
 		    target ? target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(single->pos)))
-		           : nullptr;
+			       : nullptr;
 		if (note != nullptr && note->pos == static_cast<int32_t>(single->pos)) {
 			deluge::gui::shell_host::set_mod_region(
 			    note->pos, bridge::distance_to_next_note(*currentSong, *clip, *target->row, *note), target->address);
@@ -353,7 +350,7 @@ public:
 		const PressLength sized = press_length(*target, start, width);
 		const std::optional<SquarePress> kind =
 		    shell_host::press_square(row, static_cast<int32_t>(sized.start), static_cast<int32_t>(width),
-		                             static_cast<int32_t>(sized.length), extend_previous, sized.stretch_to);
+			                         static_cast<int32_t>(sized.length), extend_previous, sized.stretch_to);
 		// The notes the press reaches, found again after any write.
 		const std::optional<bridge::RowTarget> after = bridge::row_target(*currentSong, row);
 		if (!kind.has_value() || !after) {
@@ -397,7 +394,7 @@ public:
 		    std::min(square_end, static_cast<uint32_t>(bridge::loop_length_of(*target))) - square_start;
 		const std::optional<int32_t> length_after =
 		    shell_host::press_tail(row, blurred, static_cast<int32_t>(pos), static_cast<int32_t>(length),
-		                           static_cast<int32_t>(square_start), static_cast<int32_t>(width));
+			                       static_cast<int32_t>(square_start), static_cast<int32_t>(width));
 		if (length_after.has_value()) {
 			if (target->clip->output->type == OutputType::KIT) {
 				select_drum(target->row->drum);
@@ -1043,12 +1040,12 @@ std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t sta
 		edits::SetNoteLength edit{row, square.first, previous->getLength() + start + width - square.note_end};
 		return edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep) == Error::NONE
 		           ? std::optional{SquarePress::EXTENDED}
-		           : std::nullopt;
+				   : std::nullopt;
 	}
 	edits::PlaceNote edit{row, start, length, width};
 	return edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep) == Error::NONE && edit.placed()
 	           ? std::optional{SquarePress::PLACED}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int32_t pos, int32_t length,

@@ -18,8 +18,7 @@
 #pragma once
 
 #include "project/param_address.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ParamCollection;
 class ModelStackWithAutoParam;

@@ -10,9 +10,3 @@ target_include_directories(deluge_ui_level3 PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../..
     ${CMAKE_CURRENT_LIST_DIR}/../../../include
 )
-set_target_properties(deluge_ui_level3 PROPERTIES
-    C_STANDARD 23
-    C_STANDARD_REQUIRED YES
-    CXX_STANDARD 26
-    CXX_STANDARD_REQUIRED YES
-)

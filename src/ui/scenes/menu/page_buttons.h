@@ -4,14 +4,15 @@
 /// @brief SYNTH/KIT/MIDI/CV/CROSS_SCREEN/SCALE on a horizontal page: their presses and their LEDs --
 ///        `HorizontalMenu::buttonAction` and `updateSelectedMenuItemLED`.
 
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

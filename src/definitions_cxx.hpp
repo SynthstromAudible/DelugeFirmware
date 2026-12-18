@@ -18,6 +18,7 @@
 #pragma once
 #include "base/error.h"
 #include "base/sample_rate.h"
+#include "board_config.h"
 #include "board_layout.hpp" // board pad/indicator/numeric dimensions (HAL-free, shared with the BSP)
 #include "definitions.h"
 #include "dsp/fixed/interpolation/limits.h"
@@ -47,10 +48,7 @@
 #include "ui/widgets/core/metrics.h"
 #include "util/misc.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <type_traits>
+import std.compat;
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1

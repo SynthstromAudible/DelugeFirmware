@@ -16,6 +16,8 @@
  */
 
 #include "model/project_bridge/row_stack.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/param_held.h"
 
 #include "model/clip/instrument_clip.h"
@@ -27,8 +29,10 @@
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 
-#include <utility>
+import std.compat;
 
 namespace deluge::bridge {
 

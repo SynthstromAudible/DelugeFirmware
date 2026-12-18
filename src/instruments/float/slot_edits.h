@@ -20,13 +20,9 @@
 #include "effects/slot_state.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/state.h"
+#include "synth/matrix_float/descriptors.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The edits a float layer's slot chain takes: a slot added with a fresh id, a slot's kind changed, a slot
@@ -75,7 +71,7 @@ template <class State>
 	for (std::size_t k = 0; k < std::min<std::size_t>(chain.count, effects::kMaxSlots); ++k) {
 		if (chain.slots[k].id == id) {
 			chain.slots[k].kind = std::move(kind);
-			chain.slots[k].state = serialization::Value::makeMap();
+			chain.slots[k].state = serialization::Value::make_map();
 			drop_slot_cables(state.layers[layer], id);
 			break; // ids are unique
 		}

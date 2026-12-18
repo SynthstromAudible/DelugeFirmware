@@ -4,8 +4,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/markers.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief A sample's four markers over its waveform on the main pads.

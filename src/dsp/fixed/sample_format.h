@@ -19,7 +19,7 @@
 /// @file
 /// @brief The fixed library's sample format: 24-bit PCM, and the 1.0 its rates and crossfades count to.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

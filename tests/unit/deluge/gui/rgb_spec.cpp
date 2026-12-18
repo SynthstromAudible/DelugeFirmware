@@ -1,6 +1,7 @@
 #include "hid/led/draw_square.h"
+
 #include "ui/gfx/grid/rgb.h"
-#include "util/functions.h"
+#include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

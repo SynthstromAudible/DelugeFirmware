@@ -3,8 +3,7 @@
 /// @file
 /// @brief Boxed<T>: an optional value held out of line, so a record that rarely holds it stays small.
 
-#include <memory>
-#include <utility>
+import std;
 
 namespace deluge::project {
 

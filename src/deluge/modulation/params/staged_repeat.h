@@ -16,11 +16,9 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
 
-#include <atomic>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 class InstrumentClip;
 namespace deluge::bridge {

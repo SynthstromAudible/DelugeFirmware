@@ -2,7 +2,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include <string_view>
+import std;
 
 /// @file
 /// @brief The rename window: a title, and the name being typed in a box.

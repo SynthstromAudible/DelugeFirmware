@@ -50,12 +50,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "model/clip/clip.h"
@@ -66,11 +64,12 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
-#include "processing/sound/sound_drum.h"
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/load/cancel_result.h"
 #include "storage/load/instrument_load.h"
+#include "storage/preset_acquisition.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 

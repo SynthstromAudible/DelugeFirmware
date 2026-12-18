@@ -8,18 +8,29 @@
 // The L1 engines on the host: each engine family through a voice, a source and an engine written against the
 // contracts alone, and a voice whose sound changes mode while it sounds.
 
+#include "dsp/core/fixed_point.h"
+#include "modulation/params/param.h"
+#include "synth/engines/engine.h"
+#include "synth/sources/source.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
 #include "synth/engines/slot_engine.h"
 #include "synth/sources/oscillator_source.h"
 
+#include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include "support/printers/fixed_point_printer.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using namespace deluge::synth::test;

@@ -15,12 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/fixed/sample_read/stage.h"
+#include "dsp/fixed/interpolation/interpolator.h"
+#include "dsp/fixed/sample_read/frame_source.h"
 
 #include <argon.hpp>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 namespace deluge::dsp::fixed::sample_read {
 

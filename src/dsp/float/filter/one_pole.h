@@ -18,15 +18,10 @@
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::OnePole: the topology-preserving one-pole low- and high-pass, in float, written once over its value

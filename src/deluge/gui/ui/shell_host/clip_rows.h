@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's `ClipRowFacts`: what an instrument clip's rows show on the main pads, read from the song.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class ClipRowFacts;
 } // namespace deluge::ui::scenes::bind

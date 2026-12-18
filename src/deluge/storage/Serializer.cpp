@@ -15,29 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
-#include "io/debug/log.h"
-#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
-#include "model/drum/gate_drum.h"
-#include "model/drum/midi_drum.h"
-#include "model/instrument/cv_instrument.h"
-#include "model/instrument/kit.h"
-#include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
-#include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/sync.h"
+#include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
 #include "serialization/release_version.h"
 #include "serialization/value.h"
-#include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
-#include "util/try.h"
+#include "util/c_string.h"
+import std.compat;
 #include <string.h>
 
 /*******************************************************************************
@@ -58,7 +48,7 @@ void Serializer::writeValue(const deluge::serialization::Value& /*members*/) {
 void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
 	bool sawChild = false;
 	for (const auto& [name, value] : members.entries()) {
-		if (value.isScalar()) {
+		if (value.is_scalar()) {
 			if (sawChild) {
 				FREEZE_WITH_ERROR("SV02");
 				return;
@@ -72,7 +62,7 @@ void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
 }
 
 void XMLSerializer::writeElement(char const* name, const deluge::serialization::Value& value) {
-	if (value.isArray()) {
+	if (value.is_array()) {
 		writeArrayStart(name);
 		for (const auto& item : value.items()) {
 			for (const auto& [itemName, itemValue] : item.entries()) {
@@ -85,7 +75,7 @@ void XMLSerializer::writeElement(char const* name, const deluge::serialization::
 	writeOpeningTagBeginning(name);
 	bool hasChildren = false;
 	for (const auto& [key, member] : value.entries()) {
-		if (member.isScalar()) {
+		if (member.is_scalar()) {
 			writeAttribute(key.c_str(), member.str().c_str());
 		}
 		else {
@@ -98,7 +88,7 @@ void XMLSerializer::writeElement(char const* name, const deluge::serialization::
 	}
 	writeOpeningTagEnd();
 	for (const auto& [key, member] : value.entries()) {
-		if (!member.isScalar()) {
+		if (!member.is_scalar()) {
 			writeElement(key.c_str(), member);
 		}
 	}

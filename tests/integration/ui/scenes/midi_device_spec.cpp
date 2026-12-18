@@ -24,12 +24,25 @@
 ///     state string with the frozen one: the port is compared with main's answer, not with a restatement of its own
 ///     rule.
 
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
+#include "io/midi/learned_midi.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "support/spec_device.h"
+#include "synth/modulation/cable.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -43,10 +56,12 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
@@ -58,6 +73,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "ui/widgets/core/style.h"
 #include "util/sound_menu_open.h"
 
 #include "support/global_guest_menu.h"
@@ -68,12 +84,9 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 
 #include <algorithm>
@@ -87,8 +100,16 @@
 #include <utility>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
+
+import deluge.midi.device;
+import deluge.midi.device_id;
+import deluge.midi.protocol;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -130,7 +151,7 @@ spec::OracleTable& table() {
 
 /// @brief Point the app's current song at the fixture's, as a booted app's is while the page is open.
 void install_song(Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 }
 
 /// @brief The frozen values of (@p path, @p column) as a list, or one entry saying where a miss was looked for.
@@ -432,7 +453,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		// is the cable takes its default in every clip.
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		InstrumentClip* synth_clip = spec::detail::make_session_clip(f.song);
 		ParamManagerForTimeline params;
@@ -467,7 +488,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		expect(recorded(deluge::project::OwnerId::instrument(*synth->id()), *synth_clip)).to_equal(std::optional{want});
 		expect(recorded(deluge::project::OwnerId::drum(*drum->id()), *f.clip)).to_equal(std::optional{want});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("writes each of the four per-device clock/relative/thru toggles to its own field, and only it", _ {

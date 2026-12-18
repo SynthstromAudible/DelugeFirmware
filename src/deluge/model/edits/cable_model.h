@@ -1,15 +1,14 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/cable_records.h"
 #include "instruments/classic/mod_matrix.h"
+#include "plugin/types/param.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "synth/modulation/cable.h"
 
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 class Song;
 

@@ -15,6 +15,10 @@
 #include <string>
 #include <string_view>
 
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace arp = deluge::arp;

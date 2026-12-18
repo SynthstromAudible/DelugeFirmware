@@ -11,37 +11,44 @@
 /// is the constant table in `automation/context.h`. The present steps are `present_grid.cpp` and
 /// `automation/present_oled.cpp`.
 
+#include "base/int_limits.h"
+#include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/track_sidebar.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
-struct Song;
+class Song;
 }
 
 namespace deluge::ui::scenes::services {
@@ -492,7 +499,7 @@ private:
 	/// @brief The rename scene on the MIDI clip's CC the editor shows.
 	shell::Result open_cc_rename();
 	/// @brief A type button on an instrument clip: the selection cleared, then the track's type through `TrackOps`.
-	shell::Result type_button(project::TrackKind kind, bool on, const shell::UiContext& ctx);
+	shell::Result type_button(project::TrackKind kind, bool on);
 	/// @brief SCALE on an instrument clip, as the instrument clip screen takes it: a kit's press alerts on KIT's LED;
 	///        otherwise LEARN held learns the user scale, SHIFT in scale mode opens the scale list, one row auditioned
 	///        takes the root from it, and a plain press holds the scale-button mode (the key shown, the default root
@@ -550,7 +557,7 @@ private:
 	/// The main pads' scroll and zoom slides, from the pads as they last settled.
 	widgets::grid::Slides slides_;
 	std::optional<uint32_t> blink_anchor_ms_{};
-	uint32_t blink_fired_step_ = UINT32_MAX;
+	uint32_t blink_fired_step_ = base::kMaxOf<uint32_t>;
 	/// The note editor's selected row's blink (legacy's `NOTE_ROW_BLINK` timer): stopped while the row does not blink,
 	/// the next note editor frame starting it, on.
 	services::RowBlink row_blink_{services::kRowBlinkMs};

@@ -17,14 +17,12 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 class Song;
 

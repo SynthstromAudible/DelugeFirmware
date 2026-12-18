@@ -2,25 +2,20 @@
 /// @brief The host's `bind::PatternLoad`: the pattern load browser's reads, through `PatternLoader`, into the current
 ///        clip as the clip view shows it.
 
-#include "gui/ui/shell_host/pattern_load_port.h"
+#include "base/error.h"
 
-#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/pattern_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "storage/byte_channel.h"
 #include "storage/load/pattern_loader.h"
 #include "storage/make_folder.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
 #include "util/notify.h"
 
 #include "base/error.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 using deluge::storage::load::patternLoader;
 using deluge::storage::load::PatternPasteMode;

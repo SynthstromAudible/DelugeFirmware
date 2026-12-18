@@ -5,8 +5,10 @@
 // a superseded load that never lands are pinned through the browser by audio-load-ab and the sample-claim scenario's
 // supersede legs.
 
-#include "base/error.h"
 #include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
+#include "model/lane_owner.h"
+#include "modulation/params/param.h"
 #include "processing/players/playing_value.h"
 #include "storage/browse/sample_preview.h"
 #include "support/param_values.h"
@@ -27,13 +29,14 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "model/model_stack.h"
 #include "processing/players/player_commands.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
 #include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::storage::browse::PreviewSound;
 using deluge::storage::browse::SamplePreviewer;

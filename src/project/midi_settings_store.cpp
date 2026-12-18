@@ -16,12 +16,11 @@
  */
 
 #include "project/midi_settings_store.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_settings.h"
 
-#include <algorithm>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

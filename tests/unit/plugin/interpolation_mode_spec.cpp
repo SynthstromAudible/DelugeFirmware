@@ -1,8 +1,8 @@
 #include "plugin/types/interpolation_mode.h"
 
-#include "cppspec.hpp"
-
 #include <utility>
+
+#include "cppspec.hpp"
 
 using deluge::plugin::InterpolationMode;
 

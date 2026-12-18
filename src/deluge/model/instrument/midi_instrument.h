@@ -17,16 +17,24 @@
 
 #pragma once
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "midi/protocol/member_channel_allocator.h"
+#include "model/instrument/instrument.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
+#include "model/model_stack.h"
+#include "model/output.h"
+#include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
 #include "project/doc_output.h"
+#include "project/owner_key.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
 #include "util/containers.h"
-#include "util/string.h"
-#include <array>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
+#include <etl/string.h>
 
 class ModelStack;
 class ModelStackWithThreeMainThings;

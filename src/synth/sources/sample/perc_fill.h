@@ -16,9 +16,7 @@
  */
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::synth {
 

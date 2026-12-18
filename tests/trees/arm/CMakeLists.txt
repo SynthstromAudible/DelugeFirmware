@@ -13,6 +13,7 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 if(NOT CMAKE_TOOLCHAIN_FILE)
   set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/../../../cmake/arm-linux-clang.cmake)
 endif()
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeTestsArm)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 # The DSP library's DX7 kernel (fixed/dx7/neon_fm_kernel.s) and the dsp specs' test-local copy of it are assembled here.
@@ -30,6 +31,10 @@ add_compile_options($<$<COMPILE_LANGUAGE:ASM>:-x> $<$<COMPILE_LANGUAGE:ASM>:asse
 add_link_options(${CPU_OPTIONS})
 
 set(DELUGE_TEST_TREE arm)
+# Every compile checks the standard library's preconditions (span and container bounds among them), so a read past an
+# end fails the spec rather than going unseen at the tree's optimisation level. Tree-wide, not per target: the std
+# module is built once for the tree, and libstdc++'s inline code differs under the macro.
+add_compile_definitions(_GLIBCXX_ASSERTIONS)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/specs.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/libs.cmake)
 

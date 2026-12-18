@@ -6,14 +6,12 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
-#include <optional>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 
-/// @brief A Writer that builds a Value tree: a record is a Map, a list an Array, a real a NUMBER scalar in its
-/// shortest exact form, `true`/`false`/`null` LITERAL scalars.
+/// @brief A Writer that builds a Value tree: a record is a Map, a list an Array, a real a number in its shortest exact
+/// form, a bool `true` or `false`, a null `null`.
 class ValueWriter final : public Writer {
 public:
 	void begin_record() override;

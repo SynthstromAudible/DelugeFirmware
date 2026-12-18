@@ -109,8 +109,13 @@
 ///
 /// @note Like `menu_scripts_spec.cpp`, this file may include `gui/` and `hid/`; the library may not.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "libdeluge/board.h"
+#include "memory/heaps.h"
+#include "project/clip_address.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -120,22 +125,22 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/services/global_controls.h"
-#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -158,16 +163,20 @@
 
 #include "support/real_services.h"
 #include "support/slicer_host_open.h"
-#include "unit/ui/shell/support/script_runner.h"
-
-#include "cppspec.hpp"
+#include "ui/widgets/core/style.h"
 
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "support/menu_context.h"
+
+#include "unit/ui/shell/support/script_runner.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge;

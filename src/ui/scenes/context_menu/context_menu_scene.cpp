@@ -19,9 +19,13 @@
 /// @brief The `Descriptor` table and the scene. See `context_menu_scene.h`.
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "instruments/classic/sound_state.h"
+#include "project/launch_style.h"
+#include "project/owner_key.h"
+#include "serialization/value.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/present_window.h"
 
-#include "music/scales.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -30,32 +34,35 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/context_menu_items.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
-#include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/views/oled/context_menu.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
 #include "project/audio_input.h"
 #include "project/setting_group.h"
 #include "ui/gfx/grid/pad_grid.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdlib>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
+
+import deluge.music.core;
 
 namespace deluge::ui::scenes::context_menu {
 
@@ -317,10 +324,10 @@ std::optional<std::string_view> footer_audio_source(const menu::MenuContext& ctx
 	const std::optional<uint32_t> record_from = recordable_track_in_song(ctx, recording_from_of(ctx));
 	const std::optional<serialization::Value> name =
 	    record_from ? project::read_setting(*ctx.model,
-	                                        project::SettingAddress{.group = project::SettingGroupId::TRACK,
-	                                                                .owner = project::TrackAddress{*record_from}},
-	                                        "name")
-	                : std::nullopt;
+		                                    project::SettingAddress{.group = project::SettingGroupId::TRACK,
+		                                                            .owner = project::TrackAddress{*record_from}},
+		                                    "name")
+		            : std::nullopt;
 	if (!name) {
 		// Legacy's own literal, not an l10n id: `AudioInputSelector::renderOLED` (`audio_input_selector.cpp`)
 		// hard-codes "No track", as it does the two `popupTextTemporary` strings in `padAction`.
@@ -717,7 +724,7 @@ constexpr deluge::ui::widgets::core::LedState kLedOff{deluge::ui::widgets::core:
 /// `ClearSong::focusRegained`: LOAD blinks; SAVE, SYNTH, KIT, CROSS-SCREEN, CLIP, SESSION and SCALE are off.
 constexpr std::array kClearSongLeds{
     LedSetting{.led = led(ButtonId::Load),
-               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
+	           .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
     LedSetting{.led = led(ButtonId::Save), .state = kLedOff},
     LedSetting{.led = led(ButtonId::Synth), .state = kLedOff},
     LedSetting{.led = led(ButtonId::Kit), .state = kLedOff},
@@ -730,14 +737,14 @@ constexpr std::array kClearSongLeds{
 /// `ContextMenuForLoading::focusRegained`: LOAD blinks, SAVE is off.
 constexpr std::array kForLoadingLeds{
     LedSetting{.led = led(ButtonId::Load),
-               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
+	           .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
     LedSetting{.led = led(ButtonId::Save), .state = kLedOff},
 };
 
 /// `ContextMenuForSaving::focusRegained`: SAVE blinks, LOAD is off.
 constexpr std::array kForSavingLeds{
     LedSetting{.led = led(ButtonId::Save),
-               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
+	           .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal)},
     LedSetting{.led = led(ButtonId::Load), .state = kLedOff},
 };
 
@@ -745,7 +752,7 @@ constexpr std::array kForSavingLeds{
 /// menu beneath (which puts LEARN out outside its own learn).
 constexpr std::array kMidiLearnLeds{
     LedSetting{.led = led(ButtonId::Learn),
-               .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast)},
+	           .state = deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast)},
 };
 
 constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescriptors{{
@@ -753,94 +760,94 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
     // what `ResetSettingsAction` selects in legacy.
     {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_flash},
     {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK,
-     .options = kConfirmOptions,
-     .accept = accept_reset_community_features},
+	 .options = kConfirmOptions,
+	 .accept = accept_reset_community_features},
     {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_midi_follow},
     {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_midi_devices},
     {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_all},
     {.title = String::STRING_FOR_AUDIO_SOURCE,
-     .options = kAudioSourceOptions,
-     .accept = accept_audio_source,
-     .initial_option = initial_audio_source,
-     .on_move = on_move_audio_source,
-     .footer = footer_audio_source},
+	 .options = kAudioSourceOptions,
+	 .accept = accept_audio_source,
+	 .initial_option = initial_audio_source,
+	 .on_move = on_move_audio_source,
+	 .footer = footer_audio_source},
     {.title = String::STRING_FOR_SAMPLES,
-     .options = kSampleBrowserKitOptions,
-     .accept = accept_sample_browser_kit,
-     .options_now = sample_browser_kit_options_now,
-     .pad = sample_browser_pad,
-     .busy = sample_load_busy},
+	 .options = kSampleBrowserKitOptions,
+	 .accept = accept_sample_browser_kit,
+	 .options_now = sample_browser_kit_options_now,
+	 .pad = sample_browser_pad,
+	 .busy = sample_load_busy},
     {.title = String::STRING_FOR_LOAD_FILES,
-     .options = kSampleBrowserSynthOptions,
-     .accept = accept_sample_browser_synth,
-     .options_now = sample_browser_synth_options_now,
-     .pad = sample_browser_pad,
-     .busy = sample_load_busy},
+	 .options = kSampleBrowserSynthOptions,
+	 .accept = accept_sample_browser_synth,
+	 .options_now = sample_browser_synth_options_now,
+	 .pad = sample_browser_pad,
+	 .busy = sample_load_busy},
     {.title = String::STRING_FOR_DELETE_QMARK,
-     .options = kConfirmOptions,
-     .accept = accept_delete_file,
-     .leds = kForSavingLeds,
-     .accept_button = ButtonId::Save},
+	 .options = kConfirmOptions,
+	 .accept = accept_delete_file,
+	 .leds = kForSavingLeds,
+	 .accept_button = ButtonId::Save},
     {.title = String::STRING_FOR_CLEAR_SONG_QMARK,
-     .options = kConfirmOptions,
-     .accept = accept_clear_song,
-     .leds = kClearSongLeds},
+	 .options = kConfirmOptions,
+	 .accept = accept_clear_song,
+	 .leds = kClearSongLeds},
     {.title = String::STRING_FOR_STOP_EXPORT_STEMS_QMARK,
-     .options = kConfirmOptions,
-     .accept = accept_cancel_stem_export},
+	 .options = kConfirmOptions,
+	 .accept = accept_cancel_stem_export},
     {.title = String::STRING_FOR_DONE_EXPORT_STEMS, .options = kConfirmOptions, .accept = accept_close},
     {.title = String::STRING_FOR_MIDI_LEARN,
-     .options = kExitOptions,
-     .accept = accept_midi_learn,
-     .pad = session_mode_pad<exit_midi_learn>,
-     .leds = kMidiLearnLeds,
-     .on_back = exit_midi_learn,
-     .session_beneath = true,
-     .greyout = {.cols = 0x01, .rows = 0}},
+	 .options = kExitOptions,
+	 .accept = accept_midi_learn,
+	 .pad = session_mode_pad<exit_midi_learn>,
+	 .leds = kMidiLearnLeds,
+	 .on_back = exit_midi_learn,
+	 .session_beneath = true,
+	 .greyout = {.cols = 0x01, .rows = 0}},
     {.title = String::STRING_FOR_CONFIGURE_SONG_MACROS_SHORT,
-     .options = kExitOptions,
-     .accept = accept_macros,
-     .footer = footer_macro_kind,
-     .footer_style = deluge::ui::widgets::oled::OptionFooter::Plain,
-     .pad = session_mode_pad<exit_macros>,
-     .on_back = exit_macros,
-     .session_beneath = true,
-     .greyout = {.cols = 0x01, .rows = 0}},
+	 .options = kExitOptions,
+	 .accept = accept_macros,
+	 .footer = footer_macro_kind,
+	 .footer_style = deluge::ui::widgets::oled::OptionFooter::Plain,
+	 .pad = session_mode_pad<exit_macros>,
+	 .on_back = exit_macros,
+	 .session_beneath = true,
+	 .greyout = {.cols = 0x01, .rows = 0}},
     {.title = String::STRING_FOR_OVERWRITE_QMARK,
-     .options = kConfirmOptions,
-     .accept = accept_overwrite,
-     .pad = overwrite_pad,
-     .leds = kForSavingLeds,
-     .accept_button = ButtonId::Save},
+	 .options = kConfirmOptions,
+	 .accept = accept_overwrite,
+	 .pad = overwrite_pad,
+	 .leds = kForSavingLeds,
+	 .accept_button = ButtonId::Save},
     {.title = String::STRING_FOR_OPTIONS,
-     .options = kSaveOptions,
-     .accept = accept_save_option,
-     .options_now = save_options_now,
-     .pad = save_options_pad,
-     .leds = kForSavingLeds,
-     .accept_button = ButtonId::Save},
+	 .options = kSaveOptions,
+	 .accept = accept_save_option,
+	 .options_now = save_options_now,
+	 .pad = save_options_pad,
+	 .leds = kForSavingLeds,
+	 .accept_button = ButtonId::Save},
     {.title = String::STRING_FOR_LOAD_PRESET,
-     .options = kLoadPresetOptions,
-     .accept = accept_load_preset,
-     .leds = kForLoadingLeds,
-     .accept_button = ButtonId::Load},
+	 .options = kLoadPresetOptions,
+	 .accept = accept_load_preset,
+	 .leds = kForLoadingLeds,
+	 .accept_button = ButtonId::Load},
     {.title = String::STRING_FOR_SCALE,
-     .options = kSelectScaleOptions,
-     .accept = accept_select_scale,
-     .initial_option = select_scale_initial,
-     .options_now = select_scale_options_now},
+	 .options = kSelectScaleOptions,
+	 .accept = accept_select_scale,
+	 .initial_option = select_scale_initial,
+	 .options_now = select_scale_options_now},
     {.title = String::STRING_FOR_CLIP_SETTINGS,
-     .options = kClipSettingsOptions,
-     .accept = accept_clip_settings,
-     .options_now = clip_settings_options_now,
-     .pad = clip_settings_pad,
-     .submenu = clip_settings_submenu,
-     .opens = clip_settings_opens},
+	 .options = kClipSettingsOptions,
+	 .accept = accept_clip_settings,
+	 .options_now = clip_settings_options_now,
+	 .pad = clip_settings_pad,
+	 .submenu = clip_settings_submenu,
+	 .opens = clip_settings_opens},
     {.title = String::STRING_FOR_CLIP_MODE,
-     .options = kLaunchStyleOptions,
-     .accept = accept_launch_style,
-     .initial_option = launch_style_initial,
-     .on_move = launch_style_move},
+	 .options = kLaunchStyleOptions,
+	 .accept = accept_launch_style,
+	 .initial_option = launch_style_initial,
+	 .on_move = launch_style_move},
     {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_param_values},
 }};
 

@@ -17,15 +17,14 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/instrument/sound_target.h"
 #include "model/sample/pitch_scan.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/latest_sample_load.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 class AudioFile;
 class AudioFileHolder;

@@ -1,19 +1,24 @@
 #include "model/edits/attach_recorded_sample.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
-#include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "serialization/value.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/audio_file_vector.h"
 #include "storage/multi_range/multi_range.h"
 
+import std.compat;
 #include <strings.h>
 
 namespace deluge::edits {
@@ -53,7 +58,7 @@ Error AttachRecordedSample::apply(Context& ctx) {
 	}
 	sound->killAllVoices();
 	SetEngineSetting type{slot_, "osc" + std::to_string(source_ + 1) + "/type",
-	                      deluge::serialization::Value::makeScalar("sample")};
+	                      deluge::serialization::Value::make_text("sample")};
 	if (const Error error = type.apply(ctx); error != Error::NONE) {
 		return error;
 	}

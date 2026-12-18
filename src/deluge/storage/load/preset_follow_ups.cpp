@@ -18,8 +18,9 @@
 #include "storage/load/preset_follow_ups.h"
 
 #include "board_config.h"
+#include "storage/preset_acquisition.h"
 
-#include <array>
+import std;
 
 namespace deluge::storage::load {
 namespace {

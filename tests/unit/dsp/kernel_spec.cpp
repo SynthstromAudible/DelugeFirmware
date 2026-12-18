@@ -18,6 +18,8 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
+#include "dsp/core/sample.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
 #include "raw_words.h"
@@ -26,13 +28,14 @@
 
 #include <array>
 #include <concepts>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
 
 #include "run_kernels.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

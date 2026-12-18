@@ -19,8 +19,7 @@
 /// @file
 /// @brief A clamp that a NaN cannot get through.
 
-#include <algorithm>
-#include <concepts>
+import std;
 
 namespace deluge::dsp::fp {
 

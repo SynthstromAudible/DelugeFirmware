@@ -38,14 +38,11 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/dx7/lfo_delay.h"
 #include "dsp/fixed/dx7/lookup.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The DX7 patch's LFO: one shared low-frequency wave per patch, as one control kernel.

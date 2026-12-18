@@ -18,7 +18,7 @@
 
 #include "synth/sources/sample/sample_playback_port.h" // SamplePlaybackPort
 #include "synth/sources/source.h"                      // deluge::synth::Source, SourceBlock, SourceRenderResult
-#include <cstdint>
+import std.compat;
 
 /// @brief The sample-playback source (OscType::Sample) for one voice-source — the library-resident render
 /// orchestration of @ref deluge::synth::Source.

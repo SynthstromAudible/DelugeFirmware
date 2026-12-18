@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep — DELUGE_SCENARIO_DECLARE declares int32_t functions wherever it expands
 
 /// @file
 /// @brief The C ABI a stepped scenario exports, declared from its name.

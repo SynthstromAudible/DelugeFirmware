@@ -17,14 +17,11 @@
 
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h" // ui::shell::TextScratch
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

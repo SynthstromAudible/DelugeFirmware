@@ -3,7 +3,7 @@
 #include "storage/flash_storage.h"
 #include "ui/gfx/grid/rgb.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui {
 

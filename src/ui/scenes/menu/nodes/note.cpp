@@ -1,6 +1,8 @@
 #include "ui/scenes/menu/nodes/note.h"
 
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/notice_queue.h"
@@ -8,14 +10,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstring>
-#include <optional>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 using deluge::project::Iterance;
 

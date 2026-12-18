@@ -9,18 +9,22 @@
 #include "model/song/song.h"
 #include "storage/load/song_browser_seams.h"
 
-#include "cppspec.hpp"
-
-#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
-#include "support/spec_main.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
+
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include <expected>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

@@ -7,20 +7,33 @@
 #include "plugin/clap/ext/resources.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
+#include <algorithm>
 #include <clap/ext/params.h>
 #include <clap/host.h>
+#include <clap/id.h>
+#include <clap/plugin.h>
 #include <clap/version.h>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <map>
 #include <new>
 #include <optional>
+#include <span>
 #include <string>
+#include <tuple>
+#include <variant>
 #include <vector>
 
 namespace spec_clap {
@@ -210,13 +223,13 @@ struct Recorder {
 		return {.id = PluginId{"test.recorder"}, .kind = PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("value", deluge::serialization::Value::makeNumber(state.value));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("value", deluge::serialization::Value::make_integer(state.value));
 		return map;
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(StateError::NotAMap);
 		}
 		out.value = deluge::serialization::int_of(value.find("value")).value_or(out.value);
@@ -228,12 +241,12 @@ struct Recorder {
 		    FloatParam{.id = ParamId{3}, .name = "three", .min = -1.f, .max = 1.f, .default_value = 0.f},
 		    FloatParam{.id = ParamId{9}, .name = "nine", .min = 0.f, .max = 10.f, .default_value = 2.f},
 		    FloatParam{.id = ParamId{12},
-		               .name = "kind",
-		               .min = 0.f,
-		               .max = 2.f,
-		               .default_value = 0.f,
-		               .flags = ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting,
-		               .choices = kKinds},
+			           .name = "kind",
+			           .min = 0.f,
+			           .max = 2.f,
+			           .default_value = 0.f,
+			           .flags = ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting,
+			           .choices = kKinds},
 		};
 		return kParams;
 	}

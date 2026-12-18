@@ -3,13 +3,9 @@
 #include "io/file.hpp" // reuses deluge::io::Status / to_status / to_deluge_status
 #include "libdeluge/channel.h"
 #include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::io {
 

@@ -7,8 +7,6 @@
 #include "effects/state.h"
 #include "gui/l10n/param_names.h"
 #include "project/controller_mapping.h"
-#include "project/fx_chain.h"
-#include "project/instrument_slot.h"
 #include "project/song.h"
 #include "serialization/value.h"
 #include "ui/controls/board.h"
@@ -20,13 +18,7 @@
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

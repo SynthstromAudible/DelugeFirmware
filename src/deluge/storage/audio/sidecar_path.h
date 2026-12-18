@@ -20,9 +20,7 @@
 /// @file
 /// @brief Where a sample's sidecar lives on the card.
 
-#include <array>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::storage {
 

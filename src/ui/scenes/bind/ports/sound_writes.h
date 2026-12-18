@@ -5,15 +5,13 @@
 ///        transpose.
 
 #include "instruments/classic/sound_state.h"
-#include "midi/device_id.h"
+#include "instruments/classic/source_constants.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
 #include "ui/scenes/bind/target.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind {
 

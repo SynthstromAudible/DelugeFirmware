@@ -2,12 +2,9 @@
 
 #include "project/iterance.h"
 #include "project/note_address.h"
-#include "project/note_probability.h"
 #include "project/topology/ids.h"
 
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

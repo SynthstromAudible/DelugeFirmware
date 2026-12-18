@@ -4,18 +4,9 @@
 
 #include "model/session/session_model.h"
 
-#include <algorithm>
-#include <cctype>
-#include <cmath>
-#include <cstdlib>
-#include <iterator>
-#include <new>
-#include <string>
-#include <utility>
-#include <vector>
-
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
@@ -56,7 +47,6 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
-#include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "project/next_free_channel.h"
@@ -64,13 +54,10 @@
 #include "serialization/value.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
-#include "ui/scenes/bind/ports/session_edits.h"
-#include "util/notify.h"
 #include "util/outcome.h"
 #include "util/string.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
+
+import std.compat;
 
 namespace deluge::model::session_model {
 
@@ -232,7 +219,7 @@ void setup_new_clip(Clip& clip) {
 	}
 	edits::audioClipSettingFor(
 	    static_cast<AudioClip&>(clip), "overdubsShouldCloneAudioTrack",
-	    serialization::Value::makeNumber(currentSong->defaultAudioClipOverdubOutputCloning ? 1 : 0));
+	    serialization::Value::make_integer(currentSong->defaultAudioClipOverdubOutputCloning ? 1 : 0));
 }
 
 void resync_new_clip(Clip& clip, ModelStackWithTimelineCounter* stack) {
@@ -295,7 +282,7 @@ void copy_clip_name(const Clip& source, Clip& target, Output& output) {
 		name.resize(stem);
 		name += deluge::string::fromInt(counter++);
 	}
-	edits::clipSettingFor(target, "name", serialization::Value::makeScalar(std::string{name}));
+	edits::clipSettingFor(target, "name", serialization::Value::make_text(std::string{name}));
 }
 
 } // namespace
@@ -757,10 +744,10 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 		edits::Context ctx{*currentSong, currentSong->project};
 		const std::expected<project::ClipId, Error> handed =
 		    edits::hand_in(ctx, *clip, model::ClipList::SESSION, 0,
-		                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
-		                                      .addition = ActionAddition::NOT_ALLOWED,
-		                                      .break_history_without_step = true},
-		                   nullptr);
+			               edits::StepOpening{.type = ActionType::CLIP_EDIT,
+			                                  .addition = ActionAddition::NOT_ALLOWED,
+			                                  .break_history_without_step = true},
+			               nullptr);
 		if (!handed) {
 			return out_of_ram(); // the hand-in let go of the clip
 		}

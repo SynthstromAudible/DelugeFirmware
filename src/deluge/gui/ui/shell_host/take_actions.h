@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's TakeActions, built in `shell_host/take_actions.cpp`.
 
-#include <cstdint>
-
 class SampleRecorder;
 
 namespace deluge::ui::scenes::bind {

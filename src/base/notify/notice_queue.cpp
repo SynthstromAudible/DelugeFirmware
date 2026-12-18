@@ -1,6 +1,7 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include <cstring>
+
+import std.compat;
 
 namespace deluge::base::notify {
 

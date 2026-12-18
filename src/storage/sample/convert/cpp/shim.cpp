@@ -12,10 +12,7 @@
 #include "storage/audio/stream/convert.h"
 #include "storage/audio/stream/stitch.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 using namespace deluge::audio::stream;
 

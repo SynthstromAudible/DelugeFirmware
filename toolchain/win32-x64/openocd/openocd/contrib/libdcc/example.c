@@ -17,10 +17,9 @@
  *
  * to show how often the trace point was hit:
  * monitor trace point
-*/
+ */
 
-int main(void)
-{
+int main(void) {
 	dbg_write_str("hello world");
 
 	dbg_write_char('t');
@@ -35,11 +34,11 @@ int main(void)
 	static const unsigned short test_u16[] = {0x0123, 0x4567, 0x89AB, 0xCDEF, 0x0123, 0x4567, 0x89AB, 0xCDEF};
 	dbg_write_u16(test_u16, 8);
 
-	static const unsigned char test_u8[] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0XDD, 0xEE, 0xFF};
+	static const unsigned char test_u8[] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+	                                        0x88, 0x99, 0xAA, 0xBB, 0xCC, 0XDD, 0xEE, 0xFF};
 	dbg_write_u8(test_u8, 16);
 
-	while(1)
-	{
+	while (1) {
 		dbg_trace_point(0);
 	}
 }

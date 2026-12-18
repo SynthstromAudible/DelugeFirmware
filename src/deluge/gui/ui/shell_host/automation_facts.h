@@ -10,8 +10,6 @@
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class AutomationArrangement;
 class AutomationFacts;

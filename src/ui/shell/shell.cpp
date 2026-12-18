@@ -1,15 +1,29 @@
 #include "ui/shell/shell.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
+#include "libdeluge/control_surface.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
+#include "ui/shell/input_lowering.h"
+#include "ui/shell/leds.h"
+#include "ui/shell/notices.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <iterator>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::shell {
 

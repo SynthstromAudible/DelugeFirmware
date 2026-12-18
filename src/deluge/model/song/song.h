@@ -16,12 +16,11 @@
  */
 
 #pragma once
-#include "music/accidentals.h"
-
 #include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/master_chain.h"
-#include "effects/words.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -30,28 +29,21 @@
 #include "model/project_bridge/song_live.h"
 #include "model/song/song_view_state.h"
 #include "model/timeline_counter.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/structure_follow.h"
-#include "modulation/sync.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/scale_mapper.h"
-#include "music/scales.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 #include "project/owner_plugin.h"
 #include "project/song.h"
-#include "storage/flash_storage.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/preset_acquisition.h"
-#include "util/c_string.h"
-#include "util/containers.h"
-#include "util/etl_string.h"
-#include <atomic>
-#include <optional>
-#include <utility>
+
+#include <etl/string.h>
+
+import std.compat;
+import deluge.music.key_change;
 
 class MidiCommand;
 namespace deluge::storage {
@@ -153,7 +145,7 @@ public:
 	void rotateMusicalMode(int8_t change, int32_t pendingTranspose = 0, DetachedRowsSink* sink = nullptr);
 	/// Changes the musical mode of all scale mode clips: their notes move (NoteRegrouper), and the key's scale becomes
 	/// the change's target. @return The first clip's error, whose notes then stay where they were.
-	Error replaceMusicalMode(const deluge::music::ScaleChange& changes, bool affectMIDITranspose,
+	Error replaceMusicalMode(const deluge::music::KeyChange& changes, bool affectMIDITranspose,
 	                         deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose = 0,
 	                         DetachedRowsSink* sink = nullptr);
 	ParamManagerForTimeline* findParamManagerForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip = nullptr);
@@ -192,8 +184,8 @@ public:
 	/// the root.
 	deluge::music::PitchClassSet notesInScaleModeClips();
 	/// Returns a PitchClassSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
-	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
-	/// note it hangs off. @p clipToSkip, if given, is not counted.
+	/// counts as its lineage anchor under @p lineageKey (music/key_change/accidentals.cppm), so an accidental counts as
+	/// the in-key note it hangs off. @p clipToSkip, if given, is not counted.
 	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::Key& lineageKey,
 	                                                     InstrumentClip* clipToSkip = nullptr);
 

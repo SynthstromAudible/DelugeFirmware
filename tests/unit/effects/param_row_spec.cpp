@@ -1,10 +1,15 @@
+#include "effects/param_fragment.h"
 #include "effects/param_row.h"
 #include "effects/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstdint>
 #include <limits>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::plugin::ParamFlag;
@@ -16,9 +21,9 @@ namespace {
 constexpr std::array<ParamInfo, 2> kTable{{
     row(ParamId{118}, params::kDelayRate),
     row(ParamId{49}, params::kDelayFeedback,
-        {.default_value = std::numeric_limits<int32_t>::min(),
-         .scope = ParamScope::PerVoice,
-         .extra_flags = ParamFlag::Smoothed}),
+	    {.default_value = std::numeric_limits<int32_t>::min(),
+	     .scope = ParamScope::PerVoice,
+	     .extra_flags = ParamFlag::Smoothed}),
 }};
 constexpr std::array<ParamId, 2> kIds{ParamId{118}, ParamId{49}};
 constexpr std::array<EffectParam, 2> kDelayPair{params::kDelayRate, params::kDelayFeedback};

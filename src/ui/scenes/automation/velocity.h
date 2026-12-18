@@ -11,10 +11,7 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/widgets/grid/columns.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

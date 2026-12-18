@@ -109,14 +109,23 @@
 /// **Still owed, as a named edit:** seed `svc.mod_target` and re-record (`led Mod1 on` on the frames that install the
 /// services).
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/take_actions.h"
+#include "io/midi/midi_settings_app.h"
+#include "memory/heaps.h"
+#include "model/lane_owner.h"
+#include "modulation/params/param.h"
+#include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
+#include "project/midi_settings_store.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/param_values.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -124,23 +133,32 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/midi_device.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/scales.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/nodes/sound_unison.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/rename/rename_scene.h"
-#include "ui/scenes/services/view_state.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "io/midi/device_registry.h"
@@ -180,27 +198,33 @@
 // different keyword.
 #include "support/real_services.h"
 
-#include "unit/ui/shell/support/script_runner.h"
-
-#include "cppspec.hpp"
 #include "support/record_state.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
-#include "synth/modulation/patch_source.h"
+
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include <optional>
 #include <span>
 #include <utility>
+
+#include "unit/ui/shell/support/script_runner.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+
+import deluge.midi.protocol;
 
 using namespace deluge;
 
@@ -1100,7 +1124,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// not". One more is added here so the list is a real list rather than a pair -- the same cable
 		// `tables_2_spec`'s own mod-matrix goldens install.
 		Song* const previous_song = currentSong;
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(ctx, plain, 1234)).to_be_true();
 		PatchCableSet* const set = spec::menu_engine(ctx, *song.song).params->getPatchCableSetAllowJibberish();
@@ -1141,7 +1165,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// port that somehow wrote through the wrong `patch_cables_chain` entry would show up here.
 		expect(cableValueForTest(*set, set->patchCables[added])).to_equal(added_before);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cables);
-		currentSong = previous_song;
+		deluge::test::make_current(previous_song);
 	});
 
 	it("ActionItem: the press files a MenuAction and leaves the parent list exactly where it was", _ {
@@ -1224,7 +1248,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		MIDIDeviceManager::upstreamUSBMIDICable2.attachment().slots = 0;
 		for (deluge::midi::Device* c : {&din, &usb}) {
 			for (int32_t p = 0; p < 2; p++) {
-				// 0 and 15 mean "off" (`MpeZones::lower/upper_last_member()` in `midi/protocol/mpe_zones.h`)
+				// 0 and 15 mean "off" (`MpeZones::lower/upper_last_member()` in `midi/protocol/mpe_zones.cppm`)
 				deluge::test::set_zones(*c, midiDirection(static_cast<int32_t>(p)), 0, 15);
 			}
 		}

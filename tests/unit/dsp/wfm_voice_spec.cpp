@@ -18,7 +18,12 @@
 // WfmStage against the scalar reference: every lane of every bank width, every schedule, bit for bit; chunks as a whole
 // block; the rate; parked lanes silent; feedback bounded; a missing table silent; release into every envelope.
 
+#include "dsp/core/pack.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/warp/warp_osc.h"
+#include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
 
 #include "wfm_reference.h"
@@ -26,15 +31,17 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "float_wavetable_tables.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 using deluge::dsp::f32;

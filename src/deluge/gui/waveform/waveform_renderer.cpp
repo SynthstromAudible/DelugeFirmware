@@ -16,8 +16,7 @@
  */
 
 #include "gui/waveform/waveform_renderer.h"
-#include "definitions_cxx.hpp"
-#include "io/debug/log.h"
+#include "board_layout.hpp"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/sample_recorder.h"
@@ -28,11 +27,8 @@
 #include "storage/multi_range/multisample_range.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
-#include <algorithm>
-#include <iterator>
-#include <libdeluge/scheduler.h>
-#include <limits>
-#include <optional>
+#include "ui/views/waveform/peaks.h"
+import std.compat;
 #include <string.h>
 
 WaveformRenderer waveformRenderer{};

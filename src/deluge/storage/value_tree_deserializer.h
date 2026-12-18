@@ -17,15 +17,12 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "base/panic.h"
 #include "storage/deserializer.h"
 #include "storage/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::storage {
 
@@ -95,10 +92,10 @@ public:
 	/// contents next), else the innermost element it has entered.
 	/// @return The element, or null when there is none.
 	[[nodiscard]] const Value* currentElement() const {
-		if (pending_ != nullptr && pending_->isMap()) {
+		if (pending_ != nullptr && pending_->is_map()) {
 			return pending_;
 		}
-		return (!stack_.empty() && stack_.back().node->isMap()) ? stack_.back().node : nullptr;
+		return (!stack_.empty() && stack_.back().node->is_map()) ? stack_.back().node : nullptr;
 	}
 
 	/// @brief The whole document this reader reads: a song's version, in old files, sits beside the song rather
@@ -174,7 +171,7 @@ private:
 	void enterChildObject(const Value& childObject);
 
 	// --- XML mode (SourceFormat::Xml) ---
-	// These mirror XMLDeserializer's contract over the all-ordered-maps tree parseXml() produces.
+	// These mirror XMLDeserializer's contract over the all-ordered-maps tree parse_xml() produces.
 	// XML has no object/array markers: structure is discovered purely by reading child names until
 	// a container is exhausted, so match(*) is permissive and elements are entered implicitly by
 	// continuing to read. See value_tree_deserializer.cpp for the depth-accounting derivation.

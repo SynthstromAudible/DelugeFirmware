@@ -17,11 +17,24 @@
 
 #include "synth/sources/sample/sample_stretcher.h"
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/timestretch/cache_tail.h"
+#include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "dsp/fixed/timestretch/waveform_aligner.h"
+#include "dsp/fixed/timestretch/waveform_search.h"
+#include "synth/sources/sample/hop_clock.h"
+#include "synth/sources/sample/perc_fill.h"
+#include "synth/sources/sample/sample_stretch_port.h"
+#include "synth/sources/sample/stretch_context.h"
+#include "synth/sources/sample/stretch_leases.h"
+#include "synth/sources/sample/stretch_mix.h"
+#include "synth/sources/sample/stretch_position.h"
+#include "synth/types/loop_type.h"
 
-#include <utility>
+import std.compat;
 
 namespace deluge::synth {
 
@@ -285,12 +298,12 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 		if (old_totals) {
 			const std::optional<ts::Alignment> aligned = ts::align(
 			    frames, ts::AlignRequest{.start_frame = start,
-			                             .direction = m.direction,
-			                             .increment = m.increment,
-			                             .setup = setup,
-			                             .limit = ts::search_limit(plan.hop_frames, m.increment, facts.sample_rate),
-			                             .old_totals = *old_totals,
-			                             .older_phase = old.phase});
+				                         .direction = m.direction,
+				                         .increment = m.increment,
+				                         .setup = setup,
+				                         .limit = ts::search_limit(plan.hop_frames, m.increment, facts.sample_rate),
+				                         .old_totals = *old_totals,
+				                         .older_phase = old.phase});
 			if (aligned) {
 				start = ts::aligned_start(start, *aligned, m.direction, facts.length_frames);
 				start = ts::clamp_start(start, facts.start_marker_frame, m.direction, resident(start));

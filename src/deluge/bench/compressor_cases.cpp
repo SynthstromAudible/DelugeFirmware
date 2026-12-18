@@ -7,8 +7,7 @@
 
 #include "bench/cases.h"
 
-#include <algorithm>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::bench {
 

@@ -17,6 +17,7 @@
 
 #include "model/lane_owner.h"
 
+#include "definitions_cxx.hpp"
 #include "model/drum/non_audio_drum.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/master_channel.h"
@@ -26,7 +27,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
-#include <type_traits>
+import std;
 
 namespace deluge::model {
 

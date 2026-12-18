@@ -1,6 +1,5 @@
 #include "serialization/semver.h"
-#include <charconv>
-#include <expected>
+import std.compat;
 
 std::strong_ordering SemVer::operator<=>(const SemVer& other) const {
 	if (auto cmp = (this->major <=> other.major); cmp != 0) {
@@ -22,7 +21,7 @@ std::strong_ordering SemVer::operator<=>(const SemVer& other) const {
 }
 
 std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parse() {
-	auto core = parseVersionCore();
+	auto core = parse_version_core();
 	if (!core) {
 		return std::unexpected(core.error());
 	}
@@ -36,28 +35,15 @@ std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parse() {
 	// Parse pre-release
 	if (input_[index_] == '-') {
 		index_++;
-		semver.pre_release = parsePreRelease();
+		semver.pre_release = parse_pre_release();
 	}
 	return semver;
-
-	// // Return if complete
-	// if (index_ == input_.size()) {
-	// 	return semver;
-	// }
-
-	// // Parse build
-	// if (input_[index_] == '+') {
-	// 	index_++;
-	// 	semver.build = parseBuild();
-	// }
-
-	// return std::unexpected(Error::END_OF_STREAM);
 }
 
 // Version Core
-std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parseVersionCore() {
+std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parse_version_core() {
 	SemVer semver{};
-	auto parsed_major = parseNumericIdentifier();
+	auto parsed_major = parse_numeric_identifier();
 	if (!parsed_major) {
 		return std::unexpected(parsed_major.error());
 	}
@@ -65,7 +51,7 @@ std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parseVersionCore() 
 	if (auto dot = expect('.'); !dot) {
 		return std::unexpected(dot.error());
 	}
-	auto parsed_minor = parseNumericIdentifier();
+	auto parsed_minor = parse_numeric_identifier();
 	if (!parsed_minor) {
 		return std::unexpected(parsed_minor.error());
 	}
@@ -73,7 +59,7 @@ std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parseVersionCore() 
 	if (auto dot = expect('.'); !dot) {
 		return std::unexpected(dot.error());
 	}
-	auto parsed_patch = parseNumericIdentifier();
+	auto parsed_patch = parse_numeric_identifier();
 	if (!parsed_patch) {
 		return std::unexpected(parsed_patch.error());
 	}
@@ -81,7 +67,7 @@ std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parseVersionCore() 
 	return semver;
 }
 
-std::string_view SemVer::Parser::parsePreRelease() {
+std::string_view SemVer::Parser::parse_pre_release() {
 	size_t start = index_;
 	while (index_ < input_.size() && input_[index_] != '+') {
 		index_++;
@@ -90,7 +76,7 @@ std::string_view SemVer::Parser::parsePreRelease() {
 }
 
 /*
-std::string_view SemVer::Parser::parseBuild() {
+std::string_view SemVer::Parser::parse_build() {
     size_t start = index_;
     while (index_ < input_.size()) {
         index_++;
@@ -99,11 +85,11 @@ std::string_view SemVer::Parser::parseBuild() {
 }
 */
 
-std::expected<uint8_t, SemVer::Parser::Error> SemVer::Parser::parseNumericIdentifier() {
+std::expected<uint8_t, SemVer::Parser::Error> SemVer::Parser::parse_numeric_identifier() {
 	uint8_t number;
 	auto [ptr, ec] = std::from_chars(input_.data() + index_, input_.data() + input_.size(), number);
 	if (ec != std::errc{}) {
-		return std::unexpected(Error::INVALID_NUMBER);
+		return std::unexpected(Error::InvalidNumber);
 	}
 	index_ = ptr - input_.data();
 	return number;
@@ -111,11 +97,11 @@ std::expected<uint8_t, SemVer::Parser::Error> SemVer::Parser::parseNumericIdenti
 
 std::expected<void, SemVer::Parser::Error> SemVer::Parser::expect(char expected) {
 	if (index_ >= input_.size()) {
-		return std::unexpected(Error::END_OF_STREAM);
+		return std::unexpected(Error::EndOfStream);
 	}
 
 	if (input_[index_] != expected) {
-		return std::unexpected(Error::WRONG_CHAR);
+		return std::unexpected(Error::WrongChar);
 	}
 
 	++index_;

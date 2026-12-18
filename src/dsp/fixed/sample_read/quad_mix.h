@@ -21,9 +21,7 @@
 #include "dsp/fixed/sample_read/mixed_in.h"
 
 #include <argon.hpp>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed::sample_read {
 

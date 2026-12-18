@@ -16,6 +16,8 @@
  */
 #include "model/action/action_logger.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -24,27 +26,28 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/clip_view_state.h"
+#include "model/action/step_owner.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -54,20 +57,17 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
 #include "project/edit_keep_alive.h"
+#include "project/topology/ids.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 #include "util/pattern_load_open.h"
 #include "util/scale_list_open.h"
-#include <iterator>
-#include <new>
-#include <optional>
-#include <string.h>
-#include <utility>
-#include <vector>
+import std.compat;
 
 ActionLogger actionLogger{};
 
@@ -624,7 +624,7 @@ otherOption:
 			if (!arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
 				currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] =
 				    action->xScrollArranger[time]; // Have to do this if we didn't do the actual scroll animation yet
-				                                   // some scrolling happened
+					                               // some scrolling happened
 			}
 		}
 
@@ -634,7 +634,7 @@ otherOption:
 		else if (arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
 			currentSong->persistentView.xScroll[NAVIGATION_CLIP] =
 			    action->xScrollClip[time]; // Have to do this if we didn't do the actual scroll animation yet some
-			                               // scrolling happened
+				                           // scrolling happened
 		}
 
 		if (whichAnimation == Animation::ZOOM) {

@@ -5,16 +5,11 @@
 /// 16-digit node records (the value, then the position with bit 31 its interpolation flag).
 
 #include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

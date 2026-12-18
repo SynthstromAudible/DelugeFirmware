@@ -22,11 +22,10 @@
 /// instrument a track or kit row plays.
 
 #include "plugin/plugin.h"
+#include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
 
-#include <concepts>
-#include <expected>
-#include <utility>
+import std;
 
 namespace deluge::plugin {
 
@@ -82,7 +81,7 @@ public:
 	/// @param context The file context.
 	/// @return The plugin's encoding; an empty Map for an empty handle.
 	[[nodiscard]] serialization::Value encode(const CodecContext& context) const {
-		return ops_ != nullptr ? ops_->encode(state_, context) : serialization::Value::makeMap();
+		return ops_ != nullptr ? ops_->encode(state_, context) : serialization::Value::make_map();
 	}
 	/// @brief Read @p value into the state, as its plugin reads it; what @p value lacks keeps its value.
 	/// @param value   The plugin's encoding.

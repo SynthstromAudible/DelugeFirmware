@@ -20,12 +20,12 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "hid/button.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/clip/clip_minder.h"
-#include "music/scales.h"
 #include "storage/preset_acquisition.h"
 
-#include <cstdint>
+import std.compat;
+
+import deluge.music.core;
 
 class InstrumentClip;
 class Output;

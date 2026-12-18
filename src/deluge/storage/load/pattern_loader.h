@@ -12,14 +12,13 @@
 /// The read runs on the instrument-load job, staged through the card's byte channel. The newest request replaces one
 /// still out. A preview is dropped when the browser closes; a paste is not.
 
-#include <cstdint>
-#include <optional>
-#include <string>
-
 #include "base/error.h"
+
 #include "io/stall_bound.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
+
+import std.compat;
 
 namespace deluge::storage::load {
 

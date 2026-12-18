@@ -18,7 +18,7 @@
 
 #include "dsp/core/fixed_point.h"
 #include "synth/types/loop_type.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

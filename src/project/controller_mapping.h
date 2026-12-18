@@ -17,16 +17,13 @@
 
 #pragma once
 
-#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "serialization/schema/extras.h"
 
-#include <cstdint>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

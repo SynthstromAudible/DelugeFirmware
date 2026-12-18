@@ -22,10 +22,7 @@
 
 #include <clap/plugin.h>
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief The voice cull's walk: every budgeted thing the host renders (the legacy sounds as one, each hosted

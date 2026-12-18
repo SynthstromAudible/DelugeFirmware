@@ -17,11 +17,13 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "instruments/classic/cables.h"
 #include "modulation/automation/auto_param.h"
+#include "project/param_automation.h"
 #include "synth/modulation/cable.h"
-#include <cstdint>
+import std.compat;
 
 class Sound;
 class ParamManagerForTimeline;

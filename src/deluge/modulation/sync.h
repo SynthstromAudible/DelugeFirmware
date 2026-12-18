@@ -1,9 +1,7 @@
 #pragma once
 
-#include "util/etl_string.h"
-#include <cstdint>
-
-#include "util/c_string.h"
+import std.compat;
+#include <etl/string.h>
 
 #include "plugin/types/sync.h"
 

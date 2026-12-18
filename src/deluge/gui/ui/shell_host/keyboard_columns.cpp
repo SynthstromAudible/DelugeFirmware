@@ -3,10 +3,11 @@
 ///        legacy columns, which call them too until they go.
 
 #include "gui/ui/shell_host/keyboard_columns.h"
-
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "gui/ui/ui.h"
+#include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -14,21 +15,14 @@
 #include "model/song/song.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/arrangement.h"
+#include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-#include "board_layout.hpp"
-#include "instruments/classic/source_constants.h"
-#include "music/scales.h"
-#include "project/arrangement.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/synth_mode.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
+import deluge.music.core;
 
 namespace deluge::gui::shell_host {
 

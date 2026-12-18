@@ -17,12 +17,13 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
+#include "processing/players/binding.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/played_set.h"
 #include "processing/players/sound_player.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <utility>
+#include "project/owner_key.h"
+import std.compat;
 
 class Song;
 class Clip;

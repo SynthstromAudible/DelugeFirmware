@@ -21,16 +21,12 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief HighPassLadder: the transistor-ladder high-pass as a processor kernel.

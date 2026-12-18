@@ -7,13 +7,11 @@
 #include "base/fixed_vector.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -19,10 +19,8 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 
-#include <cstdint>
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief Multiply: one signal times another, a VCA or a ring modulator, as a mixer kernel.

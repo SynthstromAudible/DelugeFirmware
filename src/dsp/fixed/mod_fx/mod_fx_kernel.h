@@ -21,15 +21,11 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/bandlimited/waves.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine_table.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief ModFx: chorus, dimension, flanger, warble and the phaser as one moded kernel of stereo frames.

@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include <cstdint>
+import std.compat;
 
 namespace MIDITranspose {
 extern MIDITransposeControlMethod controlMethod;

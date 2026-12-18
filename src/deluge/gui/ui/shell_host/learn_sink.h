@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's LearnSink, built in `shell_host/learn_sink.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class LearnSink;
 } // namespace deluge::ui::scenes::bind

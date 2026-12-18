@@ -20,10 +20,10 @@
 #include "synth/pool/bank_shapes.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 

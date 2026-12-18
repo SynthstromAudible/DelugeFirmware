@@ -1,25 +1,29 @@
 #include "ui/scenes/session/session_scene.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/mode_column.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/song.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/views/grid/session_rows.h"
-#include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <algorithm>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::session {
 
@@ -577,8 +581,8 @@ Result SessionScene::open_clip_settings(project::ClipAddress clip) {
 	Result r = handled();
 	(void)r.actions.push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,
-	                  .id = shell::SceneId{context_menu::kContextMenuSceneKind,
-	                                       static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});
+		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
+		                                   .arg = static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});
 	return r;
 }
 

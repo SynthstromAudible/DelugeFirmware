@@ -20,29 +20,28 @@
 /// MIDI preset's CC baselines, and the first playback start after a load, which sends every automated CC once (what an
 /// external synth last received is unknown).
 
-#include "integration/scenarios/drivers/tree_load.h"
-#include "memory/general_memory_allocator.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/players/reaction_counts.h"
 #include "project/baselines.h"
-#include "project/lane_write_scope.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "support/card_access.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -52,9 +51,10 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

@@ -2,8 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief Whole-timeline strips for the OLED: what the pads show only a window of (the arrangement, a clip's notes),

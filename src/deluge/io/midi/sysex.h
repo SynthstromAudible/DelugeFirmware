@@ -17,13 +17,8 @@
 
 #pragma once
 
-#include <cstdint>
-
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
-#include "definitions_cxx.hpp"
+import std.compat;
+import deluge.midi.device;
 
 namespace Debug {
 

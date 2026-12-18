@@ -27,14 +27,14 @@
 ///     lost to a full queue: one that does not fit waits and goes whole, a DIN SysEx over 1 KB goes, a second SysEx on
 ///     a busy cable is refused rather than mixed in, a clock may go between a paused DIN SysEx's bytes while a note
 ///     waits for its end, F1 and F3 take code index 0x2 on USB, and a USB detach abandons a SysEx in progress.
-#include "io/midi/midi_device.h"
+#include "definitions_cxx.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/midi_io.h"
+#include "libdeluge/timed_output.h"
 #include "libdeluge/usb.h"
-#include "midi/message.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -49,6 +49,10 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
 #ifdef printf

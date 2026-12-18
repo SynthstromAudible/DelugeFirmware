@@ -1,5 +1,7 @@
 #include "model/sample/sample_transpose.h"
 
+#include <cstdint>
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 

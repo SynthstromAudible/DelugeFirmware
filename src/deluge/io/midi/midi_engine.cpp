@@ -18,10 +18,8 @@
 #include "io/midi/midi_engine.h"
 #include "board_config.h" // PLACE_SDRAM_DATA: the group a gone connection's SysEx answers on
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/hid_sysex.h"
-#include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -30,26 +28,22 @@
 #include "io/midi/sysex.h"
 #include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
-#include "libdeluge/system.h"
+#include "libdeluge/timed_output.h"
 #include "mem_functions.h"
-#include "midi/protocol/clock.h"
-#include "midi/protocol/sysex_router.h"
-#include "midi/sysex_sender.h"
-#include "midi/ump.h"
+#include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
 #include "storage/smsysex.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
 #include "util/sound_menu_open.h"
-#include <algorithm>
-#include <array>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 using deluge::midi::Kind;
 using deluge::midi::Message;

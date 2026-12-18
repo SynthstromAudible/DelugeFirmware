@@ -17,16 +17,19 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
+#include "dsp/fixed/noise/cong.h"
+#include "effects/bitcrush.h"
 #include "effects/chain_core.h"
+#include "effects/delay_arena.h"
 #include "effects/filter.h"
+#include "effects/mod_fx.h"
+#include "effects/state.h"
 #include "effects/stutter.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::effects {
 

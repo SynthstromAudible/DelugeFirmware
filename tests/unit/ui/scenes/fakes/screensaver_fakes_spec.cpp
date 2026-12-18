@@ -9,12 +9,11 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <optional>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using Mode = deluge::project::ScreensaverMode;

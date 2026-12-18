@@ -46,10 +46,13 @@
  */
 
 #include "dsp/float/fft/real_fft.h"
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/radix.h"
+#include "dsp/float/fft/twiddles.h"
 
 #include <cassert>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 

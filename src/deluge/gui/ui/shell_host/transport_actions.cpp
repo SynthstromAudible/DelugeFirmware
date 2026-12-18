@@ -1,6 +1,7 @@
-#include "gui/ui/shell_host/transport_actions.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/clip_facts.h"
+#include "gui/ui/shell_host/transport_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/clip/audio_clip.h"
@@ -9,10 +10,11 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/recording/foreground_recording.h"
+#include "project/clip_address.h"
 
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
-#include <cstdint>
+import std.compat;
 
 // Defined in playback/playback_handler.cpp with no declaration in its header; declared here with their defining types.
 extern GlobalMIDICommand pendingGlobalMIDICommand;

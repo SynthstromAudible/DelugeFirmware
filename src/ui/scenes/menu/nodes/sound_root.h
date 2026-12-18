@@ -44,6 +44,7 @@
 /// @note **`bendMenu` and `drumBendRangeMenu` share a name.** See `sound_bend.h` and
 ///       `validate.cpp`'s `co_visible`: legacy separates them by relevance, never by name.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -61,7 +62,7 @@
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -71,7 +72,7 @@ namespace deluge::ui::scenes::menu::nodes {
 // `PatchCables::selectButtonPress`).
 inline constexpr Node patch_cables =
     with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_MOD_MATRIX), &kPatchCablesItem), &patch_cables_chain,
-                      kPatchCablesChain);
+	                  kPatchCablesChain);
 
 inline constexpr const Node* kSoundRootChildren[] = {
     &sound_actions, &sound_master,

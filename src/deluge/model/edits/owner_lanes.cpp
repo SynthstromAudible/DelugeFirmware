@@ -1,5 +1,6 @@
 #include "model/edits/owner_lanes.h"
 
+#include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -14,11 +15,14 @@
 #include "modulation/params/param_set.h"
 #include "processing/players/address_index.h"
 #include "processing/players/playing_value.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/topology/ids.h"
 
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::edits {
 

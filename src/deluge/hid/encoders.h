@@ -18,13 +18,7 @@
 #pragma once
 
 #include "hid/encoder_acceleration.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::hid::encoders {
 

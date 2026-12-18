@@ -20,11 +20,13 @@
 
 #include "ui/scenes/menu/voice_usage.h"
 
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/settings.h"
 
-#include <algorithm>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

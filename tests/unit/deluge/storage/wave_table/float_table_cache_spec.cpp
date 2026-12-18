@@ -1,12 +1,19 @@
 // tests/unit/deluge/storage/wave_table/float_table_cache_spec.cpp
+#include "dsp/float/wavetable/table.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table_cache.h"
 
-#include "cppspec.hpp"
-
-#include <cmath>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <expected>
 #include <limits>
+#include <span>
+#include <string>
 #include <string_view>
+
+#include "cppspec.hpp"
 
 namespace wt = deluge::dsp::fp::wavetable;
 using deluge::storage::CacheHeader;

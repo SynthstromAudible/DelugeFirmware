@@ -3,8 +3,13 @@
 ///        through its temp file, and the counters gates read; then what each job kind does once its document lands.
 ///        On `tests/fixtures/card-preset-browsers.card`, with the card written for real.
 
+#include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "io/file.hpp"
 #include "model/project_bridge/param_held.h"
+#include "storage/save_dispatch.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
@@ -17,13 +22,15 @@
 #include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include "storage/save/document_jobs.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::storage::save::DocumentSaveEvent;

@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's MidiFeedback, built in `shell_host/midi_feedback.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class MidiFeedback;
 } // namespace deluge::ui::scenes::bind

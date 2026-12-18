@@ -16,10 +16,9 @@
  */
 
 #include "project/midi_resolver.h"
+#include "project/midi_settings.h"
 
-#include <algorithm>
-#include <ranges>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 namespace {

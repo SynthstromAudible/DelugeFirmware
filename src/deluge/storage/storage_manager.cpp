@@ -16,34 +16,36 @@
  */
 
 #include "storage/storage_manager.h"
+#include "arp/params.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui_timer_manager.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "libdeluge/block_device.h"
-#include "libdeluge/control_surface.h"
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/setting_edit.h"
-#include "model/favourite/favourite_manager.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
-#include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
+#include "serialization/firmware_version.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/document_format.h"
 #include "storage/tree_document.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/exceptions.h"
 #include "util/notify.h"
@@ -51,14 +53,11 @@
 #include "etl/string.h"
 #include "serialization/release_version.h"
 #include "util/functions.h"
-#include "util/try.h"
+#include <cstddef>
+import std.compat;
 #include <string.h>
 
-#include "libdeluge/display.h"
-
-extern "C" {
-#include <libdeluge/scheduler.h>
-}
+extern "C" {}
 
 FirmwareVersion song_firmware_version = current_firmware_version();
 PLACE_SDRAM_BSS XMLSerializer smSerializer;
@@ -327,7 +326,8 @@ Error StorageManager::parseInstrumentDocument(deluge::storage::TreeDocument& doc
 	document.reader().match('{'); // into the instrument's object: needed for JSON, a no-op in XML
 	Error error = Error::NONE;
 	try {
-		error = newInstrument->readFromFile(document.reader(), song, clip, 0);
+		// A preset's sets hold automation as far as a sequence goes, as the song's do
+		error = newInstrument->readFromFile(document.reader(), song, clip, kMaxSequenceLength);
 	} catch (deluge::exception) {
 		// operator new throws when memory runs out as the read grows a list (a kit's drums, their records): the read
 		// failed, and its instrument is deleted below (main #4996)
@@ -406,7 +406,7 @@ Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDoc
 	else if (updateFileName) {
 		// The record must hold the RESOLVED path this call computed, not just the native cache.
 		deluge::edits::trackSettingFor(*midiInstrument, "deviceDefinitionFileName",
-		                               deluge::serialization::Value::makeScalar(std::string{fileName->c_str()}));
+		                               deluge::serialization::Value::make_text(std::string{fileName->c_str()}));
 	}
 
 	return Error::NONE;
@@ -438,7 +438,7 @@ Error StorageManager::parseSynthDrumDocument(deluge::storage::TreeDocument& docu
 	document.reader().match('{'); // into the preset's object: needed for JSON, a no-op in XML
 	Error error = Error::NONE;
 	try {
-		error = newDrum->readFromFile(document.reader(), song, clip, 0);
+		error = newDrum->readFromFile(document.reader(), song, clip, kMaxSequenceLength);
 	} catch (deluge::exception) {
 		// operator new throws when memory runs out as the read grows a list: the read failed, and its drum is deleted
 		// below (main #4996)

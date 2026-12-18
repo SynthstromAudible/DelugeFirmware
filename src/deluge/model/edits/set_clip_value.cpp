@@ -17,10 +17,14 @@
 
 #include "model/edits/set_clip_value.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "model/clip/clip.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -35,12 +39,16 @@
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
+#include "project/lane_view.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/song.h"
+#include "synth/modulation/cable.h"
 
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/core/concepts.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/types.h"
@@ -24,8 +25,7 @@
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "dsp/fixed/osc/table_oscillator.h"
 #include "dsp/fixed/sync/sync_windower.h" // Resetter, SyncWindower
-#include <optional>
-#include <type_traits>
+import std;
 
 namespace deluge::dsp::fixed {
 

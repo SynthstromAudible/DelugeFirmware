@@ -15,28 +15,28 @@
 ///       *declare* those types here (as references, or as a return type never invoked from this
 ///       header), which never requires a complete type, so this header stays free of the shell's
 ///       and the oled toolkit's own dependency closures.
-#include "host/chains/params.h"
 #include "instruments/classic/params.h"
-#include "midi/device_id.h" // CustomItem's learn hooks name the device a message came on
-#include "plugin/types/param_kind.h"
-#include "project/device_settings.h"       // RangeSpec::upper_path
+#include "plugin/types/param.h"
+#include "plugin/types/setting.h"
+#include "project/device_settings.h" // RangeSpec::upper_path
+#include "project/param_address.h"
 #include "synth/modulation/cable.h"        // CustomItem::learn_descriptor -- returned by value
 #include "synth/modulation/patch_source.h" // PatchSource, the type of the pads' sources in `source_press`
-#include "ui/gfx/oled/icons.h"             // CustomItem::row_icon's default answer -- one `extern const Icon`
+#include "ui/gfx/oled/icon.h"
+#include "ui/gfx/oled/icons.h" // CustomItem::row_icon's default answer -- one `extern const Icon`
 #include "ui/scenes/bind/target.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h"   // CustomItem::owned_input
+#include "ui/widgets/core/frame_context.h" // CustomItem::owned_input
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"           // CustomItem::source_blink
 #include "ui/widgets/oled/column_drawings.h" // DrawColumn
 #include "ui/widgets/oled/columns.h"         // ArtColumn
 #include "ui/widgets/oled/meters.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::widgets::core {
 class LedFrame;

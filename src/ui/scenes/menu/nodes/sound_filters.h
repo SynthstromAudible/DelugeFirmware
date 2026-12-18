@@ -48,15 +48,17 @@
 ///       `showNotification()` are false (`origin/main:src/deluge/gui/menu_item/filter_route.h`), so `filter_routing` is
 ///       `without_column_label` and `without_notification`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
-#include "ui/scenes/menu/relevance.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -66,35 +68,35 @@ namespace deluge::ui::scenes::menu::nodes {
 
 inline constexpr Node lpf_mode = with_affect_entire(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_MODE), Kind::Enum,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "lpfMode"}),
-               sid(deluge::l10n::String::STRING_FOR_LPF_MODE)));
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "lpfMode"}),
+	           sid(deluge::l10n::String::STRING_FOR_LPF_MODE)));
 inline constexpr Node lpf_freq =
     with_column_draw(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_FREQUENCY),
-                                            sound_param(deluge::instruments::classic::param::kLpfFrequency), Hint::Bar,
-                                            param_shows::kHasLpf, sid(deluge::l10n::String::STRING_FOR_LPF_FREQUENCY))),
-                     lpf_graph_draw);
+	                                        sound_param(deluge::instruments::classic::param::kLpfFrequency), Hint::Bar,
+	                                        param_shows::kHasLpf, sid(deluge::l10n::String::STRING_FOR_LPF_FREQUENCY))),
+	                 lpf_graph_draw);
 inline constexpr Node lpf_res = with_patch_chain(param(
     sid(deluge::l10n::String::STRING_FOR_RESONANCE), sound_param(deluge::instruments::classic::param::kLpfResonance),
     Hint::Bar, param_shows::kHasLpf, sid(deluge::l10n::String::STRING_FOR_LPF_RESONANCE)));
 inline constexpr Node lpf_morph = with_name_text(
     with_value_text(with_column_draw(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_LPF_MORPH),
-                                                            sound_param(deluge::instruments::classic::param::kLpfMorph),
-                                                            Hint::Bar, param_shows::kHasLpf)),
-                                     lpf_morph_draw),
-                    lpf_morph_text),
+	                                                        sound_param(deluge::instruments::classic::param::kLpfMorph),
+	                                                        Hint::Bar, param_shows::kHasLpf)),
+	                                 lpf_morph_draw),
+	                lpf_morph_text),
     lpf_morph_text);
 inline constexpr const Node* kLpfChildren[] = {&lpf_mode, &lpf_freq, &lpf_res, &lpf_morph};
 inline constexpr Node lpf = submenu(sid(deluge::l10n::String::STRING_FOR_LPF), kLpfChildren, Layout::Horizontal);
 
 inline constexpr Node hpf_mode = with_affect_entire(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_MODE), Kind::Enum,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "hpfMode"}),
-               sid(deluge::l10n::String::STRING_FOR_HPF_MODE)));
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "hpfMode"}),
+	           sid(deluge::l10n::String::STRING_FOR_HPF_MODE)));
 inline constexpr Node hpf_freq =
     with_column_draw(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_FREQUENCY),
-                                            sound_param(deluge::instruments::classic::param::kHpfFrequency), Hint::Bar,
-                                            param_shows::kHasHpf, sid(deluge::l10n::String::STRING_FOR_HPF_FREQUENCY))),
-                     hpf_graph_draw);
+	                                        sound_param(deluge::instruments::classic::param::kHpfFrequency), Hint::Bar,
+	                                        param_shows::kHasHpf, sid(deluge::l10n::String::STRING_FOR_HPF_FREQUENCY))),
+	                 hpf_graph_draw);
 inline constexpr Node hpf_res = with_patch_chain(param(
     sid(deluge::l10n::String::STRING_FOR_RESONANCE), sound_param(deluge::instruments::classic::param::kHpfResonance),
     Hint::Bar, param_shows::kHasHpf, sid(deluge::l10n::String::STRING_FOR_HPF_RESONANCE)));
@@ -102,9 +104,9 @@ inline constexpr Node hpf_morph = with_name_text(
     with_reverse_in_horizontal(
         with_value_text(
             with_column_draw(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_HPF_MORPH),
-                                                    sound_param(deluge::instruments::classic::param::kHpfMorph),
-                                                    Hint::Bar, param_shows::kHasHpf)),
-                             hpf_morph_draw),
+			                                        sound_param(deluge::instruments::classic::param::kHpfMorph),
+			                                        Hint::Bar, param_shows::kHasHpf)),
+			                 hpf_morph_draw),
             hpf_morph_text),
         hpf_morph_reversed),
     hpf_morph_text);
@@ -116,10 +118,10 @@ inline constexpr Node hpf = submenu(sid(deluge::l10n::String::STRING_FOR_HPF), k
 /// (`FilterRouting::writeCurrentValue` in `origin/main:src/deluge/gui/menu_item/filter_route.h`).
 inline constexpr Node filter_routing = with_affect_entire(with_option_list_column(without_notification(
     without_column_label(with_slots(setting_item(sid(deluge::l10n::String::STRING_FOR_FILTER_ROUTE), Kind::Enum,
-                                                 {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT,
-                                                  .path = "filterRoute",
-                                                  .fan_out_when = fan_out::kBothFilters}),
-                                    4)))));
+	                                             {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT,
+	                                              .path = "filterRoute",
+	                                              .fan_out_when = fan_out::kBothFilters}),
+	                                4)))));
 
 inline constexpr const Node* kFiltersChildren[] = {&lpf, &hpf, &filter_routing};
 inline constexpr Node sound_filters = submenu(sid(deluge::l10n::String::STRING_FOR_FILTERS), kFiltersChildren);

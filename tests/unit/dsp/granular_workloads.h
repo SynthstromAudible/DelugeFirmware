@@ -24,18 +24,14 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "granular_ring.h"
 #include "raw_frame.h"
-#include "raw_words.h"
 #include "util/synth_noise.h"
 
 #include <algorithm>
 #include <array>
-#include <climits>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <utility>
 #include <vector>
 

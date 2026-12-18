@@ -23,8 +23,11 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
+
+namespace deluge::project {
+class Song;
+} // namespace deluge::project
 
 namespace deluge::bridge {
 
@@ -113,6 +116,11 @@ targetOf(OwnerPlugin owner, deluge::modulation::params::Kind kind, int32_t index
 
 /// @brief cableWordOf as the id a set's list names the cable by: the inverse of depthOfCableWord.
 [[nodiscard]] deluge::plugin::ParamId cableWordIdOf(deluge::plugin::ParamId depth);
+
+/// @brief Whether @p owner in @p song has param @p id: the project::ParamNamed the model's baseline steps are handed. A
+/// synth track's or a sound drum's set has a slot for every unpatched param a kit has, past the instrument's own.
+[[nodiscard]] bool ownerNamesParam(const deluge::project::Song& song, const deluge::project::OwnerId& owner,
+                                   deluge::plugin::ParamId id);
 
 /// @brief The address space a @p kind collection's ids are in: an engine's table for a sound's or a global
 /// effectable's params and a patch cable's depth, else the host's own (expression, MIDI CC).

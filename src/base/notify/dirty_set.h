@@ -1,8 +1,5 @@
 #pragma once
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::base::notify {
 

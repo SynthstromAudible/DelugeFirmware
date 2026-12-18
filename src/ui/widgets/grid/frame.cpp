@@ -1,6 +1,14 @@
 #include "ui/widgets/grid/frame.h"
 
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/repaint_gate.h"
+#include "ui/widgets/core/response.h"
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

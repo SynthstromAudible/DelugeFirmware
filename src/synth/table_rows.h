@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <tuple>
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief Walks over a table of rows, a row being a type and a table a std::tuple of them: the synth's source and

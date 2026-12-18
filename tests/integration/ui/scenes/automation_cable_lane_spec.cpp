@@ -9,27 +9,30 @@
 /// Runs over the automation view's scene and a fresh synth (`spec::make_synth_song`), whose default patching has
 /// neither cable.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h" // currentUIMode, UI_MODE_NONE
 #include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "synth/modulation/cable.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "support/printers/rgb_printer.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstdint>
-#include <cstring>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace params = deluge::modulation::params;
 namespace spec = deluge::ui::scenes::spec;

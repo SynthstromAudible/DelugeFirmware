@@ -24,12 +24,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The instrument concept: CLAP's lifecycle, events and ports in C++, statically dispatched inside an

@@ -29,14 +29,8 @@
 #include "project/param_address.h"
 #include "ui/controls/follow.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <vector>
-
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import std.compat;
+import deluge.midi.device;
 
 /// @brief The resolved bindings and the lookups dispatch makes.
 class MidiBindings {

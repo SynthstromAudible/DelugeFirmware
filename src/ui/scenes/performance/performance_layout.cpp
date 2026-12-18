@@ -2,7 +2,11 @@
 /// @brief `PerformanceScene`'s layout file: read once a visit asks for it, applied as `PerformanceView` applied its
 ///        defaults, saved on SAVE + KEYBOARD and reloaded on LOAD + KEYBOARD.
 
+#include "host/chains/params.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/performance/performance_state.h"
+import std.compat;
 
 namespace deluge::ui::scenes::performance {
 

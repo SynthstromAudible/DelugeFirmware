@@ -20,11 +20,13 @@
 #include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
 #include "model/instrument/rendering_drums_link.h"
+#include "model/output.h"
 #include "modulation/arpeggiator.h"
 #include "processing/sound/sound.h"
-#include "util/c_string.h"
-#include <list>
-#include <string>
+#include "storage/audio/sample_load_walk.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
+import std.compat;
 
 class ModelStackWithTimelineCounter;
 

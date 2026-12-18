@@ -21,10 +21,7 @@
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::bench {
 

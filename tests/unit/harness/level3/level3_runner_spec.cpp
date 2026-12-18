@@ -19,14 +19,17 @@
 /// spec, and BSP shadows and input it records. What a real host provides is exactly what this file defines below.
 
 #include "harness/level3/host_script.h"
+#include "libdeluge/control_surface.h"
 
 #include <algorithm>
 #include <array>
 #include <csetjmp>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <stdlib.h>
 #include <string>
 #include <utility>
 #include <vector>

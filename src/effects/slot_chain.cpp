@@ -19,14 +19,19 @@
 
 #include "dsp/core/vectorize.h"
 
+#include "effects/slot_state.h"
+#include "plugin/clap/hosted.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/param.h"
+#include "serialization/value.h"
 
+import std.compat;
 #include <clap/ext/params.h>
+#include <clap/host.h>
+#include <clap/plugin.h>
 #include <clap/process.h>
-
-#include <algorithm>
-#include <cmath>
-#include <utility>
 
 namespace deluge::effects {
 
@@ -95,7 +100,7 @@ bool params_of(KindFactory factory, const clap_host_t* host, std::string_view ki
 		}
 		std::ignore =
 		    out.push({.offset = 0,
-		              .body = plugin::ParamValue{.id = plugin::ParamId{info.id}, .value = static_cast<float>(value)}});
+			          .body = plugin::ParamValue{.id = plugin::ParamId{info.id}, .value = static_cast<float>(value)}});
 	}
 	return true;
 }

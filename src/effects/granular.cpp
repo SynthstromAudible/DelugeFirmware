@@ -16,11 +16,14 @@
  */
 
 #include "effects/granular.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/noise/cong.h"
+#include "effects/mod_fx.h"
+#include "effects/words.h"
 
 #include <cassert>
-#include <memory>
-#include <new>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -1,6 +1,7 @@
 ---
-# The checks below are enabled by family, so the set grows with each clang-tidy release. The version is pinned
-# (23.1.4: the pre-commit hook's wheel and CI's install); bumping it means reviewing the checks it newly enables.
+# The checks below are enabled by family, so the set grows with each clang-tidy release. The major version is pinned
+# (tidy_scope.TIDY_MAJOR, 23); clang-tidy is the one installed with the compiler, at its version, since it must read the
+# module interfaces the compiler builds. Moving to a new major means reviewing the checks it newly enables.
 #
 # Off because fixed-point DSP relies on what they forbid: signed shifts are q31 arithmetic (defined since C++20),
 # std::array indexing sits in per-sample loops, NEON and sample buffers are reinterpreted and read through unions,
@@ -17,19 +18,15 @@ Checks: >
   modernize-*,
   bugprone-*,
   llvm-include-order,
-  performance-for-range-copy,
-  performance-implicit-conversion-in-loop,
-  performance-inefficient-algorithm,
-  performance-inefficient-string-concatenation,
-  performance-inefficient-vector-operation,
-  performance-move-const-arg,
-  performance-move-constructor-init,
-  performance-no-automatic-move,
-  performance-no-int-to-ptr,
-  performance-trivially-destructible,
-  performance-type-promotion-in-math-fn,
-  performance-unnecessary-copy-initialization,
-  performance-unnecessary-value-param,
+  performance-*,
+  misc-confusable-identifiers,
+  misc-const-correctness,
+  misc-definitions-in-headers,
+  misc-explicit-constructor,
+  misc-redundant-expression,
+  misc-unused-parameters,
+  misc-unused-using-decls,
+  misc-use-internal-linkage,
   -modernize-use-trailing-return-type,
   -modernize-avoid-c-arrays,
   -modernize-use-integer-sign-comparison,
@@ -55,7 +52,10 @@ WarningsAsErrors: false # should be true once we get there
 HeaderFileExtensions: ["h", "hh", "hpp", "hxx"]
 ImplementationFileExtensions: ["c", "cc", "cpp", "cxx"]
 HeaderFilterRegex: "^((?!/(lib|libdeluge)/).)*$" # don't touch external trees (path-segment anchored, so e.g. chord_library.h is still linted)
-ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W"]
+# -W is -Wextra, less what the libraries' warning set leaves out (cmake/library_warnings.cmake): a designated
+# initialiser may leave fields to their defaults. -Wdocumentation holds Doxygen comments to the declaration they
+# document: an @param naming no parameter, an @return on a void function, a command Doxygen does not know.
+ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W", "-Wno-missing-designated-field-initializers", "-Wdocumentation", "-Wdocumentation-unknown-command"]
 FormatStyle: file
 CheckOptions:
   - key: cppcoreguidelines-explicit-virtual-functions.IgnoreDestructors

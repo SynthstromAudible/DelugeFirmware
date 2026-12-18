@@ -23,13 +23,13 @@
 #include "dsp/float/physical/voicing.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.string: fp::String as a slot kind, excited by the mono sum of its input, its pitch a param.
@@ -154,7 +154,7 @@ public:
 		    from != target, n, [&](uint32_t k, uint32_t runs) { voice(Knobs::between(from, target, k, runs)); },
 		    [&](uint32_t at, uint32_t count) {
 			    mono_.render_block(excitation.subspan(at, count), noise.subspan(at, count),
-			                       block.left.subspan(at, count), block.right.subspan(at, count));
+				                   block.left.subspan(at, count), block.right.subspan(at, count));
 		    });
 		knobs_ = target;
 		mix_.start(values_[plugin::kDryWetParam], n);

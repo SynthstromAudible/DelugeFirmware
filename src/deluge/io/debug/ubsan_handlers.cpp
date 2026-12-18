@@ -21,12 +21,10 @@
 // metal, so we supply our own hooks; each one prints the source location UBSAN handed us and freezes. This catches the
 // undefined behaviour that frequently *causes* the heap corruption the MEM_GUARD allocator checks hunt for.
 
-#include "definitions.h"
-
 #if DELUGE_UBSAN
 
 #include "io/debug/log.h"
-#include <cstdint>
+import std.compat;
 
 namespace {
 // Every __ubsan_handle_* "data" argument begins with a SourceLocation, so we can recover file:line:col by treating the

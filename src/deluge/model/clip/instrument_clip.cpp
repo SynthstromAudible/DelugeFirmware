@@ -16,11 +16,18 @@
  */
 
 #include "model/clip/instrument_clip.h"
+#include "arp/params.h"
+#include "arp/values.h"
+#include "base/function_ref.h"
+#include "base/panic.h"
+#include "board_layout.hpp"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "hid/buttons.h"
+#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
@@ -31,26 +38,35 @@
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/drum_name.h"
+#include "model/edits/edit.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
+#include "model/instrument/drum_pool.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/note/note.h"
+#include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/timeline_counter.h"
+#include "modulation/action/action_type.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
@@ -59,16 +75,13 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "music/accidentals.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/scales.h"
-#include "music/western/spelling.h"
 #include "playback/move_section.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/colour_key.h"
@@ -76,33 +89,42 @@
 #include "project/edit_guard.h"
 #include "project/edit_keep_alive.h"
 #include "project/iterance.h"
+#include "project/keyboard_state.h"
 #include "project/lane_write_scope.h"
+#include "project/main_keys.h"
+#include "project/note_address.h"
 #include "project/note_probability.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/schema/values_schema.h"
-#include "serialization/release_version.h"
+#include "project/topology/ids.h"
+#include "serialization/firmware_version.h"
 #include "storage/flash_storage.h"
+#include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "ui/gfx/grid/rgb.h"
+#include "util/c_string.h"
 #include "util/const_functions.h"
+#include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
+#include "util/functions.h"
+#include "util/misc.h"
 #include "util/notify.h"
 #include "util/render_model_writes.h"
 #include "util/string.h"
-#include "util/try.h"
-#include <array>
-#include <atomic>
-#include <cmath>
-#include <iterator>
-#include <new>
-#include <optional>
-#include <ranges>
-#include <string_view>
-#include <utility>
+import std.compat;
+#include <strings.h>
 
+#include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
+
+import deluge.music.key_change;
+import deluge.midi.protocol;
 
 using deluge::project::Iterance;
 
@@ -604,12 +626,12 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 					early.velocity = velocity;
 					deluge::channel::note_recording_change(
 					    {.kind = deluge::channel::RecordingChange::Kind::NOTE_DEFERRED,
-					     .clip = deluge::project::ClipId{id()},
-					     .y = static_cast<int16_t>(note),
-					     .record = true,
-					     .row_defaults = true,
-					     .still_active = still_active,
-					     .after = early});
+						 .clip = deluge::project::ClipId{id()},
+						 .y = static_cast<int16_t>(note),
+						 .record = true,
+						 .row_defaults = true,
+						 .still_active = still_active,
+						 .after = early});
 				}
 				else {
 					int32_t probability = noteRow->getDefaultProbability();
@@ -769,9 +791,9 @@ Error InstrumentClip::appendClip(ModelStackWithTimelineCounter* thisModelStack,
 
 	Error error =
 	    forEachRepeatedRow(*this, thisModelStack, otherModelStack,
-	                       [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
+		                   [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
 		                       return row.appendNoteRow(thisRow, otherRow, loopLength(), whichRepeatThisIs,
-		                                                otherInstrumentClip->loopLength());
+							                            otherInstrumentClip->loopLength());
 	                       });
 	if (error != Error::NONE) {
 		return error;
@@ -820,12 +842,12 @@ void InstrumentClip::forEachRepeatedManager(
 	int32_t whichRepeatThisIs = (uint32_t)offset / (uint32_t)otherLength;
 	Error error =
 	    forEachRepeatedRow(*this, thisModelStack, otherModelStack,
-	                       [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow* otherRow) {
+		                   [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow* otherRow) {
 		                       NoteRow* otherNoteRow = otherRow->getNoteRow();
 		                       if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
 		                           && otherNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			                       visit(row.paramManager, otherNoteRow->paramManager,
-			                             NoteRow::repeatArgs(otherRow, offset, whichRepeatThisIs, otherLength));
+								         NoteRow::repeatArgs(otherRow, offset, whichRepeatThisIs, otherLength));
 		                       }
 		                       return Error::NONE;
 	                       });
@@ -1108,8 +1130,8 @@ void InstrumentClip::sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack
 		    modelStackWithNoteRow->addOtherTwoThings(deluge::model::owner_of(*output), &paramManager);
 		((MelodicInstrument*)output)
 		    ->sendNote(modelStackWithThreeMainThings, true, pendingNoteOn->noteRow->getNoteCode(), mpeValues,
-		               MIDI_CHANNEL_NONE, pendingNoteOn->velocity, pendingNoteOn->sampleSyncLength,
-		               pendingNoteOn->ticksLate);
+			           MIDI_CHANNEL_NONE, pendingNoteOn->velocity, pendingNoteOn->sampleSyncLength,
+			           pendingNoteOn->ticksLate);
 	}
 }
 
@@ -1512,7 +1534,7 @@ RGB InstrumentClip::getMainColourFromY(int32_t yNote, int8_t noteRowColourOffset
 	return RGB::fromHue((yNote + colourOffset() + noteRowColourOffset) * -8 / 3);
 }
 
-std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::music::ScaleChange& changes,
+std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::music::KeyChange& changes,
                                                               ModelStackWithTimelineCounter* modelStack,
                                                               deluge::music::AccidentalHandling accidentalHandling,
                                                               int32_t pendingTranspose,
@@ -1526,8 +1548,8 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::musi
 		return restructured; // the clip's notes stay where they were
 	}
 
-	uint8_t oldSize = changes.source().scale_size();
-	uint8_t newSize = changes.target().scale_size();
+	uint8_t oldSize = deluge::music::source_scale(changes).scale_size();
+	uint8_t newSize = deluge::music::target_scale(changes).scale_size();
 
 	// Which octave & scale degree was at the bottom of the view before scale change?
 	int yOctave = yScroll / oldSize;
@@ -1841,7 +1863,7 @@ Error InstrumentClip::setInstrument(Instrument* newInstrument, Song* song, Param
 	return setAudioInstrument(
 	    newInstrument, song, false, newParamManager,
 	    favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here in
-	                                       // changeInstrumentPreset() after all Drums matched up
+		                                   // changeInstrumentPreset() after all Drums matched up
 }
 
 void InstrumentClip::prepareToEnterKitMode(Song* song) {
@@ -1955,8 +1977,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 	Error error =
 	    setInstrument(newInstrument, modelStack->song, newParamManager,
-	                  favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here
-	                                                     // in changeInstrumentPreset() after all Drums matched up
+		              favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here
+		                                                 // in changeInstrumentPreset() after all Drums matched up
 	if (error != Error::NONE) {
 		FREEZE_WITH_ERROR("E039");
 		// The clip has left its old instrument and failed to take the new one. Past a resumed freeze the audio tick
@@ -2051,7 +2073,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 		assignDrumsToNoteRows(
 		    modelStack, true,
 		    numNoteRowsDeletedFromBottom); // If any unassigned Drums, give them to any NoteRows without a Drum - or
-		                                   // create them a new NoteRow. Sets up patching
+			                               // create them a new NoteRow. Sets up patching
 
 		// If changing from a kit to a kit, we may have ended up with 0 NoteRows. We do need to keep at least 1
 		if (noteRows.empty()) {
@@ -2093,7 +2115,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 						// The clip's setting: its record, projected onto the set
 						deluge::edits::clipValueSettingFor(
 						    *this, "bendRangeMPE",
-						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
+						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
 					}
 				}
 
@@ -2116,7 +2138,7 @@ probablyApplyBendRangeMain:
 					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
 						deluge::edits::clipValueSettingFor(
 						    *this, "bendRange",
-						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_MAIN]));
+						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_MAIN]));
 					}
 				}
 			}
@@ -2485,8 +2507,8 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 
 	if (output->type == OutputType::MIDI_OUT) {
 		if (paramManager.containsAnyMainParamCollections()) { // Wouldn't this always be? Or is there some case where we
-			                                                  // might be calling this just after it's been created, and
-			                                                  // no paramManager yet?
+		                                                      // might be calling this just after it's been created, and
+		                                                      // no paramManager yet?
 			parkMidiLanes(&paramManager);
 		}
 	}
@@ -2498,7 +2520,7 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 				deleteEmptyNoteRowsAtEitherEnd(
 				    false, modelStack, false,
 				    keepNoteRowsWithMIDIInput); // Might call audio routine (?). Will back up ParamManagers for any
-				                                // NoteRows deleted with Drums
+					                            // NoteRows deleted with Drums
 				// That does not enforce keeping the last NoteRow. This is ok because we know if we're here that we're
 				// remaining a Kit
 			}
@@ -3086,19 +3108,19 @@ loadInstrument:
 		}
 
 		else if (!strcmp(tagName, "noteRows")) {
-			// Drive NoteRow::readFromTree per row over the tree node. parseXml gives a Map with
-			// repeated "noteRow" keys; parseJson gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
+			// Drive NoteRow::readFromTree per row over the tree node. parse_xml gives a Map with
+			// repeated "noteRow" keys; parse_json gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
 			// reader.exitTag() below skips the streaming noteRows element.
 			int32_t minY = -32768;
 			const deluge::storage::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
 			if (rowsNode != nullptr) {
-				const bool asArray = rowsNode->isArray();
+				const bool asArray = rowsNode->is_array();
 				const size_t count = asArray ? rowsNode->items().size() : rowsNode->entries().size();
 				for (size_t idx = 0; idx < count; idx++) {
 					const deluge::storage::Value* rowNode;
 					if (asArray) {
 						const deluge::storage::Value& item = rowsNode->items()[idx];
-						rowNode = item.isMap() ? item.find("noteRow") : nullptr;
+						rowNode = item.is_map() ? item.find("noteRow") : nullptr;
 					}
 					else {
 						const auto& [key, value] = rowsNode->entries()[idx];
@@ -3217,7 +3239,7 @@ doReadBendRange:
 					alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, owner, this,
-					                                                   &paramManager);
+						                                               &paramManager);
 
 					paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
 					                          false); // oldLength actually has no consequence anyway
@@ -3332,7 +3354,7 @@ expressionParam:
 					}
 					else {
 						paramId = stringToInt(contents);
-						if (paramId < kNumRealCCNumbers) {
+						if (paramId >= 0 && paramId < kNumRealCCNumbers) {
 							if (paramId == CC_EXTERNAL_MOD_WHEEL) {
 								// m-m-adams - used to convert CC74 to y-axis, and I don't think that would
 								// ever have been desireable. Now convert mod wheel, as mono y axis outputs as mod wheel
@@ -3375,16 +3397,16 @@ expressionParam:
 						}
 
 						if (expressionParams && !layered) {
-							// If channel pressure, gotta move and scale the values from how they were in the pre-V3.2
-							// firmware
-							if (paramId) {
+							// Channel pressure moves and scales its values from how the pre-V3.2 firmware held them; a
+							// mod wheel moved to expression Y keeps its values
+							if (paramId == Z_PRESSURE) {
 								param->transposeCCValuesToChannelPressureValues(deluge::project::kUnownedFrame,
 								                                                *readTarget);
 							}
 
-							// Or if pitch bend, it'll no longer interpolate, so go place some new nodes. Actually even
-							// without this step, you can only just tell there's any problem.
-							else {
+							// Pitch bend no longer interpolates, so new nodes are placed. Even without this step, you
+							// can only just tell there's any problem.
+							else if (paramId == X_PITCH_BEND) {
 								param->makeInterpolationGoodAgain(
 								    deluge::project::kUnownedFrame, *readTarget, loopLength(),
 								    22); // 22 is picked somewhat arbitrarily - see comment for function itself.
@@ -3459,7 +3481,8 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 				chosenNoteRowIndex = i;
 				break;
 			}
-noteRowFailed: {}
+noteRowFailed:
+			{}
 		}
 	}
 
@@ -3680,7 +3703,7 @@ bool InstrumentClip::allowNoteTails(ModelStackWithNoteRow* modelStack) {
 	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->paramManager)->addSoundFlags();
 	return noteRow->drum->allowNoteTails(
 	    modelStackWithSoundFlags); // Needs to survive a NULL noteRow, even if this generally wouldn't happen (it might
-	                               // if auditioning a Drum via MIDI or arranger audition pad which doesn't have one)
+		                           // if auditioning a Drum via MIDI or arranger audition pad which doesn't have one)
 }
 
 // What does this do exactly, again?
@@ -4207,7 +4230,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 	} discard_on_exit{*this};
 
 	if (!output) { // Would only have an output already if file from before V2.0.0 I think? So, this block normally does
-		           // apply.
+	               // apply.
 		const OutputType outputType = outputTypeWhileLoading;
 		const size_t outputTypeAsIdx = static_cast<size_t>(outputType);
 
@@ -4480,10 +4503,10 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 						at_start.pos = 0;
 						deluge::channel::note_recording_change(
 						    {.kind = RecordingChange::Kind::NOTE_DEFERRED,
-						     .clip = deluge::project::ClipId{newInstrumentClip->id()},
-						     .y = static_cast<int16_t>(thisNoteRow->y()),
-						     .record = false,
-						     .after = at_start});
+							 .clip = deluge::project::ClipId{newInstrumentClip->id()},
+							 .y = static_cast<int16_t>(thisNoteRow->y()),
+							 .record = false,
+							 .after = at_start});
 					}
 				}
 
@@ -4562,7 +4585,7 @@ ramError:
 	newInstrumentClip->setupForRecordingAsAutoOverdub(
 	    this, modelStack->song,
 	    newOverdubNature); // Hopefully fine - I've moved this to after setInstrument in March 2021, so we can override
-	                       // the new affectEntire default value set there.
+		                   // the new affectEntire default value set there.
 
 	alignas(ModelStackWithAutoParam) char modelStackMemoryNewClip[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStackNewClip =
@@ -4903,7 +4926,7 @@ doHomogenize:
 #if ENABLE_SEQUENTIALITY_TESTS
 			mpeParams->docForParam(m)->nodes().testSequentiality(
 			    "E442"); // drbourbon got, when check was inside homogenizeRegion(). Now
-			             // trying to work out where that came from. March 2022.
+				         // trying to work out where that came from. March 2022.
 #endif
 
 			param->homogenizeRegion(deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), quantizedPos,

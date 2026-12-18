@@ -76,6 +76,7 @@ C_FAMILY = frozenset(
         ".c",
         ".cc",
         ".cpp",
+        ".cppm",
         ".cxx",
         ".h",
         ".hh",

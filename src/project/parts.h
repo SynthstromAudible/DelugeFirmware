@@ -8,18 +8,7 @@
 #include "project/edit_guard.h"
 #include "project/shared.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <expected>
-#include <functional>
-#include <map>
-#include <optional>
-#include <ranges>
-#include <string>
-#include <tuple>
-#include <type_traits>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 
@@ -628,7 +617,7 @@ template <class T>
 	std::size_t bytes = std::apply(
 	    [&](const auto&... b) {
 		    return std::apply([&](const auto&... a) { return (parts_detail::changed_member_bytes(b, a) + ... + 0); },
-		                      after.parts());
+			                  after.parts());
 	    },
 	    before.parts());
 	return bytes == 0 ? 0 : bytes + sizeof(T);

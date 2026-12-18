@@ -2,10 +2,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/rows.h"
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief A clip's note rows composited into one pad row: how the session's rows and the clip screen's rows just off

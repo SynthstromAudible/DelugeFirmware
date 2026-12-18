@@ -54,6 +54,12 @@
 ///   - `RP-SETTING block=<n> path=<p> value=<v>`: the setting changed (`RENDER_SETTING` only); a failure if refused.
 ///   - `RP-RESULT failures=<n>`.
 
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
+#include "model/edits/set_engine_setting.h"
+#include "model/project_bridge/slot_bridge.h"
+#include "project/instrument_slot.h"
 #include "scenarios/follow_channel.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -75,15 +81,20 @@
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/slot_coherence.h"
 #include "storage/load/instrument_load.h"
+#include "synth/sources/source_state.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 // The app's printf.h aliases printf to an implementation that writes through putchar_, which the Rust BSP builds do not
 // define; this harness links the Rust BSP, so the alias would leave every line below an undefined symbol.
@@ -279,7 +290,7 @@ void applySettingNow() {
 	const std::optional<deluge::project::SlotAddress> slot = deluge::bridge::slotAddressOf(sound);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetEngineSetting edit{slot.value_or(deluge::project::SlotAddress{}), g_settingPath,
-	                                     deluge::serialization::Value::makeScalar(g_settingValue)};
+	                                     deluge::serialization::Value::make_text(g_settingValue)};
 	const Error error = slot ? deluge::edits::apply(ctx, edit) : Error::UNSPECIFIED;
 	if (error != Error::NONE) {
 		g_report.fail("SETTING the setting was refused");
@@ -359,9 +370,10 @@ void report() {
 		                                     : "the app rendered in stereo with nothing plugged in");
 	}
 #if ALPHA_OR_BETA_VERSION
-	printf("RP-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n", deluge::modulation::renderModelReads,
-	       deluge::modulation::renderModelWrites, deluge::modulation::laneRequestOverflows);
-	if (deluge::modulation::renderModelReads != 0 || deluge::modulation::renderModelWrites != 0) {
+	printf("RP-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n",
+	       deluge::modulation::renderUnpublishedReads, deluge::modulation::renderModelWrites,
+	       deluge::modulation::laneRequestOverflows);
+	if (deluge::modulation::renderUnpublishedReads != 0 || deluge::modulation::renderModelWrites != 0) {
 		g_report.fail("SNAPSHOT the render read or wrote a lane in the model");
 	}
 	if (deluge::modulation::laneRequestOverflows != 0) {

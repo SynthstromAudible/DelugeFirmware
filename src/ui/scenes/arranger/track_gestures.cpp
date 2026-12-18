@@ -3,18 +3,27 @@
 ///        row; a held track's type buttons, LOAD, SELECT, SAVE and NAME pad; the vertical turn's row scroll and track
 ///        move; MIDI learn on the audition pads; RECORD's arming view and, with SAVE held, the stem export.
 
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/track_audition.h"
+#include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 

@@ -4,31 +4,43 @@
 /// @brief What every `ShellHostUI` spec builds on: a guest over a scene table, with the legacy fakes reset, the
 ///        boards and profiles the drawing examples are checked at, and the helpers that read legacy's side back.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "fake_legacy_hid.h"
 #include "fake_legacy_ui.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/button.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
-#include "midi/device.h"
-#include "midi/protocol/group_protocol.h"
-#include "model/settings/runtime_feature_settings.h"
-#include "storage/flash_storage.h"
+#include "libdeluge/board.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/style.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace shell_host_ui_rig {
 

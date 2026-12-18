@@ -16,12 +16,11 @@
  */
 
 #include "storage/load/instrument_load.h"
+#include "base/error.h"
+#include "storage/browse/walks/walk_listing.h"
+#include "storage/load/cancel_result.h"
 
-#include <algorithm>
-#include <expected>
-#include <optional>
-#include <utility>
-
+#include "base/int_limits.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
@@ -31,15 +30,16 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/sound/sound_drum.h"
+#include "runtime/app_loop.h"
 #include "serialization/value.h"
-#include "storage/browse/walks/walk_listing.h"
 #include "storage/directory_open.h"
 #include "storage/load/preset_acquirer.h"
 #include "storage/load/preset_load_session.h"
 #include "storage/preset_acquisition.h"
+#include "storage/storage_manager.h"
 #include "util/outcome.h"
 
+import std.compat;
 using deluge::storage::load::PresetAcquirer;
 using deluge::storage::load::presetAcquirer;
 
@@ -108,7 +108,7 @@ LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
 		return {};
 	}
 	const LoadTicket ticket{.generation = nextGeneration_};
-	nextGeneration_ = (nextGeneration_ == UINT32_MAX) ? 1 : nextGeneration_ + 1;
+	nextGeneration_ = (nextGeneration_ == base::kMaxOf<uint32_t>) ? 1 : nextGeneration_ + 1;
 	if (phase_ != Phase::Idle && promotes(request, active_)) {
 		// Select on the file a scroll-load is already loading: that load becomes the commit, rather than start again.
 		// It is the commit's load now, so the scroll-load's ticket no longer names it.
@@ -633,7 +633,7 @@ bool InstrumentLoad::stepParse() {
 	}
 	if (active_.clone) {
 		deluge::edits::trackSettingFor(*newInstrument_, "name",
-		                               deluge::serialization::Value::makeScalar(std::string{decision_.clonedName}));
+		                               deluge::serialization::Value::make_text(std::string{decision_.clonedName}));
 		newInstrument_->editedByUser = true;
 	}
 

@@ -15,8 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/float/dynamics/level_detector.h"
+#include "dsp/core/stereo_sample.h"
 
-#include <cmath>
+import std.compat;
 
 namespace deluge::dsp::fp {
 

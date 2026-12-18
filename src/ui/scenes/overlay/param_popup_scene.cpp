@@ -3,10 +3,16 @@
 
 #include "ui/scenes/overlay/param_popup_scene.h"
 
-#include "arp/params.h"
+#include "plugin/types/param_mapping.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/param_facts.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 #include "base/notify/notice_queue.h"
@@ -20,11 +26,7 @@
 #include "plugin/types/param.h"
 #include "project/midi_command.h"
 
-#include <algorithm>
-#include <cstdio>
-#include <cstring>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 
@@ -116,7 +118,7 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		const deluge::plugin::ParamId destination = deluge::instruments::classic::cable_root(id);
 		const std::optional<std::string_view> envelope_name =
 		    context.envelopes ? deluge::l10n::envelope_param_name(destination, *context.envelopes, /*brief=*/true)
-		                      : std::nullopt;
+			                  : std::nullopt;
 		out.append(envelope_name    ? *envelope_name
 		           : context.filter ? deluge::l10n::patched_param_short_name(destination, context.filter->lpf_mode,
 		                                                                     context.filter->hpf_mode)

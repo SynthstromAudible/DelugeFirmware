@@ -20,25 +20,23 @@
 ///        the exported root span. The `Node` literals are in `sound_osc.h`.
 
 #include "ui/scenes/menu/nodes/sound_osc.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
+#include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 
-#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h" // MenuState, for the placeholder `CustomItem`
-#include "ui/scenes/profile.h"
 
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
 
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 
-#include <span>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

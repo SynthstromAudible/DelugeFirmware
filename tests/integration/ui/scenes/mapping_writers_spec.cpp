@@ -3,37 +3,45 @@
 ///        owner arriving in a running song, a kit change, and a knob found not to be relative. After each, the table
 ///        holds what the engine plays, and the mapping index plays the table's knobs.
 
-#include "effects/master_chain.h"
+#include "definitions_cxx.hpp"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
-#include "io/midi/midi_device.h"
+#include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/midi_drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/arrangement.h"
+#include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
 #include "support/spec_device.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -45,9 +53,10 @@
 #include "support/printers/param_target_printer.h"
 #include "support/song_fixture.h"
 
+#include "ui/controls/takeover.h"
+
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
-
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

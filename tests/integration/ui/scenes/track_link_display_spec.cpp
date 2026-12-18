@@ -2,6 +2,7 @@
 // MIDI Follow) shows the track's baseline, automated or playing; unlinked, the value playing, else the clip value. A
 // route or CC the clip lacks shows the value a turn edits, its baseline, and showing it makes nothing.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
@@ -10,25 +11,25 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
 #include "playback/playback_handler.h"
-#include "processing/sound/sound_instrument.h"
+#include "plugin/types/param.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
+#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "ui/controls/sink.h"
 
 #include "definitions_cxx.hpp"
 #include "modulation/action/action_type.h"
@@ -36,14 +37,16 @@
 #include "project/param_automation.h"
 #include "project/record_store.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

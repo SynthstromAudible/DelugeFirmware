@@ -4,17 +4,30 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/browser.h"
+#include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/text_edit.h"
 
-#include <algorithm>
-#include <array>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::preset_load {
 
@@ -34,38 +47,38 @@ constexpr std::array<PresetLoadDescriptor, std::to_underlying(bind::PresetLoadRo
     // `LoadInstrumentPresetUI::setupForOutputType`, by the type loaded: title, icon, `filePrefix` (a kit's for MIDI,
     // which has no slots), and the LED that blinks.
     {.title = "Load synth",
-     .file_icon = &gfx::oled::icons::browserSynth,
-     .file_icon_edge = nullptr,
-     .slot_prefix = "SYNT",
-     .default_dir = "SYNTHS",
-     .type = bind::PresetType::Synth,
-     .song_instruments = bind::SongInstruments::SYNTH,
-     .blink_leds = {ButtonId::Synth, std::nullopt}},
+	 .file_icon = &gfx::oled::icons::browserSynth,
+	 .file_icon_edge = nullptr,
+	 .slot_prefix = "SYNT",
+	 .default_dir = "SYNTHS",
+	 .type = bind::PresetType::Synth,
+	 .song_instruments = bind::SongInstruments::SYNTH,
+	 .blink_leds = {ButtonId::Synth, std::nullopt}},
     {.title = "Load kit",
-     .file_icon = &gfx::oled::icons::browserKit,
-     .file_icon_edge = nullptr,
-     .slot_prefix = "KIT",
-     .default_dir = "KITS",
-     .type = bind::PresetType::Kit,
-     .song_instruments = bind::SongInstruments::KIT,
-     .blink_leds = {ButtonId::Kit, std::nullopt}},
+	 .file_icon = &gfx::oled::icons::browserKit,
+	 .file_icon_edge = nullptr,
+	 .slot_prefix = "KIT",
+	 .default_dir = "KITS",
+	 .type = bind::PresetType::Kit,
+	 .song_instruments = bind::SongInstruments::KIT,
+	 .blink_leds = {ButtonId::Kit, std::nullopt}},
     {.title = "Load midi preset",
-     .file_icon = &gfx::oled::icons::browserMidi,
-     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
-     .slot_prefix = "KIT",
-     .default_dir = "MIDI",
-     .type = bind::PresetType::Midi,
-     .song_instruments = bind::SongInstruments::MIDI,
-     .blink_leds = {ButtonId::Midi, std::nullopt}},
+	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .slot_prefix = "KIT",
+	 .default_dir = "MIDI",
+	 .type = bind::PresetType::Midi,
+	 .song_instruments = bind::SongInstruments::MIDI,
+	 .blink_leds = {ButtonId::Midi, std::nullopt}},
     // A synth into a kit row: SYNTH and KIT blink.
     {.title = "Synth to row",
-     .file_icon = &gfx::oled::icons::browserSynth,
-     .file_icon_edge = nullptr,
-     .slot_prefix = "SYNT",
-     .default_dir = "SYNTHS",
-     .type = bind::PresetType::Synth,
-     .song_instruments = bind::SongInstruments::SYNTH,
-     .blink_leds = {ButtonId::Synth, ButtonId::Kit}},
+	 .file_icon = &gfx::oled::icons::browserSynth,
+	 .file_icon_edge = nullptr,
+	 .slot_prefix = "SYNT",
+	 .default_dir = "SYNTHS",
+	 .type = bind::PresetType::Synth,
+	 .song_instruments = bind::SongInstruments::SYNTH,
+	 .blink_leds = {ButtonId::Synth, ButtonId::Kit}},
 }};
 static_assert(kDescriptors.size() == std::to_underlying(bind::PresetLoadRow::Count), "one descriptor per row");
 
@@ -306,10 +319,10 @@ Result PresetLoadScene::long_press() {
 	}
 	context_menu::context_menu_scene().open(ctx_);
 	Result r = handled();
-	(void)r.actions.push_back(
-	    Action{.kind = Action::Kind::Push,
-	           .id = SceneId{context_menu::kContextMenuSceneKind,
-	                         static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::LoadPreset))}});
+	(void)r.actions.push_back(Action{
+	    .kind = Action::Kind::Push,
+	    .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+		              .arg = static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::LoadPreset))}});
 	return r;
 }
 
@@ -425,10 +438,10 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			}
 			context_menu::context_menu_scene().open(ctx_);
 			Result r = handled();
-			(void)r.actions.push_back(Action{
-			    .kind = Action::Kind::Push,
-			    .id = SceneId{context_menu::kContextMenuSceneKind,
-			                  static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
+			(void)r.actions.push_back(Action{.kind = Action::Kind::Push,
+			                                 .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+			                                               .arg = static_cast<uint16_t>(std::to_underlying(
+			                                                   context_menu::DescriptorId::DeleteFile))}});
 			return r;
 		}
 		case ButtonId::Synth:

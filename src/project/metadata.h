@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::project {
 

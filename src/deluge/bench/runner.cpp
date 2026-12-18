@@ -1,11 +1,6 @@
 #include "bench/runner.h"
 
-#include <array>
-#include <charconv>
-#include <cstdint>
-#include <system_error>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 namespace deluge::bench {
 namespace {

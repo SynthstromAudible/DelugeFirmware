@@ -20,28 +20,23 @@
 
 #include "gui/ui/shell_host/song_actions_port.h"
 
-#include <array>
-#include <expected>
-#include <optional>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std;
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/song/song.h"
-#include "music/key.h"
-#include "music/scales.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement.h"
 #include "project/scale_settings.h"
 #include "project/song.h"
 #include "storage/load/song_actions.h"
+#include "ui/scenes/bind/ports/song_actions.h"
+
+import deluge.music.core;
 
 namespace deluge::gui::shell_host {
 namespace {

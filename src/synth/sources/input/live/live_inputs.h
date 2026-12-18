@@ -20,7 +20,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "synth/types/osc_type.h"
 
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief The live histories an input oscillator owns, and the view of them its voices read.

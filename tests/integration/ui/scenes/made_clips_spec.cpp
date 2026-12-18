@@ -1,21 +1,24 @@
 // A made clip on the channel: the render notes it pending, in no list; walks and id look-ups still reach it; the
 // commit hands it to the model by id, which lists it; a song that goes frees its pending clips.
 
+#include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/engines/audio_engine.h"
 
+#include "project/topology/ids.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::channel::MadeKind;
@@ -73,7 +76,6 @@ describe made_clips("clips made in no list, on the channel", ${
 		expect(f.song->live.clips.session_clips[2]).to_equal(second);
 		expect(pending_of(*f.song).size()).to_equal(std::size_t{0});
 	});
-
 
 	it("keeps a take's clip pending, found by id, until the commit hands it to the model by id", _ {
 		spec::SongFixture f = spec::make_synth_song();

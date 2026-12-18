@@ -1,15 +1,16 @@
-#include "cppspec.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <sstream>
+#include <stdlib.h>
 #include <string>
 #include <string_view>
-#include <sys/wait.h>
-#include <unistd.h>
 #include <vector>
+
+#include "cppspec.hpp"
 
 #ifndef DELUGE_REPO_ROOT
 #error "DELUGE_REPO_ROOT must be defined by CMake"

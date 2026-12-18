@@ -25,9 +25,7 @@
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h" // kWindowedSincKernel
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include <argon.hpp>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

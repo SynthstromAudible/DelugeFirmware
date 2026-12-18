@@ -25,12 +25,10 @@
 #include "effects/words.h"
 #include "host/chains/params.h"
 #include "plugin/remote_controls_publisher.h"
+#include "plugin/types/param.h"
 #include "plugin/types/remote_controls.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::host::chains {
 

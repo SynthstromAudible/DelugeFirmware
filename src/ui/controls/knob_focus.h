@@ -30,9 +30,7 @@
 #include "project/setting_group.h"
 #include "ui/controls/board.h"
 
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 class Song;

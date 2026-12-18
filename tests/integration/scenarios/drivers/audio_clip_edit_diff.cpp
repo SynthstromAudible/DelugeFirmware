@@ -20,12 +20,15 @@
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_array.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "project/doc_audio_clip.h"
 #include "scenarios/drivers/tree_load.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/misc.h"
 
@@ -37,6 +40,7 @@
 #include <string_view>
 
 #include "scenarios/drivers/driver.h"
+#include "support/current_song.h"
 
 namespace {
 
@@ -67,7 +71,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }

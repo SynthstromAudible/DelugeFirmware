@@ -1,7 +1,10 @@
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 #include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/state.h"
+#include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui;
 

@@ -24,9 +24,7 @@
 /// doc for why it lives here. The oracle this class is compared against frame by frame is
 /// `tests/integration/ui/scenes/support/oracle_starfield.{h,cpp}`.
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

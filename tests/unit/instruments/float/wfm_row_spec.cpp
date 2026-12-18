@@ -18,30 +18,40 @@
 // The Wavetable FM engine row: 140 params numbered from 0, each a matrix destination; its controls the stage's, the
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
+#include "dsp/core/pack.h"
+#include "dsp/core/sample.h"
+#include "dsp/float/wavetable/table.h"
 #include "filter_amp_matchers.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/rows/wfm_row.h"
-#include "serialization/tree.h"
+#include "instruments/float/state.h"
+#include "serialization/value.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/saw_bands.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "synth/pool/wfm_topology.h"
+#include "synth/pool/wfm_voice.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 
@@ -303,8 +313,8 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		expect(back.phase_cells[2][2]).to_equal(true);
 		expect(back.position_cells[3][1]).to_equal(true);
 		expect(back.phase_cells[0][1]).to_equal(false);
-		auto bad = deluge::serialization::Value::makeMap();
-		bad.set("ops", deluge::serialization::Value::makeScalar(std::string{"no"}));
+		auto bad = deluge::serialization::Value::make_map();
+		bad.set("ops", deluge::serialization::Value::make_text(std::string{"no"}));
 		sfp::WfmSound kept;
 		expect(WfmRow::decode_sound(bad, kept)).to_equal(false);
 	});

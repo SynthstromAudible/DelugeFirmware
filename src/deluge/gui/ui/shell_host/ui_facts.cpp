@@ -1,21 +1,22 @@
-#include "gui/ui/shell_host/ui_facts.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
+#include "gui/ui/root_ui.h" // IWYU pragma: keep — defines RootUI, whose pointer is compared with a UI pointer (a conversion to its base)
+#include "gui/ui/shell_host/ui_facts.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/matrix/matrix_driver.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "libdeluge/build_identity.h"
-#include "serialization/display_version.h"
 #include "serialization/release_version.h"
+#include "ui/scenes/performance/performance_state.h"
+#include "ui/shell/scene.h"
 
 #include "serialization/semver.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
+
+import deluge.serialization.display_version;
 
 // The battery's voltage, which the main loop sets (src/deluge/deluge.cpp). Declared at global scope: a namespaced
 // declaration would name a different, unlinked variable.

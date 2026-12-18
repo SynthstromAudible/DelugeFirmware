@@ -16,8 +16,21 @@
  */
 
 #include "project/song.h"
+#include "project/chain_writer.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/record_store.h"
+#include "project/slot_writer.h"
 
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

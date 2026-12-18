@@ -23,8 +23,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief What the matrix compiler reads from a source and a destination: how a cable converts its source, how a

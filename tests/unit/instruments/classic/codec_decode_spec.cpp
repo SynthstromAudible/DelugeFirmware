@@ -1,4 +1,8 @@
 #include "instruments/classic/codec.h"
+#include "instruments/classic/composed_state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "plugin/plugin.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
@@ -6,12 +10,15 @@
 
 #include "instruments/classic/state_access.h"
 #include "support/record_state.h"
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 
@@ -30,8 +37,8 @@ constexpr deluge::plugin::CodecContext kNewSong{.input_tick_magnitude = 0};
 /// Decode the fixture's sound into the state a new synth starts with (as recorded beside the fixture), and give the
 /// first path where it differs from the state the app's reader produced from the same file.
 std::string differenceFor(const std::string& fixture) {
-	auto doc = deluge::serialization::parseXml(read(fixture + ".XML"));
-	auto expected = deluge::serialization::parseJson(read(fixture + ".expected.json"));
+	auto doc = deluge::serialization::parse_xml(read(fixture + ".XML"));
+	auto expected = deluge::serialization::parse_json(read(fixture + ".expected.json"));
 	if (!doc || !expected) {
 		return "the fixture does not parse";
 	}
@@ -46,7 +53,7 @@ std::string differenceFor(const std::string& fixture) {
 // clang-format off
 describe codec_decode("the Deluge instrument reads every format a sound was saved in", ${
 	it("reads none of the sound forms no release writes", _ {
-		auto doc = deluge::serialization::parseXml(
+		auto doc = deluge::serialization::parse_xml(
 		    R"(<sound ringMod="1" mode="fm" oscillatorReset="0" polyphonic="2"><oscillatorA type="square" note="72"/>)"
 		    R"(<fileName>SAMPLES/A.WAV</fileName></sound>)");
 		SoundState state;
@@ -57,7 +64,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(source_tuning(state, SourceId::A).transpose).to_equal(int16_t{0});
 	});
 	it("reads a zone only in samples", _ {
-		auto doc = deluge::serialization::parseXml(
+		auto doc = deluge::serialization::parse_xml(
 		    R"(<sound mode="subtractive"><continuous>1</continuous><reversed>1</reversed>)"
 		    R"(<osc1 type="sample" fileName="SAMPLES/B.WAV"><zone startSeconds="1" startMilliseconds="20" )"
 		    R"(endMilliseconds="80" startSamplePos="5" endSamplePos="900"/></osc1></sound>)");
@@ -71,7 +78,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(sample_playback(state, SourceId::A).reversed).to_be_false();
 	});
 	it("clamps unison to what a sound can play", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound><unison num="20" detune="70" spread="-3"/></sound>)");
+		auto doc = deluge::serialization::parse_xml(R"(<sound><unison num="20" detune="70" spread="-3"/></sound>)");
 		SoundState state;
 		(void)decode(*doc->find("sound"), state, kNewSong);
 		expect(static_cast<int32_t>(unison(state).count)).to_equal(8);
@@ -79,13 +86,13 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(static_cast<int32_t>(unison(state).spread)).to_equal(0);
 	});
 	it("reads a unison of no voices as one (main #5385)", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound><unison num="0"/></sound>)");
+		auto doc = deluge::serialization::parse_xml(R"(<sound><unison num="0"/></sound>)");
 		SoundState state;
 		(void)decode(*doc->find("sound"), state, kNewSong);
 		expect(static_cast<int32_t>(unison(state).count)).to_equal(1);
 	});
 	it("holds every tune's cents to a quarter tone either way", _ {
-		auto doc = deluge::serialization::parseXml(
+		auto doc = deluge::serialization::parse_xml(
 		    R"(<sound cents="99"><osc1 type="square" cents="-120"/><osc2 type="sine" cents="51"/></sound>)");
 		SoundState state;
 		(void)decode(*doc->find("sound"), state, kNewSong);
@@ -94,7 +101,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(static_cast<int32_t>(source_tuning(state, SourceId::B).cents)).to_equal(50);
 	});
 	it("holds a sample range's cents, its source's moved in, to a quarter tone", _ {
-		auto doc = deluge::serialization::parseXml(
+		auto doc = deluge::serialization::parse_xml(
 		    R"(<sound><osc1 type="sample" cents="40"><sampleRanges><sampleRange rangeTopNote="127" cents="30"/></sampleRanges></osc1></sound>)");
 		SoundState state;
 		(void)decode(*doc->find("sound"), state, kNewSong);
@@ -114,7 +121,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(deluge::serialization::first_difference(dump_state(read), dump_state(written))).to_equal(std::string{});
 	});
 	it("reads a factory preset's compressor tag as the sidechain", _ {
-		auto doc = deluge::serialization::parseXml(
+		auto doc = deluge::serialization::parse_xml(
 		    R"(<sound mode="subtractive"><compressor attack="11" release="22" syncLevel="0"/></sound>)");
 		SoundState state;
 		(void)decode(*doc->find("sound"), state, kNewSong);
@@ -123,7 +130,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(is_state_key("compressor")).to_be_false();
 	});
 	it("reads a filter mode and mod-FX type only where the latest release writes them", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound mode="subtractive"><lpf mode="12dB"/><fx type="flanger"/></sound>)");
+		auto doc = deluge::serialization::parse_xml(R"(<sound mode="subtractive"><lpf mode="12dB"/><fx type="flanger"/></sound>)");
 		SoundState state;
 		const SoundState fresh = state;
 		(void)decode(*doc->find("sound"), state, kNewSong);
@@ -131,7 +138,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		expect(sound_effects(state).mod_fx.type).to_equal(sound_effects(fresh).mod_fx.type);
 	});
 	it("refuses two ranges with the same top note", _ {
-		auto doc = deluge::serialization::parseXml(read("duplicate_range.XML"));
+		auto doc = deluge::serialization::parse_xml(read("duplicate_range.XML"));
 		SoundState state;
 		auto decoded = decode(*doc->find("sound"), state, kNewSong);
 		expect(decoded).to_have_error();

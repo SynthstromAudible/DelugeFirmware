@@ -21,11 +21,12 @@
 /// @brief The keyboard view: `KeyboardScene` as a legacy root view, hosted on the shared shell, and what the code
 ///        outside the view asks of it.
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "ui/gfx/grid/rgb.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 class KeyboardScene;

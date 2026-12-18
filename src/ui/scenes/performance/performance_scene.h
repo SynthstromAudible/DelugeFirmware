@@ -1,18 +1,20 @@
 #pragma once
+#include "base/notify/dirty_set.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/performance.h"
 #include "ui/views/oled/performance.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include "project/clip_address.h"
-
-#include <array>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief `PerformanceScene`: the performance view, a root scene. Sixteen FX columns, one song param each; a pad sets
@@ -23,7 +25,7 @@
 /// none, so no undo record carries the scene's own state.
 
 namespace deluge::project {
-struct Song;
+class Song;
 }
 
 namespace deluge::ui::scenes::services {

@@ -19,8 +19,7 @@
 
 #include "dsp/fixed/fft/real_fft.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace FFTConfigManager {
 

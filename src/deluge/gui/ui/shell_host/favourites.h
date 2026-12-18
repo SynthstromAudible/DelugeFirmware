@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's Favourites, built in `shell_host/favourites.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class Favourites;
 } // namespace deluge::ui::scenes::bind

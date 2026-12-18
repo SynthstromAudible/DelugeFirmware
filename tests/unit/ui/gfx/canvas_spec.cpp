@@ -1,13 +1,16 @@
 #include "hid/display/oled_canvas/canvas.h" // the old class, for parity
-#include "support/pbm.h"
 #include "ui/gfx/oled/canvas.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <span>
+
+#include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 namespace g = deluge::ui::gfx::oled;
 using OldCanvas = deluge::hid::display::oled_canvas::Canvas;
@@ -141,7 +144,7 @@ describe canvas("gfx::oled::Canvas", $ {
 		// drawStringCentered is the one method rewritten by hand (the etl::string<24> trim loop
 		// became a stack buffer), so it matters most that this line agrees byte for byte.
 		old.drawStringCentered("MID", 10, 26, 6, 9, 60);
-		neu.draw_string_centered("MID", 10, 26, 6, 9, 60);
+		neu.draw_string_centered("MID", 10, 26, 9, 60);
 		old.drawStringCentredShrinkIfNecessary("THIS TITLE IS FAR TOO LONG TO FIT", 36, 9, 10);
 		neu.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 36, 9, 10);
 		old.drawString("SCROLL", 0, 40, 6, 7, 3, 40, true);

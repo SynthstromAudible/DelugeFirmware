@@ -17,13 +17,11 @@
 
 #include "dsp/float/physical/voicing.h"
 
+#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <numbers>
 
 namespace deluge::dsp::fp::voicing {
 

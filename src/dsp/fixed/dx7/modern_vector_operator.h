@@ -39,15 +39,12 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
 #include <argon.hpp>
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The modern operator four samples at a time, by the device's polynomial sine, in Argon.

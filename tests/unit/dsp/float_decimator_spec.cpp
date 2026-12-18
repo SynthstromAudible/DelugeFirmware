@@ -19,6 +19,9 @@
 // rejects above the new Nyquist as it does; the 2× average halves; each lane of a pack equals the scalar.
 
 // The spec's arithmetic and the reference's round in their written order under every twin.
+#include "dsp/core/sample.h"
+#include <algorithm>
+#include <array>
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
 #include "dsp/core/pack_f32.h"
@@ -28,7 +31,6 @@
 
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
@@ -37,6 +39,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

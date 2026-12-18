@@ -4,8 +4,7 @@
 // asked to show. Firmware UI code compiled into a spec binary calls through it, and an empty stand-in has no vtable to
 // call through.
 
-#include "definitions_cxx.hpp"
-#include "hid/display/display.h"
+#include "base/error.h"
 
 namespace deluge::test {
 /// The error most recently passed to `display->displayError()`, or Error::NONE. Specs reset it themselves.

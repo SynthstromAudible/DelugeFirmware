@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/indicators.h"
 #include "gui/ui/shell_host/indicators.h"
 #include "hid/led/pad_leds.h"
 #include "ui/scenes/bind/ports/indicators.h"

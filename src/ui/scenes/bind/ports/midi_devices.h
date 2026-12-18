@@ -3,15 +3,11 @@
 /// @file
 /// @brief The MIDI devices the menu lists, their names, and the settings each keeps for itself.
 
-#include "midi/device_id.h"
 #include "project/device_settings.h"
-#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind {
 

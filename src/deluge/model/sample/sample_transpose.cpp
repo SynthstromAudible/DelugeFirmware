@@ -17,7 +17,7 @@
 
 #include "model/sample/sample_transpose.h"
 
-#include <cmath>
+import std.compat;
 
 namespace deluge::sample {
 

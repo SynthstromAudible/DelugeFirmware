@@ -98,6 +98,10 @@
 ///       false (`origin/main:src/deluge/gui/menu_item/osc/audio_recorder.h`), and is
 ///       `without_column_label`/`without_notification`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -107,10 +111,10 @@
 #include "ui/scenes/menu/nodes/sample.h"       // the six bespoke items this subtree's nodes point at
 #include "ui/scenes/menu/nodes/sound_dx7.h"    // the DX7's columns, OSC1's in DX7 mode
 #include "ui/scenes/menu/relevance.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/response.h"
 
-#include <cstddef>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -191,42 +195,42 @@ inline constexpr RelevantFn source1_relevant = relevance::not_dx7;
 	inline constexpr Node osc##i##_type = with_wrap_in_horizontal(                                                     \
 	    with_column_art(without_column_label(with_title_arg(                                                           \
 	                        with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_TYPE), Kind::Enum,            \
-	                                                {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,            \
-	                                                 .path = osc_path "/type",                                         \
-	                                                 .whole_kit = false}),                                             \
-	                                   sid(deluge::l10n::String::STRING_FOR_OSC_TYPE_MENU_TITLE)),                     \
+							                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,            \
+							                         .path = osc_path "/type",                                         \
+							                         .whole_kit = false}),                                             \
+							           sid(deluge::l10n::String::STRING_FOR_OSC_TYPE_MENU_TITLE)),                     \
 	                        (i) + 1)),                                                                                 \
-	                    osc##i##_type_art));                                                                           \
+		                osc##i##_type_art));                                                                           \
 	inline constexpr Node file##i##_selector =                                                                         \
 	    with_value_text(with_column_art(with_allow_session_from_horizontal(with_range_specific(                        \
 	                                        custom(sid(deluge::l10n::String::STRING_FOR_FILE_BROWSER),                 \
-	                                               &kFile##i##Selector, relevance::osc##i##_file_selector))),          \
-	                                    file_selector_art),                                                            \
-	                    file##i##_label);                                                                              \
+											       &kFile##i##Selector, relevance::osc##i##_file_selector))),          \
+		                                file_selector_art),                                                            \
+		                file##i##_label);                                                                              \
 	inline constexpr Node source##i##_transpose = with_notification_suffix(                                            \
 	    with_title_arg(                                                                                                \
 	        with_patch_chain(with_range_dependent(with_learn_param(                                                    \
 	            with_title(decimal_item(sid(deluge::l10n::String::STRING_FOR_TRANSPOSE), get_source##i##_transpose,    \
-	                                    set_source##i##_transpose, kTransposeRange, 2, relevance::osc##i##_transpose), \
-	                       sid(deluge::l10n::String::STRING_FOR_OSC_TRANSPOSE_MENU_TITLE)),                            \
+				                        set_source##i##_transpose, kTransposeRange, 2, relevance::osc##i##_transpose), \
+				           sid(deluge::l10n::String::STRING_FOR_OSC_TRANSPOSE_MENU_TITLE)),                            \
 	            sound_param(deluge::plugin::ParamId{deluge::instruments::classic::param::kOscAPitch.value + (i)})))),  \
 	        (i) + 1),                                                                                                  \
 	    transpose##i##_range_suffix);                                                                                  \
 	inline constexpr Node source##i##_wave_index = with_title_arg(                                                     \
 	    with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_WAVE_INDEX),                                       \
-	                           sound_param(deluge::plugin::ParamId{                                                    \
+		                       sound_param(deluge::plugin::ParamId{                                                    \
 	                               deluge::instruments::classic::param::kOscAWavetablePosition.value + (i)}),          \
-	                           Hint::Slider, param_shows::kOscWaveIndex[i],                                            \
-	                           sid(deluge::l10n::String::STRING_FOR_OSC_WAVE_IND_MENU_TITLE))),                        \
+		                       Hint::Slider, param_shows::kOscWaveIndex[i],                                            \
+		                       sid(deluge::l10n::String::STRING_FOR_OSC_WAVE_IND_MENU_TITLE))),                        \
 	    (i) + 1);                                                                                                      \
 	inline constexpr Node osc##i##_pulse_width = with_column_draw(                                                     \
 	    with_title_arg(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_PULSE_WIDTH),                       \
-	                                          sound_param(deluge::plugin::ParamId{                                     \
+		                                      sound_param(deluge::plugin::ParamId{                                     \
 	                                              deluge::instruments::classic::param::kOscAPhaseWidth.value + (i)}),  \
-	                                          Hint::None, param_shows::kOscPulseWidth[i],                              \
-	                                          sid(deluge::l10n::String::STRING_FOR_OSC_P_WIDTH_MENU_TITLE),            \
-	                                          Scaling::HalfPrecision)),                                                \
-	                   (i) + 1),                                                                                       \
+		                                      Hint::None, param_shows::kOscPulseWidth[i],                              \
+		                                      sid(deluge::l10n::String::STRING_FOR_OSC_P_WIDTH_MENU_TITLE),            \
+		                                      Scaling::HalfPrecision)),                                                \
+		               (i) + 1),                                                                                       \
 	    pulse_width_draw);                                                                                             \
 	inline constexpr Node source##i##_feedback = with_title_arg(                                                       \
 	    with_patch_chain(param(                                                                                        \
@@ -241,10 +245,10 @@ inline constexpr RelevantFn source1_relevant = relevance::not_dx7;
 	            with_title_arg(                                                                                        \
 	                with_hint(                                                                                         \
 	                    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_RETRIGGER_PHASE), Kind::Decimal,  \
-	                                            {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                \
-	                                             .path = osc_path "/retrigPhase",                                      \
-	                                             .whole_kit = false}),                                                 \
-	                               sid(deluge::l10n::String::STRING_FOR_OSC_R_PHASE_MENU_TITLE)),                      \
+						                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                \
+						                         .path = osc_path "/retrigPhase",                                      \
+						                         .whole_kit = false}),                                                 \
+						           sid(deluge::l10n::String::STRING_FOR_OSC_R_PHASE_MENU_TITLE)),                      \
 	                    Hint::Slider),                                                                                 \
 	                (i) + 1),                                                                                          \
 	            retrigger_phase_text),                                                                                 \
@@ -256,9 +260,9 @@ inline constexpr RelevantFn source1_relevant = relevance::not_dx7;
 	            with_column_art(                                                                                       \
 	                with_title_arg(                                                                                    \
 	                    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_REVERSE), Kind::Toggle,           \
-	                                            {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                \
-	                                             .path = osc_path "/reversed"}),                                       \
-	                               sid(deluge::l10n::String::STRING_FOR_SAMP_REVERSE_MENU_TITLE)),                     \
+						                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                \
+						                         .path = osc_path "/reversed"}),                                       \
+						           sid(deluge::l10n::String::STRING_FOR_SAMP_REVERSE_MENU_TITLE)),                     \
 	                    (i) + 1),                                                                                      \
 	                direction_art),                                                                                    \
 	            on_off_text),                                                                                          \
@@ -267,47 +271,47 @@ inline constexpr RelevantFn source1_relevant = relevance::not_dx7;
 	inline constexpr Node sample##i##_repeat = with_affect_entire(with_value_text(                                     \
 	    with_column_art(                                                                                               \
 	        with_title_arg(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_REPEAT_MODE), Kind::Enum,      \
-	                                               {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,             \
-	                                                .path = osc_path "/loopMode"}),                                    \
-	                                  sid(deluge::l10n::String::STRING_FOR_SAMP_REPEAT_MENU_TITLE)),                   \
-	                       (i) + 1),                                                                                   \
+			                                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,             \
+			                                        .path = osc_path "/loopMode"}),                                    \
+			                          sid(deluge::l10n::String::STRING_FOR_SAMP_REPEAT_MENU_TITLE)),                   \
+			               (i) + 1),                                                                                   \
 	        repeat_art),                                                                                               \
 	    repeat_text));                                                                                                 \
 	inline constexpr Node sample##i##_time_stretch = with_affect_entire(with_column_name(                              \
 	    with_title_arg(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_SPEED), Kind::Int,                 \
-	                                           {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                 \
-	                                            .path = osc_path "/timeStretchAmount"}),                               \
-	                              sid(deluge::l10n::String::STRING_FOR_SAMP_SPEED_MENU_TITLE)),                        \
-	                   (i) + 1),                                                                                       \
+		                                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                 \
+		                                        .path = osc_path "/timeStretchAmount"}),                               \
+		                          sid(deluge::l10n::String::STRING_FOR_SAMP_SPEED_MENU_TITLE)),                        \
+		               (i) + 1),                                                                                       \
 	    sid(deluge::l10n::String::STRING_FOR_SPEED_SHORT)));                                                           \
 	inline constexpr Node sample##i##_pitch_speed = with_affect_entire(with_value_text(                                \
 	    with_column_art(                                                                                               \
 	        with_selection_is_toggle(setting_item(sid(deluge::l10n::String::STRING_FOR_PITCH_SPEED), Kind::Enum,       \
-	                                              {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,              \
-	                                               .path = osc_path "/timeStretchEnable",                              \
-	                                               .audio_clip_path = "pitchSpeedIndependent"})),                      \
+			                                      {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,              \
+			                                       .path = osc_path "/timeStretchEnable",                              \
+			                                       .audio_clip_path = "pitchSpeedIndependent"})),                      \
 	        keyboard_art),                                                                                             \
 	    pitch_speed_text));                                                                                            \
 	inline constexpr Node sample##i##_interpolation = with_affect_entire(with_column_name(                             \
 	    with_title_arg(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_INTERPOLATION), Kind::Enum,        \
-	                                           {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                 \
-	                                            .path = osc_path "/linearInterpolation",                               \
-	                                            .audio_clip_path = "linearInterpolation"}),                            \
-	                              sid(deluge::l10n::String::STRING_FOR_SAMP_INTERP_MENU_TITLE)),                       \
-	                   (i) + 1),                                                                                       \
+		                                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                 \
+		                                        .path = osc_path "/linearInterpolation",                               \
+		                                        .audio_clip_path = "linearInterpolation"}),                            \
+		                          sid(deluge::l10n::String::STRING_FOR_SAMP_INTERP_MENU_TITLE)),                       \
+		               (i) + 1),                                                                                       \
 	    sid(deluge::l10n::String::STRING_FOR_INTERPOLATION_SHORT)));                                                   \
 	inline constexpr Node sample##i##_start =                                                                          \
 	    with_column_name(with_column_draw(with_allow_session_from_horizontal(with_range_dependent(                     \
 	                                          custom(sid(deluge::l10n::String::STRING_FOR_START_POINT),                \
-	                                                 &kSample##i##Start, relevance::osc##i##_is_sample))),             \
-	                                      loop_start_draw),                                                            \
-	                     sid(deluge::l10n::String::STRING_FOR_START_POINT_SHORT));                                     \
+											         &kSample##i##Start, relevance::osc##i##_is_sample))),             \
+		                                  loop_start_draw),                                                            \
+		                 sid(deluge::l10n::String::STRING_FOR_START_POINT_SHORT));                                     \
 	inline constexpr Node sample##i##_end =                                                                            \
 	    with_value_text(with_column_draw(with_allow_session_from_horizontal(with_range_dependent(                      \
 	                                         custom(sid(deluge::l10n::String::STRING_FOR_END_POINT), &kSample##i##End, \
-	                                                relevance::osc##i##_is_sample))),                                  \
-	                                     loop_end_draw),                                                               \
-	                    end_point_label);                                                                              \
+											        relevance::osc##i##_is_sample))),                                  \
+		                                 loop_end_draw),                                                               \
+		                end_point_label);                                                                              \
 	inline constexpr const Node* kSource##i##Children[] = {                                                            \
 	    &osc##i##_type,           &file##i##_selector,                                                                 \
 	    &source##i##_transpose,   &source##i##_wave_index,                                                             \
@@ -318,9 +322,9 @@ inline constexpr RelevantFn source1_relevant = relevance::not_dx7;
 	    &sample##i##_start,       &sample##i##_end SOURCE##i##_DX7_COLUMNS};                                           \
 	inline constexpr Node source##i =                                                                                  \
 	    with_name_text(with_page_title(submenu(sid(deluge::l10n::String::name_id), kSource##i##Children,               \
-	                                           Layout::Horizontal, source##i##_relevant),                              \
-	                                   source##i##_page_title),                                                        \
-	                   source##i##_name)
+		                                       Layout::Horizontal, source##i##_relevant),                              \
+		                               source##i##_page_title),                                                        \
+		               source##i##_name)
 
 /// @brief One FM modulator page's three shared leaves. Bodies in the `.cpp`.
 #define DELUGE_OSC_MODULATOR(i, modulator_path)                                                                        \
@@ -328,19 +332,19 @@ inline constexpr RelevantFn source1_relevant = relevance::not_dx7;
 	    with_patch_chain(with_learn_param(                                                                             \
 	        with_title(                                                                                                \
 	            with_decimal_places(setting_item(sid(deluge::l10n::String::STRING_FOR_TRANSPOSE), Kind::Decimal,       \
-	                                             {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,               \
-	                                              .path = modulator_path "/transpose",                                 \
-	                                              .fan_out_when = fan_out::kFm}),                                      \
-	                                2),                                                                                \
+				                                 {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,               \
+				                                  .path = modulator_path "/transpose",                                 \
+				                                  .fan_out_when = fan_out::kFm}),                                      \
+				                    2),                                                                                \
 	            sid(deluge::l10n::String::STRING_FOR_FM_MOD_TRAN_MENU_TITLE)),                                         \
 	        sound_param(deluge::plugin::ParamId{deluge::instruments::classic::param::kModulator1Pitch.value + (i)}))), \
 	    (i) + 1);                                                                                                      \
 	inline constexpr Node modulator##i##_feedback = with_title_arg(                                                    \
 	    with_patch_chain(                                                                                              \
 	        param(sid(deluge::l10n::String::STRING_FOR_FEEDBACK),                                                      \
-	              sound_param(                                                                                         \
+			      sound_param(                                                                                         \
 	                  deluge::plugin::ParamId{deluge::instruments::classic::param::kModulator1Feedback.value + (i)}),  \
-	              Hint::Bar, param_shows::kOnFm, sid(deluge::l10n::String::STRING_FOR_FM_MOD_FBACK_MENU_TITLE))),      \
+			      Hint::Bar, param_shows::kOnFm, sid(deluge::l10n::String::STRING_FOR_FM_MOD_FBACK_MENU_TITLE))),      \
 	    (i) + 1);                                                                                                      \
 	inline constexpr Node modulator##i##_phase_node = retrigger_phase_screen(with_horizontal_step(                     \
 	    with_column_name(                                                                                              \
@@ -348,10 +352,10 @@ inline constexpr RelevantFn source1_relevant = relevance::not_dx7;
 	            with_title_arg(                                                                                        \
 	                with_hint(                                                                                         \
 	                    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_RETRIGGER_PHASE), Kind::Decimal,  \
-	                                            {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                \
-	                                             .path = modulator_path "/retrigPhase",                                \
-	                                             .whole_kit = false}),                                                 \
-	                               sid(deluge::l10n::String::STRING_FOR_FM_MOD_RETRIG_MENU_TITLE)),                    \
+						                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                \
+						                         .path = modulator_path "/retrigPhase",                                \
+						                         .whole_kit = false}),                                                 \
+						           sid(deluge::l10n::String::STRING_FOR_FM_MOD_RETRIG_MENU_TITLE)),                    \
 	                    Hint::Slider),                                                                                 \
 	                (i) + 1),                                                                                          \
 	            retrigger_phase_text),                                                                                 \
@@ -368,10 +372,10 @@ DELUGE_OSC_MODULATOR(1, "modulator2");
 
 inline constexpr Node modulator_dest = with_affect_entire(
     with_short_options(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_DESTINATION), Kind::Enum,
-                                               {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
-                                                .path = "modulator2/toModulator1",
-                                                .fan_out_when = fan_out::kFm}),
-                                  sid(deluge::l10n::String::STRING_FOR_FM_MOD2_DEST_MENU_TITLE))));
+	                                           {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
+	                                            .path = "modulator2/toModulator1",
+	                                            .fan_out_when = fan_out::kFm}),
+	                              sid(deluge::l10n::String::STRING_FOR_FM_MOD2_DEST_MENU_TITLE))));
 
 inline constexpr const Node* kModulator0Children[] = {&modulator0_transpose, &modulator0_feedback,
                                                       &modulator0_phase_node};
@@ -388,18 +392,18 @@ inline constexpr Node sample0_recorder =
     with_column_draw(without_notification(without_column_label(
                          with_title_arg(with_slots(with_allow_session_from_horizontal(with_range_specific(
                                                        custom(sid(deluge::l10n::String::STRING_FOR_RECORD_TO_SAMPLE),
-                                                              &kSample0Recorder, relevance::is_subtractive))),
-                                                   2),
-                                        1))),
-                     recorder0_draw);
+													          &kSample0Recorder, relevance::is_subtractive))),
+						                           2),
+						                1))),
+	                 recorder0_draw);
 inline constexpr Node sample1_recorder =
     with_column_draw(without_notification(without_column_label(
                          with_title_arg(with_slots(with_allow_session_from_horizontal(with_range_specific(
                                                        custom(sid(deluge::l10n::String::STRING_FOR_RECORD_TO_SAMPLE),
-                                                              &kSample1Recorder, relevance::is_subtractive))),
-                                                   2),
-                                        2))),
-                     recorder1_draw);
+													          &kSample1Recorder, relevance::is_subtractive))),
+						                           2),
+						                2))),
+	                 recorder1_draw);
 inline constexpr const Node* kRecorderChildren[] = {&sample0_recorder, &sample1_recorder};
 inline constexpr Node recorder =
     submenu(sid(deluge::l10n::String::STRING_FOR_SAMPLE_RECORDER), kRecorderChildren, Layout::Horizontal);
@@ -407,37 +411,37 @@ inline constexpr Node recorder =
 // The mixer page (`source0VolumeMenu` onward in `origin/main:src/deluge/gui/ui/menus.cpp`).
 inline constexpr Node source0_volume =
     with_value_text(with_title_arg(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_OSC_LEVEL_MENU_TITLE),
-                                                          sound_param(deluge::instruments::classic::param::kOscAVolume),
-                                                          Hint::Bar, param_shows::kOffRingMod)),
-                                   1),
-                    source0_volume_text);
+	                                                      sound_param(deluge::instruments::classic::param::kOscAVolume),
+	                                                      Hint::Bar, param_shows::kOffRingMod)),
+	                               1),
+	                source0_volume_text);
 inline constexpr Node source1_volume =
     with_value_text(with_title_arg(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_OSC_LEVEL_MENU_TITLE),
-                                                          sound_param(deluge::instruments::classic::param::kOscBVolume),
-                                                          Hint::Bar, param_shows::kOffRingMod)),
-                                   2),
-                    source1_volume_text);
+	                                                      sound_param(deluge::instruments::classic::param::kOscBVolume),
+	                                                      Hint::Bar, param_shows::kOffRingMod)),
+	                               2),
+	                source1_volume_text);
 inline constexpr Node modulator0_volume = with_value_text(
     with_title_arg(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_FM_MOD_LEVEL_MENU_TITLE),
-                                          sound_param(deluge::instruments::classic::param::kModulator1Volume),
-                                          Hint::Bar, param_shows::kOnFm)),
-                   1),
+	                                      sound_param(deluge::instruments::classic::param::kModulator1Volume),
+	                                      Hint::Bar, param_shows::kOnFm)),
+	               1),
     modulator0_volume_text);
 inline constexpr Node modulator1_volume = with_value_text(
     with_title_arg(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_FM_MOD_LEVEL_MENU_TITLE),
-                                          sound_param(deluge::instruments::classic::param::kModulator2Volume),
-                                          Hint::Bar, param_shows::kOnFm)),
-                   2),
+	                                      sound_param(deluge::instruments::classic::param::kModulator2Volume),
+	                                      Hint::Bar, param_shows::kOnFm)),
+	               2),
     modulator1_volume_text);
 inline constexpr Node noise = with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_NOISE_LEVEL),
                                                      sound_param(deluge::instruments::classic::param::kNoiseVolume),
                                                      Hint::Bar, param_shows::kWithNoise));
 inline constexpr Node osc_sync = with_affect_entire(
     with_column_name(setting_item(sid(deluge::l10n::String::STRING_FOR_OSCILLATOR_SYNC), Kind::Toggle,
-                                  {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
-                                   .path = "osc2/oscillatorSync",
-                                   .fan_out_when = fan_out::kOscSync}),
-                     sid(deluge::l10n::String::STRING_FOR_SYNC)));
+	                              {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
+	                               .path = "osc2/oscillatorSync",
+	                               .fan_out_when = fan_out::kOscSync}),
+	                 sid(deluge::l10n::String::STRING_FOR_SYNC)));
 inline constexpr const Node* kMixerChildren[] = {&source0_volume,    &source1_volume, &modulator0_volume,
                                                  &modulator1_volume, &noise,          &osc_sync};
 inline constexpr Node osc_mixer = submenu(sid(deluge::l10n::String::STRING_FOR_OSCILLATOR_MIXER), kMixerChildren,

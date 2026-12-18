@@ -1,6 +1,5 @@
 #pragma once
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

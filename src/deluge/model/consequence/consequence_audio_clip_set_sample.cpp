@@ -16,14 +16,16 @@
  */
 
 #include "model/consequence/consequence_audio_clip_set_sample.h"
-#include "io/debug/log.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
+#include "project/topology/ids.h"
 #include "util/notify.h"
+import std.compat;
 
 ConsequenceAudioClipSetSample::ConsequenceAudioClipSetSample(AudioClip& clip)
     : clip_(deluge::project::ClipId{clip.id()}), filePathToRevertTo(clip.sampleHolder.filePath.c_str()),

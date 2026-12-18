@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <algorithm>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief What an envelope saves beyond its params: its mode, its curve and what MPE mode follows, as main's

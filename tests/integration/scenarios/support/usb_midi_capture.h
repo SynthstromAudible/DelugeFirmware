@@ -5,7 +5,6 @@
 
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
-#include "midi/device.h"
 
 #include <algorithm>
 #include <array>
@@ -15,6 +14,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.midi.device;
 
 extern "C" void deluge_host_out_flush();
 

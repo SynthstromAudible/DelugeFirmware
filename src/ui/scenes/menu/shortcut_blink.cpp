@@ -17,14 +17,19 @@
 
 #include "ui/scenes/menu/shortcut_blink.h"
 
+#include "project/device_settings.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/patching.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/shortcuts.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <iterator>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 
@@ -117,7 +122,7 @@ uint8_t source_answer(const MenuContext& ctx, const MenuState& state, const Node
 	if (item.bind.patch_destination.has_value()) {
 		return patching::source_is_patched(ctx, source, deluge::synth::CableTarget::param(*item.bind.patch_destination))
 		           ? 3
-		           : kNoBlink;
+				   : kNoBlink;
 	}
 	return kNoBlink;
 }

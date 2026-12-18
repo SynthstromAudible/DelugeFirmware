@@ -17,11 +17,9 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <concepts>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Countdown: a trigger that fires at an exact sample of a later block, branch-free over V.

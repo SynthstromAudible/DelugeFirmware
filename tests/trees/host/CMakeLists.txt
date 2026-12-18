@@ -6,7 +6,10 @@
 #     Pass extra ctest arguments after --, e.g. `dbt test unit -- -R stitch_spec`
 
 cmake_minimum_required(VERSION 3.24)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeTests)
+# scripts/check_includes.py judges the host build from this tree's compile database.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 
 # MAINTAINER_MODE, DELUGE_C_STANDARD / DELUGE_CXX_STANDARD and DELUGE_COMMON_COMPILE_OPTIONS,
@@ -43,6 +46,10 @@ if (UNIX AND NOT APPLE)
 endif ()
 
 set(DELUGE_TEST_TREE host)
+# Every compile checks the standard library's preconditions (span and container bounds among them), so a read past an
+# end fails the spec rather than going unseen at the tree's optimisation level. Tree-wide, not per target: the std
+# module is built once for the tree, and libstdc++'s inline code differs under the macro.
+add_compile_definitions(_GLIBCXX_ASSERTIONS)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/specs.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/libs.cmake)
 
@@ -196,14 +203,13 @@ add_library(deluge_spec STATIC
 )
 # deluge_ui_widgets_oled: the starfield and rainfall animations the specs and previews drive. deluge_rust_rs: the
 # umbrella staticlib above, because audio_file_format.cpp's header parse is its Rust decoder (deluge-sdk's
-# deluge-audio-format, reached through include/libdeluge/audio_format.h).
+# deluge-audio-format, reached through include/libdeluge/audio_format.h). deluge_music: util/string.h and the
+# project headers import the module deluge.music.
 target_link_libraries(deluge_spec PUBLIC eyalroz_printf deluge_midi deluge_serialization deluge_ui_widgets_oled
   deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid deluge_ui_shell deluge_base_notify
-  deluge_rust_rs)
+  deluge_rust_rs deluge_music)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
-set_target_properties(deluge_spec PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES C_STANDARD 23
-                                             C_STANDARD_REQUIRED YES)
 # The trees the UI specs read and write besides the goldens (GOLDEN_ROOT, which every spec driver gets from
 # tests/support/cmake/golden.cmake): the level-2 scripts, and the scratch the runner writes its snapshots into before
 # diffing them.

@@ -76,10 +76,10 @@
 ///     whose store sets the flash setting and does the rest of main's `writeCurrentValue`: for the two screensaver
 ///     items (`origin/main:src/deluge/gui/menu_item/defaults/screensaver.h`), `Screensaver::settingsChanged()`.
 
-#include "definitions_cxx.hpp" // ActionResult
+#include "board_layout.hpp"
 #include "ui/gfx/grid/rgb.h"
 
-#include <cstdint>
+import std.compat;
 
 class Clip;
 

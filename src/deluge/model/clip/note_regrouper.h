@@ -19,13 +19,10 @@
 
 #include "definitions_cxx.hpp"
 #include "model/note/note_row.h"
-#include "music/accidentals.h"
-#include "music/scale_change.h"
+#include "project/topology/ids.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <vector>
+import std.compat;
+import deluge.music.key_change;
 
 class InstrumentClip;
 class ModelStackWithTimelineCounter;
@@ -67,7 +64,7 @@ public:
 	///                          each row a merge takes away; null to free them.
 	/// @return Whether rows were restructured (a note changed row, or rows merged); Error::INSUFFICIENT_RAM with
 	///         nothing changed when there was no room to plan the moves.
-	[[nodiscard]] std::expected<bool, Error> regroup(const deluge::music::ScaleChange& change,
+	[[nodiscard]] std::expected<bool, Error> regroup(const deluge::music::KeyChange& change,
 	                                                 deluge::music::AccidentalHandling handling,
 	                                                 int32_t pending_transpose = 0,
 	                                                 std::vector<DetachedRow>* detached = nullptr);

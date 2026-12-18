@@ -18,6 +18,9 @@
 // The analog drums' small stages: fixed::Clip, fixed::Multiply and fixed::LeakyIntegrator, and fixed::DryWetBlend as
 // MI's Mix.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/fixed/filter/leaky_integrator.h"
 #include "dsp/fixed/mix/dry_wet.h"
 #include "dsp/fixed/shaping/clip.h"
@@ -31,7 +34,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
@@ -41,6 +43,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

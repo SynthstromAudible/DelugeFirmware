@@ -17,10 +17,6 @@
 
 #pragma once
 
-#include <cstdint>
-#include <optional>
-#include <string>
-
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "io/stall_bound.h"
@@ -38,6 +34,7 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
+import std.compat;
 namespace deluge::storage::load {
 
 /// @brief The file a preset load is for, snapshotted from the browser when it is asked for.

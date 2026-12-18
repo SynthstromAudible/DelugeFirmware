@@ -16,9 +16,18 @@
  */
 
 #include "synth/sources/source_slot.h"
-#include "dsp/core/phasor.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/noise/cong.h"
+#include "synth/engines/engine_table.h"
+#include "synth/sources/source.h"
+#include "synth/sources/source_state.h"
+#include "synth/sources/source_table.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
-#include <type_traits>
+#include "synth/table_rows.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/voice_inputs.h"
+import std.compat;
 
 namespace deluge::synth {
 

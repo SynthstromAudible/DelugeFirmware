@@ -3,6 +3,13 @@
 /// @brief The songs the session's differential rigs play on: the boot song, and eight clips of every type over three
 ///        sections, built the same for the session view's rig and the performance view's.
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/clip/clip_writes.h"
+#include "model/fx/chain_params.h"
+#include "model/project_bridge/topology_bridge.h"
+#include "project/arrangement.h"
 #include "project/lane_write_scope.h"
 #include "support/song_fixture.h"
 
@@ -19,6 +26,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "playback/playback_handler.h"
+#include <cstdint>
 #include <format>
 #include <string>
 

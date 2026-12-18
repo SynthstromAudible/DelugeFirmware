@@ -13,10 +13,7 @@
 #include "gui/ui/shell_host/velocity_edits.h"
 #include "model/edits/note_params.h"
 #include "project/note_params.h"
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 class NoteRow;
 

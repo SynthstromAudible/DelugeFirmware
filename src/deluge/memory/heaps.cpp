@@ -16,16 +16,15 @@
  */
 
 #include "memory/heaps.h"
+#include "definitions.h"
 #include "deluge_base_alloc.h"
 #include "libdeluge/memory.h"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
+#include "libdeluge/types.h"
 #include "memory/alloc_metadata.h" // mem_guard leak/corruption side-table (self-guards on MEM_GUARD)
 #include "util/structural_edit_probe.h"
-#include <atomic>
-#include <cstdint>
-#include <cstdlib> // DELUGE_SIM_SDRAM_MB (sim/golden eviction testing)
-#include <cstring>
+import std.compat;
 
 // Linker-defined small-internal ("frunk") SRAM region — a reserved slack area that
 // is NOT a deluge_memory_region, so its heap is built from these symbols here.

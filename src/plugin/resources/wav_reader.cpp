@@ -15,10 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "plugin/resources/wav_reader.h"
+#include "plugin/resources/seams.h"
 
-#include <cstdint>
-#include <cstring>
-#include <string_view>
+import std.compat;
 
 namespace deluge::plugin::resources {
 

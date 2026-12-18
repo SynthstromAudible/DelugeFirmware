@@ -3,6 +3,8 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "project/colour_key.h"
+#include "project/topology/ids.h"
+import std.compat;
 
 int16_t new_clip_colour(const Song& song, const Clip& clip) {
 	using namespace deluge::project;

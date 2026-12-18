@@ -20,11 +20,8 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
 
 /// @file
 /// @brief Delay lines over V (f32 or Pack<f32, N>) in owner-held memory: integer, linear and Hermite reads, writes, and

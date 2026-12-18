@@ -17,8 +17,13 @@
 
 #include "model/edits/row_notes.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
@@ -26,10 +31,12 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

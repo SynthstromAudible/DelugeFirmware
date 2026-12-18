@@ -18,12 +18,7 @@
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/modulation/param_plane.h"
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <utility>
+import std.compat;
 
 namespace deluge::bench {
 
@@ -90,7 +85,7 @@ void build(MatrixRig& r) {
 		usable[r.cables.numPatchCables] = true;
 		r.cables.appendCable(
 		    {static_cast<PatchSource>(w.source), target,
-		     w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
+			 w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
 	}
 	r.cables.setupPatching(r.cables_summary, usable);
 	if (r.cables.numUsablePatchCables != mm::kCables.size()) {

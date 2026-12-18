@@ -5,9 +5,7 @@
 
 #include "project/track_kind.h"
 
-#include <cstdint>
-#include <functional>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

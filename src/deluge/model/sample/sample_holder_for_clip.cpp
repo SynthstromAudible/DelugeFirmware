@@ -16,12 +16,14 @@
  */
 
 #include "model/sample/sample_holder_for_clip.h"
-#include "dsp/core/fixed_point.h"
+#include "definitions_cxx.hpp"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/pitch/fine_tune.h"
 #include "model/sample/clip_increment.h"
 #include "model/sample/sample.h"
+#include "storage/audio/audio_file.h"
 #include "util/lookuptables/lookuptables.h"
+import std.compat;
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 
@@ -74,7 +76,7 @@ void SampleHolderForClip::sampleBeenSet(bool reversed, bool manuallySelected) {
 		        || ((Sample*)audioFile)->fileLoopStartSamples < ((Sample*)audioFile)->fileLoopEndSamples)) {
 			startPos =
 			    ((Sample*)audioFile)->fileLoopStartSamples; // If it's 0, that'll translate to meaning no loop start
-			                                                // pos, which is exactly what we want in that case
+				                                            // pos, which is exactly what we want in that case
 		}
 	}
 }

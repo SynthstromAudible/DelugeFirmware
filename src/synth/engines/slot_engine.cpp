@@ -17,11 +17,16 @@
 
 #include "synth/engines/slot_engine.h"
 #include "dsp/core/fixed_point.h"
+#include "synth/engines/engine.h"
 #include "synth/engines/pitch.h"
+#include "synth/sources/source_slot.h"
 #include "synth/sources/source_table.h"
+#include "synth/types/limits.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth {
 
@@ -40,8 +45,8 @@ std::optional<uint32_t> base_phase_increment(const SourceSetup& source, SynthMod
 		// quarter of it, which the octave's run-time shift places
 		const auto phase_increment =
 		    static_cast<uint32_t>(mul(dsp::Q<30>::from_raw(noteIntervalTable[note_within_octave]),
-		                              dsp::Q<31>::from_raw(static_cast<int32_t>(source.neutral_phase_increment)))
-		                              .raw());
+			                          dsp::Q<31>::from_raw(static_cast<int32_t>(source.neutral_phase_increment)))
+			                          .raw());
 
 		int32_t shift_right_amount = 13 - octave;
 		if (shift_right_amount >= 0) {

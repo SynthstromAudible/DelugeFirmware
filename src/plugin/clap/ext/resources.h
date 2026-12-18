@@ -19,7 +19,7 @@
 
 #include <clap/host.h>
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief deluge.resources: files an instrument reads (wavetables, samples) through leases the host holds.

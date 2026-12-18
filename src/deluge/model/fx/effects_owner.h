@@ -24,6 +24,8 @@
 #include "model/fx/effects_binding.h"
 #include "model/fx/knob_carrier.h"
 #include "modulation/params/param.h"
+#include "project/fx_chain.h"
+#include "project/song.h"
 
 class Sound;
 

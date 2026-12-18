@@ -2,11 +2,12 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "ui/scenes/services/load_save_presenter.h"
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::base::notify;
 using deluge::ui::scenes::services::LoadSavePresenter;

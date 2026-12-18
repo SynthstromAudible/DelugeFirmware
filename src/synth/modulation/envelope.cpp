@@ -17,10 +17,13 @@
 
 #include "synth/modulation/envelope.h"
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/envelope/curve.h"
+#include "dsp/fixed/envelope/stage.h"
 #include "dsp/fixed/osc/sine_table.h"
+#include "synth/modulation/envelope_state.h"
 
-#include <algorithm>
-#include <limits>
+import std.compat;
 
 using deluge::dsp::Q;
 using deluge::dsp::fixed::carried;

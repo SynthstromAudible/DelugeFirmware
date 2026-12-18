@@ -6,10 +6,7 @@
 
 #include "ui/scenes/bind/ports/song_save.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

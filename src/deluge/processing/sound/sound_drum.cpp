@@ -16,7 +16,10 @@
  */
 
 #include "processing/sound/sound_drum.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "mem_functions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -31,12 +34,16 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "processing/engines/audio_engine.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/main_keys.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/misc.h"
-#include <new>
+#include <cstddef>
+import std.compat;
+#include <cstring>
 
 const std::string& SoundDrum::path() const {
 	return doc() != nullptr ? doc()->path : unbound_path_;
@@ -156,7 +163,7 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 	writeDrumTagsToFile(writer, savingSong);
 	// Main's keys of a drum (its choke group) belong to it in a kit, never to the row saved on its own as a synth
 	if (doc() != nullptr) {
-		auto attributes = deluge::serialization::Value::makeMap();
+		auto attributes = deluge::serialization::Value::make_map();
 		deluge::project::write_main_keys(doc()->extras, deluge::project::MainKeyHome::Drum, attributes, attributes);
 		writer.writeValue(attributes);
 	}
@@ -167,7 +174,7 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 	if (savingSong) {
 		Drum::writeMIDICommandsToFile(writer, song);
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::SOUND);
+		                               deluge::bridge::BaselineHolder::Sound);
 	}
 
 	writer.writeClosingTag("sound", true, true);

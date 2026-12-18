@@ -35,9 +35,9 @@ const clap_plugin_factory_t kFactory{
     .get_plugin_count =
         [](const clap_plugin_factory_t* /*factory*/) { return static_cast<uint32_t>(kinds::kKindIds.size()); },
     .get_plugin_descriptor = [](const clap_plugin_factory_t* /*factory*/,
-                                uint32_t index) { return kinds::descriptor(index); },
+	                            uint32_t index) { return kinds::descriptor(index); },
     .create_plugin = [](const clap_plugin_factory_t* /*factory*/, const clap_host_t* host,
-                        const char* id) -> const clap_plugin_t* { return kinds::create_kind(host, id); },
+	                    const char* id) -> const clap_plugin_t* { return kinds::create_kind(host, id); },
 };
 
 } // namespace

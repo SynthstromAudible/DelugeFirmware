@@ -16,6 +16,7 @@
  */
 
 #include "storage/load/navigation_step.h"
+import std.compat;
 
 namespace deluge::storage::load {
 

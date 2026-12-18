@@ -17,7 +17,6 @@
 //     (self-checking)
 
 #include "definitions_cxx.hpp"
-#include "memory/general_memory_allocator.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "modulation/automation/auto_param.h"
@@ -36,6 +35,7 @@
 
 #include "scenarios/drivers/driver.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
 
 namespace {
 

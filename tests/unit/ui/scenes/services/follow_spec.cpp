@@ -1,7 +1,10 @@
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/follow.h"
 
-#include "cppspec.hpp"
+#include <cstdint>
+#include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::bind::ArrangementNavigation;

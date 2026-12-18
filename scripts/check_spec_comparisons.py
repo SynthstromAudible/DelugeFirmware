@@ -40,7 +40,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ROOTS = ("tests",)
-SUFFIXES = (".cpp", ".h", ".hpp", ".inc")
+SUFFIXES = (".cpp", ".cppm", ".h", ".hpp", ".inc")
 COMPARISONS = ("==", "!=", "<", ">", "<=", ">=")
 KINDS = {
     "null": "expect(p).to_be_null(), or expect(p).not_().to_be_null()",

@@ -22,31 +22,26 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
-#include "io/debug/log.h"
-#include "io/file.hpp"
 #include "io/midi/device_app.h"
 #include "io/midi/device_specific/specific_midi_device.h"
+#include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"      // deluge_midi_init/_usb_port, deluge_midi_poll_usb_host_event
 #include "libdeluge/timed_output.h" // deluge_midi_write_room
 #include "mem_functions.h"
-#include "memory/general_memory_allocator.h"
-#include "project/midi_command.h"
-#include "storage/byte_channel.h"
-#include "storage/existence_policy.h"
+#include "memory/heaps.h"
+#include "project/midi_device_ref.h"
 #include "storage/storage_manager.h"
+#include "util/containers.h"
+#include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include "util/sound_menu_open.h"
-#include <algorithm>
-#include <initializer_list>
-#include <new>
-#include <optional>
-#include <string_view>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 #include <strings.h>
-#include <utility>
 
 #pragma GCC diagnostic push
 // This is supported by GCC and other compilers should error (not warn), so turn off for this file

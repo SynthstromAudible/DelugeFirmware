@@ -17,20 +17,18 @@
 
 #pragma once
 
+#include "model/lane_owner.h"
+import std.compat;
+import deluge.midi.protocol;
+import deluge.midi.device;
 #ifdef __cplusplus
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "playback/playback_handler.h"
 #include <libdeluge/midi_io.h>
-#include <libdeluge/scheduler.h>
 #include <libdeluge/timed_output.h>
-#include <span>
 
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class MIDIDrum;
 class MIDIInstrument;
 class MidiFollow;

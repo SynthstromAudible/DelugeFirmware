@@ -1,10 +1,9 @@
-#include "project/lane_view.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -13,6 +12,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 
@@ -67,55 +68,55 @@ std::vector<std::pair<std::string, Kernel>> kernels() {
 	return {
 	    {"setNodeAtPos", [=](DocAutoParam& p, const DocAutoParam&) { (void)setNodeAtPos(frame, p, 30, 5, true); }},
 	    {"setValueForRegion",
-	     [=](DocAutoParam& p, const DocAutoParam&) {
+		 [=](DocAutoParam& p, const DocAutoParam&) {
 		     (void)setValueForRegion(frame, p, 20, 30, 77777, kLoop, true, false, false, true, 25, false);
 	     }},
 	    {"setValueForRegion over the whole loop",
-	     [=](DocAutoParam& p, const DocAutoParam&) {
+		 [=](DocAutoParam& p, const DocAutoParam&) {
 		     (void)setValueForRegion(frame, p, 0, kLoop, 77777, kLoop, false, false, false, false, 0, false);
 	     }},
 	    {"homogenizeRegion",
-	     [=](DocAutoParam& p, const DocAutoParam&) {
+		 [=](DocAutoParam& p, const DocAutoParam&) {
 		     (void)homogenizeRegion(frame, p, 20, 30, 4444, true, false, kLoop, false, false);
 	     }},
 	    {"recordLiveValue",
-	     [=](DocAutoParam& p, const DocAutoParam&) {
+		 [=](DocAutoParam& p, const DocAutoParam&) {
 		     (void)recordLiveValue(frame, p, 30, 5555, 6, false, true, kLoop, false, false);
 	     }},
 	    {"recordLiveValue, MPE",
-	     [=](DocAutoParam& p, const DocAutoParam&) {
+		 [=](DocAutoParam& p, const DocAutoParam&) {
 		     (void)recordLiveValue(frame, p, 30, 5555, 0, true, false, kLoop, false, false);
 	     }},
 	    {"shiftValues", [](DocAutoParam& p, const DocAutoParam&) { shiftValues(p, 99); }},
 	    {"makeInterpolationGoodAgain",
-	     [=](DocAutoParam& p, const DocAutoParam&) { (void)makeInterpolationGoodAgain(frame, p, kLoop, 25); }},
+		 [=](DocAutoParam& p, const DocAutoParam&) { (void)makeInterpolationGoodAgain(frame, p, kLoop, 25); }},
 	    {"transposeCCValuesToChannelPressure",
-	     [=](DocAutoParam& p, const DocAutoParam&) { transposeCCValuesToChannelPressure(frame, p); }},
+		 [=](DocAutoParam& p, const DocAutoParam&) { transposeCCValuesToChannelPressure(frame, p); }},
 	    {"copyRegion then pasteRegion",
-	     [=](DocAutoParam& p, const DocAutoParam& source) {
+		 [=](DocAutoParam& p, const DocAutoParam& source) {
 		     CopiedAutomation copied;
 		     copyRegion(frame, source, 0, 48, kLoop, false, copied);
 		     pasteRegion(frame, p, 48, 96, 1.0F, kLoop, false, copied);
 	     }},
 	    {"appendParam",
-	     [=](DocAutoParam& p, const DocAutoParam& source) { appendParam(frame, p, source, kLoop, 0, false); }},
+		 [=](DocAutoParam& p, const DocAutoParam& source) { appendParam(frame, p, source, kLoop, 0, false); }},
 	    {"appendParam, pingponging",
-	     [=](DocAutoParam& p, const DocAutoParam& source) { appendParam(frame, p, source, kLoop, kLoop, true); }},
+		 [=](DocAutoParam& p, const DocAutoParam& source) { appendParam(frame, p, source, kLoop, kLoop, true); }},
 	    {"stealNodes then insertStolenNodes, across two clip values",
-	     [=](DocAutoParam& p, const DocAutoParam& source) {
+		 [=](DocAutoParam& p, const DocAutoParam& source) {
 		     DocAutoParam from = source;
 		     StolenNodes stolen;
 		     stealNodes(frame, from, 0, 48, kLoop, &stolen);
 		     insertStolenNodes(frame, p, 20, 40, kLoop, stolen);
 	     }},
 	    {"nudgeNonInterpolatingNodesAtPos",
-	     [](DocAutoParam& p, const DocAutoParam&) { nudgeNonInterpolatingNodesAtPos(p, 72, -1, kLoop); }},
+		 [](DocAutoParam& p, const DocAutoParam&) { nudgeNonInterpolatingNodesAtPos(p, 72, -1, kLoop); }},
 	    {"deleteTime", [](DocAutoParam& p, const DocAutoParam&) { deleteTime(p, 10, 30, kLoop); }},
 	    {"deleteTime of the last node", [](DocAutoParam& p, const DocAutoParam&) { deleteTime(p, 60, 30, kLoop); }},
 	    {"insertTime", [](DocAutoParam& p, const DocAutoParam&) { insertTime(p, 30, 12); }},
 	    {"trimToLength", [=](DocAutoParam& p, const DocAutoParam&) { trimToLength(frame, p, 50, kLoop, 4321); }},
 	    {"generateRepeats, pingponging",
-	     [](DocAutoParam& p, const DocAutoParam&) { generateRepeats(p, kLoop, kLoop * 3, true); }},
+		 [](DocAutoParam& p, const DocAutoParam&) { generateRepeats(p, kLoop, kLoop * 3, true); }},
 	    {"flattenReverse", [](DocAutoParam& p, const DocAutoParam&) { flattenReverse(p, kLoop); }},
 	};
 }

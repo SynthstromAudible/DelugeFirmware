@@ -33,9 +33,7 @@
 #include "project/param_address.h"
 #include "project/param_layers.h"
 
-#include <cstdint>
-#include <optional>
-#include <type_traits>
+import std.compat;
 
 class AutoParam;
 class ModelStackWithAutoParam;

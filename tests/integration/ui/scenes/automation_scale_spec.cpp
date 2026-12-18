@@ -6,33 +6,38 @@
 /// pin what the frames cannot show: the sidebar's facts as the host answers them, and SCALE's arms beyond the plain
 /// press. Each reads `main`'s `InstrumentClipView::handleScaleButtonAction` and `drawAuditionSquare`.
 
-#include "support/automation_ledger.h"
-
-#include "hid/led/indicator_leds.h"
-#include "support/automation_rig.h"
-#include "support/differential/differential.h"
-
 #include "gui/ui/shell_host/clip_facts.h"
+#include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
+#include "serialization/value.h"
+#include "support/automation_rig.h"
+#include "support/differential/differential.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/nodes.h"
-
-#include "cppspec.hpp"
+#include "ui/scenes/menu/nodes/multi_range.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "music/key.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
+#include "ui/scenes/registry.h"
+
+import deluge.music.core;
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;
@@ -67,7 +72,7 @@ std::string flash_rows(const bind::ClipSidebarFact& fact) {
 void three_ranges() {
 	auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 	auto* sound = static_cast<SoundInstrument*>(clip->output);
-	deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+	deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 	for (int32_t i = 0; i < 3; i++) {
 		(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 	}

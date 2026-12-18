@@ -21,8 +21,7 @@
 #include "effects/chain_core.h"
 #include "effects/state.h"
 #include "serialization/schema/extras.h"
-#include <cstddef>
-#include <optional>
+import std.compat;
 
 namespace deluge::model {
 

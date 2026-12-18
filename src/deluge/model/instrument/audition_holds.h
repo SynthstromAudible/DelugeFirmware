@@ -6,10 +6,7 @@
 
 #include "board_layout.hpp"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstdint>
+import std.compat;
 
 class Drum;
 

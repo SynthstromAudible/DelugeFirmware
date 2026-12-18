@@ -18,15 +18,15 @@
 #pragma once
 
 #include "arp/params.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "project/param_address.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file The param shortcuts of the pad grid and the automation view's param orders, as targets. A sound's tables hold
 /// the Deluge instrument's ids (a patch cable's as its depth id) and MPE expression targets; a global effectable's hold

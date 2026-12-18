@@ -17,6 +17,7 @@
 
 #include "model/instrument/sound_target.h"
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/words.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -32,16 +33,17 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
+#include "processing/ranges_retype.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "project/param_address.h"
 #include "storage/multi_range/multi_range.h"
 
-#include <iterator>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 
@@ -63,7 +65,7 @@ void setOscTypeFor(SoundTarget& target, deluge::synth::OscType type) {
 	const RangesRetypeWatch watch{*target.source};
 	deluge::edits::settingFor(
 	    *target.sound, deluge::edits::oscSettingPath(target.sourceIndex, "type"),
-	    deluge::serialization::Value::makeScalar(std::string{deluge::instruments::classic::to_string(type)}));
+	    deluge::serialization::Value::make_text(std::string{deluge::instruments::classic::to_string(type)}));
 	retargetRangeAfterRetype(target, watch.result());
 }
 
@@ -132,7 +134,7 @@ std::optional<deluge::bridge::LaneTarget> patchedLaneFor(const SoundTarget& targ
 	return deluge::bridge::lane_exact(
 	    *currentSong,
 	    deluge::project::ParamAddress::of(owner->owner, deluge::project::engine_target(static_cast<uint32_t>(paramId)),
-	                                      owner->clip_id));
+		                                  owner->clip_id));
 }
 
 void resetSilentOscVolume(const SoundTarget& target) {

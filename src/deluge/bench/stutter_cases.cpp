@@ -15,10 +15,7 @@
 #include "modulation/params/param_set.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
+import std.compat;
 
 namespace deluge::bench {
 

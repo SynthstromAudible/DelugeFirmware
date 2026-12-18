@@ -1,8 +1,21 @@
+#include "definitions_cxx.hpp"
+#include "gui/support/fake_legacy_ui.h"
+#include "gui/ui/shell_runtime.h"
+#include "hid/button.h"
 #include "io/midi/device_registry.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "storage/flash_storage.h"
 #include "support/shell_host_ui_rig.h"
 
-#include "cppspec.hpp"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;

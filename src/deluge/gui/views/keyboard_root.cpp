@@ -20,7 +20,11 @@
 ///        the view makes.
 
 #include "gui/views/keyboard_root.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -33,6 +37,8 @@
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "ui/views/grid/note_keyboard.h"
+import std.compat;
 
 namespace {
 
@@ -78,10 +84,10 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::keyboard::Ke
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene,
                                                deluge::gui::ui::NoLegacyMembers, KeyboardRootHooks>
     keyboardScreen{&keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
-                   deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN,
-                                                   .knobs = UIModControllableContext::CLIP,
-                                                   .clip_minder = true,
-                                                   .triplets = true}};
+	               deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN,
+	                                               .knobs = UIModControllableContext::CLIP,
+	                                               .clip_minder = true,
+	                                               .triplets = true}};
 
 void keyboardExitAuditionMode() {
 	on_root([](auto& scene) { scene.exit_audition(); });

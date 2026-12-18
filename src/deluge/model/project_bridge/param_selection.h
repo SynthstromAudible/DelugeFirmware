@@ -22,10 +22,10 @@
 /// on a model stack, the cable collection.
 
 #include "model/project_bridge/param_ids.h"
+#include "modulation/params/param.h"
 #include "project/owner_plugin.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;

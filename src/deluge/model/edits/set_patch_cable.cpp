@@ -1,18 +1,22 @@
 #include "model/edits/set_patch_cable.h"
 
+#include "base/error.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
-#include "model/model_stack.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/snapshot/param_snapshot.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_command.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
-#include "modulation/patch/patch_cable.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/song.h"
+import std.compat;
 
 namespace deluge::edits {
 

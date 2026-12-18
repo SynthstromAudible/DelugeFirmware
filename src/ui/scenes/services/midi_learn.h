@@ -125,7 +125,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/learn_mode.h"
 
-#include "midi/device_id.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
@@ -137,8 +136,8 @@
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::project {
 class Song;

@@ -2,12 +2,7 @@
 
 #include "project/owner_key.h"
 
-#include <array>
-#include <atomic>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 
@@ -69,8 +64,8 @@ private:
 		}
 		return OwnerKey{
 		    .owner = {.kind = static_cast<OwnerId::Kind>(words[0] >> kKindShift),
-		              .id = words[1],
-		              .row = std::bit_cast<int32_t>(words[2])},
+			          .id = words[1],
+			          .row = std::bit_cast<int32_t>(words[2])},
 		    .clip_id = (words[0] & kHasClip) != 0 ? std::optional<uint32_t>{words[3]} : std::nullopt,
 		};
 	}

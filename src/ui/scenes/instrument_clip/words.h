@@ -4,8 +4,7 @@
 ///        functions of values; the edits the host makes raise their own words, and the quantize gesture its own
 ///        (`services/quantize_gesture.h`).
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

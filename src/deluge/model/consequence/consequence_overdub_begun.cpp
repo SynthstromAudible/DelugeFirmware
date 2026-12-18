@@ -17,15 +17,19 @@
 
 #include "model/consequence/consequence_overdub_begun.h"
 
+#include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
+#include "model/consequence/consequence.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/topology/ids.h"
 
-#include <utility>
+import std.compat;
 
 ConsequenceOverdubBegun::ConsequenceOverdubBegun(deluge::project::ClipId clip) : clip_(clip) {
 	type = Consequence::OVERDUB_BEGUN;

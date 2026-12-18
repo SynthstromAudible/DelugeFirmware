@@ -22,12 +22,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <numbers>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::LowPassGate: MI's low-pass gate, a VCA and a low-pass both opened by a vactrol, per sample, in float,

@@ -15,35 +15,41 @@
 //     MIDI-CC collections, param backup, backed params) is run against the real AutoParam/ParamSet as its oracle and
 //     must produce the same nodes, values and serialized bytes (self-checking)
 
+#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_codec.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "model/project_bridge/param_ids.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h" // engine clipboard type for the copy/paste oracle
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param_naming.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/backed_params.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "support/param_values.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,6 +61,7 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
 
 namespace {
 
@@ -104,7 +111,7 @@ struct OracleOwner : public ParamCollection {
 	void deleteAllAutomation(ModelStackWithParamCollection*) override {}
 	AutoParam* findAutoParam(int32_t) override { return nullptr; }
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::None; }
+	deluge::modulation::params::Kind getParamKind() const override { return deluge::modulation::params::Kind::None; }
 };
 
 ParamCollectionSummary g_oracleSummary{};
@@ -471,8 +478,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				                                  effLen, c.reversed, c.cut);
 				int32_t domRet =
 				    deluge::project::homogenizeRegion(deluge::project::LaneFrame{}, doc, c.startPos, c.length,
-				                                      c.startValue, c.interpL, c.interpR, effLen, c.reversed,
-				                                      /*recordingLinearly=*/false, c.cut);
+					                                  c.startValue, c.interpL, c.interpR, effLen, c.reversed,
+					                                  /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "homogenizeRegion: return index matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "homogenizeRegion: nodes match engine oracle");
 			}
@@ -797,7 +804,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		rtBuf[rtLen] = '\0';
 
 		// Read back as the app loads cables: the Deluge instrument's decoder, then the bridge.
-		std::optional<deluge::serialization::Value> tree = deluge::storage::parseXml(std::string_view(rtBuf, rtLen));
+		std::optional<deluge::serialization::Value> tree = deluge::storage::parse_xml(std::string_view(rtBuf, rtLen));
 		check(tree && tree->find("song") && tree->find("song")->find("patchCables"), "patch-cable round-trip parses");
 		ParamManagerForTimeline readBack;
 		check(readBack.setupWithPatching() == Error::NONE, "pc-rt setup");
@@ -1888,7 +1895,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 			int32_t firstI =
 			    ap.homogenizeRegion(deluge::bridge::target_of(*ms, std::nullopt), static_cast<int32_t>(pos),
-			                        static_cast<int32_t>(length), value, interpL, interpR, effLen, /*reversed=*/false);
+				                    static_cast<int32_t>(length), value, interpL, interpR, effLen, /*reversed=*/false);
 			if (firstI == -1) {
 				return std::nullopt;
 			}
@@ -1963,7 +1970,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 							auto expectedEffect =
 							    engineSetValueForRegion(ap, apDoc, ms, c.pos, c.length, c.value, effLen, c.interpL,
-							                            c.interpR, clockActive, livePos, reversed);
+								                        c.interpR, clockActive, livePos, reversed);
 							auto domRet = deluge::project::setValueForRegion(
 							    deluge::project::LaneFrame{}, doc, c.pos, c.length, c.value, effLen, c.interpL,
 							    c.interpR,
@@ -2042,7 +2049,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		    {192, {{0, 0, false}, {48, 500000000, true}}},               // leading stepped node then interp
 		    {384, {{0, kNeg, true}, {120, 0, true}, {300, kPos, true}}}, // three-node up-ramp
 		    {192,
-		     {{0, 0, true}, {96, 400000000, true}, {190, 0, true}}}, // node[0] interp: exercises the loop wrap-read
+			 {{0, 0, true}, {96, 400000000, true}, {190, 0, true}}}, // node[0] interp: exercises the loop wrap-read
 		};
 		const int32_t rshifts[] = {22, 25};
 		for (const auto& cfg : cfgs) {
@@ -2154,8 +2161,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				                                       c.interpL, effLen, c.reversed, c.cut);
 				int32_t domRet =
 				    deluge::project::recordLiveValue(deluge::project::LaneFrame{}, doc, c.livePos, c.value,
-				                                     c.ticksToClear, c.doMPE, c.interpL, effLen, c.reversed,
-				                                     /*recordingLinearly=*/false, c.cut);
+					                                 c.ticksToClear, c.doMPE, c.interpL, effLen, c.reversed,
+					                                 /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "recordLiveValue: return index matches engine oracle");
 				check(base_value(0, apDoc) == base_value(0, doc), "recordLiveValue: current_value matches engine");
 				expectDocMatchesEngine(apDoc, doc, "recordLiveValue: nodes match engine oracle");

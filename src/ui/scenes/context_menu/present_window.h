@@ -4,12 +4,11 @@
 /// @brief The context menu's present step: a descriptor and its selection, as the window the view draws.
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/context_menu.h"
 
-#include <array>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::context_menu {
 

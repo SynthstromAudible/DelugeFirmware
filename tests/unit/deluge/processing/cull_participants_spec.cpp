@@ -1,14 +1,19 @@
 // The voice cull's walk over budget participants: the strictly highest rating wins (the first on a tie), a
 // participant with no voice is passed over, voices are counted across all, and the pick is the one culled.
 
+#include "plugin/clap/ext/budget.h"
+#include "plugin/types/cull_kind.h"
 #include "processing/engines/cull_participants.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <clap/plugin.h>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <tuple>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 

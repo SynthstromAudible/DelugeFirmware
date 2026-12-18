@@ -18,14 +18,17 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "model/clip/clip.h"
 #include "model/sample/sample_controls.h"
 #include "model/sample/sample_holder_for_clip.h"
 #include "model/sample/sample_playback_guide.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
-#include "util/c_string.h"
-#include <atomic>
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/sample_load_walk.h"
+#include "ui/gfx/grid/rgb.h"
+import std.compat;
 
 class VoiceSample;
 class SampleRecorder;

@@ -26,7 +26,6 @@
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -34,6 +33,7 @@
 #include "float_wavetable_tables.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace wfm_test;
 namespace wfm = deluge::synth::fp::wfm;

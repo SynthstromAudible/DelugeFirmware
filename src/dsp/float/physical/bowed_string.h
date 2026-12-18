@@ -21,12 +21,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/clamp.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief fp::BowedString: a bowed waveguide string (Smith's, as STK's Bowed) whose loop filters are FIR, so its bow

@@ -11,8 +11,7 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <format>
 #include <utility>
 #include <vector>
@@ -21,8 +20,8 @@
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
-#include "ui/scenes/bind/ports/lister.h"
 
 using deluge::ui::scenes::browser::Browsed;
 using deluge::ui::scenes::browser::BrowseEvent;

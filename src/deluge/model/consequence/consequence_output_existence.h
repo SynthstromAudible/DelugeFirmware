@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
+import std.compat;
 
 class Output;
 

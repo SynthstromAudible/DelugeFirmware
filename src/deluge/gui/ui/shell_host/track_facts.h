@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's TrackFacts, built in `shell_host/track_facts.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class TrackFacts;
 } // namespace deluge::ui::scenes::bind

@@ -27,6 +27,7 @@
 
 #include "arp/params.h"
 #include "board_controls.hpp"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
 #include "host/chains/params.h"
@@ -44,24 +45,33 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable.h"
+#include "plugin/types/remote_controls.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_target_tables_reference.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 #include "support/main_numbering.h"
+#include "synth/modulation/cable.h"
+#include "synth/types/synth_mode.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "util/misc.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -478,8 +488,8 @@ void checkMidiFollow(Checker& check) {
 		// Main's record names the param by its own kind: a sound's arp rate as patched
 		const int expected =
 		    unpatched ? controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::UnpatchedSound,
-		                            static_cast<int32_t>(main_id - params::UNPATCHED_START))
-		              : controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::Patched, static_cast<int32_t>(main_id));
+			                        static_cast<int32_t>(main_id - params::UNPATCHED_START))
+			          : controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::Patched, static_cast<int32_t>(main_id));
 		std::optional<uint8_t> cc = follow.ccOf(OwnerPlugin::INSTRUMENT, target);
 		if (ccNumber(cc) != expected || ccNumber(cc) != cell.index) {
 			check.fail("follow sound CC", cell.cell, ccNumber(cc), cell.index);
@@ -627,7 +637,7 @@ void checkKnobs(Checker& check) {
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
 	Song* previous = currentSong;
-	currentSong = song;
+	deluge::test::make_current(song);
 	ParamManagerForTimeline synthParams;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &synthParams));
 	auto sound = [&](const char* name, Table table) {
@@ -650,7 +660,7 @@ void checkKnobs(Checker& check) {
 	}
 	synth->setupAsSample(&synthParams);
 	sound("sound knobs, sample", Table::SOUND_KNOBS_SAMPLE);
-	currentSong = previous;
+	deluge::test::make_current(previous);
 
 	checkChainKnobs(check);
 }

@@ -59,7 +59,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The DX7 engine's lookup tables: one struct, built once at 44.1 kHz and lent to every lookup.

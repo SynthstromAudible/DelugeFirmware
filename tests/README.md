@@ -231,6 +231,7 @@ builds only `golden-vt-render`.
 | doc-hygiene-selftest | unit | script | unit | gate | the UI docs lint flags history breadcrumbs, any line number in a citation, and a backticked path naming no one file or a symbol that file lacks | tooling | pr | tooling | ~1s |
 | float-autovec | unit | script | regression | gate | no float loop in the device build is left scalar by Clang's ARMv7 rule: each is vectorized or marked DELUGE_VECTORIZE_FLOAT_LOOP or vectorize(disable) | tooling, dsp, effects | nightly | tooling | ~4m |
 | float-autovec-selftest | unit | script | unit | gate | the float-autovec check compiles the Release units without ThinLTO and counts Clang's unsafe-FP remark, which a plain float loop draws and a marked one does not | tooling | pr | tooling | ~1s |
+| std-module-selftest | unit | script | unit | gate | the scripts behind import std: the module sources, the std prelude, the import gate, and std built for a hand-written compile | tooling | pr | tooling | ~1s |
 | spec-comparisons-selftest | unit | script | unit | gate | the spec-comparison check finds a comparison judged by a truth matcher and nothing else, and refuses only the sites a commit adds | tooling | pr | tooling | ~1s |
 | raw-neon-selftest | unit | script | unit | gate | the raw-NEON ratchet counts arm_neon.h includes, NEON intrinsics, NEON vector types and NEON-register asm outside comments, not the ACLE SIMD32 types | tooling | pr | tooling | ~1s |
 | raw-neon | unit | script | unit | gate | raw NEON outside Argon, fixed_point_neon.h and the host's arm_neon.h shim only shrinks | all | pr | tooling | ~2s |
@@ -244,14 +245,16 @@ builds only `golden-vt-render`.
 | dx7-presets-selftest | unit | script | unit | gate | the DX7 preset scan lists each DX7-mode sound and finds a DX7 on either oscillator | tooling | pr | tooling | ~1s |
 | corpus-digest-selftest | unit | script | unit | gate | a round-trip fixture's hash empties the firmware version a save records, and only that: a version bump changes no fixture, and any other change still does | tooling | pr | tooling | ~1s |
 | layers-selftest | unit | script | unit | gate | the include-layer checker holds each library to what it declares, counts each rule, and refuses a new src/ directory, a shadowed path and legacy growth | tooling | pr | tooling | ~1s |
+| module-layout-selftest | unit | script | unit | gate | a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions under src/a/b/, implementation units at src/a/b.cpp or under src/a/b/ | tooling | pr | tooling | ~1s |
 | scale-ids | unit | script | unit | gate | the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did | tooling | pr | tooling | ~1s |
-| gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline per check, and the move gate refuses a copy out of src/deluge | tooling | pr | tooling | ~1s |
+| gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts | tooling | pr | tooling | ~1s |
 | shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | all | pr | tooling | ~260s |
 | moves | unit | script | unit | gate | no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite | all | pr | tooling | ~5s |
 | registry-selftest | unit | script | unit | gate | this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal | tooling | pr | tooling | ~1s |
 | render-preset-selftest | unit | script | unit | gate | the golden preset render's staging removes a JSON preset's own MIDI learn and leaves the preset valid JSON, wherever the member stands | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | tooling | ~1s |
 | make-sample-selftest | unit | script | unit | gate | the sample golden cases' synthetic sources are what their cases assume, and the committed WAVs are their generator's output | tooling | pr | tooling | ~1s |
 | dsp-bench-parser | unit | script | unit | gate | the DSP bench host script's parsing of device captures | tooling | pr | tooling | ~1s |
+| runtime-check-compare | unit | script | unit | gate | the runtime self-check comparison passes two runs whose rtcheck_ values agree, and fails naming each group that differs or that only one run has | tooling | pr | tooling | ~1s |
 | sample-lanes-breakover | unit | script | unit | gate | the sample-lanes breakover table, layout choice and batch commands from bench runs | tooling | pr | tooling | ~1s |
 | compare-codegen-selftest | unit | script | unit | gate | the machine-code comparison of two images names what an address points at instead of its value | tooling | pr | tooling | ~1s |
 | placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
@@ -453,19 +456,20 @@ A directory's `CMakeLists.txt` declares its driver and its trees, the tree names
                         [LIBRARIES ...] [INCLUDES ...] [DEFINITIONS ...])
 
 (`tests/support/cmake/specs.cmake` documents every argument). A new driver is named after its directory under
-`tests/unit`, with `/` and `-` as `_`, plus `_specs` (`deluge_storage_song_preview_specs`). Every driver builds at
-C++26 with `_GLIBCXX_ASSERTIONS`, so a spec directory sets neither. Every `*_spec.cpp` below the directory, down to the
-next directory with its own `CMakeLists.txt`, joins the driver as one ctest test named after its file, and its entry
-point is named after the file's stem: `CPPSPEC_SPEC(<stem without _spec>)`, or `DELUGE_SPEC(<stem>, ...)` from
-`tests/support/spec_main.h`. The three trees (`tests/trees/host`, `tests/trees/arm`, `tests/trees/ubsan`) find spec
-directories by these declarations, so a directory with its own `CMakeLists.txt` needs no other edit. A directory
-holding specs needs that `CMakeLists.txt`, or a parent's below `tests/unit`, declaring a `deluge_specs_driver`: a
-`*_spec.cpp` whose nearest `CMakeLists.txt` declares none, or that has none, fails the configure, as does a
-`CMakeLists.txt` that names no tree. The trees read every `CMakeLists.txt` under `tests/unit`, so each one declares its
-trees; a directory with no spec driver (a standalone driver) declares them with
-`deluge_test_directory(TREES ...)`. A tree that builds none of a directory's specs gets no driver target from it, so a
-call on that target after `deluge_specs_driver` goes inside `if(TARGET <name>)`.
-`tests/support/cmake/libs.cmake` adds each `src/` library once per tree; a spec directory only links them.
+`tests/unit`, with `/` and `-` as `_`, plus `_specs` (`deluge_storage_song_preview_specs`). Every driver builds at C++26
+with `_GLIBCXX_ASSERTIONS`, so a spec directory sets neither. Every `*_spec.cpp` below the directory, down to the next
+directory with its own `CMakeLists.txt`, joins the driver as one ctest test named after its file, and its entry point is
+named after the file's stem: `CPPSPEC_SPEC(<stem without _spec>)`, or `DELUGE_SPEC(<stem>, ...)` from
+`tests/support/spec_main.h`. `DELUGE_SPEC` forwards to `deluge_spec::run_specs` (`tests/support/spec_main.cpp`),
+compiled once per build as `deluge_spec_main`, which every driver links. The three trees (`tests/trees/host`,
+`tests/trees/arm`, `tests/trees/ubsan`) find spec directories by these declarations, so a directory with its own
+`CMakeLists.txt` needs no other edit. A directory holding specs needs that `CMakeLists.txt`, or a parent's below
+`tests/unit`, declaring a `deluge_specs_driver`: a `*_spec.cpp` whose nearest `CMakeLists.txt` declares none, or that
+has none, fails the configure, as does a `CMakeLists.txt` that names no tree. The trees read every `CMakeLists.txt`
+under `tests/unit`, so each one declares its trees; a directory with no spec driver (a standalone driver) declares them
+with `deluge_test_directory(TREES ...)`. A tree that builds none of a directory's specs gets no driver target from it,
+so a call on that target after `deluge_specs_driver` goes inside `if(TARGET <name>)`. `tests/support/cmake/libs.cmake`
+adds each `src/` library once per tree; a spec directory only links them.
 
 Support code shared between test directories lives in `tests/support/mocks/` (stand-ins for product code: the display,
 file I/O, the model hooks, and shared test utilities such as `tracking_allocator.h`), `tests/support/fixtures/`,

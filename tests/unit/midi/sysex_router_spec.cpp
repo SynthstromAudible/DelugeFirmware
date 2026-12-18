@@ -15,13 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/protocol/sysex_router.h"
-
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <utility>
 #include <variant>
 #include <vector>
+
+#include <cppspec.hpp>
+
+import deluge.midi.protocol;
 
 using namespace deluge::midi;
 

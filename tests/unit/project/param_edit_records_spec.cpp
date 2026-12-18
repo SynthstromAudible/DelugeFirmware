@@ -2,12 +2,14 @@
 // it gives back the lane node for node (pos, offset, interpolation), its clip offset and its node-state id; redoing it
 // gives back the edited lane the same way, reading nothing but the record.
 #include "project/lane_records.h"
+#include "project/node_state.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
 #include "model_hooks_for_tests.h"
+#include "project/param_layers.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -17,7 +19,10 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 
@@ -102,7 +107,7 @@ std::string round_trip(const DocAutoParam& lane, const Kernel& kernel) {
 	if (!record) {
 		return after == before
 		           ? ""
-		           : "no record, but the lane changed: " + describe_lane(before) + " -> " + describe_lane(after);
+				   : "no record, but the lane changed: " + describe_lane(before) + " -> " + describe_lane(after);
 	}
 	if (!undoable(edited, *record)) {
 		return "undo refused";
@@ -127,16 +132,16 @@ std::vector<DocAutoParam> sample_lanes() {
 	    lane_of({}),
 	    lane_of({{.pos = 30, .offset = 5, .interpolated = false}}),
 	    lane_of({{.pos = 0, .offset = 1, .interpolated = false},
-	             {.pos = 24, .offset = 50, .interpolated = true},
-	             {.pos = 48, .offset = -20, .interpolated = true},
-	             {.pos = 72, .offset = 9, .interpolated = false}}),
+		         {.pos = 24, .offset = 50, .interpolated = true},
+		         {.pos = 48, .offset = -20, .interpolated = true},
+		         {.pos = 72, .offset = 9, .interpolated = false}}),
 	    lane_of({{.pos = 10, .offset = 7, .interpolated = true},
-	             {.pos = 11, .offset = 8, .interpolated = false},
-	             {.pos = 47, .offset = -3, .interpolated = false},
-	             {.pos = 95, .offset = 4, .interpolated = true}}),
+		         {.pos = 11, .offset = 8, .interpolated = false},
+		         {.pos = 47, .offset = -3, .interpolated = false},
+		         {.pos = 95, .offset = 4, .interpolated = true}}),
 	    lane_of({{.pos = 20, .offset = 3, .interpolated = false},
-	             {.pos = 96, .offset = 6, .interpolated = true},
-	             {.pos = 120, .offset = -6, .interpolated = false}}),
+		         {.pos = 96, .offset = 6, .interpolated = true},
+		         {.pos = 120, .offset = -6, .interpolated = false}}),
 	};
 }
 

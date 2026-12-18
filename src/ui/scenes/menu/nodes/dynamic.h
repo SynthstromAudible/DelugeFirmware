@@ -54,18 +54,18 @@
 ///     owns the window and the scroll, so this builds every row and lets the widget pick the slice -- the same
 ///     simplification `MultiRangeItem` and `PatchCablesItem` make.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
 
-#include "midi/device_id.h"
-
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::menu::nodes {
 

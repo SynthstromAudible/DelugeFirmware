@@ -23,8 +23,8 @@
 /// definition, rather than a second copy in whichever translation unit collects a result.
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
-#include <cstdint>
+#include "base/error.h"
+import std.compat;
 
 namespace deluge::storage {
 

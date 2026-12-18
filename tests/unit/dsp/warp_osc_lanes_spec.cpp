@@ -20,6 +20,7 @@
 // equal.
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/supersaw_tuning.h"
 #include "dsp/float/math/sine.h"
 #include "dsp/float/osc/saw_bands.h"
@@ -30,15 +31,19 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
+#include <utility>
 #include <vector>
 
+#include "dsp/float/wavetable/table.h"
 #include "float_wavetable_tables.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;
@@ -274,7 +279,7 @@ struct Point {
 	return {
 	    .osc = {.frequency = frequency, .pulse_width = 0.05f + (0.9f * d), .position = d, .angle = (180.f * d) - 90.f},
 	    .slots = {{{.depth = d, .ratio = 1.f + (15.f * t), .wet = 1.f - d},
-	               {.depth = 1.f - d, .ratio = 16.f * d, .wet = d}}}};
+		           {.depth = 1.f - d, .ratio = 16.f * d, .wet = d}}}};
 }
 
 } // namespace

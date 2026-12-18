@@ -18,14 +18,20 @@
 #include "ui/controls/pages.h"
 
 #include "base/panic.h"
+#include "plugin/remote_controls_publisher.h"
 #include "plugin/types/plugin_id.h"
+#include "plugin/types/remote_controls.h"
+#include "project/controller_mapping.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
 #include "project/song.h"
+#include "ui/controls/board.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <optional>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::controls {
 

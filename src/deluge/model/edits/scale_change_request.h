@@ -17,13 +17,11 @@
 
 #pragma once
 
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
 #include "project/clip_address.h"
 
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
+
+import deluge.music.core;
 
 /// @file
 /// @brief What a scale change asks for: every way the song's key and scale change, as values.
@@ -91,6 +89,6 @@ namespace deluge::edits {
 /// @brief A scale change: what ChangeScale applies.
 using ScaleChangeRequest =
     std::variant<scale::SetScale, scale::SetPresetScale, scale::CycleScale, scale::LearnUserScale, scale::RotateMode,
-                 scale::ChangeDegree, scale::ChangeRoot, scale::EnterScaleMode, scale::Transpose, scale::NudgeRows>;
+	             scale::ChangeDegree, scale::ChangeRoot, scale::EnterScaleMode, scale::Transpose, scale::NudgeRows>;
 
 } // namespace deluge::edits

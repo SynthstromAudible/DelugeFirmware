@@ -1,7 +1,10 @@
 #include "model/edits/set_controls.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/controls_bridge.h"
-#include "model/song/song.h"
+#include "project/controller_mapping.h"
+import std;
 
 namespace deluge::edits {
 

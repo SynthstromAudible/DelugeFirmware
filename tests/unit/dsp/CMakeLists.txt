@@ -57,6 +57,5 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   target_include_directories(synth_link_test PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)
   target_link_options(synth_link_test PRIVATE -Wl,--no-undefined)
-  set_target_properties(synth_link_test PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED YES)
   add_test(NAME synth_link_test COMMAND synth_link_test)
 endif()

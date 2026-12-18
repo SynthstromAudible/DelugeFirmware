@@ -20,28 +20,28 @@
 
 #include "ui/scenes/menu/present.h"
 
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "plugin/types/sync.h"
+#include "ui/gfx/oled/icon.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
 
 #include "gui/l10n/short_label.h"
-#include "ui/widgets/oled/list.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/oled/column_drawings.h"
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "music/note_length.h"
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/meters.h"
 
-#include <algorithm>
-#include <array>
-#include <cstring>
-#include <span>
+import std.compat;
+
+import deluge.music.note_length;
 
 namespace deluge::ui::scenes::menu {
 

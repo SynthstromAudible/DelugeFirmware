@@ -5,8 +5,7 @@
 
 #include "ui/views/waveform/peaks.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

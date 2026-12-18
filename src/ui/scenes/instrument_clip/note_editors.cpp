@@ -28,16 +28,23 @@
 /// | horizontal turn | notes held: their velocity; the row's audition pad held: the row's length; else the screen's |
 /// | vertical turn | the screen's own, Y held only with a row auditioned; then the menu reads its value again |
 
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "project/clip_address.h"
+#include "project/note_params.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/note_grid.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -490,7 +497,7 @@ void InstrumentClipScene::draw_note_pulse(widgets::grid::GridFrame& main, const 
 	const auto rows = facts->rows_on_screen(*clip_, screen->y_scroll);
 	std::array<uint32_t, kRows> pulsed{};
 	for (const services::EditPress& remembered : s->remembered()) {
-		const auto* const on_screen = std::ranges::find_if(rows, [&](const std::optional<bind::RowFact>& fact) {
+		const auto on_screen = std::ranges::find_if(rows, [&](const std::optional<bind::RowFact>& fact) {
 			const auto* named = fact ? std::get_if<project::NoteRowAddress>(&fact->row) : nullptr;
 			return named != nullptr && *named == remembered.row;
 		});

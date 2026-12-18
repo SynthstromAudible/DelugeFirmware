@@ -16,18 +16,16 @@
  */
 #pragma once
 
+#include "base/int_limits.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
 
-#include <algorithm>
 #include <climits>
-#include <cstdint>
-#include <optional>
-#include <span>
+
+import std.compat;
 
 namespace deluge::dsp::fixed::timestretch {
 
@@ -215,7 +213,7 @@ struct LoopPlan {
 	                    .start_frame = 0,
 	                    .crossfade_frames = 0,
 	                    .hop_frames = 0,
-	                    .ceiling = INT32_MAX,
+	                    .ceiling = base::kMaxOf<int32_t>,
 	                    .align = false};
 	const auto source =
 	    static_cast<int32_t>(static_cast<int64_t>(static_cast<uint32_t>(loop.loop_end_frame)) - position_frames) * d;
@@ -245,7 +243,7 @@ struct LoopPlan {
 	        .start_frame = start,
 	        .crossfade_frames = crossfade,
 	        .hop_frames = std::max(min_jittered >> 2, crossfade),
-	        .ceiling = INT32_MAX,
+	        .ceiling = base::kMaxOf<int32_t>,
 	        .align = !loop.cache_in_use};
 }
 
@@ -259,11 +257,11 @@ struct LoopPlan {
 /// @brief The next hop (B2 to B7): a loop crossfade where B7 plans one, else the head at the back edge of the best
 /// width, or past the end.
 [[nodiscard]] inline HopPlan plan_hop(const HopRequest& request, const PercWindow* perc) {
-	int32_t ceiling = INT32_MAX;
+	int32_t ceiling = base::kMaxOf<int32_t>;
 	if (request.loop) {
 		const LoopPlan lp =
 		    loop_crossfade(*request.loop, request.position_frames, request.combined, request.ratio, request.increment,
-		                   request.shape.min_width, request.direction, request.length_frames);
+			               request.shape.min_width, request.direction, request.length_frames);
 		if (lp.kind == LoopPlan::Kind::CROSSFADE) {
 			return {.kind = HopPlan::Kind::LOOP_CROSSFADE,
 			        .start_frame = lp.start_frame,
@@ -271,7 +269,7 @@ struct LoopPlan {
 			        .crossfade_frames = lp.crossfade_frames,
 			        .ramp = CrossfadeRamp::over_loop(lp.crossfade_frames),
 			        .align = lp.align,
-			        .max_hop_frames = INT32_MAX};
+			        .max_hop_frames = base::kMaxOf<int32_t>};
 		}
 		ceiling = lp.ceiling;
 	}

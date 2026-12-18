@@ -23,11 +23,13 @@
 ///        zones). Every edit goes to the store and is projected back; the menus' flat settings are copied into the
 ///        store at the save points.
 
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
 #include "project/midi_settings.h"
 #include "project/midi_settings_store.h"
 #include "storage/byte_channel.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::midi::settings {
 

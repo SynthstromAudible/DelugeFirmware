@@ -11,24 +11,30 @@
 /// show the lane's value now with nothing selected, a selected or held pad's value at its middle, or two pads' range
 /// from the left one's start to the right one's last node in the lane.
 
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
+#include "project/param_address.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "ui/controls/knob_math.h"
-#include "ui/gfx/oled/font.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace deluge::ui::test::automation_view {

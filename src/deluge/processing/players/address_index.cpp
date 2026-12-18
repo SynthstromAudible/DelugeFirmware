@@ -1,8 +1,12 @@
 #include "processing/players/address_index.h"
 
 #include "memory/heaps.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/topology/topology_generation.h"
 #include "modulation/params/param_collection.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+import std.compat;
 
 namespace deluge::players {
 

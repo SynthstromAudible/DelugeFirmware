@@ -19,7 +19,7 @@
 #include "deluge_base_alloc.h"
 #include "io/debug/log.h"
 #include "memory/heaps.h"
-#include <cstddef>
+import std.compat;
 
 // NOLINTBEGIN — addresses are only meaningful via &symbol
 extern uint32_t program_stack_start;

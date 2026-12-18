@@ -16,12 +16,19 @@
  */
 
 #include "model/project_bridge/slot_bridge.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/sound_state.h"
+#include "libdeluge/system.h"
 #include "model/edits/edit.h"
-#include "model/edits/set_dx_patch.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/source_bridge.h"
+#include "plugin/plugin.h"
+#include "plugin/state_handle.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
 #include "instruments/classic/codec.h"
@@ -37,14 +44,12 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "project/structure_codec.h"
+#include "project/slot_writer.h"
+#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
 #include "storage/storage_manager.h"
-#include "storage/value_serializer.h"
 
-#include <algorithm>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::bridge {
 
@@ -153,14 +158,14 @@ deluge::serialization::Value withLeaf(const deluge::serialization::Value& tree, 
                                       deluge::serialization::Value leaf) {
 	const size_t slash = path.find('/');
 	const std::string_view key = path.substr(0, slash);
-	const deluge::serialization::Value* held = tree.isMap() ? tree.find(key) : nullptr;
+	const deluge::serialization::Value* held = tree.is_map() ? tree.find(key) : nullptr;
 	deluge::serialization::Value value =
 	    slash == std::string_view::npos ? std::move(leaf)
-	                                    : withLeaf(held != nullptr ? *held : deluge::serialization::Value::makeMap(),
-	                                               path.substr(slash + 1), std::move(leaf));
-	deluge::serialization::Value out = deluge::serialization::Value::makeMap();
+		                                : withLeaf(held != nullptr ? *held : deluge::serialization::Value::make_map(),
+		                                           path.substr(slash + 1), std::move(leaf));
+	deluge::serialization::Value out = deluge::serialization::Value::make_map();
 	bool placed = false;
-	if (tree.isMap()) {
+	if (tree.is_map()) {
 		for (const auto& [name, entry] : tree.entries()) {
 			if (name == key) {
 				out.set(name, std::move(value));

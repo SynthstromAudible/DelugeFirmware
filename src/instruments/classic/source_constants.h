@@ -23,7 +23,7 @@
 
 #include "synth/sources/source_state.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

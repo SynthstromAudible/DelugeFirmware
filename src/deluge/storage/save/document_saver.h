@@ -13,12 +13,8 @@
 /// One save at a time, across the song save too: a document save started while the song saves would build itself in
 /// the serialiser the song's document uses.
 
-#include <cstdint>
-#include <string>
-
 #include "base/error.h"
 #include "io/stall_bound.h"
-#include "model/preset_rebase.h"
 #include "storage/readback_check.h"
 #include "storage/readback_policy.h"
 #include "storage/save/document_jobs.h"
@@ -26,6 +22,7 @@
 #include "storage/save_dispatch.h"
 #include "storage/temp_swap.h"
 
+import std.compat;
 namespace deluge::storage::save {
 
 /// @brief How a document save ended.

@@ -34,6 +34,16 @@ root_files = [
 # to = "src/…"
 # reason = "…"
 
+[[moved]]
+from = "src/deluge/bench/candidates/asmdefs.h"
+to = "src/platform/mem/asmdefs.h"
+reason = "a vendor file (Arm optimized-routines' assembler macros) into platform/, beside the routines that use it"
+
+[[moved]]
+from = "src/deluge/bench/candidates/memmove_neon.c"
+to = "src/platform/mem/memmove.c"
+reason = "new code written in the legacy tree as a bench candidate, shipped as the device's memmove"
+
 [[directory]]
 path = "deluge"
 target = "legacy: shrinks to zero by rewrite, then is deleted"
@@ -83,6 +93,7 @@ path = "plugin"
 
 [[directory]]
 path = "serialization"
+clean = true
 
 [[directory]]
 path = "storage"
@@ -142,6 +153,8 @@ clean = true
 may_include = [
     "serialization/",
     "base/panic.h",
+    # an integer type's limits as constants
+    "base/int_limits.h",
 ]
 # The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
 system = [
@@ -150,10 +163,15 @@ system = [
     "clap/ext/params.h",
     "clap/ext/state.h",
     "clap/ext/tail.h",
+    "clap/audio-buffer.h",
     "clap/events.h",
+    "clap/fixedpoint.h",
     "clap/host.h",
+    "clap/id.h",
     "clap/plugin.h",
     "clap/process.h",
+    "clap/stream.h",
+    "clap/version.h",
 ]
 
 # The shared resource provider: leases on the plugin contract, tables built by the DSP library's wavetable builder.
@@ -197,6 +215,7 @@ system = [
     "clap/host.h",
     "clap/plugin.h",
     "clap/process.h",
+    "clap/version.h",
 ]
 
 [[library]]
@@ -218,6 +237,9 @@ may_include = [
     "synth/voice/sound_config.h",
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
+    # the fixed-point types its state holds, and the filter slots' modes its block facts name
+    "dsp/core/fixed_point.h",
+    "dsp/fixed/filter/filter_modes.h",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",
     "synth/sources/input/input_channel.h",
@@ -247,6 +269,7 @@ may_include = [
     "effects/plugin.h",
     "effects/words.h",
     "effects/setting_params.h",
+    "effects/state.h",
     # its effect rows are the effects' params at its ids
     "effects/params.h",
     "effects/param_row.h",
@@ -256,20 +279,47 @@ may_include = [
 name = "serialization"
 root = "src/serialization"
 prefix = "serialization/"
+clean = true
 may_include = [
     "base/panic.h",
 ]
 
 [[library]]
-name = "music"
-root = "src/music"
-prefix = "music/"
+name = "music-core"
+root = "src/music/core"
+prefix = "music/core/"
+clean = true
+may_include = [
+    "base/panic.h",
+]
+
+[[library]]
+name = "music-western"
+root = "src/music/western"
+prefix = "music/western/"
+clean = true
+may_include = [
+    "music/core/",
+]
+
+[[library]]
+name = "music-key-change"
+root = "src/music/key_change"
+prefix = "music/key_change/"
+clean = true
+may_include = [
+    "music/western/",
+]
+
+[[library]]
+name = "music-note-length"
+root = "src/music/note_length"
+prefix = "music/note_length/"
 clean = true
 may_include = [
     # the sync words a note length is named from (header-only vocabulary)
     "plugin/types/sync.h",
     "plugin/types/display_mapping.h",
-    "base/panic.h",
 ]
 
 [[library]]
@@ -311,6 +361,8 @@ may_include = [
     "base/panic.h",
     # the FPU division helpers: an iterance steps its cycle with no integer divide
     "base/divide.h",
+    # an integer type's limits as constants
+    "base/int_limits.h",
 ]
 
 # What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
@@ -333,6 +385,8 @@ root = "src/instruments/float"
 prefix = "instruments/float/"
 clean = true
 may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
+# Its generator is handed the CLAP host.
+system = ["clap/host.h"]
 
 [[library]]
 name = "ui-controls"
@@ -359,7 +413,7 @@ may_include = [
     "effects/",
     "host/chains/",
     "serialization/",
-    "midi/device_id.h",
+    "midi/device_id.cppm",
     "music/",
     # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
     "ui/views/waveform/peaks.h",

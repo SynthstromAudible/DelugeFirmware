@@ -3,12 +3,13 @@
 #include "base/notify/outcome.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/services/edit_presenter.h"
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::base::notify;
 using deluge::ui::scenes::services::EditPresenter;

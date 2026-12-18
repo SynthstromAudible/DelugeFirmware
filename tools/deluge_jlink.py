@@ -65,8 +65,17 @@ TOOLCHAIN = os.path.join(
 DEFAULT_DEVICE = "R7S721020"
 DEFAULT_INTERFACE = "swd"
 DEFAULT_SPEED = "4000"
-DEFAULT_GDB = os.path.join(TOOLCHAIN, "arm-none-eabi-gcc/bin/arm-none-eabi-gdb")
-DEFAULT_NM = os.path.join(TOOLCHAIN, "arm-none-eabi-gcc/bin/arm-none-eabi-nm")
+# The toolchain ships no GDB: an Arm-capable one from PATH (gdb-multiarch, or a distribution gdb built for all targets).
+# Its path, not its name: the session checks that the file exists before it starts.
+DEFAULT_GDB = next(
+    (
+        path
+        for g in ("arm-none-eabi-gdb", "gdb-multiarch", "gdb")
+        if (path := shutil.which(g))
+    ),
+    "gdb",
+)
+DEFAULT_NM = os.path.join(TOOLCHAIN, "atfe/bin/llvm-nm")
 
 
 def default_jlinkscript(env=os.environ) -> str:

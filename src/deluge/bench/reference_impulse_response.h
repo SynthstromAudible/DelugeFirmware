@@ -26,9 +26,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/wrapping.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bench::reference {
 

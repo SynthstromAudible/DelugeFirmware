@@ -21,9 +21,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/sine.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief fp::GrainEnvelope: the grain envelope of MI's swarm engine as a block-rate control kernel.

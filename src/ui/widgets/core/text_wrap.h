@@ -1,7 +1,6 @@
 #pragma once
 #include "ui/gfx/oled/font.h"
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

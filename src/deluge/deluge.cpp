@@ -17,6 +17,7 @@
 
 #include "deluge.h"
 #include "base/notify/dirty_set.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
@@ -28,18 +29,17 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "hid/encoder_input.h"
-#include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "io/debug/log.h"
-#include "io/file.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -48,9 +48,13 @@
 #include "io/midi/midi_settings_files.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
+#include "libdeluge/system.h"
+#include "memory/heaps.h"
 #include "model/action/reversion.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/lane_write_hooks.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/playback_handler.h"
 #include "project/edit_keep_alive.h"
 #include "storage/browse/folder_import.h"
 #include "storage/browse/sample_claim.h"
@@ -58,6 +62,8 @@
 #include "storage/load/pattern_loader.h"
 #include "storage/load/song_loader.h"
 #include "storage/save/save_job.h"
+#include "ui/scenes/bind/ports/root_views.h"
+import std.compat;
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -68,7 +74,6 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
-#include "libdeluge/file_io.h"
 #include "libdeluge/signals.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/memory_report.h"
@@ -101,7 +106,6 @@
 #include "storage/storage_manager.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include <libdeluge/scheduler.h>
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"
@@ -371,11 +375,15 @@ void setupBlankSong() {
 
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong);
-	currentSong = preLoadedSong;
+	(void)deluge::bridge::publish_incoming(*preLoadedSong); // the render reads its outputs from the swap on
+	{
+		AudioExcludedSection section; // the render's song and its snapshot change together
+		currentSong = preLoadedSong;
+		deluge::model::promote_incoming(*currentSong);
+	}
 	preLoadedSong = nullptr;
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song
 	deluge::markSongChanged();            // the index and the takeover states are the current song's
-	deluge::bridge::mark_topology_dirty();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 
@@ -822,8 +830,10 @@ void deleteOldSongBeforeLoadingNew() {
 	}
 
 	// Hand the old song to the render, then wait -- bounded, on the render -- until it has been freed, so the new song
-	// is built in the memory it gave back. currentSong stays null until the swap: the song loader reads the new song
-	// over many jobs, and every other job that runs between them must find no song, not the freed one.
+	// is built in the memory it gave back. Its model payloads are let go of as it is freed: they wait two render blocks
+	// more, for the reclaim job, which runs between the loader's jobs. currentSong stays null until the swap: the song
+	// loader reads the new song over many jobs, and every other job that runs between them must find no song, not the
+	// freed one.
 	Song* toDelete = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;

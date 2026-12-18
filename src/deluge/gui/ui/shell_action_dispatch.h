@@ -46,7 +46,7 @@
 
 #include "definitions_cxx.hpp" // StemExportType
 
-#include <optional>
+import std;
 
 namespace deluge::gui::ui {
 

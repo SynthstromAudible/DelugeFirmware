@@ -20,12 +20,13 @@
 /// @brief The instrument clip view, `InstrumentClipScene` hosted on the shared shell as a root view, and what the code
 ///        outside the view asks of it.
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "hid/button.h"
 #include "ui/gfx/grid/rgb.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 class InstrumentClipScene;
@@ -85,7 +86,7 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 /// @brief The instrument clip scene as a legacy root view.
 using InstrumentClipRootView =
     deluge::gui::ui::ShellRootView<deluge::ui::scenes::instrument_clip::InstrumentClipScene,
-                                   deluge::gui::ui::NoLegacyMembers, InstrumentClipRootHooks>;
+	                               deluge::gui::ui::NoLegacyMembers, InstrumentClipRootHooks>;
 
 /// @name The view itself
 /// @{

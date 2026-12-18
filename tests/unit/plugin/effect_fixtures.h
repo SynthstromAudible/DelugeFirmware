@@ -18,6 +18,12 @@
 #pragma once
 
 #include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
@@ -33,6 +39,7 @@
 #include <numbers>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 /// @file
@@ -103,14 +110,14 @@ public:
 
 	static constexpr PluginDescriptor descriptor() { return {.id = PluginId{"spec.gain"}, .kind = PluginKind::Effect}; }
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("gain", deluge::serialization::Value::makeNumber(std::bit_cast<uint32_t>(state.gain)));
-		map.set("mix", deluge::serialization::Value::makeNumber(std::bit_cast<uint32_t>(state.mix)));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("gain", deluge::serialization::Value::make_integer(std::bit_cast<uint32_t>(state.gain)));
+		map.set("mix", deluge::serialization::Value::make_integer(std::bit_cast<uint32_t>(state.mix)));
 		return map;
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(StateError::NotAMap);
 		}
 		if (const auto bits = deluge::serialization::int_of(value.find("gain"))) {
@@ -124,18 +131,18 @@ public:
 	static std::span<const FloatParam> params() {
 		static constexpr std::array<FloatParam, 2> kParams{
 		    FloatParam{.id = kGain,
-		               .name = "gain",
-		               .min = 0.f,
-		               .max = 2.f,
-		               .default_value = 1.f,
-		               .space = ModSpace::Level,
-		               .scope = ModScope::Layer},
+			           .name = "gain",
+			           .min = 0.f,
+			           .max = 2.f,
+			           .default_value = 1.f,
+			           .space = ModSpace::Level,
+			           .scope = ModScope::Layer},
 		    FloatParam{.id = kDryWetParam,
-		               .name = "dry/wet",
-		               .min = 0.f,
-		               .max = 1.f,
-		               .default_value = 1.f,
-		               .scope = ModScope::Layer},
+			           .name = "dry/wet",
+			           .min = 0.f,
+			           .max = 1.f,
+			           .default_value = 1.f,
+			           .scope = ModScope::Layer},
 		};
 		return kParams;
 	}
@@ -206,13 +213,13 @@ public:
 		return {.id = PluginId{"spec.ringer"}, .kind = PluginKind::Effect};
 	}
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("mix", deluge::serialization::Value::makeNumber(std::bit_cast<uint32_t>(state.mix)));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("mix", deluge::serialization::Value::make_integer(std::bit_cast<uint32_t>(state.mix)));
 		return map;
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(StateError::NotAMap);
 		}
 		if (const auto bits = deluge::serialization::int_of(value.find("mix"))) {
@@ -223,11 +230,11 @@ public:
 	static std::span<const FloatParam> params() {
 		static constexpr std::array<FloatParam, 1> kParams{
 		    FloatParam{.id = kDryWetParam,
-		               .name = "dry/wet",
-		               .min = 0.f,
-		               .max = 1.f,
-		               .default_value = 1.f,
-		               .scope = ModScope::Layer},
+			           .name = "dry/wet",
+			           .min = 0.f,
+			           .max = 1.f,
+			           .default_value = 1.f,
+			           .scope = ModScope::Layer},
 		};
 		return kParams;
 	}

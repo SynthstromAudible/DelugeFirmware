@@ -2,6 +2,8 @@
 /// @brief The preset walks a view starts, each on a `FakeLister`: what they ask for, what they land on, what they do
 ///        while the lister waits and when it fails. On `tests/fixtures/card-preset-load.card`.
 
+#include "definitions_cxx.hpp"
+#include "storage/preset_acquisition.h"
 #include "support/song_fixture.h"
 
 #include "model/clip/instrument_clip.h"
@@ -16,14 +18,15 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <cstring>
 #include <optional>
 #include <string>
 #include <strings.h>
+#include <utility>
+#include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

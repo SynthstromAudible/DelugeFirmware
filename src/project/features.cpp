@@ -17,9 +17,7 @@
 
 #include "project/features.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 namespace {

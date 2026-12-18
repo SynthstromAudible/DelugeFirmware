@@ -3,24 +3,30 @@
 ///        kit clip starts it, as `main`'s `InstrumentClipView::buttonAction` does, and BACK while an export runs offers
 ///        its cancel. The export and the views it would open are recorded, not run.
 
+#include "gui/ui/shell_host/host_ports.h"
 #include "support/clip_note_rig.h"
+#include "support/differential/differential.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
 #include "fakes.h"
 
 #include "playback/playback_handler.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
-#include "cppspec.hpp"
+#include "ui/shell/profile.h"
+#include <cstdint>
 
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

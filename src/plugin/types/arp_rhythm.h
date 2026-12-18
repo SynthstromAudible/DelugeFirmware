@@ -23,9 +23,7 @@
 
 #include "plugin/types/display_mapping.h"
 
-#include <array>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::plugin {
 

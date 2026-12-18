@@ -7,11 +7,10 @@
 ///        string are `Node::column_name`, and `showColumnLabel()`/`showNotification()` are `Node` flags.
 
 #include "ui/scenes/menu/node.h"
+#include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

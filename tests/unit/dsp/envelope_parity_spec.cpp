@@ -23,6 +23,7 @@
 // stage after advancing. So a block may lead or trail the other by one where a stage changes within a block of it, and
 // by two in a decay, where the two add.
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/tables/decay_small.h"
 #include "synth/modulation/envelope.h"
 
@@ -30,14 +31,15 @@
 #include "main_envelope_records.h"
 #include "main_envelope_stimuli.h"
 
-#include <cmath>
-#include <cppspec.hpp>
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
 
-#include "support/matchers/value_matchers.h"
+#include "synth/modulation/envelope_state.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace me = deluge::test::main_envelope;
 using deluge::dsp::Q;

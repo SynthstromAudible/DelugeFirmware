@@ -19,7 +19,11 @@
 
 #include "host/chains/element_names.h"
 #include "host/chains/params.h"
+#include "host/chains/set_layout.h"
+#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
+import std;
 
 namespace deluge::host::chains {
 
@@ -50,6 +54,7 @@ inline constexpr plugin::ParamNaming kNaming{.plugin = plugin::kGlobalEffectable
                                              .knob_pages = {},
                                              .elements = kElementNames,
                                              .blocks = std::span{&kParamBlock, 1},
-                                             .params = kParams};
+                                             .params = kParams,
+                                             .layout = kGlobalLayout};
 
 } // namespace deluge::host::chains

@@ -18,11 +18,13 @@
 #pragma once
 
 #include "base/notify/notice_queue.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
-#include "util/c_string.h"
-#include "util/etl_string.h"
-#include <cstdint>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.wire;
+#include <etl/string.h>
 
 enum class RecordingMode {
 	OFF,
@@ -42,11 +44,6 @@ class Action;
 class Clip;
 class InstrumentClip;
 class Kit;
-namespace deluge::midi {
-class Device;
-class GroupRef;
-struct Message;
-} // namespace deluge::midi
 namespace deluge::project {
 struct ClipMuteTarget;
 struct SectionLaunchTarget;

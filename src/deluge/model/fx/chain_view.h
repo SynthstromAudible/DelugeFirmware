@@ -18,12 +18,11 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "project/chain_writer.h"
 #include "project/fx_chain.h"
 #include "project/song.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::model {
 

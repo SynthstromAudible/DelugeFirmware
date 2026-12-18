@@ -19,24 +19,25 @@
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "processing/engines/audio_engine.h"
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h" // IWYU pragma: keep — defines InstrumentClipScene, whose members the spec reaches through the root scene
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "support/global_guest_menu.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

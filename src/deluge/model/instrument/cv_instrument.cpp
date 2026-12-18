@@ -16,15 +16,20 @@
  */
 
 #include "model/instrument/cv_instrument.h"
+#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
+#include "model/drum/drum.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/timeline_counter.h"
+#include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/playing_value.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
-#include <cstring>
+import std.compat;
 
 CVInstrument::CVInstrument() : NonAudioInstrument(OutputType::CV) {
 	monophonicPitchBendValue = 0;
@@ -202,7 +207,7 @@ void CVInstrument::sendMonophonicExpressionEvent(int32_t dimension) {
 	// The poly and mono Q31 expression summed saturating, at the CV's 16 bits (Q15)
 	int32_t new_value =
 	    as_floor<deluge::dsp::Q<15>>(add_sat(deluge::dsp::Q<31>::from_raw(lastCombinedPolyExpression[dimension]),
-	                                         deluge::dsp::Q<31>::from_raw(lastMonoExpression[dimension])))
+		                                     deluge::dsp::Q<31>::from_raw(lastMonoExpression[dimension])))
 	        .raw();
 	switch (cvmode[1]) {
 

@@ -20,7 +20,9 @@
 #include "project/baselines.h"        // deluge::project::baseline_for
 #include "project/param_automation.h" // DocAutoParam
 #include "project/param_edit.h"       // deluge::project::setValueForRegion
-#include "project/song.h"             // Song::resolveParam
+#include "project/param_layers.h"
+#include "project/song.h" // Song::resolveParam
+import std.compat;
 
 namespace deluge::snapshot {
 

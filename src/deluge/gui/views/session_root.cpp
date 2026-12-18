@@ -20,17 +20,18 @@
 ///        outside callers' members the scene cannot take.
 
 #include "gui/views/session_root.h"
-#include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "ui/scenes/session/session_scene.h"
-
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/root_views.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -38,19 +39,18 @@
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
-#include "music/key.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
-#include "ui/gfx/oled/font.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
-#include "util/etl_string.h"
-#include <cstdint>
-#include <optional>
-#include <vector>
+#include "ui/scenes/session/session_scene.h"
+
+import std.compat;
+import deluge.music.core;
 
 namespace {
 

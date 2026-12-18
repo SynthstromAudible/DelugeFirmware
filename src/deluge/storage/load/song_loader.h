@@ -27,10 +27,7 @@
 /// load-save presenter shows its notices. While the UI stack is empty the button and encoder dispatchers send LOAD,
 /// Select and the select encoder here.
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 #include "base/error.h"
 #include "base/notify/outcome.h"

@@ -2,7 +2,7 @@
 
 #include "base/divide.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::project {
 

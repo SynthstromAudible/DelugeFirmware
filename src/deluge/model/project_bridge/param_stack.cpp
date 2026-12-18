@@ -17,9 +17,13 @@
 
 #include "model/project_bridge/param_stack.h"
 
+#include "definitions_cxx.hpp"
 #include "model/edits/cable_model.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/patch/patch_cable.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
 
@@ -50,10 +54,12 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/knob_focus.h"
 
-#include <atomic>
-#include <initializer_list>
-#include <utility>
+import std.compat;
 
 namespace deluge::bridge {
 
@@ -272,15 +278,15 @@ std::optional<LaneTarget> paramInHolding(const Holding& holding, const project::
 		if (holding.holder == Holder::SOUND) {
 			return instruments::classic::is_cable_depth(address.id)
 			           ? cableIn(holding, address.id, create && make_cable, address)
-			           : paramIn(holding, address.id, {params::Kind::Patched, params::Kind::UnpatchedSound}, address);
+					   : paramIn(holding, address.id, {params::Kind::Patched, params::Kind::UnpatchedSound}, address);
 		}
 		return holding.holder == Holder::EFFECTABLE
 		           ? paramIn(holding, address.id, {params::Kind::UnpatchedGlobal}, address)
-		           : std::nullopt;
+				   : std::nullopt;
 	case project::ParamSpace::MIDI_CC:
 		return holding.holder == Holder::MIDI_CLIP
 		           ? ccIn(holding, static_cast<int32_t>(address.id.value), create, address)
-		           : std::nullopt;
+				   : std::nullopt;
 	case project::ParamSpace::EXPRESSION:
 		if (holding.holder != Holder::MIDI_CLIP && holding.holder != Holder::SOUND
 		    && holding.holder != Holder::NOTE_CLIP) {
@@ -423,7 +429,7 @@ Holding ownerOrBackedHolding(::Song& song, const project::ParamAddress& owner) {
 	using Kind = project::OwnerId::Kind;
 	return (owner.owner.kind == Kind::INSTRUMENT || owner.owner.kind == Kind::DRUM) && !owner.clip_id
 	           ? typed(song, owner, backed_holding_untyped(song, owner))
-	           : holdingAt(song, owner);
+			   : holdingAt(song, owner);
 }
 
 /// @p owner moved to the take the arrangement records its clip into, where there is one; never made here.

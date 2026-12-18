@@ -1,7 +1,8 @@
 #pragma once
-#include "gui/ui/shell_note_mode.h"   // NoteModeKind, ActionResult, hid::Button
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_pad_forward.h" // ShortcutPadGate
 #include "gui/ui_timer_manager.h"
+#include "hid/button.h"
 
 #include <cstdint>
 #include <format>
@@ -10,9 +11,7 @@
 #include <ostream>
 #include <vector>
 
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import deluge.midi.device;
 
 class UI;
 

@@ -19,36 +19,33 @@
 /// @brief `ActiveScalesItem`'s members. See `ui/scenes/menu/nodes/scales.h`.
 
 #include "ui/scenes/menu/nodes/scales.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/nodes/detail.h"
+#include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/profile.h"
 
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
 
 #include "ui/gfx/oled/icons.h"
 
-#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
+
+import deluge.music.core;
 
 namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
 
-/// @brief The number of rows both items draw: one per built-in preset (`music/scales.h`), in menu order, and
+/// @brief The number of rows both items draw: one per built-in preset (`music/core/scales.cppm`), in menu order, and
 ///        nothing after them -- the user scale is not offered here, exactly as `ActiveScaleMenu::selectEncoderAction`'s
 ///        clamp to the last preset (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`) says.
 constexpr size_t kScaleRows = deluge::music::built_in_scales().size();

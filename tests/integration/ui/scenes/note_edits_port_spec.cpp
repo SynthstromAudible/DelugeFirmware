@@ -20,10 +20,14 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
+#include "model/consequence/consequence.h"
+#include "modulation/action/action_type.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -31,8 +35,6 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // setRootUILowLevel, openUI
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
@@ -56,25 +58,28 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <initializer_list>
 #include <optional>
+#include <stdio.h>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "modulation/action/action_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <span>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
@@ -120,7 +125,7 @@ project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pai
 	InstrumentClip* const clip = getCurrentInstrumentClip();
 	const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
 	    {.clip = project::ClipId{clip->id()},
-	     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+		 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
 	if (row == nullptr) {

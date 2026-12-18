@@ -27,12 +27,7 @@
 
 #include "project/midi_settings.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

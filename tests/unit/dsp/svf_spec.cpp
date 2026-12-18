@@ -21,6 +21,7 @@
 // lengths cycling 1–9, 24, 64 and 128. Each block's output, the gain, and the whole state (integrators, coefficients
 // and fade) must agree, and what the kernels render must equal the record.
 
+#include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/svf.h"
 
 #include "dsp/core/concepts.h"
@@ -30,10 +31,10 @@
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
+#include "raw_words.h"
 #include "reference_filters.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -41,6 +42,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

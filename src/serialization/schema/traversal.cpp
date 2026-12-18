@@ -1,13 +1,16 @@
 #include "serialization/schema/traversal.h"
 
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/extras.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-#include <algorithm>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 namespace {
@@ -18,7 +21,7 @@ struct Overloaded : Fs... {
 };
 
 /// What decoding a value did: read it, or kept a plugin node in the owning record's extras.
-enum class Decoded : uint8_t { VALUE, KEPT };
+enum class Decoded : uint8_t { Value, Kept };
 using Result = std::expected<Decoded, LoadError>;
 
 /// Where a plugin node no plugin reads is kept: the record holding the field, and the field's key.
@@ -43,8 +46,8 @@ bool holds_nothing(const FieldDesc& field, const void* member) {
 
 /// Whether the kept entry at @p key stands for one of @p desc's fields, now holding a value of its own.
 bool superseded(const RecordDesc& desc, const void* record, std::string_view key) {
-	const auto field = std::ranges::find(desc.fields, key, &FieldDesc::key);
-	return field != desc.fields.end() && !holds_nothing(*field, field->access.get(record));
+	const FieldDesc* field = find_field(desc, key);
+	return field != nullptr && !holds_nothing(*field, field->access.get(record));
 }
 
 void encode_fields(const RecordDesc& desc, const void* record, Writer& out, const WalkContext& context) {
@@ -83,7 +86,7 @@ void encode_variant(const VariantDesc& variant, const void* member, Writer& out,
 
 void encode_value(const FieldDesc& field, const void* member, Writer& out, const WalkContext& context) {
 	std::visit(Overloaded{
-	               [&](const ScalarShape& shape) { shape.codec->write(member, shape.rule, out); },
+	               [&](const ScalarShape& shape) { shape.codec->write(member, shape.rule, out, context); },
 	               [&](const RecordShape& shape) {
 		               out.begin_record();
 		               encode_fields(*shape.record, member, out, context);
@@ -100,7 +103,7 @@ void encode_value(const FieldDesc& field, const void* member, Writer& out, const
 	               [&](const ListShape& shape) {
 		               out.begin_list();
 		               shape.ops->for_each(member,
-		                                   [&](const void* item) { encode_value(*shape.element, item, out, context); });
+					                       [&](const void* item) { encode_value(*shape.element, item, out, context); });
 		               out.end_list();
 	               },
 	               [&](const VariantShape& shape) { encode_variant(*shape.variant, member, out, context); },
@@ -130,12 +133,12 @@ struct Deferred {
 std::expected<void, LoadError> decode_fields(const RecordDesc& desc, void* record, Reader& in, WalkContext& context) {
 	Extras* extras = desc.extras_mut != nullptr ? desc.extras_mut(record) : nullptr;
 	std::vector<Deferred> deferred;
-	while (std::optional<std::string> key = in.next_key()) {
+	while (const std::optional<std::string_view> key = in.next_key()) {
 		context.enter(*key);
-		const auto field = std::ranges::find(desc.fields, std::string_view{*key}, &FieldDesc::key);
-		if (field == desc.fields.end()) {
+		const FieldDesc* field = find_field(desc, *key);
+		if (field == nullptr) {
 			if (extras != nullptr) {
-				extras->keep(*key, in.value());
+				extras->keep(std::string{*key}, in.value());
 				context.note(LoadNote::Kind::UnknownKeyKept);
 			}
 			else {
@@ -144,7 +147,7 @@ std::expected<void, LoadError> decode_fields(const RecordDesc& desc, void* recor
 			}
 		}
 		else if (is_plugin(*field)) {
-			deferred.push_back({.field = &*field, .node = in.value()});
+			deferred.push_back({.field = field, .node = in.value()});
 		}
 		else if (Result done = decode_value(*field, field->access.get_mut(record), in, context,
 		                                    {.extras = extras, .key = field->key});
@@ -167,9 +170,9 @@ std::expected<void, LoadError> decode_fields(const RecordDesc& desc, void* recor
 }
 
 std::expected<void, LoadError> enter_record(Reader& in, WalkContext& context) {
-	if (in.peek() != Token::RECORD) {
+	if (in.peek() != Token::Record) {
 		(void)in.value();
-		return std::unexpected(context.error(LoadError::Kind::WRONG_TYPE));
+		return std::unexpected(context.error(LoadError::Kind::WrongType));
 	}
 	in.enter_record();
 	return {};
@@ -180,16 +183,16 @@ std::expected<std::size_t, LoadError> enter_variant(const VariantDesc& variant, 
 	if (auto entered = enter_record(in, context); !entered) {
 		return std::unexpected(std::move(entered.error()));
 	}
-	const std::optional<std::string> key = in.next_key();
+	const std::optional<std::string_view> key = in.next_key();
 	if (!key || *key != kKindKey) {
-		return std::unexpected(context.error(LoadError::Kind::NO_KIND));
+		return std::unexpected(context.error(LoadError::Kind::NoKind));
 	}
 	context.enter(kKindKey);
 	const std::optional<std::string> word = in.text();
 	const auto chosen = word ? std::ranges::find(variant.alternatives, std::string_view{*word}, &Alternative::word)
 	                         : variant.alternatives.end();
 	if (chosen == variant.alternatives.end()) {
-		return std::unexpected(context.error(word ? LoadError::Kind::UNKNOWN_KIND : LoadError::Kind::WRONG_TYPE));
+		return std::unexpected(context.error(word ? LoadError::Kind::UnknownKind : LoadError::Kind::WrongType));
 	}
 	context.leave();
 	return static_cast<std::size_t>(chosen - variant.alternatives.begin());
@@ -199,7 +202,7 @@ bool names_unknown_kind(const FieldDesc& field, const Value& node);
 
 /// Whether a record @p node, read as @p desc, names a kind no alternative has.
 bool record_names_unknown_kind(const RecordDesc& desc, const Value& node) {
-	if (!node.isMap()) {
+	if (!node.is_map()) {
 		return false;
 	}
 	return std::ranges::any_of(desc.fields, [&](const FieldDesc& field) {
@@ -218,12 +221,12 @@ bool names_unknown_kind(const FieldDesc& field, const Value& node) {
 	        [&](const RecordShape& shape) -> bool { return record_names_unknown_kind(*shape.record, node); },
 	        [&](const OptionalShape& shape) -> bool { return names_unknown_kind(*shape.value, node); },
 	        [&](const ListShape& shape) -> bool {
-		        return node.isArray() && std::ranges::any_of(node.items(), [&](const Value& item) {
+		        return node.is_array() && std::ranges::any_of(node.items(), [&](const Value& item) {
 			               return names_unknown_kind(*shape.element, item);
 		               });
 	        },
 	        [&](const VariantShape& shape) -> bool {
-		        const std::string* word = node.isMap() ? text_of(node.find(kKindKey)) : nullptr;
+		        const std::string* word = node.is_map() ? text_of(node.find(kKindKey)) : nullptr;
 		        if (word == nullptr) {
 			        return false;
 		        }
@@ -267,9 +270,9 @@ std::expected<void, LoadError> decode_item(const ListShape& list, void* member, 
 		return filled;
 	}
 	switch (appended) {
-	case Appended::YES:
+	case Appended::Yes:
 		return {};
-	case Appended::FULL:
+	case Appended::Full:
 		if (variant != nullptr) {
 			drain(in);
 		}
@@ -278,16 +281,16 @@ std::expected<void, LoadError> decode_item(const ListShape& list, void* member, 
 		}
 		context.note(LoadNote::Kind::TooManyItems);
 		return {};
-	case Appended::DUPLICATE_ID:
-		return std::unexpected(context.error(LoadError::Kind::DUPLICATE_ID));
+	case Appended::DuplicateId:
+		return std::unexpected(context.error(LoadError::Kind::DuplicateId));
 	}
 	return {};
 }
 
 Result decode_list(const ListShape& shape, void* member, Reader& in, WalkContext& context) {
-	if (in.peek() != Token::LIST) {
+	if (in.peek() != Token::List) {
 		(void)in.value();
-		return std::unexpected(context.error(LoadError::Kind::WRONG_TYPE));
+		return std::unexpected(context.error(LoadError::Kind::WrongType));
 	}
 	in.enter_list();
 	shape.ops->clear(member);
@@ -314,7 +317,7 @@ Result decode_list(const ListShape& shape, void* member, Reader& in, WalkContext
 		++kept;
 		context.leave();
 	}
-	return Decoded::VALUE;
+	return Decoded::Value;
 }
 
 Result decode_variant(const VariantShape& shape, void* member, Reader& in, WalkContext& context) {
@@ -326,15 +329,15 @@ Result decode_variant(const VariantShape& shape, void* member, Reader& in, WalkC
 	if (auto done = decode_fields(*kind.record, shape.variant->emplace(member, *chosen), in, context); !done) {
 		return std::unexpected(std::move(done.error()));
 	}
-	return Decoded::VALUE;
+	return Decoded::Value;
 }
 
 Result decode_plugin(const PluginShape& shape, void* member, Reader& in, WalkContext& context, Owner owner) {
 	Value node = in.value();
 	switch (shape.ops->read(member, node, context)) {
-	case PluginRead::DECODED:
-		return Decoded::VALUE;
-	case PluginRead::KEEP:
+	case PluginRead::Decoded:
+		return Decoded::Value;
+	case PluginRead::Keep:
 		if (owner.extras != nullptr) {
 			owner.extras->keep(std::string{owner.key}, std::move(node));
 			context.note(LoadNote::Kind::PluginStateKept);
@@ -342,11 +345,11 @@ Result decode_plugin(const PluginShape& shape, void* member, Reader& in, WalkCon
 		else {
 			context.note(LoadNote::Kind::UnknownKeyDropped);
 		}
-		return Decoded::KEPT;
-	case PluginRead::BAD:
+		return Decoded::Kept;
+	case PluginRead::Bad:
 		break;
 	}
-	return std::unexpected(context.error(LoadError::Kind::BAD_PLUGIN_STATE));
+	return std::unexpected(context.error(LoadError::Kind::BadPluginState));
 }
 
 Result decode_value(const FieldDesc& field, void* member, Reader& in, WalkContext& context, Owner owner) {
@@ -355,7 +358,7 @@ Result decode_value(const FieldDesc& field, void* member, Reader& in, WalkContex
 		                      if (auto done = shape.codec->read(member, shape.rule, in, context); !done) {
 			                      return std::unexpected(context.error(done.error()));
 		                      }
-		                      return Decoded::VALUE;
+		                      return Decoded::Value;
 	                      },
 	                      [&](const RecordShape& shape) -> Result {
 		                      if (auto entered = enter_record(in, context); !entered) {
@@ -364,31 +367,31 @@ Result decode_value(const FieldDesc& field, void* member, Reader& in, WalkContex
 		                      if (auto done = decode_fields(*shape.record, member, in, context); !done) {
 			                      return std::unexpected(std::move(done.error()));
 		                      }
-		                      return Decoded::VALUE;
+		                      return Decoded::Value;
 	                      },
 	                      [&](const OptionalShape& shape) -> Result {
-		                      if (in.peek() == Token::NONE) {
+		                      if (in.peek() == Token::None) {
 			                      (void)in.value();
 			                      shape.ops->reset(member);
-			                      return Decoded::VALUE;
+			                      return Decoded::Value;
 		                      }
 		                      if (shape.skips_unknown_kinds) {
 			                      const Value node = in.value();
 			                      if (names_unknown_kind(*shape.value, node)) {
 				                      shape.ops->reset(member);
 				                      context.note(LoadNote::Kind::UnknownKindDropped);
-				                      return Decoded::VALUE;
+				                      return Decoded::Value;
 			                      }
 			                      ValueReader held{node};
 			                      Result done =
 			                          decode_value(*shape.value, shape.ops->emplace(member), held, context, owner);
-			                      if (done && *done == Decoded::KEPT) {
+			                      if (done && *done == Decoded::Kept) {
 				                      shape.ops->reset(member);
 			                      }
 			                      return done;
 		                      }
 		                      Result done = decode_value(*shape.value, shape.ops->emplace(member), in, context, owner);
-		                      if (done && *done == Decoded::KEPT) {
+		                      if (done && *done == Decoded::Kept) {
 			                      shape.ops->reset(member); // the node is in the owner's extras
 		                      }
 		                      return done;

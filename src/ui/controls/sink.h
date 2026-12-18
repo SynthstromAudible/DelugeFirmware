@@ -31,11 +31,7 @@
 #include "serialization/value.h"
 #include "ui/controls/knob_focus.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::controls {
 

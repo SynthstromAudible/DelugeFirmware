@@ -8,21 +8,26 @@
 // The matrix evaluator's uncabled params against the frozen reference patcher: a param with no cables takes its preset
 // alone, as it always did. The cabled patching is matrix_rules_spec's, against the rules model.
 
-#include "matrix_cases.h"
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "modulation/params/param.h"
 #include "param_regions.h"
 #include "patch_cases.h"
 
-#include "synth/matrix/compiler.h"
+#include "raw_matrix.h"
+#include "reference_patcher.h"
 #include "synth/matrix/evaluator.h"
+#include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 
-#include <cppspec.hpp>
-#include <cstddef>
+#include <array>
 #include <cstdint>
 #include <memory>
-#include <vector>
+
+#include "synth/modulation/cable.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using namespace deluge::synth::matrix;

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "effects/state.h"
+import std.compat;
 
 namespace deluge::modulation {
 

@@ -17,25 +17,28 @@
 
 #include "modulation/automation/record_events.h"
 
+#include "definitions.h"
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/snapshot/param_snapshot.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_command.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/staged_repeat.h"
 #include "playback/playback_handler.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 #include "util/spsc_ring.h"
-#include <algorithm>
-#include <cstddef>
-#include <memory>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::modulation {
 

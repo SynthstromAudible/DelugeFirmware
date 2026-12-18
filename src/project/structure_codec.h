@@ -23,13 +23,10 @@
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
-#include "project/instrument_slot.h"
-#include "project/midi_channels.h"
+#include "project/drum_type.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <expected>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

@@ -40,6 +40,7 @@ import corpus_gate
 import golden_records
 import golden_update
 import harness_registry as hr
+import llvm_root
 import run_scratch
 import scenario_gate
 import test_builds as tb
@@ -195,8 +196,8 @@ def _load(root: Path) -> list[hr.Harness]:
 
 
 # The C and C++ compilers every test builds with unless its entry or the caller's environment names others: clang, as
-# the firmware is built with.
-COMPILER_DEFAULTS = {"CC": "clang", "CXX": "clang++"}
+# the firmware is built with (DELUGE_LLVM_ROOT's, when that is set).
+COMPILER_DEFAULTS = llvm_root.host_compilers()
 
 
 def _base_environment(root: Path, compilers: bool = True) -> dict[str, str]:
@@ -329,7 +330,7 @@ def _steps(
     steps = []
     # The C++ compiler the build directory is configured with, resolved as its environment is (see _environment).
     cxx = os.environ.get("CXX") or h.env_default.get("CXX") or COMPILER_DEFAULTS["CXX"]
-    if tb.needs_configure(tree, root / h.source, Path(cxx).name):
+    if tb.needs_configure(tree, root / h.source, cxx):
         steps.append(
             (
                 "configure",

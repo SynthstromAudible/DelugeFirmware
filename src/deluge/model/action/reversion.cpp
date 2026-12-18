@@ -17,10 +17,14 @@
 
 #include "model/action/reversion.h"
 
+#include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
+#include "runtime/app_loop.h"
+#include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
+import std.compat;
 
 namespace deluge::model {
 

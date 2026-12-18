@@ -16,9 +16,11 @@
  */
 
 #include "synth/engines/block_controls.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h" // deluge::dsp::Phasor
 #include "dsp/core/ramp.h"   // deluge::dsp::Ramp
-#include <optional>
+#include "synth/sources/source.h"
+import std.compat;
 
 namespace deluge::synth {
 
@@ -32,7 +34,7 @@ synth::BlockControls make_block_controls(dsp::Q<31> amplitude, dsp::Q<31> amplit
 	    .pulse_width = pulse_width,
 	    .retrigger_phase = retrigger_phase,
 	    .sync = do_osc_sync ? std::optional<dsp::Phasor>{dsp::Phasor{resetter_phase, resetter_phase_increment}}
-	                        : std::nullopt,
+		                    : std::nullopt,
 	    .cpu_direness = cpu_direness,
 	};
 }

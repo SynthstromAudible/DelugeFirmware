@@ -22,12 +22,12 @@
 #include "time_stretcher_records.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace r = time_stretcher_records;

@@ -62,6 +62,7 @@
 #include "libdeluge/build_identity.h" // the commit, stamped into the crash dump
 #include "libdeluge/fault.h"
 #include <stddef.h>
+#include <stdint.h>
 
 // io/debug/log.h is C++ (it pulls in <cstddef>) and this translation unit is C, so
 // declare the logger's C-linkage entry point directly rather than including it. Same

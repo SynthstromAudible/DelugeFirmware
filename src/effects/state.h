@@ -17,12 +17,11 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "effects/words.h"
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace deluge::effects {
 
@@ -77,16 +76,42 @@ struct StutterState {
 
 /// @brief The compressor's knob positions, each Q31 (the menu's 0–127 shifted up by 24).
 struct CompressorState {
-	int32_t attack{5 << 24};
-	int32_t release{5 << 24};
+	dsp::Q<31> attack = dsp::Q<31>::from_raw(5 << 24);
+	dsp::Q<31> release = dsp::Q<31>::from_raw(5 << 24);
 	/// The setting. The master renders it (its knob); a sound and a track chain render their threshold param every
 	/// block instead. A host chain's record and file hold the setting; a sound's file holds its param's.
-	int32_t threshold{0};
-	int32_t ratio{64 << 24};
-	int32_t sidechain_hpf{0};
-	int32_t blend{std::numeric_limits<int32_t>::max()};
+	dsp::Q<31> threshold = dsp::Q<31>::from_raw(0);
+	dsp::Q<31> ratio = dsp::Q<31>::from_raw(64 << 24);
+	dsp::Q<31> sidechain_hpf = dsp::Q<31>::from_raw(0);
+	dsp::Q<31> blend = dsp::Q<31>::max();
 	bool operator==(const CompressorState&) const = default;
 };
+
+/// @brief The compressor knob a file and a setting path name by @p word: `attack`, `release`, `thresh`, `ratio`,
+/// `compHPF`, else the blend (`compBlend`).
+/// @param state The compressor.
+/// @param word The knob's word.
+/// @return The knob, a member of @p state.
+template <typename State>
+requires std::same_as<std::remove_const_t<State>, CompressorState>
+[[nodiscard]] constexpr auto& compressor_knob(State& state, std::string_view word) {
+	if (word == "attack") {
+		return state.attack;
+	}
+	if (word == "release") {
+		return state.release;
+	}
+	if (word == "thresh") {
+		return state.threshold;
+	}
+	if (word == "ratio") {
+		return state.ratio;
+	}
+	if (word == "compHPF") {
+		return state.sidechain_hpf;
+	}
+	return state.blend;
+}
 
 /// @brief The sidechain envelope's shape and, when synced, its rate.
 struct SidechainState {

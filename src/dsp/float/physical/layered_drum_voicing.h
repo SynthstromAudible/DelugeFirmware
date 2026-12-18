@@ -23,6 +23,7 @@
 #include "dsp/float/physical/bore.h"
 #include "dsp/float/physical/feedback_comb.h"
 #include "dsp/float/physical/saturating_loop.h"
+import std.compat;
 
 /// @file
 /// @brief The layered-drum voicing: the layered drum's knobs turned into its kernels' physical settings, once per

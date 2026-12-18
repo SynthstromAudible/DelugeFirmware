@@ -1,14 +1,14 @@
 #include "project/automation_codec.h"
 
+#include "base/int_limits.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-#include <bit>
-#include <charconv>
-#include <optional>
-#include <span>
-#include <tuple>
+import std.compat;
 
 namespace deluge::project {
 namespace {
@@ -35,7 +35,7 @@ int32_t decimal_value(std::string_view text) {
 	if (!negative) {
 		return static_cast<int32_t>(number);
 	}
-	return number >= 0x80000000U ? INT32_MIN : -static_cast<int32_t>(number);
+	return number >= 0x80000000U ? base::kMinOf<int32_t> : -static_cast<int32_t>(number);
 }
 
 /// A layered string's version prefix, and the marker of a wide value.
@@ -233,18 +233,18 @@ std::expected<DocAutoParam, AutomationError> decode_automation(const serializati
 }
 
 serialization::Value encode_layered_lane(const DocAutoParam& lane, bool with_nodes) {
-	serialization::Value map = serialization::Value::makeMap();
-	map.set("clipOffset", serialization::Value::makeNumber(lane.clip_offset));
+	serialization::Value map = serialization::Value::make_map();
+	map.set("clipOffset", serialization::Value::make_integer(lane.clip_offset));
 	if (with_nodes && !lane.nodes().empty()) {
-		serialization::Value nodes = serialization::Value::makeArray();
+		serialization::Value nodes = serialization::Value::make_array();
 		// A node is written as its offset from the clip value whatever the lane holds: an absolute lane (tempo's,
 		// which has no baseline) holds its nodes' values
 		const int64_t shift = lane.absolute_nodes ? -lane.clip_offset : 0;
 		for (const RelativeParamNode& node : lane.nodes()) {
-			serialization::Value entry = serialization::Value::makeArray();
-			entry.append(serialization::Value::makeNumber(node.pos));
-			entry.append(serialization::Value::makeNumber(node.interpolated() ? 1 : 0));
-			entry.append(serialization::Value::makeNumber(add_saturating(node.offset(), shift)));
+			serialization::Value entry = serialization::Value::make_array();
+			entry.append(serialization::Value::make_integer(node.pos));
+			entry.append(serialization::Value::make_integer(node.interpolated() ? 1 : 0));
+			entry.append(serialization::Value::make_integer(add_saturating(node.offset(), shift)));
 			nodes.append(std::move(entry));
 		}
 		map.set("nodes", std::move(nodes));
@@ -272,7 +272,7 @@ std::optional<int64_t> int64_of(const serialization::Value& node) {
 
 std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serialization::Value& map, int32_t up_to) {
 	const project::LaneWriteScope lane_scope{project::LaneWrite::Fresh}; // a lane the decode builds
-	if (!map.isMap()) {
+	if (!map.is_map()) {
 		return std::unexpected(AutomationError::NoValue);
 	}
 	DocAutoParam lane;
@@ -283,7 +283,7 @@ std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serializa
 	}
 	lane.clip_offset = offset;
 	const serialization::Value* nodes = map.find("nodes");
-	if (up_to == 0 || nodes == nullptr || !nodes->isArray()) {
+	if (up_to == 0 || nodes == nullptr || !nodes->is_array()) {
 		return lane;
 	}
 	ParamNodeVector& lane_nodes = lane.write_nodes();
@@ -292,7 +292,7 @@ std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serializa
 	}
 	int32_t previous = -1;
 	for (const serialization::Value& entry : nodes->items()) {
-		if (!entry.isArray() || entry.items().size() != 3) {
+		if (!entry.is_array() || entry.items().size() != 3) {
 			continue;
 		}
 		const std::span<const serialization::Value> fields{entry.items()};

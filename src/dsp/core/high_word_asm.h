@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The A9's high-word multiplies as inline asm: the one implementation behind detail/raw_ops.h's helpers and

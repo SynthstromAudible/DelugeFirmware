@@ -17,9 +17,13 @@
 
 #include "storage/browse/walks/slot_name_scan.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "storage/browse/walks/walk_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/naming.h"
+
+import std.compat;
 
 namespace deluge::storage::browse {
 

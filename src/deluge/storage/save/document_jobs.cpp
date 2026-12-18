@@ -1,8 +1,9 @@
 #include "storage/save/document_jobs.h"
-
-#include <string>
-
 #include "base/error.h"
+#include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
+
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
@@ -13,10 +14,12 @@
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
 #include "storage/load/pattern_io.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "util/outcome.h"
 #include "util/string.h"
 
+import std;
 namespace deluge::storage::save {
 
 namespace {
@@ -128,7 +131,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 		// The track takes the written file as its definition.
 		if (job.instrument != nullptr && job.instrument->type == OutputType::MIDI_OUT) {
 			deluge::edits::trackSettingFor(*job.instrument, "deviceDefinitionFileName",
-			                               deluge::serialization::Value::makeScalar(std::string{request.filePath}));
+			                               deluge::serialization::Value::make_text(std::string{request.filePath}));
 		}
 		deluge::outcome::raise(deluge::base::notify::OutcomeKind::Saved,
 		                       deluge::outcome::document(deluge::base::notify::Document::MidiDevice));
@@ -136,7 +139,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 	case DocumentKind::InstrumentPreset:
 		if (job.instrument != nullptr) {
 			deluge::edits::trackSettingFor(*job.instrument, "name",
-			                               deluge::serialization::Value::makeScalar(std::string{request.enteredText}));
+			                               deluge::serialization::Value::make_text(std::string{request.enteredText}));
 			job.instrument->setDirPath(request.dirPath);
 			job.instrument->mightExistOnCard = true;
 		}
@@ -145,7 +148,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 	case DocumentKind::KitRow:
 		if (job.drum != nullptr) {
 			deluge::edits::laneSettingFor(*job.drum, "name",
-			                              deluge::serialization::Value::makeScalar(std::string{request.enteredText}));
+			                              deluge::serialization::Value::make_text(std::string{request.enteredText}));
 			job.drum->set_path(request.dirPath);
 		}
 		preset_saved(job);

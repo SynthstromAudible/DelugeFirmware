@@ -16,14 +16,10 @@
  */
 #include "plugin/resources/host_seams.h"
 
+#include "plugin/resources/seams.h"
 #include "plugin/resources/wav_reader.h"
 
-#include <cstdlib>
-#include <fstream>
-#include <new>
-#include <system_error>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::plugin::resources {
 

@@ -17,19 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/core/stereo_of.h"
 #include "dsp/core/vectorize.h"
 #include "dsp/float/filter/svf.h"
-#include "dsp/float/math/detail.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::ModalBank<M>: M resonant modes per copy, each a band-pass SVF with its own left and right gain, in float,
@@ -93,7 +87,7 @@ struct ModalBank {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::frequency, &CoefficientsT::q, &CoefficientsT::target_left,
-		               &CoefficientsT::target_right, &CoefficientsT::active};
+			           &CoefficientsT::target_right, &CoefficientsT::active};
 	};
 	using Coefficients = CoefficientsT<f32>;
 

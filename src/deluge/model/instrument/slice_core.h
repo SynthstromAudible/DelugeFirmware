@@ -17,14 +17,12 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 #include "model/instrument/sound_target.h"
 #include "project/clip_address.h"
 #include "storage/audio/latest_sample_load.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class Sample;
 

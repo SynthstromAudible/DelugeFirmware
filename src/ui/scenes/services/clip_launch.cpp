@@ -1,11 +1,15 @@
 #include "ui/scenes/services/clip_launch.h"
 
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/shell/profile.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

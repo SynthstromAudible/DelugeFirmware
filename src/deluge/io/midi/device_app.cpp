@@ -17,12 +17,13 @@
 
 #include "io/midi/device_app.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
-#include "io/midi/midi_engine.h"
 #include "storage/storage_manager.h"
-#include <cstring>
-#include <optional>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 using deluge::midi::Device;
 using deluge::midi::DeviceKind;

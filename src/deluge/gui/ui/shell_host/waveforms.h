@@ -3,7 +3,7 @@
 /// @file
 /// @brief The host's Waveforms, built in `shell_host/waveforms.cpp`.
 
-#include <cstdint>
+import std.compat;
 
 class Sample;
 

@@ -16,16 +16,17 @@
  */
 
 #include "model/clip/note_regrouper.h"
-
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
+#include "model/note/note_row_vector.h"
 #include "model/song/song.h"
-#include "music/regroup.h"
+#include "project/topology/ids.h"
 #include "util/exceptions.h"
 
-#include <optional>
-#include <utility>
+import std.compat;
+import deluge.music.key_change;
 
 namespace {
 
@@ -81,7 +82,7 @@ void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* model
 
 } // namespace
 
-std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::ScaleChange& change,
+std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange& change,
                                                   deluge::music::AccidentalHandling handling, int32_t pending_transpose,
                                                   std::vector<DetachedRow>* detached) {
 	NoteRowVector& noteRows = clip_.noteRows;

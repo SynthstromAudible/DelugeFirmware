@@ -16,16 +16,13 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 
 /// @file
 /// @brief A float row's tone: its shaper slot and its filter/amp, the sound's choices of each and the blocks a row

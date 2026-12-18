@@ -2,9 +2,12 @@
 /// @file
 /// @brief The keyboard's note grids: isomorphic, in-key, piano and norns.
 
+#include "gui/l10n/strings.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
-#include <array>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

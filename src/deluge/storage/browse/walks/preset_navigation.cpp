@@ -17,20 +17,15 @@
 
 #include "storage/browse/walks/preset_navigation.h"
 
-#include "storage/browse/walks/listing_ids.h"
-#include "storage/load/navigation_step.h"
-
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+#include "storage/browse/walks/listing_ids.h"
+#include "storage/browse/walks/walk_listing.h"
+#include "storage/preset_acquisition.h"
+
+#include "storage/load/navigation_step.h"
+#include "ui/scenes/bind/ports/lister.h"
+import std.compat;
 
 using deluge::storage::load::GetOut;
 using deluge::storage::load::Land;

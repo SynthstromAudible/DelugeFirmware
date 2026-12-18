@@ -17,9 +17,12 @@
 
 #include "model/clip/clip_reconciler.h"
 
+#include "base/error.h"
 #include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
+#include "libdeluge/system.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -29,11 +32,12 @@
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/arrangement.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <span>
+import std.compat;
 
 namespace deluge::model {
 namespace {

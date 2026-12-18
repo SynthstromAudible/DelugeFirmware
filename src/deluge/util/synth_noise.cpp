@@ -15,8 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "util/synth_noise.h"
+#include "dsp/fixed/noise/cong.h"
 
-#include <atomic>
+import std.compat;
 
 namespace deluge {
 /// The boot seed; seedRandom() (when a song starts) and the host harness reseed it.

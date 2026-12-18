@@ -18,10 +18,11 @@
 #pragma once
 
 #include "dsp/core/control.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dx7/lfo.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/patch.h"
-#include <cstdint>
+import std.compat;
 
 class DxPatch {
 public:

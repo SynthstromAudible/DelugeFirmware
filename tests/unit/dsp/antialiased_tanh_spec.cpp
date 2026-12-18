@@ -35,11 +35,11 @@
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/shaping/tanh.h"
 #include "dsp/fixed/shaping/tanh_kernel.h"
+#include "dsp/fixed/shaping/tanh_table.h"
 #include "raw_words.h"
 #include "reference_filters.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -50,6 +50,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

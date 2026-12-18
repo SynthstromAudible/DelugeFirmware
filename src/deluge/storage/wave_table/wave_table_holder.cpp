@@ -16,6 +16,7 @@
  */
 
 #include "storage/wave_table/wave_table_holder.h"
+#include "definitions_cxx.hpp"
 #include "storage/audio/audio_file.h"
 
 WaveTableHolder::WaveTableHolder() {

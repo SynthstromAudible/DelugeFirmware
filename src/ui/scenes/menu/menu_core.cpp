@@ -22,9 +22,12 @@
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 
 #include "base/notify/notice_queue.h"
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

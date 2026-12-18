@@ -19,8 +19,7 @@
 
 #include <clap/host.h>
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief deluge.memory: where an instrument's memory comes from. Main thread (the interaction tier) only.

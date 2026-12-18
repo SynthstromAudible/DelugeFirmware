@@ -5,27 +5,36 @@
 // loop state is no poly kernel.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/pack.h"
 #include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/blep_oscillator.h"
+#include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/table_oscillator.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstdint>
 #include <cstring>
 #include <random>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 #include "run_kernels.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

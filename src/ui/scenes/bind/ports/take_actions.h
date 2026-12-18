@@ -3,7 +3,7 @@
 /// @file
 /// @brief What a scene asks of an input take: a recording of the audio inputs into a new file, which the host keeps.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

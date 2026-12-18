@@ -28,9 +28,7 @@
 #include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/string.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The physical list's cases: fp::ModalBank in its three placements and its per-block voicing, fp::String in

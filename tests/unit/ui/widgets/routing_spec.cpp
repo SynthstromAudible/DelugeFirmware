@@ -1,23 +1,23 @@
 #include "support/frames.h"
 #include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
-#include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/style.h"
+#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/routing.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/oled/values.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <span>
-#include <string>
 #include <string_view>
+
+#include "unit/ui/gfx/support/golden.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -124,14 +124,14 @@ void legacy_switch(Canvas& c, int32_t startY, bool bi_uni, bool unipolar) {
 	c.draw_pixel(endX + 1, startY - 1);
 
 	if (bi_uni) {
-		c.draw_string_centered("BI", startX, startY, 6, 9, biSlotWidth);
-		c.draw_string_centered("UNI", startX + biSlotWidth + 1, startY, 6, 9, uniSlotWidth);
+		c.draw_string_centered("BI", startX, startY, 9, biSlotWidth);
+		c.draw_string_centered("UNI", startX + biSlotWidth + 1, startY, 9, uniSlotWidth);
 		const int32_t x = unipolar ? startX + biSlotWidth : startX;
 		const int32_t width = unipolar ? uniSlotWidth : biSlotWidth;
 		c.invert_area_rounded(x, width, startY, endY);
 	}
 	else {
-		c.draw_string_centered("BIPOLAR", startX, startY, 6, 9, biSlotWidth + uniSlotWidth);
+		c.draw_string_centered("BIPOLAR", startX, startY, 9, biSlotWidth + uniSlotWidth);
 	}
 }
 
@@ -485,5 +485,5 @@ int routing_spec(int argc, char** const argv) {
 	               .exec()
 	               .is_success()
 	           ? EXIT_SUCCESS
-	           : EXIT_FAILURE;
+			   : EXIT_FAILURE;
 }

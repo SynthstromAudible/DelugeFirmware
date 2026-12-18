@@ -6,19 +6,21 @@
 #include "plugin/resources/resource_provider.h"
 #include "plugin/resources/seams.h"
 
-#include <cppspec.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <new>
 #include <numbers>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

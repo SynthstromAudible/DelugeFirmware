@@ -4,7 +4,7 @@
 /// @brief The clip's track swaps: navigating a clip's presets or audio outputs, and changing its track's type, with the
 ///        output name, the popups and the knobs each one updates.
 
-#include <cstdint>
+import std.compat;
 
 #include "definitions_cxx.hpp"
 #include "project/next_free_channel.h"

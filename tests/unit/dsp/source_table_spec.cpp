@@ -14,19 +14,37 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/osc/supersaw.h"
+#include "synth/engines/engine_table.h"
+#include "synth/sources/input/input_source.h"
+#include "synth/sources/sample/sample_source.h"
 #include "synth/sources/source_slot.h"
+#include "synth/sources/source_state.h"
 #include "synth/sources/source_table.h"
 
 #include "fake_voice_ports.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <string>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
+#include "synth/sources/supersaw/supersaw_source.h"
+#include "synth/sources/va/virtual_analog_source.h"
+#include "synth/sources/wavetable/wavetable_source.h"
+#include "synth/table_rows.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/voice_inputs.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 

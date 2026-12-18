@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "midi/device.h"
-#include "music/pitch_class_set.h"
-#include "ui/gfx/grid/rgb.h"
+import deluge.music.core;
+import std.compat;
+import deluge.midi.device;
 
 #define MIDI_DEVICE_LUMI_KEYS_VP_COUNT 1
 

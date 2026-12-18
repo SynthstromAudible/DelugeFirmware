@@ -17,15 +17,13 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
+#include "board_layout.hpp"
 #include "io/file.hpp"
 #include "model/sample/recorder_write_policy.h" // UnproductiveSpan
 #include "storage/audio/latest_sample_load.h"
 
-#include <array>
-#include <bitset>
-#include <cstdint>
-#include <string>
+import std.compat;
 
 class AudioFileHolder;
 class Drum;

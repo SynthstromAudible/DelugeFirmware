@@ -10,8 +10,8 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::menu {
 

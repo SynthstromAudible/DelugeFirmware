@@ -16,14 +16,14 @@
  */
 
 #include "model/instrument/midi_instrument.h"
+#include "base/string_format.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
+#include "gui/l10n/strings.h"
 #include "io/debug/log.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
@@ -31,6 +31,8 @@
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_mod_knob_cc.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/preset_rebase.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/lane_target.h"
@@ -38,23 +40,29 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/topology_snapshot.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
 #include "processing/players/reaction_counts.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/setting_group.h"
 #include "storage/storage_manager.h"
 #include "util/etl_string.h"
-#include <algorithm>
+#include "util/functions.h"
+#include "util/misc.h"
+import std.compat;
+import deluge.midi.protocol;
 #include <cstring>
-#include <iterator>
-#include <limits>
-#include <string>
-#include <string_view>
+#include <etl/string.h>
+#include <strings.h>
 
 int16_t lastNoteOffOrder = 1;
 
@@ -376,7 +384,7 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::MIDI);
+		                               deluge::bridge::BaselineHolder::Midi);
 	}
 
 	if (editedByUser || clipForSavingOutputOnly) { // Otherwise, there'll be nothing in here
@@ -440,7 +448,7 @@ void MIDIInstrument::writePresetCcValues(Serializer& writer, Clip& clip, const S
 	MIDIParamCollection* ccs = clip.paramManager.getMIDIParamCollection();
 	const std::vector<deluge::project::DocMidiParam> held =
 	    ccs != nullptr ? deluge::bridge::toDocMidiParams(*ccs, deluge::bridge::CopyFrame::UNOWNED)
-	                   : std::vector<deluge::project::DocMidiParam>{};
+		               : std::vector<deluge::project::DocMidiParam>{};
 	const std::optional<deluge::project::OwnerId> owner = deluge::bridge::baselineOwnerOf(*this);
 	// A preset records what it writes of the track, which its save makes the baselines
 	const deluge::save::WrittenScope written{writer, clip.paramManager, {}};
@@ -529,13 +537,13 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 		return true;
 	}
 	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
-	                                    deluge::bridge::BaselineHolder::MIDI)) {
+	                                    deluge::bridge::BaselineHolder::Midi)) {
 		return true;
 	}
 	if (!strcmp(tagName, "modKnobs")) {
 		readModKnobAssignmentsFromFile(
 		    reader, kMaxSequenceLength); // Not really ideal, but we don't know the number and can't easily get
-		                                 // it. I think it'd only be relevant for pre-V2.0 song file... maybe?
+			                             // it. I think it'd only be relevant for pre-V2.0 song file... maybe?
 	}
 	else if (!strcmp(tagName, "polyToMonoConversion")) {
 		// A JSON tree reader descends into the object only on match('{'); without it the loop would read on into
@@ -969,7 +977,7 @@ void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack
 		// thru!
 		if (doingMidiThru && type == OutputType::MIDI_OUT
 		    && receivedChannel == getChannel()) { // We'll just say don't do anything to midi-thru if any MPE in the
-			                                      // picture, for now
+		                                          // picture, for now
 			*doingMidiThru = false;
 		}
 	}

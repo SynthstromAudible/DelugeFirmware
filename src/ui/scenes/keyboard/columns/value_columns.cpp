@@ -2,12 +2,13 @@
 /// @brief The velocity and mod columns: eight steps from the column's minimum (bottom pad) to its maximum (top pad),
 ///        values kept 0-127 in the top byte so the steps between them stay exact.
 
+#include "project/keyboard_state.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/columns/columns.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

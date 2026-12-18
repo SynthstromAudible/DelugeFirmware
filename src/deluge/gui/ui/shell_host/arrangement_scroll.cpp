@@ -11,7 +11,7 @@
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

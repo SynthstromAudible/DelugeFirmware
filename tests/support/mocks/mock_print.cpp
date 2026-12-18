@@ -1,4 +1,5 @@
 #include "io/debug/print.h"
+#include <cstdint>
 #include <cstdio>
 #include <iostream>
 using namespace std;

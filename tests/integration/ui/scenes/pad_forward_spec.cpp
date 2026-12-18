@@ -28,6 +28,8 @@
 /// `Scene::grid_pad_claim()`: that question is asked by this function's caller, before `forwardGridPad` is ever
 /// reached.
 
+#include "board_layout.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -35,14 +37,15 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/views/arranger_view.h"
+#include "hid/button.h"
 #include "hid/led/indicator_leds.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound_drum.h"
 
-#include "definitions_cxx.hpp" // kDisplayWidth
-#include "gui/l10n/l10n.h"
+#include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
@@ -54,7 +57,10 @@
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
-#include "ui/scenes/keyboard/keyboard_scene.h"
+#include "serialization/value.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/browser/browser_kind.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -67,8 +73,17 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -84,17 +99,22 @@
 
 #include "support/printers/rgb_printer.h"
 #include "synth/modulation/cable.h" // CableTarget -- a cable's id in the automation view's numbering
-#include "util/menu_entry.h"        // openMenuAtShortcut
 #include "util/sound_menu_open.h"
+
+#include "ui/scenes/session/session_scene.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "support/menu_context.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
-#include "ui/scenes/session/session_scene.h"
-
-#include <optional>
-#include <utility>
-
-#include "support/menu_context.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -219,7 +239,7 @@ struct RecordingNotePads {
 void open_menu_node(Song& song, InstrumentClip* clip, const Node& node) {
 	const MenuContext ctx =
 	    spec::ctx_of(song, deluge::gui::menuViewOf(clip), 0, false, /*session_or_arranger_root=*/false,
-	                 /*session_view_root=*/false, /*kit_global_fx=*/false);
+		             /*session_view_root=*/false, /*kit_global_fx=*/false);
 	menu_scene().open(node, ctx);
 }
 
@@ -714,7 +734,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		auto* sound = static_cast<SoundInstrument*>(fx.instrument);
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		for (int32_t i = 0; i < 3; i++) {
 			(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 		}
@@ -1119,7 +1139,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		auto* sound = static_cast<SoundInstrument*>(fx.instrument);
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		for (int32_t i = 0; i < 3; i++) {
 			(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 		}
@@ -1250,7 +1270,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		auto* sound = static_cast<SoundInstrument*>(fx.instrument);
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		for (int32_t i = 0; i < 2; i++) {
 			(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 		}

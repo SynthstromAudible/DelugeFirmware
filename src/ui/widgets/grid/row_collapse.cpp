@@ -1,10 +1,11 @@
 #include "ui/widgets/grid/row_collapse.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

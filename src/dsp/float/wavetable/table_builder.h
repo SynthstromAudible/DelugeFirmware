@@ -22,9 +22,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/table.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The float wavetable build (the wavetable design, §3.2–3.4): each source cycle to a spectrum of harmonics

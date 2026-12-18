@@ -22,10 +22,7 @@
 
 #include "gui/l10n/strings.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <span>
+import std.compat;
 
 std::byte sysexChecksum(std::span<std::byte> sysex);
 void exportSysexPgm(uint8_t* dest, uint8_t* src);

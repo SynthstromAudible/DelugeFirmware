@@ -17,16 +17,15 @@
 
 #include "playback/move_section.h"
 
-#include "definitions_cxx.hpp"
+#include "board_config.h"
+#include "definitions.h"
 #include "io/debug/log.h"
+#include "memory/heaps.h"
 #include "model/mod_controllable/delay_type.h"
 #include "modulation/params/lane_snapshot.h"
 #include "runtime/app_loop.h"
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::playback {
 

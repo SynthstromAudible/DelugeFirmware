@@ -8,10 +8,10 @@
 /// pattern are the engine's; neither function reads or writes them.
 
 #include "project/arp_record.h"
+#include "project/boxed.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

@@ -5,27 +5,38 @@
 /// the song it plays on, and runs with the song stopped and again playing. A case whose row is still open plays into
 /// legacy alone, which proves its steps reach the view; the task that ports the row runs it against the scene.
 
+#include "definitions_cxx.hpp"
+#include "gui/views/session_root.h"
+#include "model/clip/clip.h"
+#include "model/song/song.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
+#include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <optional>
 #include <regex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "support/session_song.h"
+#include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
@@ -428,17 +439,17 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     // A type change's blink lights SCALE for the held clip in scale mode (`b9`) until the clip becomes a kit:
     // legacy's blink read a null clip and put KEYBOARD, SCALE and CROSS SCREEN out whatever the clip showed.
     {.run = "type_change (stopped) (root view)",
-     .step = 2,
-     .field = "model",
-     .legacy = "b3 b6* ",
-     .scene = "b3 b6* b9 ",
-     .lingers = true},
+	 .step = 2,
+	 .field = "model",
+	 .legacy = "b3 b6* ",
+	 .scene = "b3 b6* b9 ",
+	 .lingers = true},
     {.run = "type_change (playing) (root view)",
-     .step = 2,
-     .field = "model",
-     .legacy = "b3 b6* ",
-     .scene = "b3 b6* b9 ",
-     .lingers = true},
+	 .step = 2,
+	 .field = "model",
+	 .legacy = "b3 b6* ",
+	 .scene = "b3 b6* b9 ",
+	 .lingers = true},
 });
 
 /// @brief @p frames without the LEDs (the model's `leds=` part), which only the root view's shell compares.
@@ -848,7 +859,6 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		}
 		g_rig = nullptr;
 	});
-
 
 	it("claims the rows layout's status and section pads for the same-moment path, and no main pad", _ {
 		ss::g_settle_loads = false;

@@ -6,8 +6,7 @@
 ///        instances.
 
 #include "project/track_kind.h"
-#include <cstdint>
-#include <string>
+import std.compat;
 
 class Output;
 

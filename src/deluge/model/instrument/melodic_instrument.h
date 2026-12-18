@@ -17,13 +17,18 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/instrument/instrument.h"
+#include "model/model_stack.h"
+#include "model/output.h"
 #include "modulation/arpeggiator.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
 #include "util/containers.h"
 
-#include <array>
-#include <optional>
+import std.compat;
+import deluge.midi.device;
 
 class PostArpTriggerable;
 class NoteRow;

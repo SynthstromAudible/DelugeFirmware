@@ -1,19 +1,15 @@
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/param_edit.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

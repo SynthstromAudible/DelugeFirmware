@@ -28,14 +28,36 @@
 
 #include "ui/scenes/menu/menu_scene.h"
 
-#include "ui/scenes/menu/nodes/nodes.h" // `roots()`' table
+#include "plugin/types/param.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/menu/action.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/dx.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h" // on_resume: the browser's load blink
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/pads.h"
+#include "ui/scenes/menu/page_buttons.h"
+#include "ui/scenes/menu/present.h"
+#include "ui/scenes/menu/shortcut_overlay.h"
+#include "ui/scenes/menu/shortcuts.h"
+#include "ui/scenes/menu/surface_present.h"
+#include "ui/scenes/menu/transition.h"
 #include "ui/scenes/recorder/recorder_scene.h" // on_resume: a refused recorder push
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -50,9 +72,20 @@
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/walk.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/core/encoder_acceleration.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/value_steps.h"
+#include "ui/widgets/oled/values.h"
 
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 
@@ -1278,7 +1311,7 @@ Result MenuScene::after_render_navigation() {
 			if (address && ctx_.ports.writes != nullptr && ctx_.ports.writes->delete_automation(*address)) {
 				(void)r.actions.push_back(
 				    Action{.kind = Action::Kind::Popup,
-				           .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED)});
+					       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED)});
 				repaint = true;
 			}
 		}

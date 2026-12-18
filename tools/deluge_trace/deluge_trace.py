@@ -75,7 +75,7 @@ OBJCOPY_CANDIDATES = (
     "llvm-objcopy",
     str(
         Path(os.environ.get("DBT_TOOLCHAIN_PATH") or REPO)
-        / "toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-objcopy"
+        / "toolchain/current/atfe/bin/llvm-objcopy"
     ),
 )
 # What comes back from the probe's side: everything but the snapshot's copies of the image's code.

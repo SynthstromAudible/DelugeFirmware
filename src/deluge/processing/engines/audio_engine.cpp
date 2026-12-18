@@ -16,34 +16,25 @@
  */
 
 #include "processing/engines/audio_engine.h"
-#include "bench/render_profile.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/fixed/curves/param_curve.h"
-#include "dsp/fixed/vca/pan.h"
-#include "model/channel/instance_copy.h"
-#include "model/clip/instrument_clip.h"
-#include "model/fx/chain_inputs.h"
-#include "model/project_bridge/param_reads.h"
-#include "modulation/params/lane_publication.h"
-#include "modulation/params/staged_repeat.h"
-#include "processing/players/player_block.h"
-#include "project/edit_keep_alive.h"
-#include "util/notify.h"
-
-#include "chrono"
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/dynamics/hit_strength.h" // combine_hit_strengths
 #include "dsp/fixed/mix/mix_in_peak.h"
 #include "dsp/fixed/mix/output_fold.h"
 #include "dsp/fixed/sample_read/stage.h"
+#include "dsp/fixed/vca/pan.h"
+#include "dsp/float/dynamics/level_detector.h"
+#include "effects/master_chain.h"
 #include "effects/reverb.h"
-#include "effects/sidechain.h"
+#include "effects/state.h"
 #include "extern.h"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
+#include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_engine.h"
@@ -51,77 +42,93 @@
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
 #include "libdeluge/audio_io.h"
+#include "libdeluge/audio_ports.h"
 #include "libdeluge/clock.h"
-#include "libdeluge/file_stream.h"
-#include "libdeluge/signals.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_resource_manager()
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
+#include "libdeluge/timed_output.h"
+#include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "memory/stack_guard.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
+#include "model/clip/instrument_clip.h"
+#include "model/fx/chain_inputs.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/param_reads.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
-#include "model/voice/voice_part.h"
+#include "model/voice/voice_part.h" // IWYU pragma: keep — defines SoundVoice, whose size the voice pool takes
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
+#include "modulation/params/lane_publication.h"
+#include "modulation/params/param_set.h"
+#include "modulation/params/staged_repeat.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
-#include "plugin/types/param_mapping.h"
+#include "plugin/clap/ext/budget.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/engines/input_monitor.h"
+#include "processing/engines/voice_budget.h"
 #include "processing/metronome/metronome.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/player_block.h"
 #include "processing/render_scratch.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/edit_keep_alive.h"
+#include "project/model_memory.h"
+#include "project/param_layers.h"
 #include "runtime/app_loop.h"
-#include "storage/audio/load_trace.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/envelope.h"
 #include "synth/sources/sample/sample_stretcher.h"
 #include "synth/sources/sample/stretch_context.h"
+#include "synth/voice/voice_host.h"
+#include "util/audio_owned_list.h"
 #include "util/boot.h"
+#include "util/containers.h"
+#include "util/exceptions.h"
 #include "util/functions.h"
-#include "util/misc.h"
+#include "util/notify.h"
+#include "util/published.h"
 #include "util/sample_preview_open.h"
 #include "util/synth_noise.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <chrono>
-#include <cstdint>
+
+#include <clap/plugin.h>
 #include <cstdio>
 #include <cstring>
-#include <etl/vector.h>
-#include <execution>
-#include <iterator>
 #include <libdeluge/scheduler.h>
-#include <limits>
-#include <new>
-#include <numeric>
-#include <optional>
-#include <ranges>
-#include <utility>
+
+import std.compat;
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
 #include "deluge/util/retire_list.h"
 #include "deluge/util/spsc_ring.h"
-#include "instruments/classic/state_access.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/render_domain.h"
+#include "util/model_retire_queue.h"
 
 namespace params = deluge::modulation::params;
 
@@ -158,6 +165,8 @@ int16_t zeroMPEValues[kNumExpressionDimensions] = {0, 0, 0};
 namespace {
 deluge::util::SnapshotDomain renderDomain_;
 deluge::RetireList retireList{renderDomain_};
+/// Model payloads let go of on the interaction tier, held by their own links (retireModel()).
+deluge::util::ModelRetireQueue modelRetired{renderDomain_};
 
 /// What the render must let go of before a retired object may be destroyed.
 struct RetireRequest {
@@ -374,6 +383,17 @@ void handOver(RetireRequest r, void* object, void (*destroy)(void*)) {
 } // namespace
 
 namespace AudioEngine {
+void retireModel(deluge::project::RetireLink* link) noexcept {
+	modelRetired.retire(link);
+	if (modelRetired.size() != 0) {
+		deluge::runtime::appLoop.request(AudioEngine::reclaimJob);
+	}
+}
+
+std::size_t modelRetiredMostPending() noexcept {
+	return modelRetired.most_pending();
+}
+
 void reserveRetirements(size_t count) {
 	retireList.reserve(count);
 }
@@ -568,8 +588,8 @@ alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::Q<31>, 2 * SSI_TX_BUFFER_NUM_SA
 // The reverb's own output, before it is mixed into renderingMemory, so the engine can tell when its tail has died away
 alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> reverbOutputMemory;
 
-StereoSample* renderingBufferOutputPos = renderingMemory.begin();
-StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
+StereoSample* renderingBufferOutputPos = renderingMemory.data();
+StereoSample* renderingBufferOutputEnd = renderingMemory.data();
 
 int32_t masterVolumeAdjustmentL;
 int32_t masterVolumeAdjustmentR;
@@ -599,7 +619,7 @@ void init() {
 
 	((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 	    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-	                    *modelStackWithParamCollection->paramManager);
+		                *modelStackWithParamCollection->paramManager);
 	sampleForPreview->performInitialPatching(
 	    sampleForPreview->matrixBlock(*paramManagerForSamplePreview, Sound::PresetGather::ALL));
 
@@ -1203,7 +1223,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 					          (int32_t)st.loader_depth_polls,
 					          (int32_t)(st.loader_depth_polls != 0u
 					                        ? (st.loader_depth_total * 100u) / st.loader_depth_polls
-					                        : 0u),
+											: 0u),
 					          (int32_t)st.loader_depth_max, (int32_t)st.scan_resident_calls,
 					          (int32_t)st.scan_resident_slots, (int32_t)st.scan_ptr_calls, (int32_t)st.scan_ptr_slots);
 				}
@@ -1329,8 +1349,8 @@ void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 
 	sinks.after_measure();
 
-	renderingBufferOutputPos = renderingMemory.begin();
-	renderingBufferOutputEnd = renderingMemory.begin() + numSamples;
+	renderingBufferOutputPos = renderingMemory.data();
+	renderingBufferOutputEnd = renderingMemory.data() + numSamples;
 }
 
 WindowSinks liveSinks() {
@@ -1507,7 +1527,7 @@ void renderReverb(size_t numSamples) {
 	const deluge::dsp::Q<31> reverbOutputVolume =
 	    // The engine's pending hit is a Q31 word.
 	    reverb.return_level(numSamples, deluge::dsp::Q<31>::from_raw(sideChainHitPending), reverbSidechainSettings,
-	                        tickInverse);
+		                    tickInverse);
 
 	// Run the reverb for 12 seconds after anything was last sent to it, and after that for as long as its own output
 	// is still audible. Not the whole mix's level, which includes the dry sound, and so kept a reverb nothing sends to
@@ -1887,9 +1907,9 @@ static uint32_t outputStage(DelugeStereoSample* out, uint32_t produced, uint32_t
 			// The codec's input ring holds raw Q31 words
 			const StereoSample monitored =
 			    deluge::dsp::fixed::output_monitor_fold(monitorFold,
-			                                            {.l = deluge::dsp::Q<31>::from_raw(inputReadPos[0]),
-			                                             .r = deluge::dsp::Q<31>::from_raw(inputReadPos[1])},
-			                                            AUDIO_OUTPUT_GAIN_DOUBLINGS);
+				                                        {.l = deluge::dsp::Q<31>::from_raw(inputReadPos[0]),
+				                                         .r = deluge::dsp::Q<31>::from_raw(inputReadPos[1])},
+				                                        AUDIO_OUTPUT_GAIN_DOUBLINGS);
 			lAdjusted = deluge::dsp::wrapping_add(lAdjusted, monitored.l.raw()); // the output words, raw
 			rAdjusted = deluge::dsp::wrapping_add(rAdjusted, monitored.r.raw());
 
@@ -2048,7 +2068,7 @@ void updateReverbParams() {
 		const deluge::players::ManagerReads songParams{currentSong->paramManager}; // the song's track player plays them
 		deluge::model::ReverbCandidate best{
 		    .amount = currentSong->reads(songParams)
-		                  .unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
+			              .unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
 		deluge::model::for_each_output(*currentSong, [&](Output& output) { best = output.reverbCandidate(best); });
 
 		deluge::effects::ReturnDuck duck{};
@@ -2077,8 +2097,8 @@ void registerSideChainHit(int32_t strength) {
 PreviewVolume PreviewVolume::neutral() {
 	return {
 	    .volumePostFX = deluge::plugin::find_param(deluge::instruments::classic::kParams,
-	                                               deluge::instruments::classic::param::kVolumePostFX)
-	                        ->default_value,
+		                                           deluge::instruments::classic::param::kVolumePostFX)
+		                    ->default_value,
 	    .localVolume = 0,
 	    .velocityCableDepth = cableDepthFromPreset(kSampleDrumVelocityCableUserValue),
 	    .velocityCablePolarity = PatchCable::getDefaultPolarity(PatchSource::Velocity),
@@ -2426,14 +2446,14 @@ deluge::util::SnapshotDomain& renderDomain() {
 	return renderDomain_;
 }
 
-/// The published topology snapshot may name what is being retired: it is withdrawn first, so it is retired no later
-/// than the object, and the next publish point publishes one without it.
+/// The published snapshot and table may name what is being retired: they are published again without it first, so
+/// the render never reads it after its handover.
 namespace {
-void withdraw_topology_naming(const void* object, bool republish = true) {
-	deluge::model::clear_published_topology();
+void republish_without(const void* object, bool republish_tracks = true) {
+	deluge::model::republish_topology_without(object);
 	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going
 	if (currentSong != nullptr && object != currentSong) {
-		if (republish) {
+		if (republish_tracks) {
 			deluge::model::publish_tracks(*currentSong);
 		}
 	}
@@ -2450,7 +2470,7 @@ void retire(SoundDrum* drum) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// A drum is named only by its kit's rows in the table: one the table does not name leaves it as it is
-	withdraw_topology_naming(drum, deluge::model::published_tracks_name(drum));
+	republish_without(drum, deluge::model::published_tracks_name(drum));
 	handOver(RetireRequest{.drum = drum}, drum, [](void* p) {
 		auto* d = static_cast<SoundDrum*>(p);
 		checkLetGoBeforeDestroy(nullptr, d);
@@ -2463,7 +2483,7 @@ void retire(SoundDrum* drum) {
 void retire(Output* output) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
-	withdraw_topology_naming(output);
+	republish_without(output);
 	handOver(RetireRequest{.output = output}, output, [](void* p) {
 		auto* o = static_cast<Output*>(p);
 		checkLetGoBeforeDestroy(o, nullptr);
@@ -2501,7 +2521,7 @@ void retire(Clip* clip) {
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
-	withdraw_topology_naming(clip);
+	republish_without(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {
 		auto* c = static_cast<Clip*>(p);
 		void* memory = dynamic_cast<void*>(c);
@@ -2524,7 +2544,7 @@ void retire(Song* song) {
 	if (deluge::project::edit_keep_alive().forget_song(song->project)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 	}
-	withdraw_topology_naming(song);
+	republish_without(song);
 #ifdef DELUGE_HOST
 	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 		deluge::model::check_retired_unnamed(output);
@@ -2593,6 +2613,11 @@ void reclaimRetired() {
 	// request holds back only itself and later ones, never an older entry.
 	const uint64_t letGoUpTo = retireSequenceLetGo.load(std::memory_order_acquire);
 	retireList.reclaim([letGoUpTo](uint64_t sequence) { return sequence <= letGoUpTo; });
+	// A backlog of model payloads (a song cleared, a history dropped) is freed with the render running: inside a
+	// section holding it off (an operation's end) the payloads wait for the reclaim job
+	if (deluge_audio_excluded_depth() == 0) {
+		modelRetired.reclaim();
+	}
 }
 
 std::size_t retireViolations() {
@@ -2610,7 +2635,7 @@ deluge::runtime::JobId reclaimJob = deluge::runtime::kNoJob;
 
 void reclaimRoutine() {
 	reclaimRetired();
-	if (retiredPending() > 0) {
+	if (retiredPending() > 0 || modelRetired.size() > 0) {
 		deluge::runtime::appLoop.requestAt(reclaimJob, deluge::runtime::nowUs() + kReclaimRecheckUs);
 	}
 }

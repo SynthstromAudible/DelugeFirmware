@@ -1,13 +1,18 @@
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/concepts.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/noise/noise.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -17,6 +22,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

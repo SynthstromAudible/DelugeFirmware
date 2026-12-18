@@ -17,6 +17,10 @@
 
 #include "modulation/params/staged_repeat.h"
 
+#include "base/error.h"
+#include "base/function_ref.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
@@ -27,14 +31,13 @@
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
-#include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "project/param_edit.h"
 
-#include <atomic>
+import std.compat;
 
 namespace deluge::modulation {
 
@@ -124,7 +127,7 @@ void appendRepeat(uint32_t repeat, int32_t offset, ManagerWalk walk) {
 				    }
 				    if (project::DocAutoParam* lane = collection.laneToAppendTo(key)) {
 					    project::appendParam(collection.frameOf(key), *lane, *src, args.offset,
-					                         args.reverseThisRepeatWithLength, args.pingpongingGenerally);
+						                     args.reverseThisRepeatWithLength, args.pingpongingGenerally);
 				    }
 			    });
 			    markLanesChanged(collection);
@@ -225,8 +228,8 @@ void stageRepeats(TakeRepeats& repeats, ManagerWalk walk) {
 				             collection,
 				             [&](LaneVisit visit) {
 					             collection.forEachLaneAppended(other, otherSummary, args.offset,
-					                                            args.reverseThisRepeatWithLength,
-					                                            args.pingpongingGenerally, visit);
+								                                args.reverseThisRepeatWithLength,
+								                                args.pingpongingGenerally, visit);
 				             },
 				             sourcePublications);
 			         } catch (...) {

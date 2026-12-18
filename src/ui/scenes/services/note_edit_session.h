@@ -6,12 +6,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

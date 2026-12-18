@@ -1,9 +1,12 @@
 #include "io/file.hpp"
 
 #include "io/c_path.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_directory.h"
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::io {
 

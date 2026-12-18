@@ -1,6 +1,8 @@
 #include "ui/widgets/oled/scope.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

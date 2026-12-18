@@ -1,14 +1,9 @@
 #include "ui/scenes/services/knob_push.h"
-
-#include "ui/scenes/bind/knob_assignment.h"
-#include "ui/scenes/bind/page_sources.h"
-#include "ui/scenes/bind/ports/ports.h"
-#include "ui/scenes/services/source_names.h"
-
 #include "effects/chain.h"
 #include "effects/compressor.h"
 #include "effects/reverb_presets.h"
 #include "effects/setting_params.h"
+#include "effects/state.h"
 #include "effects/words.h"
 #include "gui/l10n/effect_names.h"
 #include "gui/l10n/l10n.h"
@@ -20,17 +15,37 @@
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "music/note_length.h"
 #include "plugin/types/display_mapping.h"
+#include "plugin/types/param.h"
+#include "plugin/types/sync.h"
+#include "project/controller_mapping.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/controls/board.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/page.h"
 #include "ui/controls/pages.h"
 #include "ui/controls/resolve.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/page_sources.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/ports/track_facts.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/services/source_names.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdlib>
-#include <limits>
-#include <utility>
+import std.compat;
+import deluge.music.note_length;
 
 namespace deluge::ui::scenes::services {
 
@@ -473,7 +488,7 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 	if (assignment.plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
 		return host::chains::kParamBlock.contains(id)
 		           ? std::string{l10n::param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)}
-		           : std::string{};
+				   : std::string{};
 	}
 	if (!instruments::classic::runtime_slot(id)) {
 		return {};
@@ -585,7 +600,7 @@ std::string mod_button_popup(const project::Song& song, const bind::KnobFocus& f
                              const PushInputs& gesture) {
 	const Reads inputs = reads_of(focus, gesture);
 	const effects::EffectStates& fx = inputs.effects;
-	if (const auto* sound = std::get_if<bind::SoundFocus>(&focus.owner)) {
+	if (std::holds_alternative<bind::SoundFocus>(focus.owner)) {
 		const ui::controls::Page current = ui::controls::current_page(song, focus, inputs.pages);
 		// The engine param a knob is on: the pairs below are the instrument's
 		const auto param_at = [&current](size_t knob) -> std::optional<plugin::ParamId> {
@@ -648,13 +663,9 @@ namespace {
 
 /// The compressor setting's stored value, by its path.
 int32_t comp_value(std::string_view path, const effects::EffectStates& fx) {
-	const effects::CompressorState& c = fx.compressor;
-	return path == "audioCompressor/thresh"    ? c.threshold
-	       : path == "audioCompressor/ratio"   ? c.ratio
-	       : path == "audioCompressor/attack"  ? c.attack
-	       : path == "audioCompressor/release" ? c.release
-	       : path == "audioCompressor/compHPF" ? c.sidechain_hpf
-	                                           : c.blend;
+	const std::string_view word = path.substr(path.find('/') + 1);
+	return effects::compressor_knob(fx.compressor, word)
+	    .raw(); // a setting's word: the knob's position is its high byte
 }
 
 } // namespace
@@ -667,7 +678,11 @@ CompTurn comp_turn(const bind::CompArm& arm, const effects::EffectStates& effect
 	const int32_t knob = std::clamp(comp_knob_pos(arm, effects) + offset, -64, 64);
 	// The top of the knob's travel saturates to the whole Q31 range.
 	const int32_t stored = knob == 64 ? std::numeric_limits<int32_t>::max() : (knob + 64) << 24;
-	CompTurn out{.path = arm.path, .value = serialization::Value::makeNumber(stored), .knob_pos = knob};
+	CompTurn out{.path = arm.path,
+	             .value = serialization::Value::make_integer(stored),
+	             .title = {},
+	             .value_text = {},
+	             .knob_pos = knob};
 	int32_t shown = 0;
 	const char* unit = "";
 	if (arm.path == "audioCompressor/thresh") {
@@ -724,9 +739,9 @@ bool apply_push(bind::WriteSink& sink, ui::controls::Sink& controls, const bind:
 		taken &= sound != nullptr
 		         && controls.write_controls(
 		             project::ControlsAddress{.kind = sound->slot.kind == project::SlotAddress::Kind::DRUM
-		                                                  ? project::ControlsAddress::Kind::DRUM
-		                                                  : project::ControlsAddress::Kind::OUTPUT,
-		                                      .id = sound->slot.id},
+					                                      ? project::ControlsAddress::Kind::DRUM
+					                                      : project::ControlsAddress::Kind::OUTPUT,
+					                          .id = sound->slot.id},
 		             *push.controls);
 	}
 	if (push.stutter) {

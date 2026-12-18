@@ -4,15 +4,17 @@
 /// @brief The menu's shortcut pads: the shortcut blinks on the grid, the SHIFT + pad jump with its second layer, the
 ///        landing the jump arms, and the grid greyout under the menu.
 
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

@@ -17,12 +17,11 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/ramp.h"
-#include "dsp/core/types.h"
 #include <argon.hpp>
-#include <cstddef>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

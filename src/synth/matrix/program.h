@@ -18,11 +18,8 @@
 #pragma once
 
 #include "synth/matrix/descriptors.h"
-#include "synth/modulation/cable.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The compiled matrix program: one instrument's cables, compiled for the evaluator into structure-of-arrays

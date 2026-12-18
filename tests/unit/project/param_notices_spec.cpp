@@ -1,5 +1,8 @@
 // project::param_notices: the latest param MIDI follow wrote, which the UI shows in its value popup, and the played
 // automation of the knobs' or the sound menu's owner, which the UI shows again.
+#include "project/owner_key.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/param_notices.h"
 
 #include "project/edit_keep_alive.h"
@@ -7,6 +10,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::FollowedWrite;

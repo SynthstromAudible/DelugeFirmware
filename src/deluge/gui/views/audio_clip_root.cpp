@@ -19,17 +19,20 @@
 /// @brief The audio clip view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/audio_clip_root.h"
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
-#include "base/notify/notice_queue.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+import std.compat;
 
 namespace {
 
@@ -58,11 +61,11 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::audio_clip::
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene,
                                                deluge::gui::ui::NoLegacyMembers, AudioClipRootHooks>
     audioClipView{&deluge::ui::scenes::audio_clip::audio_clip_scene,
-                  deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-                  deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
-                                                  .knobs = UIModControllableContext::CLIP,
-                                                  .clip_minder = true,
-                                                  .triplets = false}};
+	              deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
+	              deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
+	                                              .knobs = UIModControllableContext::CLIP,
+	                                              .clip_minder = true,
+	                                              .triplets = false}};
 
 void undoClipScroll(int32_t scroll) {
 	if (getCurrentUI() == &audioClipView) {

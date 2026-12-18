@@ -1,10 +1,11 @@
 #pragma once
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/note_address.h"
 
-#include <cstdint>
-#include <expected>
+import std.compat;
 
 class InstrumentClip;
 class NoteRow;

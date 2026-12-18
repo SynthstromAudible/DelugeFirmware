@@ -24,13 +24,7 @@
 #include "dsp/float/math/countdown.h"
 #include "dsp/float/math/events.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::Vactrol: MI's low-pass gate envelope (LPGEnvelope) run per sample, in float, written once over its

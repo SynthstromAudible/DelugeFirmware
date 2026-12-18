@@ -18,6 +18,7 @@
 // taps read from staging, newest first, equal the window an Interpolator slid by the same steps holds, and each
 // output's word equals its interpolation's, for every rate, kernel and output count.
 
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/sample_read/gather.h"
 
 #include "dsp/core/fixed_point.h"
@@ -27,12 +28,13 @@
 #include "dsp/fixed/sample_read/stage.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Q;
@@ -142,7 +144,7 @@ std::string compare(uint32_t inc, int32_t kernel, int32_t outputs, bool step_fir
 	Collect got;
 	const GatherPos end =
 	    sinc_gather<Channels>(f.staging, GatherPos{.newest = kStageTaps - kHistoryTaps, .phase = phase}, inc, kernel,
-	                          outputs, step_first, got);
+		                      outputs, step_first, got);
 	const std::string where = std::to_string(Channels) + " channels, inc " + std::to_string(inc) + ", kernel "
 	                          + std::to_string(kernel) + ", outputs " + std::to_string(outputs)
 	                          + (step_first ? ", step first" : "");

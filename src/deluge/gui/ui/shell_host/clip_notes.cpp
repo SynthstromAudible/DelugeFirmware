@@ -3,11 +3,13 @@
 ///        live-note entry, with what legacy's keyboard did around each note.
 
 #include "gui/ui/shell_host/clip_notes.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_selection.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -22,16 +24,17 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/note_holds.h"
+#include "ui/scenes/services/auditions.h"
 #include "util/sound_menu_open.h"
 
 #include "gui/ui/shell_host/audition_voices.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_holds.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

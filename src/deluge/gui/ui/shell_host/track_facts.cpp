@@ -1,10 +1,11 @@
-#include "gui/ui/shell_host/track_facts.h"
+#include "ui/scenes/bind/ports/track_facts.h"
 #include "definitions_cxx.hpp"
 #include "effects/plugin.h"
+#include "effects/state.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/track_facts.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
-#include "model/instrument/non_audio_instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/row_stack.h"
@@ -13,6 +14,9 @@
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/setting_group.h"
 #include "project/track_kind.h"
 #include "storage/flash_storage.h"
 #include "util/functions.h"
@@ -24,11 +28,7 @@
 #include "project/note_address.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/ports/track_facts.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

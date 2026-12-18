@@ -39,29 +39,22 @@
 #include "dsp/core/control.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/types.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/envelope.h"
+#include "dsp/fixed/dx7/envelope_params.h"
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/lfo.h"
 #include "dsp/fixed/dx7/lfo_delay.h"
 #include "dsp/fixed/dx7/lookup.h"
+#include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/patch.h"
 #include "dsp/fixed/dx7/pitch_envelope.h"
 #include "dsp/fixed/dx7/tables.h"
 #include "dsp/fixed/dx7/voice_scaling.h"
 #include "dsp/fixed/noise/cong.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
+import std.compat;
 #include <math.h> // NOLINT(*-deprecated-headers): the unqualified exp is libm's double overload, which the records pin
-#include <tuple>
-#include <type_traits>
 
 /// @file
 /// @brief A DX7 voice: one note of a patch, its envelopes, pitches and LFO delay around the six-operator graph.

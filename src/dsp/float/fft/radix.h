@@ -51,12 +51,8 @@
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/twiddles.h"
 
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
-#include <array>
-#include <cstdint>
-#include <span>
-#include <utility>
 
 /// @file
 /// @brief The float FFT's radix kernels, stage loop and real splits: the fixed transform's (dsp/fixed/fft/radix.h),
@@ -111,13 +107,13 @@ struct Two {
 	const Two i23 = two(o2.i.TransposeWith(o3.i));
 	return {{
 	    {.r = V::Combine(r01.first.GetLow(), r23.first.GetLow()),
-	     .i = V::Combine(i01.first.GetLow(), i23.first.GetLow())},
+		 .i = V::Combine(i01.first.GetLow(), i23.first.GetLow())},
 	    {.r = V::Combine(r01.second.GetLow(), r23.second.GetLow()),
-	     .i = V::Combine(i01.second.GetLow(), i23.second.GetLow())},
+		 .i = V::Combine(i01.second.GetLow(), i23.second.GetLow())},
 	    {.r = V::Combine(r01.first.GetHigh(), r23.first.GetHigh()),
-	     .i = V::Combine(i01.first.GetHigh(), i23.first.GetHigh())},
+		 .i = V::Combine(i01.first.GetHigh(), i23.first.GetHigh())},
 	    {.r = V::Combine(r01.second.GetHigh(), r23.second.GetHigh()),
-	     .i = V::Combine(i01.second.GetHigh(), i23.second.GetHigh())},
+		 .i = V::Combine(i01.second.GetHigh(), i23.second.GetHigh())},
 	}};
 }
 

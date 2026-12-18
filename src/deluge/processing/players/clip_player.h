@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <atomic>
+import std.compat;
 
 #include "arp/params.h"
 #include "arp/values.h"
@@ -25,12 +25,8 @@
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
-#include <algorithm>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <vector>
+#include "processing/players/set_kind.h"
+#include "project/lane_play.h"
 
 class Instrument;
 class InstrumentClip;

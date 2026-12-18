@@ -7,20 +7,21 @@
 ///        `kPatternFileVersion` names, and read back into it.
 
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/automation_lanes.h"
-
+#include "base/notify/notice_queue.h"
 #include "board_config.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -42,12 +43,16 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/lane_ops.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
+#include "project/iterance.h"
 #include "project/note_address.h"
+#include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
@@ -56,29 +61,10 @@
 #include "util/exceptions.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <cstring>
-#include <limits>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
-
-#include "base/error.h"
-#include "base/notify/notice_queue.h"
-#include "board_layout.hpp"
-#include "modulation/action/action_type.h"
-#include "music/key.h"
-#include "project/clip_address.h"
-#include "project/iterance.h"
-#include "project/param_address.h"
 #include <etl/string.h>
+
+import std.compat;
+import deluge.music.core;
 
 namespace deluge::gui::shell_host {
 
@@ -457,9 +443,9 @@ private:
 			}
 			CopiedRow& copied =
 			    notes_.rows.emplace_back(CopiedRow{.notes = NoteRun(static_cast<size_t>(past - first)),
-			                                       .y_display = static_cast<int16_t>(y_display),
-			                                       .y_note = static_cast<int16_t>(row.y()),
-			                                       .accidental_offset = static_cast<int8_t>(accidental_offset)});
+				                                   .y_display = static_cast<int16_t>(y_display),
+				                                   .y_note = static_cast<int16_t>(row.y()),
+				                                   .accidental_offset = static_cast<int8_t>(accidental_offset)});
 			std::span<Note> out = copied.notes.notes();
 			for (int32_t n = first; n < past; n++) {
 				const Note& source = row.notes[n];

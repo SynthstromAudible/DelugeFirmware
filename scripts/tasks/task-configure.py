@@ -7,13 +7,8 @@ from collections.abc import Sequence
 
 import util
 
-# Toolchain trees. The shipping device build is clang (default, `build/`); the
-# GCC tree is a fallback second opinion (`build-gcc/`). They can never share
-# objects: GCC mangles int32_t as `long`, clang as `int`.
-TREES = {
-    "clang": ("build", "scripts/cmake/CMakeToolchainDelugeClang.cmake"),
-    "gcc": ("build-gcc", "scripts/cmake/CMakeToolchainDeluge.cmake"),
-}
+BUILD_DIR = "build"
+TOOLCHAIN_FILE = "scripts/cmake/CMakeToolchainDelugeClang.cmake"
 
 
 class CondensedChoiceFormatter(argparse.ArgumentDefaultsHelpFormatter):
@@ -51,10 +46,10 @@ def argparser() -> argparse.ArgumentParser:
         choices=["dev", "nightly", "alpha", "beta", "rc", "release"],
     )
     parser.add_argument(
-        "--toolchain",
-        help="Which toolchain tree to configure",
-        default="clang",
-        choices=list(TREES.keys()),
+        "--runtimes",
+        help="The device's C and C++ runtimes: gnu (GCC's newlib and libstdc++) or llvm (picolibc and libc++). "
+        "Kept in the tree's cache; a reconfigure without it keeps the tree's setting.",
+        choices=["gnu", "llvm"],
     )
     parser.group = "Building"
     return parser
@@ -64,8 +59,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     (args, unknown_args) = argparser().parse_known_args(argv)
 
     project_root = util.get_git_root()
-    (tree_dir, toolchain_file) = TREES[args.toolchain]
-    build_dir = project_root.absolute() / tree_dir
+    build_dir = project_root.absolute() / BUILD_DIR
     source_dir = project_root.absolute()
 
     if args.force:
@@ -79,11 +73,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_args += ["-G", "Ninja Multi-Config"]  # generator
 
     configure_args += [
-        "-DCMAKE_CROSS_CONFIGS:STRING=all",  # which configs will reference others
-        "-DCMAKE_DEFAULT_CONFIGS=Debug;Release",  # set the default (empty) configs
+        # No CMAKE_CROSS_CONFIGS: with any cross-config set, CMake's per-config ninja files repeat each C++ module's
+        # module-map outputs once per configuration, which ninja rejects. Without it a bare `ninja` builds Debug only.
         "-DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=TRUE",  # export compile commands
-        f"-DCMAKE_TOOLCHAIN_FILE={project_root.absolute() / toolchain_file}",
+        f"-DCMAKE_TOOLCHAIN_FILE={project_root.absolute() / TOOLCHAIN_FILE}",
     ]
+
+    if args.runtimes:
+        configure_args += [f"-DDELUGE_RUNTIMES:STRING={args.runtimes}"]
 
     # Append unknown arguments to CMake arglist
     configure_args += unknown_args

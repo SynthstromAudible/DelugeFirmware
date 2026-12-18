@@ -3,7 +3,7 @@
 /// @file
 /// @brief A note's probability and fill condition, as the note menus edit them.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

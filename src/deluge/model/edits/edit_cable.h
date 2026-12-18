@@ -16,13 +16,16 @@
  */
 #pragma once
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/mod_matrix.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "project/param_address.h"
+#include "synth/modulation/cable.h"
 
-#include <cstddef>
-#include <optional>
+import std.compat;
 
 class Song;
 

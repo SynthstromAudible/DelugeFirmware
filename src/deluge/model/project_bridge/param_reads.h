@@ -21,7 +21,6 @@
 /// @brief Where a runtime read finds a param of the instrument's or the host chain's table: its index in the runtime's
 /// patched or unpatched set, and the store a global effectable's unpatched params bind to.
 
-#include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
@@ -29,8 +28,7 @@
 #include "project/param_automation.h"
 
 #include <cassert>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::bridge {
 

@@ -17,7 +17,7 @@
 
 #include "libdeluge/app.h"
 #include "processing/engines/audio_engine.h"
-#include <cstdint>
+import std.compat;
 
 /// @brief The clock the Rust resource manager measures loader service latency with (`libdeluge/app.h`).
 ///

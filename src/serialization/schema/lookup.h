@@ -5,12 +5,8 @@
 
 #include "serialization/schema/containers.h"
 #include "serialization/schema/descriptor.h"
-#include "serialization/schema/scalars.h"
 
-#include <optional>
-#include <string_view>
-#include <type_traits>
-#include <variant>
+import std;
 
 namespace deluge::serialization::schema {
 namespace detail {
@@ -36,7 +32,8 @@ template <typename T>
 
 /// @brief The member of @p record at @p key, if it is a @p T.
 /// @tparam T A scalar member type, or a std::optional of one.
-/// @return The member; nullptr when no field has @p key, or its member is of another type.
+/// @return The member, a pointer into @p record; nullptr (the non-owning "absent") when no field has @p key, or its
+///         member is of another type.
 template <typename T, typename R>
 [[nodiscard]] T* member_at(Schema<R> schema, R& record, std::string_view key) {
 	for (const FieldDesc& field : schema.desc->fields) {

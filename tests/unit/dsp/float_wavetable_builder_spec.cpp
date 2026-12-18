@@ -18,6 +18,8 @@
 // The float wavetable builder: sources from known Fourier series, so every band's samples are a double sum to compare
 // with. Each band is that series truncated at the band's top harmonic, normalised so the loudest band peaks at 1.
 
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_fft.h"
 #include "dsp/float/fft/twiddles.h"
 #include "dsp/float/osc/saw_bands.h"
@@ -28,16 +30,17 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <numbers>
 #include <random>
+#include <span>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

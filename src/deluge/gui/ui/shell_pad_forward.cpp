@@ -22,6 +22,7 @@
 #include "gui/ui/shell_pad_forward.h"
 
 #include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
 #include "extern.h"            // picFirmwareVersion
 #include "gui/ui/note_edit_seam.h"
@@ -38,15 +39,14 @@
 #include "model/song/song.h" // currentSong, getCurrentClip()
 #include "processing/engines/audio_engine.h"
 
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h" // nodes::firmware_version
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 
-#include <charconv>
-#include <iterator>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::ui {
 namespace {
@@ -247,7 +247,7 @@ bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	const deluge::ui::scenes::menu::MenuContext& ctx = scene.menu_context();
 	const deluge::ui::scenes::menu::Node* item =
 	    deluge::ui::scenes::menu::shortcut_node(ctx.root, deluge::ui::scenes::menu::shortcuts_version(ctx), false,
-	                                            static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		                                        static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 	if (item != &deluge::ui::scenes::menu::nodes::sequence_direction) {
 		return false;
 	}

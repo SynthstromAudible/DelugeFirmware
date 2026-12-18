@@ -25,8 +25,7 @@
 
 #include "deluge_storage_sample_reader.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 class Sample;
 

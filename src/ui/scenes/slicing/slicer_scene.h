@@ -111,8 +111,12 @@
 ///          `Action` in `ui/shell/scene.h`.
 
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 
 #include "ui/gfx/grid/pad_grid.h"
@@ -123,11 +127,7 @@
 #include "ui/views/oled/slicer_count.h"
 #include "ui/views/waveform/view.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::slicing {
 

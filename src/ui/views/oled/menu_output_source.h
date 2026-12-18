@@ -2,7 +2,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <string_view>
+import std;
 
 /// @file
 /// @brief The audio track's record-source page: the track it records from, as its type over its name, or the empty

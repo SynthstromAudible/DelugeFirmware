@@ -4,10 +4,12 @@
 /// @brief What the app's gold knobs assemble their pages from: the owners' published records and the device facts.
 
 #include "plugin/remote_controls_publisher.h"
+#include "ui/controls/board.h"
 #include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/pages.h"
 
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

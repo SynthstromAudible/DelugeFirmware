@@ -26,9 +26,11 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "storage/preset_acquisition.h"
 
+#include <cstdint>
 #include <string>
 
 class Clip;

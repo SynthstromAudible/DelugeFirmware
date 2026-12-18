@@ -16,11 +16,7 @@
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <tuple>
+import std.compat;
 
 namespace deluge::bench {
 

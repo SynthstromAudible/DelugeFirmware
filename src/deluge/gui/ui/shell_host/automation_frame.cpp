@@ -2,6 +2,7 @@
 /// @brief The automation view's transition frame: its pads in the clip's context, the clip's sidebar where the use
 ///        takes it, and the instrument clip's rows just off the screen (none for an audio clip).
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/clip_frames.h"
 
 #include "board_layout.hpp"
@@ -17,7 +18,7 @@
 #include "project/clip_address.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -56,7 +57,7 @@ void clip_sidebar(::Clip& clip, RGB (*image)[kDisplayWidth + kSideBarWidth],
 ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	::Clip& clip = *getCurrentClip();
 	RGB(*const image)[kDisplayWidth + kSideBarWidth] = &PadLEDs::imageStore[1];
-	uint8_t(*const occupancy)[kDisplayWidth + kSideBarWidth] = &PadLEDs::occupancyMaskStore[1];
+	uint8_t (*const occupancy)[kDisplayWidth + kSideBarWidth] = &PadLEDs::occupancyMaskStore[1];
 	switch (use) {
 	case FrameUse::EXPLODE:
 		clip_context();

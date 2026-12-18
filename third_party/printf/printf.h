@@ -44,6 +44,9 @@
 #ifdef __cplusplus
 #include <cstdarg>
 #include <cstddef>
+// <cstdio> before the alias macros below (`#define snprintf snprintf_`): parsed after them, its `using ::snprintf;`
+// would name snprintf_. A file that imports std parses no other header that would include it first.
+#include <cstdio>
 #ifdef DELUGE_HOST
 // Host-sim only: libc++'s <locale> support calls std::vsnprintf. The SOFT aliasing further down
 // (#define vsnprintf vsnprintf_, etc.) would rewrite that qualified call to std::vsnprintf_ — which

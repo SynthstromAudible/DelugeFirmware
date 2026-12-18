@@ -17,13 +17,14 @@
 
 #include "dsp/float/physical/layered_drum_voicing.h"
 
+#include "dsp/core/sample.h"
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/filter/chamberlin_svf.h"
 #include "dsp/float/math/clamp.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/sine.h"
 
-#include <algorithm>
-#include <cmath>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fp::voicing {
 

@@ -1,6 +1,8 @@
 #include "ui/views/grid/row_composite.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/widgets/grid/rows.h"
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

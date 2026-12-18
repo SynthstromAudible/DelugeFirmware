@@ -1,8 +1,10 @@
 #include "ui/views/grid/audio_clip.h"
 
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

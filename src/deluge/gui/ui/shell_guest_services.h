@@ -17,15 +17,11 @@
 
 #pragma once
 
-#include "gui/ui/ui.h"
+#include "definitions_cxx.hpp"
 #include "hid/button.h"
 
-#include <cstdint>
-#include <optional>
-
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import std.compat;
+import deluge.midi.device;
 
 /// @file
 /// @brief The three real `shell::Service`s the guest runs, and the one call that wires them.

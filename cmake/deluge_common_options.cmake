@@ -22,6 +22,14 @@ option(MAINTAINER_MODE "Enables all warnings and errors" OFF)
 # Project-only compile options (warnings, etc.)
 set(DELUGE_C_STANDARD 23)
 set(DELUGE_CXX_STANDARD 26)
+# Every target made after this builds at the project's standards: a C++ module's importers must match it.
+set(CMAKE_C_STANDARD ${DELUGE_C_STANDARD})
+set(CMAKE_CXX_STANDARD ${DELUGE_CXX_STANDARD})
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Every target made after this scans its C++ sources for module imports. The unity-built libraries turn it off
+# (deluge_library_target), since a scanned source leaves its unity build; their sources that import set it themselves.
+set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 list(APPEND DELUGE_COMMON_COMPILE_OPTIONS
     $<$<AND:$<BOOL:${MAINTAINER_MODE}>,$<CXX_COMPILER_ID:GNU>>:-fanalyzer> # static analysis
 
@@ -48,3 +56,5 @@ list(APPEND DELUGE_COMMON_COMPILE_OPTIONS
     # primarily concerned with unbounded stack use
     $<$<OR:$<COMPILE_LANG_AND_ID:C,GNU>,$<COMPILE_LANG_AND_ID:CXX,GNU>>:-Wstack-usage=2000>
 )
+
+include(${CMAKE_CURRENT_LIST_DIR}/deluge_std_module.cmake)

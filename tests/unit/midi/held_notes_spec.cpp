@@ -15,12 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/message.h"
-#include "midi/protocol/held_notes.h"
-
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
+
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 using namespace deluge::midi;
 

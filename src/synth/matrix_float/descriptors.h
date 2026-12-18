@@ -19,12 +19,7 @@
 #include "plugin/types/mod_space.h"
 #include "synth/matrix_float/math.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The float mod matrix's vocabulary: a destination's space, the sources, and a cable with how it shapes its

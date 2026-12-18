@@ -3,16 +3,16 @@
 ///        an FX column's, from literal structs, on both panels.
 
 #include "ui/views/oled/performance.h"
-#include "unit/ui/gfx/support/golden.h"
-#include "unit/ui/views/oled/support/fixtures.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include <array>
 #include <string>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;
@@ -25,7 +25,7 @@ using Kind = PerformanceDisplay::Kind;
 const std::array<std::pair<const char*, PerformanceDisplay>, 5> kCases{{
     {"view", PerformanceDisplay{.kind = Kind::View, .title = "PERFORMANCE"}},
     {"editing_value",
-     PerformanceDisplay{.kind = Kind::Editing, .title = "PERFORMANCE", .mode = "VALUE", .editor = "EDITOR"}},
+	 PerformanceDisplay{.kind = Kind::Editing, .title = "PERFORMANCE", .mode = "VALUE", .editor = "EDITOR"}},
     {"fx", PerformanceDisplay{.kind = Kind::Fx, .name = "LPF FREQUENCY", .value = "-14"}},
     {"fx_stutter", PerformanceDisplay{.kind = Kind::Fx, .name = "STUTTER", .value = "16ths"}},
     {"fx_name", PerformanceDisplay{.kind = Kind::FxName, .name = "REVERB AMOUNT"}},

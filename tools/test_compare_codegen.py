@@ -712,7 +712,7 @@ class MainHarness:
             mock.patch.object(
                 compare_codegen,
                 "loaded_data",
-                lambda objcopy, elf, sections: (blobs or {}).get(elf, []),
+                lambda elf, sections: (blobs or {}).get(elf, []),
                 create=True,
             ),
             mock.patch("builtins.print") as printed,
@@ -1194,15 +1194,13 @@ class DataRules(unittest.TestCase):
     def test_loaded_data_reads_a_real_image(self):
         # testdata/compare_codegen_tiny (make.sh rebuilds it): .rodata, .data, .init_array, and an SDRAM image whose
         # unwind tail is left out.
-        objcopy = shutil.which("llvm-objcopy")
-        self.assertIsNotNone(objcopy, "the test needs llvm-objcopy on PATH")
         elf = os.path.join(
             os.path.dirname(__file__), "testdata", "compare_codegen_tiny", "tiny.elf"
         )
         sections = subprocess.run(
             ["llvm-readelf", "-SW", elf], capture_output=True, text=True, check=True
         ).stdout
-        found = compare_codegen.loaded_data(objcopy, elf, sections)
+        found = compare_codegen.loaded_data(elf, sections)
         self.assertEqual(
             found,
             [
@@ -1210,6 +1208,27 @@ class DataRules(unittest.TestCase):
                 (0x20003000, struct.pack("<I", 0x22222222)),
                 (0x20004000, struct.pack("<I", 0x20001001), ".init_array"),
                 (0x0C000000, b"sdram text here!" + bytes(16) + b"SDRAM data......"),
+            ],
+        )
+
+    def test_loaded_data_reads_an_unpacked_image(self):
+        # testdata/compare_codegen_tiny/unpacked.elf: .sdram_exidx is the linker's unwind table, linked to
+        # .sdram_init, as in the device image; its bytes are left out.
+        elf = os.path.join(
+            os.path.dirname(__file__),
+            "testdata",
+            "compare_codegen_tiny",
+            "unpacked.elf",
+        )
+        sections = subprocess.run(
+            ["llvm-readelf", "-SW", elf], capture_output=True, text=True, check=True
+        ).stdout
+        found = compare_codegen.loaded_data(elf, sections)
+        self.assertEqual(
+            found,
+            [
+                (0x20002000, struct.pack("<I", 0x11111111)),
+                (0x0C000000, struct.pack("<HH", 0x4770, 0) + b"sdram text here!"),
             ],
         )
 
@@ -2212,3 +2231,82 @@ class MangledRenames(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SettledKeys(unittest.TestCase):
+    def test_a_key_shared_in_one_image_falls_back_in_every_image(self):
+        # Image 0 holds overloads a, b and c of one key; image 1 holds a and b and d, the twin of c under another raw
+        # name. d must leave the shared key as c does, or c and d never pair.
+        keys = {"a": "f", "b": "f", "c": "f", "d": "f"}
+        fallbacks = [{"a": "f(A)", "b": "f(B)", "c": "f(C)", "d": "f(C)"}]
+        owns = [["a", "b", "c"], ["a", "b", "d"]]
+        places = [{"a": 1, "b": 2, "c": 3}, {"a": 1, "b": 2, "d": 3}]
+        final = compare_codegen.settle(keys, fallbacks, owns, places)
+        self.assertEqual(final, {"a": "f(A)", "b": "f(B)", "c": "f(C)", "d": "f(C)"})
+
+    def test_a_key_one_symbol_holds_stays(self):
+        keys = {"a": "f", "b": "g"}
+        final = compare_codegen.settle(
+            keys, [{"a": "f(A)", "b": "g(B)"}], [["a", "b"]], [{"a": 1, "b": 2}]
+        )
+        self.assertEqual(final, {"a": "f", "b": "g"})
+
+
+class ModuleAttachments(unittest.TestCase):
+    def test_an_attachment_is_dropped_from_a_demangled_name(self):
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "deluge::music::Key@deluge.music::scale_in() const"
+            ),
+            "deluge::music::Key::scale_in() const",
+        )
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "deluge::music::western::spell@deluge.music:western.spelling(int)"
+            ),
+            "deluge::music::western::spell(int)",
+        )
+
+    def test_an_attachment_inside_template_arguments_is_dropped(self):
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "std::operator==<deluge::music::ScaleId@deluge.music, deluge::music::UserScale@deluge.music>"
+            ),
+            "std::operator==<deluge::music::ScaleId, deluge::music::UserScale>",
+        )
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "std::optional<deluge::music::Key@deluge.music&>::value() const&"
+            ),
+            "std::optional<deluge::music::Key&>::value() const&",
+        )
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "f(deluge::music::Key@deluge.music*, deluge::music::Key@deluge.music[2])"
+            ),
+            "f(deluge::music::Key*, deluge::music::Key[2])",
+        )
+
+    def test_a_demangled_name_without_one_is_unchanged(self):
+        self.assertEqual(
+            compare_codegen.strip_attachments("deluge::dsp::f(int)"),
+            "deluge::dsp::f(int)",
+        )
+
+    def test_an_attachment_is_dropped_from_a_mangled_name(self):
+        self.assertEqual(
+            compare_codegen.strip_mangled_attachments(
+                "_ZN6deluge13serializationW6delugeW13serializationW15display_version14DisplayVersion6appendEv"
+            ),
+            "_ZN6deluge13serialization14DisplayVersion6appendEv",
+        )
+        self.assertEqual(
+            compare_codegen.strip_mangled_attachments(
+                "_ZN6deluge5musicW6delugeW5musicWP7western5spellEi"
+            ),
+            "_ZN6deluge5music5spellEi",
+        )
+
+    def test_a_mangled_name_without_one_is_unchanged(self):
+        for name in ("_ZN6deluge3dsp1fEi", "_ZN3Foo7Widget5drawEv", "_Z1WWi"):
+            self.assertEqual(compare_codegen.strip_mangled_attachments(name), name)

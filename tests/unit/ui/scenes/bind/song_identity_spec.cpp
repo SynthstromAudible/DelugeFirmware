@@ -1,9 +1,11 @@
 #include "project/song.h"
 
-#include <cppspec.hpp>
-
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <new>
+
+#include <cppspec.hpp>
 
 // clang-format off
 describe song_identity("a song's identity", ${

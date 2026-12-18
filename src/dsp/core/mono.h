@@ -17,20 +17,14 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
 #include "dsp/core/vector_step.h"
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
 #include <argon/vectorize/for_each.hpp>
-#include <array>
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
 
 /// @file
 /// @brief Mono<K>: a kernel as a mono component, and the only loop a kernel runs in.

@@ -13,23 +13,55 @@
 /// (`tests/ui-scripts/shell/menu_submenu_horizontal.txt`) opens; this file's local tree is the
 /// toolkit-level counterpart `unit/ui/widgets/columns_spec.cpp` already established the pattern for.
 
+#include "base/notify/dirty_set.h"
+#include "dsp/core/fixed_point.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
+#include "modulation/patch/patch_cable.h"
+#include "plugin/types/param.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h" // with_slots
-#include "ui/scenes/menu/nodes/nodes.h"  // the real `nodes::randomizer`/`randomizer_lock`
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/nodes.h" // the real `nodes::randomizer`/`randomizer_lock`
+#include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_compressor.h"
+#include "ui/scenes/menu/nodes/sound_env.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_lfo.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_randomizer.h"
+#include "ui/scenes/menu/nodes/sound_sidechain.h"
+#include "ui/scenes/menu/nodes/sound_unison.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/menu/present.h"
+#include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/notices.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "base/string_format.h"
@@ -53,6 +85,11 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/oled/column_drawings.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/meters.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "util/functions.h"
 
 #include "fakes.h"
@@ -65,19 +102,25 @@
 #include "support/mocks/fake_surfaces.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 #include "support/record_state.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <iterator>
+#include <limits>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -183,8 +226,8 @@ const Node* chain_col_chain(const MenuContext&, const menu::MenuState&) {
 }
 constexpr Node chain_col =
     menu::with_select_chain(menu::int_item(sid(String::STRING_FOR_RESONANCE), get_chain_col, set_chain_col,
-                                           deluge::ui::widgets::oled::Range{0, 50, 1}),
-                            chain_col_chain, kChainColTargets);
+	                                       deluge::ui::widgets::oled::Range{0, 50, 1}),
+	                        chain_col_chain, kChainColTargets);
 
 // The range-dependent column: a real `bind.param` so `permission_for`/`ensure_first_range` have a
 // source to ask, exactly as `menu_scene_spec.cpp`'s own `transpose_leaf` is built.
@@ -229,7 +272,7 @@ constexpr Node fallback_col = menu::with_chain_falls_back_to_selection(menu::wit
     kFallbackChainTargets));
 constexpr Node null_chain_col =
     menu::with_select_chain(menu::enumeration(sid(String::STRING_FOR_TYPE), kEnumColNames, get_enum_col, set_enum_col),
-                            fallback_chain, kFallbackChainTargets);
+	                        fallback_chain, kFallbackChainTargets);
 constexpr const Node* kStayPageChildren[] = {&enum_col, &filler_col, &fallback_col, &null_chain_col};
 constexpr Node stay_page = menu::submenu(sid(String::STRING_FOR_VOICE), kStayPageChildren, menu::Layout::Horizontal);
 constexpr const Node* kStayParentChildren[] = {&stay_page};
@@ -241,10 +284,10 @@ bool never_relevant(const MenuContext&) {
 }
 constexpr Node fixed_hidden_a =
     menu::int_item(sid(String::STRING_FOR_FEEDBACK), get_filler_col, set_filler_col,
-                   deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
+	               deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
 constexpr Node fixed_hidden_b =
     menu::int_item(sid(String::STRING_FOR_RESONANCE), get_filler_col, set_filler_col,
-                   deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
+	               deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
 constexpr const Node* kFixedChildren[] = {&enum_col,   &fixed_hidden_a, &toggle_col,
                                           &filler_col, &fixed_hidden_b, &chain_col};
 constexpr Node fixed_page =
@@ -264,7 +307,7 @@ constexpr Node group_page_b =
 /// A column that begins its own session from the horizontal page (`allowToBeginSessionFromHorizontalMenu`).
 constexpr Node session_plain_col = menu::with_allow_session_from_horizontal(
     menu::int_item(sid(String::STRING_FOR_RECORD_TO_SAMPLE), get_filler_col, set_filler_col,
-                   deluge::ui::widgets::oled::Range{0, 50, 1}));
+	               deluge::ui::widgets::oled::Range{0, 50, 1}));
 constexpr const Node* kSessionPageChildren[] = {&enum_col, &session_plain_col};
 constexpr Node session_page =
     menu::submenu(sid(String::STRING_FOR_SAMPLE_RECORDER), kSessionPageChildren, menu::Layout::Horizontal);
@@ -1008,7 +1051,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		Rig r;
 		MenuContext ctx = r.open(horiz_page);
 		::Sound& sound = *spec::menu_engine(ctx, *r.song.song).sound;
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		sound.sourceResources[0].ranges.getElement(0)->topNote = 40;
 		sound.sourceResources[0].ranges.insertMultiRange(1)->topNote = 60;
@@ -1899,7 +1942,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::source_group);
 		deluge::edits::settingFor(*spec::menu_engine(ctx, *r.song.song).sound, "mode",
-		                          deluge::serialization::Value::makeScalar(std::string(deluge::instruments::classic::to_string(SynthMode::Fm))));
+		                          deluge::serialization::Value::make_text(std::string(deluge::instruments::classic::to_string(SynthMode::Fm))));
 		expect(spec::menu_engine(ctx, *r.song.song).sound->getSynthMode()).to_equal(SynthMode::Fm);
 		const Node* listed[menu::kMaxDynamicChildren];
 		const size_t columns = menu::bindings::listed_children(menu::nodes::source_group, menu_scene().menu_context(),

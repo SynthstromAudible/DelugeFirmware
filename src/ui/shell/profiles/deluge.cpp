@@ -3,6 +3,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/style.h"
+import std.compat;
 
 namespace deluge::ui::shell {
 

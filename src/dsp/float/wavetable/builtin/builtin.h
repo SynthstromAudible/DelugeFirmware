@@ -21,11 +21,7 @@
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The built-in wavetables: tables generated from spectra rather than read from a file, named by

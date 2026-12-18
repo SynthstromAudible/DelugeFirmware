@@ -5,9 +5,11 @@
 #include "io/midi/device_registry.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.device_id;
 
 namespace deluge::midi {
 namespace {

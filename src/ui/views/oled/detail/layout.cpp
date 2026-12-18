@@ -2,9 +2,11 @@
 
 #include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::views::oled::detail {
 

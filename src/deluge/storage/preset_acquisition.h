@@ -17,11 +17,10 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 class Clip;
 class Instrument;

@@ -19,20 +19,17 @@
 
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
 #include "ui/controls/takeover.h"
 #include "util/containers.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <ranges>
-#include <tuple>
-#include <vector>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 class Song;
 

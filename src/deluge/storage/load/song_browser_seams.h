@@ -6,11 +6,7 @@
 ///
 /// With nothing installed every save runs as it always does.
 
-#include "definitions_cxx.hpp"
-
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::load::seams {
 

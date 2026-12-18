@@ -20,6 +20,8 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
+#include "project/note_address.h"
+import std.compat;
 
 namespace deluge::bridge {
 

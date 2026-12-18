@@ -2,28 +2,34 @@
 /// @brief A global MIDI command's learn item (`menu/nodes/midi_command.cpp`) over the learn and MIDI devices
 ///        fakes: what it learns, from which device, and what it refuses.
 
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/midi_command.h"
 
-#include "midi/device_id.h"
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
 #include "support/printers/learned_binding_printer.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 
+#include "ui/views/oled/menu_midi.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device_id;
 
 using deluge::project::GlobalCommand;
 using deluge::ui::scenes::bind::LearnedBinding;

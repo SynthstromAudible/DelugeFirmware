@@ -22,23 +22,27 @@
 // digest.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/physical/saturating_loop.h"
 
 #include "float_kernel_records.h"
-#include "layered_drum_spec_helpers.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <vector>
 
+#include "layered_drum_spec_helpers.h"
+#include "macro_spec_helpers.h"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

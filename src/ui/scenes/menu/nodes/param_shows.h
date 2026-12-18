@@ -8,15 +8,12 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/setting.h"
+#include "project/setting_group.h"
 #include "synth/modulation/envelope_state.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 
-#include <algorithm>
-#include <array>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes::param_shows {
 
@@ -74,9 +71,9 @@ inline constexpr std::array<std::array<Alternatives, 2>, 2> kWaveIndexAny{
 /// input, and a wavetable only once loaded; in DX7 mode the DX7's column shows it.
 inline constexpr std::array<std::array<SettingCondition, 3>, 2> kPulseWidth{{
     {plugin::setting_is_not("mode", kFm), plugin::setting_is_not("mode", kDx7Mode),
-     plugin::setting_is_not(kOscType[0], kSampleOrInput)},
+	 plugin::setting_is_not(kOscType[0], kSampleOrInput)},
     {plugin::setting_is_not("mode", kFm), plugin::setting_is_not("mode", kDx7Mode),
-     plugin::setting_is_not(kOscType[1], kSampleOrInput)},
+	 plugin::setting_is_not(kOscType[1], kSampleOrInput)},
 }};
 inline constexpr std::array<std::array<SettingCondition, 1>, 2> kNotWavetable{
     {{plugin::setting_is_not(kOscType[0], kWavetable)}, {plugin::setting_is_not(kOscType[1], kWavetable)}}};
@@ -134,14 +131,14 @@ inline constexpr std::array<std::string_view, 4> kEnvelopeModePath{"envelope1Set
                                                                    "envelope3Settings/mode", "envelope4Settings/mode"};
 inline constexpr std::array<std::array<SettingCondition, 1>, 4> kHasDecay{
     {{plugin::setting_is_not(kEnvelopeModePath[0], kArOrMpe)},
-     {plugin::setting_is_not(kEnvelopeModePath[1], kArOrMpe)},
-     {plugin::setting_is_not(kEnvelopeModePath[2], kArOrMpe)},
-     {plugin::setting_is_not(kEnvelopeModePath[3], kArOrMpe)}}};
+	 {plugin::setting_is_not(kEnvelopeModePath[1], kArOrMpe)},
+	 {plugin::setting_is_not(kEnvelopeModePath[2], kArOrMpe)},
+	 {plugin::setting_is_not(kEnvelopeModePath[3], kArOrMpe)}}};
 inline constexpr std::array<std::array<SettingCondition, 1>, 4> kHasSustain{
     {{plugin::setting_is_not(kEnvelopeModePath[0], kAhd)},
-     {plugin::setting_is_not(kEnvelopeModePath[1], kAhd)},
-     {plugin::setting_is_not(kEnvelopeModePath[2], kAhd)},
-     {plugin::setting_is_not(kEnvelopeModePath[3], kAhd)}}};
+	 {plugin::setting_is_not(kEnvelopeModePath[1], kAhd)},
+	 {plugin::setting_is_not(kEnvelopeModePath[2], kAhd)},
+	 {plugin::setting_is_not(kEnvelopeModePath[3], kAhd)}}};
 
 // Where each family shows.
 inline constexpr std::array<ParamShows, 4> kEnvelopeDecay{

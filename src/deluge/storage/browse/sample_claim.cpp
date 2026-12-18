@@ -16,12 +16,13 @@
  */
 
 #include "storage/browse/sample_claim.h"
-
+#include "base/error.h"
 #include "base/notify/outcome.h"
 #include "storage/browse/folder_import.h"
 #include "util/outcome.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "instruments/classic/pages.h"
 #include "instruments/classic/state_access.h"
 #include "model/clip/audio_clip.h"
@@ -34,6 +35,7 @@
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/sample/pitch_scan.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -42,26 +44,21 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
-#include "storage/audio/async_sample_load.h"
-#include "storage/audio/audio_file.h"
-#include "storage/audio/audio_file_holder.h"
-#include "storage/audio/sample_load_walk.h"
-#include "storage/multi_range/multisample_range.h"
-#include "util/notify.h"
-
-#include "base/error.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
+#include "runtime/app_loop.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/audio_file_holder.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
+#include "storage/multi_range/multisample_range.h"
+
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
-#include <cstdint>
-#include <cstring>
-#include <iterator>
-#include <optional>
-#include <string>
-#include <utility>
+#include <string.h>
+
+import std.compat;
 
 using deluge::model::SoundTarget;
 
@@ -107,7 +104,7 @@ void closeGate() {
 /// Set the target source's repeat mode through its setting Edit.
 void setClaimRepeatMode(const SoundTarget& target, SampleRepeatMode mode) {
 	deluge::edits::settingFor(*target.sound, deluge::edits::oscSettingPath(target.sourceIndex, "loopMode"),
-	                          deluge::serialization::Value::makeNumber(std::to_underlying(mode)));
+	                          deluge::serialization::Value::make_integer(std::to_underlying(mode)));
 }
 
 /// Record the target source's ranges as the claim left them.
@@ -140,7 +137,8 @@ void autoDetectSideChainSending(SoundDrum* drum, int32_t s, char const* fileName
 	        == SampleRepeatMode::Once
 	    && (strcasestr(fileName, "kick") || strcasestr(fileName, "bd"))) {
 		deluge::edits::routingSettingFor(
-		    *drum, "sideChainSend", deluge::serialization::Value::makeNumber(deluge::project::SoundRouting::kFullSend));
+		    *drum, "sideChainSend",
+		    deluge::serialization::Value::make_integer(deluge::project::SoundRouting::kFullSend));
 	}
 }
 
@@ -453,7 +451,7 @@ bool SampleClaim::stepDecideSample() {
 		autoDetectSideChainSending(drum, current_.target.sourceIndex, current_.enteredText.c_str());
 
 		// Give Drum no name, momentarily. We don't want it to show up when we're searching for duplicates
-		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(""));
+		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(""));
 
 		std::string newName = current_.enteredText;
 
@@ -467,7 +465,7 @@ bool SampleClaim::stepDecideSample() {
 		}
 
 		deluge::edits::laneSettingFor(*drum, "name",
-		                              deluge::serialization::Value::makeScalar(std::string{newName.c_str()}));
+		                              deluge::serialization::Value::make_text(std::string{newName.c_str()}));
 	}
 
 	// If a synth...

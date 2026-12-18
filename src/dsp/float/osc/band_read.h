@@ -17,11 +17,10 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/float/osc/saw_bands.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief read_band: one band of a band-limited set read at a u32 phase by linear interpolation.

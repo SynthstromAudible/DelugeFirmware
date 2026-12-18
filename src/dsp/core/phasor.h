@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
+import std.compat;
 
 namespace deluge::dsp {
 

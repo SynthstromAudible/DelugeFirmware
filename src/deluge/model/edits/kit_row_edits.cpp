@@ -16,6 +16,13 @@
  */
 
 #include "model/edits/kit_row_edits.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "model/clip/clip_array.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "project/arp_record.h"
+#include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 
 #include "model/clip/instrument_clip.h"
@@ -33,11 +40,12 @@
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits::writes {
 

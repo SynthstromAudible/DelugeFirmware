@@ -21,19 +21,25 @@
 #include "ui/scenes/menu/walk.h"
 
 #include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 
 #include "base/notify/notice_queue.h"
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/present.h"
+#include "ui/scenes/menu/value_session.h"
+#include "ui/shell/scene.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <algorithm>
-#include <cstring>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

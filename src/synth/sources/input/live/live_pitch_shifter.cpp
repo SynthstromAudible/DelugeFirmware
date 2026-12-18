@@ -16,15 +16,20 @@
  */
 
 #include "synth/sources/input/live/live_pitch_shifter.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
+#include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/pitch_shift/play_head.h"
 #include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
 #include "synth/sources/input/audio_input_port.h"
+#include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
 
-#include <memory>
-#include <new>
+import std.compat;
 
 namespace deluge::synth {
 

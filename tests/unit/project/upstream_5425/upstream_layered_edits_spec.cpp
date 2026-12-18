@@ -3,7 +3,6 @@
 // nudging, and cutting or inserting arranger time. Upstream's values; a lane over a baseline of 0, as upstream's new
 // synth and song volume start. README.md in this directory lists every upstream test and where it went.
 
-#include "project/lane_view.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
@@ -11,7 +10,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -19,6 +17,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

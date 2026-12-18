@@ -19,8 +19,7 @@
 
 #include "project/topology/ids.h"
 
-#include <utility>
-#include <vector>
+import std;
 
 class Song;
 

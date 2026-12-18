@@ -9,28 +9,37 @@
 /// highest to the pad's velocity. Each hold is one `NOTE_EDIT` undo step, its presses `NoteEditSession`'s.
 /// Velocities are MIDI velocities (1..127); ticks are the clip's.
 
-#include "ui/scenes/automation/automation_scene.h"
-
 #include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
+#include "project/features.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/automation/context.h"
+#include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
-#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/quantize_gesture.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
+#include "ui/widgets/grid/columns.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 
@@ -42,9 +51,8 @@ using shell::Result;
 using shell::UiContext;
 using shell::UiEvent;
 
-/// @brief The sidebar's columns: the mute pads, then the audition pads.
+/// @brief The sidebar's mute-pad column.
 constexpr uint8_t kMuteX = 16;
-constexpr uint8_t kAuditionX = 17;
 using bind::kVelocityShortcut;
 /// @brief How long a select turn's probability or iterance popup stays up after the last turn.
 constexpr uint32_t kProbabilityPopupMs = 500;
@@ -211,7 +219,6 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 	}
 	if (!on && ports_->clip_commands != nullptr) {
 		// The tempo encoder's quantize, if one runs, ends with the last audition let go.
-		const services::NoteEditSession* s = session();
 		quantize_.release(*context_.clip, s != nullptr && s->auditioning(), *ports_->clip_commands);
 	}
 	auditions.show(press, done, /*again=*/true);

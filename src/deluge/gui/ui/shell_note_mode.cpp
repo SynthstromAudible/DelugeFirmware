@@ -22,6 +22,7 @@
 #include "gui/ui/shell_note_mode.h"
 
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_host_ui.h"         // shellHostUI
@@ -29,7 +30,9 @@
 #include "gui/ui/ui.h" // uiNeedsRendering
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
+#include "hid/button.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h" // menuCurrent
 
@@ -40,6 +43,7 @@
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
+import std.compat;
 
 namespace deluge::gui::ui {
 namespace {

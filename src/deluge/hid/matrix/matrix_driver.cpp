@@ -16,26 +16,14 @@
  */
 
 #include "hid/matrix/matrix_driver.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "extern.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/waveform/waveform_renderer.h"
-#include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
-#include "io/debug/log.h"
-#include "model/clip/audio_clip.h"
-#include "model/clip/instrument_clip_minder.h"
-#include "model/song/song.h"
-#include "playback/mode/session.h"
-#include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
-#include "storage/audio/audio_file_manager.h"
 #include "util/functions.h"
-#include "util/lookuptables/lookuptables.h"
-#include <cstring>
+import std.compat;
 
 MatrixDriver matrixDriver{};
 

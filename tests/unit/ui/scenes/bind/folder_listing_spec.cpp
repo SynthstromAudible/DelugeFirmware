@@ -4,11 +4,11 @@
 
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <cppspec.hpp>
-
 #include <cstdint>
 #include <cstring>
 #include <string>
+
+#include <cppspec.hpp>
 
 namespace {
 

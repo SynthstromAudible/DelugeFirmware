@@ -3,10 +3,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief A context menu's window: its heading, its options with one selected, and an optional line under them.

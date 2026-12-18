@@ -1,3 +1,8 @@
+#include "plugin/types/param.h"
+#include "project/doc_output.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
 
 #include "project/baselines.h"
@@ -5,9 +10,11 @@
 #include "project/song.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <string>
+#include <utility>
+
+#include <cppspec.hpp>
 
 using deluge::plugin::ParamId;
 using deluge::project::CapturedVersions;

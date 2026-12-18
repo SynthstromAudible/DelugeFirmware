@@ -1,6 +1,9 @@
 #include "ui/widgets/grid/rows.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

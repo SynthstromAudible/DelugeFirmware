@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
 
-#include <cstdint>
+import std.compat;
 
 /// Checks on the playhead: the render ticks the sequencer, so every write to playback position state the interaction
 /// tier makes while a clock runs must exclude the render, and what runs with the render excluded must not allocate or

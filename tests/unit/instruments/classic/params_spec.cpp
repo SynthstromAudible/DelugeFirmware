@@ -1,10 +1,15 @@
+#include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 #include "support/printers/runtime_slot_printer.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <optional>
@@ -14,6 +19,8 @@
 #include <utility>
 
 #include "support/printers/param_id_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::ParamId;
@@ -104,35 +111,35 @@ namespace plugin = deluge::plugin;
 constexpr std::array<plugin::ParamInfo, 22> kRecordedEffectRows{{
     {.id = param::kLpfResonance, .file_name = "lpfResonance", .scope = plugin::ParamScope::PerVoice},
     {.id = param::kHpfResonance,
-     .file_name = "hpfResonance",
-     .scope = plugin::ParamScope::PerVoice,
-     .default_value = std::numeric_limits<int32_t>::min()},
+	 .file_name = "hpfResonance",
+	 .scope = plugin::ParamScope::PerVoice,
+	 .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kLpfMorph,
-     .file_name = "lpfMorph",
-     .scope = plugin::ParamScope::PerVoice,
-     .default_value = std::numeric_limits<int32_t>::min()},
+	 .file_name = "lpfMorph",
+	 .scope = plugin::ParamScope::PerVoice,
+	 .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kHpfMorph,
-     .file_name = "hpfMorph",
-     .scope = plugin::ParamScope::PerVoice,
-     .default_value = std::numeric_limits<int32_t>::min()},
+	 .file_name = "hpfMorph",
+	 .scope = plugin::ParamScope::PerVoice,
+	 .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kLpfFrequency,
-     .file_name = "lpfFrequency",
-     .scope = plugin::ParamScope::PerVoice,
-     .flags = plugin::ParamFlag::SmoothedUserOnly},
+	 .file_name = "lpfFrequency",
+	 .scope = plugin::ParamScope::PerVoice,
+	 .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kHpfFrequency,
-     .file_name = "hpfFrequency",
-     .scope = plugin::ParamScope::PerVoice,
-     .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SmoothedUserOnly},
+	 .file_name = "hpfFrequency",
+	 .scope = plugin::ParamScope::PerVoice,
+	 .default_value = std::numeric_limits<int32_t>::min(),
+	 .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kReverbAmount,
-     .file_name = "reverbAmount",
-     .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SmoothedUserOnly},
+	 .file_name = "reverbAmount",
+	 .default_value = std::numeric_limits<int32_t>::min(),
+	 .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kModFXDepth, .file_name = "modFXDepth", .flags = plugin::ParamFlag::Smoothed},
     {.id = param::kDelayFeedback,
-     .file_name = "delayFeedback",
-     .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::MiddleDetent | plugin::ParamFlag::Smoothed},
+	 .file_name = "delayFeedback",
+	 .default_value = std::numeric_limits<int32_t>::min(),
+	 .flags = plugin::ParamFlag::MiddleDetent | plugin::ParamFlag::Smoothed},
     {.id = param::kDelayRate, .file_name = "delayRate", .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kModFXRate, .file_name = "modFXRate"},
     {.id = param::kStutterRate, .file_name = "stutterRate"},
@@ -141,8 +148,8 @@ constexpr std::array<plugin::ParamInfo, 22> kRecordedEffectRows{{
     {.id = param::kBassFreq, .file_name = "bassFreq"},
     {.id = param::kTrebleFreq, .file_name = "trebleFreq"},
     {.id = param::kSampleRateReduction,
-     .file_name = "sampleRateReduction",
-     .default_value = std::numeric_limits<int32_t>::min()},
+	 .file_name = "sampleRateReduction",
+	 .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kBitcrushAmount, .file_name = "bitcrushAmount", .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kModFXOffset, .file_name = "modFXOffset"},
     {.id = param::kModFXFeedback, .file_name = "modFXFeedback"},

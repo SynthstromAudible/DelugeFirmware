@@ -4,7 +4,7 @@
 /// @brief The host's `TrackAudition`: a track auditioned from its arrangement row, by its id. The arranger's audition
 ///        pad and its landings call the same functions, so each has one copy.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 enum class TrackId : uint32_t;

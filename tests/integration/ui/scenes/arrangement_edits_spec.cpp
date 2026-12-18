@@ -2,6 +2,15 @@
 /// @brief The host's `ArrangementEdits` on the arranged song: what each edit makes of the arrangement, its undo step,
 ///        and each refusal.
 
+#include "definitions_cxx.hpp"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/record_store.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "support/arranger_rig.h"
 
 #include "gui/ui/shell_host/arrangement_edits.h"
@@ -23,23 +32,23 @@
 #include "project/param_address.h"
 #include "project/param_edit.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <initializer_list>
 #include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/action/step_owner.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
-#include "plugin/types/param_kind.h"
 #include "project/clip_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
@@ -47,10 +56,12 @@
 #include "project/record_store.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include <cstdint>
 #include <expected>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ar = deluge::ui::test::arranger;
 using deluge::ui::scenes::bind::EditRefusal;
@@ -79,7 +90,7 @@ std::optional<deluge::bridge::LaneTarget> song_volume() {
 	    .owner = deluge::project::OwnerId::song(),
 	    .space = deluge::project::ParamSpace::ENGINE,
 	    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::UnpatchedGlobal,
-	                                    deluge::modulation::params::UNPATCHED_VOLUME)};
+		                                deluge::modulation::params::UNPATCHED_VOLUME)};
 	return deluge::bridge::lane_exact(*currentSong, volume);
 }
 

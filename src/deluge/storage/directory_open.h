@@ -9,12 +9,11 @@
 /// cleanup: the channel copied the path at the request, and an answer that arrives later holds one directory handle
 /// only until the next answer displaces it and the driver closes it.
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 
-#include <cstdint>
-#include <expected>
+import std.compat;
 
 namespace deluge::storage {
 

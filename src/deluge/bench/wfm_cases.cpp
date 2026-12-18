@@ -28,15 +28,8 @@
 #include "synth/pool/tone.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <memory>
-#include <span>
 
 namespace deluge::bench {
 

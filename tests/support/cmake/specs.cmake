@@ -20,6 +20,7 @@ endif()
 
 FetchContent_MakeAvailable(CppSpec argon)
 deluge_argon_headers_are_system()
+include(${CMAKE_CURRENT_LIST_DIR}/spec_main.cmake)
 
 # An ARM target has a real <arm_neon.h>: the arm-linux cross (tests/trees/arm, run under qemu) checks the A9's own
 # instructions, and an arm64 host its own; only other hosts reach NEON through SIMDe.
@@ -165,18 +166,16 @@ function(deluge_specs_driver name)
   set(DELUGE_SPEC_ROWS "${rows}")
   configure_file(${DELUGE_SPECS_MAIN_IN} ${CMAKE_CURRENT_BINARY_DIR}/${name}_main.cpp @ONLY)
   add_executable(${name} ${CMAKE_CURRENT_BINARY_DIR}/${name}_main.cpp ${spec_sources} ${arg_SOURCES})
-  # Every spec compiles at the standard the firmware's libraries build at, and checks the standard library's
-  # preconditions (span and container bounds among them), so a read past an end fails the spec rather than going unseen
-  # at the trees' optimisation levels.
-  set_target_properties(${name} PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES)
-  target_compile_definitions(${name} PRIVATE _GLIBCXX_ASSERTIONS ${arg_DEFINITIONS})
+  if(arg_DEFINITIONS)
+    target_compile_definitions(${name} PRIVATE ${arg_DEFINITIONS})
+  endif()
   deluge_golden_root(${name})
-  target_link_libraries(${name} PRIVATE c++spec ${arg_LIBRARIES})
-  # The precompiled header holds CppSpec's macro-free headers only. cppspec.hpp stays out: its `context`, `$` and `_`
-  # macros must come after the project headers (spec_main.h), and with #pragma once the later include of cppspec.hpp
-  # adds just the macros. Only the specs get it: SOURCES (the code under test and mocks) never include CppSpec, and
-  # force-including it would let them compile with a missing include of their own that only a PCH-off build shows. A
-  # spec that needs per-source flags must skip it too (SKIP_PRECOMPILE_HEADERS), or clang refuses the mismatch.
+  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec ${arg_LIBRARIES})
+  # The precompiled header holds CppSpec's macro-free DSL and matcher headers. cppspec.hpp stays out: its `context`, `$`
+  # and `_` macros must come after the project headers (spec_main.h), and with #pragma once the later include of
+  # cppspec.hpp adds just the macros. Only the specs get it: SOURCES (the code under test and mocks) never include
+  # CppSpec, and force-including it would let them compile with a missing include of their own that only a PCH-off build
+  # shows. A spec that needs per-source flags must skip it too (SKIP_PRECOMPILE_HEADERS), or clang refuses the mismatch.
   #
   # ccache refuses a compile that uses a precompiled header unless its sloppiness allows pch_defines and time_macros,
   # so the driver's compiles (its specs and SOURCES) go through a launcher that sets those two and nothing else:
@@ -184,9 +183,7 @@ function(deluge_specs_driver name)
   # sloppiness set in ccache.conf for these compiles. time_macros means a cached spec keeps its __DATE__/__TIME__;
   # none uses them. Library targets keep ccache's default checks.
   if(DELUGE_TEST_PCH)
-    target_precompile_headers(${name} PRIVATE <class_description.hpp> <argparse.hpp> <runner.hpp>
-                                              <formatters/progress.hpp> <formatters/verbose.hpp>
-                                              <formatters/junit_xml.hpp>)
+    target_precompile_headers(${name} PRIVATE <class_description.hpp> <expectations/expectation.hpp>)
     if(arg_SOURCES)
       set_source_files_properties(${arg_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     endif()

@@ -1,5 +1,5 @@
-#include "definitions_cxx.hpp"
-#include "io/midi/midi_device_manager.h"
+import std.compat;
+import deluge.midi.device;
 
 namespace HIDSysex {
 void requestOLEDDisplay(deluge::midi::Device& cable, uint8_t* data, int32_t len);

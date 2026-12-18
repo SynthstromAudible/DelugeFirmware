@@ -7,36 +7,40 @@
 ///
 /// @warning Include this BEFORE `<cppspec.hpp>` (see `card_access.h`); it does so itself, in that order.
 
+#include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "effects/settings.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/words.h"
+#include "model/lane_owner.h"
+#include "modulation/sync.h"
 #include "plugin/types/arp.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/setting_names.h"
 #include "gui/l10n/short_label.h"
 #include "gui/l10n/strings.h"
-#include "memory/heaps.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/arp_setting_for.h"
 #include "model/edits/setting_edit.h"
-#include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
-#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/setting_projection.h"
-#include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
+#include "serialization/value.h"
 #include "ui/scenes/menu/context.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
@@ -44,24 +48,25 @@
 #include "support/oracle_table.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <limits>
 #include <optional>
-#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
 
@@ -84,7 +89,7 @@ using Range = std::pair<int32_t, int32_t>;
 
 /// Point the song and the clip at what @p ctx edits.
 inline void install(const MenuContext& ctx, Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 	const spec::MenuEngine engine = spec::menu_engine(ctx, *song);
 	if (engine.clip != nullptr) {
 		song->setCurrentClip(engine.clip);
@@ -119,7 +124,7 @@ inline Synth& synth() {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		Synth r;
 		r.song = spec::make_synth_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -138,7 +143,7 @@ inline KitLane& kit_lane() {
 		r.song = spec::make_kit_song();
 		r.drum = spec::add_drum<SoundDrum>(r.song);
 		static_cast<Kit*>(r.song.instrument)->select_drum(r.drum);
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -171,7 +176,7 @@ inline MidiClip& midi_clip() {
 	static MidiClip m = [] {
 		MidiClip r;
 		r.song = spec::make_midi_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -187,7 +192,7 @@ inline CvClip& cv_clip() {
 	static CvClip c = [] {
 		CvClip r;
 		r.song = spec::make_cv_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -203,7 +208,7 @@ inline AudioClipRig& audio_clip() {
 	static AudioClipRig a = [] {
 		AudioClipRig r;
 		r.song = spec::make_audio_clip_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -213,7 +218,7 @@ inline AudioClipRig& audio_clip() {
 
 /// Set @p sound's setting at @p path to the word or number @p word.
 inline void sound_setting(Sound& sound, std::string_view path, std::string_view word) {
-	deluge::edits::settingFor(sound, path, Value::makeScalar(std::string(word)));
+	deluge::edits::settingFor(sound, path, Value::make_text(std::string(word)));
 }
 
 /// The song @p where's rig is in.
@@ -247,7 +252,7 @@ inline const MenuContext& settle(Where where) {
 	};
 	Song& song = song_of(where);
 	const bool song_root = where == Where::SONG;
-	currentSong = &song; // the app binds through the song it plays
+	deluge::test::make_current(&song); // the app binds through the song it plays
 	ctx = deluge::ui::scenes::spec::ctx_of(song, deluge::gui::menuViewOf(clip_of(where)), 0, false, song_root,
 	                                       song_root, where == Where::KIT || where == Where::KIT_GATE_ROW);
 	install(ctx, &song);
@@ -277,7 +282,7 @@ inline const MenuContext& enter(Where where, int8_t source = 0) {
 		if (where == Where::SYNTH_DX7) {
 			sound_setting(sound, "mode", "dx7");
 		}
-		currentSong = s.song.song; // the app binds through the song it plays
+		deluge::test::make_current(s.song.song); // the app binds through the song it plays
 		s.ctx = deluge::ui::scenes::spec::ctx_of(*s.song.song, deluge::gui::menuViewOf(s.song.clip), source, false,
 		                                         false, false, false);
 		install(s.ctx, s.song.song);
@@ -286,7 +291,7 @@ inline const MenuContext& enter(Where where, int8_t source = 0) {
 	case Where::KIT_LANE: {
 		KitLane& k = kit_lane();
 		sound_setting(*k.drum, "mode", "subtractive");
-		currentSong = k.song.song; // the app binds through the song it plays
+		deluge::test::make_current(k.song.song); // the app binds through the song it plays
 		k.ctx = deluge::ui::scenes::spec::ctx_of(*k.song.song, deluge::gui::menuViewOf(k.song.clip), source, false,
 		                                         false, false, false);
 		install(k.ctx, k.song.song);
@@ -477,9 +482,9 @@ inline std::span<const SettingInfo> table_of(Family family) {
 /// @p stored in its file form: a CHOICE's word, else the number.
 inline Value file_form(const SettingInfo& row, int32_t stored) {
 	if (row.kind == SettingKind::Choice) {
-		return Value::makeScalar(std::string(row.choices[static_cast<size_t>(stored)]));
+		return Value::make_text(std::string(row.choices[static_cast<size_t>(stored)]));
 	}
-	return Value::makeNumber(stored);
+	return Value::make_integer(stored);
 }
 
 /// @p value as the row stores it: a CHOICE's index, else the number.
@@ -526,11 +531,11 @@ inline std::optional<int32_t> arp_field(const ArpeggiatorSettings& arp, std::str
 	    {"bassProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kBassProbability))},
 	    {"swapProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSwapProbability))},
 	    {"glideProbability",
-	     static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kGlideProbability))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kGlideProbability))},
 	    {"chordProbability",
-	     static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordProbability))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordProbability))},
 	    {"ratchetProbability",
-	     static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetProbability))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetProbability))},
 	    {"spreadVelocity", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadVelocity))},
 	    {"spreadGate", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadGate))},
 	    {"spreadOctave", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadOctave))},
@@ -1077,13 +1082,13 @@ struct StoredChoiceDifference {
 };
 inline constexpr std::array<StoredChoiceDifference, 2> kStoredChoiceDifferences{{
     {.path = "mode",
-     .stored = static_cast<int32_t>(deluge::instruments::classic::SynthMode::Dx7),
-     .added = true,
-     .outside_ringmod = false},
+	 .stored = static_cast<int32_t>(deluge::instruments::classic::SynthMode::Dx7),
+	 .added = true,
+	 .outside_ringmod = false},
     {.path = "osc1/type",
-     .stored = static_cast<int32_t>(deluge::instruments::classic::OscType::Dx7),
-     .added = false,
-     .outside_ringmod = true},
+	 .stored = static_cast<int32_t>(deluge::instruments::classic::OscType::Dx7),
+	 .added = false,
+	 .outside_ringmod = true},
 }};
 
 /// @brief `main`'s applicable choices of @p path at @p where, from the port's @p port: kStoredChoiceDifferences undone.
@@ -1138,7 +1143,7 @@ inline void check_choices(auto& self, const Case& c, std::string_view variant = 
 	     ++position) {
 		expect(show(c, "write", static_cast<int64_t>(position), choices[position]))
 		    .to_equal(show(c, "write", static_cast<int64_t>(position),
-		                   cell(key, column("write/" + std::to_string(position)))));
+			               cell(key, column("write/" + std::to_string(position)))));
 	}
 }
 
@@ -1194,9 +1199,9 @@ inline const std::vector<Case>& voice_cases() {
 	    {.path = "voicePriority", .family = Family::INSTRUMENT},
 	    {.path = "maxVoices", .family = Family::INSTRUMENT, .stored = {1, 16, 17, 126, 127}},
 	    {.path = "sideChainSend",
-	     .family = Family::SOUND_ROUTING,
-	     .where = Where::KIT_LANE,
-	     .stored = {21474836, 21474837, 42949673, 1073741823, 2126008811, 2126008812}},
+		 .family = Family::SOUND_ROUTING,
+		 .where = Where::KIT_LANE,
+		 .stored = {21474836, 21474837, 42949673, 1073741823, 2126008811, 2126008812}},
 	    {.path = "mode", .family = Family::INSTRUMENT, .writes = kNoFrozenWrite},
 	    {.path = "transpose", .family = Family::INSTRUMENT, .pairs = kTransposePairs},
 	};
@@ -1251,20 +1256,20 @@ inline const std::vector<Case>& lfo_and_modulator_cases() {
 	    {.path = "envelope4Settings/curve", .family = Family::INSTRUMENT},
 	    {.path = "envelope4Settings/follow", .family = Family::INSTRUMENT},
 	    {.path = "modulator1/transpose",
-	     .family = Family::INSTRUMENT,
-	     .where = Where::SYNTH_FM,
-	     .pairs = kTransposePairs},
+		 .family = Family::INSTRUMENT,
+		 .where = Where::SYNTH_FM,
+		 .pairs = kTransposePairs},
 	    {.path = "modulator2/transpose",
-	     .family = Family::INSTRUMENT,
-	     .where = Where::SYNTH_FM,
-	     .source = 1,
-	     .pairs = kTransposePairs},
+		 .family = Family::INSTRUMENT,
+		 .where = Where::SYNTH_FM,
+		 .source = 1,
+		 .pairs = kTransposePairs},
 	    {.path = "modulator1/retrigPhase", .family = Family::INSTRUMENT, .where = Where::SYNTH_FM, .stored = kPhases},
 	    {.path = "modulator2/retrigPhase",
-	     .family = Family::INSTRUMENT,
-	     .where = Where::SYNTH_FM,
-	     .source = 1,
-	     .stored = kPhases},
+		 .family = Family::INSTRUMENT,
+		 .where = Where::SYNTH_FM,
+		 .source = 1,
+		 .stored = kPhases},
 	    {.path = "modulator2/toModulator1", .family = Family::INSTRUMENT, .where = Where::SYNTH_FM},
 	};
 	return cases;
@@ -1295,8 +1300,8 @@ inline const std::vector<Case>& effect_cases() {
 	    {.path = "sidechain/release", .family = Family::EFFECT, .stored = {936, 261528, 256, 264}},
 	    {.path = "sidechain/syncLevel", .family = Family::EFFECT, .pairs = {{0, 0}, {1, 0}, {9, 0}, {4, 0}}},
 	    {.path = "audioCompressor/attack",
-	     .family = Family::EFFECT,
-	     .stored = {5 << 24, (5 << 24) + 0xFFFFFF, 127 << 24}},
+		 .family = Family::EFFECT,
+		 .stored = {5 << 24, (5 << 24) + 0xFFFFFF, 127 << 24}},
 	    {.path = "audioCompressor/release", .family = Family::EFFECT, .stored = {5 << 24, 127 << 24}},
 	    {.path = "audioCompressor/ratio", .family = Family::EFFECT, .stored = {64 << 24, 1}},
 	    {.path = "audioCompressor/compHPF", .family = Family::EFFECT, .stored = {(3 << 24) - 1}},
@@ -1375,29 +1380,29 @@ inline const std::vector<Case>& model_cases() {
 	    {.path = "transpose", .family = Family::AUDIO_CLIP, .where = Where::AUDIO_CLIP, .pairs = kTransposePairs},
 	    {.path = "linearInterpolation", .family = Family::AUDIO_CLIP, .where = Where::AUDIO_CLIP},
 	    {.path = "reverb/roomSize",
-	     .family = Family::SONG,
-	     .where = Where::SONG,
-	     .stored = kFractionProbes,
-	     .lossy = true},
+		 .family = Family::SONG,
+		 .where = Where::SONG,
+		 .stored = kFractionProbes,
+		 .lossy = true},
 	    {.path = "reverb/dampening",
-	     .family = Family::SONG,
-	     .where = Where::SONG,
-	     .stored = kFractionProbes,
-	     .lossy = true},
+		 .family = Family::SONG,
+		 .where = Where::SONG,
+		 .stored = kFractionProbes,
+		 .lossy = true},
 	    {.path = "reverb/width",
-	     .family = Family::SONG,
-	     .where = Where::SONG,
-	     .stored = kFractionProbes,
-	     .lossy = true},
+		 .family = Family::SONG,
+		 .where = Where::SONG,
+		 .stored = kFractionProbes,
+		 .lossy = true},
 	    {.path = "reverb/hpf", .family = Family::SONG, .where = Where::SONG, .stored = kFractionProbes, .lossy = true},
 	    {.path = "reverb/lpf", .family = Family::SONG, .where = Where::SONG, .stored = kFractionProbes, .lossy = true},
 	    {.path = "reverb/pan", .family = Family::SONG, .where = Where::SONG, .stored = {0, 1, -1, 85899344}},
 	    {.path = "reverb/model", .family = Family::SONG, .where = Where::SONG},
 	    {.path = "reverb/compressor/shape",
-	     .family = Family::SONG,
-	     .where = Where::SONG,
-	     .stored = {0, -601295438, 85899345},
-	     .skip_writes = {50}},
+		 .family = Family::SONG,
+		 .where = Where::SONG,
+		 .stored = {0, -601295438, 85899345},
+		 .skip_writes = {50}},
 	    {.path = "swingInterval", .family = Family::SONG, .where = Where::SONG},
 	    {.path = "priority", .family = Family::AUDIO_CLIP, .where = Where::AUDIO_CLIP},
 	    {.path = "reversed", .family = Family::AUDIO_CLIP, .where = Where::AUDIO_CLIP},
@@ -1409,13 +1414,13 @@ inline const std::vector<Case>& model_cases() {
 	    {.path = "bendRange", .family = Family::CLIP_VALUES},
 	    {.path = "bendRangeMPE", .family = Family::CLIP_VALUES},
 	    {.path = "reverb/compressor/attack",
-	     .family = Family::SONG,
-	     .where = Where::SONG,
-	     .stored = {327244, 1048576, 256, 255}},
+		 .family = Family::SONG,
+		 .where = Where::SONG,
+		 .stored = {327244, 1048576, 256, 255}},
 	    {.path = "reverb/compressor/release",
-	     .family = Family::SONG,
-	     .where = Where::SONG,
-	     .stored = {936, 261528, 256, 264}},
+		 .family = Family::SONG,
+		 .where = Where::SONG,
+		 .stored = {936, 261528, 256, 264}},
 	};
 	return cases;
 }
@@ -1462,18 +1467,18 @@ inline constexpr Skip kSkips[] = {
     {kInstrumentOwner, "osc1/zone", "structured: the sample marker editor, no value menu"},
     {kInstrumentOwner, "osc2/zone", "structured: the sample marker editor, no value menu"},
     {kEffectOwners, "stutter/reverse",
-     "one of three rows `stutter::StutterDirection` shows as one list (with pingPong, useSongStutter)"},
+	 "one of three rows `stutter::StutterDirection` shows as one list (with pingPong, useSongStutter)"},
     {kEffectOwners, "stutter/pingPong",
-     "one of three rows `stutter::StutterDirection` shows as one list (with reverse, useSongStutter)"},
+	 "one of three rows `stutter::StutterDirection` shows as one list (with reverse, useSongStutter)"},
     {kEffectOwners, "stutter/useSongStutter",
-     "one of three rows `stutter::StutterDirection` shows as one list (with reverse, pingPong); its first entry "
-     "appears only off the song"},
+	 "one of three rows `stutter::StutterDirection` shows as one list (with reverse, pingPong); its first entry "
+	 "appears only off the song"},
     {kEffectOwners, "audioCompressor/thresh",
-     "no menu item: a sound's threshold is a param; the knob gesture writes the setting"},
+	 "no menu item: a sound's threshold is a param; the knob gesture writes the setting"},
     {kHostArpOwners, "arpeggiator/reverseProbability",
-     "no MIDI or CV item: the reverse probability is a param-only menu"},
+	 "no MIDI or CV item: the reverse probability is a param-only menu"},
     {kSongOwner, "reverb/compressor/syncLevel",
-     "its menu shows one value over this level and the engine's own sync type, which no row of the song holds"},
+	 "its menu shows one value over this level and the engine's own sync type, which no row of the song holds"},
     {kSongOwner, "reverb/compressor/volume", "a named exception: menu -1..50 truncates (stored / 21474836)"},
     {kSongOwner, "syncScalingClip", "no menu: the clip whose length scales the tempo, set by a gesture"},
     {kSongOwner, "scales/disabled/", "every preset scale's row: one active-scales menu shows them all"},
@@ -1487,9 +1492,9 @@ inline constexpr Skip kSkips[] = {
 inline const std::vector<Case>& scaled_cases() {
 	static const std::vector<Case> cases{
 	    {.path = "reverb/compressor/volume",
-	     .family = Family::SONG,
-	     .where = Where::SONG,
-	     .menu_step = kDuckingVolumeStep},
+		 .family = Family::SONG,
+		 .where = Where::SONG,
+		 .menu_step = kDuckingVolumeStep},
 	};
 	return cases;
 }
@@ -1583,22 +1588,22 @@ inline bool reverb_volume_differs() {
 /// (`descriptor_oracle_spec.cpp`), so a row that comes to agree leaves the list.
 inline const Exception kExceptions[] = {
     {SettingGroupId::SOUND_ROUTING, "midiOutput/noteForDrum",
-     "unset (stored 255, outside the row) shows kUnsetDrumNoteShownAs (60) through CLAMP_HIGH; no menu value stores "
-     "it",
-     &note_for_drum_differs},
+	 "unset (stored 255, outside the row) shows kUnsetDrumNoteShownAs (60) through CLAMP_HIGH; no menu value stores "
+	 "it",
+	 &note_for_drum_differs},
     {plugin::kDelugeInstrument, "osc1/type",
-     "with no input plugged in, the one input entry is INPUT_L under the name \"INPUT\"; a stored INPUT_R or "
-     "INPUT_STEREO then reads past the list",
-     &first_oscillator_type_differs},
+	 "with no input plugged in, the one input entry is INPUT_L under the name \"INPUT\"; a stored INPUT_R or "
+	 "INPUT_STEREO then reads past the list",
+	 &first_oscillator_type_differs},
     {plugin::kDelugeInstrument, "osc2/type", "as osc1/type", &second_oscillator_type_differs},
     {SettingGroupId::SONG, "reverb/compressor/shape",
-     "the read is STANDARD; legacy's write omits the top step's special case (menu 50 stores 2147483602, not "
-     "2147483647)",
-     &compressor_shape_differs},
+	 "the read is STANDARD; legacy's write omits the top step's special case (menu 50 stores 2147483602, not "
+	 "2147483647)",
+	 &compressor_shape_differs},
     {SettingGroupId::SONG, "swingInterval",
-     "the encoder wraps over 1..9 and never offers 0 (off), though the list is 0..9", &swing_interval_differs},
+	 "the encoder wraps over 1..9 and never offers 0 (off), though the list is 0..9", &swing_interval_differs},
     {SettingGroupId::SONG, "reverb/compressor/volume",
-     "menu -1..50 truncates (stored / 21474836); no mapping kind expresses it", &reverb_volume_differs},
+	 "menu -1..50 truncates (stored / 21474836); no mapping kind expresses it", &reverb_volume_differs},
 };
 
 /// A row whose menu shows where legacy's relevance says it does not, or the reverse, in one named state of its owner.
@@ -1648,11 +1653,11 @@ inline const AppliesException kAppliesExceptions[] = {
     {plugin::kDelugeInstrument, "a kit's sound row with its arp on", "mode", false, kModeShowsPastWavetable},
     {plugin::kDelugeInstrument, "a kit's sound row with its own stutter", "mode", false, kModeShowsPastWavetable},
     {plugin::kDelugeInstrument, "an FM synth whose first oscillator holds a loaded sample", "mode", false,
-     kModeShowsPastWavetable},
+	 kModeShowsPastWavetable},
     {plugin::kDelugeInstrument, "an FM synth whose first oscillator holds a sample", "mode", false,
-     kModeShowsPastWavetable},
+	 kModeShowsPastWavetable},
     {plugin::kDelugeInstrument, "a synth playing a loaded wavetable and a sample with no file", "mode", false,
-     kModeShowsPastWavetable},
+	 kModeShowsPastWavetable},
     {plugin::kDelugeInstrument, "a synth playing a sample and a wavetable", "mode", false, kModeShowsPastWavetable},
     {plugin::kDelugeInstrument, "a synth playing loaded samples", "mode", false, kModeShowsPastWavetable},
     {plugin::kDelugeInstrument, "a synth playing samples with no file", "mode", false, kModeShowsPastWavetable},

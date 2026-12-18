@@ -15,8 +15,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

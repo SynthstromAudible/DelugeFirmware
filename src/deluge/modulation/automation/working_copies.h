@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
 #include "model/channel/working_copy_table.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 class ParamCollection;
 class ParamCollectionSummary;

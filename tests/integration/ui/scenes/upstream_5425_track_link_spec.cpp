@@ -3,31 +3,36 @@
 // a preset save between the two moves the undo's baseline with it, keeping in a shift of every clip's offset what an
 // int32 baseline cannot hold.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
-#include "processing/sound/sound_instrument.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
+#include "project/param_node.h"
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include "ui/controls/sink.h"
 
-#include "support/spec_main.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

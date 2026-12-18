@@ -16,9 +16,12 @@
  */
 #include "synth/sources/input/live/live_input.h"
 #include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "synth/sources/input/audio_input_port.h"
+#include "synth/sources/input/input_channel.h"
 
-#include <cstddef>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::synth {
 

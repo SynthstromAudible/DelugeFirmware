@@ -1472,6 +1472,53 @@ class ProbeTest(unittest.TestCase):
     def test_cargo_is_present(self):
         self.assertTrue(hr.probe("cargo", Path.cwd()))
 
+    def _toolchain(self, *headers: str) -> Path:
+        """A fake toolchain checkout: toolchain/current with ATfE's clang++ and @p headers, relative to current/."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        current = root / "toolchain/current"
+        for path in ("atfe/bin/clang++", *headers):
+            (current / path).parent.mkdir(parents=True, exist_ok=True)
+            (current / path).write_text("")
+        return root
+
+    GNU_HEADER = "arm-none-eabi-gcc/arm-none-eabi/include/stdio.h"
+    LLVM_HEADER = "llvm-runtimes/include/c++/v1/version"
+
+    def test_dbt_toolchain_under_gnu_needs_the_gcc_sysroot(self):
+        root = self._toolchain(self.LLVM_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "gnu"}
+        ):
+            self.assertFalse(hr.probe("dbt-toolchain", root))
+        root = self._toolchain(self.GNU_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "gnu"}
+        ):
+            self.assertTrue(hr.probe("dbt-toolchain", root))
+
+    def test_dbt_toolchain_under_llvm_needs_the_llvm_runtimes(self):
+        root = self._toolchain(self.GNU_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "llvm"}
+        ):
+            self.assertFalse(hr.probe("dbt-toolchain", root))
+        root = self._toolchain(self.LLVM_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "llvm"}
+        ):
+            self.assertTrue(hr.probe("dbt-toolchain", root))
+
+    def test_dbt_toolchain_follows_the_configured_tree_without_the_variable(self):
+        root = self._toolchain(self.LLVM_HEADER)
+        (root / "build").mkdir()
+        (root / "build/CMakeCache.txt").write_text("DELUGE_RUNTIMES:STRING=llvm\n")
+        env = {k: v for k, v in os.environ.items() if k != "DELUGE_RUNTIMES"}
+        env["DBT_TOOLCHAIN_PATH"] = str(root)
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertTrue(hr.probe("dbt-toolchain", root))
+
     def test_every_requirement_key_has_a_fix_hint(self):
         for key in hr.PROBES:
             self.assertTrue(hr.PROBES[key], f"{key} has no fix hint")
@@ -1966,28 +2013,48 @@ class CtestStepsTest(unittest.TestCase):
 
 
 class NeedsConfigureTest(unittest.TestCase):
-    def test_a_toolchain_tree_is_reused(self):
-        # A toolchain file sets the compiler as a plain variable, so the cache holds no CMAKE_CXX_COMPILER entry.
+    def setUp(self):
         root = Path(tempfile.mkdtemp())
-        source, tree = root / "src", root / "build"
-        source.mkdir()
-        tree.mkdir()
-        (tree / "CMakeCache.txt").write_text(
-            f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\n"
+        self.source, self.tree = root / "src", root / "build"
+        self.source.mkdir()
+        self.tree.mkdir()
+        (self.tree / "CMakeCache.txt").write_text(
+            f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\n"
         )
-        (tree / "build.ninja").write_text("")
-        self.assertFalse(tb.needs_configure(tree, source, "clang++"))
-        self.assertTrue(tree.is_dir())
+        self.clang = root / "bin" / "clang++"
+        self.clang.parent.mkdir()
+        self.clang.write_text("#!/bin/sh\n")
+        self.clang.chmod(0o755)
+
+    def record(self, compiler: Path) -> None:
+        # What a toolchain-file tree has: the compiler only in CMake's own record of it, never in the cache.
+        record = self.tree / "CMakeFiles" / "4.5.1" / "CMakeCXXCompiler.cmake"
+        record.parent.mkdir(parents=True)
+        record.write_text(f'set(CMAKE_CXX_COMPILER "{compiler}")\n')
+
+    def test_a_tree_with_its_compiler_is_reused(self):
+        self.record(self.clang)
+        self.assertFalse(tb.needs_configure(self.tree, self.source, str(self.clang)))
+        self.assertTrue(self.tree.is_dir())
+
+    def test_a_compiler_named_on_path_is_the_same_compiler(self):
+        self.record(self.clang)
+        with mock.patch.dict(os.environ, {"PATH": str(self.clang.parent)}):
+            self.assertFalse(tb.needs_configure(self.tree, self.source, "clang++"))
+
+    def test_a_tree_from_another_compiler_is_removed(self):
+        self.record(Path("/elsewhere/bin/clang++"))
+        self.assertTrue(tb.needs_configure(self.tree, self.source, str(self.clang)))
+        self.assertFalse(self.tree.exists())
+
+    def test_the_cache_s_compiler_counts_over_the_record(self):
+        with (self.tree / "CMakeCache.txt").open("a") as cache:
+            cache.write(f"CMAKE_CXX_COMPILER:FILEPATH={self.clang}\n")
+        self.record(Path("/elsewhere/bin/clang++"))
+        self.assertFalse(tb.needs_configure(self.tree, self.source, str(self.clang)))
 
     def test_an_unfinished_tree_is_configured(self):
-        root = Path(tempfile.mkdtemp())
-        source, tree = root / "src", root / "build"
-        source.mkdir()
-        tree.mkdir()
-        (tree / "CMakeCache.txt").write_text(
-            f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\n"
-        )
-        self.assertTrue(tb.needs_configure(tree, source, "clang++"))
+        self.assertTrue(tb.needs_configure(self.tree, self.source, str(self.clang)))
 
 
 class RenderCardCacheTest(unittest.TestCase):

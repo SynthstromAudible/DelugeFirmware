@@ -21,10 +21,7 @@
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::synth {
 

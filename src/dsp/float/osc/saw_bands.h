@@ -18,12 +18,8 @@
 
 #include "dsp/core/sample.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
 
 /// @file
 /// @brief The band-limited saw wavetable set the float table oscillator reads.

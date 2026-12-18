@@ -1,9 +1,10 @@
 // tests/unit/deluge/io/readback_policy_spec.cpp
 #include "storage/readback_policy.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <cstring>
+
+#include "cppspec.hpp"
 
 using deluge::storage::nextReadBackStage;
 using deluge::storage::readBackBytesMatch;

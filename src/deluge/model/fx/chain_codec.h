@@ -17,16 +17,14 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 #include "model/fx/effects_owner.h"
 #include "project/controller_mapping.h"
 #include "project/main_keys.h"
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class ArpeggiatorSettings;
 class Deserializer;

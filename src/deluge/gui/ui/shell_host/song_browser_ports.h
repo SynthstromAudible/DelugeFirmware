@@ -4,7 +4,7 @@
 /// @brief The host's song-browser ports: the song loader, the song saver and the song preview reader, each over the
 ///        legacy machine that does the work.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class SongLoad;

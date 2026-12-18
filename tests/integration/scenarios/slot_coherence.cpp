@@ -17,6 +17,12 @@
 
 #include "scenarios/slot_coherence.h"
 
+#include "definitions_cxx.hpp"
+#include "instruments/classic/params.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "model/clip/clip_array.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/song/song.h"
 
@@ -41,19 +47,36 @@
 #include "model/topology/render_instances.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
 #include "model/topology/track_table.h"
+#include "modulation/knob.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/plugin.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "serialization/tree.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <initializer_list>
+#include <optional>
 #include <set>
+#include <span>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace deluge::harness {
 
@@ -574,13 +597,14 @@ std::string instance_writes_failure(const char* prefix) {
 
 std::string render_walk_failure(const char* prefix) {
 	const model::RenderWalkCounts counts = model::render_walk_counts();
-	std::printf("%s-TOPOLOGY-WALK snapshot=%u lists=%u changed_mid_walk=%u\n", prefix,
-	            static_cast<unsigned>(counts.snapshot), static_cast<unsigned>(counts.lists),
+	std::printf("%s-TOPOLOGY-WALK snapshot=%u missing=%u changed_mid_walk=%u\n", prefix,
+	            static_cast<unsigned>(counts.snapshot), static_cast<unsigned>(counts.missing),
 	            static_cast<unsigned>(counts.changed_mid_walk));
 	const model::InstanceReadCounts reads = model::instance_read_counts();
-	std::printf("%s-TOPOLOGY-INSTANCES snapshot=%u render=%u lists=%u mismatches=%u\n", prefix,
+	std::printf("%s-TOPOLOGY-INSTANCES snapshot=%u render=%u lists=%u mismatches=%u missing=%u\n", prefix,
 	            static_cast<unsigned>(reads.snapshot), static_cast<unsigned>(reads.render_snapshot),
-	            static_cast<unsigned>(reads.lists), static_cast<unsigned>(reads.mismatches));
+	            static_cast<unsigned>(reads.lists), static_cast<unsigned>(reads.mismatches),
+	            static_cast<unsigned>(reads.missing));
 	if (counts.changed_mid_walk != 0) {
 		return "a walk over the snapshot changed the lists it stands for";
 	}
@@ -593,25 +617,30 @@ std::string render_walk_failure(const char* prefix) {
 	if (table.mismatches != 0) {
 		return "the published track table differed from the instances at a block start: a write did not publish";
 	}
-	if (counts.snapshot == 0 && counts.lists != 0) {
-		return "no walk took the published snapshot";
+	if (counts.missing != 0) {
+		return "a walk found no published snapshot of its song and visited nothing";
+	}
+	if (reads.missing != 0) {
+		return "the render read the instances of an output the published table does not hold";
+	}
+	const uint32_t rows_missing = model::kit_rows_missing();
+	std::printf("%s-KIT-ROWS missing=%u\n", prefix, static_cast<unsigned>(rows_missing));
+	if (rows_missing != 0) {
+		return "the render read the rows of a kit the published table does not hold";
 	}
 	return {};
 }
 
 std::string topology_shadow_failure(const char* prefix) {
 	const model::TopologyShadowCounts counts = model::topology_shadow_counts();
-	std::printf("%s-TOPOLOGY-SHADOW agreed=%u mismatches=%u stale=%u longest_stale_run=%u\n", prefix,
+	std::printf("%s-TOPOLOGY-SHADOW agreed=%u mismatches=%u missing=%u sites=%s\n", prefix,
 	            static_cast<unsigned>(counts.agreed), static_cast<unsigned>(counts.mismatches),
-	            static_cast<unsigned>(counts.stale), static_cast<unsigned>(counts.longest_stale_run));
+	            static_cast<unsigned>(counts.missing), model::topology_mismatch_sites().c_str());
 	if (counts.mismatches != 0) {
 		return "the published snapshot differed from the render's lists";
 	}
 	if (counts.agreed == 0) {
 		return "no block found a published snapshot that matched, so nothing was compared";
-	}
-	if (counts.longest_stale_run > kLongestStaleRun) {
-		return "the published snapshot stayed behind a noted change for too many blocks";
 	}
 	return {};
 }

@@ -17,15 +17,17 @@
 
 #include "project/preset_baselines.h"
 
+#include "plugin/types/param.h"
 #include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 
@@ -110,7 +112,7 @@ void keep_values(DocParamManager& set, const DocBaselines& before, const DocBase
 	for (DocCableDepth& depth : set.cable_depths) {
 		depth.amount.clip_offset =
 		    add_saturating(depth.amount.clip_offset,
-		                   int64_t{route_amount(before, depth.depth)} - int64_t{route_amount(after, depth.depth)});
+			               int64_t{route_amount(before, depth.depth)} - int64_t{route_amount(after, depth.depth)});
 	}
 	for (DocMidiParam& cc : set.midi_params) {
 		cc.param.clip_offset =

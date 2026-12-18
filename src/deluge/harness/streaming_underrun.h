@@ -38,7 +38,7 @@
 
 #if DELUGE_UNDERRUN_COUNTERS
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::harness {
 

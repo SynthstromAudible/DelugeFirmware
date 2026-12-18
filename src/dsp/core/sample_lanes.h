@@ -17,13 +17,13 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
+#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
-#include <concepts>
-#include <cstddef>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief Sample lanes: one voice's consecutive samples in the lanes of a pack (lane l is sample i + l), against the

@@ -1,13 +1,18 @@
 #include "ui/scenes/automation/automation_scene.h"
-
+#include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "project/note_params.h"
+#include "project/param_address.h"
 #include "project/track_kind.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -15,6 +20,8 @@
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
@@ -24,13 +31,15 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/scale_outcome.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
+#include "ui/widgets/core/input.h"
 
-#include <algorithm>
-#include <bitset>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 
@@ -312,7 +321,7 @@ std::optional<project::ParamAddress> AutomationScene::lane_address() const {
 
 void AutomationScene::restart_blink() {
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	blink_fired_step_ = base::kMaxOf<uint32_t>;
 	pad_selection_flash_ms_.reset();
 }
 
@@ -750,7 +759,7 @@ Result AutomationScene::open_cc_rename() {
 	ctx.model = model_;
 	ctx.ports = *ports_;
 	ctx.addresses.clip = context_.clip;
-	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= UINT8_MAX) {
+	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= base::kMaxOf<uint8_t>) {
 		ctx.midi_cc = static_cast<uint8_t>(editor->address.id.value);
 	}
 	if (ports_->automation_selection != nullptr) {
@@ -775,7 +784,7 @@ Result AutomationScene::open_cc_rename() {
 	return r;
 }
 
-Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiContext& ctx) {
+Result AutomationScene::type_button(project::TrackKind kind, bool on) {
 	if (!context_.caps().type_buttons) {
 		return handled();
 	}
@@ -922,13 +931,13 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 	}
 	switch (event.button) {
 	case ButtonId::Synth:
-		return type_button(project::TrackKind::SYNTH, on, ctx);
+		return type_button(project::TrackKind::SYNTH, on);
 	case ButtonId::Kit:
-		return type_button(project::TrackKind::KIT, on, ctx);
+		return type_button(project::TrackKind::KIT, on);
 	case ButtonId::Midi:
-		return type_button(project::TrackKind::MIDI_OUT, on, ctx);
+		return type_button(project::TrackKind::MIDI_OUT, on);
 	case ButtonId::Cv:
-		return type_button(project::TrackKind::CV, on, ctx);
+		return type_button(project::TrackKind::CV, on);
 	case ButtonId::Scale:
 		return scale_button(on, ctx);
 	case ButtonId::Keyboard:

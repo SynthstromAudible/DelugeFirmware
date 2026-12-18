@@ -3,8 +3,7 @@
 /// @file
 /// @brief The markers of a sample range: where playback starts and ends, and where its loop does.
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

@@ -1,15 +1,20 @@
 #include "support/frames.h"
 #include "ui/gfx/oled/canvas.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/meters.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <math.h>
+#include <string>
+
+#include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
-
-#include "support/spec_main.h"
-#include <cmath>
-#include <cstdlib>
-#include <string>
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -417,7 +422,7 @@ void renderInHorizontalMenu(Canvas& image, int32_t slot_x, int32_t slot_y, int32
 		return drawSidechainDucking(image, slot_x, slot_y, slot_w, value, max_value);
 	default: {
 		const std::string paramValue = std::to_string(value);
-		return image.draw_string_centered(paramValue.c_str(), slot_x, slot_y + 2, 9, 10, slot_w);
+		return image.draw_string_centered(paramValue.c_str(), slot_x, slot_y + 2, 10, slot_w);
 	}
 	}
 }

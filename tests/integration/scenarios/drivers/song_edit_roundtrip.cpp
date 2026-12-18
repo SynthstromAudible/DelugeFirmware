@@ -15,11 +15,16 @@
 //
 // Exit: 0 = edit persisted; 1 = load error; 2 = usage/IO; 3 = edit not applied / not persisted.
 
+#include "definitions_cxx.hpp"
+#include "dsp/fixed/pitch/fine_tune.h"
+#include "effects/words.h"
+#include "instruments/classic/composed_state.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -27,7 +32,9 @@
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_params.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -38,14 +45,24 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "modulation/sync.h"
+#include "plugin/types/param.h"
+#include "plugin/types/sync.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/arrangement.h"
 #include "project/codec.h"
+#include "project/groove.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
 #include "support/record_state.h"
@@ -69,11 +86,15 @@
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
+#include "synth/voice/sound_config.h"
 #include <cctype>
 #include <optional>
 #include <regex>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;
@@ -550,7 +571,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr); // drop transient view state (see song_roundtrip.cpp)
 	return song;
 }
@@ -752,7 +773,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 							midiIdSeen++;
 							deluge::project::ParamAddress addr =
 							    deluge::bridge::addressOf(deluge::project::OwnerId::clip(clip->id()),
-							                              params::Kind::Midi, midi->params[i].cc, std::nullopt);
+								                          params::Kind::Midi, midi->params[i].cc, std::nullopt);
 							midiIdOk += (song->project.resolveParam(addr) == midi->docForParam(i)) ? 1 : 0;
 						}
 					}
@@ -1003,7 +1024,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			std::fprintf(io.err, "GROOVE FAIL: swingInterval ahead of inputTickMagnitude reads differently\n");
 			return 3;
 		}
-		currentSong = reloaded;
+		deluge::test::make_current(reloaded);
 	}
 
 	// A song file without inputTickMagnitude stores its sync values relative to the magnitude the new song starts
@@ -1030,7 +1051,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			             deluge::plugin::index_of(song2->project.groove.swing_interval), expected, magnitude);
 			return 3;
 		}
-		currentSong = reloaded;
+		deluge::test::make_current(reloaded);
 	}
 
 	if (macroClipId) {
@@ -1086,7 +1107,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			std::fprintf(io.err, "MACRO FAIL: a legacy song's output-cycle macro lost its output\n");
 			return 3;
 		}
-		currentSong = reloaded;
+		deluge::test::make_current(reloaded);
 	}
 
 	// The save (gen1) assigns ids, so on reload every audio clip's unpatched params must be
@@ -1405,7 +1426,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 					int32_t cc = midi->params[i].cc;
 					deluge::project::ParamAddress addr =
 					    deluge::bridge::addressOf(deluge::project::OwnerId::clip(*clipId),
-					                              deluge::modulation::params::Kind::Midi, cc, std::nullopt);
+						                          deluge::modulation::params::Kind::Midi, cc, std::nullopt);
 					if (reloaded->project.resolveParam(addr) != midi->docForParam(i)) {
 						std::fprintf(io.err, "S4c FAIL: MIDI doc() != bound store (mis-keyed cc)\n");
 						return 3;

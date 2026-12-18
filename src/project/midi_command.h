@@ -19,9 +19,7 @@
 
 #include "project/midi_device_ref.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::project {
 

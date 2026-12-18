@@ -26,8 +26,7 @@
 
 #include "ui/scenes/menu/node.h" // RelevantFn
 
-#include <span>
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

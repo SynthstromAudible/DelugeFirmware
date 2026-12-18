@@ -15,10 +15,7 @@
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

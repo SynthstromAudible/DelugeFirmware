@@ -5,12 +5,14 @@
 ///        nothing.
 
 #include "ui/views/oled/menu.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/oled/column_drawings.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
-#include "cppspec.hpp"
+#include "unit/ui/widgets/support/frames.h"
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

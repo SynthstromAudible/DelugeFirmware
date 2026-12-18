@@ -19,6 +19,7 @@
 
 // CppSpec spells `context` as a macro; a spec or scenario that includes this after cppspec.hpp must still see the
 // instrument's headers as written.
+#include "instruments/classic/words.h"
 #pragma push_macro("context")
 #undef context
 
@@ -51,7 +52,7 @@ namespace deluge::test {
 [[nodiscard]] inline std::optional<instruments::classic::SoundState>
 try_set(instruments::classic::SoundState state, std::string_view path, std::string_view text) {
 	const std::optional<serialization::Value> value =
-	    instruments::classic::canonical_setting(path, serialization::Value::makeScalar(std::string(text)));
+	    instruments::classic::canonical_setting(path, serialization::Value::make_text(std::string(text)));
 	if (!value || !instruments::classic::allows_setting(state, path, *value)) {
 		return std::nullopt;
 	}

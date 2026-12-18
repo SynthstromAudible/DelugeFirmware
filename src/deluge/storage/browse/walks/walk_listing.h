@@ -7,9 +7,7 @@
 #include "definitions_cxx.hpp"
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <cstddef>
-#include <string>
-#include <string_view>
+import std.compat;
 
 class Instrument;
 

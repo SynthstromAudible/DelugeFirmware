@@ -12,21 +12,25 @@
 /// owner in the session view; a held audition's release goes to the root that took the press, a menu editor over it
 /// notwithstanding.
 
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/session_root.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -45,8 +49,6 @@
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <bitset>
 #include <cstddef>
@@ -56,7 +58,13 @@
 #include <optional>
 #include <variant>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+#include "util/note_editor_open.h"
+
 #include "gui/ui/shell_host/note_row_edits.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.

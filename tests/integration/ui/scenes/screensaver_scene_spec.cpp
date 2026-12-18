@@ -43,14 +43,19 @@
 /// (`Screensaver::consumeFrameDirty` in `hid/display/screensaver.h`, `OLED::sendMainImage` in `hid/display/oled.cpp`,
 /// whose port is the shell's `RepaintGate`). Counted as uncovered.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
+#include "libdeluge/board.h"
+#include "project/device_settings.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "storage/flash_storage.h"
 
@@ -58,15 +63,18 @@
 #include "support/oracle_starfield.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/rainfall.h"
+#include "ui/widgets/oled/starfield.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kFrameIntervalMs;

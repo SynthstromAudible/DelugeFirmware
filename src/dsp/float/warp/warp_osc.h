@@ -18,6 +18,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/supersaw_tuning.h"
 #include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/math/blep.h"
@@ -33,17 +34,8 @@
 #include "dsp/float/wavetable/rotate.h"
 #include "dsp/float/wavetable/table.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
-#include <span>
-#include <tuple>
-#include <utility>
 
 /// @file
 /// @brief fp::warp::Osc: one oscillator with two warp slots, rendered stage-major at 1× or 2×.
@@ -356,7 +348,7 @@ struct SlotBlockT {
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields =
 	    std::tuple{&SlotBlockT::depth,   &SlotBlockT::a,         &SlotBlockT::b,  &SlotBlockT::c,
-	               &SlotBlockT::k_whole, &SlotBlockT::ratio_inc, &SlotBlockT::wet};
+		           &SlotBlockT::k_whole, &SlotBlockT::ratio_inc, &SlotBlockT::wet};
 };
 
 /// @brief An oscillator's block values over V: its increment, pulse width, table band and slots.

@@ -11,7 +11,10 @@
 /// with the same seam answering: so SAME NAME, the popups and the recorded saves come from the same code legacy's side
 /// ran, and only the write is left out. Both must draw and do the same at every step.
 
+#include "gui/l10n/language.h"
+#include "libdeluge/control_surface.h"
 #include "project/lane_write_scope.h"
+#include "serialization/value.h"
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -24,7 +27,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/preset_save_port.h"
 #include "model/clip/instrument_clip.h"
@@ -33,35 +35,43 @@
 #include "processing/sound/sound_drum.h"
 #include "storage/save/document_jobs.h"
 #include "storage/save/document_save_seam.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-#include "project/note_address.h"
 #include "serialization/value.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
-#include <span>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 
@@ -134,7 +144,7 @@ struct SongScope {
 		}
 		if (spec.saves == Saves::KitRow) {
 			drum = fx::add_drum<SoundDrum>(song);
-			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(spec.name));
+			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(spec.name));
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 				drum->set_path(spec.dir);

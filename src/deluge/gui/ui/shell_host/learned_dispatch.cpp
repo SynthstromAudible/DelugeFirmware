@@ -4,9 +4,12 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "io/midi/follow_host.h"
 #include "io/midi/mapping_index.h"
-#include "io/midi/midi_device.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/learned.h"
 #include "util/containers.h"
 
@@ -17,10 +20,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::midi {
 

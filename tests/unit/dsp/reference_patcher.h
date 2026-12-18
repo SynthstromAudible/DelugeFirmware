@@ -12,7 +12,6 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"

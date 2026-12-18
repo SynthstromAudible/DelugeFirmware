@@ -19,10 +19,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The float warp wavetable's geometry (T0's frame-major layout, docs/dev/a9_dsp_performance.md, "Float

@@ -3,7 +3,7 @@
 /// @brief A new sample drum for a kit row: the model's half of the drum creator's entry, and of a kit row's
 ///        recording.
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 
 class InstrumentClip;
 class NoteRow;

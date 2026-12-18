@@ -3,7 +3,7 @@
 /// @file
 /// @brief How long a clip's sequence may be, and the zoom that shows all of the longest one.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

@@ -14,13 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_lanes.h"
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
+#include "dsp/core/pack.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

@@ -7,20 +7,24 @@
 ///        `origin/main:src/deluge/gui/views/automation/editor_layout/note/velocity.cpp` `renderNoteSquare`), written
 ///        out pad by pad with main's colour tables, then pinned as goldens.
 
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/automation.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/param_shortcut_overview.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::AutomationData;

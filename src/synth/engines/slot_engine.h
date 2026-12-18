@@ -17,11 +17,7 @@
 
 #pragma once
 
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "synth/engines/engine.h"
-
-#include <cstdint>
-#include <optional>
 
 namespace deluge::synth {
 

@@ -2,8 +2,14 @@
 /// @brief A new clip's and row's colour: a hash of the song's colour seed and its key
 ///        (`project::colour_offset_for`), whatever random draws came before.
 
+#include "definitions_cxx.hpp"
+#include "model/edits/reversible_edit.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "support/note_edit_rig.h"
 #include "support/session_rig.h"
+#include "support/session_song.h"
 #include "support/song_load.h"
 
 #include "gui/ui/shell_host/session_edits.h"
@@ -20,23 +26,23 @@
 #include "util/colour_seed.h"
 #include "util/synth_noise.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include <expected>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
 namespace ne = deluge::ui::test::note_edit;

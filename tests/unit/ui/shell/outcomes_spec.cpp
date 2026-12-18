@@ -1,9 +1,11 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "support/mocks/fake_surfaces.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
 #include "ui/shell/shell.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstdint>
@@ -12,6 +14,9 @@
 #include <string>
 #include <vector>
 
+#include "ui/widgets/core/style.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 using deluge::base::notify::OutcomeKind;

@@ -20,10 +20,10 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/shelf_pair.h"
+#include "effects/param_fragment.h"
 #include "effects/params.h"
 
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::effects {
 

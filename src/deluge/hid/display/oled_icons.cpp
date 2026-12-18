@@ -16,7 +16,7 @@
  */
 
 #include "oled.h"
-#include <util/containers.h>
+import std.compat;
 
 namespace deluge::hid::display {
 

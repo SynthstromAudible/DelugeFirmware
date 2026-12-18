@@ -5,10 +5,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
 
-#include <array>
-#include <bitset>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief An instrument clip's main pads: each pad row's notes or kit row, the accidentals hidden behind an in-scale

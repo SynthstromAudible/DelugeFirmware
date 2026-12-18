@@ -16,11 +16,15 @@
  */
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/osc/supersaw.h"
 #include "synth/engines/engine_table.h"
 #include "synth/sources/input/input_source.h"
+#include "synth/sources/sample/sample_playback_port.h"
 #include "synth/sources/sample/sample_source.h"
+#include "synth/sources/source.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"
@@ -28,9 +32,7 @@
 #include "synth/table_rows.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
-#include <tuple>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 /// @file
 /// @brief The kinds of source an oscillator slot plays, one row each: the slot's note-on, build, lookup, binding and

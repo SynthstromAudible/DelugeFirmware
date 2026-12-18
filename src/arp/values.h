@@ -4,9 +4,9 @@
 /// @brief What an arp plays by in one block: its params' words, as its owner's param set resolved them.
 
 #include "arp/params.h"
+#include "plugin/types/param.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::arp {
 

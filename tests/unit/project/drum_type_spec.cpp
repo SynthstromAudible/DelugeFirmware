@@ -1,8 +1,8 @@
 #include "project/drum_type.h"
 
-#include "cppspec.hpp"
-
 #include <utility>
+
+#include "cppspec.hpp"
 
 using deluge::project::DrumType;
 

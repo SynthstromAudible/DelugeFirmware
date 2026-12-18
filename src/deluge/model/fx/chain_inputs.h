@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include "dsp/fixed/curves/exp_curve.h"
+#include "effects/chain_core.h"
+#include "effects/delay.h"
+#include "effects/state.h"
 #include "processing/players/param_reads.h"
 
 #include "definitions_cxx.hpp"
@@ -28,7 +32,7 @@
 #include "model/fx/chain_conversions.h"
 #include "model/fx/effects_binding.h"
 
-#include <cstdint>
+import std.compat;
 
 class ParamManager;
 class Song;

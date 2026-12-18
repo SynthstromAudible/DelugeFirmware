@@ -1,7 +1,12 @@
 // tests/unit/deluge/io/directory_spec.cpp
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "mock_file_io.h"
 #include "support/printers/io_result_printer.h"
+
+#include <cstddef>
+#include <string>
+#include <utility>
 
 #include "cppspec.hpp"
 

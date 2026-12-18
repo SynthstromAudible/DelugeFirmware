@@ -53,12 +53,13 @@
 /// @note The spec may include `gui/` and `hid/`; the library may not.
 ///       Same rule `marker_scene_spec.cpp` runs under.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/oracle_table.h"
 #include "ui/scenes/timeline/timeline.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/clip/audio_clip.h"
@@ -75,18 +76,16 @@
 
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-
 #include <charconv>
-#include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <format>
-#include <functional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::timeline::BarsBeats;
@@ -847,7 +846,7 @@ describe timeline_spec_body(
 			        const BarsBeats bb = TimelineState::bars_and_beats(number, one_bar, true);
 			        char buffer[15];
 			        snprintf(buffer, sizeof(buffer), "%d : %d : %d", static_cast<int>(bb.bar),
-			                 static_cast<int>(bb.beat), static_cast<int>(bb.sub_beat));
+					         static_cast<int>(bb.beat), static_cast<int>(bb.sub_beat));
 			        deluge::hid::display::OLED::popup.clear();
 			        display->popupTextTemporary(buffer);
 			        expect(popup_pbm()).to_equal(legacy);
@@ -876,10 +875,10 @@ describe timeline_spec_body(
 		        TimelineState port = r.port();
 		        const TimelineState::TickSquare ported =
 		            port.tick_square(static_cast<int32_t>(r.f.clip->getLivePos()),
-		                             TimelineState::TickSquareGates{.recording_linearly = false,
-		                                                            .ui_idle = true,
-		                                                            .clip_unarmed = true,
-		                                                            .max_length = r.max_length()});
+					                 TimelineState::TickSquareGates{.recording_linearly = false,
+					                                                .ui_idle = true,
+					                                                .clip_unarmed = true,
+					                                                .max_length = r.max_length()});
 
 		        const int64_t legacy = tnum("tick_square", "square");
 		        expect(int64_t{ported.square}).to_equal(legacy);
@@ -905,10 +904,10 @@ describe timeline_spec_body(
 		        port.scroll_before_following = 6;
 		        const TimelineState::TickSquare ported =
 		            port.tick_square(static_cast<int32_t>(r.f.clip->getLivePos()),
-		                             TimelineState::TickSquareGates{.recording_linearly = false,
-		                                                            .ui_idle = true,
-		                                                            .clip_unarmed = true,
-		                                                            .max_length = r.max_length()});
+					                 TimelineState::TickSquareGates{.recording_linearly = false,
+					                                                .ui_idle = true,
+					                                                .clip_unarmed = true,
+					                                                .max_length = r.max_length()});
 
 		        expect(ported.scrolled).to_be_true();
 		        expect(int64_t{port.x_scroll}).to_equal(tnum("follow_stops", "scroll"));
@@ -925,10 +924,10 @@ describe timeline_spec_body(
 		        suppressed.scroll_before_following = 12;
 		        const TimelineState::TickSquare not_restored =
 		            suppressed.tick_square(static_cast<int32_t>(r.f.clip->getLivePos()),
-		                                   TimelineState::TickSquareGates{.recording_linearly = false,
-		                                                                  .ui_idle = true,
-		                                                                  .clip_unarmed = true,
-		                                                                  .max_length = r.max_length()});
+					                       TimelineState::TickSquareGates{.recording_linearly = false,
+					                                                      .ui_idle = true,
+					                                                      .clip_unarmed = true,
+					                                                      .max_length = r.max_length()});
 
 		        expect(not_restored.scrolled).to_be_false();
 		        expect(int64_t{suppressed.x_scroll}).to_equal(tnum("follow_stops_suppressed", "scroll"));

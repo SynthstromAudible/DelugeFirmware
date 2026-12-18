@@ -3,6 +3,7 @@
 ///        navigation's time window every body answers.
 
 #include "gui/ui/shell_host/clip_frames.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "definitions_cxx.hpp"
@@ -10,8 +11,10 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "project/clip_address.h"
+#include "ui/scenes/timeline/timeline.h"
 
-#include <cstring>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

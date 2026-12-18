@@ -1,6 +1,8 @@
 #include "model/edits/clip_address_for.h"
 
 #include "model/clip/clip.h"
+#include "project/clip_address.h"
+import std;
 
 namespace deluge::edits {
 

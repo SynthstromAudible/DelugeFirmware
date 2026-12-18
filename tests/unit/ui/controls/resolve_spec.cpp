@@ -1,8 +1,19 @@
 // clang-format off
+#include "plugin/types/remote_controls.h"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
 #include "ui/controls/resolve.h"
 #include "support/printers/controls_printer.h"
 #include "support/printers/owner_id_printer.h"
 #include "support/printers/param_target_printer.h"
+#include <cstdint>
+#include <initializer_list>
+#include <optional>
+#include <variant>
+
 #include <cppspec.hpp>
 
 using namespace deluge;

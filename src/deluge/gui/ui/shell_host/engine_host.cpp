@@ -1,13 +1,13 @@
 #include "gui/ui/shell_host/engine_host.h"
 
+#include "base/notify/outcome.h"
 #include "board_config.h"
 
+#include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_follow.h"
 
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -21,7 +21,6 @@
 #include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -41,6 +40,7 @@
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
+#include "model/session/output_swaps.h"
 #include "model/song/song.h"
 #include "project/instrument_slot.h"
 #include "storage/deserializer.h"
@@ -419,14 +419,14 @@ void installEngineHost() {
 	    .read =
 	        [](Deserializer& reader, bool overwrite, bool no_scaling, bool preview_only, bool selected_drum_only) {
 		        return read_pattern(reader, shown_clip_window(),
-		                            {.overwrite = overwrite,
-		                             .no_scaling = no_scaling,
-		                             .preview_only = preview_only,
-		                             .selected_drum_only = selected_drum_only});
+				                    {.overwrite = overwrite,
+				                     .no_scaling = no_scaling,
+				                     .preview_only = preview_only,
+				                     .selected_drum_only = selected_drum_only});
 	        },
 	    .clear = [](bool selected_drum_only) { clear_for_pattern(selected_drum_only); },
 	    .write = [](Serializer& writer,
-	                bool selected_drum_only) { write_pattern(writer, shown_clip_window(), selected_drum_only); },
+		            bool selected_drum_only) { write_pattern(writer, shown_clip_window(), selected_drum_only); },
 	});
 }
 

@@ -1,4 +1,11 @@
 #include "gui/ui/menu_view_of.h"
+#include "model/drum/midi_drum.h"
+#include "model/lane_owner.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 
 #include "model/clip/instrument_clip.h"
@@ -13,9 +20,10 @@
 #include "support/song_fixture.h"
 #include "ui/scenes/menu/node.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
+#include <cstdint>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

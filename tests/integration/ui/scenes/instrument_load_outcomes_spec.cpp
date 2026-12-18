@@ -10,10 +10,9 @@
 #include "support/popup_capture.h"
 #include "util/outcome.h"
 
-#include "cppspec.hpp"
-
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

@@ -17,17 +17,15 @@
 
 #include "synth/sources/sample/sample_source.h"
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/limits.h"
 #include "dsp/fixed/sample_format.h"
 #include "synth/sources/sample/stretch_ratio.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
+#include "synth/sources/source.h"
 #include "synth/types/loop_type.h"
-#include <algorithm> // std::fill_n, std::ranges::fill
+import std.compat;
 #include <cassert>
-#include <cstdint>
-#include <cstdlib> // std::abs
-#include <span>
-#include <utility> // std::cmp_not_equal
 
 namespace deluge::synth {
 

@@ -16,7 +16,7 @@
  */
 
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 namespace {

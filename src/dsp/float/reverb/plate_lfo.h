@@ -24,9 +24,7 @@
 #include "base/sample_rate.h" // base::kSampleRate
 #include "dsp/core/kernel.h"
 
-#include <array>
-#include <cstddef>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The plate reverb's LFO pair, as a control kernel.

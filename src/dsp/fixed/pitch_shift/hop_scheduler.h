@@ -25,9 +25,7 @@
 #include "dsp/fixed/pitch_shift/play_head.h"
 #include "dsp/fixed/sample_format.h" // kMaxSampleValue
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief When the live pitch shifter hops, and how its heads cross-fade between hops.
@@ -289,7 +287,7 @@ private:
 		const auto this_crossfade = static_cast<uint32_t>(progress_.next_crossfade_length);
 		const HopPlan plan =
 		    HopPlanner::plan(block_.phase_increment, history, heads.older.state(), this_crossfade,
-		                     progress_.samples_into_hop, start_frames_, history.frames_written(), noise);
+			                 progress_.samples_into_hop, start_frames_, history.frames_written(), noise);
 		progress_.percussive_threshold = plan.tuning.percussive_threshold;
 		progress_.next_crossfade_length = plan.tuning.crossfade_length;
 		progress_.samples_til_hop_end = plan.hop_length;

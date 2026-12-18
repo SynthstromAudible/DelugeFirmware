@@ -17,28 +17,50 @@
 
 #include "model/project_bridge/controls_bridge.h"
 
+#include "base/error.h"
+#include "base/function_ref.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "host/chains/naming.h"
+#include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/naming.h"
+#include "instruments/classic/pages.h"
+#include "instruments/classic/route_key.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
 #include "io/debug/log.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_controls.h"
 #include "model/fx/effects_binding.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/output.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
+#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
-#include "processing/audio_output.h"
+#include "modulation/knob_target.h"
+#include "modulation/params/param.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/param_naming.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
+#include "project/param_address.h"
+#include "serialization/firmware_version.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
 
-#include <array>
+import std.compat;
 
 namespace deluge::bridge {
 
@@ -219,12 +241,12 @@ std::optional<deluge::project::ControlsAddress> controlsAddressOf(::Sound& sound
 		auto& drum = static_cast<SoundDrum&>(sound);
 		return drum.doc() != nullptr && drum.id()
 		           ? std::optional{deluge::project::ControlsAddress{Kind::DRUM, *drum.id()}}
-		           : std::nullopt;
+				   : std::nullopt;
 	}
 	auto& synth = static_cast<SoundInstrument&>(sound);
 	return synth.doc() != nullptr && synth.id()
 	           ? std::optional{deluge::project::ControlsAddress{Kind::OUTPUT, *synth.id()}}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 namespace {
@@ -397,8 +419,16 @@ deluge::project::CodecPlugins codecPlugins() {
 	                                                                deluge::host::chains::kNaming};
 	return {.namings = namings,
 	        .chains = chainCodec(),
-	        .instruments = {
-	            .decode = &decodeInstrument, .encode = &encodeInstrument, .decode_cable_depths = &decodeCableDepths}};
+	        .instruments = {.decode = &decodeInstrument,
+	                        .encode = &encodeInstrument,
+	                        .decode_cable_depths = &decodeCableDepths,
+	                        .decode_cable_list = &decodeCableList,
+	                        .depth_of_cable = &depthOfCableWord,
+	                        .cable_of_depth = &cableWordIdOf,
+	                        .route_key = &deluge::instruments::classic::route_key,
+	                        .route_of_key = &deluge::instruments::classic::route_of_key,
+	                        .encode_cable_list = &deluge::instruments::classic::encode_cable_list,
+	                        .target_is_live = &deluge::instruments::classic::target_is_live}};
 }
 
 } // namespace deluge::bridge

@@ -1,4 +1,3 @@
-#include "cppspec.hpp"
 #include "support/golden_update.h"
 
 #include <algorithm>
@@ -8,12 +7,16 @@
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <signal.h>
 #include <sstream>
+#include <stdlib.h>
 #include <string>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
+
+#include "cppspec.hpp"
 
 // The C++ side of `./dbt test --update`: the switch, and the lines it leaves in the update log. The lines and the
 // descriptions are the ones scripts/tasks/golden_update.py writes, so the runner reads both sides alike.

@@ -32,9 +32,7 @@
 /// the legacy source that `tests/integration/ui/scenes/screensaver_scene_spec.cpp` runs against this class
 /// frame by frame.
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

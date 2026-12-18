@@ -9,9 +9,7 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

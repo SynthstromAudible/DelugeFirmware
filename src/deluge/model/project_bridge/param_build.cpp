@@ -16,8 +16,13 @@
  */
 
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_store_handle.h"
 
 #include "arp/params.h"
+#include "base/error.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -28,9 +33,11 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -38,8 +45,15 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/edit_guard.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include "synth/modulation/cable.h"
+import std.compat;
 
 namespace deluge::bridge {
 
@@ -100,7 +114,7 @@ Error setup(Shape shape, ParamManagerForTimeline& into) {
 }
 
 /// Make @p cables the cables @p slot names, its depths and records the slot's. False when out of memory.
-bool build_cables(project::DocParamManager& slot, PatchCableSet& cables) {
+bool build_cables(project::DocParamManager& slot, const ParamStoreHandle& store, PatchCableSet& cables) {
 	for (const project::DocCable& cable : slot.cables) {
 		synth::CableTarget target;
 		PatchSource source;
@@ -109,27 +123,28 @@ bool build_cables(project::DocParamManager& slot, PatchCableSet& cables) {
 			return false;
 		}
 	}
-	cables.bindDepthsExternal(slot.cable_depths);
-	cables.bindCables(slot.cables);
+	cables.bindDepthsExternal(store);
+	cables.bindCables(store);
 	return true;
 }
 
 /// Make @p midi's CCs the ones @p slot names, reading their lanes there. False when out of memory.
-bool build_ccs(project::DocParamManager& slot, MIDIParamCollection& midi) {
+bool build_ccs(project::DocParamManager& slot, const ParamStoreHandle& store, MIDIParamCollection& midi) {
 	for (const project::DocMidiParam& cc : slot.midi_params) {
 		if (midi.params.getOrCreateParamFromCC(cc.cc, project::base_value(midi.baselineOf(cc.cc), cc.param))
 		    == nullptr) {
 			return false;
 		}
 	}
-	midi.bindDomMidiExternal(&slot.midi_params);
+	midi.bindTreeMidi(store);
 	return true;
 }
 
-/// The baselines a manager built for an owner reads: @p owner's in @p project, or none.
+/// The baselines a manager built for an owner reads (@p owner's in @p model, or none), and where its lanes are.
 struct Frame {
-	const project::Baselines* baselines;
+	const project::Song* model;
 	project::OwnerId owner;
+	ParamStoreHandle store;
 };
 
 /// Bind @p set to its store in @p slot as it stands there, or, when the slot holds none, make the set's defaults the
@@ -140,15 +155,15 @@ void bind_set(project::DocParamManager& slot, ParamSet& set, ParamCollectionSumm
 		return;
 	}
 	if (store->has_value()) {
-		set.setBaselineOwner(frame.baselines, frame.owner);
-		set.bindDomStoreExternal(&**store);
+		set.setBaselineOwner(frame.model, frame.owner);
+		set.bindTreeStore(frame.store);
 		set.projectFromStoreAfterRead(&summary);
 		return;
 	}
 	set.bindDomStore();
 	*store = *set.domStore();
-	set.bindDomStoreExternal(&**store);
-	set.rebaseTo(frame.baselines, frame.owner);
+	set.bindTreeStore(frame.store);
+	set.rebaseTo(frame.model, frame.owner);
 }
 
 } // namespace
@@ -161,8 +176,9 @@ bool build_from_model(project::Song& project, const ParamOwner& owner, const Par
 	}
 	project::DocParamManager& slot = tree_slot(project, key);
 	const std::optional<project::OwnerId> owner_of_lanes = baseline_owner_of(project, key);
-	const Frame frame{.baselines = owner_of_lanes ? &project.baselines : nullptr,
-	                  .owner = owner_of_lanes.value_or(project::OwnerId{})};
+	const Frame frame{.model = owner_of_lanes ? &project : nullptr,
+	                  .owner = owner_of_lanes.value_or(project::OwnerId{}),
+	                  .store = ParamStoreHandle{.model = &project, .owner = key}};
 	for (ParamCollectionSummary& summary : into.summaries) {
 		ParamCollection* collection = summary.paramCollection;
 		if (collection == nullptr) {
@@ -173,12 +189,12 @@ bool build_from_model(project::Song& project, const ParamOwner& owner, const Par
 		case params::Kind::Expression: // a clip's or a row's own: it stays with the clip, and is never built here
 			break;
 		case params::Kind::PatchCable:
-			collection->setBaselineOwner(frame.baselines, frame.owner);
-			built = build_cables(slot, *static_cast<PatchCableSet*>(collection));
+			collection->setBaselineOwner(frame.model, frame.owner);
+			built = build_cables(slot, frame.store, *static_cast<PatchCableSet*>(collection));
 			break;
 		case params::Kind::Midi:
-			collection->setBaselineOwner(frame.baselines, frame.owner);
-			built = build_ccs(slot, *static_cast<MIDIParamCollection*>(collection));
+			collection->setBaselineOwner(frame.model, frame.owner);
+			built = build_ccs(slot, frame.store, *static_cast<MIDIParamCollection*>(collection));
 			break;
 		default:
 			bind_set(slot, *static_cast<ParamSet*>(collection), summary, frame);
@@ -488,7 +504,7 @@ void clip_destroyed(::Song& song, Clip& clip) {
 			auto node = entries.extract(project::BackedParamKey{owner_key, clipId});
 			node.key().clip_id = std::nullopt;
 			node.mapped().expression.reset(); // a clip's expression set owns its store once parked
-			entries.insert(std::move(node));  // re-linked, not moved: a manager bound to it stays bound
+			entries.insert(std::move(node));  // under its clipless key: a manager bound to the clip's key finds none
 		}
 		if (owner) {
 			rebuild_clipless(project, *owner, owner_key);

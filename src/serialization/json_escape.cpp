@@ -17,34 +17,45 @@
 
 #include "serialization/json_escape.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::serialization {
 namespace {
 
 constexpr char32_t kReplacement = 0xFFFD;
 
-void append_unit(std::string& out, uint32_t unit) {
-	static constexpr std::array<char, 16> kHex{'0', '1', '2', '3', '4', '5', '6', '7',
-	                                           '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
-	out += "\\u";
-	for (int shift = 12; shift >= 0; shift -= 4) {
-		out += kHex[(unit >> shift) & 0xF];
+/// @brief A JSON string body being written, 7-bit.
+class Escaped {
+public:
+	/// @brief Write one UTF-16 unit as `\uXXXX`.
+	void unit(uint32_t unit) {
+		static constexpr std::array<char, 16> kHex{'0', '1', '2', '3', '4', '5', '6', '7',
+		                                           '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
+		text_ += "\\u";
+		for (int shift = 12; shift >= 0; shift -= 4) {
+			text_ += kHex[(unit >> shift) & 0xF];
+		}
 	}
-}
+	/// @brief Write a code point as one unit, or a surrogate pair above U+FFFF.
+	void code_point(char32_t code_point) {
+		if (code_point > 0xFFFF) {
+			const uint32_t offset = code_point - 0x10000;
+			unit(0xD800 + (offset >> 10));
+			unit(0xDC00 + (offset & 0x3FF));
+			return;
+		}
+		unit(code_point);
+	}
+	/// @brief Write text that needs no escape.
+	void raw(std::string_view text) { text_ += text; }
+	/// @brief Write one character that needs no escape.
+	void raw(char c) { text_ += c; }
+	/// @brief The text written.
+	[[nodiscard]] std::string take() && { return std::move(text_); }
 
-void append_code_point(std::string& out, char32_t code_point) {
-	if (code_point > 0xFFFF) {
-		const uint32_t offset = code_point - 0x10000;
-		append_unit(out, 0xD800 + (offset >> 10));
-		append_unit(out, 0xDC00 + (offset & 0x3FF));
-		return;
-	}
-	append_unit(out, code_point);
-}
+private:
+	std::string text_;
+};
 
 /// A decoded UTF-8 sequence: its code point and its length in bytes.
 struct Decoded {
@@ -96,43 +107,45 @@ std::optional<Decoded> decode(std::string_view text) {
 
 } // namespace
 
-void append_json_escaped(std::string& out, std::string_view text) {
+std::string json_escaped(std::string_view text) {
+	Escaped out;
 	while (!text.empty()) {
 		const auto byte = static_cast<uint8_t>(text[0]);
 		size_t consumed = 1;
 		switch (byte) {
 		case '"':
-			out += "\\\"";
+			out.raw("\\\"");
 			break;
 		case '\\':
-			out += "\\\\";
+			out.raw("\\\\");
 			break;
 		case '\n':
-			out += "\\n";
+			out.raw("\\n");
 			break;
 		case '\r':
-			out += "\\r";
+			out.raw("\\r");
 			break;
 		case '\t':
-			out += "\\t";
+			out.raw("\\t");
 			break;
 		default:
 			if (byte < 0x20) {
-				append_unit(out, byte);
+				out.unit(byte);
 			}
 			else if (byte < 0x80) {
-				out += static_cast<char>(byte);
+				out.raw(static_cast<char>(byte));
 			}
 			else if (const auto decoded = decode(text)) {
-				append_code_point(out, decoded->code_point);
+				out.code_point(decoded->code_point);
 				consumed = decoded->length;
 			}
 			else {
-				append_code_point(out, kReplacement);
+				out.code_point(kReplacement);
 			}
 		}
 		text.remove_prefix(consumed);
 	}
+	return std::move(out).take();
 }
 
 } // namespace deluge::serialization

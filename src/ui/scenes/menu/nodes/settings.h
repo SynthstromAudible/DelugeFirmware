@@ -85,16 +85,17 @@
 #include "ui/scenes/menu/nodes/roots.h"        // swing_interval_turn
 #include "ui/scenes/menu/nodes/scales.h"       // kDefaultActiveScalesItem
 #include "ui/scenes/menu/relevance.h"
+#include "ui/shell/profile.h"
 #include "ui/views/oled/menu_readout.h"
 
-#include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 #include "project/features.h"
-#include "project/setting_group.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/value_steps.h"
+#include "ui/widgets/oled/values.h"
 
-#include <limits>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -232,9 +233,9 @@ inline constexpr Node cv_volts = with_default_edit_pos(
     with_decimal_word(
         with_title_arg(
             with_title(with_decimal_places(setting_item(sid(String::STRING_FOR_VOLTS_PER_OCTAVE), Kind::Decimal,
-                                                        device_output_row(project::device_path::kCvVoltsPerOctave)),
-                                           2),
-                       sid(String::STRING_FOR_CV_V_PER_OCTAVE_MENU_TITLE)),
+			                                            device_output_row(project::device_path::kCvVoltsPerOctave)),
+			                               2),
+			           sid(String::STRING_FOR_CV_V_PER_OCTAVE_MENU_TITLE)),
             kTitleArgSourceIndex),
         cv_volts_word),
     1);
@@ -242,10 +243,10 @@ inline constexpr Node cv_volts = with_default_edit_pos(
 /// the same `{-9600, 9600}` two-place packing the oscillator transposes use (`sound_osc.h`'s `kTransposeRange`).
 inline constexpr Node cv_transpose =
     with_title_arg(with_title(with_decimal_places(setting_item(sid(String::STRING_FOR_TRANSPOSE), Kind::Decimal,
-                                                               device_output_row(project::device_path::kCvTranspose)),
-                                                  2),
-                              sid(String::STRING_FOR_CV_TRANSPOSE_MENU_TITLE)),
-                   kTitleArgSourceIndex);
+	                                                           device_output_row(project::device_path::kCvTranspose)),
+	                                              2),
+	                          sid(String::STRING_FOR_CV_TRANSPOSE_MENU_TITLE)),
+	               kTitleArgSourceIndex);
 inline constexpr const Node* kCvSubmenuChildren[] = {&cv_volts, &cv_transpose};
 /// `cvSubmenu{STRING_FOR_CV_OUTPUT_N, {&cvVoltsMenu, &cvTransposeMenu}}` (`origin/main:src/deluge/gui/ui/menus.cpp`).
 /// Its title is a `FormattedTitle` legacy re-formats per output (`setCvNumberForTitle` in the same file), as are
@@ -264,9 +265,9 @@ inline constexpr Node cv_submenu =
 /// uses the title for both, as it does for `gate_off_time` just below.
 inline constexpr Node gate_mode =
     with_title_arg(with_title(setting_item(sid(String::STRING_FOR_GATE_MODE_TITLE), Kind::Enum,
-                                           device_output_row(project::device_path::kGateMode)),
-                              sid(String::STRING_FOR_GATE_MODE_TITLE)),
-                   kTitleArgSourceIndex);
+	                                       device_output_row(project::device_path::kGateMode)),
+	                          sid(String::STRING_FOR_GATE_MODE_TITLE)),
+	               kTitleArgSourceIndex);
 /// `gate::OffTime` (`origin/main:src/deluge/gui/menu_item/gate/off_time.h`), the `gate/minOffTime` row -- the one page
 /// here with no per-output state at all. Legacy names it `EMPTY_STRING` with the title
 /// `STRING_FOR_MINIMUM_OFF_TIME` (`gateOffTimeMenu` in `origin/main:src/deluge/gui/ui/menus.cpp`); a `Node` with
@@ -274,9 +275,9 @@ inline constexpr Node gate_mode =
 /// 1: the cursor starts on the units.
 inline constexpr Node gate_off_time =
     with_default_edit_pos(with_decimal_places(setting_item(sid(String::STRING_FOR_MINIMUM_OFF_TIME), Kind::Decimal,
-                                                           device_row(project::device_path::kGateMinOffTime)),
-                                              1),
-                          1);
+	                                                       device_row(project::device_path::kGateMinOffTime)),
+	                                          1),
+	                      1);
 
 /// @brief `cv::Selection::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/cv/selection.h`) and
 ///        `gate::Selection::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/gate/selection.h`).
@@ -298,14 +299,14 @@ const Node* gate_selection_chain(const MenuContext& ctx, const MenuState& state)
 
 inline constexpr Node cv_selection =
     with_value_names(with_select_chain(with_title(custom(sid(String::STRING_FOR_CV), &kCvSelectionItem),
-                                                  sid(String::STRING_FOR_CV_OUTPUTS)),
-                                       cv_selection_chain, kCvSelectionChain),
-                     kCvOutputNames);
+	                                              sid(String::STRING_FOR_CV_OUTPUTS)),
+	                                   cv_selection_chain, kCvSelectionChain),
+	                 kCvOutputNames);
 inline constexpr Node gate_selection =
     with_value_names(with_select_chain(with_title(custom(sid(String::STRING_FOR_GATE), &kGateSelectionItem),
-                                                  sid(String::STRING_FOR_GATE_OUTPUTS)),
-                                       gate_selection_chain, kGateSelectionChain),
-                     kGateOutputNames);
+	                                              sid(String::STRING_FOR_GATE_OUTPUTS)),
+	                                   gate_selection_chain, kGateSelectionChain),
+	                 kGateOutputNames);
 
 // ---------------------------------------------------------------------------------------------
 // 4. Trigger clock
@@ -315,23 +316,23 @@ inline constexpr Node gate_selection =
 /// trigger clock it follows; the device port's store does it.
 inline constexpr Node trigger_in_ppqn =
     with_title(setting_item(sid(String::STRING_FOR_PPQN), Kind::Int, device_row(project::device_path::kTriggerInPpqn)),
-               sid(String::STRING_FOR_INPUT_PPQN));
+	           sid(String::STRING_FOR_INPUT_PPQN));
 inline constexpr Node trigger_in_auto_start = setting_item(sid(String::STRING_FOR_AUTO_START), Kind::Toggle,
                                                            device_row(project::device_path::kTriggerInAutoStart));
 inline constexpr const Node* kTriggerClockInChildren[] = {&trigger_in_ppqn, &trigger_in_auto_start};
 inline constexpr Node trigger_clock_in =
     submenu(sid(String::STRING_FOR_INPUT), kTriggerClockInChildren, Layout::Vertical, nullptr,
-            sid(String::STRING_FOR_T_CLOCK_INPUT_MENU_TITLE));
+	        sid(String::STRING_FOR_T_CLOCK_INPUT_MENU_TITLE));
 
 /// `trigger::out::PPQN` (`origin/main:src/deluge/gui/menu_item/trigger/out/ppqn.h`): its write resyncs the trigger
 /// clock's output to the song's ticks; the device port's store does it.
 inline constexpr Node trigger_out_ppqn =
     with_title(setting_item(sid(String::STRING_FOR_PPQN), Kind::Int, device_row(project::device_path::kTriggerOutPpqn)),
-               sid(String::STRING_FOR_OUTPUT_PPQN));
+	           sid(String::STRING_FOR_OUTPUT_PPQN));
 inline constexpr const Node* kTriggerClockOutChildren[] = {&trigger_out_ppqn};
 inline constexpr Node trigger_clock_out =
     submenu(sid(String::STRING_FOR_OUTPUT), kTriggerClockOutChildren, Layout::Vertical, nullptr,
-            sid(String::STRING_FOR_T_CLOCK_OUT_MENU_TITLE));
+	        sid(String::STRING_FOR_T_CLOCK_OUT_MENU_TITLE));
 
 inline constexpr const Node* kTriggerClockChildren[] = {&trigger_clock_in, &trigger_clock_out};
 inline constexpr Node trigger_clock = submenu(sid(String::STRING_FOR_TRIGGER_CLOCK), kTriggerClockChildren);
@@ -350,7 +351,7 @@ inline constexpr Node midi_clock_in = with_title(
     sid(String::STRING_FOR_MIDI_CLOCK_IN));
 inline constexpr Node tempo_magnitude_matching =
     setting_item(sid(String::STRING_FOR_TEMPO_MAGNITUDE_MATCHING), Kind::Toggle,
-                 device_row(project::device_path::kTempoMagnitudeMatching));
+	             device_row(project::device_path::kTempoMagnitudeMatching));
 inline constexpr const Node* kMidiClockChildren[] = {&midi_clock_out, &midi_clock_in, &tempo_magnitude_matching};
 inline constexpr Node midi_clock = submenu(sid(String::STRING_FOR_CLOCK), kMidiClockChildren, Layout::Vertical, nullptr,
                                            sid(String::STRING_FOR_MIDI_CLOCK));
@@ -369,10 +370,10 @@ inline constexpr IntRange kFollowChannelRange{0, kFollowChannelUnassigned, 1};
 	    with_turn(                                                                                                     \
 	        with_learn(with_title_arg(                                                                                 \
 	                       int_item(sid(String::name_id), get_follow_channel<static_cast<project::FollowInput>(n)>,    \
-	                                set_follow_channel<static_cast<project::FollowInput>(n)>, kFollowChannelRange),    \
+						            set_follow_channel<static_cast<project::FollowInput>(n)>, kFollowChannelRange),    \
 	                       (n) >= 3 ? (n) - 2 : 0),                                                                    \
-	                   learn_follow_channel<static_cast<project::FollowInput>(n)>,                                     \
-	                   unlearn_follow_channel<static_cast<project::FollowInput>(n)>),                                  \
+			           learn_follow_channel<static_cast<project::FollowInput>(n)>,                                     \
+			           unlearn_follow_channel<static_cast<project::FollowInput>(n)>),                                  \
 	        turn_follow_channel),                                                                                      \
 	    lines_follow_channel<static_cast<project::FollowInput>(n)>)
 
@@ -407,8 +408,8 @@ inline constexpr Node midi_follow_channel = submenu(sid(String::STRING_FOR_CHANN
 
 inline constexpr Node midi_follow_kit_root_note =
     with_learn(setting_item(sid(String::STRING_FOR_FOLLOW_KIT_ROOT_NOTE), Kind::Int,
-                            device_row(project::device_path::kFollowKitRootNote)),
-               learn_follow_kit_root_note);
+	                        device_row(project::device_path::kFollowKitRootNote)),
+	           learn_follow_kit_root_note);
 
 /// `FollowFeedbackChannelType::getOptions`
 /// (`origin/main:src/deluge/gui/menu_item/midi/follow/follow_feedback_channel_type.h`) joins the track's label to each
@@ -417,10 +418,10 @@ inline constexpr Node midi_follow_feedback_channel =
     setting_item(sid(String::STRING_FOR_CHANNEL), Kind::Enum, device_row(project::device_path::kFollowFeedbackChannel));
 inline constexpr Node midi_follow_feedback_automation =
     setting_item(sid(String::STRING_FOR_FOLLOW_FEEDBACK_AUTOMATION), Kind::Enum,
-                 device_row(project::device_path::kFollowFeedbackAutomation));
+	             device_row(project::device_path::kFollowFeedbackAutomation));
 inline constexpr Node midi_follow_feedback_filter =
     setting_item(sid(String::STRING_FOR_FOLLOW_FEEDBACK_FILTER), Kind::Toggle,
-                 device_row(project::device_path::kFollowFeedbackFilter));
+	             device_row(project::device_path::kFollowFeedbackFilter));
 inline constexpr const Node* kMidiFollowFeedbackChildren[] = {
     &midi_follow_feedback_channel, &midi_follow_feedback_automation, &midi_follow_feedback_filter};
 inline constexpr Node midi_follow_feedback =
@@ -507,8 +508,8 @@ inline constexpr Node usb_audio_enabled = with_title(
     sid(String::STRING_FOR_USB_AUDIO));
 inline constexpr Node usb_audio_input =
     with_title(setting_item(sid(String::STRING_FOR_USB_SMART_MONITORING), Kind::Toggle,
-                            device_row(project::device_path::kUsbDirectMonitoring)),
-               sid(String::STRING_FOR_USB_INPUT));
+	                        device_row(project::device_path::kUsbDirectMonitoring)),
+	           sid(String::STRING_FOR_USB_INPUT));
 /// `usb::OutputSource` (`origin/main:src/deluge/gui/menu_item/usb/audio.h`): the main mix, then the line input.
 inline constexpr Node usb_audio_output = with_title(
     setting_item(sid(String::STRING_FOR_OUTPUT), Kind::Enum, device_row(project::device_path::kUsbOutputSource)),
@@ -526,12 +527,12 @@ inline constexpr Node kUsbPort =
 
 inline constexpr Node default_accessibility_shortcuts =
     setting_item(sid(String::STRING_FOR_DEFAULT_ACCESSIBILITY_SHORTCUTS), Kind::Toggle,
-                 device_row(project::device_path::kAccessibilityShortcuts));
+	             device_row(project::device_path::kAccessibilityShortcuts));
 /// `AccessibilityMenuHighlighting` (`origin/main:src/deluge/gui/menu_item/defaults/accessibility_menu_highlighting.h`):
 /// its write restyles main's canvas and the guest's panels; the device port's store does it.
 inline constexpr Node default_menu_highlighting =
     setting_item(sid(String::STRING_FOR_DEFAULT_ACCESSIBILITY_MENU_HIGHLIGHTING), Kind::Enum,
-                 device_row(project::device_path::kMenuHighlighting));
+	             device_row(project::device_path::kMenuHighlighting));
 inline constexpr const Node* kDefaultAccessibilityChildren[] = {&default_accessibility_shortcuts,
                                                                 &default_menu_highlighting};
 inline constexpr Node default_accessibility =
@@ -539,10 +540,10 @@ inline constexpr Node default_accessibility =
 
 inline constexpr Node default_grid_pads_unarm =
     setting_item(sid(String::STRING_FOR_DEFAULT_UI_DEFAULT_GRID_EMPTY_PADS_UNARM), Kind::Toggle,
-                 device_row(project::device_path::kGridEmptyPadsUnarm));
+	             device_row(project::device_path::kGridEmptyPadsUnarm));
 inline constexpr Node default_grid_pads_create_rec =
     setting_item(sid(String::STRING_FOR_DEFAULT_UI_DEFAULT_GRID_EMPTY_PADS_CREATE_REC), Kind::Toggle,
-                 device_row(project::device_path::kGridEmptyPadsCreateRec));
+	             device_row(project::device_path::kGridEmptyPadsCreateRec));
 inline constexpr const Node* kDefaultEmptyPadChildren[] = {&default_grid_pads_unarm, &default_grid_pads_create_rec};
 inline constexpr Node default_empty_pads =
     submenu(sid(String::STRING_FOR_DEFAULT_UI_DEFAULT_GRID_EMPTY_PADS), kDefaultEmptyPadChildren);
@@ -550,10 +551,10 @@ inline constexpr Node default_empty_pads =
 /// `DefaultGridDefaultActiveMode` (`origin/main:src/deluge/gui/menu_item/defaults/grid_default_active_mode.h`).
 inline constexpr Node default_grid_active_mode =
     setting_item(sid(String::STRING_FOR_DEFAULT_UI_DEFAULT_GRID_ACTIVE_MODE), Kind::Enum,
-                 device_row(project::device_path::kGridActiveMode));
+	             device_row(project::device_path::kGridActiveMode));
 inline constexpr Node default_grid_green_selection =
     setting_item(sid(String::STRING_FOR_DEFAULT_UI_DEFAULT_GRID_ALLOW_GREEN_SELECTION), Kind::Toggle,
-                 device_row(project::device_path::kGridAllowGreenSelection));
+	             device_row(project::device_path::kGridAllowGreenSelection));
 inline constexpr const Node* kDefaultSessionGridChildren[] = {&default_grid_active_mode, &default_grid_green_selection,
                                                               &default_empty_pads};
 inline constexpr Node default_session_grid =
@@ -570,10 +571,10 @@ inline constexpr Node default_ui_session = submenu(sid(String::STRING_FOR_DEFAUL
 // *momentary*, which is what their rows hold; the device keeps the glide mode, the other sense.
 inline constexpr Node default_kb_velocity_glide =
     setting_item(sid(String::STRING_FOR_DEFAULT_UI_KB_CONTROLS_VELOCITY_MOMENTARY), Kind::Toggle,
-                 device_row(project::device_path::kVelocityMomentary));
+	             device_row(project::device_path::kVelocityMomentary));
 inline constexpr Node default_kb_modwheel_glide =
     setting_item(sid(String::STRING_FOR_DEFAULT_UI_KB_CONTROLS_MODWHEEL_MOMENTARY), Kind::Toggle,
-                 device_row(project::device_path::kModwheelMomentary));
+	             device_row(project::device_path::kModwheelMomentary));
 inline constexpr const Node* kDefaultKeyboardFunctionsChildren[] = {&default_kb_velocity_glide,
                                                                     &default_kb_modwheel_glide};
 inline constexpr Node default_keyboard_functions =
@@ -599,7 +600,7 @@ inline constexpr Node default_new_clip_type = setting_item(sid(String::STRING_FO
                                                            device_row(project::device_path::kNewClipType));
 inline constexpr Node default_use_last_clip_type =
     setting_item(sid(String::STRING_FOR_DEFAULT_USE_LAST_CLIP_TYPE), Kind::Toggle,
-                 device_row(project::device_path::kUseLastClipType));
+	             device_row(project::device_path::kUseLastClipType));
 inline constexpr const Node* kDefaultClipTypeChildren[] = {&default_new_clip_type, &default_use_last_clip_type};
 inline constexpr Node default_clip_type = submenu(sid(String::STRING_FOR_DEFAULT_CLIP_TYPE), kDefaultClipTypeChildren);
 
@@ -609,17 +610,17 @@ inline constexpr Node default_ui = submenu(sid(String::STRING_FOR_DEFAULT_UI), k
 
 inline constexpr Node default_automation_interpolate =
     setting_item(sid(String::STRING_FOR_DEFAULT_AUTOMATION_INTERPOLATION), Kind::Toggle,
-                 device_row(project::device_path::kAutomationInterpolate));
+	             device_row(project::device_path::kAutomationInterpolate));
 inline constexpr Node default_automation_clear = setting_item(
     sid(String::STRING_FOR_DEFAULT_AUTOMATION_CLEAR), Kind::Toggle, device_row(project::device_path::kAutomationClear));
 inline constexpr Node default_automation_shift = setting_item(
     sid(String::STRING_FOR_DEFAULT_AUTOMATION_SHIFT), Kind::Toggle, device_row(project::device_path::kAutomationShift));
 inline constexpr Node default_automation_nudge =
     setting_item(sid(String::STRING_FOR_DEFAULT_AUTOMATION_NUDGE_NOTE), Kind::Toggle,
-                 device_row(project::device_path::kAutomationNudgeNote));
+	             device_row(project::device_path::kAutomationNudgeNote));
 inline constexpr Node default_automation_no_audition =
     setting_item(sid(String::STRING_FOR_DEFAULT_AUTOMATION_DISABLE_AUDITION_PAD_SHORTCUTS), Kind::Toggle,
-                 device_row(project::device_path::kAutomationNoAuditionShortcuts));
+	             device_row(project::device_path::kAutomationNoAuditionShortcuts));
 inline constexpr const Node* kDefaultAutomationChildren[] = {&default_automation_interpolate, &default_automation_clear,
                                                              &default_automation_shift, &default_automation_nudge,
                                                              &default_automation_no_audition};
@@ -664,7 +665,7 @@ inline constexpr Node default_tempo = range_item(sid(String::STRING_FOR_TEMPO), 
                                                  device_row(project::device_path::kTempoLower), &kDefaultTempoSpec);
 inline constexpr Node default_swing_amount =
     range_item(sid(String::STRING_FOR_SWING_AMOUNT), sid(String::STRING_FOR_DEFAULT_SWING),
-               device_row(project::device_path::kSwingLower), &kDefaultSwingSpec);
+	           device_row(project::device_path::kSwingLower), &kDefaultSwingSpec);
 inline constexpr Node default_key = range_item(sid(String::STRING_FOR_KEY), sid(String::STRING_FOR_DEFAULT_KEY),
                                                device_row(project::device_path::kKeyLower), &kDefaultKeySpec);
 /// @}
@@ -673,10 +674,10 @@ inline constexpr Node default_key = range_item(sid(String::STRING_FOR_KEY), sid(
 /// item's `swing_interval_turn`, and names its levels against the default resolution.
 inline constexpr Node default_swing_interval =
     with_sync_name_magnitude(with_turn(with_title(setting_item(sid(String::STRING_FOR_SWING_INTERVAL), Kind::SyncLevel,
-                                                               device_row(project::device_path::kSwingInterval)),
-                                                  sid(String::STRING_FOR_DEFAULT_SWING)),
-                                       swing_interval_turn),
-                             default_resolution_magnitude);
+	                                                           device_row(project::device_path::kSwingInterval)),
+	                                              sid(String::STRING_FOR_DEFAULT_SWING)),
+	                                   swing_interval_turn),
+	                         default_resolution_magnitude);
 
 /// `defaults::DefaultScale` (`origin/main:src/deluge/gui/menu_item/defaults/scale.h`): every scale name but the user
 /// scale's, which is no default.
@@ -690,15 +691,15 @@ inline constexpr Node default_scales = submenu(sid(String::STRING_FOR_SCALE), kD
 /// `defaults::Velocity`'s write reaches the open song's instruments; the device port's store does it.
 inline constexpr Node default_velocity =
     with_title(setting_item(sid(String::STRING_FOR_VELOCITY), Kind::Int, device_row(project::device_path::kVelocity)),
-               sid(String::STRING_FOR_DEFAULT_VELOC_MENU_TITLE));
+	           sid(String::STRING_FOR_DEFAULT_VELOC_MENU_TITLE));
 /// `defaults::Magnitude` (`origin/main:src/deluge/gui/menu_item/defaults/magnitude.h`): an `Enumeration` of seven whose
 /// screen is one number, `96 << value`; it turns and clamps as an integer does. Its write moves the default swing
 /// interval by the same delta; the device port's store does it.
 inline constexpr Node default_magnitude =
     with_leaf_text(with_title(setting_item(sid(String::STRING_FOR_RESOLUTION), Kind::Int,
-                                           device_row(project::device_path::kMagnitude)),
-                              sid(String::STRING_FOR_DEFAULT_RESOL_MENU_TITLE)),
-                   default_magnitude_text);
+	                                       device_row(project::device_path::kMagnitude)),
+	                          sid(String::STRING_FOR_DEFAULT_RESOL_MENU_TITLE)),
+	               default_magnitude_text);
 inline constexpr Node default_bend_range = with_title(
     setting_item(sid(String::STRING_FOR_BEND_RANGE), Kind::Int, device_row(project::device_path::kBendRange)),
     sid(String::STRING_FOR_DEFAULT_BEND_R));
@@ -722,9 +723,9 @@ inline constexpr Node default_startup_song = setting_item(sid(String::STRING_FOR
 /// port's store does.
 inline constexpr Node default_pad_brightness =
     with_turn(with_title(setting_item(sid(String::STRING_FOR_DEFAULT_PAD_BRIGHTNESS), Kind::Int,
-                                      device_row(project::device_path::kPadBrightness)),
-                         sid(String::STRING_FOR_DEFAULT_PAD_BRIGHTNESS_MENU_TITLE)),
-              pad_brightness_turn);
+	                                  device_row(project::device_path::kPadBrightness)),
+	                     sid(String::STRING_FOR_DEFAULT_PAD_BRIGHTNESS_MENU_TITLE)),
+	          pad_brightness_turn);
 
 /// `SliceMode` (`origin/main:src/deluge/gui/menu_item/defaults/slice_mode.h`).
 inline constexpr Node default_slice_mode = with_title(
@@ -732,7 +733,7 @@ inline constexpr Node default_slice_mode = with_title(
     sid(String::STRING_FOR_DEFAULT_SLICE_MODE_MENU_TITLE));
 inline constexpr Node default_cpu_indicator =
     setting_item(sid(String::STRING_FOR_DEFAULT_HIGH_CPU_USAGE_INDICATOR), Kind::Toggle,
-                 device_row(project::device_path::kCpuIndicator));
+	             device_row(project::device_path::kCpuIndicator));
 /// `HoldTime`'s write also sets the press timer's hold in samples; the device port's store does it.
 inline constexpr Node default_hold_time = with_leaf_text(
     setting_item(sid(String::STRING_FOR_HOLD_TIME), Kind::Int, device_row(project::device_path::kHoldTime)),
@@ -746,8 +747,8 @@ inline constexpr Node screensaver_mode = setting_item(sid(String::STRING_FOR_SCR
 /// MIN"; its write re-arms both screensavers, as the mode's does.
 inline constexpr Node screensaver_timeout =
     with_value_style(setting_item(sid(String::STRING_FOR_SCREENSAVER_TIMEOUT), Kind::Int,
-                                  device_row(project::device_path::kScreensaverTimeout)),
-                     {.unit = " MIN"});
+	                              device_row(project::device_path::kScreensaverTimeout)),
+	                 {.unit = " MIN"});
 inline constexpr const Node* kScreensaverChildren[] = {&screensaver_mode, &screensaver_timeout};
 inline constexpr Node screensaver = submenu(sid(String::STRING_FOR_SCREENSAVER), kScreensaverChildren);
 
@@ -784,8 +785,8 @@ inline constexpr Node shortcuts_version = with_title(setting_item(sid(String::ST
 /// *text-entry* keyboard, not the pad-grid one `defaults::KeyboardLayout` sets.
 inline constexpr Node pads_keyboard_layout =
     with_title(setting_item(sid(String::STRING_FOR_KEYBOARD_FOR_TEXT), Kind::Enum,
-                            device_row(project::device_path::kTextKeyboardLayout)),
-               sid(String::STRING_FOR_KEY_LAYOUT));
+	                        device_row(project::device_path::kTextKeyboardLayout)),
+	           sid(String::STRING_FOR_KEY_LAYOUT));
 
 /// `menu_item::Colour` (`origin/main:src/deluge/gui/menu_item/colour.h`), the six in `coloursSubmenu`'s own order
 /// (`origin/main:src/deluge/gui/ui/menus.cpp`): each write re-renders every pad, which the device port's store does.
@@ -827,14 +828,14 @@ inline constexpr Node flash_status =
 /// `origin/main:src/deluge/gui/menu_item/record/countin.h`).
 inline constexpr Node record_count_in = with_value_style(
     with_title(setting_item(sid(String::STRING_FOR_COUNT_IN), Kind::Int, device_row(project::device_path::kCountIn)),
-               sid(String::STRING_FOR_REC_COUNT_IN)),
+	           sid(String::STRING_FOR_REC_COUNT_IN)),
     deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true});
 /// `record::Quantize::size()` is `SYNC_TYPE_TRIPLET` (`origin/main:src/deluge/model/sync.h`), the DEVICE row's range --
 /// "can't do triplets/dots for quantize" (`origin/main:src/deluge/gui/menu_item/record/quantize.h`).
 inline constexpr Node record_quantize =
     with_sync_name_magnitude(setting_item(sid(String::STRING_FOR_QUANTIZATION), Kind::SyncLevel,
-                                          device_row(project::device_path::kRecordQuantize)),
-                             relative_to_song_magnitude);
+	                                      device_row(project::device_path::kRecordQuantize)),
+	                         relative_to_song_magnitude);
 inline constexpr Node record_margins =
     setting_item(sid(String::STRING_FOR_LOOP_MARGINS), Kind::Toggle, device_row(project::device_path::kRecordMargins));
 
@@ -893,22 +894,22 @@ inline constexpr Node feature_light_shift =
     feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_LIGHT_SHIFT), project::Feature::LIGHT_SHIFT_LED);
 inline constexpr Node feature_kb_sidebar_menu_exit =
     feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_KEYBOARD_VIEW_SIDEBAR_MENU_EXIT),
-                 project::Feature::ENABLE_KEYBOARD_VIEW_SIDEBAR_MENU_EXIT);
+	             project::Feature::ENABLE_KEYBOARD_VIEW_SIDEBAR_MENU_EXIT);
 inline constexpr Node feature_launch_event_playhead = feature_item(
     sid(String::STRING_FOR_COMMUNITY_FEATURE_LAUNCH_EVENT_PLAYHEAD), project::Feature::ENABLE_LAUNCH_EVENT_PLAYHEAD);
 inline constexpr Node feature_chord_keyboard =
     feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_CHORD_KEYBOARD), project::Feature::DISPLAY_CHORD_KEYBOARD);
 inline constexpr Node feature_alt_playback_start =
     feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_ALTERNATIVE_PLAYBACK_START_BEHAVIOUR),
-                 project::Feature::ALTERNATIVE_PLAYBACK_START_BEHAVIOUR);
+	             project::Feature::ALTERNATIVE_PLAYBACK_START_BEHAVIOUR);
 inline constexpr Node feature_grid_loop_pads = feature_item(
     sid(String::STRING_FOR_COMMUNITY_FEATURE_GRID_VIEW_LOOP_PADS), project::Feature::ENABLE_GRID_VIEW_LOOP_PADS);
 inline constexpr Node feature_alt_tap_tempo =
     feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_ALTERNATIVE_TAP_TEMPO_BEHAVIOUR),
-                 project::Feature::ALTERNATIVE_TAP_TEMPO_BEHAVIOUR);
+	             project::Feature::ALTERNATIVE_TAP_TEMPO_BEHAVIOUR);
 inline constexpr Node feature_trim_from_start =
     feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_TRIM_FROM_START_OF_AUDIO_CLIP),
-                 project::Feature::TRIM_FROM_START_OF_AUDIO_CLIP);
+	             project::Feature::TRIM_FROM_START_OF_AUDIO_CLIP);
 inline constexpr Node feature_show_battery_level =
     feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_SHOW_BATTERY_LEVEL), project::Feature::SHOW_BATTERY_LEVEL);
 /// `ShortcutOverlay` is a three-option `Setting`, named in its values' order.
@@ -953,7 +954,7 @@ inline constexpr const Node* kRuntimeFeatureChildren[] = {&feature_drum_randomiz
                                                           &feature_shortcut_overlay};
 inline constexpr Node runtime_features =
     submenu(sid(String::STRING_FOR_COMMUNITY_FTS), kRuntimeFeatureChildren, Layout::Vertical, nullptr,
-            sid(String::STRING_FOR_COMMUNITY_FTS_MENU_TITLE));
+	        sid(String::STRING_FOR_COMMUNITY_FTS_MENU_TITLE));
 
 // ---------------------------------------------------------------------------------------------
 // 12-13. Battery and firmware
@@ -1026,8 +1027,8 @@ inline const BatteryLevelItem kBatteryLevelItem{};
 
 inline constexpr Node battery_level =
     with_relevant(with_title(custom(sid(String::STRING_FOR_BATTERY_LEVEL), &kBatteryLevelItem),
-                             sid(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE)),
-                  relevance::battery_shown);
+	                         sid(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE)),
+	              relevance::battery_shown);
 /// `cpu::VoiceUsage::VoiceCount` (`origin/main:src/deluge/gui/menu_item/cpu/voice_usage.h`): a counter the page
 /// samples, read-only.
 int32_t get_voice_usage_live(const MenuContext& ctx);
@@ -1037,19 +1038,21 @@ void set_voice_usage_count(const MenuContext& ctx, int32_t value);
 bool voice_usage_permitted(const MenuContext& ctx);
 inline constexpr Node voice_usage_live = with_permitted(
     with_column_name(int_item(sid(String::STRING_FOR_LIVE_VOICE_COUNT), get_voice_usage_live, set_voice_usage_count,
-                              IntRange{0, std::numeric_limits<int32_t>::max(), 1}),
-                     sid(String::STRING_FOR_LIVE)),
+	                          IntRange{.min = 0, .max = std::numeric_limits<int32_t>::max(), .step = 1}),
+	                 sid(String::STRING_FOR_LIVE)),
     voice_usage_permitted);
-inline constexpr Node voice_usage_average = with_permitted(
-    with_column_name(int_item(sid(String::STRING_FOR_AVERAGE_VOICE_COUNT), get_voice_usage_average,
-                              set_voice_usage_count, IntRange{0, std::numeric_limits<int32_t>::max(), 1}),
-                     sid(String::STRING_FOR_AVG)),
-    voice_usage_permitted);
-inline constexpr Node voice_usage_maximum = with_permitted(
-    with_column_name(int_item(sid(String::STRING_FOR_MAXIMUM_VOICE_COUNT), get_voice_usage_maximum,
-                              set_voice_usage_count, IntRange{0, std::numeric_limits<int32_t>::max(), 1}),
-                     sid(String::STRING_FOR_MAX)),
-    voice_usage_permitted);
+inline constexpr Node voice_usage_average =
+    with_permitted(with_column_name(int_item(sid(String::STRING_FOR_AVERAGE_VOICE_COUNT), get_voice_usage_average,
+	                                         set_voice_usage_count,
+	                                         IntRange{.min = 0, .max = std::numeric_limits<int32_t>::max(), .step = 1}),
+	                                sid(String::STRING_FOR_AVG)),
+	               voice_usage_permitted);
+inline constexpr Node voice_usage_maximum =
+    with_permitted(with_column_name(int_item(sid(String::STRING_FOR_MAXIMUM_VOICE_COUNT), get_voice_usage_maximum,
+	                                         set_voice_usage_count,
+	                                         IntRange{.min = 0, .max = std::numeric_limits<int32_t>::max(), .step = 1}),
+	                                sid(String::STRING_FOR_MAX)),
+	               voice_usage_permitted);
 inline constexpr const Node* kVoiceUsageChildren[] = {&voice_usage_live, &voice_usage_average, &voice_usage_maximum};
 /// `voiceUsageMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`): a FIXED page the scene samples every 500 ms
 /// (`MenuScene::tick`).
@@ -1058,7 +1061,7 @@ inline constexpr Node voice_usage =
 
 inline constexpr Node firmware_version =
     with_title(custom(sid(String::STRING_FOR_FIRMWARE_VERSION), &kFirmwareVersionItem),
-               sid(String::STRING_FOR_FIRMWARE_VER_MENU_TITLE));
+	           sid(String::STRING_FOR_FIRMWARE_VER_MENU_TITLE));
 
 // ---------------------------------------------------------------------------------------------
 

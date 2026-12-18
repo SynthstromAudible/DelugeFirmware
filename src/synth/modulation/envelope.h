@@ -18,10 +18,11 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
+#include "dsp/fixed/envelope/curve.h"
 #include "dsp/fixed/envelope/stage.h"
 #include "synth/modulation/envelope_state.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @brief The fast release a soft cull runs at, in position steps a sample.
 constexpr uint32_t kSoftCullIncrement = 65536;

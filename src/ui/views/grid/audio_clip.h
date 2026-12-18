@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/widgets/grid/frame.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief An audio clip's start and end markers on the main pads, and the grey past its end.

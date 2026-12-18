@@ -4,33 +4,41 @@
 /// @brief The fixtures and port-side predicates of the sound-root tables: a synth clip, a two-drum kit, and the
 ///        facts the spec and the menu oracle freezer both need to decide what to ask.
 
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "synth/modulation/cable.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_unison.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/profile.h"
 
-#include "ui/shell/shell.h"
+#include "ui/shell/profile.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
-#include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/patch/patch_cable.h"
 #include "processing/sound/sound_drum.h"
-#include "project/param_automation.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
-#include "support/oracle_tree.h"
 #include "support/song_fixture.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <set>
 #include <string>
@@ -45,7 +53,7 @@ using deluge::ui::scenes::menu::Node;
 /// @brief Make the song, clip and UI mode those @p ctx is read over: both the menu's reads and a reference item's reach
 ///        the same objects through one fixture.
 inline void install(const MenuContext& ctx, Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(menu_engine(ctx, *song).clip);
 	currentUIMode = ctx.affect_entire_held ? UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR : 0;
 }
@@ -142,7 +150,7 @@ inline KitRig& kit_fixture() {
 /// @brief Re-resolve the kit context with @p drum selected, and install it.
 inline MenuContext select_drum(KitRig& k, Drum* drum, bool affect_entire_held = false) {
 	static_cast<Kit*>(k.song.instrument)->select_drum(drum);
-	currentSong = k.song.song; // a context binds the app's facts and sink over the current song only
+	deluge::test::make_current(k.song.song); // a context binds the app's facts and sink over the current song only
 	MenuContext ctx = spec::ctx_of(*k.song.song, deluge::gui::menuViewOf(k.song.clip), 0, false, false, false,
 	                               /*kit_global_fx=*/false);
 	ctx.affect_entire_held = affect_entire_held;

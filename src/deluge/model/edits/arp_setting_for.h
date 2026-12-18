@@ -10,8 +10,7 @@
 
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 class ArpeggiatorSettings;
 class Drum;

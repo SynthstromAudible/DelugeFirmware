@@ -20,12 +20,10 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief FeedbackShaper: the delay's feedback gain and saturation, analog or digital, as a processor kernel.

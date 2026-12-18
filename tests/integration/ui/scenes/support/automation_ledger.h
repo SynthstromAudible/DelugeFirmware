@@ -18,10 +18,10 @@
 /// (the written cases' two halves, `ledger_cases_half`) and `automation_differential_walks_spec` (the seeded walks);
 /// `automation_differential_spec` holds the examples.
 
-#include "gui/ui/note_edit_seam.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "io/midi/mapping_index.h"
-#include "io/midi/midi_device_manager.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -33,27 +33,24 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
-#include "project/controller_mapping.h"
-#include "project/mapping_table.h"
-#include "project/midi_command.h"
+#include "project/clip_address.h"
 #include "project/owner_plugin.h"
-#include "project/param_node.h"
-#include "project/song.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
-#include "ui/scenes/automation/automation_scene.h"
-#include "ui/scenes/automation/velocity.h"
-#include "ui/scenes/bind/ports/arrangement_rows.h"
-#include "ui/scenes/bind/ports/arrangement_scroll.h"
-#include "ui/scenes/bind/ports/velocity_edits.h"
+#include "support/note_edit_rig.h"
+#include "support/popup_capture.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 
-#include "cppspec.hpp"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
@@ -68,6 +65,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -75,6 +73,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace deluge::ui::test::automation_ledger {
 
@@ -277,205 +277,205 @@ inline const std::vector<Gesture>& gestures() {
 	    {"overview_shortcut_in_and_out", 59, 11, kAll, [](K k) { return editor(k).then(to_overview()); }},
 	    {"overview_absent_shortcut", 66, 11, kAll, [](K) { return Steps{}.pad(1, 0); }},
 	    {"overview_refused_global", 63, 11, bit(K::AUDIO) | bit(K::ARRANGEMENT),
-	     [](K k) { return k == K::AUDIO ? Steps{}.pad(11, 0) : Steps{}.pad(6, 1); }},
+		 [](K k) { return k == K::AUDIO ? Steps{}.pad(11, 0) : Steps{}.pad(6, 1); }},
 	    {"expression_shortcut", 65, 11, bit(K::SYNTH) | bit(K::KIT) | bit(K::MIDI) | bit(K::CV),
-	     [](K) { return Steps{}.pad(kBendX, kBendY).then(to_overview()); }},
+		 [](K) { return Steps{}.pad(kBendX, kBendY).then(to_overview()); }},
 	    {"overview_audition", 74, 11, kAll,
-	     [](K k) { return Steps{}.pad(kAudition, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
+		 [](K k) { return Steps{}.pad(kAudition, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
 	    {"overview_mute", 70, 11, kAll,
-	     [](K k) { return Steps{}.pad(kMute, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
+		 [](K k) { return Steps{}.pad(kMute, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
 	    // A sidebar press on another drum's row under a kit row's param editor selects that drum and goes back to the
 	    // overview; the scene follows the drum the kit selects.
 	    {"editor_mute_other_drum", 219, 13, bit(K::KIT), [](K k) { return editor(k).pad(kMute, note_row(k, 1)); }},
 	    {"editor_audition_other_drum", 219, 13, bit(K::KIT),
-	     [](K k) { return editor(k).pad(kAudition, note_row(k, 1)); }},
+		 [](K k) { return editor(k).pad(kAudition, note_row(k, 1)); }},
 	    {"overview_knob_turn", 95, 11, kAll,
-	     [](K) { return Steps{}.turn(EncoderRole::GoldUpper, 3).turn(EncoderRole::GoldLower, -2); }},
+		 [](K) { return Steps{}.turn(EncoderRole::GoldUpper, 3).turn(EncoderRole::GoldLower, -2); }},
 	    {"overview_gold_push", 99, 11, kAll, [](K) { return Steps{}.tap(ButtonId::ModEnc1); }},
 	    // The select turn under a held gold knob walks the params (a MIDI clip's chooses a CC).
 	    {"overview_gold_push_select", 103, 13, kAll,
-	     [](K) { return Steps{}.hold(ButtonId::ModEnc1).turn(EncoderRole::Select, 1).release(ButtonId::ModEnc1); }},
+		 [](K) { return Steps{}.hold(ButtonId::ModEnc1).turn(EncoderRole::Select, 1).release(ButtonId::ModEnc1); }},
 	    {"overview_horizontal", 83, 11, kAll, [](K) { return Steps{}.turn(EncoderRole::Horizontal, 1); }},
 	    {"refused_buttons", 20, 11, bit(K::AUDIO) | bit(K::ARRANGEMENT),
-	     [](K) {
+		 [](K) {
 		     return Steps{}
-		         .tap(ButtonId::Scale)
-		         .tap(ButtonId::Kit)
-		         .tap(ButtonId::Synth)
-		         .tap(ButtonId::Midi)
-		         .tap(ButtonId::Cv);
+			     .tap(ButtonId::Scale)
+			     .tap(ButtonId::Kit)
+			     .tap(ButtonId::Synth)
+			     .tap(ButtonId::Midi)
+			     .tap(ButtonId::Cv);
 	     }},
 	    {"type_buttons", 30, 11, kInstrument, [](K) { return Steps{}.tap(ButtonId::Midi).tap(ButtonId::Cv); }},
 	    {"scale_toggle", 21, 11, kInstrument, [](K) { return Steps{}.tap(ButtonId::Scale).tap(ButtonId::Scale); }},
 	    {"affect_entire_toggle", 43, 11, kInstrument,
-	     [](K k) { return editor(k).tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire); }},
+		 [](K k) { return editor(k).tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire); }},
 	    {"vertical_scroll", 93, 11, kAll,
-	     [](K) { return Steps{}.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Vertical, -2); }},
+		 [](K) { return Steps{}.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Vertical, -2); }},
 	    {"transpose", 91, 11, kAll,
-	     [](K) { return Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc); }},
+		 [](K) { return Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Vertical, 1).release(ButtonId::YEnc); }},
 	    {"colour", 92, 11, kInstrument,
-	     [](K) { return Steps{}.hold(ButtonId::Shift).turn(EncoderRole::Vertical, 2).release(ButtonId::Shift); }},
+		 [](K) { return Steps{}.hold(ButtonId::Shift).turn(EncoderRole::Vertical, 2).release(ButtonId::Shift); }},
 	    // The param editor.
 	    {"single_write", 153, 12, kAll, [](K k) { return editor(k).pad(4, 3); }},
 	    {"single_write_interp_off", 57, 12, kAll,
-	     [](K k) { return editor(k).then(interpolation_toggle()).pad(4, 3).then(interpolation_toggle()); }},
+		 [](K k) { return editor(k).then(interpolation_toggle()).pad(4, 3).then(interpolation_toggle()); }},
 	    {"range_write", 154, 12, kAll, [](K k) { return editor(k).then(range()); }},
 	    {"range_write_interp_off", 154, 12, kAll,
-	     [](K k) { return editor(k).then(interpolation_toggle()).then(range()).then(interpolation_toggle()); }},
+		 [](K k) { return editor(k).then(interpolation_toggle()).then(range()).then(interpolation_toggle()); }},
 	    {"middle_press", 155, 12, kAll, [](K k) { return editor(k).down(5, 2).down(5, 6).up(5, 6).up(5, 2); }},
 	    {"range_then_knobs", 97, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .down(2, 1)
-		         .down(10, 6)
-		         .turn(EncoderRole::GoldLower, 3)
-		         .turn(EncoderRole::GoldUpper, -2)
-		         .up(10, 6)
-		         .up(2, 1);
+			     .down(2, 1)
+			     .down(10, 6)
+			     .turn(EncoderRole::GoldLower, 3)
+			     .turn(EncoderRole::GoldUpper, -2)
+			     .up(10, 6)
+			     .up(2, 1);
 	     }},
 	    {"range_then_scroll", 80, 12, kAll,
-	     [](K k) { return editor(k).down(2, 1).down(10, 6).turn(EncoderRole::Horizontal, 1).up(10, 6).up(2, 1); }},
+		 [](K k) { return editor(k).down(2, 1).down(10, 6).turn(EncoderRole::Horizontal, 1).up(10, 6).up(2, 1); }},
 	    {"held_pad_knob", 162, 12, kAll,
-	     [](K k) { return editor(k).down(6, 4).wait(600).turn(EncoderRole::GoldUpper, 2).up(6, 4); }},
+		 [](K k) { return editor(k).down(6, 4).wait(600).turn(EncoderRole::GoldUpper, 2).up(6, 4); }},
 	    {"knob_no_pad", 163, 12, kAll, [](K k) { return editor(k).turn(EncoderRole::GoldUpper, 3); }},
 	    {"knob_no_pad_interp_off", 163, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k).then(interpolation_toggle()).turn(EncoderRole::GoldUpper, 3).then(interpolation_toggle());
 	     }},
 	    {"held_pad_knob_interp_off", 162, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .then(interpolation_toggle())
-		         .down(6, 4)
-		         .wait(600)
-		         .turn(EncoderRole::GoldUpper, 2)
-		         .up(6, 4)
-		         .then(interpolation_toggle());
+			     .then(interpolation_toggle())
+			     .down(6, 4)
+			     .wait(600)
+			     .turn(EncoderRole::GoldUpper, 2)
+			     .up(6, 4)
+			     .then(interpolation_toggle());
 	     }},
 	    {"range_then_knobs_interp_off", 97, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .then(interpolation_toggle())
-		         .down(2, 1)
-		         .down(10, 6)
-		         .turn(EncoderRole::GoldLower, 3)
-		         .turn(EncoderRole::GoldUpper, -2)
-		         .up(10, 6)
-		         .up(2, 1)
-		         .then(interpolation_toggle());
+			     .then(interpolation_toggle())
+			     .down(2, 1)
+			     .down(10, 6)
+			     .turn(EncoderRole::GoldLower, 3)
+			     .turn(EncoderRole::GoldUpper, -2)
+			     .up(10, 6)
+			     .up(2, 1)
+			     .then(interpolation_toggle());
 	     }},
 	    {"pad_selection_mode", 156, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .shift_pad(kPadSelectionX, kPadSelectionY)
-		         .pad(5, 3)
-		         .turn(EncoderRole::GoldUpper, 2)
-		         .pad(9, 5)
-		         .shift_pad(kPadSelectionX, kPadSelectionY);
+			     .shift_pad(kPadSelectionX, kPadSelectionY)
+			     .pad(5, 3)
+			     .turn(EncoderRole::GoldUpper, 2)
+			     .pad(9, 5)
+			     .shift_pad(kPadSelectionX, kPadSelectionY);
 	     }},
 	    {"bipolar_write", 158, 12, kBipolar, [](K) { return Steps{}.pad(kPanX, kPanY).pad(4, 5).pad(9, 1); }},
 	    {"cable_lane", 62, 12, kSound, [](K) { return Steps{}.pad(kCableX, kCableY).pad(4, 5).then(to_overview()); }},
 	    {"shift_lane", 81, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .pad(4, 3)
-		         .hold(ButtonId::YEnc)
-		         .turn(EncoderRole::Horizontal, 1)
-		         .turn(EncoderRole::Horizontal, -2)
-		         .release(ButtonId::YEnc);
+			     .pad(4, 3)
+			     .hold(ButtonId::YEnc)
+			     .turn(EncoderRole::Horizontal, 1)
+			     .turn(EncoderRole::Horizontal, -2)
+			     .release(ButtonId::YEnc);
 	     }},
 	    {"clear_lane", 37, 12, kAll, [](K k) { return editor(k).pad(4, 3).chord(ButtonId::XEnc, ButtonId::Back); }},
 	    {"clear_all_from_overview", 36, 12, kAll,
-	     [](K k) { return editor(k).pad(4, 3).then(to_overview()).chord(ButtonId::XEnc, ButtonId::Back); }},
+		 [](K k) { return editor(k).pad(4, 3).then(to_overview()).chord(ButtonId::XEnc, ButtonId::Back); }},
 	    // The select turn between the copy and the paste is the walk's.
 	    {"copy_paste_x_enc", 32, 13, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .pad(4, 3)
-		         .chord(ButtonId::Learn, ButtonId::XEnc)
-		         .turn(EncoderRole::Select, 1)
-		         .hold(ButtonId::Learn)
-		         .chord(ButtonId::Shift, ButtonId::XEnc)
-		         .release(ButtonId::Learn);
+			     .pad(4, 3)
+			     .chord(ButtonId::Learn, ButtonId::XEnc)
+			     .turn(EncoderRole::Select, 1)
+			     .hold(ButtonId::Learn)
+			     .chord(ButtonId::Shift, ButtonId::XEnc)
+			     .release(ButtonId::Learn);
 	     }},
 	    // The select turn between the copy and the paste is the walk's.
 	    {"copy_paste_gold", 101, 13, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .pad(4, 3)
-		         .chord(ButtonId::Learn, ButtonId::ModEnc1)
-		         .turn(EncoderRole::Select, 1)
-		         .hold(ButtonId::Learn)
-		         .chord(ButtonId::Shift, ButtonId::ModEnc1)
-		         .release(ButtonId::Learn);
+			     .pad(4, 3)
+			     .chord(ButtonId::Learn, ButtonId::ModEnc1)
+			     .turn(EncoderRole::Select, 1)
+			     .hold(ButtonId::Learn)
+			     .chord(ButtonId::Shift, ButtonId::ModEnc1)
+			     .release(ButtonId::Learn);
 	     }},
 	    {"copy_paste_x_enc_same_lane", 32, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .pad(4, 3)
-		         .chord(ButtonId::Learn, ButtonId::XEnc)
-		         .pad(9, 6)
-		         .hold(ButtonId::Learn)
-		         .chord(ButtonId::Shift, ButtonId::XEnc)
-		         .release(ButtonId::Learn);
+			     .pad(4, 3)
+			     .chord(ButtonId::Learn, ButtonId::XEnc)
+			     .pad(9, 6)
+			     .hold(ButtonId::Learn)
+			     .chord(ButtonId::Shift, ButtonId::XEnc)
+			     .release(ButtonId::Learn);
 	     }},
 	    {"copy_paste_gold_same_lane", 101, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .pad(4, 3)
-		         .chord(ButtonId::Learn, ButtonId::ModEnc1)
-		         .pad(9, 6)
-		         .hold(ButtonId::Learn)
-		         .chord(ButtonId::Shift, ButtonId::ModEnc1)
-		         .release(ButtonId::Learn);
+			     .pad(4, 3)
+			     .chord(ButtonId::Learn, ButtonId::ModEnc1)
+			     .pad(9, 6)
+			     .hold(ButtonId::Learn)
+			     .chord(ButtonId::Shift, ButtonId::ModEnc1)
+			     .release(ButtonId::Learn);
 	     }},
 	    {"delete_gold", 101, 12, kAll,
-	     [](K k) { return editor(k).pad(4, 3).chord(ButtonId::Shift, ButtonId::ModEnc1); }},
+		 [](K k) { return editor(k).pad(4, 3).chord(ButtonId::Shift, ButtonId::ModEnc1); }},
 	    {"gold_push_release", 100, 12, kAll,
-	     [](K k) { return editor(k).hold(ButtonId::ModEnc0).wait(300).release(ButtonId::ModEnc0); }},
+		 [](K k) { return editor(k).hold(ButtonId::ModEnc0).wait(300).release(ButtonId::ModEnc0); }},
 	    {"scroll_zoom", 87, 12, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .pad(4, 3)
-		         .turn(EncoderRole::Horizontal, 1)
-		         .turn(EncoderRole::Horizontal, -1)
-		         .hold(ButtonId::XEnc)
-		         .turn(EncoderRole::Horizontal, 1)
-		         .turn(EncoderRole::Horizontal, -2)
-		         .release(ButtonId::XEnc);
+			     .pad(4, 3)
+			     .turn(EncoderRole::Horizontal, 1)
+			     .turn(EncoderRole::Horizontal, -1)
+			     .hold(ButtonId::XEnc)
+			     .turn(EncoderRole::Horizontal, 1)
+			     .turn(EncoderRole::Horizontal, -2)
+			     .release(ButtonId::XEnc);
 	     }},
 	    {"shift_x_enc_double", 35, 12, kInstrument,
-	     [](K k) { return editor(k).pad(4, 3).chord(ButtonId::Shift, ButtonId::XEnc); }},
+		 [](K k) { return editor(k).pad(4, 3).chord(ButtonId::Shift, ButtonId::XEnc); }},
 	    {"cross_screen", 29, 12, kAll, [](K k) { return editor(k).tap(ButtonId::CrossScreen); }},
 	    {"audio_length_arms", 34, 12, bit(K::AUDIO),
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .hold(ButtonId::Shift)
-		         .hold(ButtonId::XEnc)
-		         .turn(EncoderRole::Horizontal, 1)
-		         .release(ButtonId::XEnc)
-		         .release(ButtonId::Shift)
-		         .hold(ButtonId::YEnc)
-		         .tap(ButtonId::XEnc)
-		         .release(ButtonId::YEnc);
+			     .hold(ButtonId::Shift)
+			     .hold(ButtonId::XEnc)
+			     .turn(EncoderRole::Horizontal, 1)
+			     .release(ButtonId::XEnc)
+			     .release(ButtonId::Shift)
+			     .hold(ButtonId::YEnc)
+			     .tap(ButtonId::XEnc)
+			     .release(ButtonId::YEnc);
 	     }},
 	    // A select turn over a hold is the walk's.
 	    {"held_pad_through_select", 110, 13, kAll,
-	     [](K k) { return editor(k).down(4, 3).turn(EncoderRole::Select, 1).up(4, 3); }},
+		 [](K k) { return editor(k).down(4, 3).turn(EncoderRole::Select, 1).up(4, 3); }},
 	    // A select turn over a hold is the walk's.
 	    {"range_held_through_select", 110, 13, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .down(2, 1)
-		         .down(10, 6)
-		         .turn(EncoderRole::Select, 1)
-		         .up(10, 6)
-		         .up(2, 1)
-		         .turn(EncoderRole::GoldUpper, 1);
+			     .down(2, 1)
+			     .down(10, 6)
+			     .turn(EncoderRole::Select, 1)
+			     .up(10, 6)
+			     .up(2, 1)
+			     .turn(EncoderRole::GoldUpper, 1);
 	     }},
 	    // The walk and the menu.
 	    {"walk_forward", 106, 13, kAll,
-	     [](K) {
+		 [](K) {
 		     Steps s;
 		     for (int i = 0; i < 8; ++i) {
 			     s.turn(EncoderRole::Select, 1);
@@ -483,7 +483,7 @@ inline const std::vector<Gesture>& gestures() {
 		     return s;
 	     }},
 	    {"walk_backward", 111, 13, kAll,
-	     [](K k) {
+		 [](K k) {
 		     Steps s = editor(k);
 		     for (int i = 0; i < 6; ++i) {
 			     s.turn(EncoderRole::Select, -1);
@@ -491,9 +491,9 @@ inline const std::vector<Gesture>& gestures() {
 		     return s;
 	     }},
 	    {"walk_shift_accelerated", 102, 13, kAll,
-	     [](K k) { return editor(k).hold(ButtonId::Shift).turn(EncoderRole::Select, 2).release(ButtonId::Shift); }},
+		 [](K k) { return editor(k).hold(ButtonId::Shift).turn(EncoderRole::Select, 2).release(ButtonId::Shift); }},
 	    {"walk_cables", 108, 13, kSound,
-	     [](K) {
+		 [](K) {
 		     Steps s = Steps{}.pad(kCableX, kCableY);
 		     for (int i = 0; i < 4; ++i) {
 			     s.turn(EncoderRole::Select, 1);
@@ -501,38 +501,38 @@ inline const std::vector<Gesture>& gestures() {
 		     return s;
 	     }},
 	    {"walk_over_range", 110, 13, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .shift_pad(kPadSelectionX, kPadSelectionY)
-		         .down(2, 1)
-		         .down(10, 6)
-		         .up(10, 6)
-		         .up(2, 1)
-		         .turn(EncoderRole::Select, 1);
+			     .shift_pad(kPadSelectionX, kPadSelectionY)
+			     .down(2, 1)
+			     .down(10, 6)
+			     .up(10, 6)
+			     .up(2, 1)
+			     .turn(EncoderRole::Select, 1);
 	     }},
 	    // SELECT opens the menu at the context's root (the frames name the root and depth while it is up)...
 	    {"select_push_menu", 40, 13, kAll, [](K k) { return editor(k).tap(ButtonId::SelectEnc).tap(ButtonId::Back); }},
 	    // ... and with pad selection on and a pad held, an instrument clip's note editor root.
 	    {"select_push_note_editor", 40, 13, kAll,
-	     [](K k) {
+		 [](K k) {
 		     return editor(k)
-		         .shift_pad(kPadSelectionX, kPadSelectionY)
-		         .down(4, 3)
-		         .tap(ButtonId::SelectEnc)
-		         .up(4, 3)
-		         .tap(ButtonId::Back);
+			     .shift_pad(kPadSelectionX, kPadSelectionY)
+			     .down(4, 3)
+			     .tap(ButtonId::SelectEnc)
+			     .up(4, 3)
+			     .tap(ButtonId::Back);
 	     }},
 	    // The settings the global controls push land on the shell the scene is the root of, which the root view's shell
 	    // carries.
 	    {"shift_select_push", 41, 18, kAll,
-	     [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::SelectEnc).tap(ButtonId::Back); }},
+		 [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::SelectEnc).tap(ButtonId::Back); }},
 	    // CLIP on the menu's param seats the view under the menu through the menu's glue, which reaches the scene
 	    // through the root view's members.
 	    {"menu_view", 11, 18, kClips,
-	     [](K) { return menu_view().turn(EncoderRole::Select, 2).pad(4, 3).tap(ButtonId::Back); }},
+		 [](K) { return menu_view().turn(EncoderRole::Select, 2).pad(4, 3).tap(ButtonId::Back); }},
 	    // CLIP out to the clip view and back is the exits' and entries'.
 	    {"cable_lane_reentry", 8, 17, kSound,
-	     [](K) { return Steps{}.pad(kCableX, kCableY).tap(ButtonId::Clip).tap(ButtonId::Clip); }},
+		 [](K) { return Steps{}.pad(kCableX, kCableY).tap(ButtonId::Clip).tap(ButtonId::Clip); }},
 	    // The rename scene is pushed on the shell the scene is the root of, which the root view's shell carries.
 	    {"rename_midi_cc", 180, 18, bit(K::MIDI), [](K k) { return editor(k).shift_pad(11, 5).tap(ButtonId::Back); }},
 	    // The note editor.
@@ -542,161 +542,161 @@ inline const std::vector<Gesture>& gestures() {
 	    {"note_short_release_delete", 173, 15, kNoteEditor, [](K k) { return note_editor(k).pad(2, 3); }},
 	    // The row-length turn leaves the row one square long: the note pad is pressed on that square.
 	    {"note_held_audition_encoders", 84, 15, kNoteEditor,
-	     [](K k) {
+		 [](K k) {
 		     const uint8_t row = note_row(k, 0);
 		     return note_editor(k)
-		         .down(kAudition, row)
-		         .turn(EncoderRole::Horizontal, 1)
-		         .hold(ButtonId::XEnc)
-		         .turn(EncoderRole::Horizontal, 1)
-		         .release(ButtonId::XEnc)
-		         .hold(ButtonId::YEnc)
-		         .turn(EncoderRole::Vertical, 1)
-		         .release(ButtonId::YEnc)
-		         .up(kAudition, row)
-		         .down(0, 6)
-		         .hold(ButtonId::YEnc)
-		         .turn(EncoderRole::Vertical, 1)
-		         .release(ButtonId::YEnc)
-		         .up(0, 6);
+			     .down(kAudition, row)
+			     .turn(EncoderRole::Horizontal, 1)
+			     .hold(ButtonId::XEnc)
+			     .turn(EncoderRole::Horizontal, 1)
+			     .release(ButtonId::XEnc)
+			     .hold(ButtonId::YEnc)
+			     .turn(EncoderRole::Vertical, 1)
+			     .release(ButtonId::YEnc)
+			     .up(kAudition, row)
+			     .down(0, 6)
+			     .hold(ButtonId::YEnc)
+			     .turn(EncoderRole::Vertical, 1)
+			     .release(ButtonId::YEnc)
+			     .up(0, 6);
 	     }},
 	    {"note_velocity_nudge", 85, 15, kNoteEditor,
-	     [](K k) { return note_editor(k).down(2, 6).turn(EncoderRole::Horizontal, 1).up(2, 6); }},
+		 [](K k) { return note_editor(k).down(2, 6).turn(EncoderRole::Horizontal, 1).up(2, 6); }},
 	    {"note_probability", 105, 15, kNoteEditor,
-	     [](K k) {
+		 [](K k) {
 		     const uint8_t row = note_row(k, 0);
 		     return note_editor(k)
-		         .down(2, 6)
-		         .turn(EncoderRole::Select, 1)
-		         .up(2, 6)
-		         .down(kAudition, row)
-		         .turn(EncoderRole::Select, -1)
-		         .up(kAudition, row)
-		         .idle(600);
+			     .down(2, 6)
+			     .turn(EncoderRole::Select, 1)
+			     .up(2, 6)
+			     .down(kAudition, row)
+			     .turn(EncoderRole::Select, -1)
+			     .up(kAudition, row)
+			     .idle(600);
 	     }},
 	    {"note_to_param_editor", 67, 15, kNoteEditor, [](K k) { return note_editor(k).shift_pad(kLpfX, kLpfY); }},
 	    {"note_cross_screen", 28, 15, kNoteEditor, [](K k) { return note_editor(k).tap(ButtonId::CrossScreen); }},
 	    {"note_clear_row", 38, 15, kNoteEditor,
-	     [](K k) { return note_editor(k).chord(ButtonId::XEnc, ButtonId::Back); }},
+		 [](K k) { return note_editor(k).chord(ButtonId::XEnc, ButtonId::Back); }},
 	    {"note_empty_row", 53, 15, kNoteEditor,
-	     [](K) { return Steps{}.down(kAudition, 4).pad(kVelocityX, kVelocityY).up(kAudition, 4).pad(4, 5); }},
+		 [](K) { return Steps{}.down(kAudition, 4).pad(kVelocityX, kVelocityY).up(kAudition, 4).pad(4, 5); }},
 	    {"note_audition_other_row", 74, 15, kNoteEditor,
-	     [](K k) { return note_editor(k).pad(kAudition, note_row(k, 1)); }},
+		 [](K k) { return note_editor(k).pad(kAudition, note_row(k, 1)); }},
 	    {"note_held_audition_switch", 73, 15, kNoteEditor,
-	     [](K k) {
+		 [](K k) {
 		     const uint8_t row = note_row(k, 1);
 		     return note_editor(k).down(2, 6).down(kAudition, row).up(kAudition, row).up(2, 6);
 	     }},
 	    {"note_pad_held_through_clip", 54, 15, kNoteEditor,
-	     [](K k) { return note_editor(k).down(2, 6).tap(ButtonId::Clip).up(2, 6); }},
+		 [](K k) { return note_editor(k).down(2, 6).tap(ButtonId::Clip).up(2, 6); }},
 	    {"note_scale", 21, 15, kNoteEditor,
-	     [](K k) { return note_editor(k).tap(ButtonId::Scale).tap(ButtonId::Scale); }},
+		 [](K k) { return note_editor(k).tap(ButtonId::Scale).tap(ButtonId::Scale); }},
 	    {"learn_mute_and_audition", 69, 15, kNoteEditor & ~bit(K::KIT),
-	     [](K k) {
+		 [](K k) {
 		     const uint8_t row = note_row(k, 1);
 		     return Steps{}.hold(ButtonId::Learn).pad(kMute, row).pad(kAudition, row).release(ButtonId::Learn);
 	     }},
 	    // A kit's audition pad held under LEARN is left out: the clip view's learn flash reads the drum of each row on
 	    // screen, and the kit's rows above its drums have none (`InstrumentClipView::drawAuditionSquare`).
 	    {"learn_mute", 69, 15, bit(K::KIT),
-	     [](K k) { return Steps{}.hold(ButtonId::Learn).pad(kMute, note_row(k, 1)).release(ButtonId::Learn); }},
+		 [](K k) { return Steps{}.hold(ButtonId::Learn).pad(kMute, note_row(k, 1)).release(ButtonId::Learn); }},
 	    // LEARN held in the note editor while its row blinks: the learn flash's arm comes first, so the edited row's
 	    // audition pad draws as learn draws it, not blinking.
 	    {"learn_in_note_editor", 69, 15, bit(K::SYNTH) | bit(K::KIT),
-	     [](K k) { return note_editor(k).hold(ButtonId::Learn).release(ButtonId::Learn); }},
+		 [](K k) { return note_editor(k).hold(ButtonId::Learn).release(ButtonId::Learn); }},
 	    // SCALE held on the overview: the default root note's row flashes on its audition pad.
 	    {"scale_held_root_flash", 21, 15, bit(K::SYNTH) | bit(K::MIDI) | bit(K::CV),
-	     [](K) { return Steps{}.hold(ButtonId::Scale).release(ButtonId::Scale); }},
+		 [](K) { return Steps{}.hold(ButtonId::Scale).release(ButtonId::Scale); }},
 	    {"save_kit_row", 72, 15, bit(K::KIT),
-	     [](K k) { return Steps{}.hold(ButtonId::Save).pad(kAudition, note_row(k, 1)).release(ButtonId::Save); }},
+		 [](K k) { return Steps{}.hold(ButtonId::Save).pad(kAudition, note_row(k, 1)).release(ButtonId::Save); }},
 	    // The arrangement's sidebar: a status pad tapped twice mutes and unmutes its track, X_ENC held over it solos
 	    // and unsolos, RECORD held over it arms it (the arming view until RECORD's release), and another's tap.
 	    {"status_mute", 68, 14, bit(K::ARRANGEMENT), [](K) { return Steps{}.pad(kMute, 0).pad(kMute, 0); }},
 	    {"status_solo", 68, 14, bit(K::ARRANGEMENT),
-	     [](K) {
+		 [](K) {
 		     return Steps{}
-		         .hold(ButtonId::XEnc)
-		         .pad(kMute, 0)
-		         .release(ButtonId::XEnc)
-		         .hold(ButtonId::XEnc)
-		         .pad(kMute, 0)
-		         .release(ButtonId::XEnc);
+			     .hold(ButtonId::XEnc)
+			     .pad(kMute, 0)
+			     .release(ButtonId::XEnc)
+			     .hold(ButtonId::XEnc)
+			     .pad(kMute, 0)
+			     .release(ButtonId::XEnc);
 	     }},
 	    {"status_record_arm", 68, 14, bit(K::ARRANGEMENT),
-	     [](K) { return Steps{}.hold(ButtonId::Record).pad(kMute, 0).release(ButtonId::Record).pad(kMute, 0); }},
+		 [](K) { return Steps{}.hold(ButtonId::Record).pad(kMute, 0).release(ButtonId::Record).pad(kMute, 0); }},
 	    // RECORD held past its 500 ms opens the record-arming view: an audition pad waits while it is open, the
 	    // overview's shortcut still selects, and RECORD's release ends it, the audition pad sounding its track again.
 	    {"status_record_hold", 68, 14, bit(K::ARRANGEMENT),
-	     [](K) {
+		 [](K) {
 		     return Steps{}
-		         .hold(ButtonId::Record)
-		         .wait(600)
-		         .pad(kAudition, 0)
-		         .idle(130)
-		         .release(ButtonId::Record)
-		         .pad(kAudition, 0)
-		         .pad(kLpfX, kLpfY);
+			     .hold(ButtonId::Record)
+			     .wait(600)
+			     .pad(kAudition, 0)
+			     .idle(130)
+			     .release(ButtonId::Record)
+			     .pad(kAudition, 0)
+			     .pad(kLpfX, kLpfY);
 	     }},
 	    // The record-arming view open over the param editor: the editor's pads wait, then write after RECORD's release.
 	    {"status_record_hold_editor", 68, 14, bit(K::ARRANGEMENT),
-	     [](K k) { return editor(k).hold(ButtonId::Record).wait(600).pad(3, 3).release(ButtonId::Record).pad(3, 3); }},
+		 [](K k) { return editor(k).hold(ButtonId::Record).wait(600).pad(3, 3).release(ButtonId::Record).pad(3, 3); }},
 	    // The record-arming view open: CLIP, SESSION and KEYBOARD wait for RECORD's release. A regression pin: it
 	    // passes on a scene that never ran the arming view too, both sides leaving nothing while RECORD is held.
 	    {"status_record_hold_leaves", 68, 14, bit(K::ARRANGEMENT),
-	     [](K) {
+		 [](K) {
 		     return Steps{}
-		         .hold(ButtonId::Record)
-		         .wait(600)
-		         .tap(ButtonId::Clip)
-		         .tap(ButtonId::Session)
-		         .tap(ButtonId::Keyboard)
-		         .release(ButtonId::Record);
+			     .hold(ButtonId::Record)
+			     .wait(600)
+			     .tap(ButtonId::Clip)
+			     .tap(ButtonId::Session)
+			     .tap(ButtonId::Keyboard)
+			     .release(ButtonId::Record);
 	     }},
 	    // A row auditioned before RECORD's 500 ms: they open no arming view, then or after the audition ends (they come
 	    // once), so the next audition sounds. A regression pin: it passes on a scene that never ran the arming view
 	    // too.
 	    {"status_record_hold_audition", 68, 14, bit(K::ARRANGEMENT),
-	     [](K) {
+		 [](K) {
 		     return Steps{}
-		         .hold(ButtonId::Record)
-		         .wait(200)
-		         .down(kAudition, 0)
-		         .wait(500)
-		         .up(kAudition, 0)
-		         .idle(200)
-		         .pad(kAudition, 1)
-		         .release(ButtonId::Record);
+			     .hold(ButtonId::Record)
+			     .wait(200)
+			     .down(kAudition, 0)
+			     .wait(500)
+			     .up(kAudition, 0)
+			     .idle(200)
+			     .pad(kAudition, 1)
+			     .release(ButtonId::Record);
 	     }},
 	    {"status_in_editor", 68, 14, bit(K::ARRANGEMENT), [](K k) { return editor(k).pad(kMute, 0); }},
 	    // A row's audition held: the main pads, the velocity shortcut and the select encoder do nothing; its own status
 	    // pad does nothing, another's mutes.
 	    {"audition_held_main_pads", 55, 14, bit(K::ARRANGEMENT),
-	     [](K) {
+		 [](K) {
 		     return Steps{}
-		         .down(kAudition, 0)
-		         .pad(kLpfX, kLpfY)
-		         .pad(kVelocityX, kVelocityY)
-		         .turn(EncoderRole::Select, 1)
-		         .up(kAudition, 0);
+			     .down(kAudition, 0)
+			     .pad(kLpfX, kLpfY)
+			     .pad(kVelocityX, kVelocityY)
+			     .turn(EncoderRole::Select, 1)
+			     .up(kAudition, 0);
 	     }},
 	    {"audition_held_status", 104, 14, bit(K::ARRANGEMENT),
-	     [](K) { return Steps{}.down(kAudition, 0).pad(kMute, 0).pad(kMute, 1).up(kAudition, 0); }},
+		 [](K) { return Steps{}.down(kAudition, 0).pad(kMute, 0).pad(kMute, 1).up(kAudition, 0); }},
 	    // A row's audition held: CLIP, SESSION and KEYBOARD leave nothing, the audition still held after them.
 	    {"audition_held_leaves", 71, 14, bit(K::ARRANGEMENT),
-	     [](K) {
+		 [](K) {
 		     return Steps{}
-		         .down(kAudition, 0)
-		         .tap(ButtonId::Clip)
-		         .tap(ButtonId::Session)
-		         .tap(ButtonId::Keyboard)
-		         .up(kAudition, 0);
+			     .down(kAudition, 0)
+			     .tap(ButtonId::Clip)
+			     .tap(ButtonId::Session)
+			     .tap(ButtonId::Keyboard)
+			     .up(kAudition, 0);
 	     }},
 	    {"audition_in_editor", 71, 14, bit(K::ARRANGEMENT), [](K k) { return editor(k).pad(kAudition, 0); }},
 	    // An empty row's audition press: the arranger's own path takes it, as on `main`.
 	    {"audition_empty_row", 71, 14, bit(K::ARRANGEMENT), [](K) { return Steps{}.pad(kAudition, 7); }},
 	    // The editor scrolled past the arrangement's length and zoomed out past its widest zoom.
 	    {"scroll_zoom_limits", 87, 14, bit(K::ARRANGEMENT),
-	     [](K k) {
+		 [](K k) {
 		     Steps s = editor(k).hold(ButtonId::XEnc);
 		     for (int i = 0; i < 12; ++i) {
 			     s.turn(EncoderRole::Horizontal, -1);
@@ -711,34 +711,34 @@ inline const std::vector<Gesture>& gestures() {
 	    {"exit_clip", 26, 17, kAll, [](K) { return Steps{}.tap(ButtonId::Clip).idle(600); }},
 	    {"exit_session", 23, 17, kAll, [](K) { return Steps{}.tap(ButtonId::Session).idle(600); }},
 	    {"exit_session_and_back", 10, 17, kClips,
-	     [](K) { return Steps{}.tap(ButtonId::Session).idle(600).tap(ButtonId::Clip).idle(600); }},
+		 [](K) { return Steps{}.tap(ButtonId::Session).idle(600).tap(ButtonId::Clip).idle(600); }},
 	    {"exit_keyboard", 24, 17, kAll & ~bit(K::AUDIO), [](K) { return Steps{}.tap(ButtonId::Keyboard).idle(100); }},
 	    {"shift_clip_to_overview", 25, 17, kAll, [](K k) { return editor(k).then(to_overview()); }},
 	    {"shift_session_to_overview", 22, 17, kAll,
-	     [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::Session); }},
+		 [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::Session); }},
 	    {"held_pad_through_exit", 23, 17, kAll,
-	     [](K k) { return editor(k).down(4, 3).tap(ButtonId::Clip).tap(ButtonId::Session).up(4, 3); }},
+		 [](K k) { return editor(k).down(4, 3).tap(ButtonId::Clip).tap(ButtonId::Session).up(4, 3); }},
 	    {"held_pad_to_overview", 54, 17, kAll, [](K k) { return editor(k).down(4, 3).then(to_overview()).up(4, 3); }},
 	    {"undo_reentry", 42, 17, kClips,
-	     [](K k) { return editor(k).pad(4, 3).tap(ButtonId::Clip).idle(600).tap(ButtonId::Back).idle(600); }},
+		 [](K k) { return editor(k).pad(4, 3).tap(ButtonId::Clip).idle(600).tap(ButtonId::Back).idle(600); }},
 	    {"undo_from_overview", 42, 17, kAll,
-	     [](K k) { return editor(k).pad(4, 3).then(to_overview()).tap(ButtonId::Back); }},
+		 [](K k) { return editor(k).pad(4, 3).then(to_overview()).tap(ButtonId::Back); }},
 	    {"entry_from_clip_view", 18, 17, kClips,
-	     [](K) { return Steps{}.tap(ButtonId::Clip).idle(600).tap(ButtonId::Clip).idle(600); }},
+		 [](K) { return Steps{}.tap(ButtonId::Clip).idle(600).tap(ButtonId::Clip).idle(600); }},
 	    {"entry_from_keyboard", 18, 17, kAll & ~bit(K::AUDIO),
-	     [](K) { return Steps{}.tap(ButtonId::Keyboard).idle(100).tap(ButtonId::Keyboard).idle(600); }},
+		 [](K) { return Steps{}.tap(ButtonId::Keyboard).idle(100).tap(ButtonId::Keyboard).idle(600); }},
 	    {"type_changed_away", 2, 17, bit(K::SYNTH),
-	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::Midi).tap(ButtonId::Clip); }},
+		 [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::Midi).tap(ButtonId::Clip); }},
 	    // Another drum auditioned in the clip view while a kit row's param editor waits under it: the view, back, keeps
 	    // the param and the drum the clip view selected, as legacy resets only while it is the UI in use.
 	    {"drum_changed_away", 2, 17, bit(K::KIT),
-	     [](K k) {
+		 [](K k) {
 		     return editor(k).tap(ButtonId::Clip).pad(kAudition, note_row(k, 1)).tap(ButtonId::Clip).idle(600);
 	     }},
 	    {"kit_selection_sets_affect_entire", 3, 17, bit(K::KIT_AFFECT_ENTIRE),
-	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::AffectEntire).tap(ButtonId::Clip); }},
+		 [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::AffectEntire).tap(ButtonId::Clip); }},
 	    {"playback_begun", 16, 15, kNoteEditor,
-	     [](K k) { return note_editor(k).tap(ButtonId::Play).idle(300).tap(ButtonId::Play); }},
+		 [](K k) { return note_editor(k).tap(ButtonId::Play).idle(300).tap(ButtonId::Play); }},
 	};
 	return g;
 }
@@ -2618,7 +2618,7 @@ void select_drum_of_type() {
 	auto* const kit = static_cast<Kit*>(clip->output);
 	clip->selectedParam =
 	    project::PluginParam{.plugin = project::OwnerPlugin::INSTRUMENT,
-	                         .target = *deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]};
+		                     .target = *deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]};
 	clip->lastSelectedParamShortcutX = kLpfX;
 	clip->lastSelectedParamShortcutY = kLpfY;
 	// The view last opened on this kit, so its opening keeps the selection.
@@ -2660,7 +2660,7 @@ ExpectedRuns expected_runs(std::span<const LedgerCase> cases, Ran ran) {
 			out.scenes += scene_decides(lc) || mask_of(lc).oled_d_row == kCvEditorScreenRow
 			                      || refrozen(run_name(lc.c.name, playing))
 			                  ? 1
-			                  : 0;
+							  : 0;
 		}
 	}
 	return out;

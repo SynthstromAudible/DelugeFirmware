@@ -1,12 +1,11 @@
 #pragma once
 #include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/meters.h"
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

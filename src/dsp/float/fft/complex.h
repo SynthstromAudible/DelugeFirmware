@@ -18,7 +18,7 @@
 
 #include "dsp/core/sample.h"
 
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief fp::fft::Complex: one complex value of the float FFT.

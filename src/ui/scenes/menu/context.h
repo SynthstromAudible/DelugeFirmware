@@ -16,14 +16,14 @@
 ///       `session_view_root` / `kit_global_fx` arguments. See `context.cpp` for the branch-by-branch
 ///       mapping and for what stayed behind.
 
-#include "midi/device_id.h"
+#include "instruments/classic/sound_state.h"
+#include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/view_state.h"
 
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::project {
 class Song;

@@ -1,12 +1,13 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
-
 #include "base/divide.h"
-#include "music/western/note_names.h"
+#include "project/keyboard_state.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
-#include <algorithm>
-#include <ranges>
-#include <string>
+import std.compat;
+import deluge.music.western;
 
 namespace deluge::ui::scenes::keyboard {
 

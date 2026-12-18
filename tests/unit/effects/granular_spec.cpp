@@ -20,17 +20,20 @@
 // and reverb feed, and the State at the end; the block following the type; a pass-through without a block; and the two
 // owner kinds' entry into and exit from GRAIN.
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/granular.h"
 
 #include "dsp/core/stereo_sample.h"
+#include "effects/mod_fx.h"
 #include "granular_workloads.h"
+#include "raw_frame.h"
 #include "reference_granular.h"
 #include "util/synth_noise.h"
 
 #include "dsp/core/buffer_view.h"
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -39,6 +42,8 @@
 #include <string_view>
 #include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

@@ -1,6 +1,15 @@
 // clang-format off
 #include "board_controls.hpp"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/remote_controls.h"
+#include "project/doc_output.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
 #include "ui/controls/board.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
 #include "ui/controls/pages.h"
 #include "ui/controls/resolve.h"
 #include "ui/controls/section.h"
@@ -15,12 +24,15 @@
 #include "support/printers/remote_controls_printer.h"
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
 #include <string>
 #include <variant>
+
+#include <cppspec.hpp>
 
 using namespace deluge;
 using ui::controls::Board;
@@ -41,7 +53,7 @@ struct Fake {
 		return {.id = plugin::PluginId{"test.fake"}, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	static serialization::Value encode(const State& /*state*/, const plugin::CodecContext& /*context*/) {
-		return serialization::Value::makeMap();
+		return serialization::Value::make_map();
 	}
 	static std::expected<void, plugin::StateError> decode(const serialization::Value& /*value*/, State& /*out*/,
 	                                                      const plugin::CodecContext& /*context*/) {

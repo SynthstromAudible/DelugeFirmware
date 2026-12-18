@@ -1,6 +1,6 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::gfx::grid {
 

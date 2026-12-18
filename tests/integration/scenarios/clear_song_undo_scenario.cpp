@@ -24,17 +24,23 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "io/midi/midi_settings_app.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
+#include "project/device_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "storage/multi_range/multi_range.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -63,7 +69,6 @@
 #include "storage/load/preset_acquirer.h"
 #include "storage/load/song_actions.h"
 #include "storage/storage_manager.h"
-#include "synth/types/osc_type.h"
 #include <cstdint>
 #include <cstdio>
 #include <string>

@@ -17,13 +17,7 @@
 #include "processing/render_scratch.h"
 #include "util/synth_noise.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <tuple>
+import std.compat;
 
 namespace deluge::bench {
 
@@ -57,12 +51,13 @@ effects::EffectStates chain_settings() {
 	           .type = effects::DelayType::Digital,
 	           .sync_type = plugin::SyncType::Even,
 	           .sync_level = plugin::SyncLevel::None};
-	s.compressor = {.attack = 10 << 24,
-	                .release = 20 << 24,
-	                .threshold = 0x30000000,
-	                .ratio = 64 << 24,
-	                .sidechain_hpf = 0,
-	                .blend = 0x7FFFFFFF};
+	// the bench case's compressor, as stored words
+	s.compressor = {.attack = deluge::dsp::Q<31>::from_raw(10 << 24),
+	                .release = deluge::dsp::Q<31>::from_raw(20 << 24),
+	                .threshold = deluge::dsp::Q<31>::from_raw(0x30000000),
+	                .ratio = deluge::dsp::Q<31>::from_raw(64 << 24),
+	                .sidechain_hpf = deluge::dsp::Q<31>::from_raw(0),
+	                .blend = deluge::dsp::Q<31>::from_raw(0x7FFFFFFF)};
 	return s;
 }
 
@@ -95,9 +90,9 @@ effects::FxInputs fx_inputs(effects::ChainCore& core, dsp::Q<31> grain_send) {
 	    .mod_fx_offset = dsp::q<31>(0x1p-4),
 	    .mod_fx_feedback = dsp::q<31>(0.125),
 	    .eq = {.bass = dsp::q<31>(0.25),
-	           .treble = dsp::q<31>(-0.125),
-	           .bass_frequency = dsp::q<31>(0.125),
-	           .treble_frequency = dsp::q<31>(-0.125)},
+		       .treble = dsp::q<31>(-0.125),
+		       .bass_frequency = dsp::q<31>(0.125),
+		       .treble_frequency = dsp::q<31>(-0.125)},
 	    .delay = delay,
 	    .stereo = true,
 	    .grain_send = grain_send,

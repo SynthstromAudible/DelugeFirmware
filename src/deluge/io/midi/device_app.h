@@ -20,10 +20,9 @@
 /// @brief What the app does with a MIDI device that the device's own data does not: its name on the display, its
 ///        reference in flash and in files, and the readings of its input bend ranges.
 
-#include "midi/device.h"
-#include "midi/protocol/group_protocol.h"
-#include "midi/protocol/mpe_zones.h"
-#include <cstdint>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 class Serializer;
 class Deserializer;

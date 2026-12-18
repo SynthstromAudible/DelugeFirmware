@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "effects/words.h"
 #include "util/misc.h"
-#include <cstddef>
+import std.compat;
 
 using deluge::effects::FilterRoute;
 

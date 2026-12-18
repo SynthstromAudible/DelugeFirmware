@@ -21,12 +21,11 @@
 /// @brief MIDI takeover: where a controller's value moves a knob, as a pure function of the knob, the value, the global
 ///        mode and what the controller last sent.
 
+#include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::controls {
 

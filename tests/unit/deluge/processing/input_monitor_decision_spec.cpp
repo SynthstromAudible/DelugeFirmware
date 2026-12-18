@@ -2,13 +2,16 @@
 // source, mode and socket and input shape; and its warm-up gain against the getInputMonitoringGain it replaces, across
 // the warm-up, the fade and after the latch.
 
+#include "definitions_cxx.hpp"
+#include "dsp/fixed/mix/output_fold.h"
 #include "processing/engines/input_monitor.h"
 
-#include "cppspec.hpp"
 #include <array>
 #include <cstdint>
 #include <limits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 using deluge::audio::InputMonitor;
 using deluge::audio::MonitorDecision;

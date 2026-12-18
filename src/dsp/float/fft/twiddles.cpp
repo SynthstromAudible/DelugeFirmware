@@ -70,11 +70,11 @@
  */
 
 #include "dsp/float/fft/twiddles.h"
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 
 #include <cassert>
-#include <cmath>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 
@@ -100,9 +100,9 @@ Layout lay_out(std::span<std::byte> storage, int32_t magnitude) {
 	Complex* scratch = super + (half / 2);
 	return {
 	    .twiddles = {.magnitude = magnitude,
-	                 .factors = {factors, static_cast<std::size_t>(kMaxFactors * 2)},
-	                 .stage = {stage, half},
-	                 .super = {super, half / 2}},
+		             .factors = {factors, static_cast<std::size_t>(kMaxFactors * 2)},
+		             .stage = {stage, half},
+		             .super = {super, half / 2}},
 	    .scratch = {scratch, 2 * half},
 	};
 }

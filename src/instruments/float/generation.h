@@ -17,33 +17,29 @@
 
 #pragma once
 
+#include "dsp/core/pack_f32.h"
 #include "dsp/float/envelope/block_envelope.h"
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/osc/u32_pack.h"
 #include "effects/slot_chain.h"
+#include "effects/slot_state.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
 #include "instruments/float/state.h"
+#include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/types/param.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/envelope.h"
 #include "synth/matrix_float/evaluator.h"
 #include "synth/matrix_float/lfo.h"
+#include "synth/matrix_float/program.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <bit>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <memory>
-#include <new>
-#include <optional>
-#include <span>
-#include <system_error>
-#include <type_traits>
-#include <variant>
+import std.compat;
+#include <clap/host.h>
 
 /// @file
 /// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on
@@ -404,9 +400,9 @@ struct LayerRun {
 					    }
 					    seen[count++] = part.voice;
 					    f(VoiceFacts{.voice = part.voice,
-					                 .order = part.order,
-					                 .released = part.released,
-					                 .leaving = part.leaving});
+						             .order = part.order,
+						             .released = part.released,
+						             .leaving = part.leaving});
 				    });
 			    }
 		    },
@@ -479,7 +475,7 @@ struct LayerRun {
 				    const AmpMode base_mode = amp_mode_at(program.pooled >= 0 ? pass.depths[program.pooled_slot] : 0.f);
 				    std::array<float, 5> base_params{};
 				    std::copy_n(pass.bases.begin() + static_cast<std::ptrdiff_t>(row_count + 7), 5,
-				                base_params.begin());
+					            base_params.begin());
 				    const std::array<uint32_t, 4> env1 = env_stamp(envelopes[0]);
 				    if (settings_stale || amp_base_mode != base_mode
 				        || std::bit_cast<std::array<uint32_t, 5>>(base_params)
@@ -503,14 +499,14 @@ struct LayerRun {
 					        // A part starting inside the block runs alone (a lane of its own) for its rest
 					        const uint32_t samples =
 					            kN == 1 && parts[0] != nullptr && parts[0]->entering && parts[0]->entry < n
-					                ? n - parts[0]->entry
-					                : n;
+							        ? n - parts[0]->entry
+							        : n;
 					        using V = std::remove_cvref_t<decltype(state.mix)>;
 					        // Written for the program's destinations, read for no others: no value-initialisation
 					        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): part_pass writes what is read
 					        std::array<V, mf::kMaxDestinations> modulated;
 					        part_pass(pass, std::span<const LaneInput, kN>{lanes}, state, samples, context, clock,
-					                  modulated);
+							          modulated);
 					        // The row's values by id, as V: the layer's, each part destination's modulated
 					        // Written for the row's params, read for no others
 					        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): the loop below writes what is
@@ -531,7 +527,7 @@ struct LayerRun {
 						        }
 					        }
 					        R::template controls<V>(p.shared, std::span<const V>{row},
-					                                std::span<const PartInput, kN>{inputs}, context, blocks);
+							                        std::span<const PartInput, kN>{inputs}, context, blocks);
 					        for (std::size_t k = 0; k < kN; ++k) {
 						        if (parts[k] == nullptr) {
 							        put_lane(blocks, k, typename R::Blocks{}); // an empty lane stays silent
@@ -545,7 +541,7 @@ struct LayerRun {
 						        const float level = dsp::fp::lane_of(state.mix, k);
 						        const float pan = dsp::fp::lane_of(state.pan, k);
 						        out[k] = {.left = level * std::min(1.f, 1.f - pan),
-						                  .right = level * std::min(1.f, 1.f + pan)};
+								          .right = level * std::min(1.f, 1.f + pan)};
 					        }
 					        return out;
 				        },
@@ -891,7 +887,7 @@ struct LayerRun {
 			    at(mf::Source::Unison), k,
 			    on.unison_count > 1
 			        ? ((2.f * static_cast<float>(on.unison_part)) / static_cast<float>(on.unison_count - 1)) - 1.f
-			        : 0.f);
+					: 0.f);
 		}
 		return sources;
 	}

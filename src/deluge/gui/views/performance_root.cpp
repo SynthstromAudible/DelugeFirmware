@@ -19,7 +19,10 @@
 /// @brief The performance view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/performance_root.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
+#include "plugin/types/param.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -29,8 +32,7 @@
 #include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace {
 
@@ -55,7 +57,7 @@ void performanceFocusRegained() {
 UIType PerformanceRootHooks::context_type() {
 	return currentSong != nullptr && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
 	           ? UIType::ARRANGER
-	           : UIType::SESSION;
+			   : UIType::SESSION;
 }
 
 void PerformanceRootHooks::mod_encoder_turned() {
@@ -94,11 +96,11 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::performance:
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
                                                deluge::gui::ui::NoLegacyMembers, PerformanceRootHooks>
     performanceView{&deluge::ui::scenes::performance::performance_scene,
-                    deluge::ui::scenes::performance::kPerformanceSceneKind,
-                    deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
-                                                    .knobs = UIModControllableContext::SONG,
-                                                    .clip_minder = false,
-                                                    .triplets = true}};
+	                deluge::ui::scenes::performance::kPerformanceSceneKind,
+	                deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
+	                                                .knobs = UIModControllableContext::SONG,
+	                                                .clip_minder = false,
+	                                                .triplets = true}};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
 	if (getRootUI() != &performanceView) {

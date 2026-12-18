@@ -17,9 +17,12 @@
 
 #include "model/consequence/consequence_tempo_change.h"
 
+#include "definitions_cxx.hpp"
+#include "model/consequence/consequence.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+import std.compat;
 
 ConsequenceTempoChange::ConsequenceTempoChange(uint64_t newTimePerBigBefore, uint64_t newTimePerBigAfter) {
 	type = Consequence::TEMPO_CHANGE;

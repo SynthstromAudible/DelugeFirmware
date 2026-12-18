@@ -5,7 +5,7 @@
 ///        legacy's session, arranger and clip views' status and section pads reach here too, so each has one copy;
 ///        and an arrangement track's mute, solo and record arm, which the arranger's own status pads reach here.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 enum class TrackId : uint32_t;

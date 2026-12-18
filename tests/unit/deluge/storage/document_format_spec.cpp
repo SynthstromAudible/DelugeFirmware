@@ -1,8 +1,11 @@
 #include "storage/document_format.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <string>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using deluge::storage::DocumentFormat;
 using deluge::storage::extensionOf;

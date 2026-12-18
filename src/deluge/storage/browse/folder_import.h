@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 #include "io/file.hpp"
 #include "model/instrument/sound_target.h"
 #include "model/sample/pitch_scan.h"
@@ -26,9 +26,7 @@
 #include "runtime/app_loop.h"
 #include "storage/audio/latest_sample_load.h"
 
-#include <cstdint>
-#include <string>
-#include <vector>
+import std.compat;
 
 class Sample;
 

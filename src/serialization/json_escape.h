@@ -17,16 +17,17 @@
 
 #pragma once
 
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::serialization {
 
-/// @brief Appends @p text to @p out as the body of a JSON string (no quotes), every byte 7-bit.
+/// @brief @p text as the body of a JSON string (no quotes), every byte 7-bit.
 ///
 /// `"`, `\`, newline, return and tab take their short escapes; other control characters `\u00xx`; UTF-8 sequences are
 /// decoded and written as `\uXXXX` (lowercase hex), a code point above U+FFFF as a surrogate pair. Each byte of an
 /// invalid, overlong, surrogate or truncated sequence is written as `�`.
-void append_json_escaped(std::string& out, std::string_view text);
+/// @param text The text.
+/// @return The escaped text.
+[[nodiscard]] std::string json_escaped(std::string_view text);
 
 } // namespace deluge::serialization

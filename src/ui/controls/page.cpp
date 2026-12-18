@@ -16,8 +16,10 @@
  */
 
 #include "ui/controls/page.h"
+#include "plugin/types/remote_controls.h"
+#include "project/param_address.h"
 
-#include <cstddef>
+import std.compat;
 
 namespace deluge::ui::controls {
 

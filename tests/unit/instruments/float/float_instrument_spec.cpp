@@ -2,22 +2,46 @@
 // end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
+#include "dsp/float/warp/warp_osc.h"
+#include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
+#include "instruments/float/generation.h"
+#include "instruments/float/matrix.h"
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/state.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "serialization/tree.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/envelope.h"
+#include "synth/matrix_float/lfo.h"
+#include "synth/matrix_float/math.h"
+#include "synth/matrix_float/program.h"
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/owned_pool.h"
 
+#include "synth/pool/stage.h"
+#include "synth/pool/voice_pool.h"
+#include "synth/pool/warp_voice.h"
 #include "test_host.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 
@@ -1232,9 +1256,9 @@ describe float_instrument("the float instrument", ${
 		expect(back.layers[0].envelopes == st.layers[0].envelopes).to_equal(true);
 		expect(deluge::serialization::first_difference(Direct::encode(back, {}), value)).to_equal(std::string{});
 		using deluge::serialization::Value;
-		auto bad = Value::makeArray();
-		auto e = Value::makeMap();
-		e.set("kind", Value::makeScalar(std::string{"adsrr"}));
+		auto bad = Value::make_array();
+		auto e = Value::make_map();
+		e.set("kind", Value::make_text(std::string{"adsrr"}));
 		bad.append(std::move(e));
 		Direct::State::Layer layer;
 		expect(decode_envelopes(bad, layer)).to_equal(false);
@@ -1269,14 +1293,14 @@ describe float_instrument("the float instrument", ${
 		namespace mf = deluge::synth::matrix_float;
 		using deluge::serialization::Value;
 		const auto cable = [](std::string_view source, std::string_view target, std::string_view slot) {
-			auto v = Value::makeMap();
-			v.set("source", Value::makeScalar(std::string{source}));
-			v.set("target", Value::makeScalar(std::string{target}));
-			v.set("slot", Value::makeScalar(std::string{slot}));
+			auto v = Value::make_map();
+			v.set("source", Value::make_text(std::string{source}));
+			v.set("target", Value::make_text(std::string{target}));
+			v.set("slot", Value::make_text(std::string{slot}));
 			return v;
 		};
 		const auto takes = [&](std::vector<Value> cables) {
-			auto list = Value::makeArray();
+			auto list = Value::make_array();
 			for (auto& c : cables) {
 				list.append(std::move(c));
 			}

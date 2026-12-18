@@ -19,11 +19,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief EnvelopeCurve: main's normalised envelope curve (`modulation/envelope_curve.h` there) in integers.
@@ -116,7 +112,7 @@ struct EnvelopeCurve {
 		}
 		return eighths > 0
 		           ? steep(static_cast<uint32_t>(eighths), position)
-		           : sub_wrap(Q<31>::max(), steep(static_cast<uint32_t>(-eighths), kEnvelopeStageEnd - position));
+				   : sub_wrap(Q<31>::max(), steep(static_cast<uint32_t>(-eighths), kEnvelopeStageEnd - position));
 	}
 
 	/// @brief The least position at which the rising curve, full scale less @ref falling, is at least @p level.

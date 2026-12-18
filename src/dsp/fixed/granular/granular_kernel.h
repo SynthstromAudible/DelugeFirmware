@@ -21,19 +21,14 @@
 #include "base/sample_rate.h" // base::kSampleRate
 #include "dsp/core/detail/raw_ops.h"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/triangle.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/vca/pan.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief Granular: the granular effect as one processor kernel of stereo frames.

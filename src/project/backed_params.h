@@ -21,9 +21,7 @@
 #include "project/edit_guard.h"
 #include "project/param_address.h"    // OwnerId
 #include "project/param_automation.h" // DocParamManager
-#include <compare>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 
@@ -48,7 +46,9 @@ struct BackedParamKey {
 /// stable serial ids, so it is unaffected by clip reorders and by `stealParamCollectionsFrom` moving the engine
 /// cursor-holder. A component of `deluge::project::Song`.
 struct BackedParams {
-	model_map<BackedParamKey, DocParamManager> by_owner;
+	StampedMap<BackedParamKey, DocParamManager> by_owner;
+
+	bool operator==(const BackedParams&) const = default;
 
 	/// @brief Find the store for exactly (owner, clipSerial).
 	/// @param owner The owning instrument or drum.

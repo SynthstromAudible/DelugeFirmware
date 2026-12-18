@@ -17,15 +17,18 @@
 
 #include "gui/ui/note_edit_seam.h"
 
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
 #include "model/instrument/audition_holds.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <span>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui::note_edit {
 

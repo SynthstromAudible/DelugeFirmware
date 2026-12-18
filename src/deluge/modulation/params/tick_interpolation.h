@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// Params which can't interpolate per sample (MIDI, CV) interpolate per tick instead, but no more often than this
 /// (~1ms)

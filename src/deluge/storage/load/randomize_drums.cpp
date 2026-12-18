@@ -16,11 +16,14 @@
  */
 
 #include "storage/load/randomize_drums.h"
-
+#include "base/error.h"
 #include "base/notify/outcome.h"
+#include "board_layout.hpp"
+#include "libdeluge/channel.h"
+#include "libdeluge/types.h"
 #include "model/edits/setting_edit.h"
 #include "util/outcome.h"
-#include <cstring>
+import std.compat;
 
 #include "libdeluge/clock.h" // deluge_clock_now
 #include "libdeluge/file_directory.h"
@@ -31,18 +34,16 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
 #include "util/functions.h"
-#include "util/notify.h"
-
-#include <algorithm>
-#include <cstring>
-#include <iterator>
-#include <string>
 
 namespace deluge::storage::load {
 
@@ -310,7 +311,7 @@ bool RandomizeDrums::stepAwaitLoad() {
 		*dot = '\0';
 	}
 	deluge::edits::laneSettingFor(*rowDrum_, "name",
-	                              deluge::serialization::Value::makeScalar(std::string{lastName_.data()}));
+	                              deluge::serialization::Value::make_text(std::string{lastName_.data()}));
 	current_.kit->beenEdited();
 	rowsRandomized_++;
 	phase_ = Phase::ScanRow;

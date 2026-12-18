@@ -18,18 +18,14 @@
 
 #include "dsp/core/copies.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
+#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
-#include <utility>
 
 /// @file
 /// @brief Poly<K, N>: N copies of a float kernel (processor, mixer or generator), one per NEON lane, each with its own

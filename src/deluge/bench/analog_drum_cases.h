@@ -25,9 +25,7 @@
 #include "dsp/fixed/filter/leaky_integrator.h"
 #include "dsp/fixed/osc/square_cluster.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief The analog-drum list's cases: the fixed drum kernels in Mono (none is lane-packable), and the four

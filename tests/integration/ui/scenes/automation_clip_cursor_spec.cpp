@@ -7,6 +7,7 @@
 /// With `AUTOMATION_CLIP_CURSOR_OUT=<file>` set the spec writes the frames there instead of comparing them; the
 /// frozen file is `tests/golden/ui/automation_oracle/clip_cursor.txt`.
 
+#include "board_layout.hpp"
 #include "gui/views/automation_root.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -18,18 +19,21 @@
 #include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 // The tick squares `PadLEDs::setTickSquares` was last handed, which its header does not declare.

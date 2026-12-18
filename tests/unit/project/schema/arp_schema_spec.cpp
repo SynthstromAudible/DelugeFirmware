@@ -1,7 +1,10 @@
+#include "project/arp_record.h"
 #include "project/schema/arp_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/lookup.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -9,16 +12,17 @@
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
 #include <string>
 #include <vector>
 
+#include <cppspec.hpp>
+
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -54,7 +58,7 @@ std::vector<std::string> keys(const Value& map) {
 describe arp_schema("the arp's schema", ${
 	it("round-trips every setting and host value through JSON", _ {
 		const ArpRecord arp = full_arp();
-		const auto back = sch::decode(kArpSchema, *parseJson(write_json(sch::encode(kArpSchema, arp))));
+		const auto back = sch::decode(kArpSchema, *parse_json(write_json(sch::encode(kArpSchema, arp))));
 		expect(back).to_have_value();
 		expect(back->value).to_equal(arp);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
@@ -75,7 +79,7 @@ describe arp_schema("the arp's schema", ${
 	});
 
 	it("clamps a setting outside its row's range and reads an unknown word as the first", _ {
-		const auto back = sch::decode(kArpSchema, *parseJson(R"({"numOctaves": 0, "noteMode": "sideways"})"));
+		const auto back = sch::decode(kArpSchema, *parse_json(R"({"numOctaves": 0, "noteMode": "sideways"})"));
 		expect(back->value.num_octaves).to_equal(uint8_t{1});
 		expect(back->value.note_mode).to_equal(uint8_t{0});
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
@@ -100,7 +104,7 @@ describe arp_schema("the arp's schema", ${
 		const Value written = sch::encode(kArpSchema, arp);
 		expect(written.find("generated")->find("notePattern")->str())
 		    .to_equal(std::string{"000000F9000000000000000000000000"});
-		const auto back = sch::decode(kArpSchema, *parseJson(write_json(written)));
+		const auto back = sch::decode(kArpSchema, *parse_json(write_json(written)));
 		expect(back).to_have_value();
 		expect(back->value).to_equal(arp);
 	});

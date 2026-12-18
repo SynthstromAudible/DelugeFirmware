@@ -16,9 +16,13 @@
  */
 
 #include "model/control_write.h"
-
+#include "base/error.h"
+#include "base/int_limits.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/cables.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/control_layer.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
@@ -28,10 +32,12 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -42,14 +48,16 @@
 #include "project/baseline_address.h"
 #include "project/baselines.h"
 #include "project/lane_view.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/song.h"
+#include "synth/modulation/cable.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <limits>
-#include <utility>
+import std.compat;
 
 namespace deluge::model {
 
@@ -57,8 +65,7 @@ namespace {
 
 /// @p value as the int32 lane value the existing edits take.
 int32_t narrowed(int64_t value) {
-	return static_cast<int32_t>(
-	    std::clamp<int64_t>(value, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+	return static_cast<int32_t>(std::clamp<int64_t>(value, base::kMinOf<int32_t>, base::kMaxOf<int32_t>));
 }
 
 /// @brief The step a param change takes, as `recordUnautomatedParamChange` opens it: the newest open one of its type
@@ -255,9 +262,9 @@ int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, i
 	const bridge::LaneTiming timing = bridge::lane_timing(*engine);
 	const project::LaneView offsets{
 	    .nodes = std::span<const project::RelativeParamNode>(lane->nodes().begin(), lane->nodes().end())};
-	const int64_t offset =
-	    project::wide_value_at_pos(offsets, static_cast<uint32_t>(timing.live_pos),
-	                               timing.loop_length > 0 ? timing.loop_length : INT32_MAX, timing.reversed);
+	const int64_t offset = project::wide_value_at_pos(
+	    offsets, static_cast<uint32_t>(timing.live_pos),
+	    timing.loop_length > 0 ? timing.loop_length : base::kMaxOf<int32_t>, timing.reversed);
 	const int64_t target = sent - offset;
 	const bool route = address.space == project::ParamSpace::ENGINE && instruments::classic::is_cable_depth(address.id);
 	return route ? project::clamp_to(project::kCableDepthRange, target) : target;

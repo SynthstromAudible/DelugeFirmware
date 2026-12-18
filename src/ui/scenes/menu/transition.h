@@ -9,7 +9,7 @@
 /// retargets even onto the same param, a column move only when the column changed. `MenuScene` files one record per
 /// tick and the host drains it after the tick, as it drains the `MenuAction` outbox.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

@@ -1,9 +1,12 @@
 #include "ui/scenes/context_menu/present_window.h"
 
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/context_menu.h"
 
-#include <algorithm>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::context_menu {
 

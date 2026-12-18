@@ -20,10 +20,7 @@
 #include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/real_fft.h"
 
-#include <bit>
-#include <cstdint>
-#include <span>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

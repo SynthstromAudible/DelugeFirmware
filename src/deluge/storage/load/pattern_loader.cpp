@@ -1,7 +1,5 @@
 #include "storage/load/pattern_loader.h"
-
-#include <utility>
-
+#include "base/error.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
@@ -12,6 +10,7 @@
 #include "storage/load/pattern_io.h"
 #include "storage/storage_manager.h"
 
+import std.compat;
 namespace deluge::storage::load {
 
 PLACE_SDRAM_DATA PatternLoader patternLoader{};

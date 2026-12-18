@@ -2,18 +2,23 @@ include_guard(GLOBAL)
 
 include(${CMAKE_CURRENT_LIST_DIR}/library_warnings.cmake)
 
-# deluge_library_target(<target>)
+# deluge_library_target(<target> [ARM])
 #
-# The flags every library below the app builds with: a unity build, no LTO (so -finline-functions does the inlining, at
-# the default threshold) and ARM (not Thumb) mode when compiling for an ARM target (the device and the ARM unit
-# tree), not the host simulator. The app keeps Thumb and an inline threshold of 5, which
-# keeps its image small; library code inlines more, since DSP code needs it (the mod-matrix spike measured its
-# evaluator 15 % slower with only always_inline functions inlined). DELUGE_LIBRARY marks the target so that the app's
-# threshold leaves it alone.
+# The flags every library below the app builds with: a unity build and no LTO (so -finline-functions does the inlining,
+# at the default threshold; the C++ batches are cmake/deluge_std_module.cmake's, since CMake leaves scanned sources out
+# of its own). The app keeps an inline threshold of 5, which keeps its image small; library code inlines
+# more, since DSP code needs it (the mod-matrix spike measured its evaluator 15 % slower with only always_inline
+# functions inlined). DELUGE_LIBRARY marks the target so that the app's threshold leaves it alone.
+#
+# A library builds in the app's Thumb mode; ARM marks DSP code, which builds in ARM mode when compiling for an ARM
+# target (the device and the ARM unit tree), not the host simulator. A library that imports a module must share the
+# module's mode: clang loads a module only into a compile for the module's own target, and ARM and Thumb are two.
 function(deluge_library_target target)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "ARM" "" "")
   # 32-bit ARM only: "arm" (the device and unit-arm toolchains) or "armv7l" and the like; arm64 hosts have no -marm.
-  if(NOT DELUGE_HOST AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|armv[0-9].*)$")
+  if(arg_ARM AND NOT DELUGE_HOST AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|armv[0-9].*)$")
     set(arm_mode "-marm")
+    set_target_properties(${target} PROPERTIES DELUGE_ARM TRUE)
   else()
     set(arm_mode "")
   endif()

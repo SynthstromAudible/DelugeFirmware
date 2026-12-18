@@ -4,8 +4,7 @@
 /// @brief The shell host's entry points that `shell_host/drum_creator.cpp` defines.
 
 #include "project/note_address.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class DrumCreator;

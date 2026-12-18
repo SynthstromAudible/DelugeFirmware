@@ -17,19 +17,26 @@
 
 #pragma once
 
-#include <atomic>
-#include <optional>
-#include <span>
+import std.compat;
+import deluge.midi.device;
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/fx/track_channel.h"
 #include "model/instrument/drum_pool.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/rendering_drums.h"
+#include "model/output.h"
 #include "modulation/arpeggiator.h"
+#include "processing/players/player_block.h"
+#include "processing/players/sound_player.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "util/containers.h"
+#include "storage/audio/sample_load_walk.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
 #include "util/functions.h"
 class InstrumentClip;
 class Drum;
@@ -49,6 +56,7 @@ struct Kit;
 }
 namespace deluge::model {
 deluge::project::Kit* kit_record(::Song& song, const ::Kit& kit);
+std::optional<deluge::project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit);
 } // namespace deluge::model
 
 class Kit final : public Instrument {
@@ -307,6 +315,7 @@ private:
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
 	friend deluge::project::Kit* deluge::model::kit_record(::Song& song, const ::Kit& kit);
+	friend std::optional<deluge::project::TrackId> deluge::model::seed_kit_rows(::Song& song, const ::Kit& kit);
 
 	// Kit Arp
 	void setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
@@ -321,6 +330,7 @@ private:
 	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
 	deluge::project::Kit own_rows_;
 	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.
+	friend class deluge::model::RowDrums; // the render tier reads the published rows of the kit's song
 	mutable Song* rows_song_{nullptr};
 	deluge::model::DrumPool pool_; ///< the kit's drums, owned, by id
 

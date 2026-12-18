@@ -1,14 +1,8 @@
 #include "model/clip/keyboard_columns_file.h"
-
+#include "project/keyboard_state.h"
 #include "storage/storage_manager.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <ranges>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::model {
 
@@ -27,7 +21,7 @@ constexpr std::array<std::string_view, 8> kColumnNames{
 }
 
 [[nodiscard]] KeyboardColumn column_of(std::string_view name) {
-	const auto* found = std::ranges::find(kColumnNames, name);
+	const auto found = std::ranges::find(kColumnNames, name);
 	return found != kColumnNames.end() ? static_cast<KeyboardColumn>(found - kColumnNames.begin())
 	                                   : KeyboardColumn::Velocity;
 }

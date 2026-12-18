@@ -49,6 +49,9 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_instrument_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/physical_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/macro_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/memory_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/memory_check.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/runtime_check.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/reverb_cases.cpp
@@ -59,6 +62,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/mod_matrix_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/publish_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/record_pair_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/topology_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/slot_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/envelope_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/va_shape_cases.cpp
@@ -127,6 +131,9 @@ deluge_optimise_sources_for_size(${_deluge_cold_sources})
 # objects: under ThinLTO lld would see only its own anonymous backend outputs.
 if(NOT DELUGE_HOST)
   set_property(SOURCE ${_deluge_sdram_sources} APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+  # malloc and its family, out of LTO: the code generator may make calls to them after LTO has run (malloc and memset
+  # fused into calloc, say), so their definitions must be ordinary objects, as src/platform/mem's are.
+  set_property(SOURCE ${CMAKE_CURRENT_LIST_DIR}/memory/c_allocator.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
 endif()
 
 target_include_directories(deluge_app PUBLIC
@@ -249,12 +256,19 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_ANALOG_DRUM=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "wfm")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_WFM=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "memory")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MEMORY=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
-reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm or sample_lanes, \
+reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm, sample_lanes or memory, \
 not '${DELUGE_DSP_BENCH_CASES}'")
     endif()
     message(STATUS "DSP bench case list: ${DELUGE_DSP_BENCH_CASES}")
+    # The runtime self-check (bench/runtime_check.h), printed before the cases.
+    if(DELUGE_RUNTIME_CHECK)
+        target_compile_definitions(deluge_app PRIVATE DELUGE_RUNTIME_CHECK=1)
+        message(STATUS "Runtime self-check: on")
+    endif()
     # The Wavetable FM probe's chunk length (WfmStage::kChunk), for an image that times another
     if(DEFINED DELUGE_WFM_CHUNK AND NOT DELUGE_WFM_CHUNK STREQUAL "")
         target_compile_definitions(deluge_app PRIVATE DELUGE_WFM_CHUNK=${DELUGE_WFM_CHUNK})

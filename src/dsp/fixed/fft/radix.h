@@ -52,10 +52,7 @@
 #include "dsp/fixed/fft/complex.h"
 
 #include <argon.hpp>
-#include <array>
-#include <cstdint>
-#include <span>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The int32 FFT's radix kernels, stage loop and real splits. The values are Q31 sample words, unscaled, and
@@ -127,7 +124,7 @@ struct Two {
 	    {V::Combine(r01.second.GetLow(), r23.second.GetLow()), V::Combine(i01.second.GetLow(), i23.second.GetLow())},
 	    {V::Combine(r01.first.GetHigh(), r23.first.GetHigh()), V::Combine(i01.first.GetHigh(), i23.first.GetHigh())},
 	    {V::Combine(r01.second.GetHigh(), r23.second.GetHigh()),
-	     V::Combine(i01.second.GetHigh(), i23.second.GetHigh())},
+		 V::Combine(i01.second.GetHigh(), i23.second.GetHigh())},
 	}};
 }
 

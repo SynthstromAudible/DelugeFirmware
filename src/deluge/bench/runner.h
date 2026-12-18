@@ -52,12 +52,7 @@
 
 #include "bench/counters.h"
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::bench {
 

@@ -3,8 +3,6 @@
 /// @file
 /// @brief The shell host's entry points that `shell_host/ports.cpp` defines.
 
-#include <cstdint>
-
 namespace deluge::edits {
 class Edit;
 class ReversibleEdit;

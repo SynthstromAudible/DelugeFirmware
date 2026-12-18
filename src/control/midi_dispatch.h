@@ -18,15 +18,12 @@
 #pragma once
 
 #include "base/function_ref.h"
-#include "midi/message.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_settings.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
+import deluge.midi.wire;
 
 /// @file
 /// @brief What a received MIDI message reaches: learn, MPE expression, global commands, the song's section and clip

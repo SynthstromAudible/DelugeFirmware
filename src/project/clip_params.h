@@ -20,7 +20,7 @@
 #include "project/containers.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h" // DocParamManager
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 
@@ -32,7 +32,9 @@ namespace deluge::project {
 /// `stealParamCollectionsFrom`/`ParamBackup` moving the engine cursor-holder (the nodes stay here, resolved by id).
 /// A component of `deluge::project::Song`.
 struct ClipParams {
-	model_map<uint32_t, DocParamManager> by_id;
+	StampedMap<uint32_t, DocParamManager> by_id;
+
+	bool operator==(const ClipParams&) const = default;
 
 	/// @brief Find the clip's store.
 	/// @param id The clip's stable `Clip::id`.

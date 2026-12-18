@@ -12,26 +12,32 @@
 //! 3. **Host with `app_convert`**: compiles only the shim, like the device, for a final link that
 //!    already supplies `convert_word`, `stitch_boundaries` and the helpers.
 //!
+//! The C++ imports std, so every mode compiles with clang and a std module built for that very compile
+//! (`deluge_std_module`): a module built by one compiler, or with other flags, does not load.
+//!
 //! argon and SIMDe are header-only. [`fetch_pinned`] shallow-fetches them into a gitignored
 //! `third_party/` at the revisions `cmake/deps.cmake` pins, so a clean checkout builds without any
 //! CMake build (it needs network the first time). The device mode needs only argon.
 //!
 //! Flags, defines and include dirs mirror `tests/unit/deluge/storage/audio/stream/CMakeLists.txt`,
-//! `src/platform/host/CMakeLists.txt` and `scripts/cmake/CMakeToolchainDeluge.cmake`.
+//! `src/platform/host/CMakeLists.txt` and `scripts/cmake/CMakeToolchainDelugeClang.cmake`.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// `CMakeToolchainDeluge.cmake`'s `ARCH_FLAGS`.
-///
-/// Shared by the host verify compile and the device compile so the two cannot drift apart.
-const ARM_ARCH_FLAGS: [&str; 6] = [
+/// `CMakeToolchainDelugeClang.cmake`'s `ARCH_FLAGS`, for a build `dbt build` did not start (which
+/// passes its own in `DELUGE_DEVICE_CXXFLAGS`).
+const ARM_ARCH_FLAGS: [&str; 7] = [
+    "--target=armv7a-none-eabihf",
     "-mcpu=cortex-a9",
-    "-mfpu=neon",
+    "-mfpu=neon-fp16",
     "-mfloat-abi=hard",
     "-mthumb",
-    "-mthumb-interwork",
     "-mlittle-endian",
+    "-mno-unaligned-access",
 ];
+
+/// The multilib `ARM_ARCH_FLAGS` select in the toolchain's GCC sysroot.
+const MULTILIB: &str = "thumb/v7-a+simd/hard";
 
 // Must match the revisions in `cmake/deps.cmake`.
 const ARGON_URL: &str = "https://github.com/stellar-aria/argon";
@@ -132,6 +138,7 @@ fn main() {
             .define("DELUGE_HOST", None)
             .define("SIMDE_NO_NATIVE", None) // portable NEON, bit-accurate to the device
             .flag_if_supported("-Wno-unused-parameter");
+        import_std(&mut build, &repo, &out_dir);
         build.compile("deluge_storage_sample_convert_cc");
         return;
     }
@@ -159,10 +166,10 @@ fn main() {
         .define("DELUGE_HOST", None)
         .define("SIMDE_NO_NATIVE", None) // portable NEON, bit-accurate to the device
         .flag_if_supported("-Wno-unused-parameter");
+    import_std(&mut build, &repo, &out_dir);
     build.compile("deluge_storage_sample_convert_cc");
 
-    // ARM verify: compile each TU with the repo's arm-none-eabi-g++ (`-c` only) and check the
-    // objects.
+    // ARM verify: compile each TU with the device compiler (`-c` only) and check the objects.
     let arm_result = arm_compile_check(
         &repo,
         &argon_inc,
@@ -246,12 +253,14 @@ fn arm_compile_check(
     convert_cpp: &Path,
     files: &[&PathBuf],
 ) -> String {
-    let bin = gcc_bin(repo);
-    let gxx = bin.join("arm-none-eabi-g++");
-    let objdump = bin.join("arm-none-eabi-objdump");
-    if !gxx.is_file() {
-        return format!("FAIL\narm-none-eabi-g++ not found at {}", gxx.display());
+    let tools = device_tools(repo, out_dir);
+    if !tools.cxx.is_file() {
+        return format!(
+            "FAIL\ndevice C++ compiler not found at {}",
+            tools.cxx.display()
+        );
     }
+    let objdump = &tools.objdump;
 
     let mut log = String::new();
     let mut convert_obj: Option<PathBuf> = None;
@@ -260,9 +269,9 @@ fn arm_compile_check(
             "{}.arm.o",
             f.file_name().unwrap().to_string_lossy()
         ));
-        let out = Command::new(&gxx)
-            .args(["-std=c++26", "-c"])
-            .args(ARM_ARCH_FLAGS)
+        let out = Command::new(&tools.cxx)
+            .arg("-c")
+            .args(&tools.flags)
             // Native <arm_neon.h> — no SIMDe, no compat shim on the real target.
             .arg(format!("-I{}", argon_inc.display()))
             .arg(format!("-I{}", src.display()))
@@ -296,7 +305,7 @@ fn arm_compile_check(
         return "OK\narm objects produced (objdump absent, NEON not disassembly-verified)\n"
             .to_string();
     }
-    let arch = Command::new(&objdump)
+    let arch = Command::new(objdump)
         .args(["-f"])
         .arg(&convert_obj)
         .output();
@@ -308,7 +317,7 @@ fn arm_compile_check(
     if !is_arm_elf {
         return format!("FAIL\nconvert.cpp object is not ARM ELF:\n{arch_str}");
     }
-    let dis = Command::new(&objdump)
+    let dis = Command::new(objdump)
         .args(["-d"])
         .arg(&convert_obj)
         .output();
@@ -348,35 +357,22 @@ fn build_device(
     out_dir: &Path,
     shim_cpp: &Path,
 ) {
-    let bin = gcc_bin(repo);
-    // `DELUGE_DEVICE_CXX` must name the compiler that builds the app: GCC mangles `int32_t` as
-    // `long` on arm-none-eabi and clang as `int`, so a mismatched shim's references do not resolve.
-    // `DELUGE_DEVICE_CXXFLAGS` replaces `ARM_ARCH_FLAGS` rather than extending it, because clang
-    // rejects `-mthumb-interwork`.
-    println!("cargo:rerun-if-env-changed=DELUGE_DEVICE_CXX");
-    println!("cargo:rerun-if-env-changed=DELUGE_DEVICE_CXXFLAGS");
-    let gxx = std::env::var("DELUGE_DEVICE_CXX")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| bin.join("arm-none-eabi-g++"));
-    let arch_flags: Vec<String> = std::env::var("DELUGE_DEVICE_CXXFLAGS")
-        .map(|s| s.split_whitespace().map(String::from).collect())
-        .unwrap_or_else(|_| ARM_ARCH_FLAGS.iter().map(|s| s.to_string()).collect());
-    let ar = bin.join("arm-none-eabi-ar");
+    let tools = device_tools(repo, out_dir);
     assert!(
-        gxx.is_file(),
+        tools.cxx.is_file(),
         "device C++ compiler not found at {}",
-        gxx.display()
+        tools.cxx.display()
     );
     assert!(
-        ar.is_file(),
-        "arm-none-eabi-ar not found at {}",
-        ar.display()
+        tools.ar.is_file(),
+        "device archiver not found at {}",
+        tools.ar.display()
     );
 
     let obj = out_dir.join("shim.cpp.o");
-    let status = Command::new(&gxx)
-        .args(["-std=c++26", "-c"])
-        .args(&arch_flags)
+    let status = Command::new(&tools.cxx)
+        .arg("-c")
+        .args(&tools.flags)
         // Native <arm_neon.h>, as in `arm_compile_check`.
         .arg(format!("-I{}", argon_inc.display()))
         .arg(format!("-I{}", src.display()))
@@ -386,20 +382,20 @@ fn build_device(
         .arg("-o")
         .arg(&obj)
         .status()
-        .expect("run arm-none-eabi-g++ (device shim.cpp compile)");
+        .expect("run the device C++ compiler (shim.cpp)");
     assert!(
         status.success(),
-        "device build of cpp/shim.cpp failed (see g++ output above)"
+        "device build of cpp/shim.cpp failed (see the compiler's output above)"
     );
 
     let archive = out_dir.join("libdeluge_storage_sample_convert_cc.a");
     let _ = std::fs::remove_file(&archive);
-    let status = Command::new(&ar)
+    let status = Command::new(&tools.ar)
         .arg("crs")
         .arg(&archive)
         .arg(&obj)
         .status()
-        .expect("run arm-none-eabi-ar");
+        .expect("run the device archiver");
     assert!(status.success(), "archiving device shim.cpp object failed");
 
     println!("cargo:rustc-link-search=native={}", out_dir.display());
@@ -409,10 +405,107 @@ fn build_device(
 /// The device GCC's `bin` directory: under `DBT_TOOLCHAIN_PATH` when set (a worktree shares its
 /// clone's toolchain, as `./dbt` does), else under `repo`. `toolchain/current` links to the active
 /// toolchain version, so this survives version bumps.
-fn gcc_bin(repo: &Path) -> PathBuf {
-    println!("cargo:rerun-if-env-changed=DBT_TOOLCHAIN_PATH");
-    std::env::var_os("DBT_TOOLCHAIN_PATH")
+/// The device compiler, archiver and disassembler, and the compile flags.
+struct DeviceTools {
+    cxx: PathBuf,
+    ar: PathBuf,
+    objdump: PathBuf,
+    flags: Vec<String>,
+}
+
+/// The tools and flags that build the app, so the shim's objects link against it: `dbt build`
+/// passes its compiler, flags and archiver (`DELUGE_DEVICE_CXX`, `DELUGE_DEVICE_CXXFLAGS`,
+/// `DELUGE_DEVICE_AR`, which follow `DELUGE_LLVM_ROOT`); otherwise the dbt toolchain's, with its
+/// GCC sysroot named as the toolchain file names it.
+fn device_tools(repo: &Path, out_dir: &Path) -> DeviceTools {
+    for var in [
+        "DBT_TOOLCHAIN_PATH",
+        "DELUGE_DEVICE_CXX",
+        "DELUGE_DEVICE_CXXFLAGS",
+        "DELUGE_DEVICE_AR",
+        "DELUGE_RUNTIMES",
+    ] {
+        println!("cargo:rerun-if-env-changed={var}");
+    }
+    let toolchain = std::env::var_os("DBT_TOOLCHAIN_PATH")
         .map(PathBuf::from)
         .unwrap_or_else(|| repo.to_path_buf())
-        .join("toolchain/current/arm-none-eabi-gcc/bin")
+        .join("toolchain/current");
+    let bin = toolchain.join("atfe/bin");
+    let from_env =
+        |var: &str, default: PathBuf| std::env::var_os(var).map(PathBuf::from).unwrap_or(default);
+    let mut flags: Vec<String> = match std::env::var("DELUGE_DEVICE_CXXFLAGS") {
+        Ok(flags) => flags.split_whitespace().map(String::from).collect(),
+        Err(_) => default_device_flags(&toolchain, &device_runtimes()),
+    };
+    flags.push("-std=c++26".into());
+    let cxx = from_env("DELUGE_DEVICE_CXX", bin.join("clang++"));
+    // The std module built for exactly these flags: a module loads only into a compile with its own options.
+    let module = deluge_std_module::std_module(repo, &cxx, &flags, out_dir);
+    flags.extend(module);
+    DeviceTools {
+        cxx,
+        ar: from_env("DELUGE_DEVICE_AR", bin.join("llvm-ar")),
+        objdump: bin.join("llvm-objdump"),
+        flags,
+    }
+}
+
+/// The device runtimes the C++ tree was configured with (`DELUGE_RUNTIMES`, which `dbt build`
+/// passes): `gnu` (GCC's newlib and libstdc++) or `llvm` (picolibc and libc++), the default when
+/// it is unset.
+fn device_runtimes() -> String {
+    std::env::var("DELUGE_RUNTIMES").unwrap_or_else(|_| "llvm".into())
+}
+
+/// `ARM_ARCH_FLAGS` plus the sysroot of the configured runtimes under `toolchain`.
+fn default_device_flags(toolchain: &Path, runtimes: &str) -> Vec<String> {
+    match runtimes {
+        "gnu" => gnu_device_flags(&toolchain.join("arm-none-eabi-gcc")),
+        "llvm" => llvm_device_flags(&toolchain.join("llvm-runtimes")),
+        other => panic!("DELUGE_RUNTIMES is '{other}': it must be gnu or llvm"),
+    }
+}
+
+/// `ARM_ARCH_FLAGS` plus the toolchain's `llvm-runtimes` sysroot: picolibc and libc++, built for
+/// these flags and installed flat.
+fn llvm_device_flags(sysroot: &Path) -> Vec<String> {
+    let mut flags: Vec<String> = ARM_ARCH_FLAGS.iter().map(|s| s.to_string()).collect();
+    flags.push("-stdlib=libc++".into());
+    flags.push(format!("--sysroot={}", sysroot.display()));
+    flags
+}
+
+/// `ARM_ARCH_FLAGS` plus the GCC sysroot under `gcc`: newlib and libstdc++, with the multilib's
+/// own `bits/c++config.h` (the fallback copy is soft-float).
+fn gnu_device_flags(gcc: &Path) -> Vec<String> {
+    let sysroot = gcc.join("arm-none-eabi");
+    let cxx_include = std::fs::read_dir(sysroot.join("include/c++"))
+        .ok()
+        .and_then(|dirs| dirs.flatten().map(|d| d.path()).min());
+    let mut flags: Vec<String> = ARM_ARCH_FLAGS.iter().map(|s| s.to_string()).collect();
+    flags.push("-stdlib=libstdc++".into());
+    flags.push(format!("--sysroot={}", sysroot.display()));
+    flags.push(format!("--gcc-toolchain={}", gcc.display()));
+    if let Some(dir) = cxx_include {
+        flags.push(format!(
+            "-isystem{}",
+            dir.join("arm-none-eabi").join(MULTILIB).display()
+        ));
+    }
+    flags
+}
+
+/// Compiles `build` with clang and the std module built for its compile.
+fn import_std(build: &mut cc::Build, repo: &Path, out_dir: &Path) {
+    build.compiler("clang++");
+    let tool = build.get_compiler();
+    let flags: Vec<String> = tool
+        .args()
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    for flag in deluge_std_module::std_module(repo, tool.path(), &flags, out_dir) {
+        build.flag(&flag);
+    }
 }

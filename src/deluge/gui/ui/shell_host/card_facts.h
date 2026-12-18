@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's CardFacts, built in `shell_host/card_facts.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class CardFacts;
 } // namespace deluge::ui::scenes::bind

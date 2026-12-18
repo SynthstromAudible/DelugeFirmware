@@ -2,8 +2,8 @@
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
-#include <cstdint>
-#include <span>
+#include "ui/widgets/core/style.h"
+import std.compat;
 
 namespace deluge::ui::shell {
 

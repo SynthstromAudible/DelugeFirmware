@@ -4,8 +4,6 @@
 /// @brief The host's `SessionEdits` and `SessionMenus` over the session model's edits
 /// (`model/session/session_model.h`).
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class SessionEdits;
 class SessionMenus;

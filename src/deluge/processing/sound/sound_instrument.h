@@ -18,9 +18,19 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "model/fx/reverb_candidate.h"
+#include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/model_stack.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound.h"
+#include "storage/audio/sample_load_walk.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
+import std.compat;
 
 class ParamManagerForTimeline;
 class ParamManagerForTimeline;

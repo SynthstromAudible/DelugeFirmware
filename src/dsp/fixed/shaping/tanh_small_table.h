@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

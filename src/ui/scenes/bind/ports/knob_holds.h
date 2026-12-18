@@ -2,7 +2,7 @@
 /// @file
 /// @brief The gold knobs' encoders, as a turn onto a centred param's middle holds them there.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

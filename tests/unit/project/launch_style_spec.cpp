@@ -1,8 +1,8 @@
 #include "project/launch_style.h"
 
-#include "cppspec.hpp"
-
 #include <utility>
+
+#include "cppspec.hpp"
 
 using deluge::project::LaunchStyle;
 using deluge::project::parse_launch_style;

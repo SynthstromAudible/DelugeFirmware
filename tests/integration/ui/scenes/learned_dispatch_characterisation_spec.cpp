@@ -7,7 +7,7 @@
 /// The writes are observed from outside the dispatch: the undo log lists each param written, in write order, and every
 /// value is read back through the param's address. Nothing here reads an owner's knob list.
 
-#include "gui/ui/ui.h"
+#include "definitions_cxx.hpp"
 #include "gui/views/session_root.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
@@ -16,6 +16,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -30,6 +31,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
@@ -41,9 +43,12 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
 #include "project/lane_view.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
@@ -53,9 +58,13 @@
 #include "synth/modulation/cable.h"
 
 #include <algorithm>
-#include <climits>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
@@ -66,6 +75,8 @@
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+
+import deluge.midi.protocol;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

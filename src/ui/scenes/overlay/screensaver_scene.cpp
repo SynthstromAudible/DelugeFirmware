@@ -2,6 +2,14 @@
 /// @brief `ScreensaverScene`. See `screensaver_scene.h`.
 
 #include "ui/scenes/overlay/screensaver_scene.h"
+#include "project/device_settings.h"
+#include "ui/scenes/bind/device_reader.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/rainfall.h"
+#include "ui/widgets/oled/starfield.h"
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 

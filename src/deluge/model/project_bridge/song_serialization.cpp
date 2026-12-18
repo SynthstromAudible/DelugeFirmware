@@ -16,20 +16,18 @@
  */
 
 #include "model/project_bridge/song_serialization.h"
-#include "project/lane_write_scope.h"
-
-#include "model/baselines.h"
-
+#include "base/error.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "model/baselines.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_build.h"
-#include "model/project_bridge/patch_cable_words.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
@@ -38,22 +36,20 @@
 #include "project/arrangement_codec.h"
 #include "project/baselines.h"
 #include "project/codec.h"
-#include "project/groove.h"
-#include "project/scale_settings.h"
+#include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
+#include "project/midi_device_ref.h"
+#include "project/param_codec.h"
+#include "project/reverb_settings.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
 #include "serialization/firmware_version.h"
 #include "serialization/tree.h"
 #include "storage/storage_manager.h" // Serializer / Deserializer
 #include "storage/value_tree_deserializer.h"
-#include <algorithm>
-#include <array>
-#include <cstring>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+
+import std.compat;
+import deluge.music.core;
 
 namespace deluge::bridge {
 
@@ -147,10 +143,6 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 }
 
-/// The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of #5425's, whose
-/// lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
-constexpr FirmwareVersion kUpstreamLayersFirmware = FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
-
 /// Whether @p songNode, read by @p in, is a song #5425's firmware saved: XML whose earliest compatible firmware is
 /// c1.4.0 or later.
 bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value& songNode) {
@@ -159,7 +151,7 @@ bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value&
 		return false;
 	}
 	const std::string* earliest = deluge::serialization::text_of(songNode.find("earliestCompatibleFirmware"));
-	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= kUpstreamLayersFirmware;
+	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
 }
 
 } // namespace
@@ -173,7 +165,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	    deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::storage::ValueTreeDeserializer& tree = deluge::storage::treeReaderOf(in);
 	const deluge::serialization::Value* songNode = tree.currentValue();
-	if (songNode == nullptr || !songNode->isMap()) {
+	if (songNode == nullptr || !songNode->is_map()) {
 		return Error::FILE_CORRUPTED;
 	}
 	DecodeContext context = decode_context(*songNode);
@@ -210,10 +202,10 @@ Error loadSong(::Song& song, Deserializer& in) {
 	// A song saving param layers holds each track's baselines and each lane as its offset from them
 	std::optional<LayeredRead> layers;
 	// From paramLayers 2 a clip plays the routes it lacks at its owner's baselines; before, it played without them
-	bool lackingRoutesFollow = false;
-	if (const deluge::serialization::Value* stamp = songNode->find("paramLayers")) {
+	const deluge::serialization::Value* stamp = songNode->find("paramLayers");
+	const bool lackingRoutesFollow = deluge::project::lacking_routes_follow(stamp);
+	if (stamp != nullptr) {
 		layers.emplace();
-		lackingRoutesFollow = stamp->isScalar() && stamp->str() != "1";
 	}
 	else if (isUpstreamLayeredSong(in, *songNode)) {
 		layers.emplace(LayeredRead{.form = LayeredRead::LaneForm::Absolute});
@@ -244,7 +236,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 		if (absolute) {
 			// A baseline #5425's tables leave out is the first bound set's value (a route or CC a table it holds
 			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
-			project::take_baselines(song.project, named, depthOfCableWord);
+			project::take_baselines(song.project, named, depthOfCableWord, ownerNamesParam);
 		}
 		song.takeSongBaselines();
 		if (!lackingRoutesFollow) {
@@ -255,7 +247,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
-	project::take_baselines(song.project, {}, depthOfCableWord);
+	project::take_baselines(song.project, {}, depthOfCableWord, ownerNamesParam);
 	song.takeSongBaselines();
 	project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
 	deluge::model::follow_all_baselines(song);

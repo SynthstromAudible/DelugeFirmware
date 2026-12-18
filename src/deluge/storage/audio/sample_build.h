@@ -54,12 +54,12 @@
 /// `deluge::exception::BAD_ALLOC`) and degrades to the failure return its doc comment names.
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 
 #include "libdeluge/audio_load.h" // DelugeAudioLoadGeometry, DELUGE_PATH_MAX
+#include "libdeluge/types.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 class AudioFile;
 

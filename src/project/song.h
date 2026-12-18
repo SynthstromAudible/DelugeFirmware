@@ -26,7 +26,10 @@
 #include "project/clip_params.h"
 #include "project/clip_structure.h"
 #include "project/controller_mapping.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
 #include "project/drum_structure.h"
+#include "project/fx_chain.h"
 #include "project/groove.h"
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
@@ -34,11 +37,15 @@
 #include "project/output_structure.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/record_store.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
+#include "project/shared.h"
 #include "project/slot_writer.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/transport.h"
+import std.compat;
 
 namespace deluge::project {
 
@@ -158,6 +165,11 @@ public:
 	OutputStructure output_structure;        // per-output identity records (name/colour…), keyed by Output::id
 	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
 	Topology topology;
+
+	/// @brief The track a clip belongs to (Topology::track_of).
+	/// @param clip A clip's id.
+	/// @return The track's id, or nullopt for a clip the topology does not hold.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return topology.track_of(clip); }
 
 private:
 	/// @brief The next identity: counts up for the whole run.

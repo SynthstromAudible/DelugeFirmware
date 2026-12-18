@@ -19,15 +19,20 @@
 // jitter (B1), the repitched widths (B2), the perc search (B3), the back edge (B4), the hop and crossfade lengths (B5),
 // the past-end test (B6), the pre-margin loop crossfade (B7), the start clamp (B8), and each recorded hop's plan whole.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 
+#include "dsp/fixed/timestretch/hop_tuning.h"
 #include "time_stretcher_records.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Q;
@@ -58,7 +63,7 @@ int32_t hop_length_mismatches(const Rows& rows) {
 		bad += (l.hop_frames != row.hop_frames || l.crossfade_frames != row.crossfade
 		        || l.ramp.increment != row.ramp_increment)
 		           ? 1
-		           : 0;
+				   : 0;
 	}
 	return bad;
 }

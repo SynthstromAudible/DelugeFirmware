@@ -21,12 +21,13 @@
 // circle; every setting is finite across the knobs' range.
 
 #include "dsp/core/mono.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
+#include "dsp/float/filter/chamberlin_svf.h"
 #include "dsp/float/physical/layered_drum_voicing.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <numbers>
 #include <span>
@@ -34,6 +35,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 namespace vv = deluge::dsp::fp::voicing;

@@ -15,11 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/rpn.h"
+#include <cstddef>
+#include <cstdint>
 
 #include <cppspec.hpp>
-#include <cstdint>
+
+import deluge.midi.protocol;
 
 using namespace deluge::midi;
 

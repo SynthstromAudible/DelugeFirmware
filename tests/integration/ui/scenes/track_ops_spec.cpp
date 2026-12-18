@@ -1,7 +1,10 @@
 /// @file
 /// @brief The host's `TrackEdits` on the eight-clip song, and `services::TrackOps`' buttons over a recording port.
 
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "support/session_rig.h"
 
 #include "gui/ui/shell_host/track_edits.h"
@@ -9,12 +12,13 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "support/session_song.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "ui/scenes/services/track_ops.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
@@ -23,9 +27,11 @@
 
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
 namespace bind = deluge::ui::scenes::bind;

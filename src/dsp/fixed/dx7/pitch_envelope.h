@@ -37,14 +37,10 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/dx7/envelope_params.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The DX7 pitch envelope: four stages of pitch offset, as one control kernel.

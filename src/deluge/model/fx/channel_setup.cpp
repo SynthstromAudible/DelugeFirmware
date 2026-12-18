@@ -16,7 +16,15 @@
  */
 
 #include "model/fx/channel_setup.h"
+#include "definitions_cxx.hpp"
+#include "effects/chain_core.h"
+#include "effects/delay.h"
+#include "effects/filter.h"
+#include "effects/state.h"
+#include "effects/words.h"
 #include "libdeluge/system.h" // AudioExcludedSection
+#include "model/fx/chain_view.h"
+#include "model/fx/effects_binding.h"
 #include "util/structural_edit_probe.h"
 
 namespace deluge::model {

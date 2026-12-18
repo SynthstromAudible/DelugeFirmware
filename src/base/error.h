@@ -8,9 +8,7 @@
 /// them, so an enumerator is only ever appended. `storage/audio/sample_build.cpp` pins each number with a
 /// `static_assert`.
 
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge {
 

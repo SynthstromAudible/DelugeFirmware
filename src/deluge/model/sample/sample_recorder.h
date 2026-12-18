@@ -17,25 +17,21 @@
 
 #pragma once
 
+#include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 #include "model/sample/level_handoff.h"
 #include "model/sample/recorder_create_policy.h"
 #include "model/sample/recorder_finalize_policy.h"
 #include "model/sample/recorder_write_policy.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/float/dynamics/level_detector.h"
 #include "io/stream.hpp"
 #include "memory/fast_allocator.h"
 #include "util/functions.h"
 #include "util/segmented_vector.h"
-#include <array>
-#include <atomic>
-#include <cstddef>
+import std.compat;
 #include <gsl/gsl>
-#include <optional>
-#include <span>
-#include <string>
 
 enum class MonitoringAction {
 	NONE = 0,

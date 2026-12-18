@@ -23,6 +23,7 @@
 
 #include "scenarios/menu_dump.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>

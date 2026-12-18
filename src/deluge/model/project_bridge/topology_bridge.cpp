@@ -16,6 +16,10 @@
  */
 
 #include "model/project_bridge/topology_bridge.h"
+#include "definitions_cxx.hpp"
+#include "model/clip/clip_array.h"
+#include "model/topology/topology_generation.h"
+#include "project/containers.h"
 #include "project/lane_write_scope.h"
 
 #include "libdeluge/system.h"
@@ -28,10 +32,10 @@
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::bridge {
 namespace {
@@ -51,6 +55,10 @@ using project::TrackId;
 /// The generation of noted changes the current song's records were last refreshed from; empty before the first
 /// refresh and after a publish found the records stale, so the next publish point reads the runtime again.
 std::optional<uint32_t> refreshed_generation;
+/// The song publish_incoming() refreshed, and the generation it refreshed at: once a swap makes it current, the first
+/// publish point takes that refresh as its own rather than refreshing again.
+const ::Song* incoming_song = nullptr;
+uint32_t incoming_generation = 0;
 
 [[nodiscard]] DeviceKind device_kind(OutputType type) {
 	switch (type) {
@@ -113,7 +121,9 @@ Topology read_topology(::Song& song, Topology& ids) {
 	return read;
 }
 
-void refresh_topology(::Song& song) {
+namespace {
+/// [interaction] Re-reads @p song's records from its runtime lists; the lanes are not rebased.
+void refresh_topology_records(::Song& song) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records re-read from the runtime: no history holds the read
 	Topology& records = song.project.topology;
@@ -131,6 +141,11 @@ void refresh_topology(::Song& song) {
 	// The render reads an output's instance records when the table does not hold it: they are replaced with it held off
 	AudioExcludedSection section;
 	records.assign_lists(std::move(read));
+}
+} // namespace
+
+void refresh_topology(::Song& song) {
+	refresh_topology_records(song);
 	// A clip bound before its track had an id, or moved to another track, takes its track's baselines now
 	if (!memory::onRenderTier()) {
 		rebase_all_to_owner(song);
@@ -143,6 +158,12 @@ void refresh_topology_if_dirty(::Song& song) {
 		return;
 	}
 	const uint32_t generation = model::topology_generation();
+	if (incoming_song == &song) {
+		// Swapped in: its records were refreshed, and its snapshot and table published, before the swap
+		refreshed_generation = incoming_generation;
+		incoming_song = nullptr;
+		model::retire_swapped_out_publications(); // the outgoing song's, which nothing below may replace
+	}
 	if (refreshed_generation != generation) {
 		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
 		refreshed_generation = generation;
@@ -157,6 +178,43 @@ void refresh_topology_if_dirty(::Song& song) {
 		if (!model::publish_topology(song, *refreshed_generation)) {
 			refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 		}
+	}
+}
+
+void publish_topology_at_operation_end(::Song& song) {
+	const uint32_t generation = model::topology_generation();
+	if (refreshed_generation == generation && model::published_topology() != nullptr
+	    && model::published_generation() == generation) {
+		return;
+	}
+	if (refreshed_generation != generation) {
+		// The lanes are rebased with the records, so nothing reads one refreshed and the other not
+		refresh_topology(song); // on a failure nothing below runs: the next publish point tries again
+		refreshed_generation = generation;
+	}
+	if (!model::publish_topology(song, generation)) {
+		refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
+	}
+}
+
+bool publish_incoming(::Song& song) noexcept {
+	// What an earlier publish left incoming is another song's, or this one's out of date: a swap must never promote it
+	const auto failed = [] {
+		incoming_song = nullptr;
+		model::discard_incoming();
+		return false;
+	};
+	try {
+		refresh_topology(song);
+		const uint32_t generation = model::topology_generation();
+		if (!model::publish_incoming_topology(song, generation) || !model::publish_incoming_tracks(song)) {
+			return failed();
+		}
+		incoming_song = &song;
+		incoming_generation = generation;
+		return true;
+	} catch (...) {
+		return failed();
 	}
 }
 

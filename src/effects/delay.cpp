@@ -16,12 +16,16 @@
  */
 
 #include "effects/delay.h"
-
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/delay/delay_processor.h"
+#include "dsp/fixed/delay/delay_tape.h"
+#include "effects/delay_arena.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <array>
-#include <optional>
+import std.compat;
 
 namespace deluge::effects {
 
@@ -206,7 +210,7 @@ Delay::State Delay::begin_block(dsp::Q<24> rate, dsp::Q<31> feedback, const Dela
 }
 
 void Delay::set_time_to_abandon(dsp::Q<31> feedback) {
-	const auto* const step =
+	const auto step =
 	    std::ranges::find_if(kAbandonSteps, [feedback](const AbandonStep& s) { return feedback < s.below; });
 	repeats_until_abandon_ = step == kAbandonSteps.end() ? std::nullopt : std::optional<uint8_t>{step->repeats};
 }

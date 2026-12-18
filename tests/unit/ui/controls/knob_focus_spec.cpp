@@ -1,9 +1,19 @@
 // clang-format off
 #include "board_controls.hpp"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
 #include "project/song.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/owner_id_printer.h"
+#include <cstdint>
+#include <optional>
+#include <variant>
+
 #include <cppspec.hpp>
 
 using namespace deluge;

@@ -18,10 +18,7 @@
 
 #include "dsp/core/sample.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The float voice pool's bank shapes: Poly4 banks for every four live parts, one bank for the rest.

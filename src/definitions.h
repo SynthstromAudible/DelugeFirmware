@@ -1,9 +1,8 @@
 #pragma once
-#include "base/panic.h"   // IWYU pragma: export — freezeWithError + FREEZE_WITH_ERROR (src/base)
-#include "board_config.h" // board capabilities/layout (HAL-free)
-#include <stdbool.h>      // IWYU pragma: export
-#include <stddef.h>       // IWYU pragma: export
-#include <stdint.h>       // IWYU pragma: export
+#include "base/panic.h" // IWYU pragma: export — freezeWithError + FREEZE_WITH_ERROR (src/base)
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 // Whether to compile with additional error-checking. The build sets this to 0 for rc/release builds.
 #ifndef ALPHA_OR_BETA_VERSION

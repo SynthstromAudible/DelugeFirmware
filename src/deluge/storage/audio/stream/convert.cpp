@@ -1,7 +1,8 @@
 #include "storage/audio/stream/convert.h"
 #include "dsp/core/fixed_point.h"
+#include "storage/audio/audio_file_format.h"
 #include "util/audio_format_helpers.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::audio::stream {
 int32_t convert_word(int32_t word, RawDataFormat format) {

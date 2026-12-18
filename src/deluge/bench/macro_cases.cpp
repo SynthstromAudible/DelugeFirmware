@@ -22,10 +22,7 @@
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/shaping/macro_curves.h"
 
-#include <array>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bench {
 

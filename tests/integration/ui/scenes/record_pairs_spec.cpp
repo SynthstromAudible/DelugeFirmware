@@ -1,31 +1,48 @@
 /// @file
 /// @brief A step holds the owner records its edits replace, as pairs of versions, and undoes them part by part.
 
+#include "definitions_cxx.hpp"
+#include "effects/plugin.h"
+#include "effects/words.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/state_access.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/cv_mode.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/parts.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -177,15 +194,15 @@ std::vector<CopyRow> output_rows() {
 	return {
 	    {"identity.name", [](Output& o) { o.setName("other"); }, [](Output& o) { return o.name; }},
 	    {"identity.colour", [](Output& o) { o.setColour(static_cast<int16_t>(o.colour + 7)); },
-	     [](Output& o) { return str(o.colour); }},
+		 [](Output& o) { return str(o.colour); }},
 	    {"arrangement.muted", [](Output& o) { o.setMutedInArrangement(!o.mutedInArrangementMode); },
-	     [](Output& o) { return str(o.mutedInArrangementMode); }},
+		 [](Output& o) { return str(o.mutedInArrangementMode); }},
 	    {"arrangement.soloing", [](Output& o) { o.setSoloingInArrangement(!o.soloingInArrangementMode); },
-	     [](Output& o) { return str(o.soloingInArrangementMode); }},
+		 [](Output& o) { return str(o.soloingInArrangementMode); }},
 	    {"arrangement.armed", [](Output& o) { o.setArmedForRecording(!o.armedForRecording); },
-	     [](Output& o) { return str(o.armedForRecording); }},
+		 [](Output& o) { return str(o.armedForRecording); }},
 	    {"mod_knob_mode", [](Output& o) { o.setModKnobMode(static_cast<uint8_t>((o.modKnobMode + 1) % 8)); },
-	     [](Output& o) { return str(o.modKnobMode); }},
+		 [](Output& o) { return str(o.modKnobMode); }},
 	};
 }
 
@@ -348,6 +365,32 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		const deluge::effects::EffectStates& held = deluge::instruments::classic::sound_effects(sound.state());
 		expect(static_cast<const void*>(&sound.effects())).to_equal(static_cast<const void*>(&held));
 		expect(sound.effects().delay.ping_pong).to_equal(ping_pong);
+	});
+
+	it("a chain write behind a step's held record rebinds the effects", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::optional<deluge::model::EffectsOwner> owner = f.output->effectsOwner();
+		expect(owner.has_value()).to_equal(true);
+		if (!owner) {
+			return;
+		}
+		expect(owner->view->bound()).not_().to_be_null();
+		Rename rename{{{*f.output->id(), "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE); // the step holds the output's record
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // as the view's edit writes
+			deluge::model::setChainView(*owner, deluge::effects::ModFxParam::Feedback,
+			                            deluge::effects::FilterType::Hpf);
+		}
+		const deluge::project::FxChain* live = owner->view->bound();
+		expect(live).not_().to_be_null();
+		if (live == nullptr) {
+			return;
+		}
+		expect(static_cast<const void*>(&owner->effects()))
+		    .to_equal(static_cast<const void*>(live->effects.as<deluge::effects::DelugeEffects>()));
 	});
 
 	it("a restore that leaves the instrument part keeps the binding", _ {

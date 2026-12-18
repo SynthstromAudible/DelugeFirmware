@@ -29,14 +29,7 @@
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
-#include <algorithm>
-#include <cmath>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
-#include <span>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a
@@ -124,7 +117,7 @@ struct FilterAmpStage {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
 		    std::tuple{&BlockT::gain,        &BlockT::svf,        &BlockT::level, &BlockT::colour,
-		               &BlockT::short_decay, &BlockT::decay_tail, &BlockT::attack};
+			           &BlockT::short_decay, &BlockT::decay_tail, &BlockT::attack};
 	};
 	/// The LPG paths' control rate: the vactrol steps and the gate's coefficients are worked out once per this many
 	/// samples, and ramped across them (MI's voice runs its vactrol per 12-sample block).
@@ -158,10 +151,10 @@ struct FilterAmpStage {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
 		    std::tuple{&GateT::level,      &GateT::rising,     &GateT::e_last,    &GateT::gain,        &GateT::g,
-		               &GateT::h,          &GateT::bleed,      &GateT::d_gain,    &GateT::d_g,         &GateT::d_h,
-		               &GateT::d_bleed,    &GateT::s1,         &GateT::s2,        &GateT::chunk_left,  &GateT::env_left,
-		               &GateT::block_left, &GateT::short_rate, &GateT::tail_rate, &GateT::attack_rate, &GateT::colour,
-		               &GateT::out_level};
+			           &GateT::h,          &GateT::bleed,      &GateT::d_gain,    &GateT::d_g,         &GateT::d_h,
+			           &GateT::d_bleed,    &GateT::s1,         &GateT::s2,        &GateT::chunk_left,  &GateT::env_left,
+			           &GateT::block_left, &GateT::short_rate, &GateT::tail_rate, &GateT::attack_rate, &GateT::colour,
+			           &GateT::out_level};
 	};
 	/// @brief Every path's state; only the path's is stepped.
 	template <class V>
@@ -226,8 +219,8 @@ struct FilterAmpStage {
 		for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
 			const Vactrol::Coefficients c =
 			    Vactrol::coefficients({.attack = dsp::fp::lane_of(block.attack, l),
-			                           .short_decay = dsp::fp::lane_of(block.short_decay, l),
-			                           .decay_tail = dsp::fp::lane_of(block.decay_tail, l)});
+				                       .short_decay = dsp::fp::lane_of(block.short_decay, l),
+				                       .decay_tail = dsp::fp::lane_of(block.decay_tail, l)});
 			dsp::fp::put_lane(state.gate.short_rate, l, c.short_decay * kChunk);
 			dsp::fp::put_lane(state.gate.tail_rate, l, c.decay_tail * kChunk);
 			dsp::fp::put_lane(state.gate.attack_rate, l, c.attack * kChunk);

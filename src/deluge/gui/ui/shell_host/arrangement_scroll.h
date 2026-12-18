@@ -4,7 +4,7 @@
 /// @brief The host's `ArrangementScroll`: the song's arrangement navigation and follow mode, written through the same
 ///        functions by every writer, so each write has one copy.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class ArrangementScroll;

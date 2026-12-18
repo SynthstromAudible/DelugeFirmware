@@ -17,14 +17,15 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
+#include "dsp/fixed/noise/cong.h"
+#include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/state.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

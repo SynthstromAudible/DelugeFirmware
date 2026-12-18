@@ -62,12 +62,23 @@
 #include "ui/scenes/menu/bindings.h"
 #include "gui/l10n/short_label.h"
 
+#include "plugin/types/param_mapping.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/note_params.h"
+#include "project/param_address.h"
+#include "project/sequence_direction.h"
+#include "project/setting_group.h"
 #include "ui/scenes/bind/param_display.h"
 
 #include "ui/scenes/bind/dispatch.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/slot_reader.h"
 
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -75,13 +86,9 @@
 #include "base/notify/notice_queue.h" // a device setting's "restart to apply"
 #include "gui/l10n/strings.h"
 #include "plugin/types/display_mapping.h"
+#include "ui/shell/profile.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdio>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::bindings {
 
@@ -501,7 +508,7 @@ size_t names(const Node& node, const MenuContext& ctx, std::span<std::string_vie
 			    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CHOICE_UNAVAILABLE), mark_scratch);
 			const int written =
 			    snprintf(unavailable_text[i].data(), unavailable_text[i].size(), "%.*s (%.*s)",
-			             static_cast<int>(name.size()), name.data(), static_cast<int>(mark.size()), mark.data());
+				         static_cast<int>(name.size()), name.data(), static_cast<int>(mark.size()), mark.data());
 			out[i] = std::string_view(unavailable_text[i].data(), std::min(static_cast<size_t>(std::max(written, 0)),
 			                                                               unavailable_text[i].size() - 1));
 		}
@@ -532,7 +539,7 @@ std::optional<deluge::project::ControlsAddress> controls_owner(const MenuContext
 	if (const auto& chain = ctx.addresses.chain) {
 		return chain->kind == deluge::project::ChainAddress::Kind::SONG
 		           ? deluge::project::ControlsAddress{.kind = Kind::SONG}
-		           : deluge::project::ControlsAddress{.kind = Kind::OUTPUT, .id = chain->id};
+				   : deluge::project::ControlsAddress{.kind = Kind::OUTPUT, .id = chain->id};
 	}
 	return std::nullopt;
 }

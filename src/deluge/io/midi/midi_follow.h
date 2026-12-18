@@ -23,22 +23,14 @@
 #include "modulation/params/param.h"
 #include "project/midi_settings.h"
 #include "project/param_address.h"
-#include "storage/byte_channel.h"
-#include "storage/storage_manager.h"
-#include "util/containers.h"
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
+import deluge.midi.device;
 
 class AudioClip;
 class InstrumentClip;
 class Clip;
 class Kit;
 class Drum;
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class Output;
 class ModelStack;
 class ModelStackWithThreeMainThings;

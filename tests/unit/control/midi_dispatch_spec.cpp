@@ -16,14 +16,20 @@
  */
 
 #include "control/midi_dispatch.h"
+#include "project/device_settings.h"
+#include "project/mapping_table.h"
+#include "project/midi_settings.h"
 #include "unit/control/recording_receivers.h"
-
-#include <cppspec.hpp>
 
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
+
+import deluge.midi.wire;
 
 using namespace deluge::control;
 using deluge::control::test::RecordingReceivers;

@@ -17,6 +17,7 @@ path = "src/lib.rs"
 
 [build-dependencies]
 cc = "1"
+deluge_std_module = { path = "../../../platform/std_module" }
 
 [features]
 ## Compiles only the shim, for a final link that already supplies `convert.cpp`, `stitch.cpp` and

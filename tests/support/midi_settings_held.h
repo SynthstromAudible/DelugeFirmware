@@ -27,8 +27,11 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/project_bridge/midi_command.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
 #include "project/midi_settings.h"
 #include "project/midi_settings_store.h"
+#include "project/param_address.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -37,6 +40,9 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::test::midi_settings {
 
@@ -107,10 +113,10 @@ inline void store_lower_members(deluge::midi::Device& device, deluge::midi::Dire
 	project::set_device(
 	    deluge::midi::settings::store(), *ref,
 	    project::MidiConnection{.send_clock = s.send_clock,
-	                            .receive_clock = s.receive_clock,
-	                            .thru = s.thru,
-	                            .relative = s.relative,
-	                            .velocity_to_level = s.velocity_to_level},
+		                        .receive_clock = s.receive_clock,
+		                        .thru = s.thru,
+		                        .relative = s.relative,
+		                        .velocity_to_level = s.velocity_to_level},
 	    project::MidiZones{.in = counts(deluge::midi::Direction::In), .out = counts(deluge::midi::Direction::Out)});
 }
 

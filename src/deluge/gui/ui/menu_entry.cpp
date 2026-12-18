@@ -16,9 +16,10 @@
  */
 
 #include "util/menu_entry.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h" // publishMenuTarget
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
@@ -26,6 +27,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -33,7 +35,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -41,13 +42,18 @@
 #include "model/output.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "project/device_settings.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
@@ -55,9 +61,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
-#include <cstddef>
-#include <optional>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The fourteen sites that open the menu, and what each one wanted open.
@@ -225,7 +229,7 @@ std::optional<menu::MenuContext> kitGlobalShortcutContext(const menu::MenuContex
 	const bool clipMinder = rootUIIsClipMinderScreen();
 	const menu::MenuContext kitGlobal =
 	    resolveContext(clipMinder ? getCurrentClip() : nullptr, open.source_index, getRootUI() == &performanceView,
-	                   !clipMinder, getRootUI() == &sessionView, /*kitGlobalFx=*/true);
+		               !clipMinder, getRootUI() == &sessionView, /*kitGlobalFx=*/true);
 	if (!kitGlobal.resolved || !kitGlobal.is_kit_global_fx) {
 		return std::nullopt;
 	}
@@ -379,7 +383,7 @@ bool editKitAffectEntire() {
 void clipShortcutsOverviewColours(RGB colours[kDisplayHeight][kDisplayWidth]) {
 	const menu::MenuContext ctx =
 	    resolveContext(getCurrentClip(), 0, /*performanceView=*/false,
-	                   /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, editKitAffectEntire());
+		               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, editKitAffectEntire());
 	const bool editingNothing = !ctx.resolved && !ctx.is_drum;
 	const bool askRelevance = ctx.root == menu::MenuContext::Root::Sound || ctx.root == menu::MenuContext::Root::Drum
 	                          || ctx.root == menu::MenuContext::Root::KitGlobalFx;

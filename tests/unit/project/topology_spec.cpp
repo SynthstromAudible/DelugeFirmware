@@ -1,4 +1,10 @@
+#include "project/parts.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -16,6 +22,36 @@ describe topology("the song's topology records", ${
 		expect(t.track(TrackId{8}) == nullptr).to_equal(true);
 		expect(t.track_of(ClipId{3}) == std::optional{TrackId{7}}).to_equal(true);
 		expect(t.track_of(ClipId{4}).has_value()).to_equal(false);
+	});
+
+	it("a re-read equal to the records keeps every track's version", _ {
+		Topology t;
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::KIT}, .instances = {}});
+		t.write_track(TrackId{9}).value()->instances.insert(Instance{.id = InstanceId{1}});
+		const Shared<Track> seven = t.track_version(TrackId{7});
+		const Shared<Track> nine = t.track_version(TrackId{9});
+		Topology read;
+		(void)read.add_track(*t.track(TrackId{7}));
+		(void)read.add_track(*t.track(TrackId{9}));
+		t.assign_lists(std::move(read));
+		expect(t.track_version(TrackId{7}).get()).to_equal(seven.get());
+		expect(t.track_version(TrackId{9}).get()).to_equal(nine.get());
+	});
+
+	it("a re-read that changed one track gives only that one a new version", _ {
+		Topology t;
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		const Shared<Track> seven = t.track_version(TrackId{7});
+		const Shared<Track> nine = t.track_version(TrackId{9});
+		Topology read;
+		(void)read.add_track(*t.track(TrackId{7}));
+		(void)read.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::MIDI_OUT}, .instances = {}});
+		t.assign_lists(std::move(read));
+		expect(t.track_version(TrackId{7}).get()).to_equal(seven.get());
+		expect(t.track_version(TrackId{9}).get()).not_().to_equal(nine.get());
+		expect(static_cast<int>(t.track(TrackId{9})->device.kind)).to_equal(static_cast<int>(DeviceKind::MIDI_OUT));
 	});
 
 	it("a held track version keeps its instances while the track is written", _ {

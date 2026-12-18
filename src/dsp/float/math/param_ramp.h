@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <cstddef>
+import std.compat;
 
 /// @file
 /// @brief Per-sample parameter ramps over V (f32 or Pack<f32, N>): the replacement for stmlib's ParameterInterpolator.

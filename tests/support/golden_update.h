@@ -26,11 +26,15 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <optional>
 #include <print>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string>
 #include <string_view>
+#include <sys/types.h>
 #include <system_error>
 
 #include <fcntl.h>

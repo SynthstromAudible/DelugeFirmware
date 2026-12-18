@@ -22,22 +22,28 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/warp_voice.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "float_wavetable_tables.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

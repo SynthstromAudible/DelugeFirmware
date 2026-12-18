@@ -7,9 +7,7 @@
 /// A preview pastes into the clip while the browser is up and is dropped if the browser closes first; a paste lands
 /// after the browser has closed. The loader shows a read's error itself, as it ends.
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

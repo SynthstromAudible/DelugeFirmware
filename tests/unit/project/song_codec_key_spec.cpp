@@ -1,17 +1,22 @@
 #include "codec_support.h"
+#include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
 #include "support/scale_presets.h"
 
-#include <cppspec.hpp>
-
 #include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <string>
+
+import deluge.music.core;
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::music::built_in_scales;
@@ -25,9 +30,9 @@ namespace {
 
 /// @brief The song read back from @p encoded, written as JSON and parsed again: what a save and load see.
 Value as_song(const Value& encoded) {
-	auto root = Value::makeMap();
+	auto root = Value::make_map();
 	root.set("song", encoded);
-	return *deluge::serialization::parseJson(deluge::serialization::write_json(root))->find("song");
+	return *deluge::serialization::parse_json(deluge::serialization::write_json(root))->find("song");
 }
 
 /// @brief @p song decoded from @p source into a song's settings that already hold a key the decode must not keep.

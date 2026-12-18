@@ -18,9 +18,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Clip;
 class InstrumentClip;

@@ -17,17 +17,16 @@
 
 #pragma once
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note_vector.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
+#include "project/topology/ids.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class InstrumentClip;
 

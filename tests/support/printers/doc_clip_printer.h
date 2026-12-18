@@ -17,12 +17,13 @@
 
 #pragma once
 
+#include "project/clip_values.h"
 #include "project/doc_clip.h"
+#include "project/doc_note_row.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/optional_printer.h"
 
 #include <format>
-#include <optional>
 #include <ostream>
 #include <utility>
 

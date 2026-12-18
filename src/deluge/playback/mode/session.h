@@ -16,11 +16,12 @@
  */
 
 #pragma once
+#include "base/int_limits.h"
 #include "definitions_cxx.hpp"
 #include "playback/mode/launch_command.h"
 #include "playback/mode/playback_mode.h"
 #include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
+import std.compat;
 
 class InstrumentClip;
 class Clip;
@@ -72,7 +73,7 @@ public:
 	bool armForSongSwap();
 	bool armForSwitchToArrangement();
 	/// No swung-tick count stamped on a launch position: it is moved to as given.
-	static constexpr int64_t kPosNotStamped = INT64_MIN;
+	static constexpr int64_t kPosNotStamped = deluge::base::kMinOf<int64_t>;
 	/// [interaction] The swung-tick count investigateSyncedLaunch() last read the clips' positions at: a launch is
 	/// timed from it.
 	int64_t launchReadAtTick_ = 0;

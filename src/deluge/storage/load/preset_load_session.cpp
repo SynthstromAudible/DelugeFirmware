@@ -1,8 +1,5 @@
 #include "storage/load/preset_load_session.h"
-
-#include <cstddef>
-#include <iterator>
-
+#include "base/error.h"
 #include "base/notify/outcome.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -17,7 +14,6 @@
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
-#include "model/note/note_row_vector.h"
 #include "model/project_bridge/media_pool.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/row_stack.h"
@@ -35,6 +31,7 @@
 #include "util/functions.h"
 #include "util/outcome.h"
 #include "util/string.h"
+import std.compat;
 
 namespace deluge::storage::load {
 
@@ -148,9 +145,9 @@ bool PresetLoadSession::changeToCv(bool clip_screen) {
 	deluge::outcome::raise(
 	    OutcomeKind::InstrumentReplaced,
 	    deluge::base::notify::InstrumentOutcome{.clip = clip_ != nullptr ? clip_->id() : deluge::base::notify::kNoId,
-	                                            .output = newInstrument->id().value_or(deluge::base::notify::kNoId),
-	                                            .how = deluge::base::notify::Replacement::SwitchedToCv,
-	                                            .clip_screen = clip_screen});
+		                                        .output = newInstrument->id().value_or(deluge::base::notify::kNoId),
+		                                        .how = deluge::base::notify::Replacement::SwitchedToCv,
+		                                        .clip_screen = clip_screen});
 	return true;
 }
 
@@ -182,7 +179,7 @@ void PresetLoadSession::revert() {
 	// The song's live instruments first.
 	Instrument* initialInstrument =
 	    currentSong->getInstrumentFromPresetSlot(initialOutputType_, initialChannel_, initialChannelSuffix_,
-	                                             initialName_.c_str(), initialDirPath_.c_str(), false, true);
+		                                         initialName_.c_str(), initialDirPath_.c_str(), false, true);
 
 	if (initialInstrument != nullptr) {
 		if (availabilityRequirement == Availability::INSTRUMENT_UNUSED) {
@@ -460,7 +457,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	// The name lives in the DocDrum addDrum just bound: the real on-card name, from the snapshot, so it cannot pick up
 	// whatever the user has since scrolled onto.
 	deluge::edits::laneSettingFor(*newDrum, "name",
-	                              deluge::serialization::Value::makeScalar(std::string{request.target.name}));
+	                              deluge::serialization::Value::make_text(std::string{request.target.name}));
 
 	// The row's stack, built now the drum is in the kit
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

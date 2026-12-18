@@ -19,13 +19,9 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
+#include "dsp/core/sample.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <numbers>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief LeakyIntegrator: the forward-Euler one-pole low-pass, y += (x − y)·c, as a processor kernel.

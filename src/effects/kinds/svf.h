@@ -17,17 +17,21 @@
 
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/param_ramp.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.svf: fp::Svf as a slot kind, stereo, its coefficients gliding across a block.
@@ -61,25 +65,25 @@ public:
 	static std::span<const plugin::FloatParam> params() {
 		static constexpr std::array<plugin::FloatParam, 4> kParams{
 		    plugin::FloatParam{.id = kMode,
-		                       .name = "mode",
-		                       .min = 0.f,
-		                       .max = 3.f,
-		                       .default_value = 0.f,
-		                       .flags = plugin::ParamFlags{plugin::ParamFlag::Stepped},
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "mode",
+			                   .min = 0.f,
+			                   .max = 3.f,
+			                   .default_value = 0.f,
+			                   .flags = plugin::ParamFlags{plugin::ParamFlag::Stepped},
+			                   .scope = plugin::ModScope::Layer},
 		    plugin::FloatParam{.id = kCutoff,
-		                       .name = "cutoff",
-		                       .min = 20.f,
-		                       .max = 20000.f,
-		                       .default_value = 2000.f,
-		                       .space = plugin::ModSpace::Log,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "cutoff",
+			                   .min = 20.f,
+			                   .max = 20000.f,
+			                   .default_value = 2000.f,
+			                   .space = plugin::ModSpace::Log,
+			                   .scope = plugin::ModScope::Layer},
 		    plugin::FloatParam{.id = kQ,
-		                       .name = "q",
-		                       .min = 0.5f,
-		                       .max = 40.f,
-		                       .default_value = 0.70710678f,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "q",
+			                   .min = 0.5f,
+			                   .max = 40.f,
+			                   .default_value = 0.70710678f,
+			                   .scope = plugin::ModScope::Layer},
 		    kDryWet,
 		};
 		return kParams;

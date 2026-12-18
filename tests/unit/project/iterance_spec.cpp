@@ -3,11 +3,15 @@
 #include "project/iterance.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string>
 #include <string_view>
 
+#include "project/note_probability.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::format_preset;

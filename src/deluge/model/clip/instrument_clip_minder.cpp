@@ -16,27 +16,24 @@
  */
 
 #include "model/clip/instrument_clip_minder.h"
-#include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
-#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
+#include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/change_scale.h"
-#include "model/edits/clear_clip.h"
-#include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
-#include "model/edits/move_mod_knob_cc.h"
+#include "model/edits/scale_change_request.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
@@ -46,27 +43,27 @@
 #include "model/session/output_swaps.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
-#include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
-#include "music/key.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
-#include "processing/engines/cv_engine.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
 #include "storage/load/preset_acquirer.h"
+#include "storage/preset_acquisition.h"
+#include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
-#include "util/etl_string.h"
-#include "util/lookuptables/lookuptables.h"
+#include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
-#include <cstdint>
-#include <cstring>
-#include <string.h>
-#include <string>
+
+#include <etl/string.h>
+
+import std.compat;
+import deluge.music.core;
 
 using namespace deluge;
 
@@ -265,7 +262,7 @@ gotError:
 	setLedStates();
 
 	deluge::edits::trackSettingFor(*newInstrument, "name",
-	                               deluge::serialization::Value::makeScalar(std::string{newName}));
+	                               deluge::serialization::Value::make_text(std::string{newName}));
 
 	if (is_dx) {
 		// Site 11 of `gui/ui/menu_entry.cpp`'s table: "DX7 source" on the new FM synth.
@@ -344,8 +341,8 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			using deluge::ui::scenes::bind::PatternPaste;
 			(void)screen.open_pattern_load(
 			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
-			    : Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
-			                                                                     : PatternPaste::Plain);
+				: Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
+				                                                                 : PatternPaste::Plain);
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
 			screen.end_hold();

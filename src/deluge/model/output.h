@@ -17,7 +17,8 @@
 
 #pragma once
 
-#include "midi/device.h"
+#include "dsp/core/fixed_point.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 
@@ -25,18 +26,14 @@
 #include "hid/button.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "project/controller_mapping.h"
-#include "project/param_address.h"
 #include "project/record_store.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
-#include "util/c_string.h"
 #include "util/container/ordered_pos_vector.h"
-#include <cstdint>
-#include <list>
-#include <optional>
+import std.compat;
+import deluge.midi.device;
 
 class InstrumentClip;
 class Song;
@@ -52,10 +49,6 @@ class TimelineCounter;
 class ModelStack;
 class ModelStackWithTimelineCounter;
 class ModelStackWithAutoParam;
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class LearnedMIDI;
 class ParamManager;
 class Serializer;

@@ -2,19 +2,26 @@
 /// @brief What the automation view's screen shows, through `views::oled::value_editor`: the overview's line or the
 ///        kit's "select a row" popup, and the param and note editors' three lines. Main's screens, word for word.
 
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/l10n_bridge.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
 #include "ui/views/oled/value_editor.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/misc.h"
 
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 
@@ -83,7 +90,7 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		                 || context_.owner.source == bind::ParamSource::KitAffectEntire;
 		const std::string name =
 		    folded() ? std::string{text(kit ? l10n::String::STRING_FOR_ALL_DRUMS : l10n::String::STRING_FOR_ALL_NOTES)}
-		             : velocity->row_name(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
+			         : velocity->row_name(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
 		std::string left;
 		std::string right;
 		if (notes->ramp) {
@@ -96,8 +103,8 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		}
 		views::oled::value_editor(
 		    frame, {.screen = views::oled::ValueEditor::Note{.param = text(l10n::String::STRING_FOR_VELOCITY),
-		                                                     .note = name,
-		                                                     .value = {.left = left, .right = right}}});
+			                                                 .note = name,
+			                                                 .value = {.left = left, .right = right}}});
 		return;
 	}
 	const std::optional<project::ParamAddress> address = lane_address();
@@ -170,7 +177,7 @@ void AutomationScene::draw_param_screen(widgets::oled::OledFrame& frame, const p
 	                          {.screen = views::oled::ValueEditor::Param{
 	                               .name = label.name,
 	                               .status = text(automated ? l10n::String::STRING_FOR_AUTOMATION_ON
-	                                                        : l10n::String::STRING_FOR_AUTOMATION_OFF),
+								                            : l10n::String::STRING_FOR_AUTOMATION_OFF),
 	                               .value = {.left = value.left, .right = value.right.value_or(std::string{})}}});
 }
 
@@ -205,7 +212,7 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	const bind::AutomationFacts* f = facts();
 	const bool affect_entire =
 	    mode() == Mode::Note ? folded()
-	                         : context_.caps().affect_entire_lit || (f != nullptr && f->affect_entire(context_.clip));
+		                     : context_.caps().affect_entire_lit || (f != nullptr && f->affect_entire(context_.clip));
 	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
 	if (kit_alerting(frame.now_ms())) {
 		// SCALE refused on a kit: KIT blinks fast from the press, its phase starting there.

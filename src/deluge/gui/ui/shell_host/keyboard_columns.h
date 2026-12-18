@@ -4,8 +4,6 @@
 /// @brief The host's `KeyboardColumns`: the model actions of the keyboard's sidebar columns, which the legacy
 ///        columns call too until they go.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class KeyboardColumns;
 } // namespace deluge::ui::scenes::bind

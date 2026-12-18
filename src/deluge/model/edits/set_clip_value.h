@@ -21,14 +21,12 @@
 /// @brief The edit of one lane's clip value (#5425's layered editing): the lane's nodes keep their offsets, so an
 /// automated curve moves with it. Its undo holds the clip value alone, never the nodes, and a turn's run is one step.
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/param_address.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 struct DocBaselines;

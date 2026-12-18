@@ -1,7 +1,6 @@
 #pragma once
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 #include "definitions_cxx.hpp"
 

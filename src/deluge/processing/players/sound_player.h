@@ -26,10 +26,12 @@
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
 #include "processing/players/published_source.h"
+#include "processing/players/set_kind.h"
+#include "project/lane_play.h"
 #include "project/owner_key.h"
-#include <array>
-#include <cstdint>
-#include <optional>
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_routing.h"
+import std.compat;
 
 class ParamManager;
 class Sound;

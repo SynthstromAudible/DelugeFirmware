@@ -3,14 +3,13 @@
 /// @file
 /// @brief A host chain's effect settings, read by its address.
 
+#include "effects/state.h"
 #include "plugin/types/setting.h"
 #include "project/fx_chain.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -17,8 +17,9 @@
 
 #pragma once
 
+#include "board_config.h"
 #include "definitions_cxx.hpp"
-#include <cstdint>
+import std.compat;
 
 constexpr size_t numLedBlinkers = 6;
 

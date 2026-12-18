@@ -19,13 +19,7 @@
 
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::plugin {
 
@@ -96,7 +90,7 @@ struct DisplayMapping {
 	[[nodiscard]] constexpr std::string_view partner_path() const {
 		return kind == DisplayMappingKind::CombinedSync || kind == DisplayMappingKind::TransposeCents
 		           ? partner
-		           : std::string_view{};
+				   : std::string_view{};
 	}
 };
 
@@ -114,7 +108,7 @@ inline constexpr std::array<SyncType, 3> kSyncTypeChoices{SyncType::Even, SyncTy
 /// @param type A sync type.
 /// @return The index of @p type in kSyncTypeChoices; 0 for a type it does not hold.
 [[nodiscard]] constexpr int32_t sync_type_choice(SyncType type) {
-	const auto* const found = std::ranges::find(kSyncTypeChoices, type);
+	const auto found = std::ranges::find(kSyncTypeChoices, type);
 	return found == kSyncTypeChoices.end() ? 0 : static_cast<int32_t>(found - kSyncTypeChoices.begin());
 }
 

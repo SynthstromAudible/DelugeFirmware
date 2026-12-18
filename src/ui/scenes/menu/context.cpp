@@ -52,7 +52,17 @@
 
 #include "ui/scenes/menu/context.h"
 
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/setting.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/note_address.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 
 #include "ui/scenes/menu/node.h"
@@ -61,10 +71,9 @@
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/track_kind.h"
+#include "ui/scenes/services/view_state.h"
 
-#include <array>
-#include <iterator>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 
@@ -112,7 +121,9 @@ bool ensure_first_range(MenuContext& ctx) {
 		// holds. A refusal is that call's INSUFFICIENT_RAM, which legacy answers with `MenuPermission::NO`.
 		const std::array<synth::SourceRange, 1> first{
 		    synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
-		                       .zone = {.end = deluge::instruments::classic::kUnsetEndPos}}};
+			                   .file_path = {},
+			                   .zone = {.end = deluge::instruments::classic::kUnsetEndPos},
+			                   .tuning = {}}};
 		if (ctx.ports.sound_writes == nullptr
 		    || !ctx.ports.sound_writes->write_ranges(*ctx.addresses.slot, static_cast<uint8_t>(ctx.source_index), first,
 		                                             {})) {

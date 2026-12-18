@@ -16,6 +16,10 @@
  */
 
 #include "ui/controls/follow.h"
+#include "plugin/types/plugin_id.h"
+#include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
+import std.compat;
 
 namespace deluge::ui::controls {
 

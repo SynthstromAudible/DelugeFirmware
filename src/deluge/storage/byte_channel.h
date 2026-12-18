@@ -22,7 +22,7 @@
 #include "libdeluge/types.h"
 #include "runtime/app_loop.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The C++ seam onto `libdeluge/file_bytes.h`.

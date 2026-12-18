@@ -3,12 +3,7 @@
 /// @file
 /// @brief The browsers' favourites bank, as a scene reads and edits it: what the host's favourites manager holds.
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

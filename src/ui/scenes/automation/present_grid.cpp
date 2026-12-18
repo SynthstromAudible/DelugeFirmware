@@ -3,23 +3,36 @@
 ///        marks, the param editor's columns, the note editor's velocities (`note_gestures.cpp`), and the context's
 ///        sidebar.
 
+#include "project/param_address.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_sidebar_rows.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/row_blink.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/views/grid/automation.h"
 #include "ui/views/grid/blink.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/track_sidebar.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/param_shortcut_overview.h"
 #include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/grid/sidebar.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 
@@ -271,8 +284,8 @@ void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	const uint32_t step = widgets::grid::blink_step(*blink_anchor_ms_, now);
 	views::grid::blink(
 	    frame, views::grid::BlinkPads{.plan = widgets::grid::exclusive_blink(pad->x, pad->y, kParamBlinkFrequency),
-	                                  .step = step,
-	                                  .fire = step != blink_fired_step_});
+		                              .step = step,
+		                              .fire = step != blink_fired_step_});
 	blink_fired_step_ = step;
 	frame.grid_gate().request_repaint_after(widgets::grid::ms_to_next_step(*blink_anchor_ms_, now), now);
 }

@@ -1,25 +1,31 @@
 #include "storage/browse/sample_preview.h"
 
-#include "util/outcome.h"
-
+#include "base/error.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/output_stage_gain.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
-#include "util/notify.h"
+#include "util/outcome.h"
 #include "util/volume_param_gain.h"
 
-#include <utility>
+import std.compat;
 
 namespace deluge::storage::browse {
 
@@ -66,7 +72,7 @@ AudioEngine::PreviewVolume targetPreviewVolume(const PreviewSound& target) {
 	if (velocityCable != nullptr) {
 		previewVolume.velocityCableDepth =
 		    deluge::players::shownValue(*target.params->getPatchCableSet(),
-		                                PatchCableSet::getParamId(velocityCable->destination, velocityCable->from));
+			                            PatchCableSet::getParamId(velocityCable->destination, velocityCable->from));
 		previewVolume.velocityCablePolarity = velocityCable->polarity;
 	}
 	else {

@@ -6,11 +6,17 @@
 /// A layout with columns hands the sidebar the held pads after its own, and offers it the encoders first: a vertical
 /// turn goes to a held column pad, a horizontal turn with a column's top pad held changes that column's function.
 
+#include "project/keyboard_state.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/keyboard_columns.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/keyboard/columns/columns.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
+import deluge.music.core;
 
 namespace deluge::ui::scenes::keyboard {
 

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// Host test instrumentation: an order-sensitive digest of every MIDI message and CV voltage the firmware sends, so a
 /// harness can check the outputs byte for byte against a record. Device builds compile none of it.

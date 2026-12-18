@@ -1,6 +1,10 @@
 /// @file
 /// @brief `services::ClipLaunch`'s grammar against a recording `LaunchActions`: which press calls which action.
 
+#include "project/clip_address.h"
+#include "project/launch_style.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -9,12 +13,15 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::ClipAddress;

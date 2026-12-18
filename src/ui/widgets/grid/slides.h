@@ -1,14 +1,13 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/scroll_transition.h"
 #include "ui/widgets/grid/zoom_transition.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief A view's horizontal scroll and zoom slides over its main pads, from the pads as they last settled.

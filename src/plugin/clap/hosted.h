@@ -25,18 +25,12 @@
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 
+import std.compat;
+#include <clap/audio-buffer.h>
+#include <clap/events.h>
 #include <clap/ext/params.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
-
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <new>
-#include <optional>
-#include <span>
-#include <utility>
 
 /// @file
 /// @brief The host's handle on any instrument across CLAP's ABI: a clap_plugin_t with the extensions the Deluge

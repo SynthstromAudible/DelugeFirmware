@@ -20,17 +20,7 @@
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting_units.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <system_error>
-#include <utility>
+import std.compat;
 
 namespace deluge::plugin {
 
@@ -710,7 +700,7 @@ inline constexpr DisplayMapping kLinearMapping{};
 	case SettingKind::Choice:
 		return stored >= 0 && static_cast<size_t>(stored) < row.choices.size()
 		           ? std::optional<std::string_view>{row.choices[static_cast<size_t>(stored)]}
-		           : std::nullopt;
+				   : std::nullopt;
 	case SettingKind::Bool:
 		return stored == 0   ? std::optional<std::string_view>{"0"}
 		       : stored == 1 ? std::optional<std::string_view>{"1"}

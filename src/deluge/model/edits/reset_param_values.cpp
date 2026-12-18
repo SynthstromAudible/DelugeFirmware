@@ -17,24 +17,28 @@
 
 #include "model/edits/reset_param_values.h"
 
+#include "base/error.h"
 #include "host/chains/params.h"
 #include "model/action/action_logger.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
 #include "model/edits/restore_tempo.h"
+#include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/structure_follow.h"
 #include "project/baselines.h"
 #include "project/edit_guard.h"
-#include "project/param_layers.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_node.h"
 #include "project/preset_baselines.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

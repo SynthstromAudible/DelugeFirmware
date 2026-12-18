@@ -42,6 +42,7 @@
 #include "libdeluge/app.h"
 #include "processing/engines/audio_engine.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <stdexcept>

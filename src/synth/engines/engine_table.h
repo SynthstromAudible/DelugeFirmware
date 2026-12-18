@@ -18,12 +18,10 @@
 #pragma once
 
 #include "synth/engines/engine_state.h"
+#include "synth/sources/source_state.h"
 #include "synth/table_rows.h"
 #include "synth/types/synth_mode.h"
-#include <optional>
-#include <tuple>
-#include <utility>
-#include <variant>
+import std;
 
 /// @file
 /// @brief The engines a sound renders with, one row each: the voice's engine set and its lookup by mode, the saved

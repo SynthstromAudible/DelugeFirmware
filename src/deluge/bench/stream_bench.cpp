@@ -32,11 +32,7 @@
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstring>
-#include <string_view>
+import std.compat;
 
 using deluge::storage::load::songLoader;
 using deluge::storage::load::SongLoadOutcome;
@@ -312,7 +308,7 @@ bool printReportLine() {
 		auto perBlock = [&](size_t k) -> unsigned long {
 			return r.voice_frames_by_kind[k] == 0
 			           ? 0UL
-			           : static_cast<unsigned long>(r.voice_render_by_kind[k] * 128 / r.voice_frames_by_kind[k]);
+					   : static_cast<unsigned long>(r.voice_render_by_kind[k] * 128 / r.voice_frames_by_kind[k]);
 		};
 		D_PRINTLN("STREAM-BENCH-VOICEKIND phase=%s osc_cpb=%lu sample_cpb=%lu fm_cpb=%lu ringmod_cpb=%lu "
 		          "osc_vf=%lu sample_vf=%lu fm_vf=%lu ringmod_vf=%lu note_on_cyc=%lu",

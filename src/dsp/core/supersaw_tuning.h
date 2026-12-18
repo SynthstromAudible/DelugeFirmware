@@ -16,9 +16,7 @@
  */
 #pragma once
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The supersaw's tuning, shared by the fixed Supersaw and the float warp engine's SUPER.

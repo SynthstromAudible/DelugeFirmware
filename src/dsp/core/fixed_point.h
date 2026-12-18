@@ -17,15 +17,13 @@
 
 #pragma once
 
-#include <compare>
-#include <cstdint>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
 #endif
 
+#include "base/int_limits.h"
 #include "dsp/core/high_word_asm.h"
 
 /// @file
@@ -226,11 +224,11 @@ template <class S>
 	return static_cast<S>(static_cast<U>(static_cast<U>(a) << n));
 }
 [[gnu::always_inline, nodiscard]] constexpr std::int32_t sat32(std::int64_t v) noexcept {
-	if (v > INT32_MAX) {
-		return INT32_MAX;
+	if (v > base::kMaxOf<std::int32_t>) {
+		return base::kMaxOf<std::int32_t>;
 	}
-	if (v < INT32_MIN) {
-		return INT32_MIN;
+	if (v < base::kMinOf<std::int32_t>) {
+		return base::kMinOf<std::int32_t>;
 	}
 	return static_cast<std::int32_t>(v);
 }
@@ -273,11 +271,11 @@ template <int N>
 	return v > kHi ? kHi : v;
 }
 [[gnu::always_inline, nodiscard]] constexpr std::int16_t sat16(std::int32_t v) noexcept {
-	if (v > INT16_MAX) {
-		return INT16_MAX;
+	if (v > base::kMaxOf<std::int16_t>) {
+		return base::kMaxOf<std::int16_t>;
 	}
-	if (v < INT16_MIN) {
-		return INT16_MIN;
+	if (v < base::kMinOf<std::int16_t>) {
+		return base::kMinOf<std::int16_t>;
 	}
 	return static_cast<std::int16_t>(v);
 }
@@ -588,7 +586,7 @@ requires(A + B >= 32 && A + B - 32 <= 31)
 template <int A, int B>
 requires(A + B >= 31 && A + B - 31 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 31> mul_doubling_sat(Q<A> a, Q<B> b) noexcept {
-	if (a.raw() == INT32_MIN && b.raw() == INT32_MIN) {
+	if (a.raw() == base::kMinOf<std::int32_t> && b.raw() == base::kMinOf<std::int32_t>) {
 		return Q<A + B - 31>::max();
 	}
 	return Q<A + B - 31>::from_raw(static_cast<std::int32_t>((std::int64_t{a.raw()} * b.raw()) >> 31));
@@ -597,7 +595,7 @@ requires(A + B >= 31 && A + B - 31 <= 31)
 template <int A, int B>
 requires(A + B >= 31 && A + B - 31 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 31> mul_doubling_r_sat(Q<A> a, Q<B> b) noexcept {
-	if (a.raw() == INT32_MIN && b.raw() == INT32_MIN) {
+	if (a.raw() == base::kMinOf<std::int32_t> && b.raw() == base::kMinOf<std::int32_t>) {
 		return Q<A + B - 31>::max();
 	}
 	return Q<A + B - 31>::from_raw(static_cast<std::int32_t>((std::int64_t{a.raw()} * b.raw() + (1LL << 30)) >> 31));
@@ -755,13 +753,13 @@ template <int N>
 #endif
 	}
 	else {
-		constexpr std::int32_t kHi = INT32_MAX >> N;
-		constexpr std::int32_t kLo = INT32_MIN >> N;
+		constexpr std::int32_t kHi = base::kMaxOf<std::int32_t> >> N;
+		constexpr std::int32_t kLo = base::kMinOf<std::int32_t> >> N;
 		if (x > kHi) {
-			return INT32_MAX;
+			return base::kMaxOf<std::int32_t>;
 		}
 		if (x < kLo) {
-			return INT32_MIN;
+			return base::kMinOf<std::int32_t>;
 		}
 		return wrap_shl(x, N);
 	}
@@ -939,11 +937,11 @@ template <int F>
 }
 /// Truncates toward zero and saturates to int32, as VFP's float-to-fixed convert does. ±inf saturate.
 [[gnu::always_inline, nodiscard]] constexpr std::int32_t saturate_to_raw(double scaled) noexcept {
-	if (scaled >= static_cast<double>(INT32_MAX) + 1.0) {
-		return INT32_MAX;
+	if (scaled >= static_cast<double>(base::kMaxOf<std::int32_t>) + 1.0) {
+		return base::kMaxOf<std::int32_t>;
 	}
-	if (scaled <= static_cast<double>(INT32_MIN) - 1.0) {
-		return INT32_MIN;
+	if (scaled <= static_cast<double>(base::kMinOf<std::int32_t>) - 1.0) {
+		return base::kMinOf<std::int32_t>;
 	}
 	return static_cast<std::int32_t>(scaled);
 }

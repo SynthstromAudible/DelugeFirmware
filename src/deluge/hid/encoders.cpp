@@ -17,7 +17,7 @@
 
 #include "hid/encoders.h"
 #include "libdeluge/encoder_io.h"
-#include <algorithm>
+import std.compat;
 #include <libdeluge/scheduler.h>
 
 namespace deluge::hid::encoders {

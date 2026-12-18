@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions.h"
-#include <cstdint>
+import std.compat;
 
 #if MEM_GUARD
 
@@ -81,7 +81,7 @@ uint32_t liveAllocations();
 
 // Walk the table and log every live allocation whose epoch is > `since`, aggregated by call-site and sorted by total
 // bytes descending. Pass 0 (the default) to report ALL live allocations. Call-sites are raw return addresses - resolve
-// them offline with `arm-none-eabi-addr2line -f -e <deluge.elf> <callsite>`. Must be called from a safe point (not mid
+// them offline with `llvm-addr2line -f -e <deluge.elf> <callsite>`. Must be called from a safe point (not mid
 // alloc/dealloc); it does not allocate.
 void reportOutstanding(Snapshot since = 0);
 

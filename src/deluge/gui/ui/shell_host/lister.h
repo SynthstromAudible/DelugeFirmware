@@ -9,7 +9,7 @@
 /// the channel has not answered, so a resumed job never redoes an open it made. Only the open waits on the card: the
 /// walk reads the channel's in-memory snapshot, and the merge, sort and de-duplication touch no card at all.
 
-#include <cstdint>
+import std.compat;
 
 class Instrument;
 

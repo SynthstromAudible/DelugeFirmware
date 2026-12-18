@@ -1,6 +1,10 @@
 #include "model/edits/set_swing.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "project/song.h"
+import std;
 
 namespace deluge::edits {
 

@@ -119,7 +119,7 @@ OLD::f beside a moved NEW::f reads both as one name, so they keep their raw name
 Usage:
     tools/compare_codegen.py BASE.elf NEW.elf [--rename OLD=NEW ...]
                              [--objdump llvm-objdump] [--nm llvm-nm] [--readelf llvm-readelf]
-                             [--cxxfilt llvm-cxxfilt] [--objcopy llvm-objcopy] [--show N] [--diff NAME ...]
+                             [--cxxfilt llvm-cxxfilt] [--show N] [--diff NAME ...]
 """
 
 from __future__ import annotations
@@ -127,23 +127,15 @@ from __future__ import annotations
 import argparse
 import bisect
 import difflib
-import os
 import re
 import shutil
 import struct
 import subprocess
 import sys
 
-# GNU c++filt from the dbt toolchain, which reads some names llvm-cxxfilt cannot.
-GNU_CXXFILT = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..",
-    "toolchain",
-    "current",
-    "arm-none-eabi-gcc",
-    "bin",
-    "arm-none-eabi-c++filt",
-)
+# GNU c++filt (the host's binutils), which reads some names llvm-cxxfilt cannot. Itanium mangling is the same on
+# every target, so the host's demangles the device's names.
+GNU_CXXFILT = "c++filt"
 HEADER = re.compile(r"^([0-9a-f]+) <(.+)>:$")
 INSN = re.compile(r"^\s*([0-9a-f]+):\s+(.*)$")
 ANNOTATION = re.compile(r"\s*@.*$")
@@ -574,6 +566,60 @@ def disassemble(objdump: str, elf: str, nm_text: str) -> str:
             ]
         )
     return text
+
+
+# A named module's attachment in a demangled name: `@` and the module name, with a partition after a single colon.
+ATTACHMENT = re.compile(
+    r"@[A-Za-z_][\w.]*(?::(?!:)[A-Za-z_][\w.]*)?(?=::|[(<>\s,)&*\[\]]|$)"
+)
+
+
+def compose(outer, inner):
+    """@p outer applied to what @p inner gives."""
+    return lambda name: outer(inner(name))
+
+
+def strip_attachments(name: str) -> str:
+    """@p name without its named-module attachments, so an entity that moved into a module pairs with itself."""
+    return ATTACHMENT.sub("", name)
+
+
+def _name_ends_at(text: str, end: int) -> bool:
+    """Whether @p end follows `_Z`, `N` or a whole length-prefixed source name (`6deluge`)."""
+    if text.endswith(("_Z", "N"), 0, end):
+        return True
+    for start in range(end - 1, 0, -1):
+        digits = start
+        while digits > 0 and text[digits - 1].isdigit():
+            digits -= 1
+        if digits < start and int(text[digits:start]) == end - start:
+            return True
+    return False
+
+
+def strip_mangled_attachments(name: str) -> str:
+    """@p name, a mangled name, without its module attachments: the runs of `W<source-name>` (a partition's `WP…`)
+    that the Itanium ABI puts before a module-attached entity's name. A `W` counts only where a name component may
+    start, so a `W` inside an identifier is never read as one."""
+    out = []
+    i = 0
+    while i < len(name):
+        if name[i] == "W" and _name_ends_at(name, i):
+            j = i
+            while j < len(name) and name[j] == "W":
+                k = j + 1 + (1 if name[j + 1 : j + 2] == "P" else 0)
+                digits = k
+                while digits < len(name) and name[digits].isdigit():
+                    digits += 1
+                if digits == k:
+                    break
+                j = digits + int(name[k:digits])
+            if j > i:
+                i = j
+                continue
+        out.append(name[i])
+        i += 1
+    return "".join(out)
 
 
 def namespace_renamer(pairs: list[tuple[str, str]]):
@@ -1028,27 +1074,28 @@ def settle(
     owns: list[list[str]],
     places: list[dict[str, int]],
 ) -> dict[str, str]:
-    """@p keys with every key that several symbols of one image (@p owns, at @p places) hold replaced, for those
-    symbols, by their next key in @p fallbacks, and after the last by their raw names, which are distinct, so every
-    key of an image names one symbol. Names at one address (folded aliases) are one symbol: a reference to either is
+    """@p keys with every key that several symbols of one image (@p owns, at @p places) hold replaced, for every name
+    that holds it in any image, by its next key in @p fallbacks, and after the last by its raw name, which is distinct,
+    so every key of an image names one symbol and twins across images keep one key. Names at one address (folded aliases) are one symbol: a reference to either is
     the same, so they may share a key."""
     final = dict(keys)
     level = dict.fromkeys(keys, 0)
-    settled = False
-    while not settled:
-        settled = True
-        for own, at in zip(owns, places):
-            for group in shared(own, final, at):
-                for raw in group:
-                    if final[raw] != raw:
-                        level[raw] += 1
-                        final[raw] = (
-                            fallbacks[level[raw] - 1][raw]
-                            if level[raw] <= len(fallbacks)
-                            else raw
-                        )
-                        settled = False
-    return final
+    while True:
+        # A key several symbols of any one image hold is left by every name that holds it, in every image: a name
+        # that left it in one image only would key its twin in another by the plain key, and the two never pair.
+        crowded = {
+            final[group[0]]
+            for own, at in zip(owns, places)
+            for group in shared(own, final, at)
+        }
+        movers = [raw for raw, key in final.items() if key in crowded and key != raw]
+        if not movers:
+            return final
+        for raw in movers:
+            level[raw] += 1
+            final[raw] = (
+                fallbacks[level[raw] - 1][raw] if level[raw] <= len(fallbacks) else raw
+            )
 
 
 def shared(names: list[str], key: dict[str, str], at=None) -> list[list[str]]:
@@ -1155,7 +1202,7 @@ def arm_code(mapping: str):
     return arm
 
 
-def loaded_data(objcopy: str, elf: str, sections_text: str) -> list[tuple[int, bytes]]:
+def loaded_data(elf: str, sections_text: str) -> list[tuple[int, bytes]]:
     """The loaded, non-executable content of @p elf (`readelf -SW` in @p sections_text) as (address, bytes): each
     PROGBITS section with the A flag and without X, and the SDRAM content (compare_strings.sdram(): the loaded
     `.sdram_init`, or an older image's inflated `.sdram_init_pack`) at `.sdram_init`'s address."""
@@ -1179,7 +1226,7 @@ def loaded_data(objcopy: str, elf: str, sections_text: str) -> list[tuple[int, b
         if name == ".sdram_exidx":
             sdram_exidx = address
         if kind in POINTER_ARRAYS and int(m.group(4), 16):
-            found.append((address, compare_strings.section(objcopy, elf, name), name))
+            found.append((address, compare_strings.section(elf, name), name))
         if (
             kind == "PROGBITS"
             and "A" in flags
@@ -1189,9 +1236,9 @@ def loaded_data(objcopy: str, elf: str, sections_text: str) -> list[tuple[int, b
         ):
             if name == ".sdram_init":
                 continue
-            found.append((address, compare_strings.section(objcopy, elf, name)))
+            found.append((address, compare_strings.section(elf, name)))
     if sdram_at is not None:
-        content = compare_strings.sdram(objcopy, elf)
+        content = compare_strings.sdram(elf)
         if sdram_exidx is not None and sdram_at <= sdram_exidx < sdram_at + len(
             content
         ):
@@ -1447,18 +1494,21 @@ def main() -> int:
     parser.add_argument("--readelf", default="llvm-readelf")
     parser.add_argument("--cxxfilt", default="llvm-cxxfilt")
     parser.add_argument(
-        "--objcopy", default="llvm-objcopy", help="the objcopy that reads loaded data"
-    )
-    parser.add_argument(
         "--gnu-cxxfilt",
         default=GNU_CXXFILT,
-        help="GNU c++filt, for the names llvm-cxxfilt cannot read (default: the dbt toolchain's)",
+        help="GNU c++filt, for the names llvm-cxxfilt cannot read (default: PATH's; skipped when absent)",
     )
     parser.add_argument(
         "--rename",
         action="append",
         default=[],
         help="OLD=NEW: a namespace the second image renamed",
+    )
+    parser.add_argument(
+        "--strip-module-attachments",
+        action="store_true",
+        help="read every name without its named-module attachment, so an entity moved into a C++ module pairs with "
+        "itself",
     )
     parser.add_argument(
         "--show", type=int, default=20, help="list at most this many names per kind"
@@ -1476,6 +1526,10 @@ def main() -> int:
         if not sep or not old or not new:
             parser.error(f"--rename wants OLD=NEW, got {spec!r}")
         pairs.append((old, new))
+    renamer, mangled = namespace_renamer(pairs), mangled_renamer(pairs)
+    if args.strip_module_attachments:
+        renamer = compose(renamer, strip_attachments)
+        mangled = compose(mangled, strip_mangled_attachments)
     # By position, not path: one image given twice is two images.
     read = []
     for which in (args.base, args.new):
@@ -1491,8 +1545,8 @@ def main() -> int:
         args.cxxfilt,
         [read[0][1], read[1][1]],
         [read[0][2], read[1][2]],
-        namespace_renamer(pairs),
-        mangled_renamer(pairs),
+        renamer,
+        mangled,
     )
     moved = moved_twins(read[0][1], read[1][1], read[0][2], read[1][2], places)
     images = []
@@ -1501,7 +1555,7 @@ def main() -> int:
     for (which, nm, sections, mapping, sections_text), twins_moved, side in zip(
         read, (frozenset(), moved), "!?"
     ):
-        datas.append(loaded_data(args.objcopy, which, sections_text))
+        datas.append(loaded_data(which, sections_text))
         nm, disassembly = number_twins(
             nm,
             disassemble(args.objdump, which, nm),
@@ -1515,8 +1569,8 @@ def main() -> int:
     rename = demangler(
         args.cxxfilt,
         [text for image in images for text in image[:2]],
-        namespace_renamer(pairs),
-        mangled_renamer(pairs),
+        renamer,
+        mangled,
         [list(image[:2]) for image in images],
         shutil.which(args.gnu_cxxfilt),
     )

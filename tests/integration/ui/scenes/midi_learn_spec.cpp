@@ -45,18 +45,38 @@
 /// button, so `UI::buttonAction`'s base (`NOT_DEALT_WITH`) hands every press on to the services.
 
 #include "gui/ui/menu_view_of.h"
+#include "hid/display/oled_canvas/canvas.h"
+#include "io/midi/midi_settings_app.h"
+#include "libdeluge/control_surface.h"
+#include "model/edits/edit.h"
+#include "model/model_stack.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
 
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 #include "definitions_cxx.hpp"
@@ -66,9 +86,7 @@
 #include "gui/ui/shell_host/learn_sink.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -103,18 +121,17 @@
 #include "support/printers/mapping_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
-#include "base/error.h"
-#include "midi/device_id.h"
 #include "model/edits/edit.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
@@ -122,13 +139,14 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
-#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
-#include "synth/modulation/patch_source.h"
+#include "ui/widgets/core/led_frame.h"
+#include "util/misc.h"
+
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -138,6 +156,13 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+
+import deluge.midi.device;
+import deluge.midi.device_id;
+import deluge.midi.protocol;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;
@@ -1463,7 +1488,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const CableDefaults defaults{cables().a, 5, 0x20000000, 7};
 		const uint32_t id = *fixture.instrument->id();
 
@@ -1479,7 +1504,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::CLIP_VALUES,
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRange"))
 		    .to_equal(std::string{"7"});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn on a kit row records the cable at that row and the row's bend range", _ {
@@ -1488,7 +1513,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		auto* const kit = static_cast<Kit*>(fixture.instrument);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		const CableDefaults defaults{cables().b, 2, 0x10000000, 5};
@@ -1512,7 +1537,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		}
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn's velocity cable and bend range record no undo step", _ {
@@ -1520,7 +1545,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const CableDefaults defaults{cables().a, 4, 0x18000000, 6};
 		actionLogger.deleteAllLogs();
 
@@ -1535,7 +1560,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		                               fixture.clip->id()))
 		    .to_equal(std::optional<int32_t>{0x18000000});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("a drum-input learn records the row's bend range and velocity cable, and no undo step", _ {
@@ -1543,7 +1568,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		const CableDefaults defaults{cables().b, 2, 0x10000000, 5};
@@ -1565,14 +1590,14 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn on an MPE zone records the zone's bend ranges", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const uint8_t main_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_MAIN);
 		const uint8_t finger_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_FINGER_LEVEL);
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, 3);
@@ -1595,7 +1620,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn makes a synth's expression set with a synth's bend defaults", _ {
@@ -1603,7 +1628,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		expect(FlashStorage::defaultBendRange[BEND_RANGE_MAIN])
 		    .not_().to_equal(FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]);
 		expect(fixture.clip->paramManager.getExpressionParamSet()).to_be_null();
@@ -1622,7 +1647,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 			expect(static_cast<int32_t>(expression->bendRange(BEND_RANGE_FINGER_LEVEL)))
 			    .to_equal(static_cast<int32_t>(FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]));
 		}
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("a kit row whose drum is learned to a CC takes no bend range when the drum is set on it", _ {
@@ -1632,7 +1657,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		deluge::midi::ExpressionInput& input = cables().a.expression_config().expression(deluge::midi::Direction::In);
 		const deluge::midi::ExpressionInput saved_input = input;
 		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
@@ -1658,7 +1683,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 
 		slot = saved_slot;
 		input = saved_input;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("a kit row learned from a CC takes no bend range", _ {
@@ -1667,7 +1692,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		const deluge::ui::scenes::menu::MenuContext ctx =
@@ -1701,14 +1726,14 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		}
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn writes the velocity cable into every clip of the track, the arrangement's own too", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		auto* synth = static_cast<SoundInstrument*>(fixture.instrument);
 		const auto clone_onto = [&](InstrumentClip* clip) {
 			ParamManagerForTimeline params;
@@ -1741,7 +1766,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		                         static_cast<const Clip*>(arranged)}) {
 			expect(recorded_velocity_cable(*fixture.song, owner, clip->id())).to_equal(std::optional<int32_t>{0x14000000});
 		}
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn on a kit row leaves the row's automated bend range alone", _ {
@@ -1749,7 +1774,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		NoteRow* row = fixture.clip->getNoteRowForDrum(drum);
@@ -1783,14 +1808,14 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		}
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn leaves an automated bend range alone", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const uint32_t id = *fixture.instrument->id();
 		const deluge::project::ParamAddress bend{.owner = deluge::project::OwnerId::instrument(id),
 		                                         .space = deluge::project::ParamSpace::EXPRESSION,
@@ -1812,7 +1837,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::CLIP_VALUES,
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRange"))
 		    .to_equal(before);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 });
 

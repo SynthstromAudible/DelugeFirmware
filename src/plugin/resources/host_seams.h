@@ -18,15 +18,7 @@
 
 #include "plugin/resources/seams.h"
 
-#include <condition_variable>
-#include <cstddef>
-#include <deque>
-#include <filesystem>
-#include <functional>
-#include <mutex>
-#include <optional>
-#include <string_view>
-#include <thread>
+import std.compat;
 
 /// @file
 /// @brief The desktop's seams: one worker thread, files from disk, and the heap. Not built for the device.

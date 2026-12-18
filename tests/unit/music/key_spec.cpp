@@ -1,20 +1,15 @@
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_mapper.h"
-#include "music/scales.h"
-#include "support/scale_presets.h"
-
-#include "support/printers/pitch_class_set_printer.h"
-
 #include "mock_panic.h"
-
-#include <cppspec.hpp>
+#include "support/printers/pitch_class_set_printer.h"
+#include "support/scale_presets.h"
 
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
+
+import deluge.music.core;
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 

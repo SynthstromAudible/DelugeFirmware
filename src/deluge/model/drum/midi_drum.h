@@ -17,7 +17,15 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
+#include "model/drum/drum.h"
 #include "model/drum/non_audio_drum.h"
+#include "model/model_stack.h"
+#include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
+import std.compat;
 
 class MIDIDrum final : public NonAudioDrum {
 public:

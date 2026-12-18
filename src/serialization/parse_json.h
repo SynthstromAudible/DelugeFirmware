@@ -1,8 +1,7 @@
 #pragma once
 
 #include "serialization/value.h"
-#include <optional>
-#include <string_view>
+import std;
 
 namespace deluge::serialization {
 
@@ -18,6 +17,6 @@ namespace deluge::serialization {
 /// @param json The JSON text.
 /// @return The tree, or std::nullopt on any malformed input (unterminated structures,
 ///         missing ':'/',', trailing garbage, invalid escapes, etc).
-[[nodiscard]] std::optional<Value> parseJson(std::string_view json);
+[[nodiscard]] std::optional<Value> parse_json(std::string_view json);
 
 } // namespace deluge::serialization

@@ -1,14 +1,18 @@
 // The Freeverb kernel (dsp/fixed/reverb/freeverb.h) against the reverb reference over every Freeverb workload.
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/reverb/freeverb.h"
+#include "raw_frame.h"
 #include "reference_reverb.h"
 #include "reverb_kernel_views.h"
 #include "reverb_workload_records.h"
 #include "reverb_workloads.h"
-#include <cppspec.hpp>
+#include <algorithm>
 
 #include "raw_words.h"
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <ranges>
@@ -16,6 +20,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace rw = reverb_workloads;

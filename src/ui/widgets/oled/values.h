@@ -5,9 +5,7 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/value_steps.h"
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The value screens: a number, a decimal, an option list, a toggle and a range, each drawn for a value from

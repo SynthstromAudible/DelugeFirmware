@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::initial_colour_seed;

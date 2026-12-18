@@ -12,17 +12,23 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/arpeggiator.h"
 #include "processing/sound/sound_drum.h"
 
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "util/misc.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;
@@ -52,7 +58,7 @@ std::vector<Drum*> played_drums(Kit& kit, InstrumentClip& clip) {
 	for (const ArpJustNoteCode& played : kit.arpeggiator.notesAsPlayed) {
 		drums.push_back(played.noteCode >= 0 && played.noteCode < std::ssize(clip.noteRows)
 		                    ? clip.noteRows[played.noteCode].drum
-		                    : nullptr);
+							: nullptr);
 	}
 	return drums;
 }
@@ -90,7 +96,7 @@ void hold(Song& song, Kit& kit, InstrumentClip& clip, Drum* drum) {
 /// A sound drum on @p f's kit that holds note tails, as a saw does, so the kit's arpeggiator takes its notes.
 SoundDrum* add_saw(spec::SongFixture& f) {
 	SoundDrum* drum = spec::add_drum<SoundDrum>(f);
-	deluge::edits::settingFor(*drum, "osc1/type", Value::makeScalar("saw"));
+	deluge::edits::settingFor(*drum, "osc1/type", Value::make_text("saw"));
 	return drum;
 }
 

@@ -17,17 +17,22 @@
 
 #pragma once
 
+#include "dsp/core/sample.h"
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/wavetable/table.h"
 #include "instruments/float/engine_row.h"
+#include "instruments/float/state.h"
 #include "plugin/instrument.h"
+#include "plugin/types/param.h"
 #include "serialization/value.h"
-#include "synth/pool/blep_voice.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
+#include "synth/pool/stage.h"
+#include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief The Wavetable FM engine as a float engine row: six wavetable operators and their grid (the Wavetable FM

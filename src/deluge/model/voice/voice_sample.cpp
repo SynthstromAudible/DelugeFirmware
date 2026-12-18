@@ -16,18 +16,25 @@
  */
 
 #include "model/voice/voice_sample.h"
+#include "base/panic.h"
+#include "board_config.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/divide.h"
+#include "deluge_storage_sample_source.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/sample_read/mixed_in.h"
+#include "dsp/fixed/sample_read/read_head.h"
+#include "dsp/fixed/timestretch/cache_tail.h"
 #include "harness/streaming_underrun.h"
 #include "io/debug/log.h"
 #include "libdeluge/memory.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/stack_guard.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_controls.h"
+#include "model/sample/sample_read_lease.h"
 #include "model/voice/voice_sample_playback_guide.h"
 #include "model/voice/voice_sample_stretch_port.h"
 #include "playback/playback_handler.h"
@@ -37,7 +44,9 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 #include "synth/sources/sample/sample_stretcher.h"
-#include <algorithm>
+#include "synth/sources/sample/stretch_mix.h"
+#include "synth/sources/sample/stretch_position.h"
+import std.compat;
 
 extern "C" {}
 
@@ -232,7 +241,7 @@ LateStartAttemptStatus VoiceSample::attemptLateSampleStart(SamplePlaybackGuide* 
 	// 0xFFFFFFFF, the LOWEST urgency, which queued a waiting voice behind every speculative prefetch.
 	DelugeRegionState state0 =
 	    start_lease.probe_chunk(static_cast<int32_t>(startAtClusterIndex),
-	                            voiceSource->playDirection == 1 ? Direction::FORWARD : Direction::REVERSE, 0u);
+		                        voiceSource->playDirection == 1 ? Direction::FORWARD : Direction::REVERSE, 0u);
 
 	// UNAVAILABLE: neither found nor constructed a chunk (no free RAM, or out of range) -- a FAILURE.
 	if (state0 == DELUGE_REGION_UNAVAILABLE) {
@@ -477,8 +486,8 @@ bool VoiceSample::stopUsingCache(SamplePlaybackGuide* guide, Sample* sample, int
 	// cache, low-level loop points aren't obeyed and we loop at the writing-to-cache level instead?
 	bool stillGoing =
 	    reassessReassessmentLocation(guide, sample,
-	                                 priorityRating); // Returns false if fail, which can happen if we've actually ended
-	                                                  // up past the finalClusterIndex cos we were reading cache before
+		                             priorityRating); // Returns false if fail, which can happen if we've actually ended
+		                                              // up past the finalClusterIndex cos we were reading cache before
 	if (!stillGoing) {
 		return false;
 	}
@@ -529,7 +538,7 @@ RegionOutcome VoiceSample::setupClusersForInitialPlay(SamplePlaybackGuide* guide
 	seat_lease.let_go();
 	const deluge::dsp::fixed::sample_read::Residency residency =
 	    ReadHead::place(head(), seat_lease, offset / (sample->numChannels * sample->byteDepth),
-	                    guide->playDirection == 1 ? Direction::FORWARD : Direction::REVERSE);
+		                guide->playDirection == 1 ? Direction::FORWARD : Direction::REVERSE);
 	switch (residency) {
 	case deluge::dsp::fixed::sample_read::Residency::READY:
 		return RegionOutcome::Ready;
@@ -742,8 +751,8 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 					endTimeStretching();
 					bool stillGoing =
 					    reassessReassessmentLocation(guide, sample,
-					                                 priorityRating); // Got to - because time stretching affects the
-					                                                  // the reader's adherence to markers
+						                             priorityRating); // Got to - because time stretching affects the
+						                                              // the reader's adherence to markers
 					if (!stillGoing) {
 						return false;
 					}
@@ -829,7 +838,7 @@ readCachedWindow:
 		// If we've reached the loop end point...
 		int32_t bytesTilLoopEndPoint = cacheLoopEndPointBytes - cacheBytePos;
 		if (bytesTilLoopEndPoint <= 0) { // Might be less than 0 if it was just changed... although the code that does
-			                             // that is suppose to also detect that we're past it and restart the loop...
+		                                 // that is suppose to also detect that we're past it and restart the loop...
 			D_PRINTLN("Loop endpoint reached, reading cache");
 			// Jump back to the loop start point. We'll find out in a moment whether that Cluster still exists (though
 			// it will if the one we were just at existed)
@@ -878,7 +887,7 @@ readCachedWindow:
 			bool stillGoing = reassessReassessmentLocation(
 			    guide, sample,
 			    priorityRating); // Returns false if fail, which can happen if we've actually ended up past the
-			                     // finalClusterIndex cos we were reading cache before
+				                 // finalClusterIndex cos we were reading cache before
 			// TODO: need to call changeClusterIfNecessary()? Or are we guaranteed not to have passed that loop point /
 			// reassessment location?
 			if (!stillGoing) {
@@ -931,7 +940,7 @@ readCachedWindow:
 			// Divide by a constant for each channel count, so it's a multiply rather than a call to the software divide
 			samplesTilThisWindowEnd =
 			    ((sampleSourceNumChannels == 2) ? (uint32_t)(bytesTilThisWindowEnd - 1) / (2 * kCacheByteDepth)
-			                                    : (uint32_t)(bytesTilThisWindowEnd - 1) / kCacheByteDepth)
+				                                : (uint32_t)(bytesTilThisWindowEnd - 1) / kCacheByteDepth)
 			    + 1; // Round up
 		}
 		else {
@@ -1086,7 +1095,7 @@ uncachedPlayback:
 			int32_t cachingBytesTilLoopEnd = cacheLoopEndPointBytes - cache->writeBytePos;
 			if (cachingBytesTilLoopEnd
 			    <= 0) { // Might be less than 0 if it was just changed... although the code that does that is suppose to
-				        // also detect that we're past it and restart the loop...
+			            // also detect that we're past it and restart the loop...
 				D_PRINTLN("Loop endpoint reached, writing cache");
 				switchToReadingCacheFromWriting();
 				goto readCachedWindow;
@@ -1115,7 +1124,7 @@ uncachedPlayback:
 					// remember
 					bool stopSuccess =
 					    stopUsingCache(guide, sample, priorityRating,
-					                   loopingType == LoopType::LowLevel); // Want to obey loop points now
+						               loopingType == LoopType::LowLevel); // Want to obey loop points now
 					if (!stopSuccess) {
 						return false;
 					}
@@ -1173,7 +1182,7 @@ uncachedPlaybackNotWriting:
 				for (int32_t turns = 0;;) {
 					const deluge::synth::LoopStep step =
 					    deluge::synth::loop_step(stretcher->position(), combinedIncrement, numSamplesThisUncachedRead,
-					                             stretchMotion.direction, loopBytes);
+						                         stretchMotion.direction, loopBytes);
 					if (step.kind == deluge::synth::LoopStep::Kind::End) {
 						return false;
 					}
@@ -1218,7 +1227,7 @@ readNonTimestretched:
 			                                  .endless_silence = cache != nullptr};
 			const ReadHead::Window window =
 			    ReadHead::check(head(), lease(*sample, *guide, priorityRating), bounds,
-			                    numSamplesThisNonTimestretchedRead, increment, interpolationBufferSize, direction);
+				                numSamplesThisNonTimestretchedRead, increment, interpolationBufferSize, direction);
 			if (window.kind == ReadHead::Window::Kind::STOPPED) {
 				return false;
 			}
@@ -1300,9 +1309,9 @@ readNonTimestretched:
 			const deluge::synth::SampleStretcher::PartOutcome outcome = stretcher->render(
 			    stretchPort, stretchContext, stretchPart(numSamplesThisUncachedRead, stretchedChannels),
 			    std::span<deluge::dsp::Q<31>>(stretchedWritePos,
-			                                  static_cast<size_t>(numSamplesThisUncachedRead * stretchedChannels)),
+				                              static_cast<size_t>(numSamplesThisUncachedRead * stretchedChannels)),
 			    deluge::synth::StretchAmplitude{.amplitude = deluge::dsp::Q<31>::from_raw(amplitude),
-			                                    .step = deluge::dsp::Q<31>::from_raw(amplitudeIncrement)});
+				                                .step = deluge::dsp::Q<31>::from_raw(amplitudeIncrement)});
 			if (outcome.note_ended) {
 				return false;
 			}
@@ -1328,14 +1337,14 @@ readNonTimestretched:
 				    std::span<const deluge::dsp::Q<31>>(tempBuffer, frames * sampleSourceNumChannels),
 				    sampleSourceNumChannels,
 				    std::span<std::byte>(reinterpret_cast<std::byte*>(cacheWritePosNow),
-				                         frames * kCacheByteDepth * sampleSourceNumChannels),
+					                     frames * kCacheByteDepth * sampleSourceNumChannels),
 				    std::span<deluge::dsp::Q<31>>(outputBufferWritePos, frames * numChannelsInOutputBuffer),
 				    numChannelsInOutputBuffer, level, deluge::dsp::Q<31>::from_raw(amplitudeIncrement));
 				amplitude = level.raw();
 				outputBufferWritePos += frames * numChannelsInOutputBuffer;
 
 				if (cache) { // Might not be true anymore if we had to abandon the cache just above cos it got Clusters
-					         // stolen.
+				             // stolen.
 					cacheBytePos += numSamplesThisUncachedRead * kCacheByteDepth * sampleSourceNumChannels;
 					cache->writeBytePos = cacheBytePos; // These two were and are now still the same
 				}
@@ -1421,7 +1430,7 @@ loopBackToStartCached:
 				if (((VoiceSamplePlaybackGuide*)voiceSource)->shouldObeyLoopEndPointNow()) {
 					int32_t bytePos =
 					    stretcher->frame(voiceSource->playDirection == 1 ? deluge::synth::Direction::FORWARD
-					                                                     : deluge::synth::Direction::REVERSE)
+						                                                 : deluge::synth::Direction::REVERSE)
 					        * (sample->byteDepth * sample->numChannels)
 					    + sample->audioDataStartPosBytes;
 					int32_t overshootBytes = (bytePos - ((VoiceSamplePlaybackGuide*)voiceSource)->loopEndPlaybackAtByte)
@@ -1477,10 +1486,10 @@ loopBackToStartCached:
 				    && (forAudioClip
 				        || !((VoiceSamplePlaybackGuide*)voiceSource)
 				                ->noteOffReceived)) { // Wait, wouldn't there always be a
-					                                  // voiceSource->endPlaybackAtByte()?
+				                                      // voiceSource->endPlaybackAtByte()?
 					int32_t bytePos =
 					    stretcher->frame(voiceSource->playDirection == 1 ? deluge::synth::Direction::FORWARD
-					                                                     : deluge::synth::Direction::REVERSE)
+						                                                 : deluge::synth::Direction::REVERSE)
 					        * (sample->byteDepth * sample->numChannels)
 					    + sample->audioDataStartPosBytes;
 					int32_t overshootBytes = (bytePos - voiceSource->endPlaybackAtByte) * voiceSource->playDirection;

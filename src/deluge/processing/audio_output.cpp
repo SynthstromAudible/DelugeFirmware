@@ -21,13 +21,17 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/fixed/curves/param_curve.h"
+#include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/mix/track_monitor.h"
+#include "instruments/classic/params.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/fx/chain_codec.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/fx/track_channel.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_held.h"
@@ -39,24 +43,23 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "project/audio_input.h"
 #include "project/doc_output.h" // complete DocOutput type for the identity record
 #include "project/lane_write_scope.h"
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "synth/matrix/descriptors.h"        // kParamNeutral, kParamRange
 #include "synth/modulation/envelope_state.h" // kInstantAttack
+#include "util/container/enum_to_string_map.hpp"
 #include "util/functions.h"
-#include "util/lookuptables/lookuptables.h"
-#include <algorithm>
-#include <array>
+#include "util/misc.h"
+import std.compat;
 #include <cstddef>
 #include <cstring>
-#include <new>
-#include <ranges>
-#include <span>
 
 namespace params = deluge::modulation::params;
 EnumStringMap<AudioOutputMode, kNumAudioOutputModes> aoModeStringMap({{
@@ -106,7 +109,7 @@ std::optional<int8_t> recordedChannel(AudioInputChannel channel) {
 	const int32_t value = std::max(0, util::to_underlying(channel));
 	return value < static_cast<int32_t>(std::size(deluge::project::kInputChannelWords))
 	           ? std::optional<int8_t>{static_cast<int8_t>(value)}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 /// @brief The `outputRecordingIndex` saved for @p source: -1 when there is none or it isn't in @p song, since
@@ -225,8 +228,8 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> o
 	                 .recorder = recorder},
 	                [&](const deluge::model::ContentBlock& c) {
 		                return renderContent(modelStackWithTimelineCounter, c.buffer, nullptr, c.reverb_buffer,
-		                                     *c.adjustments, c.side_chain_hit_pending, c.should_limit_delay_feedback,
-		                                     c.is_clip_active, deluge::dsp::q<30>(0.125), deluge::dsp::q<30>(0.125));
+						                     *c.adjustments, c.side_chain_hit_pending, c.should_limit_delay_feedback,
+						                     c.is_clip_active, deluge::dsp::q<30>(0.125), deluge::dsp::q<30>(0.125));
 	                });
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 		track_player().tick_samples(static_cast<int32_t>(output.size()));
@@ -281,7 +284,7 @@ bool AudioOutput::renderContent(ModelStackWithTimelineCounter* modelStack, std::
 			// its octaves at Q26
 			int32_t attack =
 			    deluge::dsp::fixed::exp_curve(deluge::dsp::Q<31>::from_raw(attackNeutralValue),
-			                                  deluge::dsp::Q<26>::from_raw(-(activeAudioClip.attack() / 4)))
+				                              deluge::dsp::Q<26>::from_raw(-(activeAudioClip.attack() / 4)))
 			        .raw();
 
 renderEnvelope:
@@ -485,7 +488,7 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 	deluge::model::writeEffectTags(writer, *effectsOwner(), paramManager, true, song, ownControlsAddress());
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::GLOBAL);
+		                               deluge::bridge::BaselineHolder::AudioTrack);
 	}
 
 	return true;
@@ -527,7 +530,7 @@ Error AudioOutput::readFromFile(Deserializer& reader, Song* song, Clip* clip, in
 		}
 
 		else if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
-		                                         deluge::bridge::BaselineHolder::GLOBAL)) {}
+		                                         deluge::bridge::BaselineHolder::AudioTrack)) {}
 		else if (Output::readTagFromFile(reader, tagName)) {}
 
 		else {

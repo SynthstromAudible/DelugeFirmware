@@ -22,7 +22,6 @@
 #include "plugin/types/setting.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -30,6 +29,8 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+
+#include <cppspec.hpp>
 
 namespace {
 using deluge::plugin::DisplayMappingKind;
@@ -208,10 +209,10 @@ constexpr SettingDescriptorExtras kLostPartnerExtras{
     .mapping = {.kind = DisplayMappingKind::CombinedSync, .partner = "no/such/row"}};
 constexpr std::array kClampNoValueRows{
     SettingInfo{.path = "x",
-                .min = 0,
-                .max = 10,
-                .user = {.user_min = 0, .user_max = 10, .stored_min = 0, .stored_max = 10},
-                .extras = &kClampNoValueExtras}};
+	            .min = 0,
+	            .max = 10,
+	            .user = {.user_min = 0, .user_max = 10, .stored_min = 0, .stored_max = 10},
+	            .extras = &kClampNoValueExtras}};
 constexpr std::array kKnobNoValueRows{
     SettingInfo{.path = "x", .min = 0, .max = kQ31Max, .extras = &kKnobNoValueExtras}};
 constexpr std::array kTableNoTableRows{SettingInfo{.path = "x", .min = 0, .max = 10, .extras = &kTableNoTableExtras}};
@@ -219,10 +220,10 @@ constexpr std::array kOrderNoOrderRows{
     SettingInfo{.path = "x", .kind = SettingKind::Choice, .choices = kSyncTypes, .extras = &kOrderNoOrderExtras}};
 constexpr std::array kClampPastRows{
     SettingInfo{.path = "x",
-                .min = 0,
-                .max = 127,
-                .user = {.user_min = 0, .user_max = 127, .stored_min = 0, .stored_max = 127},
-                .extras = &kClampPastExtras}};
+	            .min = 0,
+	            .max = 127,
+	            .user = {.user_min = 0, .user_max = 127, .stored_min = 0, .stored_max = 127},
+	            .extras = &kClampPastExtras}};
 constexpr std::array kLostPartnerRows{SettingInfo{.path = "x", .min = 0, .max = 9, .extras = &kLostPartnerExtras}};
 constexpr SettingDescriptorExtras kKnobFallingExtras{
     .mapping = {.kind = DisplayMappingKind::KnobPosition, .clamp_to = 126 << 24}};

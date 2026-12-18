@@ -6,9 +6,12 @@ Gate deluge-jlink:
     write to SDRAM or SRAM except through the mirror after the loader holds, and a paint is a staged write; the
     core is resumed after the launch request; trace pins that hold the flash are cleared or refused before the
     reset in the same gdb session, a missing read is an error and never a go, a loader that never holds is diagnosed
-    from gdb's transcript, and a refused launch names the loader's code
+    from gdb's transcript, and a refused launch names the loader's code; the default gdb is a path that exists
+    whenever one is on PATH
 """
 
+import os
+import shutil
 import socket
 import tempfile
 import unittest
@@ -29,6 +32,17 @@ def read_lines(jttrcsel, vector0):
         f"deluge-probe-load: {ICEREG_JTTRCSEL:#x} = {jttrcsel:#x}",
         f"deluge-probe-load: {probe_load.XIP_BASE:#x} = {vector0:#x}",
     ]
+
+
+class DefaultGdbTests(unittest.TestCase):
+    @unittest.skipUnless(
+        any(shutil.which(g) for g in ("arm-none-eabi-gdb", "gdb-multiarch", "gdb")),
+        "no gdb on PATH",
+    )
+    def test_the_default_gdb_is_a_path_that_exists(self):
+        # The session refuses a gdb whose file does not exist, so a bare name found on PATH would be refused.
+        self.assertTrue(os.path.isabs(deluge_jlink.DEFAULT_GDB))
+        self.assertTrue(os.path.exists(deluge_jlink.DEFAULT_GDB))
 
 
 class LoadScriptTests(unittest.TestCase):

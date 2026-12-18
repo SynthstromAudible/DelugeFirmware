@@ -1,14 +1,12 @@
 #include "serialization/schema/value_writer.h"
+#include "serialization/value.h"
 
-#include <array>
-#include <charconv>
-#include <cmath>
-#include <utility>
+import std.compat;
 
 namespace deluge::serialization::schema {
 
 void ValueWriter::begin_record() {
-	open(Value::makeMap());
+	open(Value::make_map());
 }
 
 void ValueWriter::key(std::string_view name) {
@@ -20,7 +18,7 @@ void ValueWriter::end_record() {
 }
 
 void ValueWriter::begin_list() {
-	open(Value::makeArray());
+	open(Value::make_array());
 }
 
 void ValueWriter::end_list() {
@@ -28,42 +26,27 @@ void ValueWriter::end_list() {
 }
 
 void ValueWriter::integer(int64_t value) {
-	put(Value::makeNumber(value));
+	put(Value::make_integer(value));
 }
 
 void ValueWriter::boolean(bool value) {
-	put(Value::makeScalar(value ? "true" : "false", ScalarKind::LITERAL));
+	put(Value::make_bool(value));
 }
 
 void ValueWriter::text(std::string_view value) {
-	put(Value::makeScalar(std::string{value}));
+	put(Value::make_text(std::string{value}));
 }
-
-namespace {
-
-/// The shortest text that parses back to @p value, as a NUMBER scalar; `null` for a value that is not finite.
-template <typename Real>
-Value number_of(Real value) {
-	if (!std::isfinite(value)) {
-		return Value::makeScalar("null", ScalarKind::LITERAL);
-	}
-	std::array<char, 32> digits{};
-	const auto [end, error] = std::to_chars(digits.data(), digits.data() + digits.size(), value);
-	return Value::makeScalar(std::string{digits.data(), end}, ScalarKind::NUMBER);
-}
-
-} // namespace
 
 void ValueWriter::real(double value) {
-	put(number_of(value));
+	put(Value::make_real(value));
 }
 
 void ValueWriter::real(float value) {
-	put(number_of(value));
+	put(Value::make_real(value));
 }
 
 void ValueWriter::null() {
-	put(Value::makeScalar("null", ScalarKind::LITERAL));
+	put(Value::make_null());
 }
 
 void ValueWriter::value(const Value& subtree) {
@@ -71,7 +54,7 @@ void ValueWriter::value(const Value& subtree) {
 }
 
 Value ValueWriter::take() && {
-	return root_ ? std::move(*root_) : Value::makeMap();
+	return root_ ? std::move(*root_) : Value::make_map();
 }
 
 void ValueWriter::open(Value node) {
@@ -91,7 +74,7 @@ void ValueWriter::put(Value node) {
 		return;
 	}
 	Value& parent = frames_.back().node;
-	if (parent.isMap()) {
+	if (parent.is_map()) {
 		parent.set(std::exchange(pending_key_, {}), std::move(node));
 	}
 	else {

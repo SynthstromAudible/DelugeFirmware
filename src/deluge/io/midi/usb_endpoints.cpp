@@ -16,22 +16,20 @@
  */
 
 #include "io/midi/usb_endpoints.h"
+#include "base/notify/notice_queue.h"
 #include "board_config.h"  // PLACE_SDRAM_TEXT: a unit plugged in or pulled out
 #include "deluge/deluge.h" // usbInitializationPeriodComplete
 #include "gui/l10n/strings.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/midi_io.h"
 #include "memory/heaps.h"
-#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <array>
-#include <new>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::midi {
 

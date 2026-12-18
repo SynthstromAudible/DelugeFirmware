@@ -19,20 +19,27 @@
 // voices render bit for bit as WarpVoiceChain and WfmVoiceChain did, every block, as parts arrive mid-block, grow
 // the banks from Mono to Poly4, and release.
 
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
+#include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
-#include "support/spec_main.h"
+#include "synth/pool/stage.h"
+#include "synth/pool/voice_pool.h"
+#include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_voice.h"
+
+#include <cppspec.hpp>
 
 namespace {
 using namespace deluge::instruments::fp;
@@ -81,7 +88,7 @@ template <class Row, class OldChain>
 	old.set_shared({std::get<0>(shared), sfp::SvfStage::Shared{}, sfp::AmpStage::Shared{}});
 	old.set_settings(
 	    {sfp::NoSettings{}, sfp::NoSettings{},
-	     sfp::AmpStage::SettingsT{.program = deluge::dsp::fp::Envelope::coefficients({.program = program})}});
+		 sfp::AmpStage::SettingsT{.program = deluge::dsp::fp::Envelope::coefficients({.program = program})}});
 	std::vector<uint32_t> voices;
 	std::vector<float> left(kBlocks * kBlock, 0.f);
 	std::vector<float> right(kBlocks * kBlock, 0.f);

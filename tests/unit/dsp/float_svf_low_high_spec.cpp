@@ -20,25 +20,29 @@
 // between the clamp corners; Q reaches 48.5; every Poly lane equals its Mono; NaN settings clamp; digests pin it.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/filter/svf_low_high.h"
 
 #include "float_kernel_records.h"
-#include "macro_spec_helpers.h"
 
-#include <bit>
+#include <algorithm>
+#include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <random>
+#include <utility>
 #include <vector>
 
+#include "macro_spec_helpers.h"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 namespace macro = deluge::dsp::test::macro;

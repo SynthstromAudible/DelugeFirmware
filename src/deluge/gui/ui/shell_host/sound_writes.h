@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's SoundWrites, built in `shell_host/sound_writes.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class SoundWrites;
 } // namespace deluge::ui::scenes::bind

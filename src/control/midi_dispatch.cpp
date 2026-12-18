@@ -16,8 +16,11 @@
  */
 
 #include "control/midi_dispatch.h"
+#include "project/device_settings.h"
+#include "project/midi_settings.h"
 
-#include <algorithm>
+import std.compat;
+import deluge.midi.wire;
 
 namespace deluge::control {
 namespace {

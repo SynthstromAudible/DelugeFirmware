@@ -16,14 +16,18 @@
  */
 
 #include "gui/ui/shell_host_ui.h"
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 
+#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "base/panic.h" // FREEZE_WITH_ERROR
@@ -34,34 +38,30 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "libdeluge/scheduler.h" // getSystemTime()
+#include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "processing/engines/audio_engine.h" // audioSampleTimer
-#include "storage/flash_storage.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/profile.h"
-#include "ui/scenes/recorder/recorder_scene.h"
-#include "ui/scenes/registry.h"
-#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
+#include "util/shell_slice_out.h"
 
 #include "board_config.h"
 #include "ui/gfx/grid/rgb.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
+import deluge.midi.device;
 
 namespace deluge::gui::ui {
 
@@ -693,7 +693,7 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 	//
 	// Unlike `buttonAction`'s (see there) this guard is not redundant with `on_pad`'s and is
 	// covered by an example that folds a coordinate on purpose.
-	if (x >= 0 && y >= 0 && x <= UINT8_MAX && y <= UINT8_MAX) {
+	if (x >= 0 && y >= 0 && x <= base::kMaxOf<uint8_t> && y <= base::kMaxOf<uint8_t>) {
 		// The release of a press the shell was fed is the shell's too, whatever the claim now says: a Shift + pad
 		// shortcut is released with Shift up, and leaving that release with legacy would leave the pad held in the
 		// shell for good.

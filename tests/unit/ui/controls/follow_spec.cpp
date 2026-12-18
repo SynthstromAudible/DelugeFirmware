@@ -1,10 +1,21 @@
 // clang-format off
+#include "plugin/types/plugin_id.h"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "ui/controls/follow.h"
 #include "support/printers/plugin_id_printer.h"
+#include "ui/controls/knob_focus.h"
 #include <array>
-#include <cppspec.hpp>
+#include <cstdint>
 #include <optional>
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge;
 using namespace deluge::ui::controls;

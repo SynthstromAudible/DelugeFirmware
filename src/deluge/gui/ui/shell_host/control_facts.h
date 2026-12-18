@@ -3,8 +3,6 @@
 /// @file
 /// @brief The shell host's entry points that `shell_host/control_facts.cpp` defines.
 
-#include <cstdint>
-
 namespace deluge::ui::controls {
 class Facts;
 } // namespace deluge::ui::controls

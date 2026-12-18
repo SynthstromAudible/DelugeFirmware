@@ -20,15 +20,19 @@
 // a value derived from first principles (the WAV/AIFF spec) — independent of the parser implementation, so it
 // holds across the file-loading redesign. The expected values encode the *current, correct* behavior.
 
+#include "definitions_cxx.hpp"
 #include "storage/audio/audio_byte_source.h"
 #include "storage/audio/audio_file_format.h"
 #include "util/misc.h"
 #include <algorithm>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <initializer_list>
 #include <span>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

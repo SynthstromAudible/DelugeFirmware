@@ -15,13 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/rpn.h"
-
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
+
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 using namespace deluge::midi;
 

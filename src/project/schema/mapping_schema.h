@@ -5,23 +5,26 @@
 /// and whether it moves its target relatively.
 
 #include "project/arrangement.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 #include "project/schema/param_target_schema.h"
-#include "project/schema/row_fields.h"
+#include "serialization/schema/containers.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/function_ref.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/typed_ops.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <system_error>
-#include <utility>
+import std.compat;
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 
 inline constexpr std::array<std::string_view, 3> kControlsOwnerWords{"output", "drum", "song"};
 static_assert(kControlsOwnerWords.size() == std::to_underlying(ControlsAddress::Kind::SONG) + 1);
@@ -29,8 +32,7 @@ static_assert(kControlsOwnerWords.size() == std::to_underlying(ControlsAddress::
 namespace mapping_detail {
 
 /// Writes a USB id as hex text, as lsusb shows it: "0x1c75".
-inline void write_usb_id(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	const uint16_t id = *static_cast<const uint16_t*>(member);
+inline void write_usb_id(const uint16_t& id, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
 	std::array<char, 4> digits{};
 	const std::to_chars_result result = std::to_chars(digits.data(), digits.data() + digits.size(), id, 16);
 	const auto written = static_cast<size_t>(result.ptr - digits.data());
@@ -41,25 +43,25 @@ inline void write_usb_id(const void* member, const sch::ScalarRule& /*rule*/, sc
 }
 
 /// Reads a USB id from hex text, "0x" then one to four hex digits in either case.
-inline std::expected<void, sch::LoadError::Kind> read_usb_id(void* member, const sch::ScalarRule& /*rule*/,
+inline std::expected<void, sch::LoadError::Kind> read_usb_id(uint16_t& id, const sch::ScalarRule& /*rule*/,
                                                              sch::Reader& in, sch::WalkContext& /*context*/) {
 	const std::optional<std::string> text = in.text();
 	if (!text || text->size() < 3 || text->size() > 6 || (*text)[0] != '0'
 	    || ((*text)[1] != 'x' && (*text)[1] != 'X')) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
-	uint16_t id = 0;
+	uint16_t read = 0;
 	const char* const end = text->data() + text->size();
-	const auto [stop, error] = std::from_chars(text->data() + 2, end, id, 16);
+	const auto [stop, error] = std::from_chars(text->data() + 2, end, read, 16);
 	if (error != std::errc{} || stop != end) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
-	*static_cast<uint16_t*>(member) = id;
+	id = read;
 	return {};
 }
 
 /// A USB vendor or product id.
-inline constexpr sch::ScalarCodec kUsbIdCodec{.form = "usbId", .write = &write_usb_id, .read = &read_usb_id};
+inline constexpr sch::ScalarCodec kUsbIdCodec = sch::scalar_codec_of<&write_usb_id, &read_usb_id>("usbId");
 
 /// A downstream USB device's port, numbered from 1.
 inline constexpr sch::FieldDesc kDownstreamPort =
@@ -76,9 +78,9 @@ inline constexpr std::array kUsbDownstreamFields{
     sch::optional<&MidiUsbDownstream::port>("port", kDownstreamPort),
 };
 
-inline constexpr sch::RecordDesc kDinDesc = sch::closed_record("midiDin", kDinFields);
-inline constexpr sch::RecordDesc kUsbUpstreamDesc = sch::closed_record("midiUsbUpstream", kUsbUpstreamFields);
-inline constexpr sch::RecordDesc kUsbDownstreamDesc = sch::closed_record("midiUsbDownstream", kUsbDownstreamFields);
+inline constexpr sch::RecordDesc kDinDesc = sch::closed_record<kDinFields>("midiDin");
+inline constexpr sch::RecordDesc kUsbUpstreamDesc = sch::closed_record<kUsbUpstreamFields>("midiUsbUpstream");
+inline constexpr sch::RecordDesc kUsbDownstreamDesc = sch::closed_record<kUsbDownstreamFields>("midiUsbDownstream");
 
 /// One per alternative of MidiDeviceRef, in its order.
 inline constexpr std::array kDeviceAlternatives{
@@ -119,16 +121,16 @@ inline constexpr std::array kLaneInputFields{sch::scalar<&LaneInputTarget::drum_
 
 } // namespace mapping_detail
 
-inline constexpr sch::RecordDesc kMidiCommandDesc = sch::closed_record("midiCommand", mapping_detail::kCommandFields);
+inline constexpr sch::RecordDesc kMidiCommandDesc = sch::closed_record<mapping_detail::kCommandFields>("midiCommand");
 
 namespace mapping_detail {
 
-inline constexpr sch::RecordDesc kParamDesc = sch::closed_record("ownerParamTarget", kParamFields);
-inline constexpr sch::RecordDesc kClipMuteDesc = sch::closed_record("clipMuteTarget", kClipMuteFields);
-inline constexpr sch::RecordDesc kDrumMuteDesc = sch::closed_record("drumMuteTarget", kDrumMuteFields);
-inline constexpr sch::RecordDesc kSectionLaunchDesc = sch::closed_record("sectionLaunchTarget", kSectionLaunchFields);
-inline constexpr sch::RecordDesc kTrackInputDesc = sch::closed_record("trackInputTarget", kTrackInputFields);
-inline constexpr sch::RecordDesc kLaneInputDesc = sch::closed_record("laneInputTarget", kLaneInputFields);
+inline constexpr sch::RecordDesc kParamDesc = sch::closed_record<kParamFields>("ownerParamTarget");
+inline constexpr sch::RecordDesc kClipMuteDesc = sch::closed_record<kClipMuteFields>("clipMuteTarget");
+inline constexpr sch::RecordDesc kDrumMuteDesc = sch::closed_record<kDrumMuteFields>("drumMuteTarget");
+inline constexpr sch::RecordDesc kSectionLaunchDesc = sch::closed_record<kSectionLaunchFields>("sectionLaunchTarget");
+inline constexpr sch::RecordDesc kTrackInputDesc = sch::closed_record<kTrackInputFields>("trackInputTarget");
+inline constexpr sch::RecordDesc kLaneInputDesc = sch::closed_record<kLaneInputFields>("laneInputTarget");
 
 /// One per alternative of MappingTarget, in its order.
 inline constexpr std::array kTargetAlternatives{
@@ -154,31 +156,32 @@ inline constexpr std::array kMappingFields{
 } // namespace mapping_detail
 
 inline constexpr sch::RecordDesc kMappingDesc =
-    sch::open_record<&Mapping::extras>("mapping", mapping_detail::kMappingFields);
+    sch::open_record<&Mapping::extras, mapping_detail::kMappingFields>("mapping");
 
 namespace mapping_detail {
 
-inline void for_each_mapping(const void* list, sch::FunctionRef<void(const void*)> visit) {
-	for (const Mapping& mapping : static_cast<const MappingTable*>(list)->entries()) {
-		visit(&mapping);
+inline void for_each_mapping(const MappingTable& table, sch::FunctionRef<void(const Mapping&)> visit) {
+	for (const Mapping& mapping : table.entries()) {
+		visit(mapping);
 	}
 }
-inline void clear_mappings(void* list) {
-	*static_cast<MappingTable*>(list) = MappingTable{};
+inline void clear_mappings(MappingTable& table) {
+	table = MappingTable{};
 }
-inline sch::Appended append_mapping(void* list, std::size_t /*index*/, std::size_t /*kind*/,
-                                    sch::FunctionRef<void(void*)> fill) {
+inline sch::Appended append_mapping(MappingTable& table, std::size_t /*index*/, std::size_t /*kind*/,
+                                    sch::FunctionRef<void(Mapping&)> fill) {
 	Mapping mapping;
-	fill(&mapping);
-	static_cast<MappingTable*>(list)->restore(std::move(mapping));
-	return sch::Appended::YES;
+	fill(mapping);
+	table.restore(std::move(mapping));
+	return sch::Appended::Yes;
 }
 
 } // namespace mapping_detail
 
 /// @brief The list ops of a mapping table: each mapping read back is restored as written.
-inline constexpr sch::ListOps kMappingListOps{&mapping_detail::for_each_mapping, &mapping_detail::clear_mappings,
-                                              &mapping_detail::append_mapping};
+inline constexpr sch::ListOps kMappingListOps =
+    sch::list_ops_of<&mapping_detail::for_each_mapping, &mapping_detail::clear_mappings,
+	                 &mapping_detail::append_mapping>();
 /// @brief A mapping table's item.
 inline constexpr sch::FieldDesc kMappingItem = sch::value_record(kMappingDesc);
 

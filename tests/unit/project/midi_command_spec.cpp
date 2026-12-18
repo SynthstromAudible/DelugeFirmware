@@ -1,8 +1,12 @@
 #include "project/midi_command.h"
 #include "project/midi_command_codec.h"
+#include "project/midi_device_ref.h"
 #include "serialization/parse_json.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
+
+#include <cstddef>
+#include <optional>
 
 #include <cppspec.hpp>
 
@@ -11,7 +15,7 @@ using deluge::project::MidiDeviceRef;
 using deluge::project::MidiDin;
 using deluge::project::MidiUsbDownstream;
 using deluge::project::MidiUsbUpstream;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::write_json;
 
 // clang-format off
@@ -57,7 +61,7 @@ describe midi_command("a section's MIDI launch command", ${
 		     MidiUsbDownstream{.name = "SQ-1", .vendor_id = 0x1c75, .product_id = 0x0288}},
 		};
 		for (const Case& c : cases) {
-			const auto node = parseJson(c.attributes);
+			const auto node = parse_json(c.attributes);
 			expect(deluge::project::decode_device(*node)).to_equal(std::optional<MidiDeviceRef>{c.device});
 			expect(write_json(deluge::project::encode_device(c.device))).to_equal(write_json(*node));
 		}

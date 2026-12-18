@@ -18,12 +18,9 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <algorithm>
-#include <tuple>
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief fp::DcBlocker: a one-pole, one-zero DC blocker, in float, written once over its value type.

@@ -3,10 +3,12 @@
 
 #include "ui/scenes/overlay/count_in_scene.h"
 
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
-#include <algorithm>
-#include <cstdio>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 

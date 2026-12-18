@@ -17,12 +17,11 @@
 
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/fonts/fonts.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdlib>
-#include <cstring>
-#include <utility>
+import std.compat;
 
 using deluge::ui::gfx::oled::Canvas;
 
@@ -436,8 +435,8 @@ void Canvas::draw_string_centred(char const* string, int32_t pixel_y, int32_t te
 	draw_string(str, pixel_x, pixel_y, text_width, text_height);
 }
 
-void Canvas::draw_string_centered(char const* string, int32_t pixel_x, int32_t pixel_y, int32_t text_spacing_x,
-                                  int32_t text_spacing_y, int32_t total_width) {
+void Canvas::draw_string_centered(char const* string, int32_t pixel_x, int32_t pixel_y, int32_t text_spacing_y,
+                                  int32_t total_width) {
 	// A fixed 24-char stack buffer, trimmed below to fit, avoids pulling etl into gfx.
 	constexpr size_t kMaxChars = 24;
 	char buf[kMaxChars + 1];

@@ -3,6 +3,7 @@
 ///        commit, a clone under its next name, the type rule and the change to CV, as the load browser drives them.
 ///        On `tests/fixtures/card-preset-load.card`, with real loads.
 
+#include "base/notify/outcome.h"
 #include "support/outcome_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
@@ -19,9 +20,8 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -29,6 +29,8 @@
 #include <variant>
 
 #include "definitions_cxx.hpp"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

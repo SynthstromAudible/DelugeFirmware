@@ -7,9 +7,15 @@
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
-set(CMAKE_C_COMPILER clang)
-set(CMAKE_CXX_COMPILER clang++)
-set(CMAKE_ASM_COMPILER clang)
+# DELUGE_LLVM_ROOT's clang when that is set, as for the device and the native host builds (scripts/tasks/llvm_root.py).
+if(NOT "$ENV{DELUGE_LLVM_ROOT}" STREQUAL "")
+  set(_clang_bin "$ENV{DELUGE_LLVM_ROOT}/bin/")
+else()
+  set(_clang_bin "")
+endif()
+set(CMAKE_C_COMPILER ${_clang_bin}clang)
+set(CMAKE_CXX_COMPILER ${_clang_bin}clang++)
+set(CMAKE_ASM_COMPILER ${_clang_bin}clang)
 set(CMAKE_C_COMPILER_TARGET arm-linux-gnueabihf)
 set(CMAKE_CXX_COMPILER_TARGET arm-linux-gnueabihf)
 set(CMAKE_ASM_COMPILER_TARGET arm-linux-gnueabihf)

@@ -19,9 +19,7 @@
 
 #include "storage/latest_wins.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::storage {
 

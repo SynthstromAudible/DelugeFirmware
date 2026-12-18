@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// Host-only probes of an undo's publication: lanes and topology are published once its walk is whole, never part-way
 /// through it, and before the playback mode re-reads the song.

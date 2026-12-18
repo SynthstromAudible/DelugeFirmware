@@ -20,19 +20,26 @@
 // region equals a Mono over a buffer of its own, bit for bit.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <random>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

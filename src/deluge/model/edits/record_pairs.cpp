@@ -1,21 +1,27 @@
 #include "model/edits/record_pairs.h"
 
+#include "base/error.h"
 #include "model/edits/record_projection.h"
 #include "model/edits/record_states.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "plugin/types/param.h"
 #include "project/baselines.h"
+#include "project/containers.h"
+#include "project/doc_output.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
 #include "project/parts.h"
+#include "project/shared.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
+#include "project/version_capture.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

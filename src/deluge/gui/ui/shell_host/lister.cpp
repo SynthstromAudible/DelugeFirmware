@@ -8,13 +8,15 @@
 /// walk reads the channel's in-memory snapshot, and the merge, sort and de-duplication touch no card at all.
 
 #include "gui/ui/shell_host/lister.h"
-
+#include "base/error.h"
+#include "definitions.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/listing_kinds.h"
 #include "storage/browse/walks/listing_ids.h"
 
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -26,14 +28,9 @@
 #include "util/name_compare.h"
 #include "util/string.h"
 
-#include "base/error.h"
-#include "definitions.h"
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <optional>
-#include <string>
-#include <utility>
+#include <strings.h>
+
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -262,7 +259,7 @@ ListerPoll HostLister::poll() {
 			// BY_PATH names a file: a missing folder means the file is not there either.
 			return fail(job.spec.step == ListingStep::BY_PATH && error == Error::FOLDER_DOESNT_EXIST
 			                ? Error::FILE_NOT_FOUND
-			                : error);
+							: error);
 		}
 		// The asked-for folder is missing: the default folder, and when that is missing too, the default folder made.
 		job.stage = deluge::string::caselessEquals(job.dir, fallback) ? Stage::Create : Stage::Default;

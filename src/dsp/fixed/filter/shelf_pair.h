@@ -21,11 +21,9 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/curves/exp_curve.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief ShelfPair: the EQ's bass and treble shelves over stereo frames, as a processor kernel.

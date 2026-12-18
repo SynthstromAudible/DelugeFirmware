@@ -1,10 +1,10 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/instrument_slot.h"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::edits {
 

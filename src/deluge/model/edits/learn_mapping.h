@@ -3,6 +3,7 @@
 /// @file
 /// @brief MIDI learn and unlearn as Edits on the song's mapping table, and the gestures that apply them.
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/lane_owner.h"
 #include "modulation/knob_target.h"
@@ -10,14 +11,11 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 
-#include <optional>
-#include <utility>
+import std.compat;
+import deluge.midi.device;
 
 class Clip;
 class LearnedMIDI;
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
 class Song;
 
 namespace deluge::edits {

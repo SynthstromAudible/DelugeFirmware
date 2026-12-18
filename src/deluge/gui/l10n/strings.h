@@ -1,5 +1,5 @@
 #pragma once
-#include <cstddef>
+import std.compat;
 
 namespace deluge::l10n {
 // Strings that can be localized

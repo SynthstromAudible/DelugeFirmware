@@ -19,23 +19,20 @@
 /// filled, and the frame shows the result. The select press and BACK are the view's to claim; the scene acts on what it
 /// returns in `after_render`. It never allocates and reads no clock but the frame's own `now_ms()`.
 
+#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/context_menu.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 #include "gui/l10n/strings.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::context_menu {
 

@@ -8,10 +8,7 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -6,6 +6,7 @@
 #include "plugin/types/setting.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/setting_group.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/sound_facts.h"

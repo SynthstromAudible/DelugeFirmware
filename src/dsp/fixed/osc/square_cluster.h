@@ -35,13 +35,9 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
+#include "dsp/core/sample.h"
 
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief SquareCluster: N naive squares summed, the 808 hat's metal, as a generator kernel.

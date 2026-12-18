@@ -6,12 +6,7 @@
 
 #include "project/note_probability.h"
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

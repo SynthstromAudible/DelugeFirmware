@@ -6,6 +6,7 @@
 /// The menu is opened on the global guest over the instrument clip view, as `openMenu` leaves it, and every turn
 /// arrives through `ShellHostUI::selectEncoderAction`, the hook the firmware calls.
 
+#include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host_ui.h"
@@ -24,19 +25,28 @@
 #include "modulation/params/param.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 
 #include "gui/ui/shell_host/host_ports.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/output_items.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 
@@ -45,14 +55,19 @@
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
-#include "cppspec.hpp"
 #include "support/printers/project_address_printer.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <set>
+#include <variant>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

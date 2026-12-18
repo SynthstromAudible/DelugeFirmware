@@ -5,25 +5,60 @@
 ///        test and returns whether it holds; a spec states the case and expects true.
 
 #include "base/divide.h"
+#include "instruments/classic/source_constants.h"
 #include "plugin/types/display_mapping.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
+#include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "project/features.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "project/setting_group.h"
 #include "project/transport.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/card_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/device_actions.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/track_facts.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/views/waveform/peaks.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
+
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind::contract {
 

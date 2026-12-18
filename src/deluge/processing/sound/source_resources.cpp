@@ -19,19 +19,17 @@
 #include "definitions_cxx.hpp"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/system.h" // AudioExcludedSection
-#include "memory/memory_allocator_interface.h"
 #include "model/sample/sample.h"
-#include "processing/dx7/dx_engine.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/ranges_retype.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/cluster/cluster.h"
+#include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/wave_table/wave_table.h"
-#include "util/functions.h"
-#include <cstring>
-#include <iterator>
+import std.compat;
 
 SourceResources::SourceResources() = default;
 
@@ -153,7 +151,7 @@ MultiRange* SourceResources::getOrCreateFirstRange() {
 	if (ranges.empty()) {
 		MultiRange* newRange = ranges.insertMultiRange(
 		    0); // Default option - allowed e.g. for a new Sound where the current process is the Ranges get set up
-		        // before oscType is switched over to SAMPLE - but this can't happen for WAVETABLE so that's ok
+			    // before oscType is switched over to SAMPLE - but this can't happen for WAVETABLE so that's ok
 		if (!newRange) {
 			return nullptr;
 		}

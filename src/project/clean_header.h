@@ -20,21 +20,20 @@
 /// @brief The clean documents' header: `{"deluge": {"kind", "schema", "firmware"}, "<kind>": body}`, shared by songs,
 ///        presets and the MIDI settings.
 
-#include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/traversal.h"
+#include "serialization/schema/value_reader.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <expected>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 
 /// @brief The schema revision this firmware's documents record. Every change to the schema bumps it; the schema-lock
 /// gate (tests/golden/schema/schema.lock.json) holds the two together.
-inline constexpr uint32_t kSchemaRevision = 11;
+inline constexpr uint32_t kSchemaRevision = 13;
 
 /// @brief The key of a clean document's header.
 inline constexpr std::string_view kCleanHeaderKey = "deluge";
@@ -59,14 +58,13 @@ clean_body(const serialization::Value& root, std::string_view kind, serializatio
 /// @param root The document.
 /// @param kind The kind it must be.
 /// @param schema The body's schema.
-/// @param user The caller's data for plugin nodes; null for none.
+/// @param walk The walk to read it in: its caller context is the plugin nodes'.
 /// @return The record and its report; or why it could not be read.
 template <typename R>
 [[nodiscard]] std::expected<serialization::schema::Loaded<R>, serialization::schema::LoadError>
 read_clean_document(const serialization::Value& root, std::string_view kind, serialization::schema::Schema<R> schema,
-                    const void* user = nullptr) {
+                    serialization::schema::WalkContext walk = {}) {
 	namespace sch = serialization::schema;
-	sch::WalkContext walk{user};
 	auto body = clean_body(root, kind, walk);
 	if (!body) {
 		return std::unexpected(std::move(body.error()));

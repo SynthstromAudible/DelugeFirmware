@@ -16,8 +16,7 @@
  */
 #include "runtime/app_loop.h"
 
-#include <algorithm>
-#include <cmath>
+import std.compat;
 #include <libdeluge/app.h>
 #include <libdeluge/scheduler.h>
 

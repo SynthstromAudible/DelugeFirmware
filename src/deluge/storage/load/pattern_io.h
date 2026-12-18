@@ -1,6 +1,6 @@
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 
 class Deserializer;
 class Serializer;

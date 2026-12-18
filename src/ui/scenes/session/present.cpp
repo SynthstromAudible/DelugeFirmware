@@ -2,7 +2,24 @@
 /// @brief The session scene's present step: the rows and grid layouts, the grid's launch playhead and main's screens,
 ///        from the facts.
 
+#include "project/launch_style.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/grid/row_composite.h"
+#include "ui/views/grid/session_grid.h"
+#include "ui/views/oled/clip_name.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/repaint_gate.h"
+#include "ui/widgets/grid/grid_cell.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "project/device_settings.h"
@@ -24,12 +41,9 @@
 #include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
+#include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <bitset>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::session {
 

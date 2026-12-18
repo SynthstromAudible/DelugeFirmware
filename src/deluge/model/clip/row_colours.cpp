@@ -1,6 +1,7 @@
 #include "model/clip/row_colours.h"
 
 #include "io/midi/device_specific/specific_midi_device.h"
+import std.compat;
 
 namespace deluge::model {
 

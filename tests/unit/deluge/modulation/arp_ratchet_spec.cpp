@@ -1,7 +1,9 @@
 #include "modulation/arp_ratchet.h"
 
-#include "cppspec.hpp"
+#include "plugin/types/sync.h"
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 using deluge::plugin::SyncLevel;
 

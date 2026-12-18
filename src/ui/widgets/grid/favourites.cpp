@@ -1,4 +1,6 @@
 #include "ui/widgets/grid/favourites.h"
+#include "ui/gfx/grid/rgb.h"
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

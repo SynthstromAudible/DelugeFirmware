@@ -3,7 +3,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The on-pad text keyboard, drawn or only listening.

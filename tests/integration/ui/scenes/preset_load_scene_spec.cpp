@@ -5,12 +5,17 @@
 ///        refused while a commit runs (the long press is the differential's). Through the app's catalogue, on
 ///        `tests/fixtures/card-preset-load.card`.
 
+#include "definitions_cxx.hpp"
 #include "support/fake_song_ports.h"
 #include "support/preset_card.h"
-#include "support/song_fixture.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
 #include "gui/ui/shell_host/lister.h"
@@ -21,24 +26,22 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "base/fixed_vector.h"
 #include "definitions_cxx.hpp"
-#include "project/note_address.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/menu/context.h"
 #include <optional>
-#include <span>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

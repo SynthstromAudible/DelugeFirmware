@@ -29,6 +29,7 @@
 #include "serialization/write_json.h"
 #include "support/printers/param_target_printer.h"
 
+#include <optional>
 #include <ostream>
 
 namespace deluge::project {

@@ -4,9 +4,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/sidebar.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief A clip view's sidebar: an instrument clip's mute and audition columns, or black for an audio clip, with the

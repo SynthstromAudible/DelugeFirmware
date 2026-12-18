@@ -54,21 +54,21 @@
 /// `noteOnToChangeRange`), reached from the root views through `util/sound_menu_open.h` and
 /// `MenuScene::select_range_for_note`.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_osc.h" // the ten `range_specific` nodes this page chains to
 
 #include "instruments/classic/sound_state.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/values.h" // RangeEdge
+#include "ui/widgets/oled/value_steps.h"
 
 #include "ui/shell/profile.h" // ui::shell::TextScratch
 
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

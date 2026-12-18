@@ -19,17 +19,26 @@
 // loop the pitch shifter's input buffer ran, copied below over words: every step's slope and memory, over random and
 // full-scale inputs, and the measure over the cases its integer arithmetic turns on.
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
+#include "dsp/fixed/pitch_shift/limits.h"
 #include "dsp/fixed/pitch_shift/slope_follower.h"
 
+#include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <random>
+#include <span>
+#include <tuple>
+#include <utility>
 #include <vector>
 
+#include "dsp/fixed/shaping/tanh.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Mono;

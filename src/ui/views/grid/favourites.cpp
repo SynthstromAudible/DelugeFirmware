@@ -1,5 +1,6 @@
 #include "ui/views/grid/favourites.h"
 
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
 
 namespace deluge::ui::views::grid {

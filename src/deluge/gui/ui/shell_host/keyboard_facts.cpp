@@ -3,13 +3,10 @@
 ///        square, which the legacy keyboard reads from here too, so each has one copy.
 
 #include "gui/ui/shell_host/keyboard_facts.h"
-
-#include "gui/ui/shell_runtime.h"
-
 #include "base/notify/dirty_set.h"
-
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
@@ -17,10 +14,6 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
@@ -29,9 +22,9 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "util/sound_menu_open.h"
-#include <cstdint>
-#include <optional>
-#include <span>
+
+import std.compat;
+import deluge.music.western;
 
 namespace deluge::gui::shell_host {
 

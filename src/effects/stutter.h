@@ -23,11 +23,11 @@
 #include "dsp/fixed/stutter/stutter_kernel.h"
 #include "effects/delay.h"  // TapeShape
 #include "effects/mod_fx.h" // RingAllocator
+#include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/state.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

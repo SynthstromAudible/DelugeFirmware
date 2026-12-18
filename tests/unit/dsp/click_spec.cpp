@@ -20,17 +20,20 @@
 // the menu's volumes and the song's, with a trigger mid-click and one after the click has stopped; whether it sounds
 // after each block equals the frozen one's.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/osc/click.h"
 
 #include "dsp/core/mono.h"
 #include "effects_workloads.h"
 #include "processing/metronome/metronome.h"
+#include "raw_frame.h"
 #include "raw_words.h"
 #include "reference_effects.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -38,6 +41,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;
@@ -90,6 +94,14 @@ describe click_spec_body("the metronome's click as a kernel", ${
 				}
 			}
 		}
+	});
+
+	it("takes the menu's volumes as e^(v/200) in double precision", _ {
+		// e^x of the float v/200, in double: a float e^x moves 48 of the 51 menu volumes by a few LSB.
+		expect(reference::Click::volume(1)).to_equal(672769U);
+		expect(reference::Click::volume(7)).to_equal(4780796U);
+		expect(reference::Click::volume(25)).to_equal(17870882U);
+		expect(reference::Click::volume(50)).to_equal(38121246U);
 	});
 
 	it("is the metronome's click at the menu's volume", _ {

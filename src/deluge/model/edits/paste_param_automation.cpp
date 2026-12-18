@@ -1,17 +1,20 @@
 #include "model/edits/paste_param_automation.h"
 
+#include "base/error.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
-#include "model/model_stack.h"
+#include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_selection.h"
-#include "model/project_bridge/param_stack.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_command.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
-#include "modulation/params/param.h"
-#include "project/param_edit.h"
+#include "project/param_address.h"
+import std.compat;
 
 namespace deluge::edits {
 
@@ -42,13 +45,13 @@ Error PasteParamAutomation::apply(Context& ctx) {
 		deluge::modulation::postLaneCommand(
 		    *lane,
 		    {.kind = deluge::modulation::LaneCommand::Kind::PASTE,
-		     .pos = startPos_,
-		     .endPos = endPos_,
-		     .loopLength = loopLength,
-		     .scale = scaleFactor_,
-		     .isPatchCable = isPatchCable,
-		     .pasted = {.width = copied_->width,
-		                .nodes = std::vector<ParamNode>(copied_->nodes, copied_->nodes + copied_->numNodes)}},
+			 .pos = startPos_,
+			 .endPos = endPos_,
+			 .loopLength = loopLength,
+			 .scale = scaleFactor_,
+			 .isPatchCable = isPatchCable,
+			 .pasted = {.width = copied_->width,
+			            .nodes = std::vector<ParamNode>(copied_->nodes, copied_->nodes + copied_->numNodes)}},
 		    static_cast<size_t>(copied_->numNodes) + 2);
 	}
 	settleCableDepth(*lane);

@@ -9,8 +9,13 @@
 /// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/arranger_root.h"
+#include "hid/display/display.h"
+#include "libdeluge/control_surface.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/outcome_capture.h"
@@ -25,10 +30,14 @@
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "storage/load/instrument_load.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
 #include "gui/ui/shell_runtime.h"
@@ -42,14 +51,12 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -61,9 +68,10 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "base/fixed_vector.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -372,7 +380,7 @@ public:
 	    : enter_view_(enter_view), popups_(popups),
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
-	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
+		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		ports_ = deluge::gui::shell_host::host_ports();
 		deluge::ui::scenes::session::session_scene().set_ports(&ports_);
 	}

@@ -19,6 +19,7 @@
 
 #include "model/note/note_row.h"
 #include "util/container/ordered_pos_vector.h"
+import std.compat;
 
 class NoteRowVector final : public deluge::OrderedPosVector<NoteRow, &NoteRow::y_> {
 public:

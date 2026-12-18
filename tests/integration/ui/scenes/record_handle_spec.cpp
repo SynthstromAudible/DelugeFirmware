@@ -10,20 +10,24 @@
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_collection.h"
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
-#include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
+#include "project/node_state.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 
 #include "support/lane_values.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -36,7 +40,7 @@ namespace {
 std::optional<bridge::LaneTarget> filter_lane(spec::SongFixture& f) {
 	const deluge::project::ParamAddress address =
 	    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
-	                      params::LOCAL_LPF_FREQ, f.clip->id());
+		                  params::LOCAL_LPF_FREQ, f.clip->id());
 	return bridge::lane_exact(*f.song, address);
 }
 
@@ -88,6 +92,52 @@ describe record_handle("a working copy's handle", ${
 				expect(deluge::project::clip_value(collection.baselineOf(key), *collection.findDocParamForKey(key)))
 				    .to_equal(before, "the model's value");
 			}
+			wc::releaseWorkingCopies();
+			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("a recorded lane keeps its value while Track Link turns its baseline mid-take", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			ParamCollection& collection = *lane->collection;
+			const int32_t key = lane->param_id;
+			const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*f.instrument->id());
+			const auto param = bridge::paramIdOf(collection.getParamKind(), key);
+			constexpr int32_t kBaseline = 0x10000000;
+			constexpr int32_t kTurn = 0x01000000;
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::set_baseline(*f.song, owner, param, kBaseline);
+			}
+			deluge::modulation::markLanesChanged(collection);
+			deluge::modulation::publishDirtyLanes(true);
+			const wc::WorkingCopy made = wc::makeWorkingCopy(*lane, wc::kNodesPerRecordedWrite);
+			expect(made.copy).not_().to_be_null();
+			int32_t before = 0;
+			{
+				const deluge::memory::RenderBlock block;
+				before = collection.playedLane(key).base;
+			}
+			// The turn moves the track's baseline mid-take, published as a turn is
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the turn, as seeded
+				deluge::model::set_baseline(*f.song, owner, param, kBaseline + kTurn);
+			}
+			deluge::modulation::markLanesChanged(collection);
+			deluge::modulation::publishDirtyLanes(true);
+			const uint32_t reads = deluge::modulation::renderUnpublishedReads;
+			int32_t after = 0;
+			{
+				const deluge::memory::RenderBlock block;
+				after = collection.playedLane(key).base;
+			}
+			expect(after).to_equal(before + kTurn);
+			expect(deluge::modulation::renderUnpublishedReads - reads).to_equal(0u);
 			wc::releaseWorkingCopies();
 			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
 		}

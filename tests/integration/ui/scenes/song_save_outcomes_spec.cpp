@@ -1,6 +1,7 @@
 /// @file
 /// @brief What a song save shows, in order, through the saver's test seam (the save's machine is the integration
 ///        scenarios' to drive), and the outcomes the saver raises for it.
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/song_browser_ports.h"
 #include "storage/load/song_browser_seams.h"
@@ -8,13 +9,12 @@
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/song_save.h"
 
-#include "cppspec.hpp"
-
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

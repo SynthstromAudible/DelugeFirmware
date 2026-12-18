@@ -24,9 +24,8 @@
 /// Its own header, not `shell_guest_services.h`'s, because it names a port type: `shell_guest_services.h` names none,
 /// so `shell_host_ui.cpp` and the host spec suite include it without the `deluge_ui_scenes` closure.
 
-#include "midi/device_id.h"
-
-#include <cstdint>
+import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

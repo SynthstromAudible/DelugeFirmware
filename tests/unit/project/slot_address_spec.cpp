@@ -1,3 +1,4 @@
+#include "project/instrument_slot.h"
 #include "project/song.h"
 
 #include <cppspec.hpp>

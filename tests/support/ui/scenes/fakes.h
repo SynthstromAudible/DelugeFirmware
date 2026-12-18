@@ -3,25 +3,73 @@
 /// @file
 /// @brief Fakes of the scenes' ports: plain state a spec sets, and every call a sink takes, recorded in order.
 
-#include "music/scales.h"
+#include "effects/state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
 #include "project/device_settings.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/owner_key.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
+#include "synth/sources/source_state.h"
+#include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
+#include "ui/controls/takeover.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/card_actions.h"
+#include "ui/scenes/bind/ports/card_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/device_actions.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/favourites.h"
+#include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/param_info.h"
+#include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/bind/ports/song_actions.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/track_facts.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/widgets/core/input.h"
 
 #include <array>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <format>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -31,6 +79,9 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+import deluge.music.core;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind::test {
 

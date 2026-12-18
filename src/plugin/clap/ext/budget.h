@@ -20,7 +20,7 @@
 #include <clap/host.h>
 #include <clap/plugin.h>
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief deluge.budget: an instrument's voices in the host's cycle budget, and the host's side of it. The plugin's

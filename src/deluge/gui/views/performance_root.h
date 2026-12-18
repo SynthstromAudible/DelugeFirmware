@@ -20,10 +20,11 @@
 /// @file
 /// @brief The performance view: `PerformanceScene` as a legacy root view, hosted on the shared shell.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "plugin/types/param.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::performance {
 class PerformanceScene;

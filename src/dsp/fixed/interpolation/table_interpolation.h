@@ -18,10 +18,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

@@ -17,8 +17,14 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
+#include "model/drum/drum.h"
 #include "model/drum/non_audio_drum.h"
-#include <cstdint>
+#include "model/model_stack.h"
+#include "modulation/arpeggiator.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
+import std.compat;
 
 class Kit;
 class ParamManagerForTimeline;

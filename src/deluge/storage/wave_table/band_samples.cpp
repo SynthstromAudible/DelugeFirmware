@@ -17,6 +17,7 @@
 
 #include "storage/wave_table/band_samples.h"
 #include "memory/heaps.h"
+import std.compat;
 
 BandSamples BandSamples::allocate(std::size_t num_samples) {
 	return BandSamples{static_cast<int16_t*>(deluge::memory::alloc_external(num_samples * sizeof(int16_t), 16))};

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstddef>
+import std.compat;
 
 /// @brief Where the model's memory comes from, supplied by the host at link time: the device gives the model the
 /// general heap its containers draw on, a host tool the ordinary heap.
@@ -31,13 +31,25 @@ extern "C" void* deluge_model_alloc(std::size_t bytes, std::size_t alignment) no
 /// @param alignment The alignment passed to the matching deluge_model_alloc.
 extern "C" void deluge_model_free(void* p, std::size_t alignment) noexcept;
 
-/// @brief Free @p p with @p destroy once nothing can still be reading it. A payload reaches here only when no lane
-/// holds it, and a lane lets go of one only inside an edit guard (edit_guard.h): the render, which reads a lane's
-/// payload within a block and keeps no view of it across blocks, cannot be reading it, so every host frees it at once.
-/// A host whose render kept payloads across blocks would wait until the render had moved past it.
-/// @param p       The memory, holding a payload no holder reaches any more.
-/// @param destroy Destroys the payload and frees @p p.
-extern "C" void deluge_model_retire(void* p, void (*destroy)(void*)) noexcept;
+namespace deluge::project {
+
+/// @brief The header a payload carries so the host can hold it until it is freed, with no memory of its own: the host
+/// threads waiting payloads through it.
+struct RetireLink {
+	RetireLink* next{nullptr};                ///< The next payload waiting, the host's to use.
+	void (*destroy)(RetireLink*) noexcept {}; ///< Destroys the payload and frees its memory.
+	std::uint32_t epoch{0};                   ///< When it was let go of (the low bits), the host's to use.
+};
+
+static_assert(sizeof(void*) != 4 || sizeof(RetireLink) == 12, "a payload's header is two pointers and a 32-bit stamp");
+
+} // namespace deluge::project
+
+/// @brief Free the payload @p link heads once nothing can still be reading it: the device waits until the render has
+/// begun two blocks since (it may be reading a published payload in the block it is in), a host tool frees it at once.
+/// Never allocates: a waiting payload is held by its own link.
+/// @param link The payload's link, its destroy set; no holder reaches the payload any more.
+extern "C" void deluge_model_retire(deluge::project::RetireLink* link) noexcept;
 
 namespace deluge::project {
 

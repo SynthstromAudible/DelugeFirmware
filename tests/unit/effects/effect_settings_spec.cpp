@@ -1,9 +1,20 @@
+#include "dsp/core/fixed_point.h"
 #include "effects/settings.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
+#include "plugin/types/sync.h"
+#include "serialization/value.h"
 #include "support/printers/value_printer.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::serialization::Value;
@@ -21,7 +32,7 @@ EffectStates busy() {
 	           .type = DelayType::Analog,
 	           .sync_type = deluge::plugin::SyncType::Triplet,
 	           .sync_level = deluge::plugin::SyncLevel::Eighth};
-	s.compressor.threshold = 3 << 24;
+	s.compressor.threshold = deluge::dsp::Q<31>::from_raw(3 << 24);
 	return s;
 }
 
@@ -39,6 +50,17 @@ std::string firstUncheckedAnswer(const EffectStates& states) {
 
 // clang-format off
 describe effect_settings("the effects' settings in an Edit's form", ${
+	it("starts the compressor at its Q31 defaults", _ {
+		using Q31 = deluge::dsp::Q<31>;
+		const CompressorState c{};
+		expect(c.attack).to_equal(Q31::from_raw(5 << 24));
+		expect(c.release).to_equal(Q31::from_raw(5 << 24));
+		expect(c.threshold).to_equal(Q31::from_raw(0));
+		expect(c.ratio).to_equal(Q31::from_raw(64 << 24));
+		expect(c.sidechain_hpf).to_equal(Q31::from_raw(0));
+		expect(c.blend).to_equal(Q31::max());
+	});
+
 	it("answers every row with a value the schema allows", _ {
 		expect(firstUncheckedAnswer(EffectStates{})).to_equal(std::string{});
 		expect(firstUncheckedAnswer(busy())).to_equal(std::string{});
@@ -46,7 +68,7 @@ describe effect_settings("the effects' settings in an Edit's form", ${
 	it("writes a clipping amount past the saturation's range as its highest, and a negative one as off", _ {
 		for (const auto& [n, expected] : {std::pair{15, 15}, std::pair{16, 15}, std::pair{300, 15}, std::pair{-1, 0}}) {
 			EffectStates states;
-			expect(write_effect_setting(states, "clippingAmount", deluge::serialization::Value::makeNumber(n)))
+			expect(write_effect_setting(states, "clippingAmount", deluge::serialization::Value::make_integer(n)))
 			    .to_be_true();
 			expect(static_cast<int>(states.saturation.clipping_amount)).to_equal(expected);
 		}

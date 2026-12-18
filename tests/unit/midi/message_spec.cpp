@@ -16,12 +16,14 @@
  */
 
 #include "legacy_oracle.h"
-#include "midi/message.h"
 #include "support/printers/midi_message_printer.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
+
+#include <cppspec.hpp>
+
+import deluge.midi.wire;
 
 using namespace deluge::midi;
 

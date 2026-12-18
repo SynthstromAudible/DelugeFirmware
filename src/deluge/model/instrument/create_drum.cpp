@@ -3,6 +3,7 @@
 
 #include "model/instrument/create_drum.h"
 
+#include "base/error.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -15,8 +16,7 @@
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
 
-#include <new>
-#include <string>
+import std;
 
 namespace deluge::model {
 
@@ -46,7 +46,7 @@ Error create_drum(Song& song, InstrumentClip& clip, NoteRow& row, bool for_recor
 	drum->nameIsDiscardable = true;
 	kit.addDrum(drum);
 	// Named once addDrum binds its record: the name is the record's
-	edits::laneSettingFor(*drum, "name", serialization::Value::makeScalar(std::move(name)));
+	edits::laneSettingFor(*drum, "name", serialization::Value::make_text(std::move(name)));
 	bridge::set_row_drum(song, clip, row, drum);
 	kit.beenEdited();
 	return Error::NONE;

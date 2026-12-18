@@ -24,6 +24,8 @@
 /// runs, so every check waits for `FavouritesManager::idle()` -- never for a file to appear, which is a
 /// proxy for an operation finishing and not the thing itself.
 
+#include "libdeluge/file_io.h"
+#include "model/favourite/favourites_policy.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -32,6 +34,8 @@
 #include "model/favourite/favourite_manager.h"
 #include "storage/byte_channel.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <span>

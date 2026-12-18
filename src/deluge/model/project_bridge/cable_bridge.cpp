@@ -17,23 +17,26 @@
 
 #include "model/project_bridge/cable_bridge.h"
 
+#include "base/error.h"
 #include "instruments/classic/cable_codec.h"
 #include "model/project_bridge/param_ids.h"
-#include "model/project_bridge/param_serialization.h"
-#include "modulation/automation/auto_param.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/automation_codec.h"
 #include "project/lane_write_scope.h"
+#include "project/param_automation.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "util/notify.h"
+import std.compat;
 
 namespace deluge::bridge {
 
 deluge::project::DocAutoParam amountOf(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos,
                                        Error* failure) {
 	// A song saving param layers saves an amount as its layered lane, its offset from its route's baseline
-	if (leaf.isMap()) {
+	if (leaf.is_map()) {
 		return deluge::project::decode_layered_lane(leaf, readAutomationUpToPos)
 		    .value_or(deluge::project::DocAutoParam{});
 	}
@@ -70,8 +73,22 @@ std::vector<deluge::project::DocCableDepth> decodeCableDepths(const deluge::seri
 	return lanes;
 }
 
+std::vector<deluge::project::DocCable> decodeCableList(const deluge::serialization::Value& patchCables,
+                                                       int32_t readAutomationUpToPos) {
+	const deluge::instruments::classic::DecodedCables decoded = deluge::instruments::classic::decode_cable_set(
+	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
+		    return containsSomething(leaf, readAutomationUpToPos);
+	    });
+	std::vector<deluge::project::DocCable> cables;
+	cables.reserve(decoded.cables.size());
+	for (const deluge::instruments::classic::CableState& state : decoded.cables) {
+		cables.push_back({.depth = cableWordIdOf(state.depth()), .polarity = static_cast<uint8_t>(state.polarity)});
+	}
+	return cables;
+}
+
 bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {
-	if (leaf.isMap()) {
+	if (leaf.is_map()) {
 		return true; // a layered amount is an offset from its route's baseline: its cable is kept as saved
 	}
 	const deluge::project::DocAutoParam amount = amountOf(leaf, readAutomationUpToPos);

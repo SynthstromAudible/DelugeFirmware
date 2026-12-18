@@ -27,11 +27,7 @@
 /// `SongSaveEvent` handed to the listener the request came with. It shows the "Saving" animation and the save's own
 /// errors, as the load shows "Loading".
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <string>
-#include <vector>
+import std.compat;
 
 #include "base/error.h"
 #include "io/file.hpp"

@@ -17,8 +17,10 @@
 
 #pragma once
 
-#include <utility>
+import std.compat;
 
+#include "definitions_cxx.hpp"
+#include "deluge_storage_sample_reader.h"
 #include "model/sample/sample_holder.h"
 
 class SourceResources;

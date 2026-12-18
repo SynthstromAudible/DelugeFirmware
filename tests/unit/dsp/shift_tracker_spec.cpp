@@ -22,6 +22,7 @@
 // Mono<ShiftTracker> against a hand loop over the kernel.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
 #include "dsp/core/concepts.h"
@@ -30,14 +31,15 @@
 #include "dsp/fixed/noise/noise.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <type_traits>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

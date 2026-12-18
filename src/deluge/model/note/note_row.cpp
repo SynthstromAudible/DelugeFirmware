@@ -15,11 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/note_row.h"
+#include "arp/params.h"
+#include "base/panic.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum_name.h"
@@ -31,6 +37,8 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
@@ -42,6 +50,7 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
@@ -53,25 +62,27 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note.h"
 #include "project/doc_note_row.h"
+#include "project/interpolation.h"
 #include "project/iterance.h"
 #include "project/main_keys.h"
+#include "project/note_address.h"
 #include "project/note_codec.h"
 #include "project/note_probability.h"
+#include "project/param_address.h"
+#include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/c_string.h"
+#include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
-#include "util/lookuptables/lookuptables.h"
-#include "util/lookuptables/preset_tables.h"
-#include "util/note_editor_open.h"
 #include "util/notify.h"
+#include "util/string.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <atomic>
-#include <new>
+import std.compat;
 #include <string.h>
-#include <utility>
 
 using deluge::project::Iterance;
 
@@ -1310,7 +1321,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 					nextIndexToCopyFrom =
 					    searchTerms[(screenIndex << 1) + 1]; // Skip any Notes that'll get deleted (only now that we
-					                                         // know we actually have nudged a Note)
+						                                     // know we actually have nudged a Note)
 
 					int32_t maxLength;
 
@@ -1671,7 +1682,7 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 
 			int32_t ticksTilEnd = effectiveLength - lastProcessedPosIfIndependent;
 			if (ticksTilEnd <= 0) { // Yes, note it might not always arrive directly at the end. When (Audio)
-				                    // Clip length is shortened,
+			                        // Clip length is shortened,
 				// the lastProcessedPos is altered, but it could be that many swung ticks have actually passed
 				// since we last processed, so there might be a big jump forward and we end up past the loop
 				// point.
@@ -2102,7 +2113,7 @@ bool NoteRow::check_for_note_still_sounding(ModelStackWithNoteRow* modelStack, S
 	       && (output)->allowNoteTails(
 	           modelStack
 	               ->addOtherTwoThings(deluge::model::owner_of(*((Clip*)modelStack->getTimelineCounter())->output),
-	                                   &modelStack->getTimelineCounter()->paramManager)
+				                       &modelStack->getTimelineCounter()->paramManager)
 	               ->addSoundFlags());
 }
 // Note may be NULL if it's a note-off, in which case you don't get lift-velocity
@@ -2160,7 +2171,7 @@ storePendingNoteOn:
 					    &modelStack->getTimelineCounter()->paramManager);
 					((MelodicInstrument*)output)
 					    ->sendNote(modelStackWithThreeMainThings, true, getNoteCode(), mpeValues, MIDI_CHANNEL_NONE,
-					               thisNote->velocity, thisNote->length, ticksLate, samplesLate);
+						           thisNote->velocity, thisNote->length, ticksLate, samplesLate);
 				}
 			}
 		}
@@ -2318,7 +2329,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		// that setting now is best.
 		setSequenceDirectionModeRaw((clip->sequenceDirectionMode == SequenceDirection::REVERSE)
 		                                ? SequenceDirection::FORWARD
-		                                : SequenceDirection::OBEY_PARENT);
+										: SequenceDirection::OBEY_PARENT);
 	}
 
 	int32_t numNotesBefore = std::ssize(notes);
@@ -2763,10 +2774,13 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 		return Error::FILE_UNSUPPORTED;
 	}
 
-	// length first: it bounds readAutomationUpToPos for the param/note reads below.
+	// length first: a row of its own length bounds the param and note reads below; one of length 0 or less plays the
+	// clip's, and keeps its bound
 	if (const Value* n = node.find("length")) {
 		setLoopLengthIfIndependent(stringToInt(n->str().c_str()));
-		readAutomationUpToPos = loopLengthIfIndependent();
+		if (loopLengthIfIndependent() > 0) {
+			readAutomationUpToPos = loopLengthIfIndependent();
+		}
 	}
 	if (const Value* n = node.find("muted")) {
 		setMuted(stringToInt(n->str().c_str()));
@@ -2994,7 +3008,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 	if (expressionParams && forKit) {
 		writer.writeAttribute("bendRange", docNoteRow_ != nullptr && docNoteRow_->bend_range
 		                                       ? *docNoteRow_->bend_range
-		                                       : expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL));
+											   : expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}
 
 	bool closedOurTagYet = false;
@@ -3049,8 +3063,8 @@ void NoteRow::writeMainKeys(Serializer& writer) {
 	if (docNoteRow_ == nullptr || docNoteRow_->extras.empty()) {
 		return;
 	}
-	auto attributes = deluge::serialization::Value::makeMap();
-	auto body = deluge::serialization::Value::makeMap();
+	auto attributes = deluge::serialization::Value::make_map();
+	auto body = deluge::serialization::Value::make_map();
 	deluge::project::write_main_keys(docNoteRow_->extras, deluge::project::MainKeyHome::NoteRow, attributes, body);
 	writer.writeValue(attributes);
 }
@@ -3237,7 +3251,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 						// The row's setting: its record, projected onto the set
 						deluge::edits::noteRowSettingFor(
 						    *this, *static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), "bendRange",
-						    deluge::serialization::Value::makeNumber(newBendRange));
+						    deluge::serialization::Value::make_integer(newBendRange));
 					}
 				}
 			}
@@ -3800,7 +3814,7 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 
 	ModelStackWithAutoParam* modelStackWithAutoParam =
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(mpeParams, mpeParamsSummary,
-	                                                                       expressionDimension, param);
+		                                                                   expressionDimension, param);
 
 	// Notes held for editing on this row take the value over their span; else it is recorded as the song plays
 	std::optional<deluge::project::NoteRowAddress> row;

@@ -13,12 +13,15 @@ import json
 import os
 import re
 import shutil
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import llvm_root
 import test_builds
 import test_selection as ts
 import tomllib
+from util import configured_runtimes
 
 STATUSES = ("gate", "investigative", "unavailable")
 LEVELS = ("unit", "component", "integration")
@@ -76,7 +79,7 @@ PROBES = {
     "arm-linux-gnueabihf-gcc": (
         "apt install g++-arm-linux-gnueabihf -- clang builds for arm-linux against its sysroot, /usr/arm-linux-gnueabihf"
     ),
-    "arm-none-eabi-gcc": (
+    "dbt-toolchain": (
         "run ./dbt once (without DBT_NOENV) to fetch the pinned toolchain into toolchain/current, "
         "or point DBT_TOOLCHAIN_PATH at a directory holding one"
     ),
@@ -886,10 +889,17 @@ def probe(requirement: str, root: Path) -> bool:
                 shutil.which("cmake") is not None and shutil.which("ninja") is not None
             )
         case "clang" | "clang-tsan":
-            return shutil.which("clang++") is not None
+            return shutil.which(llvm_root.host_compilers()["CXX"]) is not None
         case "clang-asan":
-            return shutil.which("clang++") is not None and any(
-                Path("/usr/lib").glob("clang/*/lib/*/libclang_rt.asan*")
+            # The runtime of the clang the host trees build with: it must match the compiler, so look where it looks.
+            cc = llvm_root.host_compilers()["CC"]
+            if shutil.which(cc) is None:
+                return False
+            runtime_dir = subprocess.run(
+                [cc, "-print-runtime-dir"], capture_output=True, text=True, check=False
+            ).stdout.strip()
+            return bool(runtime_dir) and any(
+                Path(runtime_dir).glob("libclang_rt.asan*")
             )
         case "mtools":
             return shutil.which("mformat") is not None
@@ -906,11 +916,22 @@ def probe(requirement: str, root: Path) -> bool:
         case "arm-linux-gnueabihf-gcc":
             # What the arm-linux builds use of it: the sysroot's C library and libstdc++, which clang links against.
             return (Path("/usr/arm-linux-gnueabihf/include/stdio.h")).is_file()
-        case "arm-none-eabi-gcc":
-            # Where deluge_storage_sample_convert's build.rs looks for the device compiler.
-            base = Path(os.environ.get("DBT_TOOLCHAIN_PATH") or root)
-            return (
-                base / "toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-g++"
+        case "dbt-toolchain":
+            # What deluge_storage_sample_convert's build.rs takes from it: ATfE's clang++ and the sysroot of the
+            # runtimes the device links (DELUGE_RUNTIMES, else the configured tree's).
+            current = (
+                Path(os.environ.get("DBT_TOOLCHAIN_PATH") or root) / "toolchain/current"
+            )
+            runtimes = os.environ.get("DELUGE_RUNTIMES") or configured_runtimes(
+                root / "build"
+            )
+            header = (
+                "llvm-runtimes/include/c++/v1/version"
+                if runtimes == "llvm"
+                else "arm-none-eabi-gcc/arm-none-eabi/include/stdio.h"
+            )
+            return (current / "atfe/bin/clang++").is_file() and (
+                current / header
             ).is_file()
         case "song-corpus":
             for var in ("DELUGE_SONG_CORPUS", "DELUGE_BACKUP"):

@@ -2,10 +2,13 @@
 /// @brief The menu's relevance over the ports' fakes, with a model song of the spec's own and no legacy song behind
 ///        the menu: a node whose relevance reads a port appears and disappears as that port's fake changes.
 
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 
 #include "instruments/classic/sound_state.h"
@@ -17,11 +20,12 @@
 #include "support/fake_menu_shell.h"
 #include "support/record_state.h"
 
-#include "cppspec.hpp"
-
-#include <cstdint>
 #include <string>
 
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -81,10 +85,10 @@ describe menu_relevance_fakes("the menu's relevance over the ports' fakes and a 
 		spec::FakeHostRig fakes;
 		const MenuContext ctx = fakes.settings_context(/*with_model=*/false);
 		const std::string path{device_path::feature(Feature::SHOW_BATTERY_LEVEL)};
-		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::makeNumber(0));
+		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::make_integer(0));
 		expect(listed(nodes::root_settings, nodes::battery_level, ctx)).to_be_false();
 
-		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::makeNumber(1));
+		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::make_integer(1));
 		expect(listed(nodes::root_settings, nodes::battery_level, ctx)).to_be_true();
 		expect(fakes.host.device.stores.empty()).to_be_true();
 	});

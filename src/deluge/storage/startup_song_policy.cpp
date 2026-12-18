@@ -16,6 +16,8 @@
  */
 
 #include "storage/startup_song_policy.h"
+#include "storage/existence_policy.h"
+import std.compat;
 
 namespace deluge::storage {
 

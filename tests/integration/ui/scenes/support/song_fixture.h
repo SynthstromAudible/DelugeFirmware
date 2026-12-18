@@ -31,13 +31,12 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
-#include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
-#include "model/drum/midi_drum.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
@@ -53,8 +52,9 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 
-#include <new>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -71,7 +71,7 @@ struct SongFixture {
 ///        is kept for the song before it, the takeover states of its learned knobs, and marks the index stale.
 /// @param song The song, or null.
 inline void make_current(Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 	deluge::markSongChanged();
 }
 

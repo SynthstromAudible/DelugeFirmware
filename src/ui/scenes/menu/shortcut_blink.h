@@ -12,9 +12,6 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/widgets/grid/shortcut_blink.h"
 
-#include <array>
-#include <cstdint>
-
 namespace deluge::ui::scenes::menu {
 
 struct MenuState;

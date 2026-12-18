@@ -1,13 +1,18 @@
 #include "gui/ui/shell_host/knob_focus.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
 
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/fx/master_channel.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "model/timeline_counter.h"
 #include "processing/sound/sound_drum.h"
 
 #include "board_controls.hpp"
@@ -19,24 +24,28 @@
 #include "model/edits/param_address_for.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/note_address.h"
 #include "project/owner_key.h"
+#include "project/setting_group.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/led_frame.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/kit_row_address.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 
@@ -104,7 +113,7 @@ deluge::ui::controls::KnobFocus nonAudioDrumFocus(::Kit& kit, const ::Drum& drum
 	const bool gate = drum.type == DrumType::GATE;
 	return {.owner = deluge::ui::controls::NoControlsFocus{
 	            .kind = gate ? deluge::ui::controls::NoControlsFocus::Kind::GateDrum
-	                         : deluge::ui::controls::NoControlsFocus::Kind::MidiDrum,
+				             : deluge::ui::controls::NoControlsFocus::Kind::MidiDrum,
 	            .track = project::TrackAddress{*kit.id()},
 	            .drum = project::KitRowAddress{*kit.id(), *drum.id()},
 	            .clip_id = clip != nullptr ? std::optional{clip->id()} : std::nullopt}};

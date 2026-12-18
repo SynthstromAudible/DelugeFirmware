@@ -18,8 +18,7 @@
 
 #include "synth/modulation/patch_source.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

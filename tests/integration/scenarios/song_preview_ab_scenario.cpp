@@ -55,12 +55,19 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/views/instrument_clip_root.h"
+#include "instruments/classic/words.h"
+#include "libdeluge/file_io.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "storage/preset_acquisition.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -69,7 +76,6 @@
 #include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/shell_host/song_browser_ports.h" // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host/track_edits.h"
-#include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
 #include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
 #include "gui/views/arranger_view.h"           // arrangerView, whose audition pad the acquire stage presses
 #include "gui/views/session_root.h"            // the `sessionView` global driving SessionView's three gestures
@@ -77,7 +83,6 @@
 #include "hid/led/pad_leds.h"                  // the image both backings render into
 #include "hid/matrix/matrix_driver.h"          // padStates, which the arranger's landing asks about
 #include "io/file.hpp"                         // the card swap's unlink + rename
-#include "libdeluge/file_directory.h"          // deluge_file_directory_set_latency_ms
 #include "libdeluge/file_prefix.h"             // deluge_file_prefix_set_latency_ms
 #include "model/clip/instrument_clip.h"        // the boot song's session clip, driven by the clip's gestures
 #include "model/model_stack.h"                 // setupModelStackWithTimelineCounter
@@ -98,23 +103,17 @@
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/arranger/arranger_scene.h" // the arranger's held track, which the audition pad's landing holds
-#include "ui/scenes/menu/menu_scene.h"         // the cartridge page the read lands on
-#include "ui/scenes/menu/nodes/nodes.h"        // nodes::dx_cartridge
-#include "ui/scenes/registry.h"                // menu_scene()
-#include "util/functions.h"                    // getInstrumentFolder, to pin kAcqDir against drift
-#include "util/menu_entry.h"                   // openMenu, the DX stage's door to the menu
-#include "util/string.h"
-
-#include "base/error.h"
-#include "board_layout.hpp"
-#include "instruments/classic/words.h"
-#include "project/clip_address.h"
-#include "project/track_kind.h"
-#include "synth/types/synth_mode.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/menu/menu_scene.h" // the cartridge page the read lands on
+#include "ui/scenes/menu/nodes/dx.h"
+#include "ui/scenes/registry.h" // menu_scene()
+#include "util/functions.h"     // getInstrumentFolder, to pin kAcqDir against drift
+#include "util/menu_entry.h"    // openMenu, the DX stage's door to the menu
+
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include <algorithm>
 #include <array>

@@ -3,9 +3,10 @@
 /// @brief The keyboard view's pads: what its layout and its sidebar columns light, each pad's colour finished by the
 /// scene.
 
+#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::views::grid {
 

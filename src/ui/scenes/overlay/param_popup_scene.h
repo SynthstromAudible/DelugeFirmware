@@ -69,18 +69,16 @@
 ///          `Action` in `ui/shell/scene.h`. This scene has no gate that would ever want it: `handle()`
 ///          is unreachable (`input_transparent()` is true) and nothing here blocks on the card.
 
-#include "gui/l10n/param_names.h"
-#include "ui/shell/scene.h"
-
-#include "project/owner_plugin.h"
-
+#include "base/int_limits.h"
 #include "effects/state.h"
+#include "gui/l10n/param_names.h"
+#include "project/owner_plugin.h"
 #include "synth/modulation/patch_source.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 
@@ -239,7 +237,7 @@ private:
 	// `last_param_*`/`last_display_value_`: legacy's change-detection statics (`View::displayModEncoderValuePopup` in
 	// `origin/main:src/deluge/gui/views/view.cpp`).
 	std::optional<deluge::project::PluginParam> last_param_{};
-	int32_t last_display_value_ = INT32_MIN;
+	int32_t last_display_value_ = base::kMinOf<int32_t>;
 	deluge::synth::PatchSource last_source1_ = deluge::synth::PatchSource::None;
 	deluge::synth::PatchSource last_source2_ = deluge::synth::PatchSource::None;
 

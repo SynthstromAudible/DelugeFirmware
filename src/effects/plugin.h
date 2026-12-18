@@ -23,6 +23,9 @@
 #include "effects/codec.h"
 #include "effects/state.h"
 #include "plugin/plugin.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
+import std;
 
 namespace deluge::effects {
 
@@ -40,7 +43,7 @@ struct DelugeEffects {
 	/// @brief Read @p value, an owner element's effect entries, into @p state (effects::decode).
 	static std::expected<void, plugin::StateError> decode(const serialization::Value& value, State& state,
 	                                                      const plugin::CodecContext& context) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(plugin::StateError::NotAMap);
 		}
 		effects::decode(value, state, context);

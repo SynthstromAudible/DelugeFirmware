@@ -20,13 +20,17 @@
 // directions, both ways first and backward only (quirk Q10), at shifted rates and none, on histories over several
 // laps and under one (quirk Q4), mono and stereo.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/pitch_shift/input_history.h"
 #include "pitch_shift_histories.h"
+#include "pitch_shift_workloads.h"
 #include "reference_hop_plan.h"
 
 #include "dsp/fixed/pitch_shift/waveform_aligner.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <random>
@@ -34,6 +38,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace ps = deluge::dsp::fixed::pitch_shift;
@@ -67,7 +72,7 @@ bool aligns_as_the_old_hop_end(uint32_t seed, std::size_t& moved, std::size_t& p
 			const ps::Alignment got = ps::WaveformAligner::align(*history, search, old_totals, latest);
 			const auto want =
 			    reference_align(*history, static_cast<int32_t>(start), start_offset, length, size, search.direction,
-			                    search.directions_searched, shifted ? 25137421 : (1 << 24), old_totals, latest);
+				                search.directions_searched, shifted ? 25137421 : (1 << 24), old_totals, latest);
 			if (got.offset != want.best_offset || got.phase != want.additional_osc_pos) {
 				return false;
 			}

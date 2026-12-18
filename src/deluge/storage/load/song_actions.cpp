@@ -19,15 +19,12 @@
 /// @brief CLEAR SONG: the song replaced by a new default one, every UI taken down for the swap.
 
 #include "storage/load/song_actions.h"
-
-#include <atomic>
-#include <memory>
-
 #include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
@@ -39,6 +36,8 @@
 #include "storage/load/song_loader.h"
 #include "util/outcome.h"
 
+import std.compat;
+import deluge.music.core;
 extern void deleteOldSongBeforeLoadingNew();
 
 namespace deluge::storage::load {
@@ -98,6 +97,7 @@ void clearSong() {
 	Song* const old = currentSong;
 	preLoadedSong->ensureAtLeastOneSessionClip();               // the built-in default synth; reads no card
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap below hands it to the render
+	(void)deluge::bridge::publish_incoming(*preLoadedSong);     // and its outputs, read from the swap's first block
 	// Complete: until now a launch event on the render must not have swapped it in. The swap below clears this again.
 	preLoadedSongIsComplete.store(true, std::memory_order_release);
 	playbackHandler.doSongSwap(playbackHandler.isEitherClockActive());

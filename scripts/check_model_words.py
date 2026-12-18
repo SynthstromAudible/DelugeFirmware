@@ -62,7 +62,7 @@ PLUGIN_WORDS = (
     "ModFxType",
 )
 PATTERN = re.compile(r"\b(" + "|".join(PLUGIN_WORDS) + r")\b")
-SUFFIXES = {".h", ".hpp", ".cpp", ".c", ".cc", ".inc"}
+SUFFIXES = {".h", ".hpp", ".cpp", ".cppm", ".c", ".cc", ".inc"}
 
 
 def matches(root: Path) -> list[str]:

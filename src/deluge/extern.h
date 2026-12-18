@@ -18,7 +18,7 @@
 // Was I going to expand this file to have more stuff?
 #pragma once
 
-#include <cstdint>
+import std.compat;
 extern int16_t zeroMPEValues[];
 extern bool readButtonsAndPads();
 extern uint32_t picFirmwareVersion;

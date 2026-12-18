@@ -36,29 +36,22 @@
 /// lists below serve both.
 
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/groups.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/note.h"
-#include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
-#include "ui/scenes/menu/nodes/sound_actions.h"
-#include "ui/scenes/menu/nodes/sound_arp.h"
-#include "ui/scenes/menu/nodes/sound_bend.h"
 #include "ui/scenes/menu/nodes/sound_compressor.h"
+#include "ui/scenes/menu/nodes/sound_dx7.h"
 #include "ui/scenes/menu/nodes/sound_env.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
-#include "ui/scenes/menu/nodes/sound_fx.h"
 #include "ui/scenes/menu/nodes/sound_lfo.h"
-#include "ui/scenes/menu/nodes/sound_master.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/scenes/menu/nodes/sound_randomizer.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
-#include "ui/scenes/menu/nodes/sound_sidechain.h"
 #include "ui/scenes/menu/nodes/sound_unison.h"
-#include "ui/scenes/menu/nodes/sound_voice.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

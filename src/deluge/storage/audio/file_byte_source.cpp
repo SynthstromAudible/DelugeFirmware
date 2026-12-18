@@ -16,9 +16,12 @@
  */
 
 #include "storage/audio/file_byte_source.h"
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "storage/audio/stream/read_source.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
+import std.compat;
 
 // --- ReadSourceBlockReader (sample parse) ---
 

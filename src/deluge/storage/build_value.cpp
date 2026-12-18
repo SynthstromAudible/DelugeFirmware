@@ -1,11 +1,13 @@
 #include "storage/build_value.h"
+#include "storage/deserializer.h"
+#include "storage/value.h"
 
-#include <string>
+import std;
 
 namespace deluge::storage {
 
 Value buildValue(Deserializer& reader) {
-	Value result = Value::makeMap();
+	Value result = Value::make_map();
 
 	for (;;) {
 		char const* name = reader.readNextTagOrAttributeName();
@@ -22,7 +24,7 @@ Value buildValue(Deserializer& reader) {
 		}
 		else if (reader.match('[')) {
 			// Array: consume element boxes one at a time until the array is exhausted.
-			Value child = Value::makeArray();
+			Value child = Value::make_array();
 			while (reader.match('{')) {
 				Value element = buildValue(reader);
 				reader.exitTag(nullptr, true); // pop the element's frame
@@ -33,7 +35,7 @@ Value buildValue(Deserializer& reader) {
 		}
 		else {
 			// Scalar.
-			Value child = Value::makeScalar(reader.readTagOrAttributeValue());
+			Value child = Value::make_text(reader.readTagOrAttributeValue());
 			reader.exitTag();
 			result.set(std::move(key), std::move(child));
 		}

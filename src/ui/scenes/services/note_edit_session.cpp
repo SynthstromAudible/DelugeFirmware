@@ -1,6 +1,8 @@
 #include "ui/scenes/services/note_edit_session.h"
+#include "base/fixed_vector.h"
+#include "project/note_params.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

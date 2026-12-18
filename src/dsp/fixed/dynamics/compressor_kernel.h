@@ -21,15 +21,10 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Compressor: the RMS feedback compressor as one fused frame kernel, its knobs, and their mappings.
@@ -266,9 +261,9 @@ struct Compressor {
 		// input, so it takes x × gain / 4.
 		StereoSample y{
 		    .l = AntialiasedTanh::step(kSaturator, EmptyBlock{}, s.saturation_l,
-		                               reinterpret_bits<Q<31>>(as_wrap<Q<29>>(mul(x.l, s.current_volume_l)))),
+			                           reinterpret_bits<Q<31>>(as_wrap<Q<29>>(mul(x.l, s.current_volume_l)))),
 		    .r = AntialiasedTanh::step(kSaturator, EmptyBlock{}, s.saturation_r,
-		                               reinterpret_bits<Q<31>>(as_wrap<Q<29>>(mul(x.r, s.current_volume_r)))),
+			                           reinterpret_bits<Q<31>>(as_wrap<Q<29>>(mul(x.r, s.current_volume_r)))),
 		};
 
 		if constexpr (M == Mode::BLEND) {

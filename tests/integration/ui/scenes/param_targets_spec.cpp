@@ -3,6 +3,8 @@
 // kit row), and an oscillator's pulse width only for a type that has one.
 
 #include "gui/ui/menu_view_of.h"
+#include "processing/sound/sound.h"
+#include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
@@ -16,10 +18,9 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -69,11 +70,11 @@ describe param_targets("a sound's param menus show where their owner's rows say"
 		spec::SongFixture f = spec::make_synth_song();
 		const MenuContext ctx = at(*f.song, f.clip);
 		Sound& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("square"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("square"));
 		expect(menu::bindings::relevant(nodes::osc0_pulse_width, ctx)).to_be_true();
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		expect(menu::bindings::relevant(nodes::osc0_pulse_width, ctx)).to_be_false();
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("wavetable"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("wavetable"));
 		expect(menu::bindings::relevant(nodes::osc0_pulse_width, ctx)).to_be_false();
 		expect(menu::bindings::relevant(nodes::source0_wave_index, ctx)).to_be_false();
 	});

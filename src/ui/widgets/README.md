@@ -28,8 +28,8 @@ All three are `STATIC` libraries built as C++26.
   (see "The input-consumption contract").
 
 The include rules are `scripts/layers.toml`'s (checked by `scripts/check_layers.py`, ctest `layers`, pre-commit
-hook `layers`) and the input rule is `scripts/check_layer_rules.py`'s (ctest `layer_rules`, pre-commit hook
-`check-layer-rules`). The four `src/ui` rules, all held at zero:
+hook `layer-includes`) and the input rule is `scripts/check_layer_rules.py`'s (ctest `layer_rules`, pre-commit hook
+`layer-symbols`). The four `src/ui` rules, all held at zero:
 
 | rule | applies to | forbids |
 |---|---|---|

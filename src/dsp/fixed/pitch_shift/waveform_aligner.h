@@ -19,12 +19,7 @@
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/timestretch/waveform_search.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
-#include <optional>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Lining a new hop's head up with the old one: the offset at which their waveforms match best.

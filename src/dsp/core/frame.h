@@ -20,8 +20,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
 
-#include <cstddef>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Frame: one sample from each of N independent streams, interleaved.

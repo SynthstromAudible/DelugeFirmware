@@ -8,12 +8,7 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -16,11 +16,11 @@
  */
 #pragma once
 
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 
-#include <array>
-#include <cstddef>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief fp::OwnedPool: a voice pool with its storage inside it, for specs and bench cases that hold a pool of a

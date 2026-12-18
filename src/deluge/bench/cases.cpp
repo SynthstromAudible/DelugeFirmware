@@ -1,20 +1,15 @@
 #include "bench/cases.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-
 #include "dsp/fixed/bandlimited/saw.h"
 #include "dsp/fixed/bandlimited/square.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/sync/synced_oscillator.h"
 
-#include <algorithm>
-#include <array>
 #include <cassert>
 #include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <type_traits>
+
+import std.compat;
 
 namespace deluge::bench {
 namespace {
@@ -278,8 +273,8 @@ void SyncedPulseCase::block(std::size_t n) {
 	constexpr auto kBandSelect = static_cast<uint32_t>(uint64_t{kAudibleIncrement} * 3 / 5);
 	dsp::fixed::SyncedOscillator<dsp::fixed::PulseOscillator> synced{
 	    {.table = dsp::fixed::square_bandlimited_table().select(kBandSelect),
-	     .increment = kIncrement,
-	     .phase_offset = kPhaseOffset},
+		 .increment = kIncrement,
+		 .phase_offset = kPhaseOffset},
 	    phase,
 	    kIncrement,
 	    dsp::fixed::Resetter{master_.phase(), master_.increment()},
@@ -985,7 +980,7 @@ std::span<const Case> fft_inverse_list() {
 /// @brief The mod-matrix list.
 std::span<const Case> mod_matrix_list() {
 	static const auto mod_matrix = [] {
-		CaseArray<24> list;
+		CaseArray<26> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, matrix_q31_typical, MatrixCase{ModMatrixKind::TYPICAL});
 		DELUGE_BENCH_CASE(list, matrix_q31_all, MatrixCase{ModMatrixKind::ALL});
@@ -1009,6 +1004,8 @@ std::span<const Case> mod_matrix_list() {
 		DELUGE_BENCH_CASE(list, capture_output, OutputRecordCase{OutputRecord::Capture});
 		DELUGE_BENCH_CASE(list, undo_output_identity, OutputRecordCase{OutputRecord::UndoIdentity});
 		DELUGE_BENCH_CASE(list, undo_output_parts, OutputRecordCase{OutputRecord::UndoParts});
+		DELUGE_BENCH_CASE(list, topology_publish, TopologyPublishCase{});
+		DELUGE_BENCH_CASE(list, model_retire, ModelRetireCase{});
 		return list;
 	}();
 	return mod_matrix.cases();
@@ -1493,6 +1490,47 @@ std::span<const Case> resonator_list() {
 		return list;
 	}();
 	return resonator.cases();
+}
+
+/// @brief The memory list: the firmware's own memcpy, memset and memmove (src/platform/mem) and the C library's strcmp
+/// (memory_cases.h).
+std::span<const Case> memory_list() {
+	static const auto memory = [] {
+		CaseArray<31> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_16_a, CopyCase<std::memcpy, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_16_u, CopyCase<std::memcpy, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_64_a, CopyCase<std::memcpy, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_64_u, CopyCase<std::memcpy, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_256_a, CopyCase<std::memcpy, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_256_u, CopyCase<std::memcpy, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_1024_a, CopyCase<std::memcpy, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_1024_u, CopyCase<std::memcpy, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_4096_a, CopyCase<std::memcpy, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_4096_u, CopyCase<std::memcpy, 4096, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_4096_r, CopyCase<std::memcpy, 4096, Alignment::RESIDENT>{});
+		DELUGE_BENCH_CASE(list, memset_lib_16_a, SetCase<std::memset, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_16_u, SetCase<std::memset, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_64_a, SetCase<std::memset, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_64_u, SetCase<std::memset, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_256_a, SetCase<std::memset, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_256_u, SetCase<std::memset, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_1024_a, SetCase<std::memset, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_1024_u, SetCase<std::memset, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_4096_a, SetCase<std::memset, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_4096_u, SetCase<std::memset, 4096, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_4096_r, SetCase<std::memset, 4096, Alignment::RESIDENT>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_16, OverlapCase<std::memmove, 16>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_64, OverlapCase<std::memmove, 64>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_256, OverlapCase<std::memmove, 256>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_1024, OverlapCase<std::memmove, 1024>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_4096, OverlapCase<std::memmove, 4096>{});
+		DELUGE_BENCH_CASE(list, strcmp_lib_8, CompareCase<std::strcmp, 8>{});
+		DELUGE_BENCH_CASE(list, strcmp_lib_64, CompareCase<std::strcmp, 64>{});
+		DELUGE_BENCH_CASE(list, strcmp_lib_256, CompareCase<std::strcmp, 256>{});
+		return list;
+	}();
+	return memory.cases();
 }
 
 /// @brief The Macro primitives list.
@@ -2055,6 +2093,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::CHAIN) {
 		return chain_list();
 	}
+	else if constexpr (L == CaseList::MEMORY) {
+		return memory_list();
+	}
 	else {
 		return kernel_list();
 	}
@@ -2135,6 +2176,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::SAMPLE_LANES>();
 	case CaseList::LOOK_AHEAD:
 		return list_cases<CaseList::LOOK_AHEAD>();
+	case CaseList::MEMORY:
+		return list_cases<CaseList::MEMORY>();
 	case CaseList::KERNELS:
 		break;
 	}

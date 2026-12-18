@@ -16,10 +16,7 @@
 /// What a folder holds of a name's family is surveyed from every name the listing reads (`NameFamily`, fed through a
 /// `bind::NameObserver`), not from the window the listing keeps: a family member can sort any distance from the name.
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

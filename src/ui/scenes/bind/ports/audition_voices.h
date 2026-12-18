@@ -8,8 +8,7 @@
 
 #include "project/clip_address.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

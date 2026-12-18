@@ -26,12 +26,24 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "effects/words.h"
+#include "gui/ui/shell_runtime.h"
+#include "libdeluge/file_io.h"
+#include "memory/heaps.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/param_held.h"
+#include "processing/engines/audio_engine.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
+#include "storage/preset_acquisition.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -54,7 +66,6 @@
 #include "libdeluge/audio_load.h"     // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
-#include "memory/fast_allocator.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -83,24 +94,22 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
-#include "base/error.h"
 #include "board_layout.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "memory/heaps.h"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
 #include "storage/load/song_actions.h"
-#include "synth/types/osc_type.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -842,7 +851,7 @@ bool openLeg() {
 		currentUIMode = UI_MODE_NONE;
 		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
 		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
-		                               deluge::serialization::Value::makeScalar(std::string{legPreset()}));
+		                               deluge::serialization::Value::make_text(std::string{legPreset()}));
 		const bool opened = deluge::gui::ui::openMidiDeviceLoadBrowser();
 		printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0,
 		       deluge::harness::browserOnTop() ? 1 : 0, countOutputs());
@@ -871,7 +880,7 @@ bool openLeg() {
 	g_listingTier.open();
 	const bool opened =
 	    (g_leg == Leg::Row ? deluge::gui::ui::openSynthToKitRowBrowser(*instrument, *instrumentClip, drum, *row)
-	                       : deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, instrumentClip))
+		                   : deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, instrumentClip))
 	    && presetBrowser().is_open();
 	printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0, presetBrowserOnTop() ? 1 : 0,
 	       g_outputsBefore);
@@ -2615,7 +2624,7 @@ void runAcquireTick() {
 		startWait("an acquisition ending", (g_leg == Leg::AqStall || g_leg == Leg::AqSlotStall
 		                                    || g_leg == Leg::AqNavStall || g_leg == Leg::AqChangeStall)
 		                                       ? kMaxStallTicks
-		                                       : kMaxLegTicks);
+											   : kMaxLegTicks);
 		if (!actAcquire()) {
 			nextLeg();
 			break;
@@ -3100,7 +3109,7 @@ void runTick() {
 		// scroll-load still in flight would otherwise land after the leg's own load.
 		switch (g_wait.poll(!(g_leg == Leg::Supersede
 		                          ? markTier().sampleLoads == g_heavyLoadsBefore
-		                          : g_leg != Leg::MidiDef && deluge::gui::shell_host::preset_load().in_flight()))) {
+								  : g_leg != Leg::MidiDef && deluge::gui::shell_host::preset_load().in_flight()))) {
 		case WaitState::Pending:
 			return;
 		case WaitState::Met:

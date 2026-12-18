@@ -17,31 +17,27 @@
 
 #include "io/midi/midi_settings_files.h"
 
+#include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_codec.h"
+#include "project/midi_settings_store.h"
 #include "runtime/app_loop.h"
 #include "serialization/parse_json.h"
 #include "serialization/release_version.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "storage/byte_channel.h"
 #include "storage/directory_open.h"
 #include "storage/temp_swap.h"
 
-#include <algorithm>
-#include <cctype>
-#include <deque>
-#include <functional>
-#include <iterator>
-#include <optional>
-#include <set>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::midi::settings {
 
@@ -496,7 +492,7 @@ template <typename Decode>
 		}
 		return std::nullopt;
 	}
-	const std::optional<serialization::Value> root = serialization::parseJson(document.bytes);
+	const std::optional<serialization::Value> root = serialization::parse_json(document.bytes);
 	if (root.has_value()) {
 		auto loaded = decode(*root);
 		if (loaded.has_value()) {
@@ -728,7 +724,7 @@ void save_map(MappingsFile& file) {
 			return;
 		}
 		if (read.result == Result::Ok) {
-			const std::optional<serialization::Value> root = serialization::parseJson(read.bytes);
+			const std::optional<serialization::Value> root = serialization::parse_json(read.bytes);
 			if (root.has_value()) {
 				if (auto theirs = project::decode_midi_mappings(*root); theirs.has_value()) {
 					found->mappings.bindings = merged(std::move(theirs->value.bindings), found->mappings.bindings);

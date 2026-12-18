@@ -1,12 +1,14 @@
 #include "model/edits/set_chain_view.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "effects/chain.h"
+#include "model/edits/edit.h"
+#include "model/fx/effects_owner.h"
 #include "model/project_bridge/chain_bridge.h"
-#include "model/song/song.h"
+#include "project/fx_chain.h"
 
-#include <algorithm>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::edits {
 
@@ -14,7 +16,7 @@ Error SetChainView::apply(Context& ctx) {
 	const deluge::project::FxChain* chain = ctx.model.resolveChain(chain_);
 	const std::optional<deluge::model::EffectsOwner> owner = deluge::bridge::chainAt(chain_, ctx.song);
 	if (chain == nullptr || !owner || owner->view->model() != &ctx.model || owner->view->address() != chain_
-	    || !value_.isScalar()) {
+	    || !value_.is_scalar()) {
 		return Error::UNSPECIFIED;
 	}
 	// A word is taken only when it names a value.

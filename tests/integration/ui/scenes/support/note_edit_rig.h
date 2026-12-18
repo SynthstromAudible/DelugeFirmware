@@ -11,20 +11,33 @@
 /// records after each step. The frozen oracle carries all three as the frame's model, so a later task that moves the
 /// press or audition state compares against what legacy showed.
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "hid/button.h"
+#include "model/clip/clip_writes.h"
+#include "model/project_bridge/topology_bridge.h"
+#include "playback/mode/playback_mode.h"
+#include "project/keyboard_state.h"
 #include "project/lane_write_scope.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/differential/differential.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
+#include "support/session_song.h"
 #include "support/song_fixture.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -65,7 +78,6 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/sample/sample.h"
 #include "model/session/session_model.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -84,20 +96,19 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
-#include "util/sound_menu_open.h"
 
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/sample_format.h"
 #include "project/keyboard_state.h"
 #include "project/note_address.h"
-#include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -171,7 +182,7 @@ struct RealNoteSelectionGuard {
 		InstrumentClip* const clip = getCurrentInstrumentClip();
 		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
 		    {.clip = deluge::project::ClipId{clip->id()},
-		     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(0, currentSong))});
+			 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(0, currentSong))});
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
 		if (row != nullptr) {

@@ -2,8 +2,11 @@
 // the engine's own param collections give, for every param of the Deluge's and the global effectable's tables, a
 // patch cable, the three expression dimensions and a MIDI CC.
 
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/lane_target.h"
 #include "modulation/params/param_behaviour.h"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
 #include "support/lane_stacks.h"
 #include "ui/controls/knob_math.h"
 
@@ -27,15 +30,16 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include "support/current_song.h"
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 
@@ -88,7 +92,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 	it("agrees with the engine for every Deluge param, a patch cable, expression 0-2 and a MIDI CC", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		const OwnerId synth = OwnerId::instrument(*f.instrument->id());
 		std::vector<std::string> found;
 		for (const ParamInfo& info : deluge::instruments::classic::kParams) {
@@ -123,13 +127,13 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 			std::fputs(("KNOB-MATH " + why + "\n").c_str(), stdout);
 		}
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("agrees with the engine for every global-effectable param", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		std::vector<std::string> found;
 		for (const ParamInfo& info : deluge::host::chains::kParams) {
 			const ParamAddress address{.owner = OwnerId::song(), .space = ParamSpace::ENGINE, .id = info.id};
@@ -141,13 +145,13 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 			std::fputs(("KNOB-MATH global " + why + "\n").c_str(), stdout);
 		}
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("agrees with the engine for a MIDI CC", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		(void)midi->learnedLaneFor(*f.song, {.owner = OwnerId::clip(f.clip->id())}, 74, true);
 		const ParamAddress cc{.owner = OwnerId::clip(f.clip->id()), .space = ParamSpace::MIDI_CC, .id = {74}};
@@ -156,7 +160,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 			std::fputs(("KNOB-MATH cc " + why + "\n").c_str(), stdout);
 		}
 		expect(why.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("indicates the middle of a stutter rate unless it is quantized, or while stuttering", _ {

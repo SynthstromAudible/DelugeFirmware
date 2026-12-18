@@ -19,18 +19,14 @@
 
 #include "effects/state.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "plugin/types/interpolation_mode.h"
+#include "synth/modulation/envelope_state.h"
 #include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
+#include "synth/sources/source_state.h" // IWYU pragma: export — the sources' states it reads and writes
 #include "synth/voice/voicing_state.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 /// @file
 /// @brief The Deluge instrument's state as code outside the instrument reads and writes it.

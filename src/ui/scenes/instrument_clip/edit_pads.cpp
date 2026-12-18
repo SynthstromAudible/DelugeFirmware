@@ -16,20 +16,25 @@
 /// A press refused by the gate (an audition held, SESSION held) does nothing; a press while every slot is held is
 /// still the latest press.
 
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
 #include "base/notify/notice_queue.h"
-#include "music/western/accidental_display.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <array>
-#include <span>
-#include <utility>
-#include <variant>
+import std.compat;
+import deluge.music.western;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -219,10 +224,10 @@ void InstrumentClipScene::hold_square(uint8_t x, uint8_t y, const HeldRow& at, c
 	}
 	ports_->note_holds->hold(
 	    {.notes = {.row = at.row, .pos = blurred ? hold.start : hold.first, .length = blurred ? hold.width : 0},
-	     .first_note = hold.first,
-	     .width = hold.width,
-	     .y = y,
-	     .slot = slot.transform([](services::PressSlot p) { return std::to_underlying(p); })});
+		 .first_note = hold.first,
+		 .width = hold.width,
+		 .y = y,
+		 .slot = slot.transform([](services::PressSlot p) { return std::to_underlying(p); })});
 }
 
 void InstrumentClipScene::edit_pad_tail(services::PressSlot slot, uint32_t start, uint32_t end) {
@@ -466,7 +471,7 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 	return false;
 }
 
-bool InstrumentClipScene::held_select(int8_t offset, const UiContext& ctx) {
+bool InstrumentClipScene::held_select(int8_t offset) {
 	// Only notes held, nothing else: the X mode turns the select encoder to the presets.
 	services::NoteEditSession* s = session();
 	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || state_.x_mode) {

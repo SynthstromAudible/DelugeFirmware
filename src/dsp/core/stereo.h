@@ -18,12 +18,9 @@
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
-#include <concepts>
-#include <ranges>
-#include <span>
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief Stereo frames over the app's interleaved buffers, and Stereo<K>: a mono kernel run on both channels.

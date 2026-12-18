@@ -5,8 +5,7 @@
 ///        shared by the legacy encoders (`hid/encoder_acceleration.h`), the shell's gold knobs and the menu's
 ///        horizontal pages.
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

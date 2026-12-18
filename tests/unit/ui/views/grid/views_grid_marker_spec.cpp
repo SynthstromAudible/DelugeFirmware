@@ -1,15 +1,19 @@
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/views/grid/marker.h"
 #include "ui/views/grid/waveform.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/waveform.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <cstdint>
+#include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::views::oled::test::break_peaks;

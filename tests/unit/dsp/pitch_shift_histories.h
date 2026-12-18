@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "pitch_shift_workloads.h"
 
 #include "dsp/fixed/pitch_shift/input_history.h"

@@ -16,20 +16,20 @@
  */
 
 #include "model/clip/clip_writes.h"
+#include "model/clip/clip_array.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
 
-#include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/track_table.h"
+#include "project/containers.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::model::clip_writes {
 namespace {

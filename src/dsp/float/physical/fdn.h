@@ -22,14 +22,7 @@
 #include "dsp/float/math/clamp.h"
 #include "dsp/float/math/exp2_fast.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <numbers>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief fp::Fdn: a pitched four-line feedback delay network (a body: a box, a tank or a plate ringing), its lines'

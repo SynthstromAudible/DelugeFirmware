@@ -3,9 +3,12 @@
 ///        counted once its walk is queued, and asks for nothing for an instrument that is no longer one of the song's
 ///        live outputs. On `tests/fixtures/card-preset-load.card`.
 
+#include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/engine_host.h"
 #include "model/project_bridge/param_held.h"
 #include "storage/load/preset_follow_ups.h"
+#include "storage/preset_acquisition.h"
 #include "support/outcome_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
@@ -17,13 +20,12 @@
 #include "storage/load/preset_acquirer.h"
 #include "storage/storage_manager.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <cstdint>
 #include <string>
 #include <variant>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

@@ -5,16 +5,15 @@
 ///        exact: the notes the take added, removed or changed on a row, each with its values, so undo is right in
 ///        whatever order a take's notes and its clip's length changes lie in the step.
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/note/note_vector.h"
 #include "project/note_address.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <vector>
+import std.compat;
 
 class ModelStackWithNoteRow;
 

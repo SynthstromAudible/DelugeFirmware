@@ -17,8 +17,11 @@
 
 #include "io/midi/mapping_index.h"
 
+#include "definitions_cxx.hpp"
+#include "io/midi/mapping_index_stale.h"
 #include "libdeluge/system.h"
 
+#include "base/int_limits.h"
 #include "model/clip/clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -26,12 +29,12 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/song/song.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/topology/topology.h"
+#include "ui/controls/takeover.h"
 
-#include <algorithm>
-#include <optional>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::midi {
 
@@ -182,7 +185,7 @@ void MappingIndex::rebuild(MappingSnapshot snapshot) {
 				    const std::optional<uint32_t> index = awake.sessionIndex(target.clip_id);
 				    if (mapping.source.contains_something() && index) {
 					    // Clips after every section, the last in the session first.
-					    const uint32_t rank = UINT32_MAX - *index;
+					    const uint32_t rank = base::kMaxOf<uint32_t> - *index;
 					    commands_.push_back({mapping.source.channel_or_zone, rank, entryOf(mapping, *index)});
 				    }
 			    }
@@ -191,7 +194,7 @@ void MappingIndex::rebuild(MappingSnapshot snapshot) {
 				    const Row* row = awake.row(target.drum_id);
 				    if (mapping.source.contains_something() && row != nullptr) {
 					    lanes_.push_back({row->kit, mapping.source.channel_or_zone,
-					                      std::is_same_v<T, project::DrumMuteTarget>, entryOf(mapping, row->ordinal)});
+						                  std::is_same_v<T, project::DrumMuteTarget>, entryOf(mapping, row->ordinal)});
 				    }
 			    }
 			    else {

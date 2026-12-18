@@ -21,12 +21,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <algorithm>
-#include <bit>
-#include <cmath>
-#include <concepts>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief The float mod matrix's own functions: 2^x, log2, a power and a sine, as polynomials, so the host and the

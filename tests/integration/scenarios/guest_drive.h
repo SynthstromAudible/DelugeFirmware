@@ -35,8 +35,11 @@
 #include "model/favourite/favourite_manager.h"
 #include "model/favourite/favourites_policy.h"
 #include "processing/engines/audio_engine.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include <algorithm>

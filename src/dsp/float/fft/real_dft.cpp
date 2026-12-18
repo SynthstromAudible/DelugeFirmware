@@ -16,10 +16,10 @@
  */
 
 #include "dsp/float/fft/real_dft.h"
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 
-#include <cmath>
-#include <cstddef>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 

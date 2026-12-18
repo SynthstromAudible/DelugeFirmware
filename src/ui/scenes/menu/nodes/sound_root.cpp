@@ -22,6 +22,8 @@
 ///        linked in even when nothing else in the library refers to it.
 
 #include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/node.h"
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

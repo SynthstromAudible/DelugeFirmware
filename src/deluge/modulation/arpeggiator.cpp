@@ -16,24 +16,34 @@
  */
 
 #include "modulation/arpeggiator.h"
+#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/arp_ratchet.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
-#include "music/pitch.h"
+#include "modulation/sync.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/arp_rhythm.h"
+#include "plugin/types/sync.h"
 #include "project/arp_record.h"
+#include "project/topology/ids.h"
+#include "serialization/firmware_version.h"
 #include "storage/flash_storage.h"
+#include "storage/storage_manager.h"
 #include "synth/matrix/param_format.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
+#include "util/lookuptables/lookuptables.h"
+#include "util/misc.h"
+#include "util/synth_noise.h"
 #include "util/value_scaling.h"
-#include <cstdint>
-#include <optional>
+
+import std.compat;
+import deluge.music.core;
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 #define ARP_DEBUG false
@@ -611,7 +621,7 @@ void ArpeggiatorBase::maybeSetupNewRatchet(ArpeggiatorSettings* settings) {
 	if (isRatcheting) {
 		ratchetNotesMultiplier =
 		    ratchet_doublings(settings->syncLevel,
-		                      getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kRatchetAmount)));
+			                  getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kRatchetAmount)));
 		ratchetNotesCount = 1 << ratchetNotesMultiplier;
 		if (ratchetNotesMultiplier == 0) {
 			// Ratchet probability evaluated to "no ratchet", so we update the status as if ratchet didn't happen
@@ -1682,7 +1692,7 @@ uint32_t ArpeggiatorSettings::getPhaseIncrement(deluge::dsp::Q<24> arpRate) {
 		phaseIncrement =
 		    playbackHandler
 		        .getTimePerInternalTickInverse(); // multiply_32x32_rshift32(playbackHandler.getTimePerInternalTickInverse(),
-		                                          // arpRate);
+				                                  // arpRate);
 		phaseIncrement >>= rightShiftAmount;
 
 		if (syncType == SYNC_TYPE_TRIPLET) {

@@ -17,9 +17,13 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "modulation/automation/auto_param.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_node.h"
+import std.compat;
 
 class ModelStackWithAutoParam;
 class Song;

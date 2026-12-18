@@ -20,7 +20,7 @@
 #include "plugin/types/sync.h"
 #include "serialization/schema/extras.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

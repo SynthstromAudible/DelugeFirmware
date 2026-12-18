@@ -1,7 +1,11 @@
 #include "ui/widgets/oled/frame.h"
+#include "ui/gfx/oled/canvas.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/style.h"
 
-#include <algorithm>
-#include <cstdlib>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

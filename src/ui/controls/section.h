@@ -23,7 +23,7 @@
 
 #include "ui/controls/knob_focus.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::controls {
 

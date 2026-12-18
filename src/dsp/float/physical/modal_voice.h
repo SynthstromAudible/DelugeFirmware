@@ -23,12 +23,8 @@
 #include "dsp/float/math/sine.h"
 #include "dsp/float/physical/modal_resonator.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
 
 /// @file
 /// @brief fp::ModalVoice: one voice's 16 modes, each a rotating complex one-pole (the coupled form) four to a vector,

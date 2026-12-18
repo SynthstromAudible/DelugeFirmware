@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include <span>
-#include <utility>
+import std.compat;
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/note/note_vector.h"
@@ -27,9 +27,12 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/doc_note.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
-#include "ui/gfx/grid/rgb.h"
+#include "project/topology/ids.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
 
 #define SQUARE_NEW_NOTE 1
 #define SQUARE_NOTE_HEAD 2

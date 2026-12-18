@@ -17,6 +17,9 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
+#include "effects/chain_core.h"
+#include "effects/filter.h"
 #include "processing/players/param_reads.h"
 
 #include "base/function_ref.h"
@@ -30,8 +33,7 @@
 #include "model/fx/knob_carrier.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/lane_owner.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class ModelStackWithTimelineCounter;
 class ParamManager;

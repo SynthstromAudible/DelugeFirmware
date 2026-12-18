@@ -2,6 +2,8 @@
 /// @brief `spec::PopupCapture`: one event list for the three ways a popup reaches the screen, and what the user sees
 ///        alike whichever way it took.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
 #include "support/popup_capture.h"
 
 #include "base/notify/notice_queue.h"
@@ -9,11 +11,14 @@
 #include "gui/ui/notify_drain.h"
 #include "hid/display/display.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
+#include "ui/shell/scene.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

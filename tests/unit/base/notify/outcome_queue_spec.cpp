@@ -1,12 +1,13 @@
 // clang-format off
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 
 #include <cstdint>
 #include <variant>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::base::notify;
 

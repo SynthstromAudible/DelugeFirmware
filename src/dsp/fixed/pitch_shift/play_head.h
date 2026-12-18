@@ -24,8 +24,7 @@
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/pitch_shift/input_history.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief One of the live pitch shifter's play heads: the input history read back at the shifted rate, or as it was.

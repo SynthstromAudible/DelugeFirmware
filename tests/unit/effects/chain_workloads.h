@@ -22,12 +22,18 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
+#include "effects/bitcrush.h"
 #include "effects/chain_core.h"
+#include "effects/delay.h"
 #include "effects/delay_arena.h"
 #include "effects/filter.h"
+#include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
+#include "effects/words.h"
+#include "plugin/types/sync.h"
 #include "util/synth_noise.h"
 
 #include <array>
@@ -36,7 +42,6 @@
 #include <cstdlib>
 #include <memory>
 #include <new>
-#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -159,12 +164,12 @@ inline fx::EffectStates settings(const Workload& w) {
 	           .sync_type = deluge::plugin::SyncType::Even,
 	           .sync_level = deluge::plugin::SyncLevel::None};
 	s.stutter = {.use_song_stutter = false, .quantized = false, .reversed = false, .ping_pong = false};
-	s.compressor = {.attack = 10 << 24,
-	                .release = 20 << 24,
-	                .threshold = 0x30000000,
-	                .ratio = 64 << 24,
-	                .sidechain_hpf = 0,
-	                .blend = 0x7FFFFFFF};
+	s.compressor = {.attack = deluge::dsp::Q<31>::from_raw(10 << 24),
+	                .release = deluge::dsp::Q<31>::from_raw(20 << 24),
+	                .threshold = deluge::dsp::Q<31>::from_raw(0x30000000),
+	                .ratio = deluge::dsp::Q<31>::from_raw(64 << 24),
+	                .sidechain_hpf = deluge::dsp::Q<31>::from_raw(0),
+	                .blend = deluge::dsp::Q<31>::from_raw(0x7FFFFFFF)};
 	s.sidechain = {.attack = 327244,
 	               .release = 992,
 	               .sync_type = deluge::plugin::SyncType::Even,
@@ -227,9 +232,9 @@ inline fx::FxInputs fx_inputs(const Workload& w, const fx::EffectStates& s) {
 	    .mod_fx_offset = deluge::dsp::q<31>(0x1p-4),
 	    .mod_fx_feedback = deluge::dsp::q<31>(0.125),
 	    .eq = {.bass = deluge::dsp::Q<31>::from_raw(0x20000000),
-	           .treble = deluge::dsp::Q<31>::from_raw(-0x10000000),
-	           .bass_frequency = deluge::dsp::Q<31>::from_raw(0x10000000),
-	           .treble_frequency = deluge::dsp::Q<31>::from_raw(-0x10000000)},
+		       .treble = deluge::dsp::Q<31>::from_raw(-0x10000000),
+		       .bass_frequency = deluge::dsp::Q<31>::from_raw(0x10000000),
+		       .treble_frequency = deluge::dsp::Q<31>::from_raw(-0x10000000)},
 	    .delay = {},
 	    .stereo = w.stereo,
 	    .grain_send = deluge::dsp::Q<31>::from_raw(0x08000000),

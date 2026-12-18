@@ -1,5 +1,7 @@
-#include "music/western/accidental_display.h"
-#include "music/pitch.h"
+module;
+
+module deluge.music.western;
+import std.compat;
 
 namespace deluge::music::western {
 

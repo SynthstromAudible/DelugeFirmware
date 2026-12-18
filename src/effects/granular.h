@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/granular/granular_kernel.h"
@@ -24,10 +25,7 @@
 #include "effects/mod_fx.h" // RingAllocator
 #include "effects/words.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

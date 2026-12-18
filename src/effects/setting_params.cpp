@@ -16,20 +16,24 @@
  */
 
 #include "effects/setting_params.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/param.h"
+#include "plugin/types/sync.h"
+#include "serialization/value.h"
 
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 
 namespace {
 
 [[nodiscard]] Stepped numbered(const EffectStates& after, int64_t value) {
-	return {.after = after, .value = serialization::Value::makeNumber(value)};
+	return {.after = after, .value = serialization::Value::make_integer(value)};
 }
 
 [[nodiscard]] Stepped worded(const EffectStates& after, std::string_view word) {
-	return {.after = after, .value = serialization::Value::makeScalar(std::string{word})};
+	return {.after = after, .value = serialization::Value::make_text(std::string{word})};
 }
 
 } // namespace

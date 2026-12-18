@@ -1,13 +1,17 @@
 #include "model/edits/move_mod_knob_cc.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "project/version_capture.h"
 
-#include <optional>
+import std.compat;
 
 namespace deluge::edits {
 

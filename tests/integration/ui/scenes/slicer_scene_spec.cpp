@@ -50,26 +50,35 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `marker_scene_spec.cpp` runs under.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "fake_slice_ops.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "libdeluge/board.h"
+#include "support/slicer_host_open.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
-#include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/metrics.h"
+#include "ui/views/waveform/view.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "model/sample/sample.h"
-#include "model/song/song.h"
 #include "storage/cluster/cluster.h"
 
 #include "support/browser_scene_fixtures.h"
@@ -87,9 +96,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/rgb_printer.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
@@ -98,18 +104,22 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/context.h"
 #include <span>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::slicing::kSlicerSceneKind;

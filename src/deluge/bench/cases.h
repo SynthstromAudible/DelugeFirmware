@@ -29,6 +29,7 @@
 #include "bench/analog_drum_cases.h"
 #include "bench/layered_drum_cases.h"
 #include "bench/macro_cases.h"
+#include "bench/memory_cases.h"
 #include "bench/physical_cases.h"
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
@@ -91,17 +92,9 @@
 #include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <algorithm>
 #include <argon.hpp>
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <numbers>
-#include <optional>
-#include <span>
-#include <type_traits>
+
+import std.compat;
 
 namespace deluge::bench {
 
@@ -2182,6 +2175,31 @@ private:
 	int32_t value_{0};
 };
 
+/// @brief What one publish of the song's topology costs at an operation's end: the snapshot built from the records and
+/// the runtime lists of a song of kTopologyOutputs outputs, and freed (the build, without the swap or the retire).
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work. The song
+/// is a blank song of the case's own (the bench runs before the app has one) holding kTopologyOutputs MIDI outputs.
+class TopologyPublishCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t built_{0};
+};
+
+/// @brief What the render-epoch retire of model payloads costs: kRetiredPayloads payloads let go of, then reclaimed
+/// once two render blocks have begun since, through a queue of the case's own (their destroy counts, frees nothing).
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class ModelRetireCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t destroyed_{0};
+};
+
 /// @brief The float kernels' bench settings, one struct per kernel: the kernel, its settings for a lane and block, and
 /// whether the settings change every block.
 struct FloatOnePoleSettings {
@@ -3242,6 +3260,10 @@ enum class CaseList : uint8_t {
 	/// exact and looking ahead, warm then cold (the sweep alone first among the cold); then 2, 3 and 4 BLEP and warp
 	/// parts each in its own look-ahead Mono bank. Run in batches (tools/sample_lanes_breakover.py look-ahead).
 	LOOK_AHEAD,
+	/// The calibration loop, then the firmware's own memcpy, memset and memmove and the C library's strcmp per call at
+	/// 16 to 4,096 bytes (strcmp at 8, 64 and 256), aligned, misaligned, and at 4 KB with the destination resident
+	/// (bench/memory_cases.h). Too long for one capture: run it in batches (DELUGE_DSP_BENCH_ONLY=memcpy_lib, …).
+	MEMORY,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -3311,6 +3333,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::RESONATOR;
 inline constexpr CaseList kBenchCaseList = CaseList::SAMPLE_LANES;
 #elif defined(DELUGE_DSP_BENCH_LOOK_AHEAD)
 inline constexpr CaseList kBenchCaseList = CaseList::LOOK_AHEAD;
+#elif defined(DELUGE_DSP_BENCH_MEMORY)
+inline constexpr CaseList kBenchCaseList = CaseList::MEMORY;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

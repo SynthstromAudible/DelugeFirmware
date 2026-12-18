@@ -2,15 +2,16 @@
 // block 60 and a patch edit at block 90, for the init voice, every rate, levels crossing both ways and a held level.
 
 #include "dsp/core/control.h"
+#include "dsp/fixed/dx7/envelope_params.h"
 #include "dsp/fixed/dx7/pitch_envelope.h"
 #include "dx7_workloads.h"
 #include "reference_dx7.h"
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Control;

@@ -5,6 +5,7 @@
 ///        inputs, the held step region, a param that does not exist yet).
 
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -18,7 +19,9 @@
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_param_change.h"
+#include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums through the fixtures' templates, which need the class complete here
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
@@ -33,22 +36,34 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/plugin_id.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/sink.h"
+#include "ui/controls/takeover.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/performance/performance_scene.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
@@ -58,9 +73,9 @@
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
-#include "cppspec.hpp"
-
 #include "processing/players/playing_value.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

@@ -339,6 +339,19 @@ def tree_defines(test_builds) -> list[str]:
     return list(getattr(test_builds, "TEST_TREE_DEFINES", []))
 
 
+def host_compilers() -> dict[str, str]:
+    """CC and CXX for the host-app tree, by this checkout's rule (scripts/tasks/llvm_root.py: DELUGE_LLVM_ROOT's clang
+    when that is set): a base's own scripts may predate that rule, and base and head must build with one compiler."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "ui_flows_llvm_root", REPO / "scripts" / "tasks" / "llvm_root.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.host_compilers()
+
+
 def build_worktree(rev: str, jobs: int, store: Path) -> Path:
     """Build golden_vt_render at @rev in a detached worktree under @store, with the toolchain DBT_TOOLCHAIN_PATH names
     (else this checkout's), and copy it to @store/flows-bin/<sha>/. The worktree's own scripts/tasks/test_builds.py names
@@ -372,6 +385,14 @@ def build_worktree(rev: str, jobs: int, store: Path) -> Path:
     # A base from before the host build moved still has it at sim/.
     host_root = "src/platform/host" if (root / "src/platform/host").is_dir() else "sim"
     tree = root / "build" / "host-app"
+    cc = host_compilers()
+    configured = tree / "CMakeCache.txt"
+    if (
+        configured.is_file()
+        and f"CMAKE_CXX_COMPILER:FILEPATH={shutil.which(cc['CXX'])}"
+        not in configured.read_text(errors="replace")
+    ):
+        shutil.rmtree(tree)
     if not (tree / "build.ninja").exists():
         subprocess.run(
             [
@@ -382,8 +403,8 @@ def build_worktree(rev: str, jobs: int, store: Path) -> Path:
                 str(tree),
                 "-G",
                 "Ninja",
-                "-DCMAKE_C_COMPILER=clang",
-                "-DCMAKE_CXX_COMPILER=clang++",
+                f"-DCMAKE_C_COMPILER={shutil.which(cc['CC'])}",
+                f"-DCMAKE_CXX_COMPILER={shutil.which(cc['CXX'])}",
                 *tree_defines(test_builds),
             ],
             cwd=root,

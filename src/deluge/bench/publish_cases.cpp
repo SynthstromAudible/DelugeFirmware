@@ -30,8 +30,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
-#include <cstddef>
-#include <new>
+import std.compat;
 
 namespace deluge::bench {
 namespace {

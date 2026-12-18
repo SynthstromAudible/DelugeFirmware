@@ -30,13 +30,7 @@
 #include "project/note_address.h"
 
 #include "project/param_address.h"
-#include "synth/types/limits.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

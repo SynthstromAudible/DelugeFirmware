@@ -17,13 +17,10 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <span>
-#include <tuple>
 
 /// @file
 /// @brief fp::AllpassHalfbandDecimator: 2× to 1× through a two-path polyphase allpass half-band.

@@ -17,13 +17,14 @@
 
 #include "dsp/fixed/wavetable/band_builder.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/magnitude.h"
 #include "dsp/fixed/fft/real_dft.h"
+#include "dsp/fixed/fft/real_fft.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 
-#include <algorithm>
+import std.compat;
 #include <cassert>
-#include <cstddef>
 
 namespace deluge::dsp::fixed {
 

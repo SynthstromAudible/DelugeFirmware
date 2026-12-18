@@ -20,8 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 /// @file
 /// @brief An audio clip's phase increments: source samples per output sample, Q24 (2^24 reads one source sample per

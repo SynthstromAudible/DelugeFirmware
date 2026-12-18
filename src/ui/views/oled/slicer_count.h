@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/widgets/oled/frame.h"
 
-#include <string_view>
+import std;
 
 /// @file
 /// @brief The slicer's screen: the label and the number of slices, in a window.

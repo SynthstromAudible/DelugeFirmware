@@ -36,10 +36,20 @@
 /// The identity pinning is kept alongside -- it is what says the right *item* files the right *action*, which no effect
 /// assertion can say on its own.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_runtime.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "memory/heaps.h"
+#include "modulation/action/action_type.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
-#include "ui/scenes/l10n_bridge.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -47,14 +57,22 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/actions.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/walk.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
 #include "model/edits/clip_address_for.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 // `card_access.h` before CppSpec, for the reason its own `@warning` gives.
@@ -77,11 +95,9 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h" // commandToggleShift / clearShiftSticky, for the shift+KEYBOARD gestures
-#include "hid/display/display.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h" // the legacy screensaver, half of what the screensaver setters move
 #include "hid/led/pad_leds.h"
-#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
@@ -92,7 +108,6 @@
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
-#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"
 
@@ -102,8 +117,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstddef>
@@ -118,6 +131,10 @@
 
 #include "gui/ui/shell_host/song_actions_port.h"
 #include "support/menu_context.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -217,8 +234,8 @@ struct Rig {
 		const bool song_root = &root == &nodes::root_song;
 		const MenuContext ctx =
 		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
-		                 /*session_or_arranger_root=*/song_root,
-		                 /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+			             /*session_or_arranger_root=*/song_root,
+			             /*session_view_root=*/song_root, /*kit_global_fx=*/false);
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(root)});
@@ -291,8 +308,8 @@ struct GuestRig {
 		const bool song_root = &root == &nodes::root_song;
 		const MenuContext ctx =
 		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
-		                 /*session_or_arranger_root=*/song_root,
-		                 /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+			             /*session_or_arranger_root=*/song_root,
+			             /*session_view_root=*/song_root, /*kit_global_fx=*/false);
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
 		ui.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
@@ -406,7 +423,7 @@ void set_view_mode(PerformanceEditingMode mode) {
 	if (mode != PerformanceEditingMode::DISABLED) {
 		scene.set_editing_mode(mode == PerformanceEditingMode::VALUE
 		                           ? deluge::ui::scenes::performance::EditingMode::Value
-		                           : deluge::ui::scenes::performance::EditingMode::Param);
+								   : deluge::ui::scenes::performance::EditingMode::Param);
 	}
 }
 
@@ -415,7 +432,7 @@ void set_view_mode_keeping_root(PerformanceEditingMode mode) {
 	if (mode != PerformanceEditingMode::DISABLED) {
 		deluge::ui::scenes::performance::performance_scene().set_editing_mode(
 		    mode == PerformanceEditingMode::VALUE ? deluge::ui::scenes::performance::EditingMode::Value
-		                                          : deluge::ui::scenes::performance::EditingMode::Param);
+			                                      : deluge::ui::scenes::performance::EditingMode::Param);
 	}
 }
 
@@ -1125,7 +1142,6 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 			    .to_equal(path + " " + table().value(path, "mode"));
 		}
 	});
-
 
 	it("seeds its cursor from the performance view's mode, as beginSession does", _ {
 		select_language();

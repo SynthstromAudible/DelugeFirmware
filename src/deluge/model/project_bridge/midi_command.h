@@ -22,13 +22,11 @@
 
 #include "io/midi/learned_midi.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
+import deluge.midi.device;
 
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
 class Serializer;
 
 namespace deluge::bridge {

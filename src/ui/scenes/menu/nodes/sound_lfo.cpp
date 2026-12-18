@@ -21,15 +21,9 @@
 
 #include "ui/scenes/menu/nodes/sound_lfo.h"
 
-#include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "instruments/classic/words.h"
-#include "plugin/types/sync.h"
-#include "serialization/value.h"
-
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

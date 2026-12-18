@@ -17,12 +17,15 @@
 
 #include "storage/smsysex_pending.h"
 
+#include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "libdeluge/file_bytes.h"
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
+#include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 
-#include <cstring>
-#include <string>
+import std.compat;
 
 namespace deluge::storage {
 

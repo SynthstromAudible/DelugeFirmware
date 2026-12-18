@@ -1,15 +1,17 @@
 #include "support/frames.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/row_collapse.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
@@ -98,12 +100,12 @@ struct LegacyCollapse {
 				if (newRowPosition1Array[i] >= 0 && newRowPosition1Array[i] < 8) {
 					image[newRowPosition1Array[i]][col] =
 					    legacy_draw_square(squareColours, intensity1Array[i], image[newRowPosition1Array[i]][col],
-					                       &occupancyMask[newRowPosition1Array[i]][col]);
+						                   &occupancyMask[newRowPosition1Array[i]][col]);
 				}
 				if (newRowPosition1Array[i] >= -1 && newRowPosition1Array[i] < 8 - 1) {
 					image[newRowPosition1Array[i] + 1][col] =
 					    legacy_draw_square(squareColours, intensity2Array[i], image[newRowPosition1Array[i] + 1][col],
-					                       &occupancyMask[newRowPosition1Array[i] + 1][col]);
+						                   &occupancyMask[newRowPosition1Array[i] + 1][col]);
 				}
 			}
 		}

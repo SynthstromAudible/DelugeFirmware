@@ -1,10 +1,9 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import deluge.midi.device;
 
 namespace deluge::edits {
 

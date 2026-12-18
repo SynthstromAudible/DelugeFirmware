@@ -5,25 +5,33 @@
 ///        0 has one range for a take to land in, with a `Shell` over it, and the guards every example holds the
 ///        process's globals with.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/take_actions.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "model/edits/setting_edit.h"
+#include "model/lane_owner.h"
+#include "model/song/song.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
@@ -36,6 +44,7 @@
 // drags in.
 #include "support/card_access.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/record_state.h"
@@ -90,7 +99,7 @@ struct Rig {
 			shell.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 		spec::settle_torn_down_take(); // a take ended with its screen keeps the next one out until it is freed
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 
@@ -98,7 +107,7 @@ struct Rig {
 	    : profile(p), fake(board, p), shell(fake, p, reg, deluge::ui::shell::Services{}, ShellConfig{}) {
 		const deluge::project::LaneWriteScope seed1{
 		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
-		currentSong = song.song;                // the app's ports resolve addresses in the current song
+		deluge::test::make_current(song.song);  // the app's ports resolve addresses in the current song
 		sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 		source = &sound->sourceResources[0];
 		deluge::test::set(sound->writeRecord().state(), "osc1/type",

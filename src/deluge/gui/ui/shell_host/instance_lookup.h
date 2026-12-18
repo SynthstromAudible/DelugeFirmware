@@ -9,11 +9,11 @@
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
 
 #include <cassert>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

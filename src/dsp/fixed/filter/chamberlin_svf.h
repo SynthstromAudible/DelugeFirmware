@@ -36,13 +36,9 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/types.h"
+#include "dsp/core/sample.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <numbers>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief ChamberlinSvf: MI's state-variable filter, with clamped integrators and punch, as a processor kernel.

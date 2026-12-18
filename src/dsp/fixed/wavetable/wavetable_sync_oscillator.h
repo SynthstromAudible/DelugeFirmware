@@ -17,14 +17,13 @@
 #pragma once
 
 #include "dsp/core/concepts.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/sync/sync_windower.h" // Resetter, SyncWindower
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_cycle_chunker.h"
-#include <cstdint>
-#include <optional>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

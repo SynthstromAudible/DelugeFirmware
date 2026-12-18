@@ -2,15 +2,23 @@
 // spec fails until the port deletes its row: a kept key and a read key would both be written.
 #include "effects/words.h"
 #include "instruments/classic/codec.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
+#include "project/arrangement.h"
 #include "project/arrangement_codec.h"
 #include "project/main_keys.h"
 #include "serialization/parse_xml.h"
+#include "serialization/value.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
+#include <initializer_list>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::Value;
@@ -19,13 +27,13 @@ namespace classic = deluge::instruments::classic;
 namespace {
 /// Every key @p value holds at any depth.
 void collect_keys(const Value& value, std::set<std::string>& into) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		for (const auto& [key, child] : value.entries()) {
 			into.insert(key);
 			collect_keys(child, into);
 		}
 	}
-	else if (value.isArray()) {
+	else if (value.is_array()) {
 		for (const Value& item : value.items()) {
 			collect_keys(item, into);
 		}
@@ -82,7 +90,7 @@ describe main_keys_guard("main's keys next keeps are keys next neither reads nor
 	});
 
 	it("a sample oscillator read with main's ranges writes none of their keys", _ {
-		const auto root = deluge::serialization::parseXml(
+		const auto root = deluge::serialization::parse_xml(
 		    R"(<sound><osc1 type="sample" loopCrossfadeMs="200" rrMode="2"><sampleRanges><sampleRange rangeTopNote="60" velocityRangeMin="1" velocityRangeMax="64" variantVolume="40"><roundRobinAlternates><alternate fileName="a.wav"/></roundRobinAlternates><zone startSamplePos="0" endSamplePos="10"/></sampleRange><sampleRange><zone startSamplePos="0" endSamplePos="10"/></sampleRange></sampleRanges></osc1></sound>)");
 		classic::SoundState state;
 		expect(classic::decode(*root->find("sound"), state, {.input_tick_magnitude = 1}).has_value()).to_equal(true);
@@ -92,7 +100,7 @@ describe main_keys_guard("main's keys next keeps are keys next neither reads nor
 	});
 
 	it("main's values next lacks read as a fallback, so next writes something else", _ {
-		const auto root = deluge::serialization::parseXml(
+		const auto root = deluge::serialization::parse_xml(
 		    R"(<sound mode="va"><osc1 type="sample" loopMode="4"/></sound>)");
 		classic::SoundState state;
 		expect(classic::decode(*root->find("sound"), state, {.input_tick_magnitude = 1}).has_value()).to_equal(true);

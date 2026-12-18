@@ -15,15 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "definitions_cxx.hpp"
+#include "base/panic.h"
 
+#include "dsp/fixed/dx7/tables.h"
 #include "memory/fast_allocator.h"
 #include "memory/memory_allocator_interface.h"
 #include "memory/object_pool.h"
 #include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
-#include <cstdint>
-#include <new>
+#include "util/exceptions.h"
+import std.compat;
+#include <gsl/gsl>
 
 DxEngine* dxEngine = nullptr;
 

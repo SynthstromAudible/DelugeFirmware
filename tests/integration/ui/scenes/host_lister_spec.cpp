@@ -5,6 +5,8 @@
 ///        `tests/fixtures/card-pattern.card`, with a folder each example writes; specs never finish booting, so each
 ///        open is direct and the listing lands on its first poll.
 
+#include "definitions_cxx.hpp"
+#include "storage/storage_manager.h"
 #include "support/pattern_card.h"
 
 #include "gui/ui/shell_host/host_lister.h"
@@ -12,20 +14,21 @@
 #include "io/file.hpp"
 #include "ui/scenes/bind/ports/lister.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "support/spec_main.h"
 #include <expected>
 #include <optional>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

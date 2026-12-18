@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch/fine_tune.h"
@@ -28,12 +29,7 @@
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/voice_clock.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth {
 

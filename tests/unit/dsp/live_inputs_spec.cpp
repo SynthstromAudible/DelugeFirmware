@@ -20,14 +20,17 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
+#include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
 
-#include <cppspec.hpp>
 #include <optional>
 #include <utility>
 
+#include "synth/types/osc_type.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::synth::InputChannel;

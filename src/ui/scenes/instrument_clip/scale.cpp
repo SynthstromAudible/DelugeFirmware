@@ -14,21 +14,25 @@
 /// | any entry or exit                         | the moved rows slide to their new pad rows; pads wait it out         |
 /// | SCALE with LOAD held                      | not this view's                                                      |
 
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
+#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/grid/row_collapse.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -39,7 +43,7 @@ namespace {
 
 /// @return @p y clamped to a collapse's row positions.
 int8_t row_position(int16_t y) {
-	return static_cast<int8_t>(std::clamp<int16_t>(y, INT8_MIN, INT8_MAX));
+	return static_cast<int8_t>(std::clamp<int16_t>(y, base::kMinOf<int8_t>, base::kMaxOf<int8_t>));
 }
 
 } // namespace

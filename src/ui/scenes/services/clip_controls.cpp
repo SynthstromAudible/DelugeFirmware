@@ -1,6 +1,13 @@
 #include "ui/scenes/services/clip_controls.h"
 
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

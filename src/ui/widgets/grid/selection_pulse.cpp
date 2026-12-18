@@ -1,6 +1,8 @@
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

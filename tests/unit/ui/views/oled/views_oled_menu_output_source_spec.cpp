@@ -3,16 +3,17 @@
 ///        legacy's rows, or the empty line, from a literal struct; a press reported as `entered`.
 
 #include "ui/views/oled/menu_output_source.h"
-#include "unit/ui/gfx/support/golden.h"
-#include "unit/ui/views/oled/support/fixtures.h"
+#include "ui/widgets/core/response.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include <array>
 #include <string>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;
@@ -22,12 +23,12 @@ namespace {
 
 const std::array<std::pair<const char*, MenuOutputSource>, 3> kCases{{
     {"track",
-     MenuOutputSource{.title = "RECORD FROM", .has_track = true, .empty = "No track", .type = "SYNTH", .name = "LEAD"}},
+	 MenuOutputSource{.title = "RECORD FROM", .has_track = true, .empty = "No track", .type = "SYNTH", .name = "LEAD"}},
     {"long_name", MenuOutputSource{.title = "RECORD FROM",
-                                   .has_track = true,
-                                   .empty = "No track",
-                                   .type = "KIT",
-                                   .name = "A VERY LONG TRACK NAME INDEED"}},
+	                               .has_track = true,
+	                               .empty = "No track",
+	                               .type = "KIT",
+	                               .name = "A VERY LONG TRACK NAME INDEED"}},
     {"no_track", MenuOutputSource{.title = "RECORD FROM", .has_track = false, .empty = "No track"}},
 }};
 

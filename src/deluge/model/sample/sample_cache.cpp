@@ -16,13 +16,15 @@
  */
 
 #include "model/sample/sample_cache.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
-#include "util/misc.h"
-#include <new>
+import std.compat;
 
 #include "deluge_storage_resource.h" // resource manager: cache clusters are a construct-only Asset
 
@@ -71,8 +73,8 @@ SampleCache::SampleCache(Sample* newSample, int32_t newNumClusters, int32_t newW
 	DelugeResource* mgr = GeneralMemoryAllocator::get().resourceManager();
 	resourceAssetId =
 	    (mgr != nullptr) ? deluge_resource_define_asset(mgr, this, nullptr /*materialize: never*/, sampleCacheEvict,
-	                                                    nullptr, DELUGE_RESOURCE_COST_CPU, DELUGE_RESOURCE_BACKING_SLAB)
-	                     : DELUGE_RESOURCE_NO_ASSET;
+		                                                nullptr, DELUGE_RESOURCE_COST_CPU, DELUGE_RESOURCE_BACKING_SLAB)
+		                 : DELUGE_RESOURCE_NO_ASSET;
 	if (resourceAssetId == DELUGE_RESOURCE_NO_ASSET) {
 		FREEZE_WITH_ERROR("RSC1"); // resource asset table exhausted (raise kAssetCap)
 	}

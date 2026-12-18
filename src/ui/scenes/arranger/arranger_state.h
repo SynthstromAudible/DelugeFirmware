@@ -7,8 +7,7 @@
 #include "project/topology/ids.h"
 #include "ui/shell/scene.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 

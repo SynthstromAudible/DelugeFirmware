@@ -17,12 +17,16 @@
 
 #include "effects/settings.h"
 
+#include "dsp/core/fixed_point.h"
+#include "effects/state.h"
 #include "effects/words.h"
 #include "plugin/settings.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 
@@ -31,7 +35,7 @@ namespace {
 using Answer = std::optional<serialization::Value>;
 
 Answer number(int64_t n) {
-	return serialization::Value::makeNumber(n);
+	return serialization::Value::make_integer(n);
 }
 
 Answer flag(bool on) {
@@ -39,7 +43,7 @@ Answer flag(bool on) {
 }
 
 Answer word(std::string_view text) {
-	return serialization::Value::makeScalar(std::string(text));
+	return serialization::Value::make_text(std::string(text));
 }
 
 Answer sync_answer(std::string_view rest, plugin::SyncType type, plugin::SyncLevel level) {
@@ -99,13 +103,8 @@ std::optional<serialization::Value> effect_setting_value(const EffectStates& sta
 		return sync_answer(rest, states.sidechain.sync_type, states.sidechain.sync_level);
 	}
 	if (entry == "audioCompressor") {
-		const CompressorState& c = states.compressor;
-		return rest == "attack"    ? number(c.attack)
-		       : rest == "release" ? number(c.release)
-		       : rest == "thresh"  ? number(c.threshold)
-		       : rest == "ratio"   ? number(c.ratio)
-		       : rest == "compHPF" ? number(c.sidechain_hpf)
-		                           : number(c.blend);
+		return number(
+		    compressor_knob(states.compressor, rest).raw()); // a setting's word: the Edit and the menu carry it
 	}
 	// stutter
 	return rest == "quantized"        ? flag(states.stutter.quantized)
@@ -168,13 +167,7 @@ bool write_effect_setting(EffectStates& states, std::string_view path, const ser
 		}
 	}
 	else if (entry == "audioCompressor") {
-		CompressorState& c = states.compressor;
-		(rest == "attack"    ? c.attack
-		 : rest == "release" ? c.release
-		 : rest == "thresh"  ? c.threshold
-		 : rest == "ratio"   ? c.ratio
-		 : rest == "compHPF" ? c.sidechain_hpf
-		                     : c.blend) = n;
+		compressor_knob(states.compressor, rest) = dsp::Q<31>::from_raw(n); // a setting's word, from the Edit
 	}
 	else { // stutter
 		(rest == "quantized"        ? states.stutter.quantized

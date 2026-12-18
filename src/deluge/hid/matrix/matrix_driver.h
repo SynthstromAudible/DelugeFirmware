@@ -19,8 +19,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "pad.h"
-#include <cstdint>
+import std.compat;
 
 class AudioClip;
 

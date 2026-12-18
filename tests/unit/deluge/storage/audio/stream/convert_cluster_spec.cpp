@@ -1,9 +1,8 @@
 // Its own file, not a second `describe` in convert_spec.cpp: deluge_specs_driver runs the function named after each
 // file's stem, so a second CPPSPEC_SPEC in convert_spec.cpp would compile and never run under ctest. A new *_spec.cpp
 // here joins the driver through deluge_specs_driver's glob (tests/support/cmake/specs.cmake) with no build-file edit.
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/convert.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <bit>
@@ -11,6 +10,9 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <span>
+
+#include "cppspec.hpp"
 
 using namespace deluge::audio::stream;
 

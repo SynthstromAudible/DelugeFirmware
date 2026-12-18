@@ -16,15 +16,19 @@
  */
 
 #include "model/instrument/slice_core.h"
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
@@ -32,21 +36,28 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "model/voice/voice_sample.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/audio_file_holder.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
+#include "synth/sources/source_slot.h"
+#include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "util/functions.h"
-#include "util/notify.h"
 #include "util/outcome.h"
-#include <algorithm>
-#include <cstring>
-#include <iterator>
+#include "util/string.h"
+import std.compat;
 
 namespace params = deluge::modulation::params;
 
@@ -105,9 +116,9 @@ void SliceCore::audition(const Sample& sample, const AuditionTarget& target) {
 	Kit* kit = getCurrentKit();
 	SoundDrum* drum = (SoundDrum*)kit->drum_at(0);
 	MultisampleRange* range = (MultisampleRange*)drum->getOrCreateFirstRange(0);
-	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar("1"));
+	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text("1"));
 	deluge::edits::settingFor(*drum, "osc1/loopMode",
-	                          deluge::serialization::Value::makeNumber(std::to_underlying(SampleRepeatMode::Once)));
+	                          deluge::serialization::Value::make_integer(std::to_underlying(SampleRepeatMode::Once)));
 
 	// The path is what says "a different sample is being sliced now"; the null audioFile is what says "its load hasn't
 	// landed yet". Both have to ask: a held load leaves the holder naming a file it does not hold yet.
@@ -350,7 +361,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		SoundDrum* firstDrum = (SoundDrum*)target_.sound;
 
 		if (firstDrum->nameIsDiscardable) {
-			deluge::edits::laneSettingFor(*firstDrum, "name", deluge::serialization::Value::makeScalar("1"));
+			deluge::edits::laneSettingFor(*firstDrum, "name", deluge::serialization::Value::make_text("1"));
 		}
 
 		MultisampleRange* firstRange = (MultisampleRange*)firstDrum->getOrCreateFirstRange(0);
@@ -370,9 +381,9 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		const SampleRepeatMode sliceMode =
 		    (lengthMSPerSlice < 2002) ? SampleRepeatMode::Once : FlashStorage::defaultSliceMode;
 		deluge::edits::settingFor(*firstDrum, "osc1/loopMode",
-		                          deluge::serialization::Value::makeNumber(std::to_underlying(sliceMode)));
+		                          deluge::serialization::Value::make_integer(std::to_underlying(sliceMode)));
 
-		deluge::edits::settingFor(*firstDrum, "osc1/reversed", deluge::serialization::Value::makeNumber(0));
+		deluge::edits::settingFor(*firstDrum, "osc1/reversed", deluge::serialization::Value::make_integer(0));
 		firstDrum->sourceResources[0].invertReversed = false;
 
 		if (!firstRange->sampleHolder.audioFile) {
@@ -427,15 +438,14 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			kit->addDrum(newDrum);
 			// Name after addDrum binds the DocDrum (setName writes the model, which requires binding).
 			deluge::edits::laneSettingFor(
-			    *newDrum, "name",
-			    deluge::serialization::Value::makeScalar(std::string{deluge::string::fromInt(i + 1)}));
+			    *newDrum, "name", deluge::serialization::Value::make_text(std::string{deluge::string::fromInt(i + 1)}));
 
 			range->sampleHolder.startPos = nextDrumStart;
 			nextDrumStart = (uint64_t)lengthInSamples * (i + 1) / sliceCount;
 			range->sampleHolder.endPos = nextDrumStart;
 
 			deluge::edits::settingFor(*newDrum, "osc1/loopMode",
-			                          deluge::serialization::Value::makeNumber(std::to_underlying(sliceMode)));
+			                          deluge::serialization::Value::make_integer(std::to_underlying(sliceMode)));
 
 			range->sampleHolder.filePath = sample->filePath;
 			// The first drum's load bound this sample already: every other slice binds the same one, from memory.

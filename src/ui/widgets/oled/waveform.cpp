@@ -1,8 +1,12 @@
 #include "ui/widgets/oled/waveform.h"
 
+#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/core/peaks.h"
+#include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

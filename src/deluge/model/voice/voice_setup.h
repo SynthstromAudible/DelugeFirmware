@@ -17,6 +17,7 @@
 #pragma once
 
 #include "synth/voice/voice_inputs.h"
+import std.compat;
 
 class ModelStackWithSoundFlags;
 class ParamManagerForTimeline;

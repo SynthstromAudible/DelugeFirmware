@@ -25,12 +25,7 @@
 
 #include <clap/host.h>
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The host an adapted instrument sees: a CLAP host's Deluge extensions, with what a desktop host lacks

@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The pitch ratios across ±50 cents, the table a fine tune reads.

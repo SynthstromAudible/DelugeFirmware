@@ -11,10 +11,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

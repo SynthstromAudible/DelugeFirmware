@@ -6,8 +6,7 @@
 
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class Clip;
 class InstrumentClip;

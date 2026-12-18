@@ -1,7 +1,6 @@
 #include "ui/scenes/menu/nodes/dx_tables.h"
 
-#include <algorithm>
-#include <cstring>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::dx {
 

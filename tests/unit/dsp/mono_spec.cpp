@@ -21,26 +21,29 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "raw_words.h"
 
 #include "loop_state_kernels.h"
 
 #include <array>
 #include <concepts>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "run_kernels.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

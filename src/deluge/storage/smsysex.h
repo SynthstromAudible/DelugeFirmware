@@ -1,11 +1,11 @@
-#include "definitions_cxx.hpp"
-#include "io/midi/midi_device_manager.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
 #include "io/file.hpp"
 #include "storage/fs_status.h"
-#include <optional>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 struct FILdata;
 

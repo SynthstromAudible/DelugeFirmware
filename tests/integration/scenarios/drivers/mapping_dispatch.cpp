@@ -66,13 +66,13 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
+#include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
-#include "midi/message.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
@@ -93,26 +93,32 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
-#include "project/arrangement.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 #include "support/midi_live_group.h"
+#include "synth/modulation/cable.h"
 #include "util/output_trace.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <map>
@@ -120,7 +126,13 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 using deluge::midi::Message;
 
@@ -291,7 +303,7 @@ Song* loadSong(std::string_view text, FILE* err) {
 		std::fprintf(err, "MAPPING-DISPATCH FAIL the song's load failed: error %d\n", static_cast<int>(e));
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	AudioEngine::getReverbParamsFromSong(song);
 	return song;
@@ -304,7 +316,7 @@ deluge::project::ParamTarget knobParam(int32_t p, std::optional<params::Kind> un
 	    deluge::synth::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobTargetOf(descriptor),
-	                                    unpatchedKind.value_or(params::Kind::UnpatchedSound))
+		                                unpatchedKind.value_or(params::Kind::UnpatchedSound))
 	        .id.value);
 }
 
@@ -504,8 +516,8 @@ MappingTable randomTable(std::mt19937& rng, const Fixture& f) {
 			const size_t o = rng() % f.owners.size();
 			const deluge::project::ParamTarget param =
 			    f.ownerIsSound[o] ? (rng() % 2 ? knobParam(params::LOCAL_PAN) : knobParam(params::LOCAL_LPF_FREQ))
-			                      : knobParam(rng() % 2 ? params::UNPATCHED_DELAY_AMOUNT : params::UNPATCHED_LPF_FREQ,
-			                                  params::Kind::UnpatchedGlobal);
+				                  : knobParam(rng() % 2 ? params::UNPATCHED_DELAY_AMOUNT : params::UNPATCHED_LPF_FREQ,
+				                              params::Kind::UnpatchedGlobal);
 			mapping.target = deluge::project::OwnerParamTarget{f.owners[o], param};
 			break;
 		}
@@ -1017,7 +1029,7 @@ std::string cloneLeg(Stage& s) {
 	// projects it.
 	s.song.project.mappings.learn(
 	    Mapping{.source = {.channel_or_zone = 14, .note_or_cc = 30, .device = unknown},
-	            .target = deluge::project::OwnerParamTarget{
+		        .target = deluge::project::OwnerParamTarget{
 	                fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)}});
 	std::string what;
 	refresh(what);
@@ -1264,7 +1276,7 @@ std::string songSwapLeg(Stage& s) {
 	std::string what;
 	refresh(what);
 	Song* incoming = loadSong(kSongText, stderr);
-	currentSong = &s.song;
+	deluge::test::make_current(&s.song);
 	if (incoming == nullptr) {
 		return "the incoming song did not load";
 	}
@@ -1274,13 +1286,13 @@ std::string songSwapLeg(Stage& s) {
 	deluge::memory::noteRenderBlock(true);
 	deluge::bridge::forgetClipMappings(s.song, clip->id());
 	deluge::memory::noteRenderBlock(false);
-	currentSong = incoming;
+	deluge::test::make_current(incoming);
 	deluge::markMappingIndexStale();
 	refresh(what);
 	if (what.empty() && incoming->project.mappings.find(mute) == nullptr) {
 		what = "a write the render held for the outgoing song landed on the incoming one";
 	}
-	currentSong = &s.song;
+	deluge::test::make_current(&s.song);
 	deluge::markMappingIndexStale();
 	refresh(what);
 	return what;
@@ -1556,7 +1568,7 @@ std::string drumKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
-	                                      knobParam(params::LOCAL_LPF_FREQ)},
+		                                  knobParam(params::LOCAL_LPF_FREQ)},
 	    30,
 	    [&] { return deluge::players::shownValue(*row->paramManager.getPatchedParamSet(), params::LOCAL_LPF_FREQ); });
 }
@@ -1570,10 +1582,10 @@ std::string kitKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, *s.kit.id()},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
+		                                  knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
 	    31, [&] {
 		    return deluge::players::shownValue(*c->kit->paramManager.getUnpatchedParamSet(),
-		                                       params::UNPATCHED_LPF_FREQ);
+			                                   params::UNPATCHED_LPF_FREQ);
 	    });
 }
 
@@ -1582,7 +1594,7 @@ std::string songKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
+		                                  knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
 	    32, [&] {
 		    return deluge::players::shownValue(*s.song.paramManager.getUnpatchedParamSet(), params::UNPATCHED_LPF_FREQ);
 	    });

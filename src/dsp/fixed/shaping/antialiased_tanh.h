@@ -19,14 +19,11 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/shaping/tanh.h" // kTanhCentre
 #include "dsp/fixed/shaping/tanh_table.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief AntialiasedTanh: tanh saturation interpolated against the previous sample's position, as a processor kernel.

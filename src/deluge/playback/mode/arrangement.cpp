@@ -16,6 +16,7 @@
  */
 
 #include "playback/mode/arrangement.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -23,15 +24,19 @@
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"
@@ -41,10 +46,10 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
+#include "project/topology/ids.h"
 #include "util/functions.h"
 #include "util/notify.h"
-#include <iterator>
-#include <optional>
+import std.compat;
 
 extern "C" {}
 
@@ -89,13 +94,14 @@ bool Arrangement::endPlayback() {
 	uint32_t timeRemainder;
 	int32_t actualPos = getLivePos(&timeRemainder);
 
-	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*currentSong, [&](Output& each) {
+		Output* const output = &each;
 		if (!currentSong->isOutputActiveInArrangement(output)) {
-			continue;
+			return;
 		}
 
 		output->endArrangementPlayback(currentSong, actualPos, timeRemainder);
-	}
+	});
 
 	currentSong->restoreClipStatesBeforeArrangementPlay();
 
@@ -264,7 +270,7 @@ notRecording:
 						    modelStack->addTimelineCounter(thisClip);
 
 						if (posIncrement) { // If posIncrement is 0, it means this is the very first tick of playback,
-							                // in which case this has just been set up already. But otherwise...
+						                    // in which case this has just been set up already. But otherwise...
 							thisClip->activeIfNoSolo = true;
 							thisClip->setPos(modelStackWithTimelineCounter, 0);
 							// Rohan: used to call assertActiveness(), but that's actually
@@ -379,14 +385,15 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 		currentSong->paramManager.setPlayPos(newPos, modelStack, false);
 	}
 
-	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*currentSong, [&](Output& each) {
+		Output* const output = &each;
 		if (!currentSong->isOutputActiveInArrangement(output)) {
-			continue;
+			return;
 		}
 		if (const std::optional<deluge::model::InstanceView> playing = instance_playing_at(*output, newPos)) {
 			resumeClipInstancePlayback(*playing, doingComplete);
 		}
-	}
+	});
 }
 
 void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unused]] int32_t buttonPressLatency) {
@@ -394,7 +401,8 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 		return;
 	}
 
-	// An output with no clip instance here may make one and do a spot of linear recording
+	// An output with no clip instance here may make one and do a spot of linear recording. The interaction tier walks
+	// the list itself: beginning a recording makes a clip, which a walk over the published snapshot must not see.
 	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
 		if (!currentSong->isOutputActiveInArrangement(output) || instance_playing_at(*output, newPos).has_value()
 		    || !output->wantsToBeginArrangementRecording()) {
@@ -504,9 +512,10 @@ void Arrangement::reversionDone() {
 
 	int32_t actualPos = getLivePos();
 
-	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*currentSong, [&](Output& each) {
+		Output* const output = &each;
 		if (!currentSong->isOutputActiveInArrangement(output)) {
-			continue;
+			return;
 		}
 
 		const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, *output);
@@ -517,7 +526,7 @@ void Arrangement::reversionDone() {
 		else {
 			output->cutAllSound(); // I'd kinda prefer to "release" all voices...
 		}
-	}
+	});
 }
 
 bool Arrangement::isOutputAvailable(Output* output) {
@@ -664,7 +673,7 @@ int32_t Arrangement::getPosAtWhichClipWillCut(ModelStackWithTimelineCounter cons
 		else {
 			if (cutPos < clip->loopLength()
 			    && cutPos <= clip->getLivePos()) { // We first check that cutPos is less than the loopLength, so as not
-				                                   // to waste time on the calculations in getLivePos if not necessary
+			                                       // to waste time on the calculations in getLivePos if not necessary
 				cutPos = 2147483647;
 			}
 		}
@@ -721,11 +730,12 @@ bool Arrangement::willClipLoopAtSomePoint(ModelStackWithTimelineCounter const* m
 }
 
 void Arrangement::endAnyLinearRecording() {
-	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*currentSong, [&](Output& each) {
+		Output* const output = &each;
 		uint32_t timeRemainder;
 		int32_t actualPos = getLivePos(&timeRemainder);
 		output->endAnyArrangementRecording(currentSong, actualPos, timeRemainder);
-	}
+	});
 
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 }

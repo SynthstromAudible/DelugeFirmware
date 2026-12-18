@@ -19,13 +19,9 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Chain<K1, …, Kn>: a kernel made of kernels, every part stepped inline in one pass; and Pinned<K, M>: a moded
@@ -240,7 +236,7 @@ template <auto... Ms, typename Next, typename... Rest>
 struct mode_product<ModeList<Ms...>, Next, Rest...> {
 	using type = typename concat_modes<
 	    typename prefix_modes<ChainMode<ModeList<Ms...>, Next, Rest...>, Ms,
-	                          typename mode_product<Next, Rest...>::type>::type...>::type; ///< Row-major product.
+		                      typename mode_product<Next, Rest...>::type>::type...>::type; ///< Row-major product.
 };
 
 /// @brief A chain's `Mode` and `Modes`, present only when some part is moded: a base, so that a chain of unmoded

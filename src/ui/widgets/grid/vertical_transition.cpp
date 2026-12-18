@@ -1,7 +1,8 @@
 #include "ui/widgets/grid/vertical_transition.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

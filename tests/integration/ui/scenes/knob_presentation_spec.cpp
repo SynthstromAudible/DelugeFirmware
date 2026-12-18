@@ -5,13 +5,18 @@
 /// tagged entry, and each example asserts the exact sequence a turn, a push or a mod button produces. The values the
 /// gestures write are `mod_knobs_spec`'s subject, against legacy; this spec pins only the calls.
 
-#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/timeline_counter.h"
 #include "modulation/automation/lane_ops.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
 #include "support/lane_stacks.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
@@ -20,8 +25,10 @@
 
 #include "gui/ui/shell_host/knob_focus.h"
 
+#include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 #include "gui/l10n/l10n.h"
@@ -38,20 +45,23 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
-#include "processing/sound/sound_instrument.h"
 
 #include "support/popup_capture.h"
 #include "support/printers/param_address_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "support/current_song.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -125,7 +135,7 @@ struct Rig {
 
 	Rig() {
 		display = &deluge::ui::scenes::spec::quiet_display();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		knobs.set_ports(&deluge::gui::shell_host::host_ports());
 		knobs.set_model(&f.song->project);
 		knobs.set_focus(focus_of(*f.song, f.clip), false);
@@ -141,7 +151,7 @@ struct Rig {
 		}
 		menu_scene().reset_process_state();
 		display = nullptr;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	}
 
 	/// The knob owner's mode, set directly in its record.

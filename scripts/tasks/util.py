@@ -90,6 +90,17 @@ def find_cmd_with_fallback(cmd: str, fallback: str | None = None):
         return fallback
 
 
+def toolchain_llvm_tool(name: str) -> str:
+    """The dbt toolchain's LLVM tool `name` (Arm Toolchain for Embedded's bin/): DBT_TOOLCHAIN_PATH's toolchain when
+    that is set (a worktree shares its clone's), else the checkout's."""
+    exe = ".exe" if os.name == "nt" else ""
+    current = (
+        Path(os.environ.get("DBT_TOOLCHAIN_PATH") or get_git_root())
+        / "toolchain/current"
+    )
+    return str(current / "atfe/bin" / f"{name}{exe}")
+
+
 def absolute_path_str(path: str):
     return str(Path(path).absolute())
 
@@ -126,6 +137,19 @@ def get_git_root() -> Path:
     git_root = run_get_output(["git", "rev-parse", "--show-toplevel"])
     git_root = convert_path_if_mingw(git_root)
     return Path(git_root)
+
+
+def configured_runtimes(build_dir: Path) -> str:
+    """The device runtimes (DELUGE_RUNTIMES) the C++ tree at @p build_dir was configured with: "gnu" for a tree
+    configured before the setting existed (its objects were compiled against GCC's headers), "llvm", the default, for
+    no tree yet."""
+    cache = Path(build_dir) / "CMakeCache.txt"
+    if cache.is_file():
+        for line in cache.read_text().splitlines():
+            if line.startswith("DELUGE_RUNTIMES:"):
+                return line.split("=", 1)[-1].strip()
+        return "gnu"
+    return "llvm"
 
 
 # from https://stackoverflow.com/a/34482761

@@ -1,13 +1,22 @@
 #include "fake_legacy_hid.h"
 
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "libdeluge/abi.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
+#include "libdeluge/types.h"
+#include "ui/gfx/grid/rgb.h"
 
+#include <cstdint>
 #include <cstring>
+#include <utility>
+#include <vector>
 
 namespace fakelegacy {
 

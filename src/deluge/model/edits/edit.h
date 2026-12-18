@@ -1,6 +1,6 @@
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 
 class Action;
 class Song;

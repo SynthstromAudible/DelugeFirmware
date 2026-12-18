@@ -1,4 +1,6 @@
 #include "project/edit_keep_alive.h"
+#include "project/owner_key.h"
+import std.compat;
 
 namespace deluge::project {
 

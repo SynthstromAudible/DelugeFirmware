@@ -1,7 +1,10 @@
-#include "serialization/display_version.h"
+module;
 
-#include <algorithm>
-#include <charconv>
+#include "serialization/semver.h"
+
+module deluge.serialization.display_version;
+
+import std.compat;
 
 namespace deluge::serialization {
 

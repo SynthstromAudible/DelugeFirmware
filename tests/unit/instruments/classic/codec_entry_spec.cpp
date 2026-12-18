@@ -1,11 +1,16 @@
 #include "instruments/classic/codec.h"
-#include "serialization/tree.h"
+#include "instruments/classic/sound_state.h"
+#include "plugin/plugin.h"
+#include "serialization/value.h"
 #include "support/sound_matrix.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
+#include <optional>
 #include <string>
-#include <utility>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

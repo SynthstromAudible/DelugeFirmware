@@ -19,15 +19,10 @@
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/math/clamp.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::ChamberlinSvf: a Chamberlin state-variable filter whose cutoff is an input, swept per sample.

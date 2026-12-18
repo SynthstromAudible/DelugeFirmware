@@ -19,35 +19,53 @@
 /// @brief The `Descriptor` table and the scene. See `browser_scene.h`.
 
 #include "ui/scenes/browser/browser_scene.h"
-
 #include "base/error.h"
+#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
-#include "instruments/classic/words.h"
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/favourites.h"
-
-#include "ui/gfx/oled/icons.h"
-
 #include "gui/l10n/strings.h"
-
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/setting.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "serialization/value.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/recorder/recorder_scene.h"
+#include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/grid/keyboard.h"
+#include "ui/views/grid/pad_image.h"
 #include "ui/views/grid/waveform.h"
+#include "ui/views/oled/browser.h"
+#include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/grid/waveform.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/text_edit.h"
 
-#include <algorithm>
-#include <array>
-#include <cstring>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 
@@ -139,7 +157,7 @@ std::optional<std::string> sample_path(const menu::MenuContext& ctx) {
 	    *state, static_cast<deluge::instruments::classic::SourceId>(ctx.source_index));
 	return static_cast<size_t>(ctx.range_index) < ranges.size()
 	           ? std::optional{ranges[static_cast<size_t>(ctx.range_index)].file_path}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 bool sample_can(const menu::MenuContext& ctx) {
@@ -414,8 +432,8 @@ bool BrowserScene::on_enter(const SceneId& id) {
 
 	browse_.begin(
 	    FileBrowse::Config{.kinds = descriptor(id_).kinds,
-	                       .allow_folders_sharing_name_with_file = descriptor(id_).allow_folders_sharing_name_with_file,
-	                       .interpret_note_names = descriptor(id_).interpret_note_names});
+		                   .allow_folders_sharing_name_with_file = descriptor(id_).allow_folders_sharing_name_with_file,
+		                   .interpret_note_names = descriptor(id_).interpret_note_names});
 	kb_ = deluge::ui::widgets::grid::TextKeyboardState{};
 	resp_ = {};
 	reveal_press_.reset();
@@ -440,7 +458,7 @@ bool BrowserScene::on_enter(const SceneId& id) {
 	browse_blink_ =
 	    id_ != BrowserId::Sample ? BrowseBlink::Off : (from_creator ? BrowseBlink::Browser : BrowseBlink::Menu);
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	blink_fired_step_ = base::kMaxOf<uint32_t>;
 	first_preview_ = true;
 	spare_blink_from_preview_ = false;
 	// `keyboardChars[util::to_underlying(FlashStorage::keyboardLayout)]` (`QwertyUI`'s `keyboardChars`): the text
@@ -786,7 +804,7 @@ Result BrowserScene::enter_key_press(bool shift) {
 		// One load at a time: each legacy browser's load refuses a second Enter until it ends.
 		if (!awaiting_deferred_) {
 			awaiting_deferred_ = true;
-			host().perform(BrowserChoice{id_, std::move(path)});
+			host().perform(BrowserChoice{.id = id_, .path = std::move(path)});
 		}
 		Result r;
 		r.handled = true;
@@ -906,7 +924,7 @@ void BrowserScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		const uint32_t now = f.now_ms();
 		if (!blink_anchor_ms_.has_value()) {
 			blink_anchor_ms_ = now;
-			blink_fired_step_ = UINT32_MAX;
+			blink_fired_step_ = base::kMaxOf<uint32_t>;
 		}
 		const deluge::ui::views::grid::BlinkPads pads = present_browse_blink(now);
 		deluge::ui::views::grid::blink(f, pads);
@@ -947,7 +965,7 @@ void BrowserScene::render_waveform(deluge::ui::widgets::grid::GridFrame& f) {
 	    deluge::ui::gfx::grid::Rect{0, 0, main_cols, f.bounds().h}, [&](deluge::ui::widgets::grid::GridFrame& main) {
 		    if (wf) {
 			    deluge::ui::views::grid::waveform(main, present_waveform(*wf, main_cols),
-			                                      deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
+				                                  deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
 		    }
 	    });
 	for (int32_t y = 0; y < rows; y++) {
@@ -1096,7 +1114,8 @@ Result BrowserScene::after_render() {
 			if (std::exchange(slice_from_shift_, false)) {
 				base::notify::notice_text("SLICER");
 			}
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Push, .id = SceneId{slicing::kSlicerSceneKind, 0}});
+			(void)r.actions.push_back(
+			    Action{.kind = Action::Kind::Push, .id = SceneId{.kind = slicing::kSlicerSceneKind, .arg = 0}});
 		}
 		slice_from_shift_ = false;
 		return r;
@@ -1296,8 +1315,8 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			context_menu::context_menu_scene().open(ctx_);
 			(void)r.actions.push_back(
 			    Action{.kind = Action::Kind::Push,
-			           .id = SceneId{context_menu::kContextMenuSceneKind,
-			                         static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
+				       .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+				                     .arg = static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
 			return r;
 		}
 		if (event.button == ButtonId::Back) {
@@ -1426,10 +1445,11 @@ Result BrowserScene::horizontal_turn(int32_t delta) {
 	if (id_ == BrowserId::Sample && showing_preview_ && nav_identity_ != 0 && (xenc_held_ || view_.zoomed_in())) {
 		// `SampleBrowser::horizontalEncoderAction`: X_ENC held zooms, and zoomed in a turn scrolls, with no other
 		// mode up. Either draws the waveform over whatever the pads showed.
-		const std::optional<views::waveform::WaveformView> moved =
-		    holding_ || backspace_due_ms_.has_value() ? std::nullopt
-		    : xenc_held_                              ? view_.zoomed(delta, {}, std::nullopt, false)
-		                                              : view_.scrolled(delta, false, std::nullopt);
+		std::optional<views::waveform::WaveformView> moved;
+		if (!holding_ && !backspace_due_ms_.has_value()) {
+			moved =
+			    xenc_held_ ? view_.zoomed(delta, {}, std::nullopt, false) : view_.scrolled(delta, false, std::nullopt);
+		}
 		if (moved) {
 			view_ = *moved;
 			pads_ = BrowserPads::Waveform;
@@ -1486,7 +1506,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 			recorder::recorder_scene().open(ctx_);
 			(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
 			(void)r.actions.push_back(
-			    Action{.kind = Action::Kind::Push, .id = SceneId{recorder::kRecorderSceneKind, 0}});
+			    Action{.kind = Action::Kind::Push, .id = SceneId{.kind = recorder::kRecorderSceneKind, .arg = 0}});
 		}
 		return r;
 	}
@@ -1506,14 +1526,15 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 		if (ctx_.ports.card_actions == nullptr || !ctx_.ports.card_actions->release_sample_file(path)) {
 			(void)r.actions.push_back(
 			    Action{.kind = Action::Kind::Popup,
-			           .surface = SurfaceRole::Main,
-			           .popup_string = static_cast<uint16_t>(String::STRING_FOR_AUDIO_FILE_IS_USED_IN_CURRENT_SONG)});
+				       .surface = SurfaceRole::Main,
+				       .popup_string = static_cast<uint16_t>(String::STRING_FOR_AUDIO_FILE_IS_USED_IN_CURRENT_SONG)});
 			return r;
 		}
 		context_menu::context_menu_scene().open(ctx_);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Push,
-		                                 .id = SceneId{context_menu::kContextMenuSceneKind,
-		                                               static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
+		(void)r.actions.push_back(
+		    Action{.kind = Action::Kind::Push,
+			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+			                     .arg = static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
 		return r;
 	}
 	case ButtonId::Keyboard:
@@ -1614,8 +1635,9 @@ Result BrowserScene::long_press() {
 	};
 	const auto menu = [&r, this](context_menu::DescriptorId id) {
 		context_menu::context_menu_scene().open(ctx_);
-		(void)r.actions.push_back(Action{
-		    .kind = Action::Kind::Push, .id = SceneId{context_menu::kContextMenuSceneKind, static_cast<uint16_t>(id)}});
+		(void)r.actions.push_back(
+		    Action{.kind = Action::Kind::Push,
+			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind, .arg = static_cast<uint16_t>(id)}});
 		return r;
 	};
 	if (ctx_.is_audio_clip) {

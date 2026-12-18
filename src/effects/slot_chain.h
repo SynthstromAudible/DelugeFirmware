@@ -25,13 +25,7 @@
 #include <clap/host.h>
 #include <clap/plugin.h>
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief A chain of runtime-selectable CLAP effects by stable slot id, run in order in place: a float layer's

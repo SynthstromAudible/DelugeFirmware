@@ -21,8 +21,7 @@
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/tables/cent_adjust.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief A small pitch offset applied to a phase increment.

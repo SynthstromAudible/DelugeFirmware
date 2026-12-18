@@ -3,26 +3,36 @@
 ///        held instance's drag; the clear with X held; CROSS SCREEN's follow mode; the play cursor's follow each frame
 ///        and at playback's end; the zoom and scroll slides.
 
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
 
 #include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
-#include "music/note_length.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/arrangement.h"
+#include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <charconv>
-#include <utility>
+import std.compat;
+
+import deluge.music.note_length;
 
 namespace deluge::ui::scenes::arranger {
 

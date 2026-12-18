@@ -23,12 +23,12 @@
 #include "synth/types/loop_type.h"
 #include "synth/types/midi_characteristic.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using namespace deluge::synth;

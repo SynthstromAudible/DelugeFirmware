@@ -22,7 +22,7 @@
 #include "effects/mod_fx.h"
 #include "model/fx/conversion_memo.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::model {
 

@@ -21,7 +21,7 @@
 // functions.h, which re-exports this header). Kept free of the heavy firmware includes that functions.h
 // pulls in (fatfs, gui, lookuptables, …) so the parser is a standalone, host-testable component.
 
-#include <cstdint>
+import std.compat;
 
 /// Pack ASCII chars into a little-endian integer — used to match RIFF/AIFF chunk tags read raw off disk.
 [[gnu::always_inline]] constexpr uint32_t charsToIntegerConstant(char a, char b, char c, char d) {

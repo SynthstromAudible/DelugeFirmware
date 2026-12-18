@@ -18,13 +18,12 @@
 #pragma once
 
 #include "plugin/events.h"
+#include "plugin/types/param.h"
 
 #include <clap/events.h>
 
-#include <concepts>
-#include <cstdint>
-#include <optional>
-#include <variant>
+#include <clap/fixedpoint.h>
+import std.compat;
 
 /// @file
 /// @brief CLAP's events and ours, one to one where both have the event: notes, chokes, the three expressions the

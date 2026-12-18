@@ -21,9 +21,11 @@
 /// @brief Every effect param, declared once: what its stored word means to the effect and how a UI positions it. An
 ///        owner's table gives each its id and default (effects/param_row.h); the effects read their copies.
 
+#include "dsp/fixed/curves/param_curve.h"
 #include "effects/param_fragment.h"
+#include "plugin/types/param_mapping.h"
 
-#include <array>
+import std;
 
 namespace deluge::effects::params {
 

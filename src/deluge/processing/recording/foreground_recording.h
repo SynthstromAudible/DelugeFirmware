@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include <cstdint>
+import std.compat;
 
 /// @brief The app's one foreground recording: resampling, Shift+RECORD output recording, stem export and the
 ///        audio-input take. Its recorder and channel are published through `AudioEngine::setForegroundRecording`

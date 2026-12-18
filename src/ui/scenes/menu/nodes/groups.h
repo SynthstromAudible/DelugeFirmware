@@ -20,6 +20,7 @@
 // clang-format on
 
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
 #include "ui/scenes/menu/nodes/sound_env.h"

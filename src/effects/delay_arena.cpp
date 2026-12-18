@@ -18,10 +18,9 @@
 #include "effects/delay_arena.h"
 
 #include "base/panic.h"
+#include "dsp/core/stereo_sample.h"
 
-#include <algorithm>
-#include <array>
-#include <functional>
+import std.compat;
 
 namespace deluge::effects {
 

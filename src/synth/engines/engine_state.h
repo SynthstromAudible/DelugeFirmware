@@ -19,7 +19,7 @@
 
 #include "synth/sources/source_state.h"
 
-#include <array>
+import std;
 
 namespace deluge::synth {
 

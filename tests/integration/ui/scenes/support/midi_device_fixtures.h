@@ -5,30 +5,31 @@
 ///        of both as one string, and the asymmetric baseline every example starts from. The spec and the menu oracle
 ///        freezer share them.
 
+#include "base/notify/dirty_set.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
 
 #include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/midi_device.h"
 #include "libdeluge/midi_io.h"
-#include "model/song/song.h"
 #include "support/midi_live_group.h"
 #include "support/spec_device.h"
 
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::ui::scenes::spec::mididev {
 

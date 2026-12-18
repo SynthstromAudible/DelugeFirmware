@@ -1,18 +1,22 @@
 #include "model/edits/instance_edits.h"
 
+#include "base/error.h"
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
+#include "project/containers.h"
+#include "project/shared.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <iterator>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 
@@ -156,6 +160,9 @@ std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* cl
 
 void erase(Context& ctx, Output& output, project::InstanceId id) {
 	model::RecordOperation operation{ctx.song};
+	if (!holds_instance(ctx.model.topology, output, id)) {
+		return; // nothing to erase: the track is read, not copied
+	}
 	project::Track* record = record_of(ctx, output);
 	if (const std::optional<int32_t> at = record != nullptr ? index_in(*record, id) : std::nullopt) {
 		store_erase(*record, *at);
@@ -164,6 +171,9 @@ void erase(Context& ctx, Output& output, project::InstanceId id) {
 
 void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, std::optional<Clip*> clip) {
 	model::RecordOperation operation{ctx.song};
+	if (!holds_instance(ctx.model.topology, output, id)) {
+		return; // nothing to set: the track is read, not copied
+	}
 	project::Track* record = record_of(ctx, output);
 	if (const std::optional<int32_t> at = record != nullptr ? index_in(*record, id) : std::nullopt) {
 		store_set(*record, *at, std::nullopt, length, clip);
@@ -172,11 +182,15 @@ void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, s
 
 void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
 	model::RecordOperation operation{ctx.song};
+	const project::ClipId named = record_clip(&clip);
+	const project::Track* const read = record_of(ctx.model.topology, output);
+	if (read == nullptr || !std::ranges::contains(read->instances, named, &project::Instance::clip)) {
+		return; // none of the clip's: the track is read, not copied
+	}
 	project::Track* record = record_of(ctx, output);
 	if (record == nullptr) {
 		return;
 	}
-	const project::ClipId named = record_clip(&clip);
 	for (int32_t i = 0; i < std::ssize(record->instances);) {
 		if (record->instances[i].clip == named) {
 			store_erase(*record, i);
@@ -189,6 +203,10 @@ void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
 
 void clear(Context& ctx, Output& output) {
 	model::RecordOperation operation{ctx.song};
+	const project::Track* const read = record_of(ctx.model.topology, output);
+	if (read == nullptr || read->instances.empty()) {
+		return; // nothing to clear: the track is read, not copied
+	}
 	if (project::Track* record = record_of(ctx, output)) {
 		AudioExcludedSection section;
 		record->instances.clear();

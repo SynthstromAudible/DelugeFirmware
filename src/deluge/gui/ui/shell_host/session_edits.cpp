@@ -7,10 +7,6 @@
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/views/arranger_root.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
@@ -35,6 +31,8 @@
 #include "model/song/song.h"
 #include "storage/load/preset_acquirer.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+
+import std.compat;
 
 using deluge::storage::load::presetAcquirer;
 

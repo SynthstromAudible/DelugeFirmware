@@ -1,6 +1,6 @@
 #pragma once
 #include "ui/gfx/oled/font.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 using gfx::oled::kTextBigSizeY;

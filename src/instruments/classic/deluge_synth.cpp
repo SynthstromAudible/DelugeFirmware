@@ -17,12 +17,23 @@
 
 #include "instruments/classic/deluge_synth.h"
 
+#include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/pitch/fine_tune.h"
+#include "effects/filter_slots.h"
+#include "effects/words.h"
+#include "instruments/classic/block_facts.h"
+#include "instruments/classic/composed_state.h"
 #include "instruments/classic/state_access.h"
+#include "synth/modulation/lfo_state.h"
+#include "synth/sources/source_state.h"
 #include "synth/types/limits.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/host_block.h"
+#include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
+#include "synth/voice/voicing_state.h"
 
-#include <limits>
+import std.compat;
 
 namespace deluge::instruments::classic {
 namespace {

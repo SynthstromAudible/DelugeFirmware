@@ -8,10 +8,7 @@
 
 #include "base/error.h"
 #include "project/clip_address.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 struct NoteRowAddress;

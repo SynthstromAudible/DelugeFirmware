@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's PlayedAutomation, built in `shell_host/played_automation.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class PlayedAutomation;
 } // namespace deluge::ui::scenes::bind

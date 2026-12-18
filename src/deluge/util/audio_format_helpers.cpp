@@ -17,7 +17,7 @@
 
 #include "util/audio_format_helpers.h"
 #include <cmath>
-#include <cstdint>
+import std.compat;
 
 int32_t memToUIntOrError(char const* __restrict__ mem, char const* const memEnd) {
 	uint32_t number = 0;

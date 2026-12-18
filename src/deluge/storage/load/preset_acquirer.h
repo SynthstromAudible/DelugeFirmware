@@ -8,9 +8,9 @@
 /// tier, then hands the result back here, and the gesture's own follow-up runs once the instrument is ready. MIDI and
 /// CV read no card, so their gestures never ask.
 
-#include <cstdint>
-
 #include "storage/preset_acquisition.h"
+
+import std.compat;
 
 namespace deluge::storage::load {
 

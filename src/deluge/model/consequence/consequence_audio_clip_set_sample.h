@@ -17,11 +17,10 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "project/topology/ids.h"
-#include <cstdint>
-#include <string>
-#include <utility>
+import std.compat;
 
 class AudioClip;
 

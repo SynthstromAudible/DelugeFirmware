@@ -16,10 +16,12 @@
  */
 
 #include "dsp/core/concepts.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/frame.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
@@ -32,7 +34,7 @@
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -43,7 +45,9 @@
 #include <vector>
 
 #include "run_kernels.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

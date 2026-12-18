@@ -1,14 +1,10 @@
 #include "model/session/output_swaps.h"
-
-#include <cstring>
-#include <functional>
-#include <optional>
-#include <string>
-
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
+#include "base/panic.h"
 #include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -33,7 +29,6 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
-#include "project/drum_type.h"
 #include "project/lane_write_scope.h"
 #include "project/next_free_channel.h"
 #include "project/topology/ids.h"
@@ -44,6 +39,7 @@
 #include "storage/storage_manager.h"
 #include "util/outcome.h"
 
+import std.compat;
 using deluge::storage::load::presetAcquirer;
 
 namespace deluge::model::output_swaps {
@@ -96,7 +92,7 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 	        [&](project::TrackKind, project::Channel c) {
 		        // MIDI keeps a channel for any clip in session, CV only for an active one.
 		        return midi ? song.doesNonAudioSlotHaveClipInSession(type, c.channel, c.suffix, ignoring)
-		                    : song.doesNonAudioSlotHaveActiveClipInSession(type, c.channel);
+				            : song.doesNonAudioSlotHaveActiveClipInSession(type, c.channel);
 	        },
 	    .taken =
 	        [&](project::TrackKind, project::Channel c) {
@@ -148,9 +144,9 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		memcpy(memory, stack, sizeof(ModelStack));
 		clip.output->stopAnyAuditioning(reinterpret_cast<ModelStack*>(memory));
-		edits::trackSettingFor(old, "channel", serialization::Value::makeNumber(channel));
+		edits::trackSettingFor(old, "channel", serialization::Value::make_integer(channel));
 		if (type == OutputType::MIDI_OUT) {
-			edits::trackSettingFor(old, "channelSuffix", serialization::Value::makeNumber(suffix));
+			edits::trackSettingFor(old, "channelSuffix", serialization::Value::make_integer(suffix));
 		}
 		instrument = &old;
 	}

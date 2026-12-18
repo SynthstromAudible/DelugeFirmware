@@ -8,7 +8,7 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

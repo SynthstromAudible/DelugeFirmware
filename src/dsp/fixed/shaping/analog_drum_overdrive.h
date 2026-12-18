@@ -35,8 +35,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief MI's FM drum overdrive: tanh(5x)/tanh(5), as a table and its lookup.

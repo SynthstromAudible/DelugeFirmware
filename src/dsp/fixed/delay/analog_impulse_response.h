@@ -20,12 +20,8 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief AnalogImpulseResponse: the analog delay's 26-tap impulse response, as a scalar q31 processor kernel.

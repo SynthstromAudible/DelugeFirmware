@@ -16,14 +16,13 @@
  */
 #pragma once
 
+#include "memory/heaps.h"
 #include "model/output.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
 
-#include <concepts>
-#include <cstdint>
-#include <functional>
-#include <utility>
+import std.compat;
 
 namespace deluge::model {
 
@@ -31,12 +30,12 @@ namespace deluge::model {
 /// How the render's walks over the outputs went.
 struct RenderWalkCounts {
 	uint32_t snapshot;         ///< Walks that took the published snapshot.
-	uint32_t lists;            ///< Walks that took the song's output list.
+	uint32_t missing;          ///< Walks that found no published snapshot of their song, and visited nothing.
 	uint32_t changed_mid_walk; ///< Snapshot walks during which a change to the lists was noted.
 };
 
-/// @brief [audio] [interaction] Counts one walk: for for_each_output() only.
-/// @param snapshot Whether it took the snapshot.
+/// @brief [audio] [interaction] Counts one walk: for for_each_output() and for_each_track() only.
+/// @param snapshot Whether it found the song's snapshot.
 /// @param changed  Whether a change to the lists was noted while it ran.
 void note_render_walk(bool snapshot, bool changed) noexcept;
 
@@ -46,13 +45,20 @@ void note_render_walk(bool snapshot, bool changed) noexcept;
 
 /// @brief [interaction] Takes back one changed_mid_walk a test caused on purpose, leaving any other counted.
 void discount_deliberate_changed_walk() noexcept;
+
 #endif
 
-/// @brief [audio] [interaction] Visits @p song's outputs in order: the published snapshot's tracks when
-///        render_topology() allows it, else the output list. The choice is made once, when the walk starts.
+/// @brief [interaction] The first output of @p song's lists, which the interaction tier owns.
+/// @param song The song.
+/// @return The output, or nullptr when the song has none.
+[[nodiscard]] Output* first_listed_output(const ::Song& song) noexcept;
+
+/// @brief [audio] [interaction] Visits @p song's outputs in order: its published snapshot's tracks. With none (a song
+///        not yet published, a retire with no spare, a swap whose publish failed) the render visits nothing, which host
+///        builds count as missing, and the interaction tier, which owns the lists, walks them.
 ///
-/// The visitor must not change the song's lists: a snapshot walk would not see the change. Host builds count a change
-/// noted during a snapshot walk, and the harness fails on one.
+/// The visitor must not change the song's lists: the walk would not see the change. Host builds count a change noted
+/// during a walk, and the harness fails on one.
 /// @param song  The song whose outputs to visit.
 /// @param visit Called with each output.
 template <class Visit>
@@ -70,9 +76,11 @@ void for_each_output(const ::Song& song, Visit&& visit) {
 #endif
 		return;
 	}
-	for (Output *output = first_output(song), *next; output != nullptr; output = next) {
-		next = output->next; // read before the visit, beside the fields the visitor reads first
-		std::invoke(visit, *output);
+	if (!memory::onRenderTier()) {
+		for (Output* output = first_listed_output(song); output != nullptr; output = output->next) {
+			std::invoke(visit, *output);
+		}
+		return;
 	}
 #ifdef DELUGE_HOST
 	note_render_walk(false, false);

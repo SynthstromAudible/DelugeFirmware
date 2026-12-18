@@ -16,25 +16,23 @@
  */
 
 #pragma once
-#include <cstdint>
-#include <expected>
-#include <utility>
-#include <vector>
-
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
+#include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
+#include "model/timeline_counter.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
-#include "music/accidentals.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
+#include "project/doc_note_row.h"
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
-#include <atomic>
-#include <string>
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
+
+import std.compat;
+import deluge.music.key_change;
 
 struct DetachedRow;
 class Song;
@@ -92,7 +90,7 @@ public:
 	/// @param detached         Receives the rows a merge takes away, whole; null to free them.
 	/// @return Whether rows were restructured (a note changed row, or rows merged); the error, with the notes as they
 	///         were, when there was no room to plan the moves.
-	std::expected<bool, Error> replaceMusicalMode(const deluge::music::ScaleChange& changes,
+	std::expected<bool, Error> replaceMusicalMode(const deluge::music::KeyChange& changes,
 	                                              ModelStackWithTimelineCounter* modelStack,
 	                                              deluge::music::AccidentalHandling accidentalHandling,
 	                                              int32_t pendingTranspose = 0,
@@ -100,9 +98,9 @@ public:
 	/// Adds, as intervals above @p key's root, every pitch this clip has notes on. Changes nothing.
 	void seeWhatNotesWithinOctaveArePresent(deluge::music::PitchClassSet&, deluge::music::Key) const;
 	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
-	///        lineage anchor under @p lineageKey (music/accidentals.h), as an interval above @p key's root. So an
-	///        accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p lineageKey
-	///        counts for nothing. Changes nothing.
+	///        lineage anchor under @p lineageKey (music/key_change/accidentals.cppm), as an interval above @p key's
+	///        root. So an accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p
+	///        lineageKey counts for nothing. Changes nothing.
 	void seeWhatAnchorsWithinOctaveArePresent(deluge::music::PitchClassSet& anchorsWithinOctavePresent,
 	                                          const deluge::music::Key& key,
 	                                          const deluge::music::Key& lineageKey) const;

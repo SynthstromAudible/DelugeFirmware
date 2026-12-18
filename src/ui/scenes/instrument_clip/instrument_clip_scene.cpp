@@ -2,20 +2,34 @@
 /// @brief The instrument clip scene's lifecycle, input and drawing.
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-
+#include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
+#include "ui/views/oled/clip_name.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/row_collapse.h"
+#include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -292,7 +306,7 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 		gold_knob_turned();
 		break;
 	case widgets::core::EncoderRole::Select:
-		held = held_select(event.delta, ctx) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
+		held = held_select(event.delta) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
 		       || preset_select(event.delta, ctx);
 		break;
 	default:
@@ -388,9 +402,9 @@ void InstrumentClipScene::compute_tick_square(uint32_t now_ms) {
 	const int32_t before_scroll = timeline_.x_scroll;
 	const timeline::TimelineState::TickSquare t =
 	    timeline_.tick_square(screen->live_pos, {.recording_linearly = screen->recording,
-	                                             .ui_idle = idle,
-	                                             .clip_unarmed = screen->unarmed,
-	                                             .max_length = screen->max_length});
+		                                         .ui_idle = idle,
+		                                         .clip_unarmed = screen->unarmed,
+		                                         .max_length = screen->max_length});
 	if (t.scrolled) {
 		follow_linear_recording(before_scroll, idle);
 	}

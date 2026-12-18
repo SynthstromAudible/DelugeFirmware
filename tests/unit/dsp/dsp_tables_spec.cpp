@@ -2,10 +2,10 @@
 #include "dsp/fixed/tables/sine_small.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp::fixed;
 

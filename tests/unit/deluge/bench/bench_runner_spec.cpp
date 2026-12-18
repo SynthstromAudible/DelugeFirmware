@@ -4,12 +4,17 @@
 #include "bench/runner.h"
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/chain.h"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/phasor.h"
+#include "dsp/core/sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
+#include "dsp/fixed/filter/fade_in.h"
+#include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
@@ -27,7 +32,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
-#include <limits>
 #include <ostream>
 #include <span>
 #include <string>
@@ -38,10 +42,11 @@
 
 #include "unit/dsp/raw_frame.h"
 #include "unit/dsp/raw_shaping.h"
-#include <cppspec.hpp>
 
 #include "support/matchers/address_of.h"
 #include "support/printers/fixed_point_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::bench;
 using deluge::test::matchers::address_of;
@@ -506,6 +511,8 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "capture_output",
     "undo_output_identity",
     "undo_output_parts",
+    "topology_publish",
+    "model_retire",
 };
 
 /// The virtual-analog shapes list's names, in order.

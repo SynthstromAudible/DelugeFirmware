@@ -18,7 +18,7 @@
 
 #include "model/snapshot/param_snapshot.h"
 #include "project/param_edit.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::modulation {
 

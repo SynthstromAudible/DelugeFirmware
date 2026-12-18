@@ -1,10 +1,16 @@
 #include "ui/widgets/oled/list.h"
 
+#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

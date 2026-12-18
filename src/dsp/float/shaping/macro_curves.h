@@ -19,10 +19,8 @@
 
 #include "dsp/core/sample.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <span>
 
 /// @file
 /// @brief MI's waveshaper and wavefolder curves, regenerated from their formulas once, off the audio tier.

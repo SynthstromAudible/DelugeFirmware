@@ -2,11 +2,12 @@
 // stopband from 0.3, the same output whatever the block sizes, and each lane equal to the scalar run.
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/allpass_halfband.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <numbers>
 #include <span>
@@ -15,6 +16,7 @@
 #include "warp_spec_support.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

@@ -6,10 +6,7 @@
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 
@@ -62,28 +59,28 @@ struct Capabilities {
 
 inline constexpr std::array<Capabilities, 3> kCapabilities{{
     {.note_editor = true,
-     .sidebar = SidebarKind::Clip,
-     .timeline = Timeline::Clip,
-     .type_buttons = true,
-     .keyboard_button = Leave::Keyboard,
-     .clip_button = Leave::InstrumentClip,
-     .session_button = Leave::SessionOrArranger},
+	 .sidebar = SidebarKind::Clip,
+	 .timeline = Timeline::Clip,
+	 .type_buttons = true,
+	 .keyboard_button = Leave::Keyboard,
+	 .clip_button = Leave::InstrumentClip,
+	 .session_button = Leave::SessionOrArranger},
     {.sidebar = SidebarKind::AudioClip,
-     .timeline = Timeline::Clip,
-     .length_arms = true,
-     .keyboard_button = Leave::Refused,
-     .clip_button = Leave::AudioClip,
-     .session_button = Leave::SessionOrArranger,
-     .vertical = Vertical::Nothing},
+	 .timeline = Timeline::Clip,
+	 .length_arms = true,
+	 .keyboard_button = Leave::Refused,
+	 .clip_button = Leave::AudioClip,
+	 .session_button = Leave::SessionOrArranger,
+	 .vertical = Vertical::Nothing},
     {.sidebar = SidebarKind::Tracks,
-     .timeline = Timeline::Arrangement,
-     .keyboard_button = Leave::Performance,
-     .clip_button = Leave::Arranger,
-     .session_button = Leave::Arranger,
-     .vertical = Vertical::SongKey,
-     .cross_screen = CrossScreen::Follow,
-     .menu_root = MenuRoot::Song,
-     .affect_entire_lit = true},
+	 .timeline = Timeline::Arrangement,
+	 .keyboard_button = Leave::Performance,
+	 .clip_button = Leave::Arranger,
+	 .session_button = Leave::Arranger,
+	 .vertical = Vertical::SongKey,
+	 .cross_screen = CrossScreen::Follow,
+	 .menu_root = MenuRoot::Song,
+	 .affect_entire_lit = true},
 }};
 
 [[nodiscard]] constexpr const Capabilities& capabilities(ContextKind kind) {

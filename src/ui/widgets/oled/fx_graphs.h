@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Page drawings for effect pages whose every column is a handle on the drawing: a sidechain duck, a

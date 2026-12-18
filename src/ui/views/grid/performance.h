@@ -1,7 +1,8 @@
 #pragma once
+#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
+import std;
 
 /// @file
 /// @brief The performance view's main pads: each of the sixteen FX columns' eight pads in the colour the scene's

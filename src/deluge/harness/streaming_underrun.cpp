@@ -16,13 +16,11 @@
  */
 
 #include "harness/streaming_underrun.h"
+import std.compat;
 
 #if DELUGE_UNDERRUN_COUNTERS
 
 #include "libdeluge/tier.h"
-
-#include <array>
-#include <atomic>
 
 namespace deluge::harness {
 

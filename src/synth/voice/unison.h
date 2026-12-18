@@ -23,10 +23,7 @@
 #include "synth/matrix/param_format.h"
 #include "synth/types/limits.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief How a sound's unison parts sit in pitch and across the field.

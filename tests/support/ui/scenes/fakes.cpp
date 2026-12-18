@@ -1,13 +1,55 @@
 #include "fakes.h"
 
+#include "effects/state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
 #include "project/device_settings.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/owner_key.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "synth/sources/source_state.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/views/waveform/peaks.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
+#include <utility>
+#include <vector>
+
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind::test {
 
@@ -279,14 +321,14 @@ FakeDeviceSettings::FakeDeviceSettings() {
 		std::array<char, 12> digits{};
 		const std::optional<std::string_view> text = plugin::stored_text(row, row.default_value, digits);
 		values.emplace(std::string{row.path}, row.kind == plugin::SettingKind::Choice && text
-		                                          ? serialization::Value::makeScalar(std::string{*text})
-		                                          : serialization::Value::makeNumber(row.default_value));
+		                                          ? serialization::Value::make_text(std::string{*text})
+												  : serialization::Value::make_integer(row.default_value));
 	}
 }
 
 serialization::Value FakeDeviceSettings::load(const plugin::SettingInfo& row) const {
 	const auto found = values.find(row.path);
-	return found != values.end() ? found->second : serialization::Value::makeNumber(row.default_value);
+	return found != values.end() ? found->second : serialization::Value::make_integer(row.default_value);
 }
 
 DeviceWrite FakeDeviceSettings::store(const plugin::SettingInfo& row, const serialization::Value& value) {
@@ -451,7 +493,7 @@ bool RecordingControlsSink::write_effect(const EffectOwner& owner, std::string_v
                                          const serialization::Value& value) {
 	gestures.push_back({.kind = Gesture::Kind::EFFECT_WORD,
 	                    .key = std::string{path},
-	                    .text = value.isScalar() ? value.str() : std::string{},
+	                    .text = value.is_scalar() ? value.str() : std::string{},
 	                    .effect_owner = owner});
 	return accept;
 }

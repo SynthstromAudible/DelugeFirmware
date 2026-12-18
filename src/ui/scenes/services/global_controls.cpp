@@ -20,29 +20,34 @@
 ///        MIDI-learn boundary and the full list of what is deliberately not ported.
 
 #include "ui/scenes/services/global_controls.h"
-
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-
+#include "gui/l10n/strings.h"
+#include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/features.h"
+#include "project/setting_group.h"
+#include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
-#include "ui/scenes/services/view_state.h"
-
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
-
+#include "ui/scenes/services/view_state.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
 
-#include "gui/l10n/strings.h"
-#include "project/device_settings.h"
-#include "project/features.h"
-#include "project/song.h"
-
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 
@@ -304,7 +309,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	}
 }
 
-void GlobalControls::handle_settings_menu(const UiContext& ctx, Result& result) {
+void GlobalControls::handle_settings_menu(Result& result) {
 	// Press only, and only from a clean mode.
 	if (effective_ui_mode() != UiMode::None) {
 		return;
@@ -349,7 +354,7 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 
 	switch (button) {
 	case ButtonId::TapTempo: { // the TAP_TEMPO arm of `View::buttonAction`
-		                       // (`origin/main:src/deluge/gui/views/view.cpp`)
+	                           // (`origin/main:src/deluge/gui/views/view.cpp`)
 		if (mode == UiMode::MidiLearn) {
 			// The learn branch is learn work end to end -- `deleteMidiCommandOnRelease`,
 			// `endMidiLearnPressSession`, `learnedThing`. `MidiLearn`'s; see the class doc's
@@ -428,7 +433,7 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 			return ViewArm::NotAnArm;
 		}
 		if (on) {
-			handle_settings_menu(ctx, r);
+			handle_settings_menu(r);
 		}
 		return ViewArm::Handled;
 

@@ -1,13 +1,9 @@
 #pragma once
 
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::io {
 

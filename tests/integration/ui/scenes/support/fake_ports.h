@@ -6,11 +6,16 @@
 ///        sample load running, a popup up, a note auditioned, a sound with chosen cables).
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/sound_state.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/context.h"
 
 #include "fakes.h"
 
+#include <cstdint>
 #include <optional>
 
 namespace deluge::ui::scenes::spec {

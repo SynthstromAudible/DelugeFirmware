@@ -5,10 +5,7 @@
 ///        runs, the boot-time inline path otherwise; the file's tags, its row values offset by 64, its hold status.
 
 #include "ui/scenes/bind/ports/performance_layouts.h"
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

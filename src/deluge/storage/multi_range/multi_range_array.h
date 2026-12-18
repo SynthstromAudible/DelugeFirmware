@@ -17,12 +17,13 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
+#include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/containers.h"
-#include <algorithm>
-#include <expected>
-#include <variant>
+#include "util/exceptions.h"
+import std.compat;
 
 /// A Source's key ranges, sorted ascending by topNote. At any one time all elements are the same alternative
 /// (sample or wavetable) - changeType() converts the lot, which mirrors the old implementation where the whole

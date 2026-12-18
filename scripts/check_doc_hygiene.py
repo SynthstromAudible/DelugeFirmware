@@ -72,7 +72,19 @@ GLUE = (
     "src/deluge/util/sample_preview_open",
     "src/deluge/util/shell_slice_out",
 )
-SUFFIXES = {".h", ".hpp", ".c", ".cpp", ".inc", ".md", ".txt", ".py", ".cmake", ".toml"}
+SUFFIXES = {
+    ".h",
+    ".hpp",
+    ".c",
+    ".cpp",
+    ".cppm",
+    ".inc",
+    ".md",
+    ".txt",
+    ".py",
+    ".cmake",
+    ".toml",
+}
 # Files whose comments start at `#`: the UI scripts, CMake and TOML files, and Python. A `.txt` file elsewhere is data.
 HASH_COMMENTS = {".txt", ".py", ".cmake", ".toml"}
 UI_SCRIPTS = "tests/ui-scripts/"

@@ -16,10 +16,11 @@
  */
 
 #include "ui/controls/takeover.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
 
-#include <algorithm>
-#include <cmath>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::controls {
 

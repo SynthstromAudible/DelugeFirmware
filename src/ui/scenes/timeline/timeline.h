@@ -77,9 +77,7 @@
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 
-#include <array>
-#include <bitset>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 class Slides;

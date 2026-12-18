@@ -2,12 +2,12 @@
 
 #include "ui/views/oled/detail/layout.h"
 #include "ui/widgets/oled/counters.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/waveform.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

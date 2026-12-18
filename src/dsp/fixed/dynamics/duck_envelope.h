@@ -17,13 +17,11 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/dynamics/hit_strength.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief DuckEnvelope: the sidechain's duck as a control kernel, with its attack and release curves.

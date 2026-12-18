@@ -18,9 +18,7 @@
 
 #include "dsp/core/sample.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The wavetable's frame-axis map: resampling and smoothing a table's frames as one linear map, a mirrored DCT-I

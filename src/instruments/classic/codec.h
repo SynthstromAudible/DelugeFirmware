@@ -19,14 +19,12 @@
 
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/param.h"
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::instruments::classic {
 
@@ -74,6 +72,12 @@ struct SoundPieces {
 /// @brief The top-level keys of a sound element the instrument writes, in file order.
 /// @return The keys.
 [[nodiscard]] std::span<const std::string_view> state_keys();
+
+/// @brief Whether @p target, a param or a cable depth, is live in the synth mode of the sound @p state holds: a save
+/// writes only the playing engines' params, and the cables rooted at them.
+/// @param state A classic sound's state; any other is taken as live everywhere.
+/// @param target A param id or a cable depth id.
+[[nodiscard]] bool target_is_live(const plugin::StateHandle& state, plugin::ParamId target);
 
 /// @brief Whether @p key, at the top of a sound element, is one the instrument writes.
 /// @param key An entry name.

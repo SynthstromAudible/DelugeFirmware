@@ -16,18 +16,16 @@
  */
 
 #include "storage/cluster/cluster.h"
-#include "definitions_cxx.hpp"
+#include "base/panic.h"
+#include "board_config.h"
+#include "definitions.h"
 #include "memory/general_memory_allocator.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_cache.h"
 #include "storage/audio/audio_file_manager.h"
-#include "util/misc.h"
 
 #include "deluge_storage_resource.h" // resource manager: manager-owned clusters lease instead of queueing
-#include <algorithm>
-#include <cstddef>
-#include <cstring>
-#include <type_traits>
+import std.compat;
 
 // ComputedChunk must stay standard-layout + non-polymorphic: it's placement-new'd into a raw slab
 // slot (as a pure metadata header) and its payload lives, via payload_, elsewhere in the same slot.

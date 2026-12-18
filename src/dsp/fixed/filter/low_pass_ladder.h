@@ -20,7 +20,6 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/one_pole.h"
@@ -29,11 +28,7 @@
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief LowPassLadder: the transistor-ladder low-pass as a processor kernel, its noise a policy.

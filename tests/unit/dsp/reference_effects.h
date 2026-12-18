@@ -38,7 +38,7 @@
 
 #pragma once
 
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
 #include "raw_curves.h"
 #include "raw_frame.h"
@@ -356,7 +356,9 @@ public:
 	}
 
 	/// The metronome's setVolume.
-	static uint32_t volume(int32_t linearParam) { return (exp(float(linearParam) / 200.0f) - 1.0) * float(1 << 27); }
+	static uint32_t volume(int32_t linearParam) {
+		return (std::exp(double{float(linearParam) / 200.0f}) - 1.0) * float(1 << 27);
+	}
 
 	uint32_t phase{};
 	uint32_t phaseIncrement{};

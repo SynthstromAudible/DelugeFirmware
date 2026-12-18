@@ -1,8 +1,10 @@
 #include "modulation/sync.h"
-#include "music/note_length.h"
 #include "plugin/types/display_mapping.h"
 
-#include <utility>
+import std.compat;
+#include <etl/string.h>
+
+import deluge.music.note_length;
 
 int32_t wrapSwingIntervalSyncLevel(int32_t value) {
 	return deluge::plugin::wrap_swing_interval(value);

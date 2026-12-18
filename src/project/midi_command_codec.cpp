@@ -17,16 +17,11 @@
 
 #include "project/midi_command_codec.h"
 
+#include "project/midi_device_ref.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 
@@ -39,28 +34,28 @@ namespace {
 Value hex_text(uint32_t value, int digits) {
 	char text[11];
 	std::snprintf(text, sizeof text, "0x%0*X", digits, value);
-	return Value::makeScalar(text);
+	return Value::make_text(text);
 }
 
 } // namespace
 
 Value encode_device(const MidiDeviceRef& device) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	std::visit(
 	    [&map](const auto& kind) {
 		    using Kind = std::decay_t<decltype(kind)>;
 		    if constexpr (std::is_same_v<Kind, MidiDin>) {
-			    map.set("port", Value::makeScalar("din"));
+			    map.set("port", Value::make_text("din"));
 		    }
 		    else if constexpr (std::is_same_v<Kind, MidiUsbUpstream>) {
-			    map.set("port", Value::makeScalar(std::string{kUpstreamPortWords[upstream_index(kind)]}));
+			    map.set("port", Value::make_text(std::string{kUpstreamPortWords[upstream_index(kind)]}));
 		    }
 		    else {
-			    map.set("name", Value::makeScalar(kind.name));
+			    map.set("name", Value::make_text(kind.name));
 			    map.set("vendorId", hex_text(kind.vendor_id, 4));
 			    map.set("productId", hex_text(kind.product_id, 4));
 			    if (kind.port) {
-				    map.set("hostPort", Value::makeNumber(*kind.port));
+				    map.set("hostPort", Value::make_integer(*kind.port));
 			    }
 		    }
 	    },
@@ -69,7 +64,7 @@ Value encode_device(const MidiDeviceRef& device) {
 }
 
 std::optional<MidiDeviceRef> decode_device(const Value& node) {
-	if (!node.isMap()) {
+	if (!node.is_map()) {
 		return std::nullopt;
 	}
 	if (const std::string* port = text_of(node.find("port"))) {

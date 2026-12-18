@@ -19,13 +19,15 @@
 
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
 #include "model/drum/drum.h"
-#include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "project/containers.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 
-#include <unordered_map>
-#include <utility>
+import std.compat;
 
 namespace deluge::model {
 namespace {

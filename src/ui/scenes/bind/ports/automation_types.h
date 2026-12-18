@@ -3,12 +3,10 @@
 /// @file
 /// @brief The automation scene's shared vocabulary: the types its ports and its scene both speak.
 
-#include "project/clip_address.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

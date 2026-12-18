@@ -1,0 +1,172 @@
+# The include gate (scripts/check_includes.py): every C/C++ file we own includes exactly what it uses, judged under
+# each build config below. docs/dev/includes.md has the rules.
+
+trees = ["src/", "include/", "tests/"]
+
+# Headers every file includes after all its others: CppSpec's macros (`context`, `subject`, `it`, ...) rewrite any
+# later header that uses those names. Every header of ours that includes one comes last too.
+last = ["cppspec.hpp"]
+
+# Include roots beyond scripts/layers.toml's, for finding which files include a header.
+include_roots = ["tests", "include"]
+
+# Headers judged as C (with a C entry's flags): the libdeluge C ABI, which C and C++ both include.
+c_headers = ["include/libdeluge/*"]
+
+[config.device]
+database = "build/compile_commands.json"
+build_config = "RelWithDebInfo"
+# ./dbt configure writes it (the driver asks for that rather than running it).
+configure = []
+
+# The host test tree configured on its own and never built: without the specs' precompiled header, which would hide a
+# spec's missing include of CppSpec.
+[config.host]
+database = "build/includes-host/compile_commands.json"
+build_config = "Debug"
+configure = ["cmake", "-S", "tests/trees/host", "-B", "build/includes-host", "-G", "Ninja Multi-Config", "-DDELUGE_TEST_PCH=OFF"]
+
+# The host simulator app, configured on its own as `./dbt test` configures build/host-app, and never built: it compiles
+# the legacy tree with DELUGE_HOST, whose code neither the device nor the host tests see.
+[config.host-app]
+database = "build/includes-host-app/compile_commands.json"
+build_config = "Debug"
+configure = ["cmake", "-S", "src/platform/host", "-B", "build/includes-host-app", "-G", "Ninja", "-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]
+
+[[exclude]]
+pattern = "src/platform/*"
+reason = "the device crate's C and the host BSP's shims of system headers; neither database builds them"
+
+[[exclude]]
+pattern = "src/deluge/bench/*"
+reason = "the DSP bench, built only into the bench image (DELUGE_DSP_BENCH)"
+
+[[exclude]]
+pattern = "src/deluge/model/song/clip_iterators.cpp"
+reason = "its unit test compiles it against mocks that shadow the real clip and song headers"
+
+[[exclude]]
+pattern = "tests/component/*"
+reason = "differential, fuzz and stress drivers, each built by its own harness tree"
+
+[[exclude]]
+pattern = "tests/unit/dsp/arm/*"
+reason = "built only in the ARM unit tree"
+
+[[exclude]]
+pattern = "tests/unit/dsp/core/*"
+reason = "built only in the ARM unit tree (the A9 instruction specs and probes)"
+
+[[exclude]]
+pattern = "tests/unit/deluge/storage/audio/stream/convert_simd_neon_parity_spec.cpp"
+reason = "built only in the ARM unit tree"
+
+[[exclude]]
+pattern = "tests/unit/plugin/param_mapping_sweep.cpp"
+reason = "the 2^32-word sweep, compiled by its own script"
+
+[[exclude]]
+pattern = "src/deluge/gui/l10n/g_*.cpp"
+reason = "generated into the tree by src/deluge/gui/l10n/generate.py on every build; the generator writes its includes"
+
+[[exclude]]
+pattern = "src/storage/sample/convert/cpp/*"
+reason = "the convert crate's C++ shim, compiled by its build.rs"
+
+[[facade]]
+header = "src/instruments/classic/words.h"
+reason = "the instrument's words are the synth's enums by name: the UI reaches them through the instrument"
+
+[[facade]]
+header = "src/instruments/classic/state_access.h"
+reason = "the UI reads and writes the sources' states through the instrument's state access"
+
+[[facade]]
+header = "src/instruments/classic/sound_state.h"
+reason = "the UI holds a sound's state, composed of its sources' states, through the instrument"
+
+[[facade]]
+header = "src/effects/compressor.h"
+reason = "the UI shows the compressor through the effect: its DSP display functions and the Q values they take"
+
+[[facade]]
+header = "src/definitions.h"
+reason = "the legacy tree reaches freezeWithError and FREEZE_WITH_ERROR through it"
+
+[[facade]]
+header = "src/deluge/util/functions.h"
+reason = "the legacy tree's helpers, split into cfunctions.h and name_compare.h without changing their includers"
+
+[[facade]]
+header = "src/deluge/io/debug/log.h"
+reason = "<string> must be seen before printf.h redefines the string formatting functions"
+
+[[facade]]
+header = "src/deluge/gui/colour/rgb.h"
+reason = "the legacy tree's name for ui/gfx/grid/rgb.h"
+
+[[facade]]
+header = "src/deluge/gui/colour/palette.h"
+reason = "the legacy tree's name for ui/gfx/grid/palette.h"
+
+[[facade]]
+header = "src/deluge/gui/colour/colour.h"
+reason = "the legacy tree's one include for RGB and the palette"
+
+[[facade]]
+header = "src/deluge/io/midi/midi_device.h"
+reason = "the legacy tree's name for io/midi/device_app.h"
+
+[[facade]]
+header = "src/deluge/io/midi/device_specific/specific_midi_device.h"
+reason = "the legacy tree's one include for the device-specific MIDI devices"
+
+# Headers the engine must never insert or remove (regexes matched against a header's path suffix), each with why.
+
+[[ignore]]
+regex = "simde/.*"
+reason = "SIMDe's internal headers, which the host build's <arm_neon.h> reaches; code includes <arm_neon.h>"
+
+[[ignore]]
+regex = "/compare"
+reason = "a defaulted operator<=> needs <compare>, which the engine does not see; it is kept by hand"
+
+[[ignore]]
+regex = "cppspec-src/include/.*"
+reason = "CppSpec, whose public interface is <cppspec.hpp> (its umbrella does not yet mark its includes exported); specs include it by hand"
+
+[[ignore]]
+regex = "support/printers/.*"
+reason = "the specs' printers: operator<< that CppSpec calls inside its templates, which the engine does not see; specs include them by hand"
+
+[[ignore]]
+regex = "support/matchers/.*"
+reason = "the specs' matchers: functions CppSpec's expectations call inside its templates, which the engine does not see; specs include them by hand"
+
+[[ignore]]
+regex = "<.*>"
+language = "c++"
+reason = "the standard library's headers the engine knows by name (std::optional is <optional>'s), which it matches as <name>: every C++ compile imports std and std.compat, so no file includes one for what it uses"
+
+[[ignore]]
+regex = "c\\+\\+/[^/]+/.*"
+language = "c++"
+reason = "the C++ library's headers by path (libstdc++'s include/c++/<version>/, libc++'s include/c++/v1/), as the engine matches a header it found through an include rather than by name, internal ones (bits/) included"
+
+[[ignore]]
+regex = "include/(assert|complex|ctype|errno|fenv|float|inttypes|iso646|limits|locale|math|setjmp|signal|stdalign|stdarg|stdatomic|stdbit|stdbool|stdckdint|stddef|stdint|stdio|stdlib|stdnoreturn|string|tgmath|threads|time|uchar|wchar|wctype)\\.h"
+language = "c++"
+reason = "the C library's standard headers, whose names std.compat exports to every C++ compile; a file that needs one of their macros includes it itself"
+
+[[ignore]]
+regex = ".*\\.cppm"
+language = "c++"
+reason = "a named module's units: a file imports the module (import deluge.music.core), which the engine does not see"
+
+[[ignore]]
+regex = "argon(/.*)?\\.hpp"
+reason = "Argon, whose public interface is <argon.hpp> (the layers allow nothing else); code includes it by hand"
+
+[[facade]]
+header = "include/libdeluge/libdeluge.h"
+reason = "the libdeluge umbrella: bindgen generates the Rust bindings from it, and C users take the whole ABI from it"

@@ -16,6 +16,11 @@
  */
 
 #include "model/fx/chain_codec.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "io/midi/learned_midi.h"
+#include "model/fx/effects_owner.h"
 #include "model/project_bridge/main_values.h"
 
 #include "arp/params.h"
@@ -31,17 +36,26 @@
 #include "model/project_bridge/param_serialization.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/sync.h"
+#include "plugin/plugin.h"
 #include "processing/sound/sound.h"
+#include "project/controller_mapping.h"
+#include "project/main_keys.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
+#include "serialization/schema/extras.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "synth/modulation/cable.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <cstring>
-#include <vector>
+import std.compat;
 
 namespace deluge::model {
 
@@ -135,8 +149,8 @@ void writeMainKeys(Serializer& writer, const serialization::schema::Extras& kept
 	if (kept.empty()) {
 		return;
 	}
-	auto attributes = serialization::Value::makeMap();
-	auto body = serialization::Value::makeMap(); // a listed key with a body has no home written this way
+	auto attributes = serialization::Value::make_map();
+	auto body = serialization::Value::make_map(); // a listed key with a body has no home written this way
 	if (at.empty()) {
 		project::write_main_keys(kept, home, attributes, body);
 	}
@@ -281,10 +295,10 @@ void readEffectsFromElement(EffectsOwner owner, const serialization::Value& elem
 	owner.binding->delay_type_pending = !effects::saves_delay_type(element);
 	ModFXParam param = owner.view->modFXParam();
 	FilterType type = owner.view->filterType();
-	if (const serialization::Value* word = element.find("modFXCurrentParam"); word && word->isScalar()) {
+	if (const serialization::Value* word = element.find("modFXCurrentParam"); word && word->is_scalar()) {
 		param = stringToModFXParam(word->str().c_str());
 	}
-	if (const serialization::Value* word = element.find("currentFilterType"); word && word->isScalar()) {
+	if (const serialization::Value* word = element.find("currentFilterType"); word && word->is_scalar()) {
 		type = stringToFilterType(word->str().c_str());
 	}
 	owner.view->write(param, type);

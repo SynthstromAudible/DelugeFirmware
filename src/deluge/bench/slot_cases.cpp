@@ -27,9 +27,7 @@
 #include "project/lane_write_scope.h"
 #include "project/slot_writer.h"
 #include "project/song.h"
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::bench {
 namespace {

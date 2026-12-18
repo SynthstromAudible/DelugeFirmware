@@ -2,6 +2,7 @@
 /// @brief A kit row's new sample drum, made by the model: named uniquely among the kit's drums, set on the row with its
 ///        default params, and filed with no undo step (as `main`'s drum creator files none).
 
+#include "definitions_cxx.hpp"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -16,11 +17,10 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <string>
 
-#include "support/spec_main.h"
+#include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
 

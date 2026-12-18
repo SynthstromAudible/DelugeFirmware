@@ -17,11 +17,7 @@
 
 #pragma once
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::plugin {
 

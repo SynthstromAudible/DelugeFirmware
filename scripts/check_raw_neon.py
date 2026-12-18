@@ -47,7 +47,7 @@ from check_fixed_point_raw import strip_comments
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST_PATH = REPO_ROOT / "scripts" / "raw_neon_allowlist.txt"
 SCOPE = ("src",)
-SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inc"}
+SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".cppm", ".h", ".hh", ".hpp", ".inc"}
 EXEMPT = frozenset(
     {
         "src/dsp/core/fixed_point_neon.h",

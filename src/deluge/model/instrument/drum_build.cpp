@@ -17,6 +17,8 @@
 
 #include "model/instrument/drum_build.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/deluge_synth.h"
 #include "memory/general_memory_allocator.h"
 #include "model/drum/drum.h"
@@ -26,9 +28,10 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "project/doc_drum.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 
-#include <utility>
+import std;
 
 namespace deluge::model {
 

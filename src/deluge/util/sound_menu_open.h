@@ -20,9 +20,7 @@
 #include "definitions_cxx.hpp" // ActionResult
 #include "model/lane_owner.h"
 #include "project/owner_key.h"
-#include <optional>
-
-#include <cstdint>
+import std.compat;
 
 class ParamManagerForTimeline;
 

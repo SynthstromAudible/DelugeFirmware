@@ -21,22 +21,26 @@
 // is pinned by digest.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/chamberlin_svf.h"
 
 #include "float_kernel_records.h"
-#include "layered_drum_spec_helpers.h"
 #include "spectrum.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
-#include <cstdint>
+#include <cstddef>
 #include <limits>
 #include <numbers>
 #include <vector>
 
+#include "layered_drum_spec_helpers.h"
+#include "macro_spec_helpers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

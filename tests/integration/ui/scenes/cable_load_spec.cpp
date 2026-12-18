@@ -2,18 +2,21 @@
 /// @brief A sound's patch cables as a load reads them (`bridge::loadCables`): a file holding more than a param manager
 ///        can keeps the first 32 and says so with too many patch cables, and the load goes on (main #5403).
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "serialization/tree.h"
 
+#include "serialization/value.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
@@ -24,13 +27,13 @@ using deluge::serialization::Value;
 
 /// @brief A `patchCables` node of @p count cables from LFO 1, each to its own param.
 Value lfo_cables(size_t count) {
-	Value cables = Value::makeArray();
+	Value cables = Value::make_array();
 	for (size_t i = 0; i < count; ++i) {
-		Value cable = Value::makeMap();
-		cable.set("source", Value::makeScalar("lfo1"));
-		cable.set("destination", Value::makeScalar(std::string(deluge::instruments::classic::kParams[i].file_name)));
-		cable.set("amount", Value::makeScalar("0x10000000"));
-		Value box = Value::makeMap();
+		Value cable = Value::make_map();
+		cable.set("source", Value::make_text("lfo1"));
+		cable.set("destination", Value::make_text(std::string(deluge::instruments::classic::kParams[i].file_name)));
+		cable.set("amount", Value::make_text("0x10000000"));
+		Value box = Value::make_map();
 		box.set("patchCable", std::move(cable));
 		cables.append(std::move(box));
 	}

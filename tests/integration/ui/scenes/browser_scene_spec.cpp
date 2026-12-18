@@ -24,12 +24,29 @@
 /// @note The spec may include `gui/` (for `l10n::String` ids); the library
 ///       may not. Same rule `menu_scene_spec.cpp` and `context_menu_scene_spec.cpp` run under.
 
-#include "gui/ui/menu_view_of.h"
+#include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "io/file.hpp"
+#include "libdeluge/board.h"
+#include "memory/heaps.h"
+#include "modulation/action/action_type.h"
 #include "project/lane_write_scope.h"
+#include "support/browser_host_fake.h"
 #include "support/peak_seed.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/favourites.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/browser/core/favourites_row.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
@@ -37,12 +54,18 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "base/notify/notice_queue.h"
 #include "ui/shell/notices.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/metrics.h"
+#include "ui/views/oled/browser.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/views/waveform/view.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/favourites.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 
 #include "ui/gfx/oled/icons.h"
@@ -52,7 +75,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/waveform/waveform_renderer.h"
-#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -85,28 +107,23 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/browser_request_printer.h"
 #include "support/printers/rgb_printer.h"
-#include "unit/ui/gfx/support/golden.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/record_state.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-#include "base/error.h"
 #include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
-#include "project/note_address.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/favourites.h"
@@ -118,6 +135,11 @@
 #include <expected>
 #include <span>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -3915,7 +3937,7 @@ describe browser_scene_reference_rows("browser_scene: the reference rows", $ {
     // clang-format on
 
     DELUGE_SPEC(browser_scene_spec, browser_descriptors, browser_composition, browser_open, browser_in_flight,
-                browser_navigation, browser_typing, browser_accept, browser_main_pixels, browser_goldens,
-                browser_long_press, browser_slicer_doors, browser_preview, browser_pads, browser_keyboard,
-                browser_scroll, browser_record_delete, browser_favourites, browser_present,
-                browser_scene_reference_rows)
+	            browser_navigation, browser_typing, browser_accept, browser_main_pixels, browser_goldens,
+	            browser_long_press, browser_slicer_doors, browser_preview, browser_pads, browser_keyboard,
+	            browser_scroll, browser_record_delete, browser_favourites, browser_present,
+	            browser_scene_reference_rows)

@@ -1,6 +1,13 @@
 #include "ui/scenes/services/clip_composite.h"
+#include "project/clip_address.h"
+#include "project/note_probability.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/views/grid/row_composite.h"
+#include "ui/widgets/grid/rows.h"
 
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

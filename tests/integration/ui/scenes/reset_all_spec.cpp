@@ -21,8 +21,10 @@
 
 #include "support/host_flash.h"
 
-#include "cppspec.hpp"
+#include "ui/widgets/core/style.h"
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace PadLEDs {

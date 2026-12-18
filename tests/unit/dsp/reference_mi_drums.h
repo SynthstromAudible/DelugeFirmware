@@ -522,7 +522,7 @@ public:
 
 	/// @brief The four parameters Morph hands Configure, without configuring.
 	std::array<uint16_t, 4> morph_parameters(uint16_t x, uint16_t y) const {
-		const uint16_t(*map)[4] = sd_range_ ? sd_map : bd_map;
+		const uint16_t (*map)[4] = sd_range_ ? sd_map : bd_map;
 		std::array<uint16_t, 4> parameters{};
 		for (uint8_t i = 0; i < 4; ++i) {
 			uint16_t x_integral = (x >> 14) << 1;

@@ -1,12 +1,21 @@
 #include "instruments/classic/codec.h"
 
 #include "instruments/classic/record_edit.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/sync.h"
+#include "serialization/value.h"
 #include "support/record_state.h"
-#include <cppspec.hpp>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;
@@ -27,7 +36,7 @@ void add_range(SoundState& s, SourceId id, deluge::synth::SourceRange range) {
 }
 std::string text(const Value& map, const char* key) {
 	const Value* v = map.find(key);
-	return v != nullptr && v->isScalar() ? v->str() : std::string("(none)");
+	return v != nullptr && v->is_scalar() ? v->str() : std::string("(none)");
 }
 } // namespace
 
@@ -44,8 +53,8 @@ describe codec_encode("the Deluge instrument writes its state", ${
 		deluge::test::set(s, "transpose", "-12");
 		deluge::test::set(s, "cents", "7");
 		// The send is the host's, placed among the instrument's own
-		Value host = Value::makeMap();
-		host.set("sideChainSend", Value::makeNumber(5));
+		Value host = Value::make_map();
+		host.set("sideChainSend", Value::make_integer(5));
 		expect(keys(encode_pieces(s, {}, std::nullopt, &host).head))
 		    .to_equal(std::vector<std::string>{"polyphonic", "voicePriority", "sideChainSend", "mode", "transpose",
 		                                       "cents"});
@@ -156,10 +165,10 @@ describe codec_encode("the Deluge instrument writes its state", ${
 		SoundState s;
 		deluge::test::set(s, "maxVoices", "8");
 		// The MIDI output is the host's, placed between the body and the delay
-		Value host = Value::makeMap();
-		Value midi = Value::makeMap();
-		midi.set("channel", Value::makeNumber(3));
-		midi.set("noteForDrum", Value::makeNumber(255));
+		Value host = Value::make_map();
+		Value midi = Value::make_map();
+		midi.set("channel", Value::make_integer(3));
+		midi.set("noteForDrum", Value::make_integer(255));
 		host.set("midiOutput", std::move(midi));
 		SoundPieces p = encode_pieces(s, {}, std::nullopt, &host);
 		expect(text(p.max_voices, "maxVoices")).to_equal(std::string("8"));

@@ -1,7 +1,9 @@
+#include "dsp/core/fixed_point.h"
 #include "effects/chain_core.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using deluge::dsp::Q;
 

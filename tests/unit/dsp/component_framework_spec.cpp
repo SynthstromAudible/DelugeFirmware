@@ -16,13 +16,14 @@
  */
 #include "dsp/core/concepts.h"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/types.h"
+#include "dsp/core/sample.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

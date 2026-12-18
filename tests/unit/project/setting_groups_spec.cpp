@@ -1,20 +1,39 @@
+#include "plugin/types/setting.h"
 #include "project/arp_codec.h"
+#include "project/arp_record.h"
+#include "project/clip_address.h"
 #include "project/clip_values.h"
+#include "project/doc_clip.h"
+#include "project/doc_note_row.h"
+#include "project/note_address.h"
+#include "project/reverb_settings.h"
 #include "project/schema/values_schema.h"
+#include "project/sequence_direction.h"
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "project/structure_codec.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/song_settings_printer.h"
 #include "support/scale_presets.h"
 
-#include "cppspec.hpp"
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include "support/matchers/value_matchers.h"
 
-#include <bit>
-#include <string>
-#include <vector>
+import deluge.music.core;
+
+#include "cppspec.hpp"
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;
@@ -62,7 +81,7 @@ std::string round_trip(Song& song, SettingGroupId group, const SettingOwner& own
 			continue; // derived from the arp's fields: "custom" reads back as the preset they make
 		}
 		for (const std::string& value : legal_values(row)) {
-			if (!write_setting(song, address, row.path, Value::makeScalar(value))) {
+			if (!write_setting(song, address, row.path, Value::make_text(value))) {
 				return std::string{row.path} + "=" + value + " refused";
 			}
 			const std::optional<Value> back = read_setting(song, address, row.path);
@@ -87,22 +106,22 @@ describe setting_groups_song("the song settings group", $ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
 		const ReverbSettings before = song.reverb;
-		expect(write_setting(song, address, "reverb/model", Value::makeScalar("9"))).to_be_false();
-		expect(write_setting(song, address, "no/such/path", Value::makeScalar("1"))).to_be_false();
+		expect(write_setting(song, address, "reverb/model", Value::make_text("9"))).to_be_false();
+		expect(write_setting(song, address, "no/such/path", Value::make_text("1"))).to_be_false();
 		expect(song.reverb).to_equal(before);
 	});
 
 	it("keeps the reverb model in the record", _ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
-		expect(write_setting(song, address, "reverb/model", Value::makeScalar("1"))).to_be_true();
+		expect(write_setting(song, address, "reverb/model", Value::make_text("1"))).to_be_true();
 		expect(static_cast<int>(song.reverb.model)).to_equal(1);
 	});
 
 	it("disables one preset scale per path, leaving the others", _ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
-		expect(write_setting(song, address, "scales/disabled/3", Value::makeScalar("1"))).to_be_true();
+		expect(write_setting(song, address, "scales/disabled/3", Value::make_text("1"))).to_be_true();
 		expect(song.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
 		expect(std::popcount(deluge::music::built_in_scales().bits_of(song.scale.disabled_scales))).to_equal(1);
 	});
@@ -113,7 +132,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 		Song song;
 		(void)(*song.output_structure.write(7));
 		const SettingAddress track{SettingGroupId::TRACK, TrackAddress{.output_id = 7}};
-		expect(write_setting(song, track, "name", Value::makeScalar("KEYS"))).to_be_true();
+		expect(write_setting(song, track, "name", Value::make_text("KEYS"))).to_be_true();
 		const SettingAddress reverb{SettingGroupId::SONG, SongAddress{}};
 		const Song& held = song;
 		for (const auto& [address, path] : {std::pair{track, std::string_view{"name"}},
@@ -145,7 +164,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("refuses an owner that does not resolve, reading and writing", _ {
 		Song song;
 		const SettingAddress missing{SettingGroupId::TRACK, TrackAddress{.output_id = 999}};
-		expect(write_setting(song, missing, "name", Value::makeScalar("X"))).to_be_false();
+		expect(write_setting(song, missing, "name", Value::make_text("X"))).to_be_false();
 		expect(read_setting(song, missing, "name").has_value()).to_be_false();
 	});
 
@@ -180,11 +199,11 @@ describe setting_groups_owners("the owner setting groups", $ {
 		expect(read_setting(song, lane, "sideChainSend")->str()).to_equal(std::string{"0"});
 		expect(read_setting(song, lane, "midiOutput/channel")->str()).to_equal(std::string{"255"});
 		expect(read_setting(song, lane, "midiOutput/noteForDrum")->str()).to_equal(std::string{"255"});
-		expect(write_setting(song, lane, "midiOutput/channel", Value::makeScalar("3"))).to_be_true();
+		expect(write_setting(song, lane, "midiOutput/channel", Value::make_text("3"))).to_be_true();
 		expect(drum.instrument->routing.midi_channel).to_equal(std::optional<uint8_t>{3});
-		expect(write_setting(song, lane, "midiOutput/channel", Value::makeScalar("255"))).to_be_true();
+		expect(write_setting(song, lane, "midiOutput/channel", Value::make_text("255"))).to_be_true();
 		expect(drum.instrument->routing.midi_channel.has_value()).to_be_false();
-		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::makeScalar("72"))).to_be_true();
+		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::make_text("72"))).to_be_true();
 		expect(drum.instrument->routing.midi_note).to_equal(std::optional<uint8_t>{72});
 		expect(sound_routing(std::as_const(song), lane.owner)).to_equal(&drum.instrument->routing);
 	});
@@ -195,7 +214,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 		drum.instrument.emplace();
 		const SettingAddress lane{SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}};
 		const SettingRecordSnapshot before = snapshot_setting_record(song, lane);
-		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::makeScalar("72"))).to_be_true();
+		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::make_text("72"))).to_be_true();
 		expect(restore_setting_record(song, lane, before)).to_be_true();
 		expect(drum.instrument->routing.midi_note.has_value()).to_be_false();
 	});
@@ -204,7 +223,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 		Song song;
 		(void)(*song.output_structure.write(7));
 		const SettingAddress track{SettingGroupId::SOUND_ROUTING, TrackAddress{.output_id = 7}};
-		expect(write_setting(song, track, "sideChainSend", Value::makeScalar("1"))).to_be_false();
+		expect(write_setting(song, track, "sideChainSend", Value::make_text("1"))).to_be_false();
 		expect(read_setting(song, track, "sideChainSend").has_value()).to_be_false();
 		expect(sound_routing(song, track.owner)).to_be_null();
 	});
@@ -264,14 +283,14 @@ describe setting_groups_owners("the owner setting groups", $ {
 		(void)song.clip_structure.getOrCreate(7);
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7}};
 		expect(read_setting(song, arp, "arpeggiator/preset")->str()).to_equal(std::string{"off"});
-		expect(write_setting(song, arp, "arpeggiator/preset", Value::makeScalar("down"))).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("down"))).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/arpMode")->str()).to_equal(std::string{"arp"});
 		expect(read_setting(song, arp, "arpeggiator/octaveMode")->str()).to_equal(std::string{"down"});
 		expect(read_setting(song, arp, "arpeggiator/noteMode")->str()).to_equal(std::string{"down"});
 		expect(read_setting(song, arp, "arpeggiator/preset")->str()).to_equal(std::string{"down"});
-		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::makeScalar("random"))).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::make_text("random"))).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/preset")->str()).to_equal(std::string{"custom"});
-		expect(write_setting(song, arp, "arpeggiator/preset", Value::makeScalar("off"))).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("off"))).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/arpMode")->str()).to_equal(std::string{"off"});
 		expect(read_setting(song, arp, "arpeggiator/noteMode")->str()).to_equal(std::string{"random"});
 	});
@@ -280,8 +299,8 @@ describe setting_groups_owners("the owner setting groups", $ {
 		Song song;
 		(void)song.clip_structure.getOrCreate(7);
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7}};
-		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::makeScalar("walk3"))).to_be_true();
-		expect(write_setting(song, arp, "arpeggiator/preset", Value::makeScalar("custom"))).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::make_text("walk3"))).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("custom"))).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/arpMode")->str()).to_equal(std::string{"arp"});
 		expect(read_setting(song, arp, "arpeggiator/noteMode")->str()).to_equal(std::string{"up"});
 	});
@@ -292,7 +311,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7}};
 		expect(read_setting(song, arp, "arpeggiator/noteProbability")->str()).to_equal(std::string{"-1"});
 		expect(holds_setting(song, arp, "arpeggiator/rate")).to_be_false();
-		expect(write_setting(song, arp, "arpeggiator/rate", Value::makeScalar("12"))).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/rate", Value::make_text("12"))).to_be_true();
 		expect(holds_setting(song, arp, "arpeggiator/rate")).to_be_true();
 		expect(host_value(*song.clip_structure.find(7)->values.arp, "arpeggiator/rate")).to_equal(std::optional<int32_t>{12});
 	});
@@ -335,8 +354,8 @@ describe setting_groups_owners("the owner setting groups", $ {
 	});
 
 	it("decodes an arp's mode from the single mode word of older files", _ {
-		Value element = Value::makeMap();
-		element.set("mode", Value::makeScalar("both"));
+		Value element = Value::make_map();
+		element.set("mode", Value::make_text("both"));
 		ArpRecord back;
 		decode(element, back, std::nullopt);
 		expect(static_cast<int>(back.mode)).to_equal(1);
@@ -346,10 +365,10 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("reads a clip's and a sound kit row's arp from the document", _ {
 		DocClip clip;
-		Value clipElement = Value::makeMap();
-		Value arp = Value::makeMap();
-		arp.set("arpMode", Value::makeScalar("arp"));
-		arp.set("numOctaves", Value::makeScalar("3"));
+		Value clipElement = Value::make_map();
+		Value arp = Value::make_map();
+		arp.set("arpMode", Value::make_text("arp"));
+		arp.set("numOctaves", Value::make_text("3"));
 		clipElement.set("arpeggiator", arp);
 		expect(decode(clipElement, clip).has_value()).to_be_true();
 		expect(clip.values.arp.has_value()).to_be_true();
@@ -378,5 +397,5 @@ describe setting_groups_owners("the owner setting groups", $ {
 int setting_groups_spec(int argc, char** const argv) {
 	return CppSpec::parse(argc, argv).add_specs(setting_groups_song, setting_groups_owners).exec().is_success()
 	           ? EXIT_SUCCESS
-	           : EXIT_FAILURE;
+			   : EXIT_FAILURE;
 }

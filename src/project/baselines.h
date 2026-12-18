@@ -31,16 +31,12 @@
 #include "project/parts.h"
 #include "project/record_store.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 
 class Song;
+struct SongDocument;
 
 /// @brief A cable route's baseline: its amount, and its polarity with it (#5425 keeps the two together).
 struct RouteBaseline {
@@ -59,7 +55,25 @@ struct DocBaselines {
 	/// An undo restores each param, route and CC on its own (parts.h).
 	auto parts() { return std::tie(params, routes, ccs); }
 	[[nodiscard]] auto parts() const { return std::tie(params, routes, ccs); }
-	bool operator==(const DocBaselines&) const = default;
+
+	/// @brief Whether @p a and @p b hold the same baselines: a param or CC at 0 is the same as none, as each reads 0; a
+	/// route is the same only as itself, as a held route keeps its polarity at amount 0.
+	friend bool operator==(const DocBaselines& a, const DocBaselines& b) {
+		return same_nonzero(a.params, b.params) && a.routes == b.routes && same_nonzero(a.ccs, b.ccs);
+	}
+
+private:
+	/// @brief Whether @p a and @p b hold the same nonzero entries.
+	template <class Map>
+	[[nodiscard]] static bool same_nonzero(const Map& a, const Map& b) {
+		const auto covered = [](const Map& from, const Map& in) {
+			return std::ranges::all_of(from, [&](const auto& entry) {
+				const auto found = in.find(entry.first);
+				return entry.second == 0 || (found != in.end() && found->second == entry.second);
+			});
+		};
+		return covered(a, b) && covered(b, a);
+	}
 };
 
 static_assert(parts_cover<DocBaselines>(), "every member of DocBaselines is in its parts()");
@@ -78,12 +92,26 @@ struct Baselines {
 	/// polarity.
 	[[nodiscard]] bool holds_route(const OwnerId& owner, plugin::ParamId depth) const;
 	[[nodiscard]] int32_t cc(const OwnerId& owner, uint8_t cc) const;
+
+	/// @brief Whether @p a and @p b give every owner the same table, whichever versions hold them: an owner with none
+	/// is the same as one whose table holds nothing but zeros.
+	friend bool operator==(const Baselines& a, const Baselines& b) {
+		const auto covered = [](const Baselines& from, const Baselines& in) {
+			return std::ranges::all_of(from.by_owner, [&](const auto& entry) {
+				const DocBaselines* other = in.of(entry.first);
+				return entry.second == (other != nullptr ? *other : DocBaselines{});
+			});
+		};
+		return covered(a, b) && covered(b, a);
+	}
 };
 
 /// @brief The owner whose baselines the lanes of @p lane_owner are offsets from: a synth's, kit's or audio or MIDI
 /// track's (a clip's lanes over its track's), a sound drum's, the song's for its own params; nullopt for a melodic
 /// row's (its baseline is 0).
 [[nodiscard]] std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner);
+/// @copydoc baseline_owner_of(const Song&, const OwnerKey&)
+[[nodiscard]] std::optional<OwnerId> baseline_owner_of(const SongDocument& song, const OwnerKey& lane_owner);
 
 /// @brief The baseline the lane at @p address is an offset from: its owner's for its param, route or CC; 0 for
 /// expression, the arp and an owner with none.
@@ -103,7 +131,12 @@ struct NamedBaselines {
 	bool routes{false};                      ///< a route table: a route it leaves out has amount 0
 	bool ccs{false};                         ///< a CC table: a CC it leaves out is 0
 	std::vector<plugin::ParamId> polarities; ///< the routes whose polarity a table names
+	bool operator==(const NamedBaselines&) const = default;
 };
+
+/// @brief Whether the table of @p owner in @p song names param @p id: a set holds a slot for every param of its block,
+/// some of which its owner may not have.
+using ParamNamed = bool (*)(const Song& song, const OwnerId& owner, plugin::ParamId id);
 
 /// @brief The depth id of the cable a set's cable list (DocParamManager::cables) names as @p cable: the host decodes
 /// the runtime's word it is held by.
@@ -151,7 +184,13 @@ inline constexpr std::size_t kMaxRoutesPerSet = 32;
 /// @param song     The song, as read.
 /// @param named    Each owner's tables, for a file that names its baselines in part.
 /// @param depth_of How a set's cable list names a cable's depth (a route's polarity is its cable's).
-void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr);
+/// @param names    Which params an owner's table names: a set's slot for a param no table names holds no baseline.
+///                 Unset, every slot does.
+void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr,
+                    ParamNamed names = nullptr);
+/// @brief As take_baselines(Song&, …), on a decoded document: the same steps, so a decode holds what a load holds.
+void take_baselines(SongDocument& song, const model_map<OwnerId, NamedBaselines>& named = {},
+                    CableDepthOf depth_of = nullptr);
 
 /// @brief How a set's cable list names the cable of depth id @p depth: the runtime's word for it.
 using CableWordOf = plugin::ParamId (*)(plugin::ParamId depth);
@@ -163,11 +202,20 @@ using CableWordOf = plugin::ParamId (*)(plugin::ParamId depth);
 /// @param depth_of How a set's cable list names a cable's depth.
 /// @param word_of  How a set's cable list names the cable of a depth.
 void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of);
+/// @brief As pin_lacking_routes(Song&, …), on a decoded document.
+void pin_lacking_routes(SongDocument& song, CableDepthOf depth_of, CableWordOf word_of);
 
 /// @brief Take the song's own params (`master_params`) as its baselines: each its lane's value as read, clamped to
 /// the int32 range, the lane holding the rest as its offset (#5425's song baselines, taken at every load and new song,
 /// never saved). Replaces any it held. A tempo lane's absolute nodes stay as they are.
 void take_song_baselines(Song& song);
+/// @brief As take_song_baselines(Song&), on a decoded document.
+void take_song_baselines(SongDocument& song);
+/// @brief The song's own params as a save writes them: each lane at its value, its baseline added back (a load takes
+/// the baselines again).
+/// @param song The song.
+/// @return Its `master_params`, each lane's offset over baseline 0.
+[[nodiscard]] DocParamManager song_param_values(const SongDocument& song);
 
 /// @brief Return @p set's values to @p owner's baselines (#5425's Reset Param Values): every param, cable depth and CC
 /// lane gets clip offset 0, its automation kept (an absolute tempo lane's nodes stay the tempos they are). A cable or

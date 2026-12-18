@@ -5,22 +5,20 @@
 
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::serialization::schema {
 
 /// @brief What the next value of a document is.
 enum class Token : uint8_t {
-	RECORD,  ///< a record: enter_record(), then next_key() for each value
-	LIST,    ///< a list: enter_list(), then next_item() for each value
-	INTEGER, ///< a whole number
-	REAL,    ///< a number with a fraction or an exponent
-	BOOLEAN, ///< `true` or `false`
-	TEXT,    ///< text
-	NONE,    ///< `null`
-	END,     ///< nothing: the reader is between a record's or a list's values, or past the document
+	Record,  ///< a record: enter_record(), then next_key() for each value
+	List,    ///< a list: enter_list(), then next_item() for each value
+	Integer, ///< a whole number
+	Real,    ///< a number with a fraction or an exponent
+	Boolean, ///< `true` or `false`
+	Text,    ///< text
+	None,    ///< `null`
+	End,     ///< nothing: the reader is between a record's or a list's values, or past the document
 };
 
 /// @brief Where a decode reads a document from, one value at a time.
@@ -42,8 +40,9 @@ public:
 	/// @brief Enter the record peek() names; its values follow from next_key().
 	virtual void enter_record() = 0;
 	/// @brief Step to the next value of the record entered last.
-	/// @return Its key, the reader positioned on its value; nullopt, the record left, when it has no more.
-	[[nodiscard]] virtual std::optional<std::string> next_key() = 0;
+	/// @return Its key, the reader positioned on its value; nullopt, the record left, when it has no more. The key
+	///         stays valid until the record that holds it is left, so a walk keeps a view of each key it is inside.
+	[[nodiscard]] virtual std::optional<std::string_view> next_key() = 0;
 	/// @brief Enter the list peek() names; its values follow from next_item().
 	virtual void enter_list() = 0;
 	/// @brief Step to the next value of the list entered last.

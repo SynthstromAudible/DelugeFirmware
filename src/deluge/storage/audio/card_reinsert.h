@@ -19,7 +19,7 @@
 
 #include "model/sample/recorder_write_policy.h" // UnproductiveSpan, kMaxUnproductiveUs
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::storage {
 

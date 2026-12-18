@@ -21,12 +21,7 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/voice/voice_host.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <ranges>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief A Deluge sound's voices: the slots the host allocates, held in the list only the pool edits.

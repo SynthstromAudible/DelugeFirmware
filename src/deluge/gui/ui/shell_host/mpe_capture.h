@@ -8,7 +8,7 @@
 /// follows. A reading covers a quarter of a second: the X and Y values at the hardest pressure in it, and that
 /// pressure. The note-off writes the oldest reading kept, about half a second back, else a newer one.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

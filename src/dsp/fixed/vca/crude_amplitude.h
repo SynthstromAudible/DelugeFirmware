@@ -20,9 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/ramp.h"
 #include "dsp/core/types.h"
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

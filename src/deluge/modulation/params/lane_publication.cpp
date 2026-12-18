@@ -16,18 +16,13 @@
  */
 
 #include "modulation/params/lane_publication.h"
-#include "model/channel/instance_copy.h"
-#include "modulation/params/arp_param_set.h"
-#include "modulation/params/structure_follow.h"
-#include "modulation/patch/patch_cable_set.h"
-#include "processing/players/address_index.h"
-#include <bitset>
-#include <variant>
-#include <vector>
-
+#include "base/function_ref.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -38,29 +33,35 @@
 #include "model/song/song.h"
 #include "model/topology/revert_probe.h"
 #include "modulation/automation/working_copies.h"
+#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
+#include "modulation/params/structure_follow.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/address_index.h"
 #include "processing/players/binding.h"
 #include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "util/spsc_ring.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <span>
+import std.compat;
 
 namespace deluge::modulation {
 
 #if ALPHA_OR_BETA_VERSION
-uint32_t renderModelReads = 0;
+uint32_t renderUnpublishedReads = 0;
 uint32_t staleLanes = 0;
 uint32_t publishFailures = 0;
 uint32_t renderModelWrites = 0;
@@ -254,16 +255,12 @@ void applyLaneRequests() {
 	}
 }
 
-void noteRenderModelRead() {
+void noteRenderUnpublishedRead() {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
-		renderModelReads++;
+		renderUnpublishedReads++;
 	}
 #endif
-}
-
-const LaneSnapshot* snapshotToPlay(const ParamCollection& collection) {
-	return deluge::memory::onRenderTier() ? collection.published() : nullptr;
 }
 
 void noteRenderLaneWrite() {
@@ -626,7 +623,7 @@ int32_t LanePublication::stagedLeft(Song& song) {
 		left += (collection.staged_.load(std::memory_order_relaxed) != nullptr
 		         || collection.superseded_.load(std::memory_order_relaxed) != nullptr)
 		            ? 1
-		            : 0;
+					: 0;
 	});
 	return left;
 }
@@ -641,6 +638,10 @@ int32_t stagedSnapshotsLeft(Song& song) {
 
 int32_t checkPublished(Song& song) {
 	return LanePublication::check(song);
+}
+
+bool laneOperationOpen() noexcept {
+	return g_operations != 0;
 }
 
 LaneOperation::LaneOperation() {
@@ -669,7 +670,7 @@ void publishOperationNow() {
 
 void markLanesChanged(ParamCollection& collection) {
 	if (deluge::memory::onRenderTier()) {
-		noteRenderModelRead(); // the render reached a lane in the model
+		noteRenderUnpublishedRead(); // the render reached a lane in the model
 	}
 	else {
 		LanePublication::mark(collection);

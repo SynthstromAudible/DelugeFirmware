@@ -20,16 +20,7 @@
 /// @brief Which MIDI device something names: a song's learned command, a settings file's device. One form wherever a
 ///        device is named, on disk and in the model.
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 
@@ -71,7 +62,7 @@ static_assert(std::is_same_v<std::variant_alternative_t<std::to_underlying(MidiD
                              MidiUsbUpstream>);
 static_assert(
     std::is_same_v<std::variant_alternative_t<std::to_underlying(MidiDeviceKind::UsbDownstream), MidiDeviceRef>,
-                   MidiUsbDownstream>);
+	               MidiUsbDownstream>);
 
 /// @brief The kind of @p device.
 [[nodiscard]] constexpr MidiDeviceKind kind_of(const MidiDeviceRef& device) {

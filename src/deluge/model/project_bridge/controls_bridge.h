@@ -19,6 +19,7 @@
 
 #include "base/function_ref.h"
 #include "instruments/classic/pages.h"
+#include "instruments/classic/words.h"
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/owner_plugin.h"
@@ -28,9 +29,7 @@
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 
-#include <array>
-#include <optional>
-#include <vector>
+import std.compat;
 
 class Drum;
 class Output;

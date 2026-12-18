@@ -15,10 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/protocol/member_channel_allocator.h"
+#include <cstdint>
 
 #include <cppspec.hpp>
-#include <cstdint>
+
+import deluge.midi.protocol;
 
 using namespace deluge::midi;
 

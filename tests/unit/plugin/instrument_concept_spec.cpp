@@ -3,14 +3,20 @@
 
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
-#include <variant>
+
+#include <cppspec.hpp>
 
 namespace {
 
@@ -34,7 +40,7 @@ struct Silent {
 		return {.id = PluginId{"test.silent"}, .kind = PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& /*state*/, const CodecContext& /*context*/) {
-		return deluge::serialization::Value::makeMap();
+		return deluge::serialization::Value::make_map();
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& /*value*/, State& /*out*/,
 	                                              const CodecContext& /*context*/) {

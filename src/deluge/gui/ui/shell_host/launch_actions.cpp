@@ -5,12 +5,16 @@
 
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "model/clip/clip_array.h"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/launch_command.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -23,6 +27,8 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/launch_style.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "util/notify.h"
 
@@ -32,10 +38,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 
@@ -90,14 +93,14 @@ public:
 			set_armed(true);
 			if (clip->type == ClipType::AUDIO) {
 				edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-				                           serialization::Value::makeNumber(0));
+				                           serialization::Value::make_integer(0));
 				currentSong->defaultAudioClipOverdubOutputCloning = 0;
 			}
 			return true;
 		}
 		if (clip->type == ClipType::AUDIO && !static_cast<AudioClip*>(clip)->overdubsShouldCloneOutput) {
 			edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-			                           serialization::Value::makeNumber(1));
+			                           serialization::Value::make_integer(1));
 			currentSong->defaultAudioClipOverdubOutputCloning = 1;
 			return false;
 		}

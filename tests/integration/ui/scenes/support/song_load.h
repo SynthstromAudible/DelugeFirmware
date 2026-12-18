@@ -3,6 +3,8 @@
 /// @file
 /// @brief A song read from its XML text as a song file is read, for the specs that check what a load makes.
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "memory/general_memory_allocator.h"
@@ -10,8 +12,13 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
+#include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -61,7 +68,7 @@ inline SoundInstrument* first_synth(Song& song) {
 /// @param song The song.
 /// @return The saved text.
 inline std::string saved_json(Song& song) {
-	currentSong = &song;
+	deluge::test::make_current(&song);
 	song.setCurrentClip(nullptr);
 	std::vector<char> buffer(std::size_t{1} << 20);
 	const long length = deluge::scenarios::driver::saveSongCapture(song, buffer.data(), buffer.size());
