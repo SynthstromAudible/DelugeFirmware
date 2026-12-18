@@ -78,6 +78,11 @@ inline constexpr std::array<std::array<Structure, 2>, 3> kFamilies{{
 /// low ones to thump where a bell's ring on together. Starting values, to be tuned by ear
 inline constexpr std::array<float, 3> kDamping{0.4f, 0.3f, 4.f};
 
+/// How far sharp a family starts when struck or plucked, as a fraction of its pitch, for each family in kFamilies'
+/// order. A drum's head is stretched by the strike, which raises its pitch, and settles back as it dies away
+/// (part.cpp's stretched_increment()). Starting values, to be tuned by ear
+inline constexpr std::array<float, 3> kPitchDrop{0.f, 0.f, 0.12f};
+
 /// The modes' input level. A mode takes in a pulse's area where a string takes its height, so struck by the same
 /// pulse the modes come out far louder: this brings them down to about the string's level. (Not kInput: the input
 /// templates' flag is named that, and would hide it)

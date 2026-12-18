@@ -334,6 +334,34 @@ template <class F>
 	return combed;
 }
 
+/// A modal resonator's @p increment, its head stretched by a strike or pluck: kPitchDrop sharp while it's excited,
+/// then sagging back with its energy, (level / level struck)², as it dies away, and never back up till it's struck
+/// again. Noise drives it evenly, so it's left at pitch; and so is anything under a cent sharp, so the coefficients
+/// stay cached once it's settled
+[[gnu::always_inline]] inline uint32_t stretched_increment(uint32_t increment, Resonator family, Exciter exciter,
+                                                           ResonatorState& resonator, bool excited) {
+	const auto index = std::clamp<int32_t>(static_cast<int32_t>(family) - static_cast<int32_t>(Resonator::BAR), 0, 2);
+	const float depth = modal_internal::kPitchDrop[index];
+	if (depth <= 0.f || exciter == Exciter::NOISE) {
+		return increment;
+	}
+	if (excited) {
+		resonator.stretch = depth;
+	}
+	else if (resonator.struck > 0.f) {
+		const float relative =
+		    Argon<float>{resonator.level * neon::reciprocal<2>(Argon<float>{resonator.struck}).GetLane<0>()}
+		        .Min(Argon<float>{1.f})
+		        .GetLane<0>();
+		resonator.stretch = std::min(resonator.stretch, depth * relative * relative);
+	}
+	if (resonator.stretch < 0.000578f) { // a cent
+		return increment;
+	}
+	const float stretched = static_cast<float>(increment) * (1.f + resonator.stretch);
+	return static_cast<uint32_t>(std::min(stretched, 2147483520.f));
+}
+
 /// A source into @p out, adding to it if @p add. Returns whether it wrote anything, and its loudest sample (full scale
 /// 1) into @p loudest: infinite if it didn't measure it
 bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch, float& loudest) {
@@ -409,7 +437,8 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 	case Resonator::BAR:
 	case Resonator::BELL:
 	case Resonator::DRUM: {
-		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre);
+		const uint32_t increment = stretched_increment(analog::ratio_increment(setup.increment, params.timbre),
+		                                               setup.resonator, setup.exciter, resonator, excited);
 		with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
 			const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
 			    state, setup.resonator, increment, params.colour, params.shape,

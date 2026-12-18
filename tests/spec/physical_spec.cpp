@@ -416,10 +416,11 @@ describe physical(
 
 	    it(
 	        "tunes a drum from a membrane's modes to a timpani's", _ {
-		        Voice membrane{Exciter::STRIKE, Resonator::DRUM, 220., 0.1f, 0.f, 1.f};
+		        // Driven by noise, which leaves it at its pitch: a strike or pluck stretches it sharp (kPitchDrop)
+		        Voice membrane{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 0.f, 1.f};
 		        const std::vector<double> d = membrane.render(16384);
 		        expect(level_at(d, 220. * 1.594) / level_at(d, 330.)).to_be_greater_than(10.);
-		        Voice timpani{Exciter::STRIKE, Resonator::DRUM, 220., 0.1f, 1.f, 1.f};
+		        Voice timpani{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 1.f, 1.f};
 		        const std::vector<double> t = timpani.render(16384);
 		        expect(level_at(t, 330.) / level_at(t, 220. * 1.594)).to_be_greater_than(10.);
 	        });
@@ -493,6 +494,46 @@ describe physical(
 					        expect(loudest).to_be_between(0.02, 3.);
 				        }
 			        }
+		        }
+	        });
+
+	    it(
+	        "starts a struck drum sharp and lets it sag back to its pitch as it dies away", _ {
+		        const uint32_t base = increment_of(220.);
+		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
+			        Voice voice{exciter, Resonator::DRUM, 220., 0.3f, 0.f};
+			        std::vector<uint32_t> used; // each block's, read as the next starts
+			        voice.render(44100, 128, 0x1p22f, false, [&](Voice& v, int done) {
+				        if (done > 0) {
+					        used.push_back(v.state.coefficients.payload.modal.increment);
+				        }
+			        });
+			        expect(static_cast<double>(used.front()) / base).to_be_greater_than(1.05);
+			        expect(static_cast<double>(used.back()) / base).to_be_less_than(1.001);
+			        bool sagging = true; // never back up once it's been struck
+			        for (size_t b = 1; b < used.size(); b++) {
+				        sagging = sagging && used[b] <= used[b - 1];
+			        }
+			        expect(sagging).to_be_true();
+		        }
+	        });
+
+	    it(
+	        "keeps a bar, a bell and a noise-driven drum at their pitch", _ {
+		        const std::array<std::pair<Exciter, Resonator>, 3> sounds{{{Exciter::STRIKE, Resonator::BAR},
+		                                                                   {Exciter::STRIKE, Resonator::BELL},
+		                                                                   {Exciter::NOISE, Resonator::DRUM}}};
+		        for (const auto [exciter, family] : sounds) {
+			        Voice voice{exciter, family, 220., 0.3f, 0.f};
+			        std::vector<uint32_t> used; // each block's, read as the next starts
+			        voice.render(8192, 128, 0x1p22f, false, [&](Voice& v, int done) {
+				        if (done > 0) {
+					        used.push_back(v.state.coefficients.payload.modal.increment);
+				        }
+			        });
+			        expect(std::all_of(used.begin(), used.end(), [&](uint32_t i) {
+				        return i == used.front();
+			        })).to_be_true();
 		        }
 	        });
 
