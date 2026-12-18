@@ -71,10 +71,16 @@ class HostCompilers(unittest.TestCase):
 
     def test_the_root_s_clang_with_one(self):
         cc, cxx = stub(self.root / "bin", "clang"), stub(self.root / "bin", "clang++")
+        stub(self.root / "bin", "clang-scan-deps")
         self.assertEqual(
             llvm_root.host_compilers({"DELUGE_LLVM_ROOT": str(self.root)}),
             {"CC": str(cc), "CXX": str(cxx)},
         )
+
+    def test_a_root_without_clang_scan_deps_is_an_error(self):
+        stub(self.root / "bin", "clang"), stub(self.root / "bin", "clang++")
+        with self.assertRaises(SystemExit):
+            llvm_root.host_compilers({"DELUGE_LLVM_ROOT": str(self.root)})
 
     def test_a_root_without_clang_is_an_error(self):
         with self.assertRaises(SystemExit):

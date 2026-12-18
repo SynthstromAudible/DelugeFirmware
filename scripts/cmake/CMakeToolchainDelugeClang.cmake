@@ -68,7 +68,7 @@ endif()
 # Every LLVM tool from the toolchain's atfe/bin, or from DELUGE_LLVM_ROOT's install when that is set
 # (cmake/deluge_llvm_tools.cmake). The sysroot is the same either way.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_llvm_tools.cmake)
-foreach(tool IN ITEMS clang clang++ ld.lld llvm-ar llvm-ranlib llvm-objcopy llvm-objdump llvm-nm llvm-size llvm-strip)
+foreach(tool IN ITEMS clang clang++ clang-scan-deps ld.lld llvm-ar llvm-ranlib llvm-objcopy llvm-objdump llvm-nm llvm-size llvm-strip)
   string(TOUPPER "DELUGE_${tool}" var)
   string(REPLACE "++" "XX" var "${var}")
   string(REGEX REPLACE "[^A-Z_]" "_" var "${var}")
@@ -80,6 +80,8 @@ set(CMAKE_C_COMPILER   ${DELUGE_CLANG}   CACHE FILEPATH "Path to C Compiler.")
 set(CMAKE_CXX_COMPILER ${DELUGE_CLANGXX} CACHE FILEPATH "Path to C++ Compiler.")
 # The integrated assembler: the assembly sources assemble to the same bytes as with GNU as.
 set(CMAKE_ASM_COMPILER ${DELUGE_CLANG}   CACHE FILEPATH "Path to ASM compiler.")
+# The C++ module scanner of the same clang: one from PATH would scan with another compiler's front end.
+set(CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS ${DELUGE_CLANG_SCAN_DEPS} CACHE FILEPATH "Path to clang-scan-deps.")
 
 set(CMAKE_AR      ${DELUGE_LLVM_AR}       CACHE FILEPATH "Path to archiver.")
 set(CMAKE_LINKER  ${DELUGE_LD_LLD}        CACHE FILEPATH "Path to linker.")

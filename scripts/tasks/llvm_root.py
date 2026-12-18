@@ -35,12 +35,15 @@ def llvm_tool(
 def host_compilers(env: Mapping[str, str] | None = None) -> dict[str, str]:
     """The C and C++ compilers of the host builds (test trees, the host app, cargo's C++), as CC and CXX:
     DELUGE_LLVM_ROOT's clang and clang++ when that is set, so host and device build with one compiler and its
-    compiler-rt, else clang and clang++ from PATH."""
+    compiler-rt, else clang and clang++ from PATH. The install must have clang-scan-deps too."""
     env = os.environ if env is None else env
     root = env.get(ENV)
     if not root:
         return {"CC": "clang", "CXX": "clang++"}
     bin_dir = Path(root) / "bin"
+    # CMake's C++ module scan takes clang-scan-deps from beside the compiler, else from PATH: an install without one
+    # would scan with another clang.
+    llvm_tool("clang-scan-deps", bin_dir, env)
     return {
         "CC": llvm_tool("clang", bin_dir, env),
         "CXX": llvm_tool("clang++", bin_dir, env),
