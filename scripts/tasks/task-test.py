@@ -1246,15 +1246,13 @@ def cmd_record_reach(
     def stdout(argv: list[str]) -> str:
         return subprocess.run(argv, capture_output=True, text=True, check=True).stdout
 
-    old = reach.load(root)
-    recorded = dict(old.gates) if old is not None and names else {}
-    for h in covered:
-        if not passed[h.name]:
-            recorded.pop(h.name, None)
-            continue
-        recorded[h.name] = reach.measure(
+    reached = {
+        h.name: reach.measure(
             binary, out / h.name, objects, root, profdata, llvm_cov, stdout
         )
+        for h in covered
+        if passed[h.name]
+    }
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=root,
@@ -1262,7 +1260,16 @@ def cmd_record_reach(
         text=True,
         check=True,
     ).stdout.strip()
-    (root / reach.RECORD).write_text(reach.dumps(reach.Reach(head, recorded)))
+    old = reach.load(root)
+    if names and old is not None:
+        record = old.updated(head, reached)
+        # A named gate that failed keeps no stale record.
+        for n in names:
+            if n not in reached:
+                record.gates.pop(n, None)
+    else:
+        record = reach.Reach.of(head, reached)
+    (root / reach.RECORD).write_text(reach.dumps(record))
     failed = [n for n, ok in passed.items() if not ok]
     print(
         f"reach: {len(covered) - len(failed)} gates recorded in {reach.RECORD}"

@@ -139,12 +139,7 @@ class ObjectsTest(unittest.TestCase):
         self.assertNotIn("src/model/song.h", got)
 
 
-class DirsTest(unittest.TestCase):
-    def test_paths_become_their_directories(self):
-        self.assertEqual(
-            reach.as_dirs({"src/ui/a.cpp", "src/ui/b.h", "top.h"}), ["*", "src/ui/*"]
-        )
-
+class CppTest(unittest.TestCase):
     def test_only_c_and_cpp_files_count(self):
         self.assertTrue(reach.is_cpp("src/a/b.cppm"))
         self.assertTrue(reach.is_cpp("src/a/b.inc"))
@@ -174,8 +169,23 @@ class RecordableTest(unittest.TestCase):
 
 
 class RecordTest(unittest.TestCase):
+    def test_the_core_is_what_every_gate_reaches_and_each_gate_keeps_the_rest(self):
+        r = reach.Reach.of(
+            "abc", {"a": {"x.cpp", "y.h", "a.cpp"}, "b": {"x.cpp", "y.h"}}
+        )
+        self.assertEqual(
+            (r.core, r.gates), (["x.cpp", "y.h"], {"a": ["a.cpp"], "b": []})
+        )
+        self.assertEqual(r.files("a"), {"x.cpp", "y.h", "a.cpp"})
+
+    def test_a_partial_record_keeps_the_core_and_replaces_only_its_gates(self):
+        old = reach.Reach.of("abc", {"a": {"x.cpp", "a.cpp"}, "b": {"x.cpp", "b.cpp"}})
+        r = old.updated("def", {"a": {"x.cpp", "a2.cpp"}})
+        self.assertEqual((r.commit, r.core), ("def", ["x.cpp"]))
+        self.assertEqual(r.gates, {"a": ["a2.cpp"], "b": ["b.cpp"]})
+
     def test_the_record_round_trips(self):
-        r = reach.Reach("abc", {"z": ["src/a/*"], "m": ["src/b/*", "src/c/*"]})
+        r = reach.Reach.of("abc", {"z": {"src/a.cpp", "src/c.h"}, "m": {"src/a.cpp"}})
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "tests").mkdir()
             (Path(d) / "tests" / "reach.toml").write_text(reach.dumps(r))
@@ -186,7 +196,7 @@ class RecordTest(unittest.TestCase):
             self.assertIsNone(reach.load(Path(d)))
 
     def test_the_text_is_sorted_and_says_it_is_generated(self):
-        text = reach.dumps(reach.Reach("abc", {"z": ["src/a/*"], "m": ["src/b/*"]}))
+        text = reach.dumps(reach.Reach.of("abc", {"z": {"a.cpp"}, "m": {"b.cpp"}}))
         self.assertLess(text.index("[reach.m]"), text.index("[reach.z]"))
         self.assertIn("--record-reach", text.splitlines()[0])
 
