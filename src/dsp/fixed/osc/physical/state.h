@@ -107,6 +107,9 @@ struct ResonatorState {
 	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
 	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
 	uint32_t since_comb;
+	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop): set by a strike or pluck, and only
+	/// ever falling after it, as it dies away
+	float stretch;
 };
 
 /// One source's last resonator coefficients. Raw floats keep the voice state independent of the DSP vector headers.
