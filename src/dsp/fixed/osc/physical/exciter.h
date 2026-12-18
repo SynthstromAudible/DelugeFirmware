@@ -171,6 +171,27 @@ template <class Noise>
 
 } // namespace exciter_internal
 
+/// Whether an exciter's output is soft-clipped (saturate()) before its resonator takes it in
+inline constexpr bool kSaturateExciters = true;
+/// The most an exciter's output may reach, as a multiple of its gain: a hard strike's pulse is twice it, a held
+/// waveform at that gain peaks at it
+inline constexpr float kExciterCeiling = 1.f;
+
+/// Soft-clip @p n samples of @p out (rounded up to 4, which it must have room for) in place, so none goes past
+/// @p ceiling: y = 1.5c·(u − u³/3), u = x / 1.5c held to ±1. Under 0.3 dB down at half the ceiling, 1.4 dB at it, and
+/// smooth into it, so a hard strike stops getting louder and gets brighter instead
+[[gnu::always_inline]] inline void saturate(float* out, int32_t n, float ceiling) {
+	const Argon<float> scale{1.5f * ceiling};
+	const Argon<float> over_scale = neon::reciprocal<2>(scale);
+	const Argon<float> one{1.f};
+	const Argon<float> minus_one{-1.f};
+	for (int32_t i = 0; i < n; i += 4) {
+		const Argon<float> u = (Argon<float>::Load(out + i) * over_scale).Max(minus_one).Min(one);
+		const Argon<float> cubic = (u * u).Multiply(1.f / 3.f);
+		((u - (u * cubic)) * scale).StoreTo(out + i);
+	}
+}
+
 /// Render @p n samples of the exciter into @p out (which must have room for that rounded up to 8), at @p gain.
 /// Returns false, writing nothing, if there's nothing: a strike or pluck that's over.
 ///

@@ -146,6 +146,13 @@ struct CoefficientCache {
 	Payload payload{};
 };
 
+/// A part's limiter (part.h's limited render_part()), kept from block to block: what it's turning the part down by,
+/// and the most the part may come out at. A note-on starts a fresh one, so its ceiling follows the new strike
+struct LimiterState {
+	float gain = 1.f;    ///< What the last block was multiplied by: 1 when it isn't limiting
+	float ceiling = 0.f; ///< The most the part may come out at, full scale 1: kCeiling times its loudest gain so far
+};
+
 /// A source: an exciter and the resonator it drives
 struct SourceState {
 	ExciterState exciter;
