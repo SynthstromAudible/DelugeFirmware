@@ -31,6 +31,7 @@ enum {
 enum {
 	DMAC_CHCTRL_0S_CLRTC = 1,
 	DMAC_CHCTRL_0S_SETEN = 2,
+	DMAC0_CHCTRL_n_CLREN = 32,
 	OLED_MESSAGE_NONE = 256,
 	OLED_MESSAGE_SELECT = 248,
 	OLED_MESSAGE_DESELECT = 249,
@@ -41,8 +42,11 @@ struct {
 	struct {
 		unsigned BYTE;
 	} SPBFCR;
-	struct {
+	union {
 		uint32_t LONG;
+		struct {
+			uint8_t LL;
+		} BYTE;
 	} SPDR;
 } spi;
 struct {

@@ -98,7 +98,7 @@ static uint16_t oled_settle_time;
 
 // Bus stall recovery. Every step the shared OLED/CV SPI bus completes bumps spi_bus_progress.
 // oledRoutine() measures how long the bus has stayed busy without any such step; past
-// kSpiBusStallTimeoutMs it assumes an interrupt or PIC handshake was lost for good and resets
+// SPI_BUS_STALL_TIMEOUT_MS it assumes an interrupt or PIC handshake was lost for good and resets
 // the bus state (issue #5474, #3670). Real transfers and handshakes take a few ms, and the
 // existing 50 ms PIC retries get several chances first, so this only fires on a genuine stall.
 #define SPI_BUS_STALL_TIMEOUT_MS 500
@@ -109,7 +109,7 @@ static uint16_t spi_bus_stall_last_tick   = 0;
 // The frame the OLED DMA is reading, kept so a frame cut off by recovery can be re-sent.
 static const uint8_t* oled_frame_in_flight = NULL;
 // How many times recovery has run since boot. Handy when reading memory from a debugger.
-volatile uint32_t spiBusStallRecoveries = 0;
+volatile uint32_t spi_bus_stall_recoveries = 0;
 
 static inline void noteSpiBusProgress()
 {
@@ -264,11 +264,11 @@ void oledSelectingComplete()
     RSPI(SPI_CHANNEL_OLED_MAIN).SPBFCR.BYTE = 0b01100000;         // 0b00100000;
     // DMACn(OLED_SPI_DMA_CHANNEL).CHCFG_n = 0b00000000001000000000001001101000 | (OLED_SPI_DMA_CHANNEL & 7);
 
-    int transferSize                      = (OLED_MAIN_HEIGHT_PIXELS >> 3) * OLED_MAIN_WIDTH_PIXELS;
-    DMACn(OLED_SPI_DMA_CHANNEL).N0TB_n    = transferSize; // TODO: only do this once?
-    uint32_t dataAddress                  = (uint32_t)oledFrameQueue[oledFrameQueueReadPos];
-    DMACn(OLED_SPI_DMA_CHANNEL).N0SA_n    = dataAddress;
-    oled_frame_in_flight                  = oledFrameQueue[oledFrameQueueReadPos];
+    int transferSize                   = (OLED_MAIN_HEIGHT_PIXELS >> 3) * OLED_MAIN_WIDTH_PIXELS;
+    DMACn(OLED_SPI_DMA_CHANNEL).N0TB_n = transferSize; // TODO: only do this once?
+    uint32_t dataAddress               = (uint32_t)oledFrameQueue[oledFrameQueueReadPos];
+    DMACn(OLED_SPI_DMA_CHANNEL).N0SA_n = dataAddress;
+    oled_frame_in_flight               = oledFrameQueue[oledFrameQueueReadPos];
     noteSpiBusProgress();
     oledFrameQueue[oledFrameQueueReadPos] = NULL;
     oledFrameQueueReadPos                 = (oledFrameQueueReadPos + 1) & (OLED_FRAME_QUEUE_SIZE - 1);
@@ -468,8 +468,8 @@ static void finishOledSettling()
 // across the 16-bit timer wrapping, as long as oledRoutine() runs at least every ~2 s.
 static void checkSpiBusStall()
 {
-    uint16_t now   = *TCNT[TIMER_SYSTEM_SLOW];
-    uint16_t delta = now - spi_bus_stall_last_tick;
+    uint16_t now            = *TCNT[TIMER_SYSTEM_SLOW];
+    uint16_t delta          = now - spi_bus_stall_last_tick;
     spi_bus_stall_last_tick = now;
 
     uint32_t progress = spi_bus_progress;
@@ -507,18 +507,21 @@ static void checkSpiBusStall()
 //  - the bus flagged busy with neither OLED nor CV owning it.
 static void recoverStalledSpiBus()
 {
-    spiBusStallRecoveries++;
+    spi_bus_stall_recoveries++;
 
+    // The register macros cast fixed addresses to pointers.
+    // NOLINTBEGIN(performance-no-int-to-ptr,readability-math-missing-parentheses)
     // Stop any OLED DMA and drop its interrupt so a late completion can't advance the new state.
     DMACn(OLED_SPI_DMA_CHANNEL).CHCTRL_n |= DMAC0_CHCTRL_n_CLREN | DMAC_CHCTRL_0S_SWRST | DMAC_CHCTRL_0S_CLRTC;
     // oledDMAInit() rewrites the destination after a software reset, so do the same.
     DMACn(OLED_SPI_DMA_CHANNEL).N0DA_n = (uint32_t)&RSPI(SPI_CHANNEL_OLED_MAIN).SPDR.BYTE.LL;
-    oledDmaWatchdogArmed = false;
+    oledDmaWatchdogArmed               = false;
 
     // Stop any CV word: no receive interrupt, DAC deselected, RSPI buffers reset.
     RSPI(SPI_CHANNEL_OLED_MAIN).SPCR &= ~(1 << 7);
     setOutputState(6, 1, true);
     RSPI(SPI_CHANNEL_OLED_MAIN).SPBFCR.BYTE |= (1 << 7) | (1 << 6);
+    // NOLINTEND(performance-no-int-to-ptr,readability-math-missing-parentheses)
 
     // A CV word that never completed is sent again. Its value is still in cv_pending_data, and
     // its gate is released once it actually reaches the DAC.
