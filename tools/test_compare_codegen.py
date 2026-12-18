@@ -1214,8 +1214,6 @@ class DataRules(unittest.TestCase):
     def test_loaded_data_reads_an_unpacked_image(self):
         # testdata/compare_codegen_tiny/unpacked.elf: .sdram_exidx is the linker's unwind table, linked to
         # .sdram_init, as in the device image; its bytes are left out.
-        objcopy = shutil.which("llvm-objcopy")
-        self.assertIsNotNone(objcopy, "the test needs llvm-objcopy on PATH")
         elf = os.path.join(
             os.path.dirname(__file__),
             "testdata",
@@ -1225,7 +1223,7 @@ class DataRules(unittest.TestCase):
         sections = subprocess.run(
             ["llvm-readelf", "-SW", elf], capture_output=True, text=True, check=True
         ).stdout
-        found = compare_codegen.loaded_data(objcopy, elf, sections)
+        found = compare_codegen.loaded_data(elf, sections)
         self.assertEqual(
             found,
             [
