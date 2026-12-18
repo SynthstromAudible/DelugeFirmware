@@ -109,6 +109,9 @@ struct PluginDecoded {
 /// in the owning record's extras, and writes it back while the member holds no state of its own.
 struct PluginKept {
 	Value node; ///< the node, whole, as the document has it
+	/// What the walk notes it as: no registered plugin reads it, or (PluginVersionDiffers) its version is not the one
+	/// its plugin writes.
+	LoadNote::Kind why = LoadNote::Kind::PluginStateKept;
 	bool operator==(const PluginKept&) const = default;
 };
 

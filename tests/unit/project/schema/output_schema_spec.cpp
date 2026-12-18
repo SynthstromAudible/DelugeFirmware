@@ -176,23 +176,26 @@ describe output_schema("the outputs' schema", ${
 		expect(keys_of(*state.find("entries"))).to_equal(std::vector<std::string>{"plays", "recall"});
 	});
 
-	it("reads a version-1 instrument node by its version-1 codec, noting it", _ {
+	it("keeps a version-1 instrument node whole, noting it, and writes it back unchanged", _ {
 		const SongDocument song = legacy(kLead);
 		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
 		const InstrumentSlot& slot = *song.outputs.at(1).instrument;
 		Value entries = Value::make_map();
 		plugins().instruments.encode(slot.state, entries, slot.tick_magnitude);
+		entries.set("aKeyNoCodecReads", Value::make_integer(7));
+		const Value v1 = node_of(1, slot.tick_magnitude, entries);
 		const Value written = sch::encode(kOutputsOnly, song, clean);
 		Value instrument = *written.find("outputs")->items()[0].find("instrument");
-		instrument.replace_or_append("state", node_of(1, slot.tick_magnitude, entries));
+		instrument.replace_or_append("state", v1);
 		const auto back = sch::decode(kOutputsOnly, with_output_entry(written, "instrument", instrument), clean);
 		expect(back).to_have_value();
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
 		    {sch::LoadNote::Kind::PluginVersionDiffers, "outputs/0/instrument/state"}});
-		expect(back->value.outputs.at(1).instrument).to_equal(song.outputs.at(1).instrument);
+		const Value again = sch::encode(kOutputsOnly, back->value, clean);
+		expect(*again.find("outputs")->items()[0].find("instrument")->find("state")).to_equal(v1);
 	});
 
-	it("reads a version-1 chain by its version-1 codec, noting it", _ {
+	it("keeps a version-1 chain whole, noting it, and writes it back unchanged", _ {
 		const SongDocument song = legacy(
 		    R"(<song><instruments><audioTrack id="3" name="VOX" mode="Looper/FX" inputChannel="left"/></instruments></song>)");
 		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
@@ -201,12 +204,13 @@ describe output_schema("the outputs' schema", ${
 		expect(chain.has_value()).to_be_true();
 		Value entries = Value::make_map();
 		plugins().chains.encode(*chain, entries, clean.tick_magnitude);
-		const auto back = sch::decode(
-		    kOutputsOnly, with_output_entry(written, "effects", node_of(1, clean.tick_magnitude, entries)), clean);
+		const Value v1 = node_of(1, clean.tick_magnitude, entries);
+		const auto back = sch::decode(kOutputsOnly, with_output_entry(written, "effects", v1), clean);
 		expect(back).to_have_value();
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
 		    {sch::LoadNote::Kind::PluginVersionDiffers, "outputs/0/effects"}});
-		expect(back->value.outputs).to_equal(song.outputs);
+		const Value again = sch::encode(kOutputsOnly, back->value, clean);
+		expect(*again.find("outputs")->items()[0].find("effects")).to_equal(v1);
 	});
 
 	it("keeps the node of an instrument slot another Deluge plugin plays", _ {

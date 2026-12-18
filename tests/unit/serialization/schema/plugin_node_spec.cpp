@@ -123,12 +123,13 @@ describe plugin_node("a plugin node in stream", ${
 		expect(read.entries).to_equal(Entries{.x = 4, .y = 5, .tick_magnitude = 3});
 	});
 
-	it("keeps a node of another version whole, noting it", _ {
+	it("keeps a node of another version whole, for the walk to note as such", _ {
 		const Value node = json(R"({"version": 1, "tickMagnitude": 0, "entries": {"x": 4}, "w": true})");
 		const Read read = read_node(node);
-		expect(read.outcome).to_equal(std::expected<PluginOutcome, LoadError>{PluginKept{node}});
+		expect(read.outcome).to_equal(std::expected<PluginOutcome, LoadError>{
+		    PluginKept{.node = node, .why = LoadNote::Kind::PluginVersionDiffers}});
 		expect(read.entries).to_equal(Entries{});
-		expect(read.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::PluginVersionDiffers, ""}});
+		expect(read.notes).to_equal(std::vector<LoadNote>{});
 	});
 
 	it("drops a key it does not know from a node it reads, noting it", _ {

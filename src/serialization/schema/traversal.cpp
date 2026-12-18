@@ -345,7 +345,7 @@ Result decode_plugin(const PluginShape& shape, void* member, Reader& in, WalkCon
 	}
 	if (owner.extras != nullptr) {
 		owner.extras->keep(std::string{owner.key}, std::move(kept->node));
-		context.note(LoadNote::Kind::PluginStateKept);
+		context.note(kept->why);
 	}
 	else {
 		context.note(LoadNote::Kind::UnknownKeyDropped);

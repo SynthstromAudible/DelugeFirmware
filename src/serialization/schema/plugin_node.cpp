@@ -128,8 +128,7 @@ std::expected<PluginOutcome, LoadError> read_plugin_node(Reader& in, uint32_t ve
 		return refused();
 	}
 	if (*keys.version != version) {
-		walk.note(LoadNote::Kind::PluginVersionDiffers);
-		return PluginKept{std::move(keys.node)};
+		return PluginKept{.node = std::move(keys.node), .why = LoadNote::Kind::PluginVersionDiffers};
 	}
 	if (!keys.entries_read) {
 		ValueReader held_reader{*held};

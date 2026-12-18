@@ -88,6 +88,10 @@ void writeInstrumentEntries(const deluge::plugin::StateHandle& state, deluge::se
                             int32_t tick_magnitude) {
 	const deluge::instruments::classic::SoundState* sound = state.as<deluge::instruments::classic::DelugeSynth>();
 	if (sound == nullptr) {
+		// The Deluge instrument's slot always holds a DelugeSynth state; anything else is a bridge fault.
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			FREEZE_WITH_ERROR("E486");
+		}
 		out.begin_record();
 		out.end_record();
 		return;
