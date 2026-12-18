@@ -170,6 +170,9 @@ at each step:
 | `PlaybackPlaysALongPresssRampSmoothly` | Played back, a long press's ramp rises smoothly through each step, from the value drawn at its start |
 | `StoppingPlaybackShowsTheClipValueAgain` | Playback stopped on a step whose value the UI timer has already shown: the display and the gold knobs' indicators show the clip value again, not the value last played (issue #5460) |
 | `StartingPlaybackShowsTheValuePlaying` | Playback started on a step whose value the sound already has, as the last stop left it: the display and the gold knobs' indicators show the value playing |
+| `StoppingPlaybackInTheClipViewShowsTheClipValueAgain` | Playback stopped in the clip view: the gold knobs' indicators show the clip value again, not the value last played, for a synth's delay a held note automated over the whole clip |
+| `StoppingPlaybackInAMidiClipsViewShowsTheClipValueAgain` | The same for a MIDI clip's CC |
+| `StartingPlaybackInTheClipViewShowsTheValuePlaying` | Playback started in the clip view on automation covering the whole clip: the gold knobs' indicators show the value playing, though it never changes as it plays |
 | `AClipTheArrangementIsntPlayingRecordsNoAutomation` | A clip the arrangement isn't playing, its instance taken from under the playhead (its making undone or the instance deleted) or made on a track muted in the arrangement, records no automation from a gold knob turned on it while recording (`iiii` or E428 on the device) |
 | `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
