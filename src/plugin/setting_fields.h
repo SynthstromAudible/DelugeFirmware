@@ -77,6 +77,16 @@ template <auto Member>
 	return serialization::schema::scalar_with<Member>(key_of(row), codec, rule_of(row));
 }
 
+/// @brief The field of the member @p Project names on a record of type @p R, as @p row describes its setting.
+/// @tparam R       The record.
+/// @tparam Project The projection naming the member (serialization/schema/fields.h's note).
+/// @param row The setting's row.
+/// @return The field.
+template <typename R, auto Project>
+[[nodiscard]] consteval serialization::schema::FieldDesc setting_at(const SettingInfo& row) {
+	return serialization::schema::scalar_at<R, R, Project>(key_of(row), rule_of(row));
+}
+
 /// @brief Whether every row of @p rows under @p prefix, but those whose path @p skip lists, has exactly one field of
 /// @p fields under its key.
 /// @param fields A record's fields.

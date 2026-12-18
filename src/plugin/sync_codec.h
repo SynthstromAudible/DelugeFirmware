@@ -52,11 +52,51 @@ read_sync_level(SyncLevel& level, const serialization::schema::ScalarRule& /*rul
 	return {};
 }
 
+/// A sync type as the number it is: a byte, or a SyncType.
+template <typename T>
+concept sync_type_number = std::same_as<T, uint8_t> || std::same_as<T, SyncType>;
+
+template <sync_type_number T>
+void write_sync_type(const T& type, const serialization::schema::ScalarRule& rule, serialization::schema::Writer& out) {
+	const std::string word = std::to_string(static_cast<uint8_t>(type));
+	if (std::ranges::contains(rule.words, std::string_view{word})) {
+		out.text(word);
+	}
+	else {
+		out.integer(static_cast<uint8_t>(type)); // a type with no word: reading it back fails at its path
+	}
+}
+
+template <sync_type_number T>
+std::expected<void, serialization::schema::LoadError::Kind>
+read_sync_type(T& type, const serialization::schema::ScalarRule& rule, serialization::schema::Reader& in,
+               serialization::schema::WalkContext& context) {
+	const std::optional<std::string> word = in.text();
+	if (!word) {
+		return std::unexpected(serialization::schema::LoadError::Kind::WrongType);
+	}
+	if (!std::ranges::contains(rule.words, std::string_view{*word})) {
+		context.note(serialization::schema::LoadNote::Kind::UnknownWord);
+		return {};
+	}
+	uint8_t number = 0;
+	std::from_chars(word->data(), word->data() + word->size(), number);
+	type = static_cast<T>(number);
+	return {};
+}
+
 } // namespace detail
 
 /// @brief A sync level's codec: its file value relative to the walk's CodecContext (0 for none). Its form is
 /// `syncLevel`.
 inline constexpr serialization::schema::ScalarCodec kSyncLevelCodec =
     serialization::schema::scalar_codec_of<&detail::write_sync_level, &detail::read_sync_level>("syncLevel");
+
+/// @brief A sync type's codec, over a byte or a SyncType: written as its word, the number it is (\`0\`, \`10\`,
+/// \`19\`), as its row's choices name it; a word the row does not name reads as nothing, noted. Its form is
+/// \`syncType\`.
+template <detail::sync_type_number T>
+inline constexpr serialization::schema::ScalarCodec kSyncTypeCodec =
+    serialization::schema::scalar_codec_of<&detail::write_sync_type<T>, &detail::read_sync_type<T>>("syncType");
 
 } // namespace deluge::plugin

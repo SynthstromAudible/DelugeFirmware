@@ -79,6 +79,13 @@ struct ChainView {
 	bool operator==(const ChainView&) const = default;
 };
 
+/// @brief A host chain's node: its effects' settings and its view, as its plugin node's entries hold them.
+struct ChainNode {
+	EffectStates states;
+	ChainView view;
+	bool operator==(const ChainNode&) const = default;
+};
+
 /// @brief The view a host owner's element holds. An entry it does not hold keeps @p view's; a word no index names
 /// reads as the app's parse reads it (the mod-FX offset, the low-pass filter).
 /// @param element The owner element.
