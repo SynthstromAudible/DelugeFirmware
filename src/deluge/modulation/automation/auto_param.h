@@ -135,6 +135,9 @@ public:
 	void moveRegionHorizontally(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length, int32_t offset,
 	                            int32_t lengthBeforeLoop, Action* action);
 	void deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length);
+	// Clears a region to 0, as a note placed clears its expression up to the next note: a region covering the whole
+	// loop leaves the parameter unautomated, at 0, where setValueForRegion() would automate it.
+	void clearRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack);
 	int32_t homogenizeRegion(ModelStackWithAutoParam const* modelStack, int32_t startPos, int32_t length,
 	                         int32_t startValue, bool interpolateLeftNode, bool interpolateRightNode,
 	                         int32_t effectiveLength, bool reversed, int32_t posAtWhichClipWillCut = 2147483647);

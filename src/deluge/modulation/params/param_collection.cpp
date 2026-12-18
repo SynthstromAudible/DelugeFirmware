@@ -142,7 +142,7 @@ bool ParamCollection::setStepValue(ModelStackWithAutoParam* modelStack, uint32_t
 	if (right < loopLength && !holdRegionValue(modelStack, right, kParamNodeWidth, around)) {
 		return false;
 	}
-	// A whole-loop write of zero deletes a route, so nothing after this may assume it's still there.
+	// Nothing after the write uses the parameter, which the write may have moved.
 	setRegionValue(modelStack, pos, width, value);
 	return true;
 }
