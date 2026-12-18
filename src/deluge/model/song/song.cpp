@@ -1387,9 +1387,9 @@ weAreInArrangementEditorOrInClipInstance:
 		writer.writeArrayStart("arrangementOnlyTracks");
 		for (int32_t c = 0; c < arrangementOnlyClips.getNumElements(); c++) {
 			Clip* clip = arrangementOnlyClips.getClipAtIndex(c);
-			if (!clip->output->clipHasInstance(clip)) {
+			if (clip->indexForSaving == Clip::kNotSaved) {
 				continue; // Get rid of any redundant Clips. There shouldn't be any, but occasionally they somehow
-				          // get left over.
+				          // get left over. setupClipIndexesForSaving() gave them no index.
 			}
 			clip->writeToFile(writer, this);
 		}
@@ -5439,9 +5439,11 @@ void Song::setupClipIndexesForSaving() {
 	for (Clip* clip : AllClips::inSession(this)) {
 		clip->indexForSaving = sessionIndex++;
 	}
+	// An arrangement-only Clip with no instance isn't written, so it mustn't take an index, or the Clips written after
+	// it would be referred to by their instances with an index one too high when the song is read.
 	int32_t arrangerOnlyIndex = 0;
 	for (Clip* clip : AllClips::inArrangementOnly(this)) {
-		clip->indexForSaving = arrangerOnlyIndex++;
+		clip->indexForSaving = clip->output->clipHasInstance(clip) ? arrangerOnlyIndex++ : Clip::kNotSaved;
 	}
 }
 
