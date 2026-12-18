@@ -1,10 +1,16 @@
 // The physical engine's pool of spare blocks (string lines, and parts), on the tests' allocator.
 #include "CppUTest/TestHarness.h"
 #include "dsp/fixed/osc/physical/state.h"
+#include "memory/general_memory_allocator.h"
 #include "mocks/memory.h"
+#include "model/song/song.h"
+#include "model/voice/physical_memory.h"
 #include "model/voice/physical_pool.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_drum.h"
 #include <array>
 #include <cstdint>
+#include <new>
 
 namespace {
 constexpr uint32_t kBytes = 1024;
@@ -177,5 +183,49 @@ TEST(PhysicalPoolTests, RequestsExactlyTheLineSize) {
 	}
 	pool.maintain(false, kStart + 256);
 	CHECK_EQUAL(0, pool.spares());
+}
+// The idle task's maintainPhysicalPools(): spares kept ready while a Sound is in the physical mode, as setSynthMode()
+// counts it, and none once none is, the destroyed one included.
+TEST(PhysicalPoolTests, MaintainingFollowsWhetherAPhysicalSoundExists) {
+	const uint32_t start = AudioEngine::audioSampleTimer;
+	CHECK_EQUAL(0, physicalSoundCount());
+	maintainPhysicalPools();
+	CHECK_EQUAL(0, parameter_test::allocationAttempts());
+	CHECK_EQUAL(0, stringLinePool().spares());
+	CHECK_EQUAL(0, physicalPartPool().spares());
+
+	void* songMemory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(Song));
+	CHECK(songMemory != nullptr);
+	Song& song = *new (songMemory) Song();
+	{
+		SoundDrum sound;
+		CHECK_EQUAL(0, physicalSoundCount());
+		sound.setSynthMode(SynthMode::PHYSICAL, &song);
+		CHECK_EQUAL(1, physicalSoundCount());
+		sound.setSynthMode(SynthMode::PHYSICAL, &song);
+		CHECK_EQUAL(1, physicalSoundCount());
+		maintainPhysicalPools();
+		CHECK_EQUAL(PhysicalPool::kMinSpares, stringLinePool().spares());
+		CHECK_EQUAL(PhysicalPool::kMinSpares, physicalPartPool().spares());
+
+		sound.setSynthMode(SynthMode::VIRTUAL_ANALOG, &song);
+		CHECK_EQUAL(0, physicalSoundCount());
+		sound.setSynthMode(SynthMode::PHYSICAL, &song);
+		CHECK_EQUAL(1, physicalSoundCount());
+	}
+	CHECK_EQUAL(0, physicalSoundCount());
+	song.~Song();
+	GeneralMemoryAllocator::get().dealloc(songMemory);
+	// The engine's list of sounds keeps its storage once it's had one: not this group's to count (leak_checks.h)
+	decltype(AudioEngine::sounds)().swap(AudioEngine::sounds);
+
+	// The spares linger a while, then go.
+	maintainPhysicalPools();
+	CHECK_EQUAL(PhysicalPool::kMinSpares, stringLinePool().spares());
+	AudioEngine::audioSampleTimer = start + PhysicalPool::kSpareLingerSamples;
+	maintainPhysicalPools();
+	AudioEngine::audioSampleTimer = start;
+	CHECK_EQUAL(0, stringLinePool().spares());
+	CHECK_EQUAL(0, physicalPartPool().spares());
 }
 // NOLINTEND(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)

@@ -25,6 +25,10 @@ class PhysicalPool;
 /// The parts' pool, shared by all physical voices: blocks a part fits in, aligned within them.
 PhysicalPool& physicalPartPool();
 
+/// The idle task's work: keep both pools' spares ready while a Sound's in the physical mode (physicalSoundCount()), and
+/// give back the ones not needed (PhysicalPool::maintain()). Main-loop context only.
+void maintainPhysicalPools();
+
 /// A physical voice's engine state (SynthMode::PHYSICAL): its two sources and the delay lines of selected strings.
 /// Prepared at note-on, its part and lines taken from the pools (physical_pool.h), which allocate only when they've no
 /// spare. Rendering takes a line only when a held source changes to string mode. Main-loop context only.
