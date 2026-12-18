@@ -19,11 +19,33 @@ A folder of at most 4 files that all carry the _same_ embedded root note is trea
 prepared round-robin set - for example four takes of one kick, all tagged C3 - and imports as a single
 full-keyboard zone with the takes as variants.
 
+Files that are takes of the same sound - their names match once round-robin and velocity tags are taken out (see
+[Kits](#kits) below) - always share a zone, whatever note each one is detected on. Pitch detection often hears a
+drum's takes, or a sound recorded softly and loudly, on different notes, so name them `Snare_rr1.wav`,
+`Snare_rr2.wav` or `Snare_vel40.wav`, `Snare_vel100.wav` to keep them together. The zone goes on the note of the
+first take whose note was found. A sound's takes keep their zone to themselves: another sample on that note gets a
+zone of its own next to theirs.
+
 If every sample that lands on a note has a velocity tag in its filename - `vel` (or `velocity`) followed by a
 number from 1 to 127, such as `Snare_vel40.wav` and `Snare_vel100.wav` - that zone is set to `VELOCITY` mode
 and 1-127 is split between its tags, each boundary falling halfway between neighbouring ones. Samples with the
 same tag are takes of the same layer and will round robin. If any sample
 on the note is untagged the zone stays in `CYCLE` with every slot on the full range.
+
+### Kits
+
+In a kit, `LOAD ALL` on a folder makes one row per drum. Files that are takes of the same drum - their names
+match once round-robin and velocity tags are taken out - go into that row's variant slots instead of getting a
+row each:
+
+- A round-robin tag is `rr`, `var`, `vari` or `variation` followed by a take number, such as `Snare_rr1.wav` and
+  `Snare_rr2.wav`, or `Clap_var1.wav` and `Clap_var2.wav`.
+- Velocity tags work as above. `Snare_vel40.wav` and `Snare_vel100.wav` make one row in `VELOCITY` mode, and
+  `Snare_vel40_rr1.wav`, `Snare_vel40_rr2.wav`, `Snare_vel100_rr1.wav` and `Snare_vel100_rr2.wav` make two
+  velocity layers of two alternating takes.
+- The row is named after the drum, `Snare` here.
+- Files without tags load as a row each, as before, so `Tom1.wav` and `Tom2.wav` stay separate drums.
+- A drum with more than 4 takes fills another row with the rest.
 
 ## The Variants menu
 

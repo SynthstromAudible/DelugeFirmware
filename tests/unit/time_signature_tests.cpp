@@ -59,6 +59,33 @@ TEST(TimeSignature, GroupLengths) {
 	CHECK_EQUAL(96u, signature.groupLength(1, 96));
 }
 
+// A launch countdown: bars of the signature while more than one is left, then its beats. 4/4 counts as it always has.
+TEST(TimeSignature, CountdownCountsTheSignaturesBarsThenBeats) {
+	TimeSignature fourFour{};
+	for (int32_t sixteenths = 1; sixteenths <= 64; sixteenths++) {
+		int32_t old = sixteenths > 16 ? ((sixteenths - 1) / 16) + 1 : -(((sixteenths - 1) / 4) + 1);
+		CHECK_EQUAL(old, fourFour.countdownFromSixteenths(sixteenths));
+	}
+
+	TimeSignature threeFour = parsed("3/4");
+	CHECK_EQUAL(3, threeFour.countdownFromSixteenths(25));
+	CHECK_EQUAL(2, threeFour.countdownFromSixteenths(24));
+	CHECK_EQUAL(2, threeFour.countdownFromSixteenths(13));
+	CHECK_EQUAL(-3, threeFour.countdownFromSixteenths(12));
+	CHECK_EQUAL(-1, threeFour.countdownFromSixteenths(1));
+
+	// Beats are eighths
+	TimeSignature sevenEight = parsed("7/8");
+	CHECK_EQUAL(2, sevenEight.countdownFromSixteenths(15));
+	CHECK_EQUAL(-7, sevenEight.countdownFromSixteenths(14));
+	CHECK_EQUAL(-2, sevenEight.countdownFromSixteenths(3));
+
+	CHECK_EQUAL(2, parsed("3/2").countdownFromSixteenths(25));
+	CHECK_EQUAL(-3, parsed("3/2").countdownFromSixteenths(24));
+	CHECK_EQUAL(2, parsed("5/16").countdownFromSixteenths(6));
+	CHECK_EQUAL(-5, parsed("5/16").countdownFromSixteenths(5));
+}
+
 TEST(TimeSignature, InvalidWhenGroupsDoNotSumToBeats) {
 	TimeSignature signature = parsed("7/4:3+4");
 	signature.beats = 5;

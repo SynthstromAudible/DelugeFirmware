@@ -20,8 +20,14 @@ Each slot has its own page:
   overlap, a velocity in the overlap takes turns between them. If there's no matching velocity range slot 1 will play.
 * `VOL` lowers that slot's level to even out samples recorded at different levels. 50 is the original volume.
 
-Loading a whole folder puts samples that land on the same note into one zone. If every one of them has
-a velocity in its file name - `vel` followed by 1-127, as in `Kick_C1_vel100.wav` - the zone is set to
-<string-for name="STRING_FOR_VELOCITY">VELOCITY</string-for> and 1-127 is split between them.
+Loading a whole folder into a synth puts samples on the same note into one zone. A sample's note comes from the
+root note stored in its file, or from pitch detection if there isn't one - not from its name. If every sample in a
+zone has a velocity in its file name - `vel` or `velocity` followed by 1-127, as in `Snare_vel100.wav` - the zone
+is set to <string-for name="STRING_FOR_VELOCITY">VELOCITY</string-for> and 1-127 is split between them.
+
+Files that are takes of the same sound share a zone too, whatever note each is on: their names match once take
+tags (`rr`, `var`, `vari` or `variation` and a number, as in `Snare_rr1.wav`, `Snare_var2.wav`) and velocity tags
+are taken out. The zone is theirs alone: another sample on that note gets a zone of its own next to it. In a kit,
+loading a whole folder puts each drum's takes into one row the same way.
 
 Playing a note while a slot's sample editor is open always plays that sample.

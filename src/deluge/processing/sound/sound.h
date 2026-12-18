@@ -300,7 +300,8 @@ public:
 	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager);
 	bool renderingOscillatorSyncEver(ParamManager* paramManager);
 	void setupAsBlankSynth(ParamManager* paramManager, bool is_dx = false);
-	/// A supersaw with a square an octave down, the filter at 40, and the ADSR template for the rest. For new synths
+	/// The init patch: a plain saw (oscillator 2 off), the ladder filter fully open, and the ADSR template for the
+	/// rest. For new synths
 	void setupAsNewSynth(ParamManager* paramManager);
 	void modButtonAction(uint8_t whichModButton, bool on, ParamManagerForTimeline* paramManager) final;
 	bool modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackWithThreeMainThings* modelStack) final;

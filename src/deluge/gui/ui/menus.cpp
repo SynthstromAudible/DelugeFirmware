@@ -3,6 +3,7 @@
 #include "gui/menu_item/active_scales.h"
 #include "gui/menu_item/arpeggiator/arp_unpatched_param.h"
 #include "gui/menu_item/arpeggiator/chord_type.h"
+#include "gui/menu_item/arpeggiator/freeze.h"
 #include "gui/menu_item/arpeggiator/include_in_kit_arp.h"
 #include "gui/menu_item/arpeggiator/midi_cv/gate.h"
 #include "gui/menu_item/arpeggiator/midi_cv/rate.h"
@@ -97,6 +98,7 @@
 #include "gui/menu_item/master_transpose.h"
 #include "gui/menu_item/menu_item.h"
 #include "gui/menu_item/mic_velocity/mic_velocity.h"
+#include "gui/menu_item/midi/additional_channels.h"
 #include "gui/menu_item/midi/after_touch_to_mono.h"
 #include "gui/menu_item/midi/bank.h"
 #include "gui/menu_item/midi/command.h"
@@ -137,11 +139,13 @@
 #include "gui/menu_item/modulator/warp_type.h"
 #include "gui/menu_item/monitor/mode.h"
 #include "gui/menu_item/mpe/direction_selector.h"
+#include "gui/menu_item/note/clipboard.h"
 #include "gui/menu_item/note/fill.h"
 #include "gui/menu_item/note/iterance_divisor.h"
 #include "gui/menu_item/note/iterance_preset.h"
 #include "gui/menu_item/note/iterance_step_toggle.h"
 #include "gui/menu_item/note/param_locks.h"
+#include "gui/menu_item/note/placement.h"
 #include "gui/menu_item/note/probability.h"
 #include "gui/menu_item/note/velocity.h"
 #include "gui/menu_item/note_row/fill.h"
@@ -463,6 +467,9 @@ HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
                                // Reverse
                                &reverseProbabilityMenu}};
 
+// Arp: Freeze
+arpeggiator::Freeze arp_freeze_menu{STRING_FOR_FREEZE};
+
 // Arp: Basic
 HorizontalMenu arpBasicMenu{
     STRING_FOR_BASIC, STRING_FOR_ARP_BASIC_MENU_TITLE, {&arpPresetModeMenu, &arpGateMenu, &arpSyncMenu, &arpRateMenu}};
@@ -481,7 +488,9 @@ HorizontalMenu arpPatternMenu{STRING_FOR_PATTERN,
                                &arpNoteModeMenuForDrums, &arpChordSimulatorMenuKit,
                                // Note and rhythm settings
                                &arpRhythmMenu, &arpRhythmMenuMIDIOrCV, &arpSequenceLengthMenu,
-                               &arpSequenceLengthMenuMIDIOrCV}};
+                               &arpSequenceLengthMenuMIDIOrCV,
+                               // Freeze
+                               &arp_freeze_menu}};
 
 HorizontalMenuGroup arpMenuGroup{{&arpBasicMenu, &arpPatternMenu}};
 HorizontalMenuGroup arpMenuGroupKit{{&arpBasicMenuKit, &arpPatternMenu}};
@@ -753,6 +762,49 @@ midi::device_definition::DeviceDefinitionSubmenu midiDeviceDefinitionMenu{
     {
         &midiDeviceLinkedMenu,
         &hideUnlabeledCCMenu,
+    },
+};
+
+midi::AdditionalChannelsAllToggle additionalChannelsAllMenu{STRING_FOR_ADDITIONAL_CHANNELS_ALL,
+                                                            STRING_FOR_ADDITIONAL_CHANNELS_ALL};
+midi::AdditionalChannelToggle additionalChannel1Menu{STRING_FOR_CHANNEL, 0};
+midi::AdditionalChannelToggle additionalChannel2Menu{STRING_FOR_CHANNEL, 1};
+midi::AdditionalChannelToggle additionalChannel3Menu{STRING_FOR_CHANNEL, 2};
+midi::AdditionalChannelToggle additionalChannel4Menu{STRING_FOR_CHANNEL, 3};
+midi::AdditionalChannelToggle additionalChannel5Menu{STRING_FOR_CHANNEL, 4};
+midi::AdditionalChannelToggle additionalChannel6Menu{STRING_FOR_CHANNEL, 5};
+midi::AdditionalChannelToggle additionalChannel7Menu{STRING_FOR_CHANNEL, 6};
+midi::AdditionalChannelToggle additionalChannel8Menu{STRING_FOR_CHANNEL, 7};
+midi::AdditionalChannelToggle additionalChannel9Menu{STRING_FOR_CHANNEL, 8};
+midi::AdditionalChannelToggle additionalChannel10Menu{STRING_FOR_CHANNEL, 9};
+midi::AdditionalChannelToggle additionalChannel11Menu{STRING_FOR_CHANNEL, 10};
+midi::AdditionalChannelToggle additionalChannel12Menu{STRING_FOR_CHANNEL, 11};
+midi::AdditionalChannelToggle additionalChannel13Menu{STRING_FOR_CHANNEL, 12};
+midi::AdditionalChannelToggle additionalChannel14Menu{STRING_FOR_CHANNEL, 13};
+midi::AdditionalChannelToggle additionalChannel15Menu{STRING_FOR_CHANNEL, 14};
+midi::AdditionalChannelToggle additionalChannel16Menu{STRING_FOR_CHANNEL, 15};
+
+midi::AdditionalChannelsSubmenu midiAdditionalChannelsMenu{
+    STRING_FOR_ADDITIONAL_CHANNEL,
+    STRING_FOR_ADDITIONAL_CHANNEL_MENU_TITLE,
+    {
+        &additionalChannelsAllMenu,
+        &additionalChannel1Menu,
+        &additionalChannel2Menu,
+        &additionalChannel3Menu,
+        &additionalChannel4Menu,
+        &additionalChannel5Menu,
+        &additionalChannel6Menu,
+        &additionalChannel7Menu,
+        &additionalChannel8Menu,
+        &additionalChannel9Menu,
+        &additionalChannel10Menu,
+        &additionalChannel11Menu,
+        &additionalChannel12Menu,
+        &additionalChannel13Menu,
+        &additionalChannel14Menu,
+        &additionalChannel15Menu,
+        &additionalChannel16Menu,
     },
 };
 
@@ -1740,6 +1792,27 @@ menu_item::note::Fill noteFillMenu{STRING_FOR_NOTE_EDITOR_FILL};
 menu_item::note::ParamLocks noteParamLocksMenu{STRING_FOR_NOTE_EDITOR_PARAM_LOCKS};
 menu_item::note::ParamLockValue noteParamLockValueMenu{STRING_FOR_NOTE_EDITOR_PARAM_LOCKS};
 
+using NotePlacement = menu_item::note::Placement;
+PLACE_SDRAM_BSS NotePlacement notePositionMenu{STRING_FOR_NOTE_POSITION, STRING_FOR_NOTE_EDITOR_POSITION,
+                                               NotePlacement::Kind::POSITION};
+PLACE_SDRAM_BSS NotePlacement noteLengthMenu{STRING_FOR_NOTE_LENGTH, STRING_FOR_NOTE_EDITOR_LENGTH,
+                                             NotePlacement::Kind::LENGTH};
+PLACE_SDRAM_BSS NotePlacement noteNudgeMenu{STRING_FOR_NOTE_NUDGE, STRING_FOR_NOTE_EDITOR_NUDGE,
+                                            NotePlacement::Kind::NUDGE};
+PLACE_SDRAM_BSS NotePlacement noteRepeatsMenu{STRING_FOR_NOTE_REPEATS, STRING_FOR_NOTE_EDITOR_REPEATS,
+                                              NotePlacement::Kind::REPEATS};
+PLACE_SDRAM_BSS NotePlacement notePitchMenu{STRING_FOR_NOTE_PITCH, STRING_FOR_NOTE_EDITOR_PITCH,
+                                            NotePlacement::Kind::PITCH};
+
+using NoteClipboardMenu = menu_item::note::Clipboard;
+PLACE_SDRAM_BSS NoteClipboardMenu noteCutMenu{STRING_FOR_CUT, NoteClipboardMenu::Operation::CUT};
+PLACE_SDRAM_BSS NoteClipboardMenu noteCopyMenu{STRING_FOR_NOTE_COPY, NoteClipboardMenu::Operation::COPY};
+PLACE_SDRAM_BSS NoteClipboardMenu notePasteFirmlyMenu{STRING_FOR_NOTE_PASTE_FIRMLY,
+                                                      NoteClipboardMenu::Operation::PASTE_FIRMLY};
+PLACE_SDRAM_BSS NoteClipboardMenu notePasteGentlyMenu{STRING_FOR_NOTE_PASTE_GENTLY,
+                                                      NoteClipboardMenu::Operation::PASTE_GENTLY};
+PLACE_SDRAM_BSS NoteClipboardMenu noteDeleteMenu{STRING_FOR_DELETE, NoteClipboardMenu::Operation::DELETE};
+
 // Root menu for Note Editor
 HorizontalMenu noteEditorRootMenu{STRING_FOR_NOTE_EDITOR,
                                   {
@@ -1747,8 +1820,19 @@ HorizontalMenu noteEditorRootMenu{STRING_FOR_NOTE_EDITOR,
                                       &noteProbabilityMenu,
                                       &noteIteranceMenu,
                                       &noteFillMenu,
+                                      &notePitchMenu,
                                       &noteParamLocksMenu,
-                                  }};
+                                      &notePositionMenu,
+                                      &noteNudgeMenu,
+                                      &noteRepeatsMenu,
+                                      &noteLengthMenu,
+                                      &noteCutMenu,
+                                      &noteCopyMenu,
+                                      &notePasteFirmlyMenu,
+                                      &notePasteGentlyMenu,
+                                      &noteDeleteMenu,
+                                  },
+                                  HorizontalMenu::FIXED};
 
 menu_item::note_row::IteranceDivisor noteRowCustomIteranceDivisor{STRING_FOR_ITERANCE_DIVISOR};
 menu_item::note_row::IteranceStepToggle noteRowCustomIteranceStep1{STRING_FOR_ITERATION_STEP_1,
@@ -1822,6 +1906,7 @@ menu_item::Submenu soundEditorRootMenuMIDIOrCV{
         &soundEditorRootActionsMenuMIDIOrCV,
         &midiDeviceDefinitionMenu,
         &midiProgramMenu,
+        &midiAdditionalChannelsMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,
         &bendMenu,

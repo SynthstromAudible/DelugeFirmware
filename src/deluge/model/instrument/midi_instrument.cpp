@@ -323,6 +323,8 @@ void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) 
 		    add_saturate(lastCombinedPolyExpression[expressionDimension], lastMonoExpression[expressionDimension]);
 		int32_t value_small = (new_value >> 18) + 8192;
 		midiEngine.sendPitchBend(this, masterChannel, value_small, getChannel());
+		sendToAdditionalChannels(
+		    [&](int32_t c) { midiEngine.sendPitchBend(this, c, value_small, kMIDIOutputFilterNoMPE); });
 		break;
 	}
 
@@ -337,6 +339,8 @@ void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) 
 		// send CC1 for monophonic expression - monophonic synths won't do anything useful with CC74
 
 		midiEngine.sendCC(this, masterChannel, CC_EXTERNAL_MOD_WHEEL, newValue, getChannel());
+		sendToAdditionalChannels(
+		    [&](int32_t c) { midiEngine.sendCC(this, c, CC_EXTERNAL_MOD_WHEEL, newValue, kMIDIOutputFilterNoMPE); });
 		break;
 	}
 	case Z_PRESSURE: {
@@ -344,6 +348,8 @@ void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) 
 		    add_saturate(lastCombinedPolyExpression[expressionDimension], lastMonoExpression[expressionDimension])
 		    >> 24;
 		midiEngine.sendChannelAftertouch(this, masterChannel, new_value, getChannel());
+		sendToAdditionalChannels(
+		    [&](int32_t c) { midiEngine.sendChannelAftertouch(this, c, new_value, kMIDIOutputFilterNoMPE); });
 		break;
 	}
 	default:
@@ -489,6 +495,10 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 	// NonAudioInstrument::writeDataToFile(writer, clipForSavingOutputOnly, song); // Nope, this gets called within the
 	// below call
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
+
+	if (!clipForSavingOutputOnly && additionalChannels) {
+		writer.writeAttribute("additionalChannels", additionalChannels);
+	}
 
 	if (editedByUser || (clipForSavingOutputOnly != nullptr)) { // Otherwise, there'll be nothing in here
 		writer.writeOpeningTagEnd();
@@ -641,6 +651,9 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 	}
 	else if (!strcmp(tagName, subSlotXMLTag)) {
 		channelSuffix = reader.readTagOrAttributeValueInt();
+	}
+	else if (!strcmp(tagName, "additionalChannels")) {
+		additionalChannels = reader.readTagOrAttributeValueInt();
 	}
 	else if (!strcmp(tagName, "midiDevice")) {
 		readDeviceDefinitionFile(reader, true);
@@ -1148,6 +1161,9 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 	}
 	else {
 		midiEngine.sendNote(this, true, noteCodePostArp, arpNote->velocity, outputMemberChannel, channel);
+		sendToAdditionalChannels([&](int32_t c) {
+			midiEngine.sendNote(this, true, noteCodePostArp, arpNote->velocity, c, kMIDIOutputFilterNoMPE);
+		});
 	}
 }
 
@@ -1184,6 +1200,8 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 	// If no MPE, nice and simple
 	else if (!sendsToMPE()) {
 		midiEngine.sendNote(this, false, noteCodePostArp, velocity, channel, kMIDIOutputFilterNoMPE);
+		sendToAdditionalChannels(
+		    [&](int32_t c) { midiEngine.sendNote(this, false, noteCodePostArp, velocity, c, kMIDIOutputFilterNoMPE); });
 
 		if (collapseAftertouch) {
 
@@ -1244,6 +1262,7 @@ void MIDIInstrument::allNotesOff() {
 	// If no MPE, nice and simple
 	if (!sendsToMPE()) {
 		midiEngine.sendAllNotesOff(this, channel, kMIDIOutputFilterNoMPE);
+		sendToAdditionalChannels([&](int32_t c) { midiEngine.sendAllNotesOff(this, c, kMIDIOutputFilterNoMPE); });
 	}
 
 	// Otherwise, got to send message on all MPE member channels. At least I think that's right. The MPE spec talks
@@ -1261,6 +1280,38 @@ void MIDIInstrument::allNotesOff() {
 			midiEngine.sendAllNotesOff(this, c, channel);
 		}
 	}
+}
+
+void MIDIInstrument::setAdditionalChannels(uint16_t newChannels) {
+	uint16_t removedChannels = additionalChannels & ~newChannels;
+
+	// Notes still sounding were also sent on the removed channels, and their note-offs won't be any more, so switch
+	// them off there now. Sending one for a note that's already off does no harm, so err on the side of including it
+	sendToAdditionalChannels([&](int32_t c) {
+		if (!(removedChannels & (1 << c))) {
+			return;
+		}
+		auto noteOff = [&](int16_t noteCode) {
+			if (noteCode != ARP_NOTE_NONE) {
+				midiEngine.sendNote(this, false, noteCode, kDefaultLiftValue, c, kMIDIOutputFilterNoMPE);
+			}
+		};
+		for (int32_t n = 0; n < arpeggiator.notes.getNumElements(); n++) {
+			ArpNote* arpNote = (ArpNote*)arpeggiator.notes.getElementAddress(n);
+			for (int16_t noteCode : arpNote->noteCodeOnPostArp) {
+				noteOff(noteCode);
+			}
+		}
+		// The arpeggiator's own current notes, if it's on
+		for (int16_t noteCode : arpeggiator.active_note.noteCodeOnPostArp) {
+			noteOff(noteCode);
+		}
+		for (int16_t noteCode : arpeggiator.glideNoteCodeCurrentlyOnPostArp) {
+			noteOff(noteCode);
+		}
+	});
+
+	additionalChannels = newChannels;
 }
 
 uint8_t const shiftAmountsFrom16Bit[] = {2, 9, 8};
@@ -1282,6 +1333,10 @@ void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, i
 				// We can only send Z - and that's as polyphonic aftertouch
 				midiEngine.sendPolyphonicAftertouch(this, channel, value32 >> 24, noteCodeAfterArpeggiation,
 				                                    kMIDIOutputFilterNoMPE);
+				sendToAdditionalChannels([&](int32_t c) {
+					midiEngine.sendPolyphonicAftertouch(this, c, value32 >> 24, noteCodeAfterArpeggiation,
+					                                    kMIDIOutputFilterNoMPE);
+				});
 				return;
 			}
 			else {

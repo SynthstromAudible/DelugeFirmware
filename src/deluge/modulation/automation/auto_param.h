@@ -128,6 +128,9 @@ public:
 	                 bool pingpongingGenerally);
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithAutoParam const* modelStack);
+	/// Copies the nodes in [pos, pos + regionLength), wrapping at loopLength, into record for insertStolenNodes(),
+	/// leaving this param unchanged. The caller owns record's nodes. False if there was no memory for them.
+	bool copyNodes(int32_t pos, int32_t regionLength, int32_t loopLength, StolenParamNodes* record);
 	void stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength, int32_t loopLength,
 	                Action* action, StolenParamNodes* stolenNodeRecord = nullptr);
 	void insertStolenNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,
@@ -165,6 +168,13 @@ public:
 	void testSequentiality(const char* code) { nodes.testSequentiality(code); }
 
 private:
+	struct NodeRegion {
+		int32_t firstI;
+		int32_t numBeforeWrap;
+		int32_t numAfterWrap;
+	};
+	NodeRegion findNodeRegion(int32_t pos, int32_t regionLength, int32_t loopLength);
+	bool copyNodeRegion(NodeRegion region, int32_t pos, int32_t loopLength, StolenParamNodes* record);
 	// Sets the value a live input or an expression's reset gives the parameter. Only its own resolved render value
 	// changes, so the other parameters and collections, e.g. of other playing tracks, keep theirs.
 	void setLiveValue(int32_t value, ModelStackWithAutoParam const* modelStack);

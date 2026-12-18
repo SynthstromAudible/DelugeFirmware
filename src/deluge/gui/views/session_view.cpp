@@ -1701,6 +1701,26 @@ Error setPresetOrNextUnlaunchedOne(InstrumentClip* clip, OutputType outputType, 
 constexpr float colourStep = 22.5882352941;
 static float lastColour = 192 - colourStep + 1;
 
+namespace {
+// A new clip's length: a bar of its time signature (its section's if it has one, else the song's), or in the rows
+// layout, a page at the clip view's zoom, at least one bar. In another time signature than 4/4, that page is the whole
+// bars on it, as the grid lays them out. Called again once the clip's section is known.
+void setNewClipDefaultLength(Clip* newClip) {
+	const TimeSignature& signature = newClip->getEffectiveTimeSignature(*currentSong);
+	const uint32_t oneBar = signature.barLength(currentSong->getBarLength());
+	if (currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
+		newClip->loopLength = oneBar;
+	}
+	else {
+		uint32_t currentDisplayLength = currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+		if (!signature.isDefault()) {
+			currentDisplayLength = currentDisplayLength / oneBar * oneBar;
+		}
+		newClip->loopLength = std::max(currentDisplayLength, oneBar);
+	}
+}
+} // namespace
+
 Clip* SessionView::createNewClip(OutputType outputType, int32_t yDisplay) {
 	Clip* clip = nullptr;
 	switch (outputType) {
@@ -1812,6 +1832,8 @@ bool SessionView::insertAndResyncNewClip(Clip* newClip, int32_t yDisplay) {
 		newClip->section =
 		    currentSong->sessionClips.getClipAtIndex(currentSong->sessionClips.getNumElements() - 1)->section;
 	}
+	// A bar of its section's time signature, now it has one
+	setNewClipDefaultLength(newClip);
 	if (currentSong->sessionClips.insertClipAtIndex(newClip, index) != Error::NONE) {
 		return false;
 	}
@@ -2450,7 +2472,7 @@ void SessionView::displayPotentialTempoChange(UI* ui) {
 	}
 }
 
-/// display number of bars or quarter notes remaining until a launch event
+/// display number of bars or beats remaining until a launch event
 int32_t SessionView::displayLoopsRemainingPopup(bool ephemeral) {
 	int32_t sixteenthNotesRemaining = session.getNumSixteenthNotesRemainingTilLaunch();
 	// only show pop-up if you're not in any other UI mode
@@ -2460,26 +2482,24 @@ int32_t SessionView::displayLoopsRemainingPopup(bool ephemeral) {
 			// graphics updates do not change the countdown. A cleared main image
 			// invalidates the cache when another view or full render replaces it.
 			using deluge::hid::display::OLED;
-			int32_t countdown = sixteenthNotesRemaining > 16 ? ((sixteenthNotesRemaining - 1) / 16) + 1
-			                                                 : -(((sixteenthNotesRemaining - 1) / 4) + 1);
+			// Bars and beats of the song's time signature: the launch is the whole song's, not one clip's.
+			int32_t countdown = currentSong->timeSignature.countdownFromSixteenths(sixteenthNotesRemaining);
 			if (display->haveOLED() && !ephemeral && countdown == lastLaunchCountdown
 			    && launchCountdownImageGeneration == OLED::getMainImageGeneration()) {
 				return sixteenthNotesRemaining;
 			}
 			DEF_STACK_STRING_BUF(popupMsg, 40);
-			if (sixteenthNotesRemaining > 16) {
-				int32_t barsRemaining = ((sixteenthNotesRemaining - 1) / 16) + 1;
+			if (countdown > 0) {
 				if (display->haveOLED()) {
 					popupMsg.append("Bars Remaining: ");
 				}
-				popupMsg.appendInt(barsRemaining);
+				popupMsg.appendInt(countdown);
 			}
 			else {
-				int32_t quarterNotesRemaining = ((sixteenthNotesRemaining - 1) / 4) + 1;
 				if (display->haveOLED()) {
 					popupMsg.append("Beats Remaining: ");
 				}
-				popupMsg.appendInt(quarterNotesRemaining);
+				popupMsg.appendInt(-countdown);
 			}
 			if (display->haveOLED() && !ephemeral) {
 				deluge::hid::display::OLED::clearMainImage();
@@ -3761,20 +3781,14 @@ void SessionView::setupNewClip(Clip* newClip) {
 	newClip->isPendingOverdub = false;
 	newClip->isUnfinishedAutoOverdub = false;
 	newClip->armState = ArmState::OFF;
+	// A new clip follows its section's time signature, not that of a clip it was cloned from
+	newClip->timeSignatureOverride.reset();
+	setNewClipDefaultLength(newClip);
 
 	if (currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
-		newClip->loopLength = currentSong->getBarLength();
 		newClip->activeIfNoSolo = false;
 	}
 	else {
-		uint32_t currentDisplayLength = currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
-		uint32_t oneBar = currentSong->getBarLength();
-
-		// Default Clip length. Default to current zoom, minimum 1 bar
-		int32_t newClipLength = std::max(currentDisplayLength, oneBar);
-
-		newClip->loopLength = newClipLength;
-
 		if (playbackHandler.playbackState
 		    && (currentPlaybackMode == &arrangement || !playbackHandler.isEitherClockActive())) {
 			newClip->activeIfNoSolo = false;
@@ -3903,6 +3917,10 @@ Clip* SessionView::gridCreateClip(uint32_t targetSection, Output* targetOutput, 
 	    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(newClip);
 
 	newClip->section = targetSection;
+	// A new clip, not a copy, is a bar of its section's time signature, now it has one
+	if (sourceClip == nullptr) {
+		setNewClipDefaultLength(newClip);
+	}
 	if (newClip->type == ClipType::INSTRUMENT) {
 		((InstrumentClip*)newClip)->onKeyboardScreen = false;
 	}

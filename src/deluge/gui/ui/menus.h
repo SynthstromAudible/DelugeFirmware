@@ -36,6 +36,9 @@ namespace deluge::gui::menu_item {
 class HorizontalMenu;
 class HorizontalMenuGroup;
 class HorizontalMenuContainer;
+namespace note {
+class Clipboard;
+} // namespace note
 namespace sample {
 class SlotPicker;
 enum class SlotPickerTarget : uint8_t;
@@ -101,6 +104,8 @@ extern gui::menu_item::note::IteranceStepToggle noteCustomIteranceStep8;
 extern gui::menu_item::note::Fill noteFillMenu;
 extern gui::menu_item::note::ParamLocks noteParamLocksMenu;
 extern gui::menu_item::note::ParamLockValue noteParamLockValueMenu;
+extern gui::menu_item::note::Clipboard notePasteFirmlyMenu;
+extern gui::menu_item::note::Clipboard notePasteGentlyMenu;
 // note row editor menu's
 extern gui::menu_item::HorizontalMenu noteRowEditorRootMenu;
 extern gui::menu_item::note_row::Probability noteRowProbabilityMenu;

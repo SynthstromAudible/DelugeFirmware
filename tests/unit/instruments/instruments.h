@@ -92,6 +92,12 @@ public:
 		synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &synth_params));
 		CHECK(synth != nullptr);
 		synth->setupAsBlankSynth(&synth_params);
+		// The tests turn these from where they start, so they start in range whatever the init patch sets them to
+		PatchedParamSet* patched = synth_params.getPatchedParamSet();
+		patched->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(0x47AE1457);
+		patched->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(
+		    getParamFromUserValue(params::LOCAL_LPF_FREQ, 40));
+		patched->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(0);
 		synth_clip = create<InstrumentClip>(song);
 		synth_clip->loopLength = 96;
 		CHECK(song->sessionClips.insertClipAtIndex(synth_clip, 0) == Error::NONE);

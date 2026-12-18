@@ -256,22 +256,118 @@ TEST(OddMeterGrid, AMisalignedScrollShowsThePageContainingIt) {
 	world.kit_clip->section = 0;
 }
 
-// Triplets view keeps its own layout: the time signature changes nothing while it's on.
-TEST(OddMeterGrid, TripletsViewTakesPrecedence) {
-	Instruments world;
-	Grid grid(world, "7/4");
+// Triplets view, with triplets of sixteenths: each block of 4 columns is a beat's 3 triplets and a grey column.
+static void turnTripletsOn(Instruments& world, const Grid& grid) {
 	world.song->tripletsOn = true;
 	world.song->tripletsLevel = grid.z * 4 / 3;
-	grid.scrollTo(16 * grid.z);
-	std::vector<int32_t> odd;
-	for (int32_t square = 0; square <= 16; ++square) {
-		odd.push_back(instrumentClipView.getPosFromSquare(square) * 2 + instrumentClipView.isSquareDefined(square));
+}
+
+// Which of the page's columns are grey, '.' live and 'g' grey.
+static std::string greyColumnsOf(Instruments& world, int32_t xScroll, uint32_t xZoom) {
+	std::array<RGB, kDisplayWidth> row{};
+	world.synth_clip->drawUndefinedArea(xScroll, xZoom, world.synth_clip->loopLength, row.data(), nullptr,
+	                                    kDisplayWidth, &instrumentClipView, true);
+	std::string grey;
+	for (RGB colour : row) {
+		grey += colour == deluge::gui::colours::grey ? 'g' : '.';
 	}
-	world.song->sections[0].timeSignature = TimeSignature{};
-	for (int32_t square = 0; square <= 16; ++square) {
-		CHECK_EQUAL(odd[square],
-		            instrumentClipView.getPosFromSquare(square) * 2 + instrumentClipView.isSquareDefined(square));
+	return grey;
+}
+
+// In triplets view the page ends at the bar too: 3/4's bar is 3 beats of triplets, and the columns after it are grey,
+// not the next bar's first beat.
+TEST(OddMeterGrid, TripletsViewEndsThePageAtTheBar) {
+	Instruments world;
+	Grid grid(world, "3/4");
+	const int32_t z = grid.z;
+	const int32_t triplet = z * 4 / 3;
+	turnTripletsOn(world, grid);
+	CHECK_EQUAL(triplet, instrumentClipView.getPosFromSquare(1));
+	CHECK_EQUAL(8 * z + 2 * triplet, instrumentClipView.getPosFromSquare(10));
+	CHECK_TRUE(instrumentClipView.isSquareDefined(10));
+	CHECK_FALSE(instrumentClipView.isSquareDefined(11));
+	for (int32_t square = 12; square < kDisplayWidth; ++square) {
+		CHECK_EQUAL(12 * z, instrumentClipView.getPosFromSquare(square));
+		CHECK_FALSE(instrumentClipView.isSquareDefined(square));
 	}
+	// Squares off the page are the next bar's page
+	CHECK_EQUAL(12 * z, instrumentClipView.getPosFromSquare(16));
+	CHECK_EQUAL(12 * z + triplet, instrumentClipView.getPosFromSquare(17));
+	CHECK_TRUE(instrumentClipView.isSquareDefined(16));
+	CHECK_EQUAL(16, instrumentClipView.getSquareFromPos(12 * z));
+	CHECK_EQUAL(17, instrumentClipView.getSquareFromPos(12 * z + triplet));
+	CHECK_EQUAL(9, instrumentClipView.getSquareFromPos(10 * z));
+	bool rightOnSquare = false;
+	instrumentClipView.getSquareFromPos(8 * z, &rightOnSquare);
+	CHECK_TRUE(rightOnSquare);
+	STRCMP_EQUAL("...g...g...ggggg", greyColumnsOf(world, 0, z).c_str());
+
+	// The encoder steps a bar
+	CHECK_EQUAL(12 * z, scroll(*world.song, 1));
+	CHECK_EQUAL(12 * z, instrumentClipView.getPosFromSquare(0));
+	CHECK_EQUAL(24 * z, instrumentClipView.getPosFromSquare(12));
+}
+
+// A bar starting part way through a beat starts its triplets on its downbeat: 7/8's second bar, a beat and a half of
+// triplets after its third beat, ends at the bar.
+TEST(OddMeterGrid, TripletsCountFromTheBarsStart) {
+	Instruments world;
+	Grid grid(world, "7/8");
+	const int32_t z = grid.z;
+	const int32_t triplet = z * 4 / 3;
+	turnTripletsOn(world, grid);
+	grid.scrollTo(14 * z);
+	CHECK_EQUAL(14 * z, instrumentClipView.getPosFromSquare(0));
+	CHECK_EQUAL(14 * z + triplet, instrumentClipView.getPosFromSquare(1));
+	CHECK_EQUAL(26 * z, instrumentClipView.getPosFromSquare(12));
+	CHECK_EQUAL(26 * z + triplet, instrumentClipView.getPosFromSquare(13));
+	CHECK_EQUAL(28 * z, instrumentClipView.getPosFromSquare(14));
+	CHECK_EQUAL(28 * z, instrumentClipView.getPosFromSquare(16));
+	CHECK_TRUE(instrumentClipView.isSquareDefined(13));
+	CHECK_FALSE(instrumentClipView.isSquareDefined(14));
+	CHECK_FALSE(instrumentClipView.isSquareDefined(15));
+	CHECK_EQUAL(0, instrumentClipView.getSquareFromPos(14 * z));
+	STRCMP_EQUAL("...g...g...g..gg", greyColumnsOf(world, 14 * z, z).c_str());
+}
+
+// A bar longer than a page: its last page of triplets ends at the bar.
+TEST(OddMeterGrid, TripletsOnALongBarsLastPage) {
+	Instruments world;
+	Grid grid(world, "7/4");
+	const int32_t z = grid.z;
+	turnTripletsOn(world, grid);
+	grid.scrollTo(16 * z);
+	CHECK_EQUAL(16 * z, instrumentClipView.getPosFromSquare(0));
+	CHECK_EQUAL(28 * z, instrumentClipView.getPosFromSquare(11));
+	CHECK_EQUAL(28 * z, instrumentClipView.getPosFromSquare(16));
+	STRCMP_EQUAL("...g...g...ggggg", greyColumnsOf(world, 16 * z, z).c_str());
+}
+
+// Zoomed out to triplets of eighths, two bars of 3/4 share a page, and the columns after them are grey.
+TEST(OddMeterGrid, TripletsOfEighthsEndAtTheBars) {
+	Instruments world;
+	Grid grid(world, "3/4");
+	const int32_t z = grid.z;
+	turnTripletsOn(world, grid);
+	world.song->xZoom[NAVIGATION_CLIP] = 2 * z;
+	CHECK_EQUAL(12 * z, instrumentClipView.getPosFromSquare(6));
+	CHECK_EQUAL(22 * z + 2 * z / 3, instrumentClipView.getPosFromSquare(11));
+	CHECK_EQUAL(24 * z, instrumentClipView.getPosFromSquare(12));
+	CHECK_EQUAL(24 * z, instrumentClipView.getPosFromSquare(16));
+	CHECK_TRUE(instrumentClipView.isSquareDefined(11));
+	CHECK_FALSE(instrumentClipView.isSquareDefined(12));
+	CHECK_TRUE(instrumentClipView.isSquareDefined(16));
+	STRCMP_EQUAL("............gggg", greyColumnsOf(world, 0, 2 * z).c_str());
+}
+
+// A kit's clip takes the same triplets layout.
+TEST(OddMeterGrid, KitTripletsEndAtTheBar) {
+	Instruments world;
+	Grid grid(world, "3/4");
+	turnTripletsOn(world, grid);
+	world.song->setCurrentClip(world.kit_clip);
+	CHECK_EQUAL(12 * grid.z, instrumentClipView.getPosFromSquare(12));
+	CHECK_FALSE(instrumentClipView.isSquareDefined(12));
 }
 
 // At a zoom where 7/8's bar isn't whole columns, the grid shows plain pages.

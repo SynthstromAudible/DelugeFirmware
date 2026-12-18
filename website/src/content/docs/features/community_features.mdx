@@ -1245,6 +1245,15 @@ For a detailed description of this feature, please refer to the feature document
   - A scale change or in-key transposition that moves notes between rows or merges rows makes everything done
     before it impossible to undo or redo.
 
+### 4.4.4 - Freeze Arpeggiator <Badge text="c1.4" variant="tip" />
+
+- Turns what the arpeggiator of a `SYNTH`, `MIDI` or `CV` clip, or the `KIT ARPEGGIATOR` of a `KIT` clip, plays into
+  the notes of the clip, and switches the arpeggiator off. A long clip can take a moment, and it can be undone
+  with :key[Undo].
+  - `FREEZE` is at the end of the arpeggiator `PATTERN` menu, and asks for confirmation.
+- See [Arpeggiator Documentation](/features/arpeggiator) (`Freezing the Arpeggiator`) for details.
+- Can be disabled in the [Community Features Menu](#5-community-features-menu-aka-runtime-settings) (`Arp Freeze (FREZ)`).
+
 ## 4.5 - Instrument Clip View - Synth/Kit Clip Features
 
 ### 4.5.1 - Mod Matrix
@@ -1311,6 +1320,13 @@ For a detailed description of this feature, please refer to the feature document
   sample plus up to 3 alternates, played in rotation each time the zone is triggered - the classic
   multi-sample-per-pad workflow known from MPC-style samplers, useful for removing the "machine gun" effect on
   repeated drum hits.
+- (#XXXX) Loading a whole folder now groups each sound's takes into one row or zone. Files whose names match once
+  a take tag (`rr`, `var`, `vari` or `variation` and a number, e.g. `Snare_rr1.wav`, `Snare_rr2.wav`) or a velocity
+  tag (`vel` or `velocity` and 1-127, e.g. `Snare_vel40.wav`, `Snare_vel100.wav`) is taken out become its variants:
+  - In a kit, `LOAD ALL` puts each drum's takes into one row, named after the drum.
+  - In a synth, `MULTISAMPLES` puts a sound's takes into one zone, even when pitch detection hears them on
+    different notes.
+  - Takes that all have velocity tags become velocity layers. Files without tags load as before.
 - For a detailed description of this feature, please refer to the feature documentation:
   [Round-Robin Sample Variants Documentation](/features/round_robin_sample_variants)
 
@@ -1487,6 +1503,10 @@ For a detailed description of this feature, please refer to the feature document
   the kit.
   - This feature is `ON` by default and can be set to `ON` or `OFF` via `SETTINGS > COMMUNITY FEATURES > DELETE UNUSED KIT ROWS`.
 
+### 4.6.5 - Freeze Kit Arpeggiator <Badge text="c1.4" variant="tip" />
+
+- The `KIT ARPEGGIATOR` can be frozen into the kit rows. See section 4.4.4 - Freeze Arpeggiator.
+
 ## 4.7 Instrument Clip View - Midi Clip Features
 
 ### 4.7.1 - Save/Load MIDI Presets
@@ -1506,6 +1526,13 @@ For a detailed description of this feature, please refer to the feature document
   - You can unlink a Song or Midi Instrument preset from the a `MIDI Device Definition File` via the `MIDI > Device Definition (DEVI)` menu. You will need to re-save the song and/or preset to save the changes.
   - You can also manually unlink the song file / preset file from the `MIDI Device Definition File` by searching for `definitionFile`. You should see `name="***"` right under it. Do not delete the name line from the preset. Instead replace the name with `name=""`
   - You can also use the `MIDI > Device Definition` menu as another way to link / load a `MIDI Device Definition File`. When clicking on the `File Linked (LINK)` setting, it will prompt you to select a `MIDI Device Definition File` to load. After successfully loading the file, the file name will be displayed (on OLED only) below the `File Linked` setting.
+
+### 4.7.3 - Add Additional Output Channels to MIDI Tracks
+
+- <Badge text="c1.3" variant="tip" /> Added ability to output on additional MIDI
+  channels beyond the main one. Configurable in the MIDI clip's Select menu,
+  under "Additional Channel." Notes, Pitch bend, and Modwheel are sent, but not
+  CCs.
 
 ## 4.8 - Instrument Clip View - CV Clip Features
 
@@ -1662,6 +1689,9 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - `Off` disables the coloured shortcut overlay.
   - `On - Menu only (MENU)` (default) shows it while holding Shift in a sound editing menu.
   - `On - Menu + Clip (FULL)` also shows it while holding Shift in instrument and audio clip views.
+- `Arp Freeze (FREZ)` <Badge text="c1.4" variant="tip" />
+  - When On (default), `FREEZE` is on the arpeggiator `PATTERN` menu of synth, MIDI, CV and kit clips. See section
+    4.4.4 - Freeze Arpeggiator.
 
 ## 6. Sysex Handling
 

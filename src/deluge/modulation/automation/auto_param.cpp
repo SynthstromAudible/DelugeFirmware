@@ -3001,10 +3001,9 @@ void AutoParam::notifyPingpongOccurred(bool use_float_interpolation) {
 	reverseInterpolationIncrement(use_float_interpolation);
 }
 
-PLACE_SDRAM_TEXT void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos,
-                                            int32_t regionLength, int32_t loopLength, Action* action,
-                                            StolenParamNodes* stolenNodeRecord) {
-
+// The nodes in [pos, pos + regionLength), which may wrap past loopLength
+PLACE_SDRAM_TEXT AutoParam::NodeRegion AutoParam::findNodeRegion(int32_t pos, int32_t regionLength,
+                                                                 int32_t loopLength) {
 	int32_t stopAt = pos + regionLength;
 	int32_t durationAfterWrap = (stopAt - loopLength);
 
@@ -3015,70 +3014,68 @@ PLACE_SDRAM_TEXT void AutoParam::stealNodes(ModelStackWithAutoParam const* model
 
 	nodes.searchDual(searchTerms, resultingIndexes);
 
-	int32_t numNodesToStealBeforeWrap = resultingIndexes[1] - resultingIndexes[0];
-
-	int32_t numNodesToStealAfterWrap = 0;
-
+	NodeRegion region{resultingIndexes[0], resultingIndexes[1] - resultingIndexes[0], 0};
 	if (durationAfterWrap > 0) {
-		numNodesToStealAfterWrap = nodes.search(durationAfterWrap, GREATER_OR_EQUAL);
+		region.numAfterWrap = nodes.search(durationAfterWrap, GREATER_OR_EQUAL);
 	}
+	return region;
+}
 
-	if (stolenNodeRecord) {
-		int32_t numNodesToStealTotal = numNodesToStealBeforeWrap + numNodesToStealAfterWrap;
+// Copies the region's nodes into record, positioned relative to pos. False if there's no memory for them.
+PLACE_SDRAM_TEXT bool AutoParam::copyNodeRegion(NodeRegion region, int32_t pos, int32_t loopLength,
+                                                StolenParamNodes* record) {
+	int32_t numNodesTotal = region.numBeforeWrap + region.numAfterWrap;
+	if (!numNodesTotal) {
+		return true;
+	}
+	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(numNodesTotal * sizeof(ParamNode));
+	if (!memory) {
+		return false;
+	}
+	ParamNode* copiedNodes = (ParamNode*)memory;
+	record->nodes = copiedNodes;
+	record->num = numNodesTotal;
+	record->base = getNodeBase();
 
-		if (numNodesToStealTotal) {
-
-			if (action) {
-				action->recordParamChangeIfNotAlreadySnapshotted(modelStack);
-			}
-
-			void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(numNodesToStealTotal * sizeof(ParamNode));
-			if (memory) {
-				ParamNode* stolenNodes = (ParamNode*)memory;
-				stolenNodeRecord->nodes = stolenNodes;
-				stolenNodeRecord->num = numNodesToStealTotal;
-				stolenNodeRecord->base = getNodeBase();
-
-				int32_t sourceI = resultingIndexes[0];
-				int32_t stopAtI = resultingIndexes[1];
-				int32_t destI = 0;
-				// Whether the second pass (the nodes after the wrap, at the start of the array) has been done. This
-				// used to be inferred from stopAtI != numNodesToStealAfterWrap, which is wrong whenever the first
-				// pass's end index happens to equal that count - then the second pass was skipped and its part of
-				// the allocated block was left uninitialised.
-				bool doneAfterWrap = false;
-
-goAgain:
-				while (sourceI < stopAtI) {
-					memcpy(&stolenNodes[destI], nodes.getElementAddress(sourceI), sizeof(ParamNode));
-					// stolenNodes[destI] = *(ParamNode*)nodes.getElementAddress(sourceI);
-
-					stolenNodes[destI].pos -= pos;
-					if (stolenNodes[destI].pos < 0) {
-						stolenNodes[destI].pos += loopLength;
-					}
-
-					sourceI++;
-					destI++;
-				}
-
-				if (!doneAfterWrap) {
-					doneAfterWrap = true;
-					sourceI = 0;
-					stopAtI = numNodesToStealAfterWrap;
-					goto goAgain;
-				}
+	int32_t destI = 0;
+	auto copyRun = [&](int32_t sourceI, int32_t stopAtI) {
+		for (; sourceI < stopAtI; sourceI++, destI++) {
+			memcpy(&copiedNodes[destI], nodes.getElementAddress(sourceI), sizeof(ParamNode));
+			copiedNodes[destI].pos -= pos;
+			if (copiedNodes[destI].pos < 0) {
+				copiedNodes[destI].pos += loopLength;
 			}
 		}
+	};
+	copyRun(region.firstI, region.firstI + region.numBeforeWrap);
+	copyRun(0, region.numAfterWrap); // The nodes after the wrap, at the start of the array
+	return true;
+}
+
+PLACE_SDRAM_TEXT bool AutoParam::copyNodes(int32_t pos, int32_t regionLength, int32_t loopLength,
+                                           StolenParamNodes* record) {
+	return copyNodeRegion(findNodeRegion(pos, regionLength, loopLength), pos, loopLength, record);
+}
+
+PLACE_SDRAM_TEXT void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos,
+                                            int32_t regionLength, int32_t loopLength, Action* action,
+                                            StolenParamNodes* stolenNodeRecord) {
+	NodeRegion region = findNodeRegion(pos, regionLength, loopLength);
+
+	if (stolenNodeRecord && (region.numBeforeWrap || region.numAfterWrap)) {
+		if (action) {
+			action->recordParamChangeIfNotAlreadySnapshotted(modelStack);
+		}
+		copyNodeRegion(region, pos, loopLength, stolenNodeRecord);
 	}
 
 	// Now actually delete the source Nodes
-	if (numNodesToStealBeforeWrap) {
-		nodes.deleteAtIndex(resultingIndexes[0], numNodesToStealBeforeWrap);
+	if (region.numBeforeWrap) {
+		nodes.deleteAtIndex(region.firstI, region.numBeforeWrap);
 	}
 
-	if (numNodesToStealAfterWrap) {
-		nodes.deleteAtIndex(0, numNodesToStealAfterWrap);
+	if (region.numAfterWrap) {
+		nodes.deleteAtIndex(0, region.numAfterWrap);
 	}
 
 	nodes.testSequentiality("E424");

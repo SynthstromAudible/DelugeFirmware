@@ -85,6 +85,16 @@ bool TimeSignature::isValid() const {
 	return sum == beats;
 }
 
+int32_t TimeSignature::countdownFromSixteenths(int32_t sixteenths) const {
+	// A 4/4 bar is 16 sixteenths
+	const auto bar = static_cast<int32_t>(barLength(16));
+	if (sixteenths > bar) {
+		return (sixteenths - 1) / bar + 1;
+	}
+	const int32_t beat = 16 / unit;
+	return -((sixteenths - 1) / beat + 1);
+}
+
 size_t TimeSignature::toString(char* buffer, size_t size) const {
 	size_t at = 0;
 	appendNumber(buffer, size, at, beats);
