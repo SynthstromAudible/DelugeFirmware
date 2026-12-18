@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -204,6 +205,4 @@ describe note_codec("a note row's notes", ${
 });
 // clang-format on
 
-int note_codec_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(note_codec).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(note_codec_spec, note_codec)

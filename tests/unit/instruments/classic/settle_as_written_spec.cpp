@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
@@ -50,6 +51,4 @@ describe settled_as_written("a sound read as the firmware that wrote it played i
 });
 // clang-format on
 
-int settle_as_written_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(settled_as_written).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(settle_as_written_spec, settled_as_written)

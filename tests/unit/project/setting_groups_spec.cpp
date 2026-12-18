@@ -34,6 +34,7 @@
 import deluge.music.core;
 
 #include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;
@@ -394,8 +395,4 @@ describe setting_groups_owners("the owner setting groups", $ {
 });
 // clang-format on
 
-int setting_groups_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(setting_groups_song, setting_groups_owners).exec().is_success()
-	           ? EXIT_SUCCESS
-			   : EXIT_FAILURE;
-}
+DELUGE_SPEC(setting_groups_spec, setting_groups_song, setting_groups_owners)

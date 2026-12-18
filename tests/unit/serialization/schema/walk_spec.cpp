@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 namespace {
@@ -345,6 +346,4 @@ describe walk("the generic walk", ${
 });
 // clang-format on
 
-int walk_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(walk).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(walk_spec, walk)

@@ -16,6 +16,7 @@
 #include <string_view>
 #include <utility>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 namespace plugin = deluge::plugin;
@@ -75,6 +76,4 @@ describe element_names("the names a param element gives each plugin's params", $
 });
 // clang-format on
 
-int element_names_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(element_names).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(element_names_spec, element_names)
