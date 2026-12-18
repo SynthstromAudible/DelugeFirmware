@@ -50,6 +50,12 @@ class RootUI;
 // (Is that still a good description? This class is a bit of a mishmash of poorly organised code, sorry.)
 
 /// Assorted utilities for manging the user interface.
+/// What navigateThroughPresetsForInstrumentClip() may do with a MIDI clip's routing to transpose (#5356)
+enum class TransposeRouting : uint8_t {
+	KEEP,  ///< SELECT: never route to transpose, and leave a clip that's routed there alone
+	LEAVE, ///< Route the clip back to a MIDI channel, as SELECT turned right would
+};
+
 class View {
 public:
 	View();
@@ -107,7 +113,8 @@ public:
 	void displayOutputName(Output* output, bool doBlink = true, Clip* clip = nullptr);
 	void instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrument* newInstrument);
 	void navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWithTimelineCounter* modelStack,
-	                                             bool doBlink = false);
+	                                             bool doBlink = false,
+	                                             TransposeRouting transposeRouting = TransposeRouting::KEEP);
 	void navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* clip, bool doBlink = false);
 	bool changeOutputType(OutputType newOutputType, ModelStackWithTimelineCounter* modelStack, bool doBlink = false);
 	void drawOutputNameFromDetails(OutputType outputType, int32_t slot, int32_t subSlot, char const* name,

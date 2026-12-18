@@ -2439,11 +2439,19 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 }
 
 void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWithTimelineCounter* modelStack,
-                                                   bool doBlink) {
+                                                   bool doBlink, TransposeRouting transposeRouting) {
 
 	AudioEngine::logAction("navigateThroughPresets");
 
 	if (currentUIMode != UI_MODE_NONE && currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
+		return;
+	}
+
+	// A clip routed to transpose stays there until transpose is turned off in its Actions menu (#5356)
+	Output* clipOutput = ((InstrumentClip*)modelStack->getTimelineCounter())->output;
+	if (transposeRouting == TransposeRouting::KEEP && clipOutput->type == OutputType::MIDI_OUT
+	    && ((NonAudioInstrument*)clipOutput)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRANSPOSE));
 		return;
 	}
 
@@ -2536,13 +2544,7 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 				// Turned left
 				if (offset < 0) {
 					if (newChannelSuffix < -1) {
-						newChannel = (newChannel + step);
-						if (newChannel < 0) {
-							newChannel = IS_A_DEST + NUM_INTERNAL_DESTS;
-						}
-						else if (newChannel > MIDI_CHANNEL_MPE_UPPER_ZONE && newChannel <= IS_A_DEST) {
-							newChannel = MIDI_CHANNEL_MPE_UPPER_ZONE;
-						}
+						newChannel = MIDIInstrument::navigateChannels(newChannel, step);
 						newChannelSuffix = modelStack->song->getMaxMIDIChannelSuffix(newChannel);
 					}
 				}
@@ -2552,13 +2554,7 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 
 					if (newChannelSuffix >= 26
 					    || newChannelSuffix > modelStack->song->getMaxMIDIChannelSuffix(newChannel)) {
-						newChannel = (newChannel + step);
-						if (newChannel > MIDI_CHANNEL_MPE_UPPER_ZONE && newChannel <= IS_A_DEST) {
-							newChannel = IS_A_DEST + 1;
-						}
-						else if (newChannel > IS_A_DEST + NUM_INTERNAL_DESTS) {
-							newChannel = 0;
-						}
+						newChannel = MIDIInstrument::navigateChannels(newChannel, step);
 						newChannelSuffix = -1;
 					}
 				}
