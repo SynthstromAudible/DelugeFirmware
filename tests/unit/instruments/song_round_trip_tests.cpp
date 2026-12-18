@@ -11,6 +11,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "song_files.h"
 #include <format>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -331,4 +332,71 @@ TEST(SongRoundTripTests, TheSongsTimeSignatureLoadsBack) {
 TEST(SongRoundTripTests, DefaultsWriteNoTimeSignature) {
 	Instruments world;
 	CHECK_EQUAL(std::string::npos, save(*world.song).find("timeSignature"));
+}
+
+// A synth in the SID mode loads back in it, each oscillator with its own wave, ring mod and chip, and with osc sync,
+// which the mode uses as the chip's hard sync.
+TEST(SongRoundTripTests, SidSettingsLoadBackAsSaved) {
+	Instruments world;
+	world.synth->setSynthMode(SynthMode::SID, world.song);
+	world.synth->sidWaves = {SidWave::PULSE_TRIANGLE, SidWave::NOISE};
+	world.synth->sidRing = {true, false};
+	world.synth->sidChips = {SidChip::MOS8580, SidChip::MOS6581};
+	world.synth->oscillatorSync = true;
+
+	std::string text = save(*world.song);
+	Song* loaded = load(text);
+	auto* synth = static_cast<SoundInstrument*>(clipFor(*loaded, OutputType::SYNTH)->output);
+	const SynthMode mode = synth->synthMode;
+	const auto waves = synth->sidWaves;
+	const auto ring = synth->sidRing;
+	const auto chips = synth->sidChips;
+	const bool sync = synth->oscillatorSync;
+	loaded->~Song();
+	delugeDealloc(loaded);
+
+	CHECK(mode == SynthMode::SID);
+	CHECK(waves[0] == SidWave::PULSE_TRIANGLE);
+	CHECK(waves[1] == SidWave::NOISE);
+	CHECK_TRUE(ring[0]);
+	CHECK_FALSE(ring[1]);
+	CHECK(chips[0] == SidChip::MOS8580);
+	CHECK(chips[1] == SidChip::MOS6581);
+	CHECK_TRUE(sync);
+}
+
+// A synth in any other mode saves none of the SID mode's settings, so its file is as before.
+TEST(SongRoundTripTests, OtherModesWriteNoSidSettings) {
+	Instruments world;
+	for (SynthMode mode : {SynthMode::SUBTRACTIVE, SynthMode::FM, SynthMode::RINGMOD, SynthMode::VIRTUAL_ANALOG}) {
+		world.synth->setSynthMode(mode, world.song);
+		const std::string text = save(*world.song);
+		CHECK_EQUAL(std::string::npos, text.find("sidWave"));
+		CHECK_EQUAL(std::string::npos, text.find("sidRing"));
+		CHECK_EQUAL(std::string::npos, text.find("sidChip"));
+	}
+}
+
+// In the SID mode a silent oscillator still runs while it ring modulates the other one, which is heard: but only while
+// the other's wave is one that hears the ring (a triangle's), and not once the other is silent too.
+TEST(SongRoundTripTests, SidRingKeepsItsSilentModulatorRunning) {
+	Instruments world;
+	Sound& sound = *world.synth;
+	ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+	sound.setSynthMode(SynthMode::SID, world.song);
+	ParamSet& patched = *manager.getPatchedParamSet();
+	patched.params[params::LOCAL_OSC_A_VOLUME].setCurrentValueBasicForSetup(0);
+	patched.params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::min());
+
+	sound.sidWaves = {SidWave::TRIANGLE, SidWave::SAW};
+	CHECK_FALSE(sound.isSourceActiveEver(1, &manager));
+	sound.sidRing[0] = true;
+	CHECK_TRUE(sound.isSourceActiveEver(1, &manager));
+	sound.sidWaves[0] = SidWave::SAW; // hears no ring
+	CHECK_FALSE(sound.isSourceActiveEver(1, &manager));
+	sound.sidWaves[0] = SidWave::PULSE_TRIANGLE;
+	CHECK_TRUE(sound.isSourceActiveEver(1, &manager));
+	patched.params[params::LOCAL_OSC_A_VOLUME].setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::min());
+	CHECK_FALSE(sound.isSourceActiveEver(1, &manager));
+	CHECK_FALSE(sound.isSourceActiveEver(0, &manager));
 }

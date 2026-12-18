@@ -454,6 +454,23 @@ activenessDetermined:
 		}
 	}
 
+	// The SID oscillators likewise: a fresh voice's start from the chip's reset, its noise register seeded; a reused
+	// one's run on unless retriggered
+	if (synth_mode::usesSidOscillators(sound.synthMode)) {
+		using deluge::dsp::fixed::sid::OscillatorState;
+		for (int32_t u = 0; u < sound.numUnison; u++) {
+			for (int32_t s = 0; s < kNumSources; s++) {
+				VoiceUnisonPartSource& source = unisonParts[u].sources[s];
+				if (resetEnvelopes) {
+					source.oscAux.sid = OscillatorState::starting_at(source.oscPos);
+				}
+				else if (sound.oscRetriggerPhase[s] != 0xFFFFFFFF) {
+					source.oscAux.sid.phase = source.oscPos;
+				}
+			}
+		}
+	}
+
 	previouslyIgnoredNoteOff = false;
 	sustainDeferredNoteOff = false;
 	expressionSourcesCurrentlySmoothing.reset();
@@ -528,7 +545,7 @@ void Voice::randomizeOscPhases(const Sound& sound) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			unisonParts[u].sources[s].oscPos = getNoise();
 			// Otherwise every note's side saws would start from the same place and sweep the same way
-			if (sound.sources[s].oscType == OscType::SUPERSAW && !synth_mode::usesAnalogOscillators(sound.synthMode)) {
+			if (sound.sources[s].oscType == OscType::SUPERSAW && !synth_mode::usesOscillatorEngine(sound.synthMode)) {
 				for (uint32_t& phase : unisonParts[u].sources[s].oscAux.supersawPhases) {
 					phase = getNoise();
 				}
@@ -1285,8 +1302,8 @@ skipAutoRelease: {}
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
 	}
 
-	// The virtual analog engine ramps the wave index itself (as the oscillator's colour)
-	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::usesAnalogOscillators(synthMode)) {
+	// The virtual analog engine ramps the wave index itself (as the oscillator's colour), and the SID's has none
+	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::usesOscillatorEngine(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
 			    (int32_t)(paramFinalValues[params::LOCAL_OSC_A_WAVE_INDEX + s] - sourceWaveIndexesLastTime[s]),
@@ -1353,9 +1370,9 @@ skipAutoRelease: {}
 		anythingInOscBuffer = true;
 	}
 
-	// Otherwise, clear the buffer. Not for the virtual analog engine, whose first part writes over it instead (but with
+	// Otherwise, clear the buffer. Not for an oscillator engine, whose first part writes over it instead (but with
 	// stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's own overhead
-	else if (!synth_mode::usesAnalogOscillators(synthMode) || stereoUnison) {
+	else if (!synth_mode::usesOscillatorEngine(synthMode) || stereoUnison) {
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
 	}
 	else {
@@ -1722,6 +1739,14 @@ skipUnisonPart: { } break; }
 		}
 		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
 		                    sourceAmplitudesNow, sourceAmplitudes, modulatorsActive, firstRender);
+		break;
+
+	case SynthMode::SID:
+		if (stereoUnison) {
+			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
+		}
+		renderSid(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
+		          sourceAmplitudesNow, sourceAmplitudes, doingOscSync);
 		break;
 	}
 

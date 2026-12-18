@@ -66,6 +66,9 @@ public:
 			return false;
 		}
 
+		if (synth_mode::usesSidOscillators(sound->synthMode)) {
+			return deluge::dsp::fixed::sid::has_pulse(sound->sidWaves[source_id_]); // voice_sid.cpp
+		}
 		const OscType oscType = sound->sources[source_id_].oscType;
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			return oscType != OscType::SINE; // the sine has no timbre (voice_virtual_analog.cpp)

@@ -50,6 +50,8 @@ public:
 	static constexpr std::array kAnalogTypes{OscType::SINE, OscType::SQUARE, OscType::SAW};
 
 	static bool analog() { return synth_mode::usesAnalogOscillators(soundEditor.currentSound->synthMode); }
+	/// SynthMode::SID offers the chip's waves instead (Sound::sidWaves), in their enum's order
+	static bool sid() { return synth_mode::usesSidOscillators(soundEditor.currentSound->synthMode); }
 
 	/// Which of kAnalogTypes @p type plays as (the engine's own rule: see voice_virtual_analog.cpp)
 	static int32_t analogIndex(OscType type) {
@@ -65,6 +67,10 @@ public:
 	}
 
 	void readCurrentValue() override {
+		if (sid()) {
+			setValue(soundEditor.currentSound->sidWaves[sourceId_]);
+			return;
+		}
 		if (analog()) {
 			setValue(analogIndex(soundEditor.currentSound->sources[sourceId_].oscType));
 			return;
@@ -76,6 +82,10 @@ public:
 		setValue(rawVal);
 	}
 	void writeCurrentValue() override {
+		if (sid()) {
+			soundEditor.currentSound->sidWaves[sourceId_] = getValue<SidWave>();
+			return;
+		}
 		OscType oldValue = soundEditor.currentSound->sources[sourceId_].oscType;
 		auto newValue =
 		    analog() ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)] : getValue<OscType>();
@@ -110,6 +120,13 @@ public:
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		using enum l10n::String;
+		if (sid()) {
+			static_assert(kNumSidWaves == 8, "an option per SidWave, in its order");
+			return {l10n::getView(STRING_FOR_TRIANGLE),     l10n::getView(STRING_FOR_SAW),
+			        l10n::getView(STRING_FOR_PULSE),        l10n::getView(STRING_FOR_NOISE),
+			        l10n::getView(STRING_FOR_SAW_TRIANGLE), l10n::getView(STRING_FOR_PULSE_TRIANGLE),
+			        l10n::getView(STRING_FOR_PULSE_SAW),    l10n::getView(STRING_FOR_PULSE_SAW_TRIANGLE)};
+		}
 		if (analog()) {
 			return {l10n::getView(STRING_FOR_SINE), l10n::getView(STRING_FOR_SQUARE), l10n::getView(STRING_FOR_SAW)};
 		}
@@ -152,7 +169,7 @@ public:
 	}
 
 	MenuItem* selectButtonPress() override {
-		if (soundEditor.currentSound->sources[sourceId_].oscType != OscType::DX7) {
+		if (sid() || soundEditor.currentSound->sources[sourceId_].oscType != OscType::DX7) {
 			return nullptr;
 		}
 		return &dxMenu;
@@ -162,6 +179,25 @@ public:
 
 	void renderInHorizontalMenu(const SlotPosition& slot) override {
 		oled_canvas::Canvas& image = OLED::main;
+
+		// A SID wave with an icon of its own is drawn as it, the rest by name
+		if (sid()) {
+			const SidWave wave = soundEditor.currentSound->sidWaves[sourceId_];
+			const Icon* icon = wave == SidWave::TRIANGLE ? &OLED::triangleIcon
+			                   : wave == SidWave::SAW    ? &OLED::sawIcon
+			                   : wave == SidWave::PULSE  ? &OLED::squareIcon
+			                                             : nullptr;
+			if (icon != nullptr) {
+				image.drawIconCentered(*icon, slot.start_x, slot.width, slot.start_y + kHorizontalMenuSlotYOffset + 2);
+				return;
+			}
+			// A slot fits about four letters
+			static constexpr std::array<char const*, kNumSidWaves> kShortNames{"TRI", "SAW", "PUL", "NOIS",
+			                                                                   "S+T", "P+T", "P+S", "PST"};
+			return image.drawStringCentered(kShortNames[static_cast<size_t>(wave)], slot.start_x,
+			                                slot.start_y + kHorizontalMenuSlotYOffset + 5, kTextTitleSpacingX,
+			                                kTextTitleSizeY, slot.width);
+		}
 
 		const OscType osc_type = soundEditor.currentSound->sources[sourceId_].oscType;
 		if (osc_type == OscType::DX7) {

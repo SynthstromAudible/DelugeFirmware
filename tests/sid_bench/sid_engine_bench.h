@@ -1,0 +1,37 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "bench_common.h"
+#include "dsp/fixed/osc/sid/waves.h"
+
+namespace sid_bench {
+
+/// A render of the SID synth mode's oscillators (sid::render_pair()), band limited, as a voice's unison part renders
+/// them: one oscillator heard, maybe a second a fifth up beside it, maybe one silent that syncs or rings it
+struct SidJob {
+	const char* name;
+	deluge::dsp::fixed::sid::Wave wave;
+	deluge::dsp::fixed::sid::Chip chip;
+	bool second_heard; ///< A pulse a fifth up, heard
+	bool sync;         ///< The heard oscillator hard synced to a silent one 2.3 times lower
+	bool ring;         ///< The heard oscillator ring modulated by a silent one 2.3 times lower
+};
+
+Run render_sid(const SidJob& job, float hz);
+
+} // namespace sid_bench

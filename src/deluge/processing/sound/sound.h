@@ -21,6 +21,7 @@
 #include "model/clip/deferred_note_ons.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/sample/sample_recorder.h"
+#include "model/voice/sid_controls.h"
 #include "model/voice/virtual_analog_controls.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
@@ -34,6 +35,7 @@
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_template.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "processing/source.h"
 #include "util/misc.h"
 #include <bitset>
@@ -174,6 +176,12 @@ public:
 	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
 	/// SynthMode::VIRTUAL_ANALOG: what its voices share this block, set as it starts rendering them
 	VirtualAnalogBlock analogBlock{};
+	/// SynthMode::SID: each oscillator's wave
+	std::array<SidWave, kNumSources> sidWaves{SidWave::SAW, SidWave::SAW};
+	/// SynthMode::SID: whether each oscillator is ring modulated by the other (only its triangles hear it)
+	std::array<bool, kNumSources> sidRing{false, false};
+	/// SynthMode::SID: the chip each oscillator's combined waves are the samples of
+	std::array<SidChip, kNumSources> sidChips{SidChip::MOS6581, SidChip::MOS6581};
 
 	int32_t volumeNeutralValueForUnison{0};
 
@@ -252,6 +260,13 @@ public:
 	bool isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager);
 	bool isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager);
 	bool isSourceActiveEver(int32_t s, ParamManager* paramManager);
+	/// SynthMode::SID: whether source @p s is ring modulated by the other: it's set to be, and its wave hears it
+	bool sidRinged(int32_t s) const {
+		return synth_mode::usesSidOscillators(synthMode) && sidRing[s] && deluge::dsp::fixed::sid::rings(sidWaves[s]);
+	}
+	/// SynthMode::SID: whether the other source is ring modulated by source @p s, so needs it to run even when it's
+	/// silent
+	bool sidRingsFrom(int32_t s) const { return sidRinged(1 - s); }
 	bool isNoiseActiveEver(ParamManagerForTimeline* paramManager);
 	void noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* arpeggiator, int32_t noteCode,
 	            int16_t const* mpeValues, uint32_t sampleSyncLength = 0, int32_t ticksLate = 0,

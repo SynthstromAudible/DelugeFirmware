@@ -2245,7 +2245,9 @@ bool Sound::isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramMan
 bool Sound::isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
 	return (!synth_mode::sourceVolumeApplies(synthMode)
 	        || paramEverAboveMinimum(params::LOCAL_OSC_A_VOLUME + s, paramManager)
-	        || renderingOscillatorSyncEver(paramManager));
+	        || renderingOscillatorSyncEver(paramManager)
+	        // A SID oscillator's ring modulator runs for it, heard or not
+	        || (sidRingsFrom(s) && paramEverAboveMinimum(params::LOCAL_OSC_A_VOLUME + (1 - s), paramManager)));
 }
 
 bool Sound::isSourceActiveEver(int32_t s, ParamManager* paramManager) {
@@ -3425,6 +3427,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
 		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
+		case SynthMode::SID:
 			break;
 		}
 
@@ -3460,6 +3463,13 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			analogWarpRatios.fill(100); // 1.00
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
+			break;
+		case SynthMode::SID:
+			// Its oscillators don't read their osc type, but nothing that's kept for one (a wavetable's file) should
+			// stay behind: the same saw as the waves the SID's default to. The filters stay as they are
+			for (Source& source : sources) {
+				source.setOscType(OscType::SAW);
+			}
 			break;
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
@@ -3819,6 +3829,18 @@ Error Sound::readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerFor
 			int32_t value = reader.readTagOrAttributeValueInt();
 			oscillatorSync = (value != 0);
 			reader.exitTag("oscillatorSync");
+		}
+		else if (!strcmp(tagName, "sidWave")) {
+			sidWaves[s] = stringToSidWave(reader.readTagOrAttributeValue());
+			reader.exitTag("sidWave");
+		}
+		else if (!strcmp(tagName, "sidRing")) {
+			sidRing[s] = reader.readTagOrAttributeValueInt() != 0;
+			reader.exitTag("sidRing");
+		}
+		else if (!strcmp(tagName, "sidChip")) {
+			sidChips[s] = stringToSidChip(reader.readTagOrAttributeValue());
+			reader.exitTag("sidChip");
 		}
 		else if (!strcmp(tagName, "reversed")) {
 			source->sampleControls.reversed = reader.readTagOrAttributeValueInt();
@@ -4288,6 +4310,11 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 		writer.writeAttribute("cents", source->cents);
 		if (s == 1 && oscillatorSync) {
 			writer.writeAttribute("oscillatorSync", oscillatorSync);
+		}
+		if (synth_mode::usesSidOscillators(synthMode)) {
+			writer.writeAttribute("sidWave", sidWaveToString(sidWaves[s]));
+			writer.writeAttribute("sidRing", sidRing[s]);
+			writer.writeAttribute("sidChip", sidChipToString(sidChips[s]));
 		}
 		writer.writeAttribute("retrigPhase", oscRetriggerPhase[s]);
 

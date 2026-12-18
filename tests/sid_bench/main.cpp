@@ -21,6 +21,7 @@
 
 #include "bench_common.h"
 #include "resid_bench.h"
+#include "sid_engine_bench.h"
 #include "va_bench.h"
 
 #include <cerrno>
@@ -109,6 +110,54 @@ constexpr VaJob kVaJobs[] = {
     {.name = "va_saw_sync", .two_oscillators = false, .sync = true},
 };
 
+using deluge::dsp::fixed::sid::Chip;
+using deluge::dsp::fixed::sid::Wave;
+constexpr SidJob kSidJobs[] = {
+    {.name = "sid_saw", .wave = Wave::SAW, .chip = Chip::MOS6581, .second_heard = false, .sync = false, .ring = false},
+    {.name = "sid_pulse",
+     .wave = Wave::PULSE,
+     .chip = Chip::MOS6581,
+     .second_heard = false,
+     .sync = false,
+     .ring = false},
+    {.name = "sid_triangle",
+     .wave = Wave::TRIANGLE,
+     .chip = Chip::MOS6581,
+     .second_heard = false,
+     .sync = false,
+     .ring = false},
+    {.name = "sid_noise",
+     .wave = Wave::NOISE,
+     .chip = Chip::MOS6581,
+     .second_heard = false,
+     .sync = false,
+     .ring = false},
+    {.name = "sid_pst_8580",
+     .wave = Wave::PULSE_SAW_TRIANGLE,
+     .chip = Chip::MOS8580,
+     .second_heard = false,
+     .sync = false,
+     .ring = false},
+    {.name = "sid_saw_pulse",
+     .wave = Wave::SAW,
+     .chip = Chip::MOS6581,
+     .second_heard = true,
+     .sync = false,
+     .ring = false},
+    {.name = "sid_saw_sync",
+     .wave = Wave::SAW,
+     .chip = Chip::MOS6581,
+     .second_heard = false,
+     .sync = true,
+     .ring = false},
+    {.name = "sid_triangle_ring",
+     .wave = Wave::TRIANGLE,
+     .chip = Chip::MOS6581,
+     .second_heard = false,
+     .sync = false,
+     .ring = true},
+};
+
 constexpr PartsJob kPartsJobs[] = {
     {.name = "parts_voice", .filter = false, .sync = false, .slow_envelope = false},
     {.name = "parts_voice_slowenv", .filter = false, .sync = false, .slow_envelope = true},
@@ -152,6 +201,9 @@ int main() {
 		const float hz = kPitches[pitch];
 		for (const VaJob& job : kVaJobs) {
 			report(job.name, pitch, hz, render_va(job, hz));
+		}
+		for (const SidJob& job : kSidJobs) {
+			report(job.name, pitch, hz, render_sid(job, hz));
 		}
 		for (const PartsJob& job : kPartsJobs) {
 			report(job.name, pitch, hz, render_parts(job, hz));

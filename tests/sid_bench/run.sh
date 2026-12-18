@@ -47,9 +47,11 @@ done
 	-c "$HERE/resid_bench.cpp" -o "$BUILD/obj/resid_bench.o"
 objects+=("$BUILD/obj/resid_bench.o")
 
-# The VA engine and the driver, as the firmware builds them
+# The VA and SID engines and the driver
 INCLUDES=(-I"$ROOT/src" -I"$ROOT/src/deluge" -I"$BUILD/argon/include")
-for source in "$HERE/va_bench.cpp" "$HERE/main.cpp" "$ROOT/src/dsp/fixed/osc/analog/part.cpp"; do
+for source in "$HERE/va_bench.cpp" "$HERE/sid_engine_bench.cpp" "$HERE/main.cpp" \
+	"$ROOT/src/dsp/fixed/osc/analog/part.cpp" "$ROOT/src/dsp/fixed/osc/sid/oscillator.cpp" \
+	"$ROOT/src/dsp/fixed/osc/sid/waves.cpp" "$ROOT/src/dsp/fixed/osc/sid/combined_waves.cpp"; do
 	name="$(basename "$source" .cpp)"
 	"$CXX" "${FLAGS[@]}" -std=gnu++23 "${INCLUDES[@]}" -c "$source" -o "$BUILD/obj/$name.o"
 	objects+=("$BUILD/obj/$name.o")

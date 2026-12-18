@@ -11,10 +11,12 @@ file(GLOB_RECURSE firmware_SOURCES CONFIGURE_DEPENDS ${firmware}/*.cpp ${firmwar
 # which the codec drives: not built.
 list(FILTER firmware_SOURCES EXCLUDE REGEX
   "/src/deluge/(memory|drivers|testing|version)/|/src/deluge/deluge\\.cpp$|/io/debug/|/hid/encoders\\.cpp$|/processing/engines/audio_engine\\.cpp$")
-# The card's file system, the firmware's printf and the virtual analog oscillators (src/dsp), built as the firmware
-# builds them.
+# The card's file system, the firmware's printf and the virtual analog and SID oscillators (src/dsp), built as the
+# firmware builds them.
 list(APPEND firmware_SOURCES ${firmware}/../fatfs/ff.c ${firmware}/../fatfs/ffunicode.c
-  ${firmware}/../fatfs/fatfs.cpp ${firmware}/../lib/printf.c ${firmware}/../dsp/fixed/osc/analog/part.cpp)
+  ${firmware}/../fatfs/fatfs.cpp ${firmware}/../lib/printf.c ${firmware}/../dsp/fixed/osc/analog/part.cpp
+  ${firmware}/../dsp/fixed/osc/sid/oscillator.cpp ${firmware}/../dsp/fixed/osc/sid/waves.cpp
+  ${firmware}/../dsp/fixed/osc/sid/combined_waves.cpp)
 # ARM-only code: the live pitch shifter's NEON.
 list(FILTER firmware_SOURCES EXCLUDE REGEX "/processing/live/live_pitch_shifter_play_head\\.cpp$")
 

@@ -156,6 +156,8 @@
 #include "gui/menu_item/osc/audio_recorder.h"
 #include "gui/menu_item/osc/pulse_width.h"
 #include "gui/menu_item/osc/retrigger_phase.h"
+#include "gui/menu_item/osc/sid_chip.h"
+#include "gui/menu_item/osc/sid_ring.h"
 #include "gui/menu_item/osc/source/feedback.h"
 #include "gui/menu_item/osc/source/volume.h"
 #include "gui/menu_item/osc/source/wave_index.h"
