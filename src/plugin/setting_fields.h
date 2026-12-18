@@ -108,4 +108,30 @@ template <typename R, auto Project>
 	return true;
 }
 
+/// @brief Whether every row of @p rows under @p prefix, but those whose path @p skip lists, has a field under its key
+/// in at least one of @p records: for rows whose settings several records hold (an oscillator's pitch, its playback,
+/// its ranges).
+/// @param records The records' fields.
+/// @param rows    Setting rows.
+/// @param prefix  The rows' prefix, as binds_each_row takes it.
+/// @param skip    The paths of rows no record holds as a field (a setting derived from another).
+/// @return True when each such row is bound.
+[[nodiscard]] consteval bool
+rows_are_bound(std::initializer_list<std::span<const serialization::schema::FieldDesc>> records,
+               std::span<const SettingInfo> rows, std::string_view prefix,
+               std::span<const std::string_view> skip = {}) {
+	for (const SettingInfo& row : rows) {
+		if (prefix_of(row) != prefix || std::ranges::contains(skip, row.path)) {
+			continue;
+		}
+		const bool bound = std::ranges::any_of(records, [&](std::span<const serialization::schema::FieldDesc> fields) {
+			return std::ranges::contains(fields, key_of(row), &serialization::schema::FieldDesc::key);
+		});
+		if (!bound) {
+			return false;
+		}
+	}
+	return true;
+}
+
 } // namespace deluge::plugin

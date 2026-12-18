@@ -56,6 +56,7 @@ inline constexpr std::array kRows{
 inline constexpr std::array kBoth{deluge::plugin::setting<&Delay::ping_pong>(kRows[0]),
                                   deluge::plugin::setting<&Delay::amount>(kRows[1])};
 inline constexpr std::array kOne{deluge::plugin::setting<&Delay::ping_pong>(kRows[0])};
+inline constexpr std::array kAmount{deluge::plugin::setting<&Delay::amount>(kRows[1])};
 
 struct Synced {
 	SyncLevel level{SyncLevel::None};
@@ -84,6 +85,13 @@ describe setting_fields("fields made from setting rows", ${
 		expect(deluge::plugin::binds_each_row(kBoth, kRows, "delay")).to_equal(true);
 		expect(deluge::plugin::binds_each_row(kOne, kRows, "delay")).to_equal(false);
 		expect(deluge::plugin::binds_each_row(kOne, kRows, "delay", std::array{std::string_view{"delay/amount"}}))
+		    .to_equal(true);
+	});
+
+	it("checks each row under a prefix is bound in one of several records", _ {
+		expect(deluge::plugin::rows_are_bound({kOne, kAmount}, kRows, "delay")).to_equal(true);
+		expect(deluge::plugin::rows_are_bound({kOne}, kRows, "delay")).to_equal(false);
+		expect(deluge::plugin::rows_are_bound({kOne}, kRows, "delay", std::array{std::string_view{"delay/amount"}}))
 		    .to_equal(true);
 	});
 
