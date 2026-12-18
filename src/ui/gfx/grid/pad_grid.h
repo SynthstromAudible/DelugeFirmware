@@ -1,7 +1,8 @@
 #pragma once
-#include "ui/gfx/contract.h"
 #include "ui/gfx/grid/rgb.h"
 import std.compat;
+
+import deluge.base.contract;
 
 namespace deluge::ui::gfx::grid {
 
@@ -65,17 +66,17 @@ public:
 	///          the caller writes through, so there is no in-range answer to return for an
 	///          out-of-range request. `in_range(x, y)` is the caller's precondition; violating it
 	///          is a programming error and traps rather than silently clamping (see
-	///          ui/gfx/contract.h for why this survives -DNDEBUG).
+	///          `deluge::base::expects` for why this survives -DNDEBUG).
 	/// @param x Column index; must satisfy in_range(x, y).
 	/// @param y Row index; must satisfy in_range(x, y).
 	/// @return Reference to the cell.
 	RGB& at(uint8_t x, uint8_t y) {
-		DELUGE_GFX_CONTRACT(in_range(x, y));
+		deluge::base::expects(in_range(x, y));
 		return cells_[y][x];
 	}
 	/// @copydoc at(uint8_t, uint8_t)
 	const RGB& at(uint8_t x, uint8_t y) const {
-		DELUGE_GFX_CONTRACT(in_range(x, y));
+		deluge::base::expects(in_range(x, y));
 		return cells_[y][x];
 	}
 	/// @brief Pointer to the start of row @p y (dims().cols() cells wide).
@@ -85,12 +86,12 @@ public:
 	/// @param y Row index; must satisfy y < dims().rows.
 	/// @return Pointer to the first cell of row y.
 	RGB* row(uint8_t y) {
-		DELUGE_GFX_CONTRACT(y < dims_.rows);
+		deluge::base::expects(y < dims_.rows);
 		return cells_[y];
 	}
 	/// @copydoc row(uint8_t)
 	const RGB* row(uint8_t y) const {
-		DELUGE_GFX_CONTRACT(y < dims_.rows);
+		deluge::base::expects(y < dims_.rows);
 		return cells_[y];
 	}
 

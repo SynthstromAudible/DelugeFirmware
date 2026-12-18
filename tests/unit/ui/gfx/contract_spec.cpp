@@ -1,7 +1,5 @@
-// NDEBUG on, deliberately and before every include: the whole point of DELUGE_GFX_CONTRACT is
-// that it is NOT assert(), i.e. that it survives the define every shipped build sets. If someone
-// re-spells the macro in terms of assert(), the trap example below stops trapping and this spec
-// fails -- which is exactly the regression worth catching.
+// NDEBUG on, deliberately and before every include: gfx's preconditions use deluge::base::expects, which must
+// survive the define every shipped build sets; the trap examples below would stop trapping if it did not.
 #include "ui/gfx/oled/geometry.h"
 #include <signal.h>
 #include <stdlib.h>
@@ -9,7 +7,6 @@
 #define NDEBUG 1
 #endif
 
-#include "ui/gfx/contract.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/gfx/oled/canvas.h"
@@ -26,6 +23,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+
+import deluge.base.contract;
 
 namespace {
 
@@ -56,13 +55,13 @@ volatile uint8_t g_sink = 0;
 } // namespace
 
 // clang-format off
-describe contract("gfx::DELUGE_GFX_CONTRACT", $ {
+describe contract("gfx preconditions", $ {
 	it("passes through when the condition holds", _ {
 		// The satisfied case must be transparent, and must evaluate its argument exactly once --
-		// a macro that evaluated `cond` twice would make `counter++ < 1` mean something different
-		// inside a contract than outside one.
+		// a check that evaluated its condition twice would make `counter++ < 1` mean something different
+		// inside a precondition than outside one.
 		int evaluations = 0;
-		DELUGE_GFX_CONTRACT((++evaluations, true));
+		deluge::base::expects((++evaluations, true));
 		expect(evaluations).to_equal(1);
 
 		// NDEBUG is on in this TU (see the top of the file), so a plain assert is a no-op here.

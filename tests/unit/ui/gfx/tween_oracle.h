@@ -19,19 +19,19 @@
 /// `renderZoomedSquare`'s `(*(uint32_t*)&inputImageRow[xSource * 3]) & 16777215` black test becomes
 /// `r | g | b` (legacy has no occupancy plane for the zoom source images either).
 ///
-/// One blind spot, deliberate and unavoidable: the zoom oracle calls the *port's* copies of the
-/// lookup tables and helpers (`deluge::ui::gfx::grid::kExpTableSmall`, `interpolate_table`,
-/// `sine_q15`), because a spec that links the leaf library cannot pull the legacy util headers in. A
-/// transcription error in `ui/gfx/grid/exp_table.{h,cpp}` or `ui/gfx/grid/sine_table.{h,cpp}` would therefore be
-/// invisible to the byte-compares below; those files have to be checked against
-/// the legacy lookup tables and waves header by eye (they were, entry for entry).
-#include "ui/gfx/grid/exp_table.h"
+/// One blind spot, deliberate and unavoidable: the zoom oracle reads the same lookup tables and helpers as the port
+/// (`base/small_tables.h`'s `kExpTableSmall`, `interpolate_table`, `sine_at`), because a spec that links the leaf
+/// library cannot pull the legacy util headers in. A transcription error in those tables would therefore be
+/// invisible to the byte-compares below; `kSineSmall` is pinned by `dsp_tables_spec`'s fingerprint, and
+/// `kExpTableSmall` was checked against the legacy lookup table by eye, entry for entry.
+#include "base/small_tables.h"
 #include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/grid/sine_table.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <limits>
+
+import deluge.base.bits;
 
 namespace legacy {
 
@@ -412,16 +412,15 @@ inline void renderZoom(const RGB innerImage[kDisplayHeight][kTotalWidth],
 	}
 
 	uint32_t sineValue = static_cast<uint32_t>(
-	    (deluge::ui::gfx::grid::sine_q15(static_cast<uint32_t>(transitionProgress + 98304) & 131071, 17) >> 16)
-	    + 32768);
+	    (deluge::base::sine_at(static_cast<uint32_t>(transitionProgress + 98304) & 131071, 17) >> 16) + 32768);
 
 	int32_t powersOfTwo = (static_cast<int32_t>(transitionProgress >> 7) - 512) << zoomMagnitude;
 	int32_t fine = powersOfTwo & 1023;
 	int32_t coarse = powersOfTwo >> 10;
 
-	int32_t inImageTimesBiggerThanNormal = deluge::ui::gfx::grid::interpolate_table(
-	    static_cast<uint32_t>(fine), 10, deluge::ui::gfx::grid::kExpTableSmall);
-	inImageTimesBiggerThanNormal = deluge::ui::gfx::grid::increase_magnitude(inImageTimesBiggerThanNormal, coarse - 14);
+	int32_t inImageTimesBiggerThanNormal =
+	    deluge::base::interpolate_table(static_cast<uint32_t>(fine), 10, deluge::base::kExpTableSmall.data());
+	inImageTimesBiggerThanNormal = deluge::base::increase_magnitude(inImageTimesBiggerThanNormal, coarse - 14);
 
 	renderZoomWithProgress(inImageTimesBiggerThanNormal, sineValue, zoomMagnitude, innerImage, outerImage,
 	                       zoomPinSquare, image);

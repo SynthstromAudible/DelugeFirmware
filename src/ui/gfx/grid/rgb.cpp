@@ -1,9 +1,11 @@
 #include "rgb.h"
-#include "ui/gfx/grid/sine_table.h"
+#include "base/small_tables.h"
 
 import std.compat;
 
-using deluge::ui::gfx::grid::sine_q15;
+import deluge.base.bits;
+
+using deluge::base::sine_at;
 
 RGB RGB::fromHue(int32_t hue) {
 	RGB rgb{};
@@ -25,11 +27,9 @@ RGB RGB::fromHue(int32_t hue) {
 
 		if (channelDarkness < 64) {
 			rgb[channel] =
-			    (static_cast<uint32_t>(sine_q15(
-			         ((channelDarkness << 3)
-			          + deluge::ui::gfx::grid::detail::bit_value<9>)&deluge::ui::gfx::grid::detail::bitmask<10>,
-			         10))
-			     + deluge::ui::gfx::grid::detail::median_value<uint32_t>)
+			    (static_cast<uint32_t>(
+			         sine_at(((channelDarkness << 3) + deluge::base::bit_value_v<9>)&deluge::base::bitmask_v<10>, 10))
+			     + deluge::base::median_value_v<uint32_t>)
 			    >> 24;
 		}
 		else {
@@ -61,11 +61,9 @@ RGB RGB::fromHuePastel(int32_t hue) {
 
 		if (channelDarkness < 64) {
 			uint32_t basicValue =
-			    (uint32_t)sine_q15(
-			        ((channelDarkness << 3)
-			         + deluge::ui::gfx::grid::detail::bit_value<9>)&deluge::ui::gfx::grid::detail::bitmask<10>,
-			        10)
-			    + deluge::ui::gfx::grid::detail::median_value<uint32_t>; // Goes all the way up to max uint32_t
+			    static_cast<uint32_t>(
+			        sine_at(((channelDarkness << 3) + deluge::base::bit_value_v<9>)&deluge::base::bitmask_v<10>, 10))
+			    + deluge::base::median_value_v<uint32_t>; // Goes all the way up to max uint32_t
 			const uint32_t flipped = std::numeric_limits<uint32_t>::max() - basicValue;
 			const uint32_t flippedScaled = (flipped >> 8) * kMaxPastel;
 			rgb[channel] = (std::numeric_limits<uint32_t>::max() - flippedScaled) >> 24;

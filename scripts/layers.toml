@@ -435,14 +435,14 @@ prefix = "ui/gfx/"
 name = "ui-gfx-oled"
 root = "src/ui/gfx/oled"
 prefix = "ui/gfx/oled/"
-may_include = ["ui/gfx/contract.h"]
+may_include = ["base/contract/"]
 system = ["stdint.h"]
 
 [[library]]
 name = "ui-gfx-grid"
 root = "src/ui/gfx/grid"
 prefix = "ui/gfx/grid/"
-may_include = ["ui/gfx/contract.h"]
+may_include = ["base/contract/", "base/bits/", "base/small_tables.h"]
 
 # Rules: a forbidden include pattern, counted per file. A count above its baseline row (zero when there is none)
 # fails.

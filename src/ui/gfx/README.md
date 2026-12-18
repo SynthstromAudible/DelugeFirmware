@@ -4,10 +4,12 @@ Pure drawing primitives for the Deluge UI stack.
 
 Rules (the includes enforced by `scripts/check_layers.py`, as the `gfx`, `gfx-oled` and `gfx-grid`
 libraries in `scripts/layers.toml`):
-- May include only `ui/gfx/**` and the C/C++ standard library.
+- May include only `ui/gfx/**`, the C/C++ standard library, `deluge.base.contract`, `deluge.base.bits` and
+  `base/small_tables.h`.
 - No mutable globals. No heap allocation in drawing paths.
 - No knowledge of the board: geometry, dimensions and style arrive as values.
 - `ui/gfx/oled` and `ui/gfx/grid` do not include each other.
+- The sine and exp lookup tables and their linear readers are `base/small_tables.h`'s, shared with DSP.
 
 ## Deferred
 
@@ -15,35 +17,15 @@ libraries in `scripts/layers.toml`):
   still declared in the **global namespace** (palette contents under `deluge::gui::colours`,
   unchanged). Moving `RGB` into `deluge::ui::gfx::grid` touches roughly 600 call sites across the
   codebase; do it as its own pass.
-- `ui/gfx/grid/sine_table.{h,cpp}` duplicates `util::sineWaveSmall`
-  (`origin/main:src/deluge/util/lookuptables/lookuptables.cpp`) and a local port of
-  `origin/main:src/deluge/util/waves.h`'s `getSine`, so that `RGB::fromHue`/`fromHuePastel` don't
-  pull `util/**` into `ui/gfx/**`. `ui/gfx/grid/exp_table.{h,cpp}` does the same for `util::expTableSmall`
-  plus `interpolateTable` (`origin/main:src/deluge/util/functions.cpp`) and `increaseMagnitude`
-  (`origin/main:src/deluge/util/functions.h`), which `tween.cpp`'s `zoom` needs. Both are verbatim
-  data/logic duplications, not shared sources of
-  truth — if the audio-side tables ever change, these copies will silently drift out of sync unless
-  someone remembers to update both. Worth resolving by hoisting them into a place both `util/` and
-  `ui/gfx/` can depend on, if that's ever worth the churn.
-
 Run the check locally with `python3 scripts/check_layers.py`; it is also the `layers` ctest.
 
-## `DELUGE_GFX_CONTRACT`
+## Preconditions: `deluge::base::expects`
 
-`ui/gfx/contract.h`'s `DELUGE_GFX_CONTRACT(cond)` is this leaf's runtime precondition check: an
-unconditional `__builtin_trap()` if `cond` is false, with no `NDEBUG` guard anywhere in the file,
-so it survives `-DNDEBUG` (every shipped build defines it) where a plain `assert()` would compile
-out. The condition it guards is a memory-safety precondition, not a recoverable runtime one — a
-`Canvas` built over a span shorter than its geometry, or a `PadGrid`/tween call given mismatched
-dimensions, would otherwise read or write past caller memory on the first real call. `gfx` cannot
-report through the app's `FREEZE_WITH_ERROR` path (it is a leaf and may not reach `display`), so a
-leaf precondition can only stop, not report — an unconditional trap is the correct trade: a halt
-at the violating frame's PC and backtrace, rather than a heap smash discovered later. Used by
-`Canvas`'s constructor (storage long enough for the geometry), `ui::gfx::grid::Rect::split_rows`/
-`split_cols`'s `at` bound, `composite`'s dimension match, and every one of the tween functions
-below (row/column bounds, `zoom`'s magnitude ceiling). Never used for a condition a caller can
-legitimately produce at runtime — clipping, an out-of-range value arriving from the model, a full
-queue — those stay return values.
+Memory-safety preconditions here use `deluge::base::expects` (`src/base/contract.cppm`), which traps whether or not
+`NDEBUG` is defined: a `Canvas` built over a span shorter than its geometry, a `PadGrid` indexed out of range, a
+tween or `composite` given grids of different dimensions, `zoom` past `kMaxZoomMagnitude`. A leaf cannot report
+through the app's `FREEZE_WITH_ERROR`, so it stops. Never used for a condition a caller can legitimately produce at
+runtime -- clipping, an out-of-range value arriving from the model, a full queue -- those stay return values.
 
 ## `ui::gfx::oled::Canvas`: the clip rect
 
@@ -103,7 +85,7 @@ timing and calls one of these once per tick with its own progress parameter. `fa
 | `scroll_horizontal`/`scroll_vertical` | `horizontal::renderScroll`/`vertical::renderScroll` | whole-square shift; vertical moves the sidebar with the rows, horizontal does not |
 | `grey_out` | `RGB::greyOut` applied per pad | sidebar untouched |
 | `smear_scroll_horizontal`/`_vertical` | no legacy software routine exists — legacy hands the smooth part to the PIC in hardware, which the host sim and any second display have nothing for | ported from `deluge-grid-toolkit`'s `smear_scroll` animation, with its `blend_static` argument order swapped: the SDK's own code is a whole pixel out of place at a zero offset (verified — an integral `offset_px_16` is byte-identical to `scroll_horizontal`/`_vertical`, the legacy whole-square behaviour, only after the swap) |
-| `zoom` | `renderZoom` + `renderZoomWithProgress`/`renderZoomedSquare` | `ZoomParams` incl. `kMaxZoomMagnitude = 5` (`DELUGE_GFX_CONTRACT`-enforced: the shift arithmetic in `renderZoom`'s port is UB past it) |
+| `zoom` | `renderZoom` + `renderZoomWithProgress`/`renderZoomedSquare` | `ZoomParams` incl. `kMaxZoomMagnitude = 5` (`expects`-enforced: the shift arithmetic in `renderZoom`'s port is UB past it) |
 | `explode` | `renderExplodeAnimation` | `ExplodeParams` incl. `OccupancyMask from_occupancy` |
 | `expand_collapse` | the shared core of `renderInstrumentClipCollapseAnimation` | `ExpandCollapseParams` incl. `row_to_by_row` (per-row destinations, for `renderNoteRowExpandOrCollapse`'s per-note-row targets) and `from_occupancy`/`to_occupancy` |
 
@@ -112,7 +94,7 @@ for legacy's `occupancyMaskStore`/`occupancyMask` where "source pad is non-black
 question as "was this pad marked occupied" — `View::renderMacros` paints an armed clip's macro pad
 black on its flash-off frame and marks it occupied anyway, and that reaches both `explode` and
 `expand_collapse`'s callers. An empty span keeps the non-black default (every existing caller and
-golden is unaffected); a non-empty one must be exactly `cols()` long (`DELUGE_GFX_CONTRACT`).
+golden is unaffected); a non-empty one must be exactly `cols()` long (`expects`).
 
 Five legacy quirks are reproduced rather than fixed in `zoom`/`explode`/`expand_collapse` — see
 `src/ui/widgets/README.md`'s "Legacy quirks reproduced on purpose" section, which lists them alongside the

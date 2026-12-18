@@ -45,7 +45,6 @@
 #include "base/divide.h"
 #include "base/notify/notice_queue.h"
 #include "project/timeline_limits.h"
-#include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -53,6 +52,7 @@
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
+import deluge.base.bits;
 import deluge.music.note_length;
 
 namespace deluge::ui::scenes::timeline {
@@ -513,7 +513,7 @@ void show_zoom_level(uint32_t x_zoom, int32_t input_tick_magnitude) {
 }
 
 void show_bars_and_beats(uint32_t ticks, bool count_from_one, int32_t input_tick_magnitude) {
-	const auto one_bar = static_cast<uint32_t>(gfx::grid::increase_magnitude(96, input_tick_magnitude));
+	const auto one_bar = static_cast<uint32_t>(deluge::base::increase_magnitude(96, input_tick_magnitude));
 	if (one_bar == 0) {
 		return;
 	}

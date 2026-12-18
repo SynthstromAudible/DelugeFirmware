@@ -13,6 +13,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.base.bits;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;
@@ -53,8 +55,8 @@ RGB legacy_draw_square(const RGB& squareColour, int32_t intensity, const RGB& sq
 		colourRemainingAmount = (maxOldOccupancy << 16) / *occupancyMask;
 	}
 	int32_t newOccupancyMaskValue =
-	    static_cast<int32_t>(gfx::grid::detail::rshift_round(*occupancyMask * colourRemainingAmount, 16)
-	                         + gfx::grid::detail::rshift_round(modifiedIntensity, 10));
+	    static_cast<int32_t>(deluge::base::rshift_round(*occupancyMask * colourRemainingAmount, 16)
+	                         + deluge::base::rshift_round(modifiedIntensity, 10));
 	*occupancyMask = std::min<int32_t>(64, newOccupancyMaskValue);
 	return RGB::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
 }

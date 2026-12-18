@@ -124,6 +124,7 @@ HOST_APP_TARGETS = [
     "deluge_instruments_float",
     "deluge_synth",
     "deluge_base",
+    "deluge_base_modules",
     "deluge_serialization",
     "deluge_music",
     "deluge_midi",

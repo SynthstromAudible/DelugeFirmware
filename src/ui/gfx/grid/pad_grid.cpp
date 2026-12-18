@@ -1,6 +1,7 @@
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/contract.h"
 import std.compat;
+
+import deluge.base.contract;
 
 namespace deluge::ui::gfx::grid {
 
@@ -10,12 +11,12 @@ namespace deluge::ui::gfx::grid {
 PadGrid::PadGrid(GridDimensions d) : dims_(d) {
 	// The storage is a fixed kMaxGridRows x kMaxGridCols array and the dirty mask is 32 bits
 	// wide, so anything larger is a programming error rather than something to clamp away.
-	// DELUGE_GFX_CONTRACT, not assert: these have to survive -DNDEBUG (ui/gfx/contract.h).
+	// `expects`, not assert: these have to survive -DNDEBUG.
 	// `rows <= 32` is redundant while kMaxGridRows is 16, and is stated anyway so raising that
 	// capacity past the mask width trips here rather than silently corrupting dirty_.
-	DELUGE_GFX_CONTRACT(d.rows <= kMaxGridRows);
-	DELUGE_GFX_CONTRACT(d.cols() <= kMaxGridCols);
-	DELUGE_GFX_CONTRACT(d.rows <= 32);
+	deluge::base::expects(d.rows <= kMaxGridRows);
+	deluge::base::expects(d.cols() <= kMaxGridCols);
+	deluge::base::expects(d.rows <= 32);
 	for (uint8_t y = 0; y < kMaxGridRows; y++) {
 		for (uint8_t x = 0; x < kMaxGridCols; x++) {
 			cells_[y][x] = RGB{0, 0, 0};

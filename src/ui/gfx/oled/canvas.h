@@ -17,11 +17,12 @@
 
 #pragma once
 
-#include "ui/gfx/contract.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icon.h"
 
 import std.compat;
+
+import deluge.base.contract;
 
 namespace deluge::ui::gfx::oled {
 
@@ -59,12 +60,12 @@ public:
 	///
 	/// @pre `storage.size() >= g.bytes()`. A shorter span is a programming error, not a runtime
 	///      condition to recover from -- the canvas would index off the end of it on the first
-	///      draw call. Enforced below via DELUGE_GFX_CONTRACT.
+	///      draw call. Enforced below via `deluge::base::expects`.
 	Canvas(std::span<uint8_t> storage, Geometry g) : geometry_(g) {
 		// Body form rather than a member initialiser so the check runs FIRST: `storage.first(n)`
 		// with n > storage.size() is itself undefined, so it must not happen before the check.
-		// DELUGE_GFX_CONTRACT, not assert: this survives -DNDEBUG. See ui/gfx/contract.h.
-		DELUGE_GFX_CONTRACT(storage.size() >= g.bytes());
+		// `expects`, not assert: this survives -DNDEBUG.
+		deluge::base::expects(storage.size() >= g.bytes());
 		bytes_ = storage.first(g.bytes());
 		clip_box_ = whole_canvas();
 	}

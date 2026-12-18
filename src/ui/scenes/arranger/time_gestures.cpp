@@ -15,7 +15,6 @@
 #include "gui/l10n/strings.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
-#include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -32,6 +31,7 @@
 
 import std.compat;
 
+import deluge.base.bits;
 import deluge.music.note_length;
 
 namespace deluge::ui::scenes::arranger {
@@ -96,7 +96,7 @@ void ArrangerScene::show_bars_and_beats(int32_t ticks) const {
 		return;
 	}
 	// Bars, beats and sixteenths counted from one.
-	const int32_t bar = gfx::grid::increase_magnitude(kBarTicks, model_->transport.input_tick_magnitude());
+	const int32_t bar = deluge::base::increase_magnitude(kBarTicks, model_->transport.input_tick_magnitude());
 	if (bar < 16) {
 		return;
 	}
@@ -308,7 +308,7 @@ void ArrangerScene::zoom(int8_t offset) {
 	int64_t scroll = before.x_scroll;
 	const std::optional<int32_t> play = r->play_position();
 	if (play && ports_->follow != nullptr && ports_->follow->following()) {
-		scroll = std::max<int64_t>(0, *play - gfx::grid::increase_magnitude(*play - before.x_scroll, magnitude));
+		scroll = std::max<int64_t>(0, *play - deluge::base::increase_magnitude(*play - before.x_scroll, magnitude));
 	}
 	scroll = std::min<int64_t>(scroll, project::kMaxSequenceLength - (int64_t{zoom} << 4));
 	scroll = base::floor_div(scroll + (zoom >> 1), zoom) * zoom;

@@ -1,34 +1,11 @@
 #pragma once
 import std.compat;
 
-// NB: these live in a *named* nested namespace, not an anonymous one, and every use below is
-// qualified. This header shares translation units with `util/functions.h`, which is included
-// practically everywhere -- so an anonymous-namespace
-// copy of a name that also exists at global scope (`rshift_round`) would be visible
-// unqualified in the same translation unit as the original, and every unqualified call site in
-// `util/functions.h` (etc.) would become an ambiguous overload/reference. Qualifying every call
-// here sidesteps that regardless of what else shares the name elsewhere.
+import deluge.base.bits;
+
 namespace deluge::ui::gfx::grid::detail {
-// The grid's fixed-point 1.0: 65536.
+/// The colour maths' fixed-point 1.0.
 constexpr int32_t kOneQ15{65536};
-
-// from util/const_functions.h
-constexpr uint32_t rshift_round(uint32_t value, uint32_t rshift) {
-	return (value + (1 << (rshift - 1))) >> rshift;
-}
-
-// from util/misc.h (used by rgb.cpp's fromHue/fromHuePastel)
-template <std::size_t n, typename T = int32_t>
-constexpr T bit = T{1} << n;
-
-template <std::size_t width, typename T = int32_t>
-constexpr T bit_value = bit<width - 1, T>;
-
-template <std::size_t width, typename T = int32_t>
-constexpr T bitmask = bit<width, T> - 1;
-
-template <typename T>
-constexpr T median_value = (std::numeric_limits<T>::max() / 2) + (std::numeric_limits<T>::min() / 2) + 1;
 } // namespace deluge::ui::gfx::grid::detail
 
 /**
@@ -168,7 +145,7 @@ public:
 		uint32_t totalRGB = (uint32_t)r + g + b; // max 765
 
 		return transform([proportion, totalRGB](channel_type channel) {
-			auto val = deluge::ui::gfx::grid::detail::rshift_round(
+			auto val = deluge::base::rshift_round(
 			    (uint32_t)channel * (uint32_t)(0x808080 - proportion) + ((int32_t)totalRGB * (proportion >> 5)), 23);
 			return std::clamp<uint32_t>(val, 0, channel_max);
 		});
@@ -225,7 +202,7 @@ public:
 		case 2:
 			return b;
 		default:
-			__builtin_unreachable(); // TODO: should be std::unreachable() with C++23
+			std::unreachable();
 		}
 	}
 
@@ -342,8 +319,8 @@ private:
 	 */
 	static constexpr channel_type blendChannel2(uint32_t channelA, uint32_t channelB, uint32_t indexA,
 	                                            uint32_t indexB) {
-		uint32_t newRGB = deluge::ui::gfx::grid::detail::rshift_round(channelA * indexA, 16)
-		                  + deluge::ui::gfx::grid::detail::rshift_round(channelB * indexB, 16);
+		const uint32_t newRGB =
+		    deluge::base::rshift_round(channelA * indexA, 16) + deluge::base::rshift_round(channelB * indexB, 16);
 		return std::clamp<uint32_t>(newRGB, 0, channel_max);
 	}
 };

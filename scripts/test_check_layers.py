@@ -1033,7 +1033,7 @@ class RealTable(unittest.TestCase):
             1,
         )
         self.assertEqual(
-            self.library_found("ui-gfx-grid", '#include "ui/gfx/contract.h"\n'), []
+            self.library_found("ui-gfx-grid", '#include "base/small_tables.h"\n'), []
         )
 
     def test_a_grid_view_includes_only_the_grid_toolkit(self):

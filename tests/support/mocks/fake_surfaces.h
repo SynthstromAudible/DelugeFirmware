@@ -196,7 +196,7 @@ private:
 /// leaving `displays` pointed at this same array, and `SurfaceSet::build()`
 /// indexes `board.displays[i]` for every `i < oled_count_` (`min(display_count, kMaxOled)`) --
 /// up to `kMaxOled - 1` once clamped. A shorter array left indices 2 and 3 reading whatever
-/// happened to sit next in `.rodata`, which `DELUGE_GFX_CONTRACT` in `Canvas`'s constructor only
+/// happened to sit next in `.rodata`, which the `expects` in `Canvas`'s constructor only
 /// caught by chance (it traps once the garbage geometry's byte count exceeds `kOledStorageBytes`,
 /// which depends on binary layout the test does not control). The two filler entries below are
 /// never asserted on by name -- only `oled().size()` is -- so repeating the real pair is as good

@@ -161,16 +161,11 @@ src/project/topology/topology.h	house-enumerator-case	2
 src/project/topology/topology.h	readability-identifier-naming	3
 src/project/track_kind.h	house-enumerator-case	4
 src/project/track_kind.h	readability-identifier-naming	1
-src/ui/gfx/contract.h	cppcoreguidelines-macro-usage	1
-src/ui/gfx/grid/exp_table.cpp	modernize-avoid-c-arrays	1
-src/ui/gfx/grid/exp_table.h	modernize-avoid-c-arrays	1
 src/ui/gfx/grid/pad_grid.h	modernize-avoid-c-arrays	1
 src/ui/gfx/grid/palette.h	readability-identifier-naming	74
 src/ui/gfx/grid/rgb.cpp	readability-identifier-naming	4
 src/ui/gfx/grid/rgb.h	modernize-avoid-c-arrays	3
 src/ui/gfx/grid/rgb.h	readability-identifier-naming	47
-src/ui/gfx/grid/sine_table.cpp	modernize-avoid-c-arrays	1
-src/ui/gfx/grid/sine_table.h	modernize-avoid-c-arrays	1
 src/ui/gfx/grid/tween.cpp	modernize-avoid-c-arrays	14
 src/ui/gfx/oled/canvas.cpp	cppcoreguidelines-macro-usage	1
 src/ui/gfx/oled/canvas.cpp	modernize-avoid-c-arrays	2

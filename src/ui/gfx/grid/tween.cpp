@@ -1,10 +1,11 @@
 #include "ui/gfx/grid/tween.h"
-#include "ui/gfx/contract.h"
-#include "ui/gfx/grid/exp_table.h"
+#include "base/small_tables.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/grid/sine_table.h"
 import std.compat;
+
+import deluge.base.bits;
+import deluge.base.contract;
 
 namespace deluge::ui::gfx::grid {
 
@@ -56,9 +57,9 @@ RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occup
 		colour_remaining_amount = (max_old_occupancy << 16) / *occupancy_mask;
 	}
 	int32_t new_occupancy_mask_value =
-	    static_cast<int32_t>(detail::rshift_round(
+	    static_cast<int32_t>(deluge::base::rshift_round(
 	        static_cast<uint32_t>(*occupancy_mask) * static_cast<uint32_t>(colour_remaining_amount), 16))
-	    + static_cast<int32_t>(detail::rshift_round(static_cast<uint32_t>(modified_intensity), 10));
+	    + static_cast<int32_t>(deluge::base::rshift_round(static_cast<uint32_t>(modified_intensity), 10));
 	*occupancy_mask = static_cast<uint8_t>(std::min<int32_t>(64, new_occupancy_mask_value));
 	return RGB::blend2(square, square_colour, static_cast<uint32_t>(colour_remaining_amount),
 	                   static_cast<uint32_t>(modified_intensity));
@@ -67,9 +68,9 @@ RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occup
 void fade(const PadGrid& from, const PadGrid& to, uint16_t t, PadGrid& out) {
 	const auto d = from.dims();
 	// tween.h's documented precondition, now enforced: with mismatched dims the loops below would
-	// index `out` (or `to`) past its own extent. Unconditional -- see ui/gfx/contract.h.
-	DELUGE_GFX_CONTRACT(to.dims() == d);
-	DELUGE_GFX_CONTRACT(out.dims() == d);
+	// index `out` (or `to`) past its own extent. Unconditional: `expects`, not assert.
+	deluge::base::expects(to.dims() == d);
+	deluge::base::expects(out.dims() == d);
 	for (uint8_t y = 0; y < d.rows; y++) {
 		for (uint8_t x = 0; x < d.cols(); x++) {
 			// RGB::blend(a, b, index): index 0 = b, 65535 = a.
@@ -81,8 +82,8 @@ void fade(const PadGrid& from, const PadGrid& to, uint16_t t, PadGrid& out) {
 
 void scroll_horizontal(const PadGrid& from, const PadGrid& incoming, int32_t offset, PadGrid& out) {
 	const auto d = from.dims();
-	DELUGE_GFX_CONTRACT(incoming.dims() == d);
-	DELUGE_GFX_CONTRACT(out.dims() == d);
+	deluge::base::expects(incoming.dims() == d);
+	deluge::base::expects(out.dims() == d);
 	const int32_t main = d.main_cols;
 	// A scroll by the full main-axis extent already yields an all-`incoming` result; anything
 	// larger has no further meaning and would index PadGrid::at's uint8_t params out of range.
@@ -112,8 +113,8 @@ void scroll_horizontal(const PadGrid& from, const PadGrid& incoming, int32_t off
 
 void scroll_vertical(const PadGrid& from, const PadGrid& incoming, int32_t offset, PadGrid& out) {
 	const auto d = from.dims();
-	DELUGE_GFX_CONTRACT(incoming.dims() == d);
-	DELUGE_GFX_CONTRACT(out.dims() == d);
+	deluge::base::expects(incoming.dims() == d);
+	deluge::base::expects(out.dims() == d);
 	const int32_t rows = d.rows;
 	// Same reasoning as scroll_horizontal's clamp: a full-extent scroll is already all-`incoming`.
 	offset = std::clamp<int32_t>(offset, -rows, rows);
@@ -136,7 +137,7 @@ void scroll_vertical(const PadGrid& from, const PadGrid& incoming, int32_t offse
 
 void grey_out(const PadGrid& in, int32_t proportion, PadGrid& out) {
 	const auto d = in.dims();
-	DELUGE_GFX_CONTRACT(out.dims() == d);
+	deluge::base::expects(out.dims() == d);
 	for (uint8_t y = 0; y < d.rows; y++) {
 		for (uint8_t x = 0; x < d.cols(); x++) {
 			RGB c = in.at(x, y);
@@ -148,8 +149,8 @@ void grey_out(const PadGrid& in, int32_t proportion, PadGrid& out) {
 
 void smear_scroll_horizontal(const PadGrid& from, const PadGrid& incoming, int32_t offset_px_16, PadGrid& out) {
 	const auto d = from.dims();
-	DELUGE_GFX_CONTRACT(incoming.dims() == d);
-	DELUGE_GFX_CONTRACT(out.dims() == d);
+	deluge::base::expects(incoming.dims() == d);
+	deluge::base::expects(out.dims() == d);
 	const int32_t main = d.main_cols;
 	offset_px_16 = std::clamp<int32_t>(offset_px_16, -main * 65536, main * 65536);
 	for (uint8_t y = 0; y < d.rows; y++) {
@@ -173,8 +174,8 @@ void smear_scroll_horizontal(const PadGrid& from, const PadGrid& incoming, int32
 
 void smear_scroll_vertical(const PadGrid& from, const PadGrid& incoming, int32_t offset_px_16, PadGrid& out) {
 	const auto d = from.dims();
-	DELUGE_GFX_CONTRACT(incoming.dims() == d);
-	DELUGE_GFX_CONTRACT(out.dims() == d);
+	deluge::base::expects(incoming.dims() == d);
+	deluge::base::expects(out.dims() == d);
 	const int32_t rows = d.rows;
 	offset_px_16 = std::clamp<int32_t>(offset_px_16, -rows * 65536, rows * 65536);
 	for (uint8_t y = 0; y < d.rows; y++) {
@@ -229,9 +230,9 @@ void render_zoomed_square(int32_t start, int32_t end, uint32_t source_times_bigg
 
 void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& out) {
 	const auto d = from.dims();
-	DELUGE_GFX_CONTRACT(to.dims() == d);
-	DELUGE_GFX_CONTRACT(out.dims() == d);
-	DELUGE_GFX_CONTRACT(params.old_zoom > 0 && params.new_zoom > 0);
+	deluge::base::expects(to.dims() == d);
+	deluge::base::expects(out.dims() == d);
+	deluge::base::expects(params.old_zoom > 0 && params.new_zoom > 0);
 
 	// `zoomingIn` is "the new zoom level is finer". Legacy's `zoomMagnitude` is the absolute log2
 	// step: the caller's where it gives one, else the bit-width difference, which is that step for
@@ -245,7 +246,7 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 	// `coarse` below reaches -2^(magnitude - 1), so `increase_magnitude(x, coarse - 14)` shifts
 	// right by 2^(magnitude - 1) + 14 -- 30 at magnitude 5, past the operand width at 6. See the
 	// note on kMaxZoomMagnitude in tween.h for why that bounds the magnitude.
-	DELUGE_GFX_CONTRACT(zoom_magnitude <= kMaxZoomMagnitude);
+	deluge::base::expects(zoom_magnitude <= kMaxZoomMagnitude);
 
 	// --- renderZoom -----------------------------------------------------------------------
 	int32_t transition_progress = params.t;
@@ -254,14 +255,15 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 	}
 
 	const uint32_t sine_value = static_cast<uint32_t>(
-	    (sine_q15(static_cast<uint32_t>(transition_progress + 98304) & 131071, 17) >> 16) + 32768);
+	    (deluge::base::sine_at(static_cast<uint32_t>(transition_progress + 98304) & 131071, 17) >> 16) + 32768);
 
 	const int32_t powers_of_two = ((transition_progress >> 7) - 512) << zoom_magnitude;
 	const int32_t fine = powers_of_two & 1023;
 	const int32_t coarse = powers_of_two >> 10;
 
-	int32_t in_image_times_bigger = interpolate_table(static_cast<uint32_t>(fine), 10, kExpTableSmall);
-	in_image_times_bigger = increase_magnitude(in_image_times_bigger, coarse - 14);
+	int32_t in_image_times_bigger =
+	    deluge::base::interpolate_table(static_cast<uint32_t>(fine), 10, deluge::base::kExpTableSmall.data());
+	in_image_times_bigger = deluge::base::increase_magnitude(in_image_times_bigger, coarse - 14);
 
 	// --- renderZoomWithProgress -------------------------------------------------------------
 	const PadGrid& inner = zooming_in ? to : from;
@@ -330,7 +332,7 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 			if (drawing_anything) {
 				for (int32_t colour = 0; colour < 3; colour++) {
 					result[static_cast<size_t>(colour)] = static_cast<RGB::channel_type>(
-					    std::min<uint32_t>(RGB::channel_max, detail::rshift_round(out_value[colour], 16)));
+					    std::min<uint32_t>(RGB::channel_max, deluge::base::rshift_round(out_value[colour], 16)));
 				}
 			}
 			out.at(static_cast<uint8_t>(x), y) = result;
@@ -346,12 +348,12 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 
 void explode(const PadGrid& from, ExplodeParams params, PadGrid& out) {
 	const auto d = from.dims();
-	DELUGE_GFX_CONTRACT(out.dims() == d);
+	deluge::base::expects(out.dims() == d);
 	// `out.clear()` below runs before `from` is read, so aliasing them would explode a black grid.
-	DELUGE_GFX_CONTRACT(&out != &from);
-	DELUGE_GFX_CONTRACT(params.from_occupancy.empty() || params.from_occupancy.size() == d.cols());
+	deluge::base::expects(&out != &from);
+	deluge::base::expects(params.from_occupancy.empty() || params.from_occupancy.size() == d.cols());
 	// Legacy's `>> (kDisplayWidthMagnitude + 16)`; keeping it a shift keeps the floor rounding.
-	DELUGE_GFX_CONTRACT(std::has_single_bit(static_cast<uint32_t>(d.main_cols)));
+	deluge::base::expects(std::has_single_bit(static_cast<uint32_t>(d.main_cols)));
 	const int32_t width_magnitude = std::countr_zero(static_cast<uint32_t>(d.main_cols));
 
 	const int32_t explodedness =
@@ -447,15 +449,15 @@ void explode(const PadGrid& from, ExplodeParams params, PadGrid& out) {
 
 void expand_collapse(const PadGrid& from, const PadGrid& to, ExpandCollapseParams params, PadGrid& out) {
 	const auto d = from.dims();
-	DELUGE_GFX_CONTRACT(to.dims() == d);
-	DELUGE_GFX_CONTRACT(out.dims() == d);
-	DELUGE_GFX_CONTRACT(params.row_to < d.rows);
+	deluge::base::expects(to.dims() == d);
+	deluge::base::expects(out.dims() == d);
+	deluge::base::expects(params.row_to < d.rows);
 	// `row_from` feeds `going_from * 65536` and then the int8_t narrowing below, exactly as
 	// `row_to` does; contract it the same way rather than letting it wrap silently.
-	DELUGE_GFX_CONTRACT(params.row_from < d.rows);
-	DELUGE_GFX_CONTRACT(params.row_to_by_row.empty() || params.row_to_by_row.size() == d.rows);
-	DELUGE_GFX_CONTRACT(params.from_occupancy.empty() || params.from_occupancy.size() == d.cols());
-	DELUGE_GFX_CONTRACT(params.to_occupancy.empty() || params.to_occupancy.size() == d.cols());
+	deluge::base::expects(params.row_from < d.rows);
+	deluge::base::expects(params.row_to_by_row.empty() || params.row_to_by_row.size() == d.rows);
+	deluge::base::expects(params.from_occupancy.empty() || params.from_occupancy.size() == d.cols());
+	deluge::base::expects(params.to_occupancy.empty() || params.to_occupancy.size() == d.cols());
 
 	// Legacy's `progress` is expandedness; each caller flips it for a collapse. `t` runs forwards,
 	// so the flip lives here.
@@ -482,7 +484,7 @@ void expand_collapse(const PadGrid& from, const PadGrid& to, ExpandCollapseParam
 		const int32_t going_to = params.row_to_by_row.empty()
 		                             ? static_cast<int32_t>(params.row_to)
 		                             : static_cast<int32_t>(params.row_to_by_row[static_cast<size_t>(i)]);
-		DELUGE_GFX_CONTRACT(going_to < d.rows);
+		deluge::base::expects(going_to < d.rows);
 		const int32_t new_row_position = going_from * 65536 + (going_to - going_from) * (65536 - progress);
 		// int8_t, as in legacy. The row preconditions keep this in range, so the narrowing never
 		// bites; it is kept so the arithmetic stays literally legacy's.

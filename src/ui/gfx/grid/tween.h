@@ -5,7 +5,7 @@ import std.compat;
 
 namespace deluge::ui::gfx::grid {
 // Pure frame→frame transitions. The caller owns timing; `out` must share `dims()` with the inputs
-// -- a precondition, checked with DELUGE_GFX_CONTRACT in each function (ui/gfx/contract.h), because a
+// -- a precondition, checked with `deluge::base::expects` in each function, because a
 // mismatch indexes one of the grids past its own extent.
 
 /// @brief Occupancy for one grid, in the layout `ui::core::PadMask` uses: one `uint32_t` per
