@@ -45,6 +45,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from tidy_scope import tree_lock
+
 ROOT = Path(__file__).resolve().parent.parent
 COMMANDS = ROOT / "build" / "compile_commands.json"
 # The vectorizer's two float refusals: ARMv7's NEON gate (checked first, so on this target a reduction draws it too),
@@ -178,20 +180,21 @@ def main() -> int:
 
     needed = prerequisites(units)
     if needed:
-        built = subprocess.run(
-            [
-                "cmake",
-                "--build",
-                str(COMMANDS.parent),
-                "--config",
-                "Release",
-                "--",
-                *needed,
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        with tree_lock(COMMANDS.parent):
+            built = subprocess.run(
+                [
+                    "cmake",
+                    "--build",
+                    str(COMMANDS.parent),
+                    "--config",
+                    "Release",
+                    "--",
+                    *needed,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
         if built.returncode:
             print(
                 f"float-autovec: could not build the modules the units import:\n{built.stdout}{built.stderr}",

@@ -12,11 +12,13 @@ Gate gates-selftest:
 
 from __future__ import annotations
 
+import fcntl
 import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_tidy
 import tidy_scope as ts
@@ -577,6 +579,27 @@ class Flags(unittest.TestCase):
         db = [self.module_entry("/b/lib", "Debug", "m.cpp")]
         _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-DDebug"])
+
+
+class TreeLock(unittest.TestCase):
+    """A build in a tree holds its .build.lock, as dbt's builds do, so two processes never build one tree at once."""
+
+    def test_a_build_runs_holding_the_trees_lock(self):
+        with tempfile.TemporaryDirectory() as tree:
+            held = []
+
+            def run(command, **kwargs):
+                with open(Path(tree) / ".build.lock", "w") as other:
+                    try:
+                        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        held.append(False)
+                    except BlockingIOError:
+                        held.append(True)
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with mock.patch.object(ts, "cmake_of", return_value="cmake"):
+                self.assertIsNone(ts._build(tree, "Debug", ["--", "x"], run))
+            self.assertEqual(held, [True])
 
 
 class ModuleBuild(unittest.TestCase):

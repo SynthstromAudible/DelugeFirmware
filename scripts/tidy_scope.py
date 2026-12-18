@@ -12,6 +12,8 @@ check_shape.py counts the principle-3 checks (SHAPE_CHECKS) over whole files.
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import functools
 import hashlib
 import json
@@ -339,12 +341,26 @@ _BUILD_LOCK = threading.Lock()
 TARGET_DIR = re.compile(r"(?:^|[/=])CMakeFiles/([^/]+)\.dir/")
 
 
+@contextlib.contextmanager
+def tree_lock(directory: str | Path):
+    """Holds the build tree at @p directory's .build.lock, the lock dbt's builds take: ninja does not guard a tree
+    against a second ninja, and two building one module (BMI) at once leave a compile that reads it without one. A
+    tree that does not exist has nothing to guard (its build reports it missing)."""
+    if not Path(directory).is_dir():
+        yield
+        return
+    with open(Path(directory) / ".build.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def _build(directory: str, configuration: str, what: list[str], run) -> str | None:
     """Build @p what (`--` and output paths, or `--target` and targets) in the tree at @p directory for @p
     configuration (empty in a single-configuration tree); None, or why it failed."""
     chosen = ["--config", configuration] if configuration else []
     command = [cmake_of(directory), "--build", directory, *chosen, *what]
-    result = run(command, capture_output=True, text=True)
+    with tree_lock(directory):
+        result = run(command, capture_output=True, text=True)
     if result.returncode == 0:
         return None
     tail = "\n".join((result.stdout + result.stderr).splitlines()[-20:])
