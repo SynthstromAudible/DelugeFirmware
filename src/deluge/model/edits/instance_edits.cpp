@@ -16,13 +16,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -11,11 +11,8 @@
 // (no <thread> dependency is taken here so this header stays compilable on the bare-
 // metal/no-OS device build, not just the host sim).
 
-#include <atomic>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <vector>
 
 namespace deluge::util {
 

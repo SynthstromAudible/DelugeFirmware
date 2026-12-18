@@ -2,12 +2,9 @@
 /// @file
 /// @brief The keyboard's pads and the notes they play: the held pads, and the notes a layout turns them into.
 
-#include "music/pitch.h"
+import std.compat;
 
-#include <array>
-#include <bitset>
-#include <cstdint>
-#include <span>
+import deluge.music;
 
 namespace deluge::ui::scenes::keyboard {
 

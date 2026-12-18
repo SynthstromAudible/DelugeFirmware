@@ -31,11 +31,7 @@
 #include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <expected>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.svf: fp::Svf as a slot kind, stereo, its coefficients gliding across a block.

@@ -1,12 +1,12 @@
-#pragma once
+module;
 
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
+export module deluge.music:scale_mapper;
+import std;
 
-#include <array>
-#include <optional>
+import :pitch_class_set;
+import :scale_change;
 
-namespace deluge::music {
+export namespace deluge::music {
 
 /// @brief Maps the notes in use across a run of scale changes, so that as long as no new notes are added every
 ///        change can be undone by changing back.

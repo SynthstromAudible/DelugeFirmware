@@ -1,5 +1,5 @@
 #include "ui/scenes/automation/automation_scene.h"
-
+#include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "project/clip_address.h"
@@ -39,13 +39,7 @@
 #include "ui/views/grid/automation.h"
 #include "ui/widgets/core/input.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 
@@ -327,7 +321,7 @@ std::optional<project::ParamAddress> AutomationScene::lane_address() const {
 
 void AutomationScene::restart_blink() {
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	blink_fired_step_ = base::kMaxOf<uint32_t>;
 	pad_selection_flash_ms_.reset();
 }
 
@@ -765,7 +759,7 @@ Result AutomationScene::open_cc_rename() {
 	ctx.model = model_;
 	ctx.ports = *ports_;
 	ctx.addresses.clip = context_.clip;
-	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= UINT8_MAX) {
+	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= base::kMaxOf<uint8_t>) {
 		ctx.midi_cc = static_cast<uint8_t>(editor->address.id.value);
 	}
 	if (ports_->automation_selection != nullptr) {

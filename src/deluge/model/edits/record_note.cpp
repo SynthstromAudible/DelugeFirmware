@@ -17,13 +17,7 @@
 #include "util/exceptions.h"
 #include "util/structural_edit_probe.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

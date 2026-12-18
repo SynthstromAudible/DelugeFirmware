@@ -2,9 +2,7 @@
 
 #include "storage/byte_channel.h"
 
-#include <cstdint>
-#include <deque>
-#include <string>
+import std.compat;
 
 namespace deluge::favourites {
 

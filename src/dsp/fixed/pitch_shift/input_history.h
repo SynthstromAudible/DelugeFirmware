@@ -22,11 +22,7 @@
 #include "dsp/fixed/pitch_shift/limits.h" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude, kNumMovingAverages
 #include "dsp/fixed/pitch_shift/slope_follower.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The live input's recent history: its frames in a ring, and a percussiveness measure every 128 frames.

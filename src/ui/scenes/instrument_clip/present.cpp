@@ -29,14 +29,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/row_collapse.h"
 
-#include <algorithm>
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

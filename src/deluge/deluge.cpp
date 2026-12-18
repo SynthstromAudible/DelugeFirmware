@@ -63,9 +63,7 @@
 #include "storage/load/song_loader.h"
 #include "storage/save/save_job.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include <algorithm>
-#include <atomic>
-#include <cstdint>
+import std.compat;
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"

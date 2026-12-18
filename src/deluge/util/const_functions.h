@@ -1,5 +1,5 @@
 #pragma once
-#include <cstdint>
+import std.compat;
 
 constexpr uint32_t rshift_round(uint32_t value, uint32_t rshift) {
 	// value / 2^rshift rounded half up: the shifted value plus the bit just below it, which cannot overflow as adding

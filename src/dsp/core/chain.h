@@ -21,12 +21,7 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Chain<K1, …, Kn>: a kernel made of kernels, every part stepped inline in one pass; and Pinned<K, M>: a moded

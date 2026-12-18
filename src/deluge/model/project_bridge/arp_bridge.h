@@ -19,8 +19,7 @@
 
 #include "project/arp_record.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ArpeggiatorSettings;
 class Serializer;

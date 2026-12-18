@@ -2,12 +2,7 @@
 
 #include "project/owner_key.h"
 
-#include <array>
-#include <atomic>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

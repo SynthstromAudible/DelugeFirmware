@@ -22,8 +22,7 @@
 #include "dsp/fixed/tables/sine_small.h"
 
 #include <cassert>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed::fft {
 

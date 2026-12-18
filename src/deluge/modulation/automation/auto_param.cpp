@@ -61,11 +61,8 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/c_string.h"
 #include "util/exceptions.h"
-#include <cstdint>
+import std.compat;
 #include <math.h>
-#include <optional>
-#include <string>
-#include <utility>
 
 #define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
 

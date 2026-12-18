@@ -5,9 +5,7 @@
 
 #include "plugin/types/sync.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -35,10 +35,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::bridge {
 namespace {

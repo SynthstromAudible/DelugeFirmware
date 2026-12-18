@@ -21,7 +21,7 @@
 
 #include "ui/scenes/menu/nodes/sound_bend.h"
 #include "ui/scenes/menu/node.h"
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -17,10 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::storage {
 

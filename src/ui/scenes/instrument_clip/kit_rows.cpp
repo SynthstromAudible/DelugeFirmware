@@ -44,13 +44,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

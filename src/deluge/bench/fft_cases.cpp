@@ -20,18 +20,14 @@
 /// @details Each block runs one transform of the case's size through the configuration the app uses.
 
 #include "bench/cases.h"
-
 #include "dsp/fixed/fft/real_fft.h"
 #include "dsp/fixed/noise/noise.h"
 #include "memory/general_memory_allocator.h"
 #include "processing/fft/fft_config_manager.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
 #include <libdeluge/system.h>
-#include <span>
+
+import std.compat;
 
 namespace deluge::bench {
 

@@ -21,8 +21,7 @@
 /// @brief What a board offers the controls layer, and the map from its physical controls to the logical ones the
 ///        layer's rules name.
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::controls {
 

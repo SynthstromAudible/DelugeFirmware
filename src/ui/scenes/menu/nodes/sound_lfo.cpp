@@ -23,7 +23,7 @@
 
 #include "ui/scenes/menu/context.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

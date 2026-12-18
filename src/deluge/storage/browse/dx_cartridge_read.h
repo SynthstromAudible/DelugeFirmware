@@ -22,8 +22,7 @@
 #include "libdeluge/channel.h"
 #include "runtime/app_loop.h"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::gui::ui {
 

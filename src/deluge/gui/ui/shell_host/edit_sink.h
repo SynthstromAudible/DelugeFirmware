@@ -16,10 +16,7 @@
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 class Edit;

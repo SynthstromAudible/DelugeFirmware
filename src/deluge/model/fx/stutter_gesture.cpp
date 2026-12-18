@@ -32,8 +32,7 @@
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "project/owner_key.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::model {
 

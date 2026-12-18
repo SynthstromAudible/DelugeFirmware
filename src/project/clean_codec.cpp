@@ -20,14 +20,7 @@
 #include "serialization/schema/report.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <set>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 namespace {

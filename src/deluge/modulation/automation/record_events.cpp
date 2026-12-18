@@ -38,13 +38,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "util/spsc_ring.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::modulation {
 

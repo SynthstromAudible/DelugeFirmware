@@ -17,12 +17,7 @@
 #pragma once
 
 #include "dsp/fixed/bandlimited/table.h"
-#include <array>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

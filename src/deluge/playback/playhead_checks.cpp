@@ -17,7 +17,7 @@
 
 #include "playback/playhead_checks.h"
 #include "definitions.h"
-#include <cstdint>
+import std.compat;
 
 #if ALPHA_OR_BETA_VERSION
 #include "libdeluge/system.h"

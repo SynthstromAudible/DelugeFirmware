@@ -25,7 +25,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/load_trace.h"
-#include <cstdint>
+import std.compat;
 
 AudioFileHolder::AudioFileHolder() {
 	audioFile = nullptr;

@@ -40,11 +40,7 @@
 #include "project/param_address.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

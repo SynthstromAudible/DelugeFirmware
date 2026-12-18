@@ -1,9 +1,7 @@
 #pragma once
 #include "ui/shell/surfaces.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::shell {
 

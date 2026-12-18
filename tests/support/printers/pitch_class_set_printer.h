@@ -17,13 +17,11 @@
 
 #pragma once
 
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
-
 #include <cstdint>
 #include <ostream>
 #include <variant>
+
+import deluge.music;
 
 /// @file
 /// @brief Prints a set of notes, a built-in scale, a scale choice, a set of scales and a musical key in a failed

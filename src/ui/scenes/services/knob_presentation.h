@@ -9,8 +9,7 @@
 #include "gui/l10n/strings.h"
 #include "synth/modulation/patch_source.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

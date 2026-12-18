@@ -9,7 +9,7 @@
 #include "project/launch_style.h"
 #include "project/topology/ids.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

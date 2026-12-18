@@ -25,8 +25,7 @@
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "util/notify.h"
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::storage {
 

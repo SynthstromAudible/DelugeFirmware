@@ -29,9 +29,7 @@
 #include "project/song.h"
 #include "project/version_capture.h"
 
-#include <cstdint>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::bench {
 namespace {

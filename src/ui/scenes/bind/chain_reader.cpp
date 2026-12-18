@@ -5,9 +5,7 @@
 #include "project/fx_chain.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/track_facts.h"
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

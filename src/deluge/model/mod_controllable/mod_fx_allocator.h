@@ -22,8 +22,7 @@
 #include "memory/heaps.h"
 #include "memory/memory_allocator_interface.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::model {
 

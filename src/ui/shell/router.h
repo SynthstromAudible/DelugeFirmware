@@ -5,8 +5,7 @@
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::shell {
 

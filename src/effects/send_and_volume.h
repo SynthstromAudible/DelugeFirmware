@@ -22,8 +22,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/vca/send_and_volume.h"
 
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::effects {
 

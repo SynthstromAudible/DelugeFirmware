@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "algorithm"
+import std.compat;
 #include "arp/params.h"
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
@@ -28,13 +28,6 @@
 #include "storage/storage_manager.h"
 #include "util/containers.h"
 #include "util/misc.h"
-#include <algorithm>
-
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
 
 class PostArpTriggerable;
 class ParamManagerForTimeline;

@@ -26,10 +26,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include <cstdint>
-#include <list>
-#include <string>
-#include <utility>
+import std.compat;
 
 class ModelStackWithTimelineCounter;
 

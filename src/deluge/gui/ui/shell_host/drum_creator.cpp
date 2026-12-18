@@ -63,12 +63,7 @@
 #include "project/drum_type.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

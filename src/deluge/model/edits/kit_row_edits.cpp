@@ -45,14 +45,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <memory>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits::writes {
 

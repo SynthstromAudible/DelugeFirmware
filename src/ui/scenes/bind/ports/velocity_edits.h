@@ -11,12 +11,7 @@
 #include "project/note_params.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

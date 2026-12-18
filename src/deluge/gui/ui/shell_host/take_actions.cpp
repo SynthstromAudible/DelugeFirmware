@@ -6,7 +6,7 @@
 #include "processing/recording/foreground_recording.h"
 
 #include "ui/scenes/bind/ports/take_actions.h"
-#include <atomic>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

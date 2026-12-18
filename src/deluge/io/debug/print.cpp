@@ -21,8 +21,7 @@
 #include "io/midi/sysex.h"
 #include "libdeluge/system.h" // deluge_log (debug-channel sink)
 #include "util/c_string.h"
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 namespace {
 // Route a finished debug line to the board's debug channel, preserving the

@@ -9,9 +9,7 @@
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"
 
-#include <cstddef>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

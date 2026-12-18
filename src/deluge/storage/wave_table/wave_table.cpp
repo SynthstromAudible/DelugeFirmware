@@ -33,10 +33,7 @@
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 using deluge::dsp::fixed::BandBuilder;
 using deluge::dsp::fixed::BandGeometry;

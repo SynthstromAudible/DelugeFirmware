@@ -20,9 +20,10 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

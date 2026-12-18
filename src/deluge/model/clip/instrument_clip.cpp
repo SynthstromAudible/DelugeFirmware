@@ -76,12 +76,6 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "music/accidentals.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/scales.h"
-#include "music/western/spelling.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -122,27 +116,15 @@
 #include "util/notify.h"
 #include "util/render_model_writes.h"
 #include "util/string.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <iterator>
-#include <new>
-#include <optional>
-#include <string_view>
+import std.compat;
 #include <strings.h>
-#include <utility>
-#include <variant>
-#include <vector>
 
 #include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
+
+import deluge.music;
 
 using deluge::project::Iterance;
 

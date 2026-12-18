@@ -2,24 +2,19 @@
 /// @brief The columns that act on the song and the instrument rather than on the notes: the scale mode column, the
 ///        DX7 operators and the session macros.
 
-#include "music/pitch.h"
-#include "music/scales.h"
 #include "project/keyboard_state.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/keyboard/columns/columns.h"
-
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/widgets/grid/columns.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstdlib>
-#include <variant>
+import std.compat;
+import deluge.music;
 
 namespace deluge::ui::scenes::keyboard {
 

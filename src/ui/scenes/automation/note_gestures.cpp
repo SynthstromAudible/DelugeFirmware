@@ -9,15 +9,14 @@
 /// highest to the pad's velocity. Each hold is one `NOTE_EDIT` undo step, its presses `NoteEditSession`'s.
 /// Velocities are MIDI velocities (1..127); ticks are the clip's.
 
+#include "base/notify/notice_queue.h"
+#include "project/device_settings.h"
 #include "project/features.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/automation/automation_scene.h"
-
-#include "base/notify/notice_queue.h"
-#include "project/device_settings.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/automation/velocity.h"
@@ -40,12 +39,7 @@
 #include "ui/views/grid/automation.h"
 #include "ui/widgets/grid/columns.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

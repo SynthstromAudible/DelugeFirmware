@@ -18,9 +18,7 @@
 #pragma once
 
 #include "serialization/schema/extras.h"
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

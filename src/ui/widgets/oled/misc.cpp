@@ -8,12 +8,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

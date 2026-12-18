@@ -81,18 +81,8 @@
 #include "util/notify.h"
 #include "util/string.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <atomic>
-#include <cmath>
-#include <cstdint>
-#include <cstdlib>
-#include <limits>
-#include <new>
-#include <optional>
-#include <span>
+import std.compat;
 #include <string.h>
-#include <utility>
-#include <vector>
 
 using deluge::project::Iterance;
 

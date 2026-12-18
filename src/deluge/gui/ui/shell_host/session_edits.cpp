@@ -4,9 +4,7 @@
 
 #include "gui/ui/shell_host/session_edits.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"

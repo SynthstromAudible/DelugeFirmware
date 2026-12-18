@@ -22,11 +22,7 @@
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth::matrix {
 

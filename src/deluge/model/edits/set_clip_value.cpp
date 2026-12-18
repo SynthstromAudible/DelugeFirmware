@@ -48,11 +48,7 @@
 #include "project/song.h"
 #include "synth/modulation/cable.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

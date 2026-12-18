@@ -18,8 +18,7 @@
 #include "storage/audio/audio_file_vector.h"
 #include "storage/multi_range/multi_range.h"
 
-#include <cstddef>
-#include <string>
+import std.compat;
 #include <strings.h>
 
 namespace deluge::edits {

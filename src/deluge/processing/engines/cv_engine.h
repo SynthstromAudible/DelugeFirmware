@@ -19,7 +19,7 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include <cstdint>
+import std.compat;
 #include <libdeluge/timed_output.h>
 
 #define WHICH_GATE_OUTPUT_IS_RUN 2

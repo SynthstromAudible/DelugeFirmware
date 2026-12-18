@@ -40,8 +40,7 @@
 
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

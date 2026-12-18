@@ -26,13 +26,7 @@
 #include "serialization/schema/function_ref.h"
 #include "serialization/schema/typed_ops.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project::schema {
 

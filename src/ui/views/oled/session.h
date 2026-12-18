@@ -3,9 +3,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/timeline_strips.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The session's screens: resting, a section queued, and the moments of holding a clip or a section pad.

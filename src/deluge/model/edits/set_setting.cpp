@@ -5,7 +5,7 @@
 #include "model/project_bridge/setting_projection.h"
 #include "project/setting_group.h"
 #include "serialization/value.h"
-#include <optional>
+import std;
 
 namespace deluge::edits {
 

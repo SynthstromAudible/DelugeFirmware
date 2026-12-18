@@ -26,13 +26,8 @@
 #include "dsp/float/wavetable/quantise.h"
 #include "dsp/float/wavetable/table.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <span>
 
 namespace deluge::dsp::fp::wavetable {
 

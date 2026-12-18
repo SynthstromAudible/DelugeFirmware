@@ -25,16 +25,7 @@
 
 #include "gui/ui/shell_host/lister.h"
 #include "storage/load/navigation_step.h"
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui {
 

@@ -1,16 +1,11 @@
-#include "music/accidentals.h"
-#include "music/anchor_marker.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/regroup.h"
-#include "music/scale_change.h"
-#include "music/western/degree_letters.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
 #include <vector>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

@@ -74,15 +74,7 @@
 #include "ui/views/waveform/peaks.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <atomic>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <new>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 // The clip's peak cache has a column for each of the display's main columns.
 static_assert(deluge::ui::views::waveform::kColumns == kDisplayWidth);

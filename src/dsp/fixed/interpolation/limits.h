@@ -19,7 +19,7 @@
 /// @file
 /// @brief The windowed-sinc interpolator's widest kernel.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

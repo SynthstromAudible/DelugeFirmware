@@ -19,8 +19,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Wavefolder: the voice's pre-filter wavefolder, as a processor kernel.

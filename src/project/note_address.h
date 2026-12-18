@@ -2,7 +2,7 @@
 
 #include "project/topology/ids.h"
 
-#include <compare>
+import std;
 
 namespace deluge::project {
 

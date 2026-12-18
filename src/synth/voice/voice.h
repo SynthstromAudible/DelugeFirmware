@@ -43,13 +43,7 @@
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_inputs.h"
-#include <array>
-#include <bitset>
-#include <compare>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::dsp {
 struct StereoSample;

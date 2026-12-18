@@ -20,8 +20,7 @@
 #include "dsp/core/phasor.h"      // deluge::dsp::Phasor
 #include "synth/sources/source.h" // BlockControls
 #include "synth/types/osc_type.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth::va_shape {
 

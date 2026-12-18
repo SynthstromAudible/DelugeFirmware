@@ -26,13 +26,7 @@
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class InstrumentClip;
 

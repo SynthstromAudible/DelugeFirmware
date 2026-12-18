@@ -29,12 +29,7 @@
 #include "project/baseline_address.h"
 #include "project/baselines.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 struct DocBaselines;

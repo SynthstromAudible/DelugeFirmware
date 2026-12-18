@@ -30,10 +30,7 @@
 #include "project/record_store.h"
 #include "project/slot_writer.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

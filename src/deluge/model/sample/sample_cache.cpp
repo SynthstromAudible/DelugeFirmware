@@ -24,9 +24,7 @@
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
-#include <cstddef>
-#include <cstdint>
-#include <new>
+import std.compat;
 
 #include "deluge_storage_resource.h" // resource manager: cache clusters are a construct-only Asset
 

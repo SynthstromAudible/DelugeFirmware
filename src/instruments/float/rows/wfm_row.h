@@ -32,13 +32,7 @@
 #include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The Wavetable FM engine as a float engine row: six wavetable operators and their grid (the Wavetable FM

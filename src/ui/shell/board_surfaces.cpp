@@ -11,9 +11,7 @@
 #include "ui/widgets/grid/frame.h"
 
 #include <cstddef>
-#include <cstdint>
-#include <span>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::ui::shell {
 

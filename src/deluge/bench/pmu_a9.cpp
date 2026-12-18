@@ -1,7 +1,6 @@
 #include "bench/pmu_a9.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bench {
 namespace {

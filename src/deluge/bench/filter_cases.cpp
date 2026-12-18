@@ -9,9 +9,7 @@
 #include "bench/cases.h"
 #include "util/synth_noise.h"
 
-#include <array>
-#include <cstddef>
-#include <tuple>
+import std.compat;
 
 namespace deluge::bench {
 

@@ -2,7 +2,7 @@
 #include "deluge/deluge.h"
 #include "io/debug/log.h" // D_PRINTLN — freezeWithError logs the code before it stops the world
 #include <cstdio>
-#include <cstdlib>
+import std.compat;
 
 deluge::hid::Display* display = nullptr;
 extern "C" void freezeWithError(char const* error) {

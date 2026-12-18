@@ -14,7 +14,7 @@
 
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
-#include <cstdint>
+import std.compat;
 
 // Defined in playback/playback_handler.cpp with no declaration in its header; declared here with their defining types.
 extern GlobalMIDICommand pendingGlobalMIDICommand;

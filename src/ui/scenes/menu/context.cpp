@@ -73,12 +73,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/services/view_state.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

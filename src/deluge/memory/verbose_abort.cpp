@@ -19,7 +19,8 @@
 // stderr through picolibc's stdio; this one formats with the printf the app already links and reports through the
 // panic handler, as the device's libstdc++ shims do for that library.
 #include <cstdarg>
-#include <cstddef>
+
+import std.compat;
 
 #if defined(_LIBCPP_VERSION) && !defined(DELUGE_HOST) && !IN_UNIT_TESTS
 #include <__verbose_abort>

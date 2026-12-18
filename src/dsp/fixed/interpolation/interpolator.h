@@ -19,9 +19,7 @@
 #include "dsp/core/stereo_sample.h"         // deluge::dsp::StereoSample
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include <argon.hpp>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

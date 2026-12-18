@@ -21,9 +21,7 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::project {
 

@@ -58,13 +58,7 @@
 #include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <iterator>
-#include <limits>
-#include <span>
-#include <utility>
+import std.compat;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;

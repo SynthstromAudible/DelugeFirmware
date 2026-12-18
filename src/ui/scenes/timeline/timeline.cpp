@@ -42,10 +42,8 @@
 /// both spec expectations at once.
 
 #include "ui/scenes/timeline/timeline.h"
-
 #include "base/divide.h"
 #include "base/notify/notice_queue.h"
-#include "music/note_length.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
@@ -54,11 +52,8 @@
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+import std.compat;
+import deluge.music;
 
 namespace deluge::ui::scenes::timeline {
 

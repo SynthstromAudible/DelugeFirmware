@@ -7,8 +7,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
 #include "project/setting_group.h"
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 namespace deluge::edits {
 

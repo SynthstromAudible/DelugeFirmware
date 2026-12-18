@@ -20,13 +20,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/sample_format.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

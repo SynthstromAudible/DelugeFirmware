@@ -26,11 +26,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 

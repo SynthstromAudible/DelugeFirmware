@@ -16,7 +16,7 @@
  */
 
 #include "storage/multi_range/multi_range.h"
-#include <cstdint>
+import std.compat;
 
 MultiRange::MultiRange() {
 	topNote = 32767;

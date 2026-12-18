@@ -23,10 +23,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief The Wavetable FM operator arithmetic, one definition the stage and the specs' scalar reference both call, so

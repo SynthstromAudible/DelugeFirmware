@@ -19,7 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include <cstdint>
+import std.compat;
 class Output;
 class NoteRow;
 class InstrumentClip;

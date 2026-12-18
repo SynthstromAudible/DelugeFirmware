@@ -37,12 +37,7 @@
 #include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fixed::analog_drum {
 

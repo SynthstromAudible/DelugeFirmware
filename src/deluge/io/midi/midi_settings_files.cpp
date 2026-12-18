@@ -37,20 +37,7 @@
 #include "storage/directory_open.h"
 #include "storage/temp_swap.h"
 
-#include <algorithm>
-#include <cctype>
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <functional>
-#include <iterator>
-#include <optional>
-#include <set>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::midi::settings {
 

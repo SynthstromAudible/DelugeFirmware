@@ -20,9 +20,7 @@
 #include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
 
-#include <concepts>
-#include <cstdint>
-#include <expected>
+import std.compat;
 
 namespace deluge::plugin {
 

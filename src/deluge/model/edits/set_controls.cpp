@@ -4,7 +4,7 @@
 #include "model/edits/edit.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "project/controller_mapping.h"
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

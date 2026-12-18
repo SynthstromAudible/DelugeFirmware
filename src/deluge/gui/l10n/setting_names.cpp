@@ -27,14 +27,7 @@
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <functional>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 namespace deluge::l10n {
 namespace {

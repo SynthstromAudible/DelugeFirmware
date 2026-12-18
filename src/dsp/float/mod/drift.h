@@ -20,7 +20,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief fp::Drift: per-voice slow noise at block rate, for wandering a voice's cutoff and pitch.

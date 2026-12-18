@@ -29,7 +29,7 @@
 #include "project/midi_settings_store.h"
 #include "storage/byte_channel.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::midi::settings {
 

@@ -27,8 +27,7 @@
 
 #include "project/midi_settings_store.h"
 
-#include <array>
-#include <string_view>
+import std;
 
 namespace deluge::midi::settings {
 

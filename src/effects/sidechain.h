@@ -24,7 +24,7 @@
 #include "effects/state.h"
 
 #include <cassert>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::effects {
 

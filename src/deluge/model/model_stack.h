@@ -22,7 +22,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h" // ParamCollection::getParamKind() — called by the builders below
 #include "modulation/params/param_manager.h"
-#include <cstdint>
+import std.compat;
 
 class Song;
 class TimelineCounter;

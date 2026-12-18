@@ -6,13 +6,7 @@
 #include "base/divide.h"
 #include "ui/views/waveform/peaks.h"
 
-#include <algorithm>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::views::waveform {
 

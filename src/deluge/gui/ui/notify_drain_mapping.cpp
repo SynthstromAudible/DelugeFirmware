@@ -1,6 +1,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
-#include <initializer_list>
+import std;
 
 LegacyRedraw legacy_redraw_for(const deluge::base::notify::DirtySet& d) {
 	using deluge::base::notify::Dirty;

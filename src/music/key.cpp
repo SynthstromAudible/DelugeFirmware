@@ -1,10 +1,7 @@
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
+module;
 
-#include <cstdint>
-#include <optional>
+module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

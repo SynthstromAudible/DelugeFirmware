@@ -8,10 +8,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project::schema {
 

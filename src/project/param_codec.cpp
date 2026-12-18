@@ -1,5 +1,4 @@
 #include "project/param_codec.h"
-
 #include "arp/element_names.h"
 #include "arp/params.h"
 #include "plugin/types/param.h"
@@ -18,21 +17,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cctype>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <system_error>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 namespace {

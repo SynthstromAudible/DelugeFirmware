@@ -8,7 +8,7 @@
 /// menu note editors' entries.
 
 #include "project/note_params.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 struct ClipAddress;

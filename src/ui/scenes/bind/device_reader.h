@@ -8,10 +8,7 @@
 #include "project/device_settings.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

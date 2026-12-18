@@ -22,11 +22,7 @@
 #include "storage/browse/walks/walk_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui {
 

@@ -6,11 +6,7 @@
 #include "base/error.h"
 #include "storage/byte_channel.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -23,9 +23,7 @@
 #include "storage/preset_acquisition.h"
 #include "ui/controls/knob_focus.h"
 #include "util/functions.h"
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui {
 

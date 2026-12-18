@@ -114,10 +114,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/response.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

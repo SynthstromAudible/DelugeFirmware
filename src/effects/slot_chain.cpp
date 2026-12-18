@@ -27,20 +27,11 @@
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 
-#include <array>
+import std.compat;
 #include <clap/ext/params.h>
 #include <clap/host.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
-
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
 
 namespace deluge::effects {
 

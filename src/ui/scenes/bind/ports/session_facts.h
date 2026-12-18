@@ -10,11 +10,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

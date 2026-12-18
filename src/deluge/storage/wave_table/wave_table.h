@@ -24,8 +24,7 @@
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/band_samples.h"
 #include "util/containers.h"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 class Sample;
 class FileByteSource;

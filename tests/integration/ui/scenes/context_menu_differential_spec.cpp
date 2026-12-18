@@ -12,13 +12,11 @@
 
 #include "gui/l10n/language.h"
 #include "libdeluge/control_surface.h"
-#include "music/scales.h"
 #include "support/context_menu_answers.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
-
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -46,8 +44,11 @@
 #include <variant>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 namespace {
 

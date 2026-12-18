@@ -23,11 +23,7 @@
 
 #include "plugin/types/param.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::plugin {
 

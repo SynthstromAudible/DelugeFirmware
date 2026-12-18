@@ -21,11 +21,7 @@
 #include "modulation/params/param_set.h"
 #include "project/param_address.h"
 #include "util/container/ordered_pos_vector.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

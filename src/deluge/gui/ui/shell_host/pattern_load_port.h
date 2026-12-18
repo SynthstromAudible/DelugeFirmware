@@ -4,7 +4,7 @@
 /// @brief The host's `bind::PatternLoad`: the pattern load browser's reads, through `PatternLoader`, into the current
 ///        clip as the clip view shows it.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class PatternLoad;

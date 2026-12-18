@@ -25,8 +25,7 @@
 #include "dsp/fixed/wavetable/wavetable_sync_oscillator.h"
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h" // multiply_pulse_rewrite
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

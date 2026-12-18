@@ -57,15 +57,25 @@
 ///      the warning on `Action` in `ui/shell/scene.h`.
 ///
 #include "base/error.h"
+#include "base/int_limits.h"
+#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/peak_retry.h"
+#include "ui/scenes/services/waveform_paint.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/grid/favourites.h"
+#include "ui/views/grid/keyboard.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/views/oled/browser.h"
 #include "ui/views/waveform/peaks.h"
+#include "ui/views/waveform/view.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/response.h"
@@ -78,23 +88,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include "ui/gfx/oled/icon.h"
-#include "ui/scenes/services/peak_retry.h"
-#include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/grid/favourites.h"
-#include "ui/views/grid/keyboard.h"
-#include "ui/views/grid/pad_image.h"
-#include "ui/views/oled/browser.h"
-#include "ui/views/waveform/view.h"
-
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 
@@ -734,7 +728,7 @@ private:
 	/// flashed.
 	BrowseBlink browse_blink_ = BrowseBlink::Off;
 	std::optional<uint32_t> blink_anchor_ms_{};
-	uint32_t blink_fired_step_ = UINT32_MAX;
+	uint32_t blink_fired_step_ = base::kMaxOf<uint32_t>;
 	/// No preview has been asked for since the browser opened.
 	bool first_preview_ = false;
 	/// The preview in hand is the open's first, which on `main` landed before the file selector's blink was armed.

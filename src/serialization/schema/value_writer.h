@@ -6,11 +6,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

@@ -2,10 +2,8 @@
 /// @brief The instrument clip scene's lifecycle, input and drawing.
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "ui/gfx/grid/rect.h"
@@ -31,10 +29,7 @@
 #include "ui/widgets/grid/row_collapse.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

@@ -24,7 +24,7 @@
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
 #include "synth/modulation/cable.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bridge {
 

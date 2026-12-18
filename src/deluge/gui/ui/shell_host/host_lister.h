@@ -9,9 +9,7 @@
 #include "storage/directory_open.h"
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

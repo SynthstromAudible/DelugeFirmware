@@ -8,11 +8,7 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

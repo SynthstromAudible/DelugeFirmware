@@ -11,8 +11,7 @@
 #include "ui/controls/resolve.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/page_sources.h"
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

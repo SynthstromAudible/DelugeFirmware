@@ -19,7 +19,7 @@
 
 #include "modulation/automation/auto_param.h"
 #include "project/param_automation.h"
-#include <cstdint>
+import std.compat;
 
 class MIDIParam {
 public:

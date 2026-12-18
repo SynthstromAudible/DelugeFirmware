@@ -20,13 +20,7 @@
 #include "base/panic.h"
 #include "dsp/core/stereo_sample.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <functional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

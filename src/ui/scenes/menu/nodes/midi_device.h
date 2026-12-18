@@ -116,8 +116,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/values.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

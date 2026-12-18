@@ -51,10 +51,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/target.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

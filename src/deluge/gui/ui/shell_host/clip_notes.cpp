@@ -34,10 +34,7 @@
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_holds.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

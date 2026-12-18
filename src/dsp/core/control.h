@@ -17,8 +17,7 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Control<K>: a control kernel as a block-rate control signal.

@@ -22,10 +22,7 @@
 #include "synth/engines/source_levels.h"
 #include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

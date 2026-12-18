@@ -25,10 +25,7 @@
 #include "plugin/types/param.h"
 #include "processing/sound/sound.h"
 #include "util/misc.h"
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::modulation::params {
 

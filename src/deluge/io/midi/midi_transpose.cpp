@@ -14,11 +14,10 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
-#include "music/pitch.h"
 #include "playback/render_requests.h"
-#include <cstdint>
-#include <cstdlib>
-#include <optional>
+
+import std.compat;
+import deluge.music;
 
 namespace MIDITranspose {
 

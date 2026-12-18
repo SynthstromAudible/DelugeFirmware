@@ -2,11 +2,7 @@
 #include "serialization/schema/reader.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::serialization::schema {
 namespace {

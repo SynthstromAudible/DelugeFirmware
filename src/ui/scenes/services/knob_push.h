@@ -18,12 +18,7 @@
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

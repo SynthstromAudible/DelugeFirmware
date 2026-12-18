@@ -39,14 +39,7 @@
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::midi::settings {
 

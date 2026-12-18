@@ -13,9 +13,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/target.h"
 
-#include <cstdint>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

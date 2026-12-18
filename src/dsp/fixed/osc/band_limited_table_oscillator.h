@@ -21,7 +21,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
 #include "dsp/fixed/osc/table_oscillator.h"
-#include <type_traits>
+import std;
 
 namespace deluge::dsp::fixed {
 

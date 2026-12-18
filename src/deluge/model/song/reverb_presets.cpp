@@ -21,7 +21,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "project/song.h"
-#include <cstddef>
+import std.compat;
 
 namespace deluge::model {
 

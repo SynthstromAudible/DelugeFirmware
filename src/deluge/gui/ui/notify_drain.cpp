@@ -23,8 +23,7 @@
 #include "util/c_string.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
-#include <atomic>
-#include <cstdint>
+import std.compat;
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	using namespace deluge::base::notify;
 	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change before

@@ -1,14 +1,5 @@
-#include "music/accidentals.h"
-#include "music/anchor_marker.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/scale_mapper.h"
-#include "music/scales.h"
-#include "music/western/spelling.h"
-#include "support/scale_presets.h"
-
 #include "support/printers/pitch_class_set_printer.h"
+#include "support/scale_presets.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -17,6 +8,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

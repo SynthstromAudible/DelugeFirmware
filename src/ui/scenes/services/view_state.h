@@ -11,10 +11,7 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

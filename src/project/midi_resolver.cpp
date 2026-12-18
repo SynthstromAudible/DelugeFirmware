@@ -18,15 +18,7 @@
 #include "project/midi_resolver.h"
 #include "project/midi_settings.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 namespace {

@@ -23,7 +23,7 @@
 #include "hid/led/pad_leds.h"
 #include "processing/stem_export/stem_export.h"
 #include "util/functions.h"
-#include <cstdint>
+import std.compat;
 
 MatrixDriver matrixDriver{};
 

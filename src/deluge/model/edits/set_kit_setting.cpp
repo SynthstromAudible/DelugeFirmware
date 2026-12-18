@@ -16,10 +16,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/instrument_slot.h"
 #include "serialization/value.h"
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::edits {
 

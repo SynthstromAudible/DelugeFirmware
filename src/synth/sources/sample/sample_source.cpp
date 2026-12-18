@@ -24,12 +24,8 @@
 #include "synth/sources/sample/time_stretch_adjust.h"
 #include "synth/sources/source.h"
 #include "synth/types/loop_type.h"
-#include <algorithm> // std::fill_n, std::ranges::fill
+import std.compat;
 #include <cassert>
-#include <cstdint>
-#include <cstdlib> // std::abs
-#include <span>
-#include <utility> // std::cmp_not_equal
 
 namespace deluge::synth {
 

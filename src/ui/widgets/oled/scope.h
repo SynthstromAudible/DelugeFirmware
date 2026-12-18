@@ -2,8 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The master output as a picture: a triggered trace, and L against R as a figure. The caller triggers,

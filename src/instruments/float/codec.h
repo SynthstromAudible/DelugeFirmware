@@ -25,19 +25,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <utility>
-#include <variant>
+import std.compat;
 
 /// @file
 /// @brief The float instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,

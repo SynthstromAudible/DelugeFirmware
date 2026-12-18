@@ -26,9 +26,7 @@
 #include "synth/voice/block_values.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 #include "synth/voice/unison_part.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 #include "synth/voice/voice_inputs.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

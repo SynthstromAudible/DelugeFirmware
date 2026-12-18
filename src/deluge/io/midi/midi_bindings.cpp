@@ -36,11 +36,7 @@
 #include "ui/controls/follow.h"
 #include "util/misc.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace project = deluge::project;
 

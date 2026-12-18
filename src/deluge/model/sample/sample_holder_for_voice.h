@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"

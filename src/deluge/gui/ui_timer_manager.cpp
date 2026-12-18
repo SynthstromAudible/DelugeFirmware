@@ -31,8 +31,7 @@
 #include "runtime/app_loop.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 #include "libdeluge/control_surface.h"
 #include "libdeluge/tier.h"

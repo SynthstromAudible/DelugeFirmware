@@ -20,9 +20,7 @@
 #include "io/debug/print.h"
 #include "util/functions.h"
 #include <cstdarg>
-#include <cstddef>
-#include <cstdio>
-#include <cstring>
+import std.compat;
 #include <libdeluge/scheduler.h>
 
 #ifdef __cplusplus

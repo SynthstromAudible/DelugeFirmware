@@ -20,7 +20,7 @@
 /// @brief A MIDI device's saved settings (L4): plain data, kept by the device and, as the seed for ports made later,
 ///        by a hosted endpoint.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::midi {
 

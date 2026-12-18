@@ -27,13 +27,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::preset_load {
 

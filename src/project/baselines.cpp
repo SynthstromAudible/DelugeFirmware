@@ -30,15 +30,7 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <ranges>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

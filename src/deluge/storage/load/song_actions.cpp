@@ -19,44 +19,33 @@
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
 #include "ui/scenes/bind/ports/song_actions.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "memory/heaps.h"
-#include "model/clip/instrument_clip_minder.h"
-#include "storage/load/song_actions.h"
-
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/arrangement.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/load/song_actions.h"
 #include "storage/load/song_loader.h"
 #include "util/notify.h"
 
-#include "memory/heaps.h"
-#include "music/key.h"
-#include "music/scales.h"
-#include "project/arrangement.h"
-#include <atomic>
-#include <cstdint>
-#include <expected>
-#include <memory>
-#include <optional>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
+import deluge.music;
 
 extern void setUIForNewSong(Song* song);
 extern void deleteOldSongBeforeLoadingNew();

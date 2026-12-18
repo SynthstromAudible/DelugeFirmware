@@ -18,7 +18,7 @@
 #pragma once
 #include "project/ordered_pos_vector.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

@@ -3,9 +3,7 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

@@ -6,15 +6,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/function_ref.h"
 
-#include <array>
-#include <cstddef>
-#include <list>
-#include <map>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 namespace detail {

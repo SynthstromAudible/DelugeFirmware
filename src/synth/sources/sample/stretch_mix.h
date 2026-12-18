@@ -16,12 +16,11 @@
  */
 #pragma once
 
+#include "base/int_limits.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 
@@ -59,7 +58,7 @@ struct HeadLevel {
 /// the cache applies the amplitude).
 [[nodiscard]] constexpr HeadLevel segment_level(StretchAmplitude a, bool writing_cache) {
 	if (writing_cache) {
-		return {.level = dsp::Q<31>::from_raw(INT32_MAX), .step = dsp::Q<31>::from_raw(0)};
+		return {.level = dsp::Q<31>::from_raw(base::kMaxOf<int32_t>), .step = dsp::Q<31>::from_raw(0)};
 	}
 	return {.level = dsp::Q<31>::from_raw(a.amplitude.raw() >> 1), .step = dsp::Q<31>::from_raw(a.step.raw() >> 1)};
 }

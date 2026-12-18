@@ -14,11 +14,7 @@
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/grid/waveform.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

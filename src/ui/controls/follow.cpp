@@ -19,9 +19,7 @@
 #include "plugin/types/plugin_id.h"
 #include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::controls {
 

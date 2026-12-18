@@ -4,7 +4,7 @@
 #include "model/edits/edit.h"
 #include "project/param_address.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::instruments::classic {
 enum class Polarity : uint8_t;

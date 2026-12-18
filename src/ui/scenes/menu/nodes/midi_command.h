@@ -44,7 +44,7 @@
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/response.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

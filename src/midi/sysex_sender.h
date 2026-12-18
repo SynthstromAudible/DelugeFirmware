@@ -19,14 +19,7 @@
 
 #include "midi/ump.h"
 
-#include <algorithm>
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Whole SysEx messages to UMP SysEx7 packets (type 0x3), and a sender that streams them as room allows.

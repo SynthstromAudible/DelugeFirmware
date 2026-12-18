@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// \file value_scaling.h.
 ///

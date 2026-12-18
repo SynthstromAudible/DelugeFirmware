@@ -96,6 +96,14 @@ describe click_spec_body("the metronome's click as a kernel", ${
 		}
 	});
 
+	it("takes the menu's volumes as e^(v/200) in double precision", _ {
+		// e^x of the float v/200, in double: a float e^x moves 48 of the 51 menu volumes by a few LSB.
+		expect(reference::Click::volume(1)).to_equal(672769U);
+		expect(reference::Click::volume(7)).to_equal(4780796U);
+		expect(reference::Click::volume(25)).to_equal(17870882U);
+		expect(reference::Click::volume(50)).to_equal(38121246U);
+	});
+
 	it("is the metronome's click at the menu's volume", _ {
 		for (const int32_t menu : {0, 7, 25, 50}) {
 			reference::Click ref;

@@ -22,7 +22,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
-#include "io/debug/log.h"
 #include "io/midi/device_app.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
@@ -45,14 +44,8 @@
 #include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <new>
-#include <optional>
+import std.compat;
 #include <strings.h>
-#include <utility>
 
 #pragma GCC diagnostic push
 // This is supported by GCC and other compilers should error (not warn), so turn off for this file

@@ -27,11 +27,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include <atomic>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 class Clip;
 class Kit;

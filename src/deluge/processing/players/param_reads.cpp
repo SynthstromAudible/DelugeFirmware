@@ -31,10 +31,7 @@
 #include "synth/modulation/patch_routing.h"
 #include "synth/voice/param_view.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::players {
 

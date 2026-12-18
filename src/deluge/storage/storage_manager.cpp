@@ -54,11 +54,8 @@
 #include "serialization/release_version.h"
 #include "util/functions.h"
 #include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
+import std.compat;
 #include <string.h>
-#include <utility>
 
 extern "C" {}
 

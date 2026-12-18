@@ -31,10 +31,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <bitset>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

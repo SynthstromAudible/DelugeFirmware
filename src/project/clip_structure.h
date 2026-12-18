@@ -19,7 +19,7 @@
 
 #include "project/containers.h"
 #include "project/doc_clip.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

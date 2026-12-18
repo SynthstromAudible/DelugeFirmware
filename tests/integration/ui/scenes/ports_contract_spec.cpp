@@ -65,7 +65,6 @@
 #include "model/sample/sample_recorder.h"
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -82,7 +81,6 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include "serialization/display_version.h"
 #include "serialization/release_version.h"
 
 #include <algorithm>
@@ -135,6 +133,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
+
+import deluge.serialization.display_version;
 
 using namespace deluge::ui::scenes;
 

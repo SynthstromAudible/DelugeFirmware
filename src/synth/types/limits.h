@@ -22,8 +22,7 @@
 
 #include "synth/types/osc_type.h" // kSourceCount
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

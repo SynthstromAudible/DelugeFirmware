@@ -9,14 +9,7 @@
 #include "project/param_node.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

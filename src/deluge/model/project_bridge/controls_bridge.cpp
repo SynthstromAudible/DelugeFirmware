@@ -60,11 +60,7 @@
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

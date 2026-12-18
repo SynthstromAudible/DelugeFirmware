@@ -7,10 +7,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/param_address.h"
 
-#include <array>
-#include <expected>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

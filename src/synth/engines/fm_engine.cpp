@@ -36,10 +36,7 @@
 #include "synth/types/osc_type.h"
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 using namespace deluge;
 

@@ -1,53 +1,40 @@
-#include "music/scales.h"
+#include "base/int_limits.h"
+#include "plugin/types/arp.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/interpolation_mode.h"
+#include "plugin/types/rate_tables.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/setting_units.h"
+#include "plugin/types/sync.h"
+#include "plugin/types/voice_priority.h"
+#include "project/arp_record.h"
+#include "project/audio_input.h"
 #include "project/clip_address.h"
 #include "project/clip_values.h"
 #include "project/cv_mode.h"
+#include "project/device_settings.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
+#include "project/fraction.h"
 #include "project/instrument_slot.h"
+#include "project/midi_command.h"
 #include "project/note_address.h"
 #include "project/reverb_settings.h"
-#include "project/setting_group.h"
-
-#include "project/arp_record.h"
-#include "project/audio_input.h"
-#include "project/device_settings.h"
-
-#include "plugin/types/arp.h"
-#include "plugin/types/rate_tables.h"
-#include "plugin/types/sync.h"
-#include "plugin/types/voice_priority.h"
-#include "project/fraction.h"
-#include "project/midi_command.h"
 #include "project/schema/arp_schema.h"
 #include "project/schema/clip_schema.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
+#include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/schema/lookup.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
+import deluge.music;
 
 namespace deluge::project {
 
@@ -63,7 +50,7 @@ using plugin::UserScale;
 using serialization::Value;
 
 /// A fraction setting a menu shows as 0..50 (`kMaxMenuValue`), stored as the file's Q31.
-constexpr UserScale kFiftyths{.user_min = 0, .user_max = 50, .stored_min = 0, .stored_max = INT32_MAX};
+constexpr UserScale kFiftyths{.user_min = 0, .user_max = 50, .stored_min = 0, .stored_max = base::kMaxOf<int32_t>};
 
 constexpr SettingInfo integer(std::string_view path, int32_t min, int32_t max, int32_t default_value = 0,
                               UserScale user = {}, SettingUnits units = SettingUnits::None,
@@ -161,38 +148,40 @@ std::span<const SettingInfo> song_table() {
 	}();
 	static const std::vector<SettingInfo> rows = [] {
 		std::vector<SettingInfo> out{
-		    integer("reverb/roomSize", 0, INT32_MAX, q31_of(30.0f / 50), kFiftyths, SettingUnits::None,
+		    integer("reverb/roomSize", 0, base::kMaxOf<int32_t>, q31_of(30.0f / 50), kFiftyths, SettingUnits::None,
 			        &kFloatFractionExtras),
-		    integer("reverb/dampening", 0, INT32_MAX, q31_of(36.0f / 50), kFiftyths, SettingUnits::None,
+		    integer("reverb/dampening", 0, base::kMaxOf<int32_t>, q31_of(36.0f / 50), kFiftyths, SettingUnits::None,
 			        &kFloatFractionExtras),
-		    integer("reverb/width", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::None, &kFloatFractionExtras),
-		    integer("reverb/hpf", 0, INT32_MAX, 0, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
-		    integer("reverb/lpf", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
+		    integer("reverb/width", 0, base::kMaxOf<int32_t>, base::kMaxOf<int32_t>, kFiftyths, SettingUnits::None,
+			        &kFloatFractionExtras),
+		    integer("reverb/hpf", 0, base::kMaxOf<int32_t>, 0, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
+		    integer("reverb/lpf", 0, base::kMaxOf<int32_t>, base::kMaxOf<int32_t>, kFiftyths, SettingUnits::None,
+			        &kReverbFilterExtras),
 		    SettingInfo{.path = "reverb/pan",
 			            .kind = SettingKind::Integer,
-			            .min = INT32_MIN,
-			            .max = INT32_MAX,
+			            .min = base::kMinOf<int32_t>,
+			            .max = base::kMaxOf<int32_t>,
 			            .extras = &kPanExtras},
 		    integer("reverb/model", 0, 2, 1),
 		    SettingInfo{.path = "reverb/compressor/attack",
 			            .kind = SettingKind::Integer,
 			            .min = 0,
-			            .max = INT32_MAX,
+			            .max = base::kMaxOf<int32_t>,
 			            .extras = &kReverbSidechainAttackExtras},
 		    SettingInfo{.path = "reverb/compressor/release",
 			            .kind = SettingKind::Integer,
 			            .min = 0,
-			            .max = INT32_MAX,
+			            .max = base::kMaxOf<int32_t>,
 			            .extras = &kReverbSidechainReleaseExtras},
 		    // The volume (with -1 = automatic) truncates onto its menu; its menu keeps that mapping.
-		    integer("reverb/compressor/volume", INT32_MIN, INT32_MAX),
-		    integer("reverb/compressor/shape", INT32_MIN, INT32_MAX, -601295438, {}, SettingUnits::None,
-			        &kReverbSidechainShapeExtras),
+		    integer("reverb/compressor/volume", base::kMinOf<int32_t>, base::kMaxOf<int32_t>),
+		    integer("reverb/compressor/shape", base::kMinOf<int32_t>, base::kMaxOf<int32_t>, -601295438, {},
+			        SettingUnits::None, &kReverbSidechainShapeExtras),
 		    integer("reverb/compressor/syncLevel", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel,
 			        &kReverbSidechainSyncExtras),
 		    integer("swingInterval", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel),
 		    // A clip's durable id; -1 = none.
-		    integer("syncScalingClip", -1, INT32_MAX, -1),
+		    integer("syncScalingClip", -1, base::kMaxOf<int32_t>, -1),
 		};
 		for (const std::string& path : scale_paths) {
 			out.push_back(boolean(path));
@@ -645,7 +634,7 @@ constexpr SettingInfo kAudioInputTable[] = {
     SettingInfo{.path = "mode", .kind = SettingKind::Choice, .choices = kAudioModeWords},
     SettingInfo{.path = "inputChannel", .kind = SettingKind::Choice, .choices = kInputChannelWords, .default_value = 1},
     // Another track's durable id; -1 = none.
-    integer("outputRecordingFrom", -1, INT32_MAX, -1, {}, SettingUnits::None, &kRecordingFromExtras),
+    integer("outputRecordingFrom", -1, base::kMaxOf<int32_t>, -1, {}, SettingUnits::None, &kRecordingFromExtras),
 };
 static_assert(plugin::conditions_are_valid(kAudioInputTable));
 static_assert(plugin::mappings_are_valid(kAudioInputTable));
@@ -711,8 +700,8 @@ constexpr plugin::SettingDescriptorExtras kInterpolationExtras{
 constexpr SettingInfo kAudioClipTable[] = {
     // A row's range is int32: a marker past 2^31 frames (an 8-bit file over 2 GB) is refused, though the record holds
     // 64 bits.
-    integer("startSamplePos", 0, INT32_MAX),
-    integer("endSamplePos", 0, INT32_MAX),
+    integer("startSamplePos", 0, base::kMaxOf<int32_t>),
+    integer("endSamplePos", 0, base::kMaxOf<int32_t>),
     SettingInfo{.path = "transpose",
 	            .kind = SettingKind::Integer,
 	            .min = -96,
@@ -723,7 +712,8 @@ constexpr SettingInfo kAudioClipTable[] = {
     SettingInfo{.path = "linearInterpolation", .kind = SettingKind::Bool, .extras = &kInterpolationExtras},
     boolean("pitchSpeedIndependent", 1),
     boolean("reversed"),
-    integer("attack", INT32_MIN, INT32_MAX, INT32_MIN, {}, SettingUnits::None, &kStandardExtras),
+    integer("attack", base::kMinOf<int32_t>, base::kMaxOf<int32_t>, base::kMinOf<int32_t>, {}, SettingUnits::None,
+	        &kStandardExtras),
     SettingInfo{.path = "priority",
 	            .kind = SettingKind::Choice,
 	            .choices = plugin::kVoicePriorityWords,

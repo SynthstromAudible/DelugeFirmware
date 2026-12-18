@@ -16,10 +16,8 @@
  */
 #pragma once
 #include "libdeluge/system.h"
-#include <cstring>
+import std.compat;
 #include <gsl/gsl>
-#include <memory>
-#include <vector>
 
 namespace deluge::memory {
 /// @brief A simple object pool implementation

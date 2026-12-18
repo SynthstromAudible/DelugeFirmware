@@ -40,16 +40,7 @@
 #include "synth/pool/tone.h"
 #include "synth/pool/warp_voice.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::instruments::fp {
 

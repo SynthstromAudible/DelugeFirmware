@@ -1,15 +1,16 @@
 #include "hid/display/oled_canvas/canvas.h" // the old class, for parity
 #include "ui/gfx/oled/canvas.h"
-
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icon.h"
+
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <span>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 namespace g = deluge::ui::gfx::oled;
 using OldCanvas = deluge::hid::display::oled_canvas::Canvas;

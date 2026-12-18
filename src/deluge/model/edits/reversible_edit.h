@@ -6,13 +6,7 @@
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
 #include "util/exceptions.h"
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <memory>
-#include <optional>
-#include <utility>
+import std.compat;
 
 class Action;
 class Song;

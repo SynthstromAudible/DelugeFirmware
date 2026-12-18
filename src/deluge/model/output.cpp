@@ -50,12 +50,7 @@
 #include "util/c_string.h"
 #include "util/string.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 const deluge::project::DocOutput* Output::doc() const {
 	return model_ != nullptr && id_ ? model_->output_structure.find(*id_) : nullptr;

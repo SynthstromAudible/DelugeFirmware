@@ -4,10 +4,7 @@
 #include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/style.h"
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

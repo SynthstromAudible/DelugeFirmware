@@ -21,10 +21,7 @@
 #include "dsp/fixed/noise/cong.h"
 #include "effects/words.h"
 
-#include <cstdint>
-#include <cstring>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

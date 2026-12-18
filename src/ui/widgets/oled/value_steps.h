@@ -4,7 +4,7 @@
 /// @brief What a select turn does to an edited value, as model-free arithmetic: the turn rules the value editors
 ///        apply, held apart from their drawing so a scene can apply a turn before it presents the value.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

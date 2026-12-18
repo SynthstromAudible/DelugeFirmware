@@ -10,11 +10,7 @@
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

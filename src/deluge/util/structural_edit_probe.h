@@ -8,7 +8,7 @@
 //
 // Compiled in only with ALPHA_OR_BETA_VERSION (definitions.h); otherwise noteStructuralEdit() is empty.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge {
 

@@ -19,9 +19,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 
-#include <cmath>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 void Metronome::render(std::span<deluge::dsp::StereoSample> buffer, deluge::dsp::Q<27> volume_post_fx) {
 	if (!sounding()) {
@@ -35,6 +33,6 @@ void Metronome::render(std::span<deluge::dsp::StereoSample> buffer, deluge::dsp:
 }
 
 void Metronome::setVolume(int32_t linear_param) {
-	// Unqualified: the overload <cmath> leaves in scope, whose rounding the menu's volumes are recorded at.
-	volume_ = (exp(float(linear_param) / 200.0f) - 1.0) * float(1 << 27);
+	// e^x in double of the float quotient: the menu's volumes are recorded at that rounding.
+	volume_ = (std::exp(double{float(linear_param) / 200.0f}) - 1.0) * float(1 << 27);
 }

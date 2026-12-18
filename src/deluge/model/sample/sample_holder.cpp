@@ -27,8 +27,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/audio/audio_file_holder.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 static DelugeLoadMode loadModeFor(int32_t clusterLoadInstruction) {
 	switch (clusterLoadInstruction) {

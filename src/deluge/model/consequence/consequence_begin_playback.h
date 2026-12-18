@@ -19,7 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
-#include <cstddef>
+import std.compat;
 
 class ConsequenceBeginPlayback final : public Consequence {
 public:

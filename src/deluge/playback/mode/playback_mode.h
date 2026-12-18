@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 class Song;
 namespace deluge::dsp {

@@ -20,8 +20,7 @@
 #include "board_layout.hpp"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/views/waveform/peaks.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Sample;
 class MultisampleRange;

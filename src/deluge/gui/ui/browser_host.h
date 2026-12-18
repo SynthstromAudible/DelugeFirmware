@@ -43,9 +43,7 @@
 
 #include "model/instrument/sound_target.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class ParamManagerForTimeline;
 

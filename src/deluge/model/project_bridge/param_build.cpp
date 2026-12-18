@@ -53,11 +53,7 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "synth/modulation/cable.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

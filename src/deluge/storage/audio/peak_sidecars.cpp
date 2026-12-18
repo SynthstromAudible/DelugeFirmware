@@ -27,10 +27,7 @@
 #include "storage/audio/audio_file_vector.h"
 #include "storage/audio/sidecar_path.h"
 #include "storage/audio/sidecar_policy.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

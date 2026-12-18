@@ -4,7 +4,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_library.cmake)
 
 file(GLOB_RECURSE _synth_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/*.cpp)
 add_library(deluge_synth STATIC ${_synth_srcs})
-deluge_library_target(deluge_synth)
+deluge_library_target(deluge_synth ARM)
 target_include_directories(deluge_synth PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 # src/deluge stays on the path for three app headers: the modulation core's modulation/params/param.h (the mod matrix's
 # first milestone cuts it), the lookup tables and the input source's allocator seam. The synth's own words are in

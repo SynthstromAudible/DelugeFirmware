@@ -38,26 +38,8 @@
 #include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <bit>
-#include <charconv>
+import std.compat;
 #include <clap/host.h>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <system_error>
-#include <tuple>
-#include <type_traits>
-#include <utility>
-#include <variant>
 
 /// @file
 /// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on

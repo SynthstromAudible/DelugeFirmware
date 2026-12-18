@@ -18,9 +18,7 @@
 
 #include "dsp/float/fft/complex.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The float FFT's tables: a power-of-two factor list, the stage twiddles and the real split's twiddles, laid

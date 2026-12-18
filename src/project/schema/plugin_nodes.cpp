@@ -9,7 +9,7 @@
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
-#include <optional>
+import std;
 
 namespace deluge::project::schema {
 namespace {

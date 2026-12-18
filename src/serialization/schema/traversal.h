@@ -9,7 +9,7 @@
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 
-#include <expected>
+import std;
 
 namespace deluge::serialization::schema {
 

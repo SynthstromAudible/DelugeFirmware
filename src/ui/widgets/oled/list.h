@@ -4,9 +4,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

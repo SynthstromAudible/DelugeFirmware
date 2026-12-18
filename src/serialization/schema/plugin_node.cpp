@@ -3,8 +3,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

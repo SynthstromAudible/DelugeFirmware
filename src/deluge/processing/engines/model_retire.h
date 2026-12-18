@@ -22,7 +22,7 @@
 
 #include "project/model_memory.h"
 
-#include <cstddef>
+import std.compat;
 
 namespace AudioEngine {
 

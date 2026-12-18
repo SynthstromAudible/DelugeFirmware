@@ -4,11 +4,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <cstdlib>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

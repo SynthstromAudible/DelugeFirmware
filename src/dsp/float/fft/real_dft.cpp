@@ -19,10 +19,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/fft/complex.h"
 
-#include <cmath>
-#include <cstddef>
-#include <numbers>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 

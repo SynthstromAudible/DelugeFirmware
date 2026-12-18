@@ -20,8 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "synth/modulation/envelope_state.h" // kInstantAttack
 #include "synth/types/limits.h"
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

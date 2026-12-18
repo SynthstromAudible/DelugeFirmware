@@ -49,12 +49,8 @@
 #include "dsp/fixed/fft/radix.h"
 #include "dsp/fixed/fft/twiddles.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <span>
 
 namespace deluge::dsp::fixed::fft {
 

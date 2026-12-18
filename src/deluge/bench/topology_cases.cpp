@@ -33,11 +33,7 @@
 #include "util/model_retire_queue.h"
 #include "util/published.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <optional>
+import std.compat;
 
 namespace deluge::bench {
 namespace {

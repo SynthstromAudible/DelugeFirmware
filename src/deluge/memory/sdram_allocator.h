@@ -1,7 +1,7 @@
 #pragma once
 #include "memory/heaps.h"
 #include "util/exceptions.h"
-#include <cstddef>
+import std.compat;
 namespace deluge::memory {
 
 /**

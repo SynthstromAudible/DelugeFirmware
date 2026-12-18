@@ -9,7 +9,7 @@
 #include "synth/modulation/patch_source.h"
 #include "ui/scenes/menu/context.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::patching {
 

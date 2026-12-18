@@ -19,9 +19,7 @@
 
 #include "board_config.h" // MAX_NUM_USB_MIDI_DEVICES
 #include "libdeluge/midi_io.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 static_assert(MAX_NUM_USB_MIDI_DEVICES == DELUGE_USB_HOST_MIDI_SLOTS, "the app follows every slot the board keeps");
 

@@ -1,13 +1,6 @@
 #include "ui/scenes/browser/naming.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

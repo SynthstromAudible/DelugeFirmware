@@ -21,7 +21,7 @@
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::modulation::params {
 

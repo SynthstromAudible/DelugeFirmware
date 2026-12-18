@@ -40,10 +40,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The DX7 LFO delay: the LFO's depth fading in after a note starts, as one control kernel.

@@ -19,9 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "storage/audio/audio_file_format.h" // RawDataFormat + AudioFileFormat (the format-decode boundary)
-#include <cstddef>
-#include <cstdint>
-#include <string>
+import std.compat;
 
 class AudioByteSource;
 class FileByteSource;

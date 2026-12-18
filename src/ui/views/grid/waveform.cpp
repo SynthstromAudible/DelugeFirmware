@@ -3,10 +3,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

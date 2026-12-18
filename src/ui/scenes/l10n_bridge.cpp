@@ -4,8 +4,7 @@
 #include "gui/l10n/error_messages.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes {
 

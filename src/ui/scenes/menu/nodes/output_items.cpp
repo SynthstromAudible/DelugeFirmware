@@ -46,14 +46,7 @@
 #include "project/setting_group.h"
 #include "project/track_kind.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstdlib>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

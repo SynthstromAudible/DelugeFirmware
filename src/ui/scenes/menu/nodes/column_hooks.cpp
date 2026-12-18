@@ -46,15 +46,7 @@
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdio>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

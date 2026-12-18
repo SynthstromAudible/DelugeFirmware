@@ -22,13 +22,7 @@
 #include "project/param_automation.h"
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

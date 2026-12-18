@@ -9,10 +9,7 @@
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/session/session_scene.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/profile.h"
@@ -23,9 +20,6 @@
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include "base/notify/notice_queue.h"
-
-#include <algorithm>
-#include <utility>
 
 namespace deluge::ui::scenes::session {
 

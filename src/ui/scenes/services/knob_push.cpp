@@ -1,7 +1,23 @@
 #include "ui/scenes/services/knob_push.h"
-
+#include "effects/chain.h"
+#include "effects/compressor.h"
+#include "effects/reverb_presets.h"
+#include "effects/setting_params.h"
 #include "effects/state.h"
+#include "effects/words.h"
+#include "gui/l10n/effect_names.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/param_names.h"
+#include "gui/l10n/strings.h"
+#include "host/chains/pages.h"
+#include "host/chains/params.h"
+#include "instruments/classic/cables.h"
+#include "instruments/classic/engine_params.h"
+#include "instruments/classic/pages.h"
+#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
 #include "project/controller_mapping.h"
@@ -15,6 +31,8 @@
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/page.h"
+#include "ui/controls/pages.h"
+#include "ui/controls/resolve.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -26,38 +44,8 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/source_names.h"
 
-#include "effects/chain.h"
-#include "effects/compressor.h"
-#include "effects/reverb_presets.h"
-#include "effects/setting_params.h"
-#include "effects/words.h"
-#include "gui/l10n/effect_names.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/param_names.h"
-#include "gui/l10n/strings.h"
-#include "host/chains/pages.h"
-#include "host/chains/params.h"
-#include "instruments/classic/cables.h"
-#include "instruments/classic/engine_params.h"
-#include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
-#include "instruments/classic/state_access.h"
-#include "music/note_length.h"
-#include "plugin/types/display_mapping.h"
-#include "ui/controls/pages.h"
-#include "ui/controls/resolve.h"
-
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
-#include <limits>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
+import deluge.music;
 
 namespace deluge::ui::scenes::services {
 

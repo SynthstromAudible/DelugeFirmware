@@ -17,12 +17,7 @@
 
 #pragma once
 
-#include <atomic>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"

@@ -19,10 +19,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstdlib>
-#include <optional>
+import std.compat;
 
 namespace deluge::edits {
 

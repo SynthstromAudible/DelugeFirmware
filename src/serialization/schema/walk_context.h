@@ -5,14 +5,7 @@
 
 #include "serialization/schema/report.h"
 
-#include <concepts>
-#include <cstddef>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

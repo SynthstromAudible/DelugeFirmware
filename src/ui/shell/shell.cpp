@@ -22,16 +22,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::shell {
 

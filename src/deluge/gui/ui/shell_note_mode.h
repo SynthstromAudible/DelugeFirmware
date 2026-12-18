@@ -42,8 +42,7 @@
 #include "definitions_cxx.hpp" // ActionResult
 #include "hid/button.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::ui {
 

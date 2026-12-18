@@ -7,9 +7,7 @@
 /// top pixel. Only the DX menu draws them, so they are the menu's own art; the tables live in this namespace's
 /// `.rodata`, which the linker places in SDRAM.
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

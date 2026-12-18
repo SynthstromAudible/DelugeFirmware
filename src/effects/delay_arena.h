@@ -20,12 +20,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_tape.h"
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::effects {
 

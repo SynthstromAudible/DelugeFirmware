@@ -28,11 +28,7 @@
 #include "project/param_automation.h"
 #include "project/preset_baselines.h"
 
-#include <cstdint>
-#include <initializer_list>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class ParamManager;
 class Serializer;

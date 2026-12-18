@@ -26,7 +26,6 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/baselines.h"
-#include "music/scales.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/param_automation.h"
@@ -90,6 +89,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.music;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

@@ -23,8 +23,7 @@
 #include "dsp/fixed/delay/delay_kernel.h"
 #include "dsp/fixed/delay/delay_tape.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

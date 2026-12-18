@@ -21,8 +21,7 @@
 #include "gui/context_menu/context_menu.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "processing/audio_output.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::gui::context_menu {
 

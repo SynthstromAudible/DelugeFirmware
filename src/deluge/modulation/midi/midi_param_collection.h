@@ -25,12 +25,7 @@
 #include "modulation/params/param_collection.h"
 #include "processing/players/set_kind.h"
 #include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class Clip;
 class Song;

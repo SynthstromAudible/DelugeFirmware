@@ -29,9 +29,7 @@
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 class Drum;
 class Output;

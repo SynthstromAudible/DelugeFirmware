@@ -69,12 +69,7 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/slides.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 struct DocClip;

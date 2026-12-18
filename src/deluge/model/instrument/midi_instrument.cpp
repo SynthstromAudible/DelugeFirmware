@@ -60,18 +60,10 @@
 #include "util/etl_string.h"
 #include "util/functions.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <cstring>
 #include <etl/string.h>
-#include <iterator>
-#include <limits>
-#include <optional>
-#include <string>
-#include <string_view>
 #include <strings.h>
-#include <utility>
-#include <vector>
 
 int16_t lastNoteOffOrder = 1;
 

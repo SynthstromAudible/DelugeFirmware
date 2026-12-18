@@ -5,7 +5,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
-#include <optional>
+import std;
 
 namespace deluge::edits {
 

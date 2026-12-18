@@ -48,6 +48,7 @@ SUFFIXES = frozenset(
         ".cc",
         ".cpp",
         ".cxx",
+        ".cppm",
         ".h",
         ".hh",
         ".hpp",
@@ -66,6 +67,19 @@ PLAIN_INCLUDE = re.compile(
 )
 ANY_INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[>"]')
 QUOTED_INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
+# C++ modules. A name is dotted identifiers, a partition `name:part`. `export module` declares an interface; `module
+# name;` begins an implementation unit, which imports its interface; `module;` opens the global module fragment and
+# `module :private;` the private one, neither of which names a module.
+MODULE_NAME = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
+INTERFACE = re.compile(rf"^\s*export\s+module\s+({MODULE_NAME}(?::{MODULE_NAME})?)\s*;")
+UNIT = re.compile(rf"^\s*(?:export\s+)?module\s+({MODULE_NAME})(?::{MODULE_NAME})?\s*;")
+IMPLEMENTATION = re.compile(rf"^\s*module\s+({MODULE_NAME}(?::{MODULE_NAME})?)\s*;")
+IMPORT_LIKE = re.compile(r"^\s*(?:export\s+)?import\b")
+PLAIN_IMPORT = re.compile(
+    rf"^\s*(?:export\s+)?import\s+({MODULE_NAME}|:{MODULE_NAME})\s*;\s*(?://.*)?$"
+)
+# The standard library's modules, allowed wherever its headers are.
+STANDARD_MODULES = frozenset({"std", "std.compat"})
 LEGACY_RULE = "legacy-shrinks"
 README_RULE = "library-readme"
 
@@ -361,6 +375,61 @@ def logical_path(repo: Path, config: Config, including: Path, quoted: str) -> st
     return quoted
 
 
+@functools.cache
+def module_index(config: Config, repo: Path) -> dict[str, Path]:
+    """Each module interface the scanned roots declare (`export module name;`, a partition as `name:part`), by name.
+
+    Interfaces live in .cppm files, the suffix CMake's CXX_MODULES file sets list them by.
+    """
+    index: dict[str, Path] = {}
+    vendored = fetched_vendor(repo)
+    for root in config.tree.scan_roots:
+        base = repo / root
+        if not base.is_dir():
+            continue
+        for path in sorted(
+            p for p in base.rglob("*.cppm") if p.is_file() and not vendored(p)
+        ):
+            for line in read_lines(path):
+                if match := INTERFACE.match(line):
+                    index.setdefault(match.group(1), path.resolve())
+                    break
+    return index
+
+
+@functools.cache
+def module_of(path: Path) -> str | None:
+    """The primary module @p path is a unit of (an interface, partition or implementation unit), or None."""
+    for line in read_lines(path):
+        if match := UNIT.match(line):
+            return match.group(1)
+    return None
+
+
+@functools.cache
+def imported_modules(path: Path) -> tuple[tuple[int, str, str | None], ...]:
+    """The modules @p path depends on: (line number, line, module name), the name None where the line does not parse.
+
+    An import of a partition (`import :part;`) names `module:part`; an implementation unit (`module name;`) depends on
+    its interface. The standard library's modules are left out.
+    """
+    found: list[tuple[int, str, str | None]] = []
+    for number, line in enumerate(read_lines(path), start=1):
+        if "module" not in line and "import" not in line:
+            continue
+        if match := IMPLEMENTATION.match(line):
+            found.append((number, line, match.group(1)))
+        elif IMPORT_LIKE.match(line):
+            match = PLAIN_IMPORT.match(line)
+            name = match.group(1) if match else None
+            if name is not None and name.startswith(":"):
+                primary = module_of(path)
+                name = f"{primary}{name}" if primary else None
+            if name not in STANDARD_MODULES:
+                found.append((number, line, name))
+    return tuple(found)
+
+
 def library_allows(library: Library, logical: str) -> bool:
     if logical.startswith(library.prefix):
         return True
@@ -372,6 +441,7 @@ def library_allows(library: Library, logical: str) -> bool:
 
 def library_violations(config: Config, repo: Path) -> list[str]:
     found = []
+    index = module_index(config, repo)
     for library in config.libraries:
         for path in source_files(repo, library.root):
             rel_path = relative(repo, path)
@@ -392,7 +462,24 @@ def library_violations(config: Config, repo: Path) -> list[str]:
                         )
                 if not ok:
                     found.append(f"{library.name}: {rel_path}:{number}: {line.strip()}")
-    return found
+            for number, line, name in imported_modules(path):
+                interface = index.get(name) if name is not None else None
+                logical = (
+                    logical_of(repo, config, interface)
+                    if interface is not None
+                    else None
+                )
+                if logical is None or not library_allows(library, logical):
+                    found.append(f"{library.name}: {rel_path}:{number}: {line.strip()}")
+    return sorted(found, key=violation_order)
+
+
+def violation_order(violation: str) -> tuple[str, str, int]:
+    """Library, file, then line number: a file's include and import violations in the order they appear."""
+    library, _, rest = violation.partition(": ")
+    file, _, rest = rest.partition(":")
+    number, _, _ = rest.partition(":")
+    return (library, file, int(number) if number.isdigit() else 0)
 
 
 def glob_match(rel_path: str, pattern: str) -> bool:
@@ -415,9 +502,16 @@ def covers(rule: Rule, rel_path: str) -> bool:
     )
 
 
-def direct_count(rule: Rule, pattern: re.Pattern[str], path: Path) -> int:
-    """The includes in @p path, as written, that match the rule's pattern and are not allowed."""
-    count = 0
+def direct_count(
+    config: Config, repo: Path, rule: Rule, pattern: re.Pattern[str], path: Path
+) -> int:
+    """The includes in @p path, as written, that match the rule's pattern and are not allowed; an import is read as an
+    include of the file that declares its module."""
+    count = sum(
+        1
+        for logical, _ in imported_interfaces(config, repo, path)
+        if pattern.search(logical) and logical not in rule.allow
+    )
     for line in read_lines(path):
         match = ANY_INCLUDE.match(line)
         if (
@@ -427,6 +521,21 @@ def direct_count(rule: Rule, pattern: re.Pattern[str], path: Path) -> int:
         ):
             count += 1
     return count
+
+
+def imported_interfaces(
+    config: Config, repo: Path, path: Path
+) -> list[tuple[str, Path]]:
+    """The files that declare the modules @p path imports, as (include-root path, file); an unknown module, or one
+    declared outside every include root, is left out."""
+    index = module_index(config, repo)
+    found = []
+    for _, _, name in imported_modules(path):
+        interface = index.get(name) if name is not None else None
+        logical = logical_of(repo, config, interface) if interface is not None else None
+        if logical is not None:
+            found.append((logical, interface))
+    return found
 
 
 def quoted_includes(path: Path) -> list[str]:
@@ -451,7 +560,8 @@ def resolve(repo: Path, config: Config, including: Path, quoted: str) -> Path | 
 def reaches(
     config: Config, repo: Path, rule: Rule, start: Path
 ) -> dict[str, list[str]]:
-    """Each forbidden header @p start reaches through quoted includes, with the chain of includes that reached it.
+    """Each forbidden header @p start reaches through quoted includes and imports (an import reaches the file that
+    declares its module), with the chain that reached it.
 
     A forbidden header is recorded and not followed. An include that resolves to no file is judged as written. A file
     outside every include root (a vendor header on its own -I) is not followed.
@@ -466,8 +576,12 @@ def reaches(
     queue: list[tuple[Path, list[str]]] = [(start, [])]
     while queue:
         current, chain = queue.pop()
-        for quoted in quoted_includes(current):
-            resolved = resolve(repo, config, current, quoted)
+        imported = imported_interfaces(config, repo, current)
+        included = [
+            (quoted, resolve(repo, config, current, quoted))
+            for quoted in quoted_includes(current)
+        ]
+        for quoted, resolved in [*included, *imported]:
             if resolved is None:
                 if forbidden(quoted):
                     found.setdefault(quoted, [*chain, quoted])
@@ -509,7 +623,7 @@ def rule_count(
         return root_level_count(config, repo, rule, pattern, path)
     if rule.transitive:
         return len(reaches(config, repo, rule, path))
-    return direct_count(rule, pattern, path)
+    return direct_count(config, repo, rule, pattern, path)
 
 
 def explain(config: Config, repo: Path, file: str, rule_name: str) -> list[str]:

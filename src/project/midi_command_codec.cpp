@@ -21,14 +21,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <cstdint>
-#include <cstdio>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

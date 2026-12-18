@@ -9,9 +9,7 @@
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
-#include <cstdint>
-#include <string>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

@@ -23,7 +23,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_follow.h"
 #include "memory/heaps.h"
@@ -66,11 +65,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/render_model_writes.h"
-#include <algorithm>
-#include <atomic>
-#include <cstdint>
-#include <initializer_list>
-#include <optional>
+import std.compat;
 
 using namespace deluge;
 

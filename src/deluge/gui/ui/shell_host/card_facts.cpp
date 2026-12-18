@@ -7,7 +7,7 @@
 #include "storage/load/output_replacement.h"
 
 #include "ui/scenes/bind/ports/card_facts.h"
-#include <string>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

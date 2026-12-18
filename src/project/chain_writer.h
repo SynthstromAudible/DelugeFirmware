@@ -7,8 +7,7 @@
 #include "project/fx_chain.h"
 #include "project/record_store.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::project {
 

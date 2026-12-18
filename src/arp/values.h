@@ -6,9 +6,7 @@
 #include "arp/params.h"
 #include "plugin/types/param.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::arp {
 

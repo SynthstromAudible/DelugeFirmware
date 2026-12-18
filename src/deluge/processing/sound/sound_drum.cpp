@@ -42,10 +42,8 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/misc.h"
 #include <cstddef>
-#include <cstdint>
+import std.compat;
 #include <cstring>
-#include <string>
-#include <utility>
 
 const std::string& SoundDrum::path() const {
 	return doc() != nullptr ? doc()->path : unbound_path_;

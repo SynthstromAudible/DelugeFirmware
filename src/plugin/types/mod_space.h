@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief How a float param's modulation combines, and how many values of it there are at once.

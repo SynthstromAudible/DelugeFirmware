@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The two decay curves the envelope and the table interpolator read.

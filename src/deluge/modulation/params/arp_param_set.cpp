@@ -12,9 +12,7 @@
 #include "project/param_layers.h"
 #include "util/exceptions.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <new>
+import std.compat;
 
 ArpParamSet::ArpParamSet(ParamCollectionSummary* summary, deluge::arp::Owner owner)
     : ParamSet(sizeof(ArpParamSet), summary), owner_(owner) {

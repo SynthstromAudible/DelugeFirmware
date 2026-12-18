@@ -24,9 +24,7 @@
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/sine.h"
 
-#include <algorithm>
-#include <cmath>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fp::voicing {
 

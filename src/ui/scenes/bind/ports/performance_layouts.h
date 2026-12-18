@@ -1,9 +1,7 @@
 #pragma once
 #include "plugin/types/param.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief The performance view's layout file (`SETTINGS/PerformanceView.XML`): read once a visit asks for it, written

@@ -2,7 +2,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <string_view>
+import std;
 
 /// @file
 /// @brief The menu's readout page: a title and one line of text, centred in the big face. The firmware version

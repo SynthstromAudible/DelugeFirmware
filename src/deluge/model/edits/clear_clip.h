@@ -6,9 +6,7 @@
 #include "project/clip_address.h"
 #include "project/note_address.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
+import std.compat;
 
 namespace deluge::edits {
 

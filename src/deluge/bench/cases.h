@@ -92,17 +92,9 @@
 #include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <algorithm>
 #include <argon.hpp>
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <numbers>
-#include <optional>
-#include <span>
-#include <type_traits>
+
+import std.compat;
 
 namespace deluge::bench {
 

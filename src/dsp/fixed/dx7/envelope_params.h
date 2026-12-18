@@ -36,7 +36,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The eight patch bytes of a DX7 envelope: four rates, then four levels.

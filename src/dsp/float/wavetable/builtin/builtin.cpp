@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/float/wavetable/builtin/builtin.h"
-
 #include "dsp/core/sample.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_fft.h"
@@ -23,15 +22,7 @@
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::dsp::fp::wavetable {
 

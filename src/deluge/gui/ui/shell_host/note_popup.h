@@ -6,8 +6,7 @@
 
 #include "base/notify/notice_queue.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

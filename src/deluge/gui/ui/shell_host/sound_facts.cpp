@@ -28,11 +28,7 @@
 #include "project/param_automation.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

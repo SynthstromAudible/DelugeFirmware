@@ -56,19 +56,9 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 #include <libdeluge/system.h>
-#include <new>
-#include <optional>
-#include <span>
 #include <string.h>
-#include <utility>
-#include <vector>
 
 namespace params = deluge::modulation::params;
 using deluge::project::EditGuard;

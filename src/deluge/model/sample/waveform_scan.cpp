@@ -16,6 +16,7 @@
  */
 
 #include "model/sample/waveform_scan.h"
+#include "base/int_limits.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread mode, once a render or an idle tick
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
@@ -26,10 +27,7 @@
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/views/waveform/peaks.h"
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::sample {
 
@@ -42,7 +40,7 @@ PLACE_SDRAM_TEXT bool fold_block_from_frames(Sample& sample, DelugePeakIndex* pe
 	const uint64_t end = std::min(from + kBlockFrames, sample.lengthInSamples);
 	const uint32_t frameBytes = sample.numChannels * sample.byteDepth;
 	SampleFrameReader reader{source_id_for(sample), from, 1, DELUGE_READ_SCAN};
-	DelugePeak block{.min = INT16_MAX, .max = INT16_MIN};
+	DelugePeak block{.min = base::kMaxOf<int16_t>, .max = base::kMinOf<int16_t>};
 	for (uint64_t at = from; at < end;) {
 		const DelugeFrameWindow window = reader.window();
 		if (!reader.ok() || window.frames == nullptr || window.frame_count == 0) {
@@ -68,8 +66,8 @@ PLACE_SDRAM_TEXT std::optional<DelugePeak> read_peak(Sample& sample, DelugePeakI
 	const uint32_t frameBytes = sample.numChannels * sample.byteDepth;
 	const auto depth = static_cast<uint8_t>(sample.byteDepth);
 	SampleFrameReader reader{source_id_for(sample), lo, 1, DELUGE_READ_CACHED};
-	DelugePeak all{.min = INT16_MAX, .max = INT16_MIN};
-	DelugePeak block{.min = INT16_MAX, .max = INT16_MIN};
+	DelugePeak all{.min = base::kMaxOf<int16_t>, .max = base::kMinOf<int16_t>};
+	DelugePeak block{.min = base::kMaxOf<int16_t>, .max = base::kMinOf<int16_t>};
 	for (uint64_t at = lo; at < hi;) {
 		const DelugeFrameWindow window = reader.window();
 		if (!reader.ok() || window.frames == nullptr || window.frame_count == 0) {
@@ -90,7 +88,7 @@ PLACE_SDRAM_TEXT std::optional<DelugePeak> read_peak(Sample& sample, DelugePeakI
 			deluge_peaks_fold_block(peaks, at >> 8, block);
 		}
 		if (next == blockEnd) {
-			block = {.min = INT16_MAX, .max = INT16_MIN};
+			block = {.min = base::kMaxOf<int16_t>, .max = base::kMinOf<int16_t>};
 		}
 		at = next;
 		reader.advance(frames);
@@ -114,7 +112,8 @@ PLACE_SDRAM_TEXT deluge::ui::views::waveform::ColumnRead column_of(Sample& sampl
 			return ColumnRead::pending();
 		}
 	}
-	DelugePeak acc = plan.has_interior ? plan.interior : DelugePeak{.min = INT16_MAX, .max = INT16_MIN};
+	DelugePeak acc =
+	    plan.has_interior ? plan.interior : DelugePeak{.min = base::kMaxOf<int16_t>, .max = base::kMinOf<int16_t>};
 	for (uint8_t r = 0; r < plan.read_count && r < 2; r++) {
 		const std::optional<DelugePeak> p = read_peak(sample, peaks, plan.read_lo[r], plan.read_hi[r]);
 		if (!p) {
@@ -215,7 +214,7 @@ PLACE_SDRAM_TEXT bool advance_peak_scan(Sample& sample) {
 		return false;
 	}
 	const uint64_t from = deluge_peaks_next_unscanned(peaks, sample.peaksScanFrom);
-	if (from == UINT64_MAX) {
+	if (from == base::kMaxOf<uint64_t>) {
 		return false;
 	}
 	sample.peaksScanFrom = from;

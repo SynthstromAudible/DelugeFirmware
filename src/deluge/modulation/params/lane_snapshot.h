@@ -24,10 +24,7 @@
 #include "project/param_layers.h"
 #include "synth/modulation/cable.h"
 
-#include <atomic>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::modulation {
 

@@ -15,10 +15,30 @@ add_library(deluge_music STATIC
     western/degree_letters.cpp
     western/spelling.cpp
 )
+# The module deluge.music: music.cppm, its primary interface, re-exports every partition.
+target_sources(deluge_music PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    music.cppm
+    accidentals.cppm
+    anchor_marker.cppm
+    key.cppm
+    note_length.cppm
+    pitch.cppm
+    pitch_class_set.cppm
+    regroup.cppm
+    scale_change.cppm
+    scale_mapper.cppm
+    scales.cppm
+    western/accidental_display.cppm
+    western/chords.cppm
+    western/degree_letters.cppm
+    western/letter_mapping.cppm
+    western/note_names.cppm
+    western/spelling.cppm
+)
 # Scale and key queries run per gesture or per note-on, not per sample.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_music)
-# Headers are included as "music/..."; the include root is src/ (this directory's parent).
+# Its own sources include base/ and plugin/ headers from src/ (this directory's parent).
 target_include_directories(deluge_music PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 target_compile_features(deluge_music PUBLIC cxx_std_23)
 

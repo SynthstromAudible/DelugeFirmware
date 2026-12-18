@@ -16,6 +16,7 @@
 /// A press refused by the gate (an audition held, SESSION held) does nothing; a press while every slot is held is
 /// still the latest press.
 
+#include "base/notify/notice_queue.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
@@ -25,9 +26,6 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
-#include "base/notify/notice_queue.h"
-#include "music/western/accidental_display.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -35,14 +33,8 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
+import std.compat;
+import deluge.music;
 
 namespace deluge::ui::scenes::instrument_clip {
 

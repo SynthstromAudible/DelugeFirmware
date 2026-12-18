@@ -22,9 +22,7 @@
 #include "dsp/fixed/osc/supersaw.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "synth/sources/source.h"
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

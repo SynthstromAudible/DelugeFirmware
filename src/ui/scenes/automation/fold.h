@@ -11,9 +11,7 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

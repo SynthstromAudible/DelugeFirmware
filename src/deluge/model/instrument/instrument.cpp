@@ -17,7 +17,6 @@
 
 #include "model/instrument/instrument.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -33,10 +32,7 @@
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
-#include <cstdint>
-#include <cstring>
-#include <new>
-#include <string_view>
+import std.compat;
 
 /*
 Instrument::~Instrument() {

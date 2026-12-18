@@ -16,9 +16,7 @@
 #include "project/setting_group.h"
 #include "serialization/value.h"
 
-#include <functional>
-#include <optional>
-#include <string_view>
+import std;
 
 class ArpeggiatorSettings;
 class AudioClip;

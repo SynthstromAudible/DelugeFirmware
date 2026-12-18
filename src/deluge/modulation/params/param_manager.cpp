@@ -35,9 +35,7 @@
 #include "processing/players/binding.h"
 #include "project/owner_key.h"
 #include "util/played_automation.h"
-#include <cstdint>
-#include <new>
-#include <optional>
+import std.compat;
 
 ParamManager::ParamManager() {
 	for (auto& summary : summaries) {

@@ -26,11 +26,7 @@
 #include "dsp/fixed/filter/svf.h"
 #include "dsp/fixed/noise/cong.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

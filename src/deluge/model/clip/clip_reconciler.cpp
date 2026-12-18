@@ -37,13 +37,7 @@
 #include "project/topology/topology.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::model {
 namespace {

@@ -6,7 +6,6 @@
 /// A column is told of its pads as legacy's `ControlColumn::handlePad` was: once on the press (`active`), once on the
 /// release, the release knowing whether the pad was held long enough to count as a momentary use (`held`).
 
-#include "music/scales.h"
 #include "project/keyboard_state.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
@@ -14,9 +13,8 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
+import deluge.music;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

@@ -1,14 +1,8 @@
 #include "model/clip/keyboard_columns_file.h"
-
 #include "project/keyboard_state.h"
 #include "storage/storage_manager.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::model {
 

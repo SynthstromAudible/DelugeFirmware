@@ -26,13 +26,7 @@
 #include "dsp/float/wavetable/table.h"
 #include "storage/audio/audio_file_format.h" // RawDataFormat
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::storage {
 

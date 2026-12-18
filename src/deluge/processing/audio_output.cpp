@@ -57,14 +57,9 @@
 #include "util/container/enum_to_string_map.hpp"
 #include "util/functions.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cstddef>
-#include <cstdint>
 #include <cstring>
-#include <new>
-#include <optional>
-#include <span>
 
 namespace params = deluge::modulation::params;
 EnumStringMap<AudioOutputMode, kNumAudioOutputModes> aoModeStringMap({{

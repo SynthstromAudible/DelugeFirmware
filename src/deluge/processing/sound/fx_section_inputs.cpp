@@ -31,7 +31,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "synth/matrix/param_format.h"
-#include <cstdint>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

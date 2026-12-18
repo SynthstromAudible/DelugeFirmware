@@ -58,7 +58,7 @@
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

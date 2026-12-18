@@ -15,12 +15,7 @@
 
 #include "base/error.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

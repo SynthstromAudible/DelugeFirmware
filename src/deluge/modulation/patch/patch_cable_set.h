@@ -32,13 +32,7 @@
 #include "synth/matrix/program.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class Song;
 class ModelStackWithParamCollection;

@@ -20,14 +20,7 @@
 #include "libdeluge/audio_format.h" // the Rust WAV/AIFF decoder's C ABI
 #include "libdeluge/types.h"
 #include "storage/audio/audio_byte_source.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <optional>
-#include <span>
+import std.compat;
 
 // The chunk walk itself lives in Rust (deluge-sdk's `deluge-audio-format`), which is fuzzed and held against
 // the whole sample corpus by a differential test. What is left here is the adapter: it turns

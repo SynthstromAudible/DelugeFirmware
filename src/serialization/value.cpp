@@ -1,13 +1,6 @@
 #include "serialization/value.h"
 
-#include <array>
-#include <charconv>
-#include <cmath>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <system_error>
+import std.compat;
 
 namespace deluge::serialization {
 

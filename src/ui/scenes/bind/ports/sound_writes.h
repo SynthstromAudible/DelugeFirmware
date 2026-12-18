@@ -11,10 +11,7 @@
 #include "project/sample_marker.h"
 #include "ui/scenes/bind/target.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

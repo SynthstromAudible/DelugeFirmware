@@ -18,9 +18,7 @@
 
 #include "definitions.h"
 
-#include <atomic>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 class InstrumentClip;
 namespace deluge::bridge {

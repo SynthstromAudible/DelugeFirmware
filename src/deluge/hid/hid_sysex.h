@@ -1,5 +1,5 @@
 #include "midi/device.h"
-#include <cstdint>
+import std.compat;
 
 namespace HIDSysex {
 void requestOLEDDisplay(deluge::midi::Device& cable, uint8_t* data, int32_t len);

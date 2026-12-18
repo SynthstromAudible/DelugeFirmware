@@ -44,17 +44,7 @@
 #include "storage/audio/audio_file_manager.h" // audioFileManager (peakScanAllDone)
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <new>
-#include <optional>
-#include <span>
+import std.compat;
 
 #include "deluge_storage_resource.h" // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
 #include "synth/sources/sample/perc_fill.h"

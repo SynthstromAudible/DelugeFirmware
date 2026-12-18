@@ -1,9 +1,7 @@
 #pragma once
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The master output as a screen: a triggered scope, and L against R as an X/Y figure.

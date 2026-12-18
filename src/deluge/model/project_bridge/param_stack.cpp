@@ -59,13 +59,7 @@
 #include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::bridge {
 

@@ -23,7 +23,7 @@
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_inputs.h" // MonoLiveInput, StereoLiveInput
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

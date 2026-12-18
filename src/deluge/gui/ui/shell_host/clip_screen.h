@@ -5,7 +5,7 @@
 ///        clip screens (`InstrumentClipMinder::buttonAction` and `selectEncoderAction`) call them, so both run one
 ///        copy.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class ClipScreen;

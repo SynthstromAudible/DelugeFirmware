@@ -10,11 +10,7 @@
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::bench {
 

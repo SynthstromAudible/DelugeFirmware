@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The synth's noise step, defined once for @ref Cong and @ref SeededNoise.

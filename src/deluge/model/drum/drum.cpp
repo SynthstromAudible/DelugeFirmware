@@ -36,10 +36,8 @@
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include <cstdint>
+import std.compat;
 #include <string.h>
-#include <string_view>
-#include <utility>
 
 Drum::Drum(DrumType newType) : type(newType), arpeggiator(), arpSettings() {
 

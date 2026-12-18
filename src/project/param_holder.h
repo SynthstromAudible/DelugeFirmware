@@ -27,8 +27,7 @@
 #include "project/param_automation.h"
 #include "project/topology/ids.h"
 
-#include <concepts>
-#include <optional>
+import std;
 
 namespace deluge::project {
 

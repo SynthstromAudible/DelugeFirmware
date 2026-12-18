@@ -45,13 +45,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the

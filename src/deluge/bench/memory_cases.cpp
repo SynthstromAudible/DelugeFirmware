@@ -16,13 +16,9 @@
  */
 
 #include "bench/memory_cases.h"
-
 #include "bench/opaque.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 namespace deluge::bench {
 

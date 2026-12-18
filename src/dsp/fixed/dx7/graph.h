@@ -66,11 +66,7 @@
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief A DX7 voice's operators walked through its algorithm once per block, in either engine.

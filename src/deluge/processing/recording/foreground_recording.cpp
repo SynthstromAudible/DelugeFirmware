@@ -25,7 +25,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/notify.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::recording {
 

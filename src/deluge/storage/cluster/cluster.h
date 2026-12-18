@@ -18,9 +18,7 @@
 #pragma once
 
 #include "board_config.h"
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class Sample;
 class SampleCache;

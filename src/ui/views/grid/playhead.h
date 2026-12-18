@@ -4,9 +4,7 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief A clip's playhead on the pads: each row's tick square, painted or flashed as the flash cursor says.

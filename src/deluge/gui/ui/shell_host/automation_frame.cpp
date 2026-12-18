@@ -18,7 +18,7 @@
 #include "project/clip_address.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -15,13 +15,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

@@ -21,19 +21,7 @@
 #include "project/midi_settings.h"
 #include "project/midi_settings_store.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <ranges>
-#include <span>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

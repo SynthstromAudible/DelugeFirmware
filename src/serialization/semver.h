@@ -1,10 +1,6 @@
 #pragma once
 
-#include <compare> // IWYU pragma: keep -used for operator <=>, false positive
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <string_view>
+import std.compat;
 
 /**
  * @brief Represents a simple Semantic Version number such as "4.3.7-beta"

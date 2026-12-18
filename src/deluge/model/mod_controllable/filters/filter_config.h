@@ -19,7 +19,7 @@
 
 #include "effects/words.h"
 #include "util/misc.h"
-#include <cstdint>
+import std.compat;
 
 using deluge::effects::FilterRoute;
 

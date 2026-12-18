@@ -23,11 +23,7 @@
 #include "dsp/core/stereo_of.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <concepts>
-#include <cstddef>
-#include <numbers>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::QuadratureSine: MI's magic-circle sine and cosine, in float, written once over its value type.

@@ -26,11 +26,7 @@
 #include "synth/sources/source_state.h" // IWYU pragma: export — the sources' states it reads and writes
 #include "synth/voice/voicing_state.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 /// @file
 /// @brief The Deluge instrument's state as code outside the instrument reads and writes it.

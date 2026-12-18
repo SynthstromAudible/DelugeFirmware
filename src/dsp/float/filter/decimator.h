@@ -19,11 +19,8 @@
 
 #include "dsp/core/sample.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
 
 /// @file
 /// @brief fp::Decimator: MI's 2× and 4× decimation, a helper over V that a kernel keeps in its State.

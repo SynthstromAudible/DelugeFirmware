@@ -568,6 +568,60 @@ def disassemble(objdump: str, elf: str, nm_text: str) -> str:
     return text
 
 
+# A named module's attachment in a demangled name: `@` and the module name, with a partition after a single colon.
+ATTACHMENT = re.compile(
+    r"@[A-Za-z_][\w.]*(?::(?!:)[A-Za-z_][\w.]*)?(?=::|[(<>\s,)&*\[\]]|$)"
+)
+
+
+def compose(outer, inner):
+    """@p outer applied to what @p inner gives."""
+    return lambda name: outer(inner(name))
+
+
+def strip_attachments(name: str) -> str:
+    """@p name without its named-module attachments, so an entity that moved into a module pairs with itself."""
+    return ATTACHMENT.sub("", name)
+
+
+def _name_ends_at(text: str, end: int) -> bool:
+    """Whether @p end follows `_Z`, `N` or a whole length-prefixed source name (`6deluge`)."""
+    if text.endswith(("_Z", "N"), 0, end):
+        return True
+    for start in range(end - 1, 0, -1):
+        digits = start
+        while digits > 0 and text[digits - 1].isdigit():
+            digits -= 1
+        if digits < start and int(text[digits:start]) == end - start:
+            return True
+    return False
+
+
+def strip_mangled_attachments(name: str) -> str:
+    """@p name, a mangled name, without its module attachments: the runs of `W<source-name>` (a partition's `WP…`)
+    that the Itanium ABI puts before a module-attached entity's name. A `W` counts only where a name component may
+    start, so a `W` inside an identifier is never read as one."""
+    out = []
+    i = 0
+    while i < len(name):
+        if name[i] == "W" and _name_ends_at(name, i):
+            j = i
+            while j < len(name) and name[j] == "W":
+                k = j + 1 + (1 if name[j + 1 : j + 2] == "P" else 0)
+                digits = k
+                while digits < len(name) and name[digits].isdigit():
+                    digits += 1
+                if digits == k:
+                    break
+                j = digits + int(name[k:digits])
+            if j > i:
+                i = j
+                continue
+        out.append(name[i])
+        i += 1
+    return "".join(out)
+
+
 def namespace_renamer(pairs: list[tuple[str, str]]):
     """Maps each renamed namespace to its new spelling wherever it stands in a demangled name, so a function that only
     moved namespace compares with itself. Pairs are ordered: at a given place the first pair that matches wins, and a
@@ -1020,27 +1074,28 @@ def settle(
     owns: list[list[str]],
     places: list[dict[str, int]],
 ) -> dict[str, str]:
-    """@p keys with every key that several symbols of one image (@p owns, at @p places) hold replaced, for those
-    symbols, by their next key in @p fallbacks, and after the last by their raw names, which are distinct, so every
-    key of an image names one symbol. Names at one address (folded aliases) are one symbol: a reference to either is
+    """@p keys with every key that several symbols of one image (@p owns, at @p places) hold replaced, for every name
+    that holds it in any image, by its next key in @p fallbacks, and after the last by its raw name, which is distinct,
+    so every key of an image names one symbol and twins across images keep one key. Names at one address (folded aliases) are one symbol: a reference to either is
     the same, so they may share a key."""
     final = dict(keys)
     level = dict.fromkeys(keys, 0)
-    settled = False
-    while not settled:
-        settled = True
-        for own, at in zip(owns, places):
-            for group in shared(own, final, at):
-                for raw in group:
-                    if final[raw] != raw:
-                        level[raw] += 1
-                        final[raw] = (
-                            fallbacks[level[raw] - 1][raw]
-                            if level[raw] <= len(fallbacks)
-                            else raw
-                        )
-                        settled = False
-    return final
+    while True:
+        # A key several symbols of any one image hold is left by every name that holds it, in every image: a name
+        # that left it in one image only would key its twin in another by the plain key, and the two never pair.
+        crowded = {
+            final[group[0]]
+            for own, at in zip(owns, places)
+            for group in shared(own, final, at)
+        }
+        movers = [raw for raw, key in final.items() if key in crowded and key != raw]
+        if not movers:
+            return final
+        for raw in movers:
+            level[raw] += 1
+            final[raw] = (
+                fallbacks[level[raw] - 1][raw] if level[raw] <= len(fallbacks) else raw
+            )
 
 
 def shared(names: list[str], key: dict[str, str], at=None) -> list[list[str]]:
@@ -1450,6 +1505,12 @@ def main() -> int:
         help="OLD=NEW: a namespace the second image renamed",
     )
     parser.add_argument(
+        "--strip-module-attachments",
+        action="store_true",
+        help="read every name without its named-module attachment, so an entity moved into a C++ module pairs with "
+        "itself",
+    )
+    parser.add_argument(
         "--show", type=int, default=20, help="list at most this many names per kind"
     )
     parser.add_argument(
@@ -1465,6 +1526,10 @@ def main() -> int:
         if not sep or not old or not new:
             parser.error(f"--rename wants OLD=NEW, got {spec!r}")
         pairs.append((old, new))
+    renamer, mangled = namespace_renamer(pairs), mangled_renamer(pairs)
+    if args.strip_module_attachments:
+        renamer = compose(renamer, strip_attachments)
+        mangled = compose(mangled, strip_mangled_attachments)
     # By position, not path: one image given twice is two images.
     read = []
     for which in (args.base, args.new):
@@ -1480,8 +1545,8 @@ def main() -> int:
         args.cxxfilt,
         [read[0][1], read[1][1]],
         [read[0][2], read[1][2]],
-        namespace_renamer(pairs),
-        mangled_renamer(pairs),
+        renamer,
+        mangled,
     )
     moved = moved_twins(read[0][1], read[1][1], read[0][2], read[1][2], places)
     images = []
@@ -1504,8 +1569,8 @@ def main() -> int:
     rename = demangler(
         args.cxxfilt,
         [text for image in images for text in image[:2]],
-        namespace_renamer(pairs),
-        mangled_renamer(pairs),
+        renamer,
+        mangled,
         [list(image[:2]) for image in images],
         shutil.which(args.gnu_cxxfilt),
     )

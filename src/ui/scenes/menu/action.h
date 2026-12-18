@@ -64,7 +64,7 @@
 ///       scene (see `nodes/actions.h`) and leaves the rest to the dispatcher; each divergence is
 ///       named there rather than silently absorbed.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

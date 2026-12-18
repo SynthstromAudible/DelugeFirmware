@@ -20,10 +20,7 @@
 #include "base/error.h"
 #include "board_config.h"
 #include "gui/l10n/language.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 #ifdef __cplusplus
 #include "display.h"
 #include "oled_canvas/canvas.h"

@@ -51,17 +51,7 @@
 #include "project/song.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <new>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::channel {
 

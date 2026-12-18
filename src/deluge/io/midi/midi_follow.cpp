@@ -71,14 +71,8 @@
 #include "ui/controls/takeover.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
+import std.compat;
 #include <etl/string.h>
-#include <optional>
-#include <string_view>
-#include <utility>
 
 using namespace deluge;
 using namespace gui;

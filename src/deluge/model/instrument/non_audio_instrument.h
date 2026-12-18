@@ -26,8 +26,7 @@
 #include "storage/deserializer.h"
 #include "storage/flash_storage.h"
 #include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class ModelStack;
 class ModelStackWithSoundFlags;

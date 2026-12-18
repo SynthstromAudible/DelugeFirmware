@@ -12,6 +12,9 @@
 //! 3. **Host with `app_convert`**: compiles only the shim, like the device, for a final link that
 //!    already supplies `convert_word`, `stitch_boundaries` and the helpers.
 //!
+//! The C++ imports std, so every mode compiles with clang and a std module built for that very compile
+//! (`deluge_std_module`): a module built by one compiler, or with other flags, does not load.
+//!
 //! argon and SIMDe are header-only. [`fetch_pinned`] shallow-fetches them into a gitignored
 //! `third_party/` at the revisions `cmake/deps.cmake` pins, so a clean checkout builds without any
 //! CMake build (it needs network the first time). The device mode needs only argon.
@@ -135,6 +138,7 @@ fn main() {
             .define("DELUGE_HOST", None)
             .define("SIMDE_NO_NATIVE", None) // portable NEON, bit-accurate to the device
             .flag_if_supported("-Wno-unused-parameter");
+        import_std(&mut build, &repo, &out_dir);
         build.compile("deluge_storage_sample_convert_cc");
         return;
     }
@@ -162,6 +166,7 @@ fn main() {
         .define("DELUGE_HOST", None)
         .define("SIMDE_NO_NATIVE", None) // portable NEON, bit-accurate to the device
         .flag_if_supported("-Wno-unused-parameter");
+    import_std(&mut build, &repo, &out_dir);
     build.compile("deluge_storage_sample_convert_cc");
 
     // ARM verify: compile each TU with the device compiler (`-c` only) and check the objects.
@@ -248,7 +253,7 @@ fn arm_compile_check(
     convert_cpp: &Path,
     files: &[&PathBuf],
 ) -> String {
-    let tools = device_tools(repo);
+    let tools = device_tools(repo, out_dir);
     if !tools.cxx.is_file() {
         return format!(
             "FAIL\ndevice C++ compiler not found at {}",
@@ -265,7 +270,7 @@ fn arm_compile_check(
             f.file_name().unwrap().to_string_lossy()
         ));
         let out = Command::new(&tools.cxx)
-            .args(["-std=c++26", "-c"])
+            .arg("-c")
             .args(&tools.flags)
             // Native <arm_neon.h> — no SIMDe, no compat shim on the real target.
             .arg(format!("-I{}", argon_inc.display()))
@@ -352,7 +357,7 @@ fn build_device(
     out_dir: &Path,
     shim_cpp: &Path,
 ) {
-    let tools = device_tools(repo);
+    let tools = device_tools(repo, out_dir);
     assert!(
         tools.cxx.is_file(),
         "device C++ compiler not found at {}",
@@ -366,7 +371,7 @@ fn build_device(
 
     let obj = out_dir.join("shim.cpp.o");
     let status = Command::new(&tools.cxx)
-        .args(["-std=c++26", "-c"])
+        .arg("-c")
         .args(&tools.flags)
         // Native <arm_neon.h>, as in `arm_compile_check`.
         .arg(format!("-I{}", argon_inc.display()))
@@ -412,7 +417,7 @@ struct DeviceTools {
 /// passes its compiler, flags and archiver (`DELUGE_DEVICE_CXX`, `DELUGE_DEVICE_CXXFLAGS`,
 /// `DELUGE_DEVICE_AR`, which follow `DELUGE_LLVM_ROOT`); otherwise the dbt toolchain's, with its
 /// GCC sysroot named as the toolchain file names it.
-fn device_tools(repo: &Path) -> DeviceTools {
+fn device_tools(repo: &Path, out_dir: &Path) -> DeviceTools {
     for var in [
         "DBT_TOOLCHAIN_PATH",
         "DELUGE_DEVICE_CXX",
@@ -429,12 +434,17 @@ fn device_tools(repo: &Path) -> DeviceTools {
     let bin = toolchain.join("atfe/bin");
     let from_env =
         |var: &str, default: PathBuf| std::env::var_os(var).map(PathBuf::from).unwrap_or(default);
-    let flags = match std::env::var("DELUGE_DEVICE_CXXFLAGS") {
+    let mut flags: Vec<String> = match std::env::var("DELUGE_DEVICE_CXXFLAGS") {
         Ok(flags) => flags.split_whitespace().map(String::from).collect(),
         Err(_) => default_device_flags(&toolchain, &device_runtimes()),
     };
+    flags.push("-std=c++26".into());
+    let cxx = from_env("DELUGE_DEVICE_CXX", bin.join("clang++"));
+    // The std module built for exactly these flags: a module loads only into a compile with its own options.
+    let module = deluge_std_module::std_module(repo, &cxx, &flags, out_dir);
+    flags.extend(module);
     DeviceTools {
-        cxx: from_env("DELUGE_DEVICE_CXX", bin.join("clang++")),
+        cxx,
         ar: from_env("DELUGE_DEVICE_AR", bin.join("llvm-ar")),
         objdump: bin.join("llvm-objdump"),
         flags,
@@ -484,4 +494,18 @@ fn gnu_device_flags(gcc: &Path) -> Vec<String> {
         ));
     }
     flags
+}
+
+/// Compiles `build` with clang and the std module built for its compile.
+fn import_std(build: &mut cc::Build, repo: &Path, out_dir: &Path) {
+    build.compiler("clang++");
+    let tool = build.get_compiler();
+    let flags: Vec<String> = tool
+        .args()
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    for flag in deluge_std_module::std_module(repo, tool.path(), &flags, out_dir) {
+        build.flag(&flag);
+    }
 }

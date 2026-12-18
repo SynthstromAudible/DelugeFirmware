@@ -1,6 +1,6 @@
 #include "pad.h"
 #include "board_layout.hpp"
-#include <cstdint>
+import std.compat;
 
 Pad::Pad(int32_t x_, int32_t y_) : x(x_), y(y_) {
 }

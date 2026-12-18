@@ -24,8 +24,7 @@
 #include "ui/controls/knob_math.h"
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::controls {
 

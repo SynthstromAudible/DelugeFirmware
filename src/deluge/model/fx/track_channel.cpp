@@ -42,12 +42,7 @@
 #include "processing/players/player_block.h"
 #include "synth/matrix/param_format.h" // param_neutral
 #include "util/functions.h"
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <functional>
-#include <limits>
-#include <span>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

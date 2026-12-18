@@ -1,15 +1,6 @@
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <algorithm>
-#include <cctype>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

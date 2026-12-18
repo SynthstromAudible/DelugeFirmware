@@ -25,8 +25,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/set_layout.h"
 
-#include <array>
-#include <string_view>
+import std;
 
 namespace deluge::host::chains {
 

@@ -21,7 +21,12 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "base/notify/dirty_set.h"
 #include "effects/state.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/cables.h"
+#include "instruments/classic/params.h"
+#include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
+#include "project/device_settings.h"
 #include "project/doc_output.h"
 #include "project/edit_keep_alive.h"
 #include "project/fx_chain.h"
@@ -30,9 +35,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/param_notices.h"
-
-#include "plugin/types/display_mapping.h"
-#include "project/device_settings.h"
 #include "project/song.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
@@ -43,7 +45,6 @@
 #include "ui/controls/knob_math.h"
 #include "ui/controls/pages.h"
 #include "ui/controls/section.h"
-
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/knob_assignment.h"
@@ -65,25 +66,15 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/knob_push.h"
-
 #include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
-
-#include "gui/l10n/strings.h"
-#include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/knob_indicator.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

@@ -57,10 +57,7 @@
 #include "modulation/action/action_type.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -78,9 +78,7 @@
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::ui {
 namespace {

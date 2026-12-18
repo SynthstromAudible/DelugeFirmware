@@ -13,12 +13,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes::param_shows {
 

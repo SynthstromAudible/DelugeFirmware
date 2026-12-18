@@ -23,12 +23,7 @@
 #include "storage/multi_range/multisample_range.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <utility>
-#include <variant>
+import std.compat;
 
 /// A Source's key ranges, sorted ascending by topNote. At any one time all elements are the same alternative
 /// (sample or wavetable) - changeType() converts the lot, which mirrors the old implementation where the whole

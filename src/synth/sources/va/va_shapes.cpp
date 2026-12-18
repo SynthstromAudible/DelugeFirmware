@@ -36,11 +36,7 @@
 #include "dsp/fixed/vca/crude_amplitude.h"
 #include "synth/sources/source.h"
 #include "synth/types/osc_type.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth::va_shape {
 namespace {

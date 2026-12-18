@@ -19,8 +19,7 @@
 
 #include "project/note_address.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Clip;
 class InstrumentClip;

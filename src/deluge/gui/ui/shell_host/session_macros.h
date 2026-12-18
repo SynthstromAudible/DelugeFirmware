@@ -4,7 +4,7 @@
 /// @brief The host's SessionMacros, built in `shell_host/session_macros.cpp`.
 
 #include "ui/gfx/grid/rgb.h"
-#include <cstdint>
+import std.compat;
 
 class Clip;
 class Output;

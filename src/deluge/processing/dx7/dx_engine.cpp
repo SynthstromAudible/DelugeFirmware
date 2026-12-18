@@ -24,9 +24,8 @@
 #include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
 #include "util/exceptions.h"
-#include <cstdint>
+import std.compat;
 #include <gsl/gsl>
-#include <new>
 
 DxEngine* dxEngine = nullptr;
 

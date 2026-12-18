@@ -25,8 +25,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "util/misc.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::bridge {
 

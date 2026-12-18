@@ -2,9 +2,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/markers.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

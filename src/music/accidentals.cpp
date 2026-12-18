@@ -1,15 +1,7 @@
-#include "music/accidentals.h"
+module;
 
-#include "music/anchor_marker.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/western/degree_letters.h"
-#include "music/western/letter_mapping.h"
-#include "music/western/spelling.h"
-
-#include <cstdint>
-#include <cstdlib>
-#include <optional>
+module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

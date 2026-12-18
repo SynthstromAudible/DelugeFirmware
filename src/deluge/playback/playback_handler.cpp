@@ -114,20 +114,10 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/shell_slice_out.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
 #include <etl/string.h>
-#include <iterator>
 #include <math.h>
-#include <new>
-#include <optional>
-#include <string_view>
-#include <utility>
-#include <variant>
 
 #include "libdeluge/signals.h"
 #include "model/project_bridge/mapping_bridge.h"

@@ -39,4 +39,3 @@ target_compile_definitions(deluge_ui_scenes_spec PRIVATE
     DELUGE_APP_OBJECT_DIR="$<TARGET_PROPERTY:deluge_app,BINARY_DIR>/CMakeFiles/deluge_app.dir")
 include(${REPO_ROOT}/tests/support/cmake/golden.cmake)
 deluge_golden_root(deluge_ui_scenes_spec)
-set_target_properties(deluge_ui_scenes_spec PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES)

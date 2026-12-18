@@ -9,10 +9,7 @@
 #include "util/boot.h"
 #include "util/functions.h"
 
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <utility>
+import std.compat;
 
 namespace deluge::storage {
 

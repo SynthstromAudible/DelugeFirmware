@@ -24,12 +24,7 @@
 #include "project/audio_input.h"
 #include "project/midi_channels.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <string_view>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

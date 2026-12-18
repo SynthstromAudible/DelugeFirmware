@@ -36,11 +36,9 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::ui::scenes::automation {
 

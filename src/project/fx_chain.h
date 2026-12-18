@@ -20,10 +20,7 @@
 #include "plugin/state_handle.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

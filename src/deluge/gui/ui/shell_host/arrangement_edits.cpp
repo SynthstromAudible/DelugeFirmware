@@ -52,12 +52,7 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <new>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -19,14 +19,9 @@
 #include "dsp/core/sample.h"
 #include "dsp/core/vectorize.h"
 
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
-#include <span>
 
 namespace deluge::dsp::fp::wavetable {
 

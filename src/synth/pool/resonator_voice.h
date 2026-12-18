@@ -22,7 +22,7 @@
 #include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
-#include <tuple>
+import std;
 
 /// @file
 /// @brief The resonator engine's voice: an exciter into a resonator (fp::ResonatorStage), then the tone stages.

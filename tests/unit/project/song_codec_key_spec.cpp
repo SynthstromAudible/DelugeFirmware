@@ -1,7 +1,4 @@
 #include "codec_support.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
@@ -16,6 +13,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

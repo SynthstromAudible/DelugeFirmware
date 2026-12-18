@@ -5,10 +5,7 @@
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/lister.h"
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

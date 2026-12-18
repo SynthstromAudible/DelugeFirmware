@@ -22,9 +22,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
 
-#include <array>
-#include <cstddef>
-#include <span>
+import std.compat;
 
 namespace deluge::render {
 

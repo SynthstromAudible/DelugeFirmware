@@ -2,7 +2,7 @@
 /// @brief What of the keyboard scene the differential driver cannot compare: the recording tick square, which legacy
 ///        hands to the PIC rather than the pad image, and the requests whose effect only the root host carries out.
 
-#include "music/scales.h"
+#include "fakes.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/keyboard_state.h"
@@ -18,9 +18,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/profile.h"
-
-#include "fakes.h"
-
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/playhead.h"
@@ -35,8 +32,11 @@
 #include <string>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 namespace {
 

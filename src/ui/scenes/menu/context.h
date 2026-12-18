@@ -23,9 +23,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/view_state.h"
 
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 class Song;

@@ -13,11 +13,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "project/param_address.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

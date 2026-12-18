@@ -20,17 +20,7 @@
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting_units.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <system_error>
-#include <utility>
+import std.compat;
 
 namespace deluge::plugin {
 

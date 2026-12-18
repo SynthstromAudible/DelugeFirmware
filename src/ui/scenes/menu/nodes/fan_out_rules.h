@@ -8,11 +8,7 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::fan_out {
 

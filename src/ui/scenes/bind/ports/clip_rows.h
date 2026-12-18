@@ -5,19 +5,15 @@
 ///        rows drawn as a single row.
 
 #include "base/fixed_vector.h"
-#include "music/scales.h"
-#include "music/western/accidental_display.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::ui::scenes::bind {
 

@@ -25,9 +25,10 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icon.h"
-#include <cstdint>
+
 #include <etl/string.h>
-#include <string_view>
+
+import std.compat;
 
 namespace deluge::hid::display {
 class OLED;

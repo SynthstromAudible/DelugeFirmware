@@ -31,10 +31,7 @@
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

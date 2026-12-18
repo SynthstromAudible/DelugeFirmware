@@ -15,12 +15,7 @@
 #include "project/baselines.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

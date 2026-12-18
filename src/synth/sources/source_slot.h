@@ -29,10 +29,7 @@
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
-#include <variant> // IWYU pragma: keep — the slot holds every source by value in its variant
+import std.compat;
 
 namespace deluge::synth {
 

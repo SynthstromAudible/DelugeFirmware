@@ -11,9 +11,7 @@
 #include "model/mod_controllable/mod_fx_allocator.h"
 #include "util/synth_noise.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <optional>
+import std.compat;
 
 namespace deluge::bench {
 

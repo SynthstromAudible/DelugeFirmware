@@ -23,10 +23,7 @@
 #include "dsp/fixed/osc/sine_table.h"
 #include "synth/modulation/envelope_state.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <limits>
-#include <optional>
+import std.compat;
 
 using deluge::dsp::Q;
 using deluge::dsp::fixed::carried;

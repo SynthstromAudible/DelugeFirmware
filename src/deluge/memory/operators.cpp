@@ -1,8 +1,6 @@
 #include "memory/heaps.h"
 #include "util/exceptions.h"
-#include <cstdlib>
-#include <cstring>
-#include <new>
+import std.compat;
 
 #if !IN_UNIT_TESTS
 #if defined(__APPLE__)

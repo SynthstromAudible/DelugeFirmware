@@ -8,10 +8,7 @@
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/ports.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

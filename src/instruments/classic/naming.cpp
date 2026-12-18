@@ -27,11 +27,7 @@
 #include "plugin/types/param_naming.h"
 #include "plugin/types/plugin_id.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

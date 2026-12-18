@@ -20,10 +20,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::midi {
 

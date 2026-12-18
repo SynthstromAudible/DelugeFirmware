@@ -39,10 +39,7 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::ui {
 

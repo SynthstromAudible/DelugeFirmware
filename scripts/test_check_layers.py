@@ -65,6 +65,9 @@ class Repo:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         cl.read_lines.cache_clear()
+        cl.module_index.cache_clear()
+        cl.module_of.cache_clear()
+        cl.imported_modules.cache_clear()
         return path
 
     def config(self) -> cl.Config:
@@ -173,6 +176,106 @@ class LibraryCheck(unittest.TestCase):
         self.assertEqual(
             self.found('#pragma once\n#include "model/song/song.h"\n'),
             ['lib: src/lib/probe.h:2: #include "model/song/song.h"'],
+        )
+
+
+class LibraryImports(unittest.TestCase):
+    """An import is judged as an include of the file that declares the module."""
+
+    def setUp(self):
+        self.repo = Repo()
+        self.repo.plant("src/lib/m.cppm", "export module lib.m;\n")
+        self.repo.plant("src/lib/m_part.cppm", "export module lib.m:part;\n")
+        self.repo.plant(
+            "src/dep/d.cppm", "module;\n#include <cstdint>\nexport module dep.d;\n"
+        )
+        self.repo.plant("src/deluge/gui/g.cppm", "export module app.gui;\n")
+
+    def tearDown(self):
+        self.repo.close()
+
+    def found(self, text: str, rel: str = "src/lib/probe.cpp") -> list[str]:
+        self.repo.plant(rel, text)
+        return [
+            v
+            for v in cl.library_violations(self.repo.config(), self.repo.root)
+            if f" {rel}:" in v
+        ]
+
+    def test_accepts_its_own_module_a_dependency_s_and_the_standard_library(self):
+        text = "import lib.m;\nimport dep.d;\nexport import dep.d;\nimport std;\nimport std.compat;\n"
+        self.assertEqual(self.found(text), [])
+
+    def test_accepts_a_partition_of_its_own_module(self):
+        self.assertEqual(self.found("module lib.m;\nimport :part;\n"), [])
+
+    def test_rejects_a_module_its_library_may_not_include(self):
+        self.assertEqual(
+            self.found("import app.gui;\n"),
+            ["lib: src/lib/probe.cpp:1: import app.gui;"],
+        )
+
+    def test_rejects_a_module_no_file_declares(self):
+        self.assertEqual(len(self.found("import nowhere.at_all;\n")), 1)
+
+    def test_rejects_a_header_unit(self):
+        self.assertEqual(len(self.found('import "lib/x.h";\nimport <vector>;\n')), 2)
+
+    def test_an_implementation_unit_belongs_to_the_module_it_names(self):
+        self.assertEqual(self.found("module lib.m;\n"), [])
+        self.assertEqual(
+            len(self.found("module app.gui;\n", rel="src/lib/impl.cpp")), 1
+        )
+
+    def test_a_global_module_fragment_is_not_an_import(self):
+        self.assertEqual(
+            self.found(
+                "module;\n#include <cstdint>\nexport module lib.probe;\n",
+                rel="src/lib/probe.cppm",
+            ),
+            [],
+        )
+
+    def test_a_module_interface_is_scanned(self):
+        self.assertEqual(
+            len(
+                self.found(
+                    "export module lib.probe;\nimport app.gui;\n",
+                    rel="src/lib/probe.cppm",
+                )
+            ),
+            1,
+        )
+
+
+class ImportRules(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo(TABLE + SYNTH_RULE)
+
+    def tearDown(self):
+        self.repo.close()
+
+    def reached(self, rel: str) -> dict[str, list[str]]:
+        config = self.repo.config()
+        return cl.reaches(config, self.repo.root, config.rules[0], self.repo.root / rel)
+
+    def test_a_transitive_rule_follows_an_import_to_what_the_module_includes(self):
+        self.repo.plant(
+            "src/synth/m.cppm",
+            'module;\n#include "gui/colour/colour.h"\nexport module synth.m;\n',
+        )
+        self.repo.plant("src/deluge/gui/colour/colour.h", "#pragma once\n")
+        self.repo.plant("src/synth/voice/unison.cpp", "import synth.m;\n")
+        self.assertEqual(
+            self.reached("src/synth/voice/unison.cpp"),
+            {"gui/colour/colour.h": ["synth/m.cppm", "gui/colour/colour.h"]},
+        )
+
+    def test_an_imported_module_in_a_forbidden_place_is_counted(self):
+        self.repo.plant("src/deluge/gui/g.cppm", "export module app.gui;\n")
+        self.repo.plant("src/synth/a.cpp", "import app.gui;\n")
+        self.assertEqual(
+            self.reached("src/synth/a.cpp"), {"gui/g.cppm": ["gui/g.cppm"]}
         )
 
 
@@ -413,6 +516,14 @@ class CountedRules(unittest.TestCase):
             '#include "util/misc.h"\n#include "memory/memory_allocator_interface.h"\n#include "util/functions.h"\n',
         )
         self.assertEqual(self.counts(), {("src/dsp/core/planted.h", "dsp-boundary"): 1})
+
+    def test_an_import_counts_as_an_include_of_the_module_s_file(self):
+        self.repo.plant("src/deluge/model/song/song.cppm", "export module app.song;\n")
+        self.repo.plant("src/ui/scenes/menu/planted.cpp", "import app.song;\n")
+        self.assertEqual(
+            self.counts(),
+            {("src/ui/scenes/menu/planted.cpp", "scenes-reads-outside-bind"): 1},
+        )
 
     def test_a_commented_out_include_is_not_counted(self):
         self.repo.plant(

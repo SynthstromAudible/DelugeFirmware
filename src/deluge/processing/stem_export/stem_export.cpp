@@ -36,7 +36,6 @@
 #include "model/sample/sample_recorder.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -54,14 +53,12 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/string.h"
-#include <algorithm>
-#include <atomic>
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
+
 #include <etl/string.h>
-#include <iterator>
 #include <string.h>
+
+import std.compat;
+import deluge.music;
 
 using namespace deluge;
 using namespace gui;

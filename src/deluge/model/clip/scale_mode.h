@@ -4,8 +4,7 @@
 ///        SCALE button, of a scale-mode root pad and of a MIDI-transpose clip's chromatic exit. A view that animates
 ///        the change places its rows from the scroll returned.
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class InstrumentClip;
 class Song;

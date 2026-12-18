@@ -1,5 +1,5 @@
 #include "general_memory_allocator.h"
-#include <cstdint>
+import std.compat;
 
 void* allocMaxSpeed(uint32_t requiredSize) {
 	return GeneralMemoryAllocator::get().alloc(requiredSize, true);

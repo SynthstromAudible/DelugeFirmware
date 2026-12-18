@@ -27,12 +27,7 @@
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
 #include "storage/load/preset_load_session.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

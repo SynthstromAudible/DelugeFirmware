@@ -1,8 +1,9 @@
-#include "music/western/note_names.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

@@ -22,8 +22,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_tape.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Stutter: the stutter as one frame kernel that records a tape, then plays it back.

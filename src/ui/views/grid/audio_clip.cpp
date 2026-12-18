@@ -4,8 +4,7 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

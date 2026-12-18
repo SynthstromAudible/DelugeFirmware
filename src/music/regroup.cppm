@@ -1,15 +1,13 @@
-#pragma once
+module;
 
-#include "music/accidentals.h"
-#include "music/anchor_marker.h"
-#include "music/key.h"
-#include "music/scale_change.h"
-#include "music/western/spelling.h"
+export module deluge.music:regroup;
+import std.compat;
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import :accidentals;
+import :anchor_marker;
+import :key;
+import :scale_change;
+import :western.spelling;
 
 /// @file
 /// @brief Planning where a scale change moves a scale-mode clip's rows and notes.
@@ -19,7 +17,7 @@
 /// the clip applies its decisions. It reads the rows through a row_source, so nothing is copied, and the usual case (no
 /// accidentals anywhere) moves whole rows without looking at a note twice.
 
-namespace deluge::music {
+export namespace deluge::music {
 
 /// @brief A clip's melodic rows as the planner reads them: rows in ascending pitch, each with its notes' markers.
 template <class R>

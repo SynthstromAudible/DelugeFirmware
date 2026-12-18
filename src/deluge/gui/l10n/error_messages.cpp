@@ -3,7 +3,7 @@
 #include "base/error.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include <string_view>
+import std;
 
 namespace deluge::l10n {
 

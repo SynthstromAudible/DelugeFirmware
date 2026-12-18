@@ -38,10 +38,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -144,6 +144,26 @@ regex = "support/matchers/.*"
 reason = "the specs' matchers: functions CppSpec's expectations call inside its templates, which the engine does not see; specs include them by hand"
 
 [[ignore]]
+regex = "<.*>"
+language = "c++"
+reason = "the standard library's headers the engine knows by name (std::optional is <optional>'s), which it matches as <name>: every C++ compile imports std and std.compat, so no file includes one for what it uses"
+
+[[ignore]]
+regex = "c\\+\\+/[^/]+/.*"
+language = "c++"
+reason = "the C++ library's headers by path (libstdc++'s include/c++/<version>/, libc++'s include/c++/v1/), as the engine matches a header it found through an include rather than by name, internal ones (bits/) included"
+
+[[ignore]]
+regex = "include/(assert|complex|ctype|errno|fenv|float|inttypes|iso646|limits|locale|math|setjmp|signal|stdalign|stdarg|stdatomic|stdbit|stdbool|stdckdint|stddef|stdint|stdio|stdlib|stdnoreturn|string|tgmath|threads|time|uchar|wchar|wctype)\\.h"
+language = "c++"
+reason = "the C library's standard headers, whose names std.compat exports to every C++ compile; a file that needs one of their macros includes it itself"
+
+[[ignore]]
+regex = ".*\\.cppm"
+language = "c++"
+reason = "a named module's units: a file imports the module (import deluge.music), which the engine does not see"
+
+[[ignore]]
 regex = "argon(/.*)?\\.hpp"
 reason = "Argon, whose public interface is <argon.hpp> (the layers allow nothing else); code includes it by hand"
 

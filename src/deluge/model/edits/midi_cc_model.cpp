@@ -37,12 +37,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits::midi_ccs {
 

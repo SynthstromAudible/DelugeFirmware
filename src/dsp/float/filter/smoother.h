@@ -22,11 +22,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::Smoother: a value moved toward a target set each block, exponentially or linearly, over its value type.

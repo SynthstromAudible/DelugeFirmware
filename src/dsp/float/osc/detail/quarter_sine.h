@@ -18,8 +18,7 @@
 
 #include "dsp/float/osc/saw_bands.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 
 /// @file
 /// @brief The sine table the band-limited set builders sum from, made without a library function.

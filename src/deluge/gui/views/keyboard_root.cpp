@@ -38,7 +38,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 #include "ui/views/grid/note_keyboard.h"
-#include <cstdint>
+import std.compat;
 
 namespace {
 

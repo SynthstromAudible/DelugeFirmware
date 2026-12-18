@@ -12,8 +12,7 @@
 #include "storage/storage_manager.h"
 #include "util/misc.h"
 #include "util/pack.h"
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 deluge::midi::Device* midiDisplayCable = nullptr;
 int32_t midiDisplayUntil = 0;

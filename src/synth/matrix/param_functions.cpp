@@ -19,7 +19,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "modulation/params/param.h"
-#include <cstdint>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 namespace curves = deluge::dsp::fixed;

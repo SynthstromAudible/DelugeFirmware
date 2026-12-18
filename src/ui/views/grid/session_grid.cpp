@@ -5,8 +5,7 @@
 #include "ui/widgets/grid/grid_cell.h"
 #include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/section_pad.h"
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

@@ -19,9 +19,7 @@
 
 #include "bench/memory_cases.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief Correctness checks of the memory and string routines the image links.

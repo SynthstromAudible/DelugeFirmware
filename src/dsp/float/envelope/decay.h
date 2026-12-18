@@ -20,9 +20,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/sample.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief fp::Decay: MI's decay envelope as a block-rate control kernel.

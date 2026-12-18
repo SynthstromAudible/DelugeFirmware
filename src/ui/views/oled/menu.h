@@ -8,9 +8,7 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The menu's screens, one view per page kind: the vertical list and each value editor.

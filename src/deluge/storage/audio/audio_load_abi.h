@@ -24,7 +24,7 @@
 #pragma once
 
 #include "base/error.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::storage {
 

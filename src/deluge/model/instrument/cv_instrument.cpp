@@ -29,10 +29,7 @@
 #include "processing/players/playing_value.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <utility>
+import std.compat;
 
 CVInstrument::CVInstrument() : NonAudioInstrument(OutputType::CV) {
 	monophonicPitchBendValue = 0;

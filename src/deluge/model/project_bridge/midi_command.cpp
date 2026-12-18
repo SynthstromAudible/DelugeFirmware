@@ -25,10 +25,8 @@
 #include "project/midi_device_ref.h"
 #include "storage/storage_manager.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 #include <strings.h>
-#include <variant>
 
 namespace deluge::bridge {
 

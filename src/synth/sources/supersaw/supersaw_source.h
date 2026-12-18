@@ -20,10 +20,7 @@
 #include "dsp/fixed/osc/supersaw.h"          // deluge::dsp::fixed::Supersaw
 #include "synth/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
 #include "synth/sources/source.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

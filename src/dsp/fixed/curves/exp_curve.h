@@ -20,10 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

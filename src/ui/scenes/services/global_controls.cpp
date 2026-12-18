@@ -20,12 +20,14 @@
 ///        MIDI-learn boundary and the full list of what is deliberately not ported.
 
 #include "ui/scenes/services/global_controls.h"
-
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-
+#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/features.h"
 #include "project/setting_group.h"
+#include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -36,26 +38,16 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/scenes/services/view_state.h"
-
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
-
+#include "ui/scenes/services/view_state.h"
 #include "ui/shell/input_lowering.h"
-
-#include "gui/l10n/strings.h"
-#include "project/device_settings.h"
-#include "project/features.h"
-#include "project/song.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

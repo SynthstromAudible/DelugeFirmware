@@ -12,9 +12,7 @@
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/threshold_meter.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::recorder {
 

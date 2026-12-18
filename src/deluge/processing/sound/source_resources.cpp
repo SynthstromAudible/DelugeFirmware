@@ -29,10 +29,7 @@
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/wave_table/wave_table.h"
-#include <cstdint>
-#include <iterator>
-#include <utility>
-#include <vector>
+import std.compat;
 
 SourceResources::SourceResources() = default;
 

@@ -22,9 +22,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "util/c_string.h"
 
-#include <cstdint>
-#include <cstring>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

@@ -19,7 +19,7 @@
 #include "libdeluge/system.h"
 #include "processing/sound/sound_drum.h"
 #include "util/structural_edit_probe.h"
-#include <functional>
+import std;
 
 void RenderingDrums::add(SoundDrum* drum) {
 	// Whether the drum is in is decided inside the section: both tiers add and remove, and a check made before it

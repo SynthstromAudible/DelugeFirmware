@@ -22,7 +22,7 @@
 
 #include "memory/general_memory_allocator.h"
 #include <cstddef>
-#include <cstdint>
+import std.compat;
 
 #include "deluge_storage_resource.h" // deluge_resource_mark_ready
 

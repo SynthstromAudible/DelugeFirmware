@@ -7,9 +7,7 @@
 #include "project/instrument_slot.h"
 #include "project/record_store.h"
 
-#include <optional>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::project {
 

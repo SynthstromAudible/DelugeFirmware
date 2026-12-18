@@ -1,9 +1,7 @@
 #include "serialization/schema/value_writer.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

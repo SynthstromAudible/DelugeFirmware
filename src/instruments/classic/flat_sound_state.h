@@ -28,11 +28,7 @@
 #include "synth/sources/source_state.h"
 #include "synth/types/limits.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

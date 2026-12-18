@@ -22,11 +22,7 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <iterator>
-#include <limits>
+import std.compat;
 
 namespace deluge::project::lane_play {
 

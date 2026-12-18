@@ -48,10 +48,7 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/shell/scene.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes {
 

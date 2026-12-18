@@ -31,12 +31,9 @@
 #include <clap/host.h>
 #include <clap/version.h>
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstring>
 #include <libdeluge/system.h>
-#include <memory>
-#include <optional>
 
 namespace deluge::bench {
 

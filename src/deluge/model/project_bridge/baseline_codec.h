@@ -29,9 +29,7 @@
 #include "project/containers.h"
 #include "project/param_address.h"
 
-#include <cstdint>
-#include <map>
-#include <optional>
+import std.compat;
 
 class Deserializer;
 class Drum;

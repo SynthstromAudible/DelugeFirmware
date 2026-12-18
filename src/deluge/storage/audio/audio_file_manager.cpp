@@ -27,13 +27,7 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/misc.h"
-#include <array>
-#include <cstdint>
-#include <cstdio>
-#include <memory>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #include "runtime/app_loop.h"
@@ -78,13 +72,8 @@
 #include "util/boot.h"
 #include "util/string.h"
 #include "util/try.h"
-#include <algorithm>
-#include <cstddef>
 
-#include <cstring> // std::memchr (<string.h> alone only guarantees the global-namespace names)
-#include <new>
 #include <string.h>
-#include <string_view>
 #include <strings.h>
 
 AudioFileManager audioFileManager{};

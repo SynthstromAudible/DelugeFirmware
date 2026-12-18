@@ -20,9 +20,7 @@
 #include "processing/players/binding.h"
 #include "processing/players/played_set.h"
 #include "project/lane_play.h"
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::players {
 

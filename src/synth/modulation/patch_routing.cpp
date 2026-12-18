@@ -21,13 +21,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 
-#include <algorithm>
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth {
 

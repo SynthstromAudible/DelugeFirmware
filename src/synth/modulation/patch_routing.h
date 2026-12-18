@@ -19,11 +19,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// A routing's scope: the voice's cables (local params) or the sound's (global params). Unscoped: it indexes the
 /// per-scope arrays throughout the app.

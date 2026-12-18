@@ -12,12 +12,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class Action;
 class Clip;

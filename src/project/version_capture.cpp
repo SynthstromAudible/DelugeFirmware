@@ -26,10 +26,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

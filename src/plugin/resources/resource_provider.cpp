@@ -26,17 +26,7 @@
 #include "plugin/instrument.h"
 #include "plugin/resources/seams.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::plugin::resources {
 

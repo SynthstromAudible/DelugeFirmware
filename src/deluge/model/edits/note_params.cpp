@@ -20,16 +20,7 @@
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

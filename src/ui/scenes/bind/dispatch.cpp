@@ -26,15 +26,7 @@
 #include "ui/scenes/bind/slot_reader.h"
 #include "ui/scenes/bind/target.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

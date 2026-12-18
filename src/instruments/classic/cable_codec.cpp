@@ -23,15 +23,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

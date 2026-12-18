@@ -9,10 +9,7 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "dsp/fixed/noise/noise.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bench {
 

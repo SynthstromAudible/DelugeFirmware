@@ -19,7 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "storage/flash_storage.h"
-#include <cstdint>
+import std.compat;
 
 class Clip;
 

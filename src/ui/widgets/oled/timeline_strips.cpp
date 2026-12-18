@@ -2,11 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 
@@ -102,6 +98,9 @@ void overview(OledFrame& f, gfx::oled::Rect r, int32_t lanes, int32_t units, std
 
 void note_strip(OledFrame& f, gfx::oled::Rect r, int32_t length_ticks, std::span<const StripNote> notes, uint8_t low,
                 uint8_t high, int32_t window_start, int32_t window_len, int32_t playhead) {
+	if (r.empty()) {
+		return;
+	}
 	for (const StripNote& n : notes) {
 		int32_t x0 = column(r, n.start, length_ticks);
 		int32_t x1 = column(r, static_cast<int64_t>(n.start) + n.length, length_ticks) - 1;
@@ -123,6 +122,9 @@ void note_strip(OledFrame& f, gfx::oled::Rect r, int32_t length_ticks, std::span
 
 void quantize_graph(OledFrame& f, gfx::oled::Rect r, int32_t length_ticks, int32_t grid_ticks,
                     std::span<const int32_t> note_ticks, float amount) {
+	if (r.empty()) {
+		return;
+	}
 	amount = std::clamp(amount, 0.f, 1.f);
 	const int32_t right = r.x + r.w - 1;
 	const int32_t tick_h = std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(r.h) / 5.f)));
@@ -153,6 +155,9 @@ void quantize_graph(OledFrame& f, gfx::oled::Rect r, int32_t length_ticks, int32
 
 void automation_lane(OledFrame& f, gfx::oled::Rect r, int32_t length_ticks, std::span<const LaneNode> nodes,
                      int32_t empty_value, int32_t window_start, int32_t window_len, int32_t playhead) {
+	if (r.empty()) {
+		return;
+	}
 	const int32_t right = r.x + r.w - 1;
 	const auto row = [&](int32_t v) { return r.y + (r.h - 1) - std::clamp(v, 0, 127) * (r.h - 1) / 127; };
 	const auto col = [&](int64_t t) { return std::clamp(column(r, t, length_ticks), r.x, right); };

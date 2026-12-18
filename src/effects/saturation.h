@@ -22,8 +22,7 @@
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh.h" // kTanhCentre
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -96,12 +96,7 @@
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
-#include <atomic>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 namespace {

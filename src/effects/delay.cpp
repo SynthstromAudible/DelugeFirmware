@@ -16,7 +16,6 @@
  */
 
 #include "effects/delay.h"
-
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
@@ -26,12 +25,7 @@
 #include "effects/words.h"
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -21,7 +21,7 @@
 #include "model/sample/sample_holder_for_voice.h"
 #include "model/sample/sample_playback_guide.h"
 #include "storage/multi_range/multisample_range.h"
-#include <cstdint>
+import std.compat;
 
 VoiceSamplePlaybackGuide::VoiceSamplePlaybackGuide() {
 }

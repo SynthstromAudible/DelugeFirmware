@@ -61,14 +61,7 @@
 #include "modulation/action/action_type.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

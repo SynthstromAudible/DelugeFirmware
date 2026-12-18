@@ -21,10 +21,7 @@
 #include "dsp/fixed/pitch_shift/limits.h" // kDifferenceLPFPoles
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The live input's slope follower and the percussiveness read from it: the pitch shifter's onset measure.

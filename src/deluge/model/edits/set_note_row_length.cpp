@@ -17,11 +17,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 extern bool shouldResumePlaybackOnNoteRowLengthSet; // note_row.cpp: set false while a revert changes lengths
 

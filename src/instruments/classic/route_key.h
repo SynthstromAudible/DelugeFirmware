@@ -25,9 +25,7 @@
 
 #include "plugin/types/param.h"
 
-#include <optional>
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::instruments::classic {
 

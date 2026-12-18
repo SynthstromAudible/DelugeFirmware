@@ -27,8 +27,7 @@
 #include "processing/engines/audio_engine.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::model {
 

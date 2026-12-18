@@ -10,8 +10,7 @@
 #include "ui/views/grid/row_composite.h"
 #include "ui/widgets/grid/rows.h"
 
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::services {
 

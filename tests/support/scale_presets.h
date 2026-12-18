@@ -2,11 +2,10 @@
 /// @file
 /// @brief The built-in scales by stable id, for specs: `preset("blues")` and `preset_steps("blues")`.
 
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
-
 #include <cstddef>
 #include <string_view>
+
+import deluge.music;
 
 namespace deluge::test {
 

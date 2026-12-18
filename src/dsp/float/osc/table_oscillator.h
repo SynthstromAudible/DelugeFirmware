@@ -22,9 +22,7 @@
 #include "dsp/float/osc/phase.h"
 #include "dsp/float/osc/saw_bands.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::TableOscillator: a saw read from the band-limited table set by linear interpolation, one band and

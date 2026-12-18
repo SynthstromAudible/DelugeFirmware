@@ -28,9 +28,7 @@
 #include "storage/storage_manager.h"
 #include "util/containers.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class PostArpTriggerable;
 class NoteRow;

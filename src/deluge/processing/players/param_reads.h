@@ -24,9 +24,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 #include "util/misc.h"
-#include <array>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 class ParamManager;
 class ExpressionParamSet;

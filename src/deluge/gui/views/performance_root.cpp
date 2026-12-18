@@ -32,8 +32,7 @@
 #include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace {
 

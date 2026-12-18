@@ -3,11 +3,7 @@
 
 #include "io/debug/log.h"
 #include "mem_functions.h"
-#include <array>
-#include <cstddef>
-#include <cstring>
-#include <type_traits>
-#include <utility>
+import std.compat;
 template <class Enum, std::size_t N>
 class EnumStringMap {
 

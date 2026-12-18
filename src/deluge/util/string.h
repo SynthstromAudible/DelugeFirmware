@@ -1,11 +1,7 @@
 #pragma once
-#include "music/western/spelling.h"
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <string>
-#include <string_view>
-#include <system_error>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge {
 std::expected<char*, std::errc> to_chars(char* first, char* last, float value, int precision);

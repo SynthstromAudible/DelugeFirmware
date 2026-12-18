@@ -41,7 +41,7 @@
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // `vibrato` is a fixed patch cable
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

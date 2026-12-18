@@ -3,9 +3,7 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

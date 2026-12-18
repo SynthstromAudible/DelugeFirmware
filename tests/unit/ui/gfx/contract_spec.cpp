@@ -3,8 +3,8 @@
 // re-spells the macro in terms of assert(), the trap example below stops trapping and this spec
 // fails -- which is exactly the regression worth catching.
 #include "ui/gfx/oled/geometry.h"
+#include <signal.h>
 #include <stdlib.h>
-#include <sys/types.h>
 #ifndef NDEBUG
 #define NDEBUG 1
 #endif

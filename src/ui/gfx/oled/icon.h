@@ -1,5 +1,5 @@
 #pragma once
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::gfx::oled {
 /// @brief 1-bpp column-major bitmap: `width` columns of `num_bytes_tall` bytes, bit 0 = top row.

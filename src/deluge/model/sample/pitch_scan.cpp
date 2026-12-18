@@ -30,11 +30,7 @@
 #include "model/sample/sample_reader_bridge.h"
 #include "processing/engines/audio_engine.h"
 #include "util/lookuptables/lookuptables.h" // hanningWindow
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <optional>
+import std.compat;
 
 namespace deluge::sample {
 

@@ -29,10 +29,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::model::clip_writes {
 namespace {

@@ -25,7 +25,7 @@
 #include "synth/engines/subtractive_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
 #include "synth/table_rows.h"
 #include "synth/types/synth_mode.h"
-#include <tuple>
+import std;
 
 namespace deluge::synth {
 

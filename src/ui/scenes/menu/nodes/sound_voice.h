@@ -54,9 +54,7 @@
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/values.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

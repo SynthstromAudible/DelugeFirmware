@@ -29,14 +29,8 @@
 
 #include "base/error.h"
 #include "definitions.h"
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <optional>
-#include <string>
+import std.compat;
 #include <strings.h>
-#include <utility>
 
 namespace deluge::gui::shell_host {
 namespace {

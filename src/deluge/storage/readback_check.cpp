@@ -6,9 +6,7 @@
 #include "storage/byte_channel.h"
 #include "storage/readback_policy.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

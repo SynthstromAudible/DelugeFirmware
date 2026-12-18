@@ -37,14 +37,7 @@
 #include "synth/pool/stage.h"
 #include "synth/pool/tone.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::instruments::fp {
 

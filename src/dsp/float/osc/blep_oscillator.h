@@ -22,9 +22,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/phase.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::BlepOscillator: a PolyBLEP saw and pulse, in float, written once over its value type so Poly runs a copy

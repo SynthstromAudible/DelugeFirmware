@@ -9,30 +9,27 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "gui/views/instrument_clip_root.h"
+#include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
-#include "music/western/accidental_display.h"
+#include "model/note/note_row.h"
+#include "model/song/song.h"
 #include "project/clip_address.h"
+#include "project/iterance.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
 #include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
+#include "support/printers/rgb_printer.h"
 #include "support/scale_presets.h"
 #include "ui/gfx/grid/rgb.h"
-#include "unit/ui/widgets/support/frames.h"
-
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/views/instrument_clip_root.h"
-#include "model/clip/instrument_clip.h"
-#include "model/note/note_row.h"
-#include "model/song/song.h"
-#include "project/iterance.h"
 #include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/row_blink.h"
 #include "ui/widgets/grid/rows.h"
-
-#include "support/printers/rgb_printer.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include <array>
 #include <bitset>
@@ -46,8 +43,11 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;

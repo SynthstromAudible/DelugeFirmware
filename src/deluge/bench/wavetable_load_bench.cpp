@@ -25,11 +25,7 @@
 #include "storage/wave_table/float_table_cache.h"
 #include "storage/wave_table/float_wave_table.h"
 
-#include <array>
-#include <cmath>
-#include <cstring>
-#include <numbers>
-#include <string>
+import std.compat;
 
 namespace deluge::bench {
 

@@ -18,8 +18,7 @@
 
 #include "dsp/fixed/interpolation/limits.h"
 #include "plugin/types/interpolation_mode.h"
-#include <bit>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

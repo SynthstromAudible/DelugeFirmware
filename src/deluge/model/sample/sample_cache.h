@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 class Sample;
 struct ComputedChunk; // computed/cached chunk — perc-cache + sample-cache scratch (see storage/cluster/cluster.h)

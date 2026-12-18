@@ -18,12 +18,7 @@
 
 #include "libdeluge/system.h"
 
-#include <array>
-#include <atomic>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 /// One channel for what the render produces while recording: render-owned working copies of model data.
 ///

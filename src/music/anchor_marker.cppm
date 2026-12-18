@@ -1,9 +1,9 @@
-#pragma once
+module;
 
-#include <cstdint>
-#include <limits>
+export module deluge.music:anchor_marker;
+import std.compat;
 
-namespace deluge::music {
+export namespace deluge::music {
 
 /// @brief What a note remembers about the in-key note it hangs off (its lineage anchor), in one byte.
 ///

@@ -16,7 +16,6 @@
  */
 
 #include "project/controls_codec.h"
-
 #include "arp/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
@@ -27,14 +26,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

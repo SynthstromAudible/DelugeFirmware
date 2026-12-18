@@ -18,7 +18,7 @@
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
-#include <span>
+import std;
 
 namespace deluge::dsp::fixed {
 

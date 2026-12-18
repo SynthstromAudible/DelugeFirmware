@@ -21,11 +21,7 @@
 #include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

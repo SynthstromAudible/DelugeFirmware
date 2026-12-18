@@ -33,12 +33,7 @@
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 using deluge::dsp::fixed::sample_read::FrameRun;
 using deluge::synth::HeadGain;

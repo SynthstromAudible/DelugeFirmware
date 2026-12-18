@@ -28,10 +28,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

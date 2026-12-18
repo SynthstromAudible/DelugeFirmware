@@ -21,7 +21,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/wrapping.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The output stage's monitoring fold: the input frame by a fixed shift, to add to the output.

@@ -29,13 +29,7 @@
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
-#include <span>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a

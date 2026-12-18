@@ -5,7 +5,7 @@
 #include "model/edits/edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -1,8 +1,7 @@
 #pragma once
 #include "ui/gfx/grid/rgb.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

@@ -23,10 +23,7 @@
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::SaturatingLoop: the layered drum's string loop, a saturating delay line with an inverted centre tap, over

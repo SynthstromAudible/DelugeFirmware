@@ -3,9 +3,7 @@
 /// @file
 /// @brief What a decode did that the document did not say, and why a document could not be read.
 
-#include <cstdint>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

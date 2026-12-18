@@ -35,9 +35,7 @@
 
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The DX7's 32 algorithms as routing flags per operator, and the constants the operators share.

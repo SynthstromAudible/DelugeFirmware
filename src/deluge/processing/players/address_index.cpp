@@ -6,8 +6,7 @@
 #include "modulation/params/param_collection.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::players {
 

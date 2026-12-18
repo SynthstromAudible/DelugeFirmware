@@ -18,8 +18,7 @@
 #pragma once
 
 #include "base/string_format.h"
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 extern "C" {}
 

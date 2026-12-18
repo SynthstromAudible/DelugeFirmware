@@ -12,10 +12,7 @@
 
 #include "effects/state.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

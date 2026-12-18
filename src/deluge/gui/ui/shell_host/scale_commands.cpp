@@ -14,8 +14,7 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/scale_change_request.h"
 #include "model/song/song.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host::scale_commands {
 

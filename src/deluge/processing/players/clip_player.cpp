@@ -46,15 +46,7 @@
 #include "processing/players/unplayed_reactions.h"
 #include "project/lane_play.h"
 #include "project/param_address.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::players {
 

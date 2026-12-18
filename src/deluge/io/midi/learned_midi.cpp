@@ -25,8 +25,7 @@
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <string.h>
 
 LearnedMIDI::LearnedMIDI() {

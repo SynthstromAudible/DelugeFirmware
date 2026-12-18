@@ -26,13 +26,7 @@
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief A float engine row: a whole voice chain for the float voice pool, its sound (the choices that pick code),

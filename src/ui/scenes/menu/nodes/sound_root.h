@@ -62,7 +62,7 @@
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

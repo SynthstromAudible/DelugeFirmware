@@ -26,7 +26,6 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/present_window.h"
 
-#include "music/scales.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -61,15 +60,9 @@
 #include "project/setting_group.h"
 #include "ui/gfx/grid/pad_grid.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::ui::scenes::context_menu {
 

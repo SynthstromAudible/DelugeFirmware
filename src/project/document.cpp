@@ -16,18 +16,26 @@
  */
 
 #include "project/document.h"
-#include "music/scales.h"
+#include "arp/params.h"
+#include "base/panic.h"
 #include "plugin/state_handle.h"
+#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/set_layout.h"
+#include "project/arp_codec.h"
+#include "project/arp_record.h"
 #include "project/arrangement.h"
 #include "project/arrangement_codec.h"
+#include "project/audio_input.h"
 #include "project/automation_codec.h"
 #include "project/backed_params.h"
+#include "project/baseline_names.h"
+#include "project/baselines.h"
 #include "project/codec.h"
 #include "project/containers.h"
 #include "project/controller_mapping.h"
+#include "project/controls_codec.h"
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
@@ -35,31 +43,19 @@
 #include "project/drum_type.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
-#include "project/main_keys.h"
-
-#include "project/param_address.h"
-#include "project/param_layers.h"
-#include "project/preset_document.h"
-
-#include "project/audio_input.h"
-#include "project/sequence_direction.h"
-#include "project/sound_routing_codec.h"
-
-#include "arp/params.h"
-#include "base/panic.h"
-#include "plugin/types/param.h"
-#include "project/arp_codec.h"
-#include "project/arp_record.h"
-#include "project/baseline_names.h"
-#include "project/baselines.h"
-#include "project/controls_codec.h"
 #include "project/lane_write_scope.h"
+#include "project/main_keys.h"
 #include "project/mapping_codec.h"
 #include "project/midi_command.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/param_encode.h"
+#include "project/param_layers.h"
+#include "project/preset_document.h"
+#include "project/sequence_direction.h"
 #include "project/song_codec.h"
+#include "project/sound_routing_codec.h"
 #include "project/structure_codec.h"
 #include "project/timeline_limits.h"
 #include "project/topology/ids.h"
@@ -69,18 +65,8 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <initializer_list>
-#include <limits>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
+import deluge.music;
 
 namespace deluge::project {
 

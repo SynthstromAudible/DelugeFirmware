@@ -25,10 +25,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::bench::mod_matrix {
 

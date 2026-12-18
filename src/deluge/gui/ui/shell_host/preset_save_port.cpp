@@ -17,13 +17,7 @@
 #include "storage/save/document_jobs.h"
 #include "storage/save/document_saver.h"
 #include "storage/save/save_job.h"
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

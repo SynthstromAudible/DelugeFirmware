@@ -25,10 +25,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/values.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

@@ -20,7 +20,7 @@
 /// @file
 /// @brief The channel values beyond the sixteen ordinary MIDI channels that a MIDI output can hold.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

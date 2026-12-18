@@ -31,10 +31,8 @@
 #include "synth/voice/voice_clock.h"
 #include "util/audio_owned_list.h"
 #include "util/containers.h"
-#include <atomic>
+import std.compat;
 #include <clap/plugin.h>
-#include <cstddef>
-#include <cstdint>
 
 class Song;
 namespace deluge::dsp {

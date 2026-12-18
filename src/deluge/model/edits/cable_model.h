@@ -8,11 +8,7 @@
 #include "project/param_automation.h"
 #include "synth/modulation/cable.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 class Song;
 

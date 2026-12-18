@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <type_traits>
+import std;
 
 namespace deluge::bench {
 

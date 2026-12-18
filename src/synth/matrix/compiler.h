@@ -20,8 +20,7 @@
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
 
-#include <cstddef>
-#include <span>
+import std.compat;
 
 namespace deluge::synth::matrix {
 

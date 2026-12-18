@@ -24,10 +24,7 @@
 #include "project/param_automation.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
-#include <cstdint>
-#include <optional>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

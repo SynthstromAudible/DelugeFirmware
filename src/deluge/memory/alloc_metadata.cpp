@@ -20,8 +20,7 @@
 #include "definitions.h"
 #include "libdeluge/system.h"
 #include "util/structural_edit_probe.h"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 #if MEM_GUARD
 

@@ -32,9 +32,7 @@
 #include "processing/recording/foreground_recording.h"
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
-#include <cstdint>
-#include <initializer_list>
-#include <limits>
+import std.compat;
 
 #include "util/functions.h"
 #include "util/notify.h"

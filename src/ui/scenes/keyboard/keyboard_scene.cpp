@@ -1,8 +1,6 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
-
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
-#include "music/pitch.h"
 #include "project/device_settings.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
@@ -29,12 +27,8 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
+import deluge.music;
 
 namespace deluge::ui::scenes::keyboard {
 

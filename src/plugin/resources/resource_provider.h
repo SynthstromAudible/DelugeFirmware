@@ -20,14 +20,7 @@
 #include "plugin/resource_service.h"
 #include "plugin/resources/seams.h"
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <map>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The shared resource provider: float wavetables, built-in or from files, leased by path.

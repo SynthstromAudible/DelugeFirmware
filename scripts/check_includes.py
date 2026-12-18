@@ -39,42 +39,19 @@ import includes_order
 import includes_reach
 import includes_rules
 import includes_scope
-from tidy_scope import TIDY_VERSION, tidy_binary, tidy_version
+from tidy_scope import (
+    build_modules,
+    compiler_of,
+    in_scope,
+    staged_tree,
+    tidy_binary,
+    tidy_for,
+    version_problem,
+)
 
 REPO = Path(__file__).resolve().parent.parent
 # The compilers the host test tree is configured with (as `./dbt test` does).
 COMPILER_DEFAULTS = {"CC": "clang", "CXX": "clang++"}
-
-
-def judging_entries(
-    repo: Path,
-    layers: check_layers.Config,
-    cfg: includes_scope.IncludesConfig,
-    entries: dict[str, list[dict]],
-    rel_path: str,
-    includers: dict[str, set[str]] | None = None,
-) -> tuple[str, list[tuple[str, dict]], bool]:
-    """@p rel_path's language, each config that judges it with the entry it is compiled with, and, for a header,
-    whether any config uses it at all."""
-    header = includes_scope.is_header(rel_path)
-    c = includes_scope.is_c(cfg, rel_path, includers)
-    judging: list[tuple[str, dict]] = []
-    entered = False
-    for build in cfg.configs:
-        config_entries = entries.get(build.name) or []
-        if not config_entries:
-            continue
-        if header:
-            e = includes_scope.header_entry(
-                config_entries, layers, repo, rel_path, c=c, includers=includers
-            )
-            if e is not None:
-                entered = True
-        else:
-            e = includes_scope.source_entry(config_entries, layers, repo, rel_path)
-        if e is not None:
-            judging.append((build.name, e))
-    return ("c" if c else "c++"), judging, entered
 
 
 def fix_file(
@@ -114,7 +91,7 @@ def judge_file(
     """@p rel_path's combined outcome across the configs that judge it, and its own findings: a source no config
     builds, a source with compiler errors, a header that compiles standalone under no config."""
     header = includes_scope.is_header(rel_path)
-    language, judging, entered = judging_entries(
+    language, judging, entered = includes_scope.judging_entries(
         repo, layers, cfg, entries, rel_path, includers
     )
     judged: dict[str, includes_engine.Judgement] = {}
@@ -122,7 +99,17 @@ def judge_file(
     unjudged: list[str] = []
     findings: list[str] = []
     for name, e in judging:
-        verdict = judge(repo, rel_path, e, cfg.ignore_headers, language)
+        # The device tree's pass is the one the clang-tidy and shape gates read too, for a file in their scope.
+        full = name == includes_scope.DEVICE and in_scope(layers, repo, rel_path)
+        verdict = judge(
+            repo,
+            rel_path,
+            e,
+            cfg.ignore_headers_for(language),
+            language,
+            full=full,
+            tree=staged_tree(),
+        )
         if verdict.errors:
             if not header:
                 findings += [
@@ -245,13 +232,6 @@ def main(argv: list[str] | None = None) -> int:
     if not files:
         return 0
 
-    version = tidy_version(tidy_binary())
-    if version != TIDY_VERSION:
-        print(
-            f"check_includes: clang-tidy {TIDY_VERSION} is required (found {version or 'none'})",
-            file=sys.stderr,
-        )
-        return 2
     entries: dict[str, list[dict]] = {}
     for build in cfg.configs:
         database = ensure_database(build)
@@ -266,9 +246,28 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
-        entries[build.name] = includes_scope.entries_under(
-            json.loads(database.read_text()), build.build_config
+        loaded = json.loads(database.read_text())
+        # Each tree is judged by its own compiler's clang-tidy, which must be at that compiler's version.
+        problem = version_problem(
+            tidy_for(loaded[0]) if loaded else tidy_binary(), compiler_of(loaded)
         )
+        if problem:
+            print(f"check_includes: {build.name}: {problem}", file=sys.stderr)
+            return 2
+        entries[build.name] = includes_scope.entries_under(loaded, build.build_config)
+    # What the judged files import, built in each tree that judges them: their module maps and the modules they name.
+    problem = build_modules(
+        [
+            e
+            for rel in files
+            for _, e in includes_scope.judging_entries(
+                REPO, layers, cfg, entries, rel, graph
+            )[1]
+        ],
+    )
+    if problem:
+        print(f"check_includes: {problem}", file=sys.stderr)
+        return 2
 
     texts = {
         rel: (REPO / rel).read_text(errors="replace")
@@ -304,7 +303,9 @@ def main(argv: list[str] | None = None) -> int:
 
     def fix_one(item) -> tuple[str, int]:
         rel, outcome, remove = item
-        language, judging, _ = judging_entries(REPO, layers, cfg, entries, rel, graph)
+        language, judging, _ = includes_scope.judging_entries(
+            REPO, layers, cfg, entries, rel, graph
+        )
         kept = fix_file(REPO, rel, remove, outcome.insert, language, judging)
         return rel, len(kept)
 

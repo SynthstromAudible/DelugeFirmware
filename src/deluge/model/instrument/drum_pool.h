@@ -19,11 +19,7 @@
 
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <span>
-#include <vector>
+import std.compat;
 
 class Drum;
 class Kit;

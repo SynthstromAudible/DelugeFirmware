@@ -41,8 +41,7 @@
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
 #include "ui/views/oled/menu.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

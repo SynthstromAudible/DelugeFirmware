@@ -49,9 +49,7 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "project/track_kind.h"
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

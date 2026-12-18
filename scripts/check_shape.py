@@ -20,8 +20,8 @@ rows once, as a first recording for that check alone, and only while the baselin
 is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows are recorded. A library or
 directory marked clean allows no finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
-Needs build/compile_commands.json (`./dbt configure`) and clang-tidy at tidy_scope.TIDY_VERSION ($CLANG_TIDY, else
-the one on PATH; the pre-commit hook installs it).
+Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
+compiler's version and tidy_scope.TIDY_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
     scripts/check_shape.py FILE...          # check FILE... (those in scope), whole files
@@ -57,18 +57,19 @@ from enumerator_case import (
     all_caps_enumerators,
 )
 from tidy_scope import (
-    SHAPE_CHECKS,
-    TIDY_VERSION,
     Finding,
-    flags_for,
+    build_compiler,
+    build_modules,
     in_scope,
     parse_findings,
-    run_tidy,
     scope_files,
     shape_check_of,
+    shared_pass,
+    staged_tree,
     tidy_binary,
-    tidy_version,
+    version_problem,
 )
+from tidy_shared import shared_inputs
 
 REPO = Path(__file__).resolve().parent.parent
 HEADER = "# Shape baseline: file<TAB>check<TAB>count. A count may only fall.\n"
@@ -210,17 +211,30 @@ def default_runner(repo: Path, config: check_layers.Config) -> Runner | str:
         return (
             "check_shape: build/compile_commands.json is missing; run ./dbt configure"
         )
-    version = tidy_version(tidy_binary())
-    if version != TIDY_VERSION:
-        return f"check_shape: clang-tidy {TIDY_VERSION} is required (found {version or 'none'})"
+    problem = version_problem(tidy_binary(), build_compiler())
+    if problem:
+        return f"check_shape: {problem}"
     database = json.loads(database_path.read_text())
-    checks = "-*," + ",".join(SHAPE_CHECKS)
+    # The pass is the one the clang-tidy and includes gates share (shared_pass()): its other checks' findings count
+    # nothing here (shape_counts()).
 
     def run(path: str) -> tuple[list[Finding], list[str]]:
-        directory, flags = flags_for(database, config, path)
-        return parse_findings(
-            run_tidy(repo, path, directory, flags, checks), repo, path
+        inputs = shared_inputs(repo, config, database, path)
+        problem = build_modules([inputs.entry])
+        if problem:
+            return [], [f"check_shape: {problem}"]
+        shared = shared_pass(
+            repo,
+            path,
+            inputs.directory,
+            inputs.flags,
+            inputs.language,
+            inputs.ignore_headers,
+            tidy_binary(),
+            full=True,
+            tree=staged_tree(),
         )
+        return parse_findings(shared.output, repo, path)
 
     return run
 

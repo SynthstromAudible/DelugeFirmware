@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 class SampleHolder;
 class Sample;

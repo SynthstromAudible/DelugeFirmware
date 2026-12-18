@@ -30,7 +30,6 @@
 #include "libdeluge/flash.h"
 #include "libdeluge/usb.h"
 #include "modulation/sync.h"
-#include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -40,11 +39,11 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+
 #include <modulation/patch/patch_cable.h>
-#include <span>
+
+import std.compat;
+import deluge.music;
 
 using namespace deluge;
 

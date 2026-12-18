@@ -21,9 +21,7 @@
 #include "project/edit_guard.h"
 #include "project/param_address.h"    // OwnerId
 #include "project/param_automation.h" // DocParamManager
-#include <compare>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

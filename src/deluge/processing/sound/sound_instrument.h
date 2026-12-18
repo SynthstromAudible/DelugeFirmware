@@ -30,8 +30,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class ParamManagerForTimeline;
 class ParamManagerForTimeline;

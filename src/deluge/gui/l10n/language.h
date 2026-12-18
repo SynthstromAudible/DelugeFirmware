@@ -1,14 +1,7 @@
 #pragma once
 #include "gui/l10n/strings.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <initializer_list>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::l10n {
 

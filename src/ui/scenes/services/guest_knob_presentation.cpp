@@ -36,11 +36,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

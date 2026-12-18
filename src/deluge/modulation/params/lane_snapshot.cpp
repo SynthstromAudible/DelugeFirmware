@@ -27,14 +27,7 @@
 #include "project/param_node.h"
 #include "synth/modulation/cable.h"
 
-#include <algorithm>
-#include <atomic>
-#include <cstdint>
-#include <cstring>
-#include <new>
-#include <optional>
-#include <span>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::modulation {
 

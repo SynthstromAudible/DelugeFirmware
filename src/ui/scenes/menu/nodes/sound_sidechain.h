@@ -43,8 +43,7 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // the volume-ducking item is a fixed patch cable
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

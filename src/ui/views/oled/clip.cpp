@@ -8,8 +8,7 @@
 #include "ui/widgets/oled/timeline_strips.h"
 #include "ui/widgets/oled/waveform.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

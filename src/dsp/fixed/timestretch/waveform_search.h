@@ -18,13 +18,7 @@
 
 #include "dsp/fixed/timestretch/crossfade.h" // totalDifferenceAbs, totalChange
 
-#include <algorithm>
-#include <array>
-#include <concepts>
-#include <cstdint>
-#include <cstdlib>
-#include <optional>
-#include <tuple>
+import std.compat;
 
 namespace deluge::dsp::fixed::timestretch {
 

@@ -36,10 +36,7 @@
 #include "serialization/value.h"
 #include "util/functions.h"
 
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

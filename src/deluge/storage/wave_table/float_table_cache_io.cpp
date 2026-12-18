@@ -23,15 +23,7 @@
 #include "storage/wave_table/float_table.h"
 #include "storage/wave_table/float_table_cache.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <string>
-#include <string_view>
-#include <tuple>
+import std.compat;
 
 namespace deluge::storage {
 

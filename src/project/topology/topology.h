@@ -23,13 +23,7 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <ranges>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

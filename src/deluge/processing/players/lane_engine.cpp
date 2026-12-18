@@ -33,11 +33,7 @@
 #include "project/lane_view.h"
 #include "project/lane_write_scope.h"
 #include "project/param_layers.h"
-#include <algorithm>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::players {
 

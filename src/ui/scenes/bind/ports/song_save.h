@@ -3,11 +3,7 @@
 /// @file
 /// @brief Saving the song: what the save browser asks of the saver, and what it reads back.
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -21,8 +21,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The dry/wet blend: the arithmetic the filters' fade runs and the compressor writes out by hand, and

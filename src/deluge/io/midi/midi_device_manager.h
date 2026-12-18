@@ -21,7 +21,7 @@
 #include "midi/endpoint.h"
 #include "midi/protocol/expression_config.h"
 #include "midi/protocol/group_protocol.h"
-#include <cstdint>
+import std.compat;
 #ifdef __cplusplus
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
@@ -29,9 +29,6 @@
 #include "midi/connection.h"
 #include "midi/device.h"
 #include "util/containers.h"
-#include <concepts>
-#include <optional>
-#include <string>
 class Serializer;
 class Deserializer;
 

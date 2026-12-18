@@ -5,8 +5,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/note_address.h"
 
-#include <cstddef>
-#include <expected>
+import std.compat;
 
 class InstrumentClip;
 class NoteRow;

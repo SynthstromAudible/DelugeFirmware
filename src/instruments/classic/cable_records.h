@@ -19,12 +19,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

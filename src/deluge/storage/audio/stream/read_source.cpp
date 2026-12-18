@@ -2,10 +2,7 @@
 #include "deluge_storage_stream.h"
 #include "libdeluge/file_io.h"
 #include "libdeluge/types.h"
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
+import std.compat;
 
 namespace deluge::audio::stream {
 

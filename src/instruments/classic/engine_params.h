@@ -24,11 +24,7 @@
 #include "synth/engines/engine_table.h"
 #include "synth/table_rows.h"
 
-#include <algorithm>
-#include <array>
-#include <optional>
-#include <span>
-#include <utility>
+import std;
 
 /// @file
 /// @brief Which of the Deluge instrument's params each engine owns. A param no engine row owns is the sound's (its

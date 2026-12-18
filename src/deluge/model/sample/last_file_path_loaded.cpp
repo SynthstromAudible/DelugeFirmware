@@ -16,7 +16,7 @@
  */
 
 #include "model/sample/last_file_path_loaded.h"
-#include <string>
+import std;
 
 namespace deluge::model {
 

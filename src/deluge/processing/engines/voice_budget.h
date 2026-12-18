@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::audio {
 

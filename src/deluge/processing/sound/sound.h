@@ -61,13 +61,8 @@
 #include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_host.h"
 #include "util/containers.h"
-#include <array>
-#include <atomic>
-#include <bitset>
+import std.compat;
 #include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <span>
 
 struct CableGroup;
 namespace deluge::dsp {
@@ -109,8 +104,6 @@ class ModelStackWithModControllable;
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/voice_pool.h"
-#include <optional>
-#include <utility>
 
 #define PARAM_LPF_OFF (-1)
 

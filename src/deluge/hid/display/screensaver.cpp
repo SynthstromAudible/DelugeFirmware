@@ -30,8 +30,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "ui/widgets/oled/rainfall.h"
 #include "ui/widgets/oled/starfield.h"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::hid::display {
 

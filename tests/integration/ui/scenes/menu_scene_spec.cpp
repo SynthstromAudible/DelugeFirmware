@@ -12,17 +12,40 @@
 ///       `bindings_spec.cpp` runs under.
 
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/setting_edit.h"
+#include "model/project_bridge/param_ids.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "modulation/sync.h" // NUM_SYNC_VALUES
 #include "plugin/types/param.h"
+#include "processing/sound/sound_instrument.h"
+#include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
+#include "serialization/release_version.h"
+#include "support/mocks/fake_surfaces.h"
+#include "support/popup_capture.h"
+#include "support/printers/pad_flash_printer.h"
+#include "support/printers/rgb_printer.h"
+#include "support/shortcut_layout.h"
+#include "support/song_fixture.h"
 #include "ui/controls/sink.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/icons.h"
@@ -54,37 +77,11 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-
-#include "base/notify/notice_queue.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
-#include "model/action/action.h"
-#include "model/action/action_logger.h"
-#include "model/clip/instrument_clip.h"
-#include "model/edits/setting_edit.h"
-#include "model/project_bridge/param_ids.h"
-#include "model/settings/runtime_feature_settings.h"
-#include "model/song/song.h"
-#include "modulation/params/param.h"
-#include "modulation/sync.h" // NUM_SYNC_VALUES
-#include "processing/sound/sound_instrument.h"
-#include "processing/sound/source_resources.h"
-
-#include "support/popup_capture.h"
-#include "support/shortcut_layout.h"
-#include "support/song_fixture.h"
-
-#include "support/mocks/fake_surfaces.h"
-#include "support/printers/pad_flash_printer.h"
-#include "support/printers/rgb_printer.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/response.h"
@@ -93,9 +90,6 @@
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "serialization/display_version.h"
-#include "serialization/release_version.h"
 
 #include <algorithm>
 #include <array>
@@ -108,6 +102,8 @@
 
 #include "support/current_song.h"
 #include "support/menu_context.h"
+
+import deluge.serialization.display_version;
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"

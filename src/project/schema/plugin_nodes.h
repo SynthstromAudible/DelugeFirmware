@@ -14,7 +14,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project::schema {
 

@@ -1,11 +1,7 @@
-#include "music/regroup.h"
-#include "music/accidentals.h"
-#include "music/anchor_marker.h"
-#include "music/key.h"
-#include "music/scale_change.h"
-#include "music/western/spelling.h"
-#include <cstdint>
-#include <optional>
+module;
+
+module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

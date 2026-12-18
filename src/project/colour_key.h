@@ -6,8 +6,7 @@
 
 #include "project/topology/ids.h"
 
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

@@ -21,8 +21,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "processing/ranges_retype.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ArpeggiatorSettings;
 class AudioFileHolder;

@@ -14,10 +14,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "project/param_address.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

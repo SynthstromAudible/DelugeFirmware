@@ -1,13 +1,7 @@
-#include "music/western/chords.h"
-#include "music/pitch_class_set.h"
+module;
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <initializer_list>
-#include <optional>
-#include <span>
-#include <string_view>
+module deluge.music;
+import std.compat;
 
 namespace deluge::music::western {
 

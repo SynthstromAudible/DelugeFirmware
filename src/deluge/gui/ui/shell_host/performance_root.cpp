@@ -35,9 +35,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/ports.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

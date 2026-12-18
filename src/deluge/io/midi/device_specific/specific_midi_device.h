@@ -19,7 +19,7 @@
 
 #include "io/midi/device_specific/midi_device_lumi_keys.h" // IWYU pragma: export — the device-specific devices' one include
 #include "midi/device.h"
-#include <cstdint>
+import std.compat;
 
 enum class SpecificMidiDeviceType { NONE = 0, LUMI_KEYS = 1 };
 

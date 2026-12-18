@@ -6,12 +6,7 @@
 
 #include "base/divide.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::views::waveform {
 

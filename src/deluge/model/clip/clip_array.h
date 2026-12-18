@@ -21,12 +21,7 @@
 #include "libdeluge/system.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <utility>
+import std.compat;
 
 class Clip;
 

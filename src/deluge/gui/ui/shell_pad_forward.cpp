@@ -46,12 +46,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::ui {
 namespace {

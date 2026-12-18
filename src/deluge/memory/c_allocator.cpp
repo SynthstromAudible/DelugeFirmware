@@ -20,9 +20,8 @@
 // and any C code; picolibc's own malloc would need a heap region of its own (sbrk between __heap_start and
 // __heap_end). With the GNU runtimes newlib's malloc serves a dedicated region instead (ffi_extra.rs's _sbrk).
 #include "memory/heaps.h"
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+
+import std.compat;
 
 #if defined(_LIBCPP_VERSION) && !defined(DELUGE_HOST) && !IN_UNIT_TESTS
 namespace {

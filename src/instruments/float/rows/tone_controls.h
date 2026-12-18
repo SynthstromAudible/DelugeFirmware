@@ -22,10 +22,7 @@
 #include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief A float row's tone blocks from its params and its parts' notes: what WarpRow and WfmRow share.

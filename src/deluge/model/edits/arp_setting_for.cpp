@@ -19,11 +19,7 @@
 #include "project/setting_group.h"
 #include "serialization/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

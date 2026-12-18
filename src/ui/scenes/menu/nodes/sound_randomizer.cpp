@@ -27,7 +27,7 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

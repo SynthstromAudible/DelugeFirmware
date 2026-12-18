@@ -4,7 +4,7 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "project/note_address.h"
-#include <optional>
+import std;
 
 namespace deluge::edits {
 

@@ -7,7 +7,7 @@
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/node.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

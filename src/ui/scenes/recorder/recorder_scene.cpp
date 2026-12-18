@@ -2,34 +2,28 @@
 /// @brief `RecorderScene`. See `recorder_scene.h`.
 
 #include "ui/scenes/recorder/recorder_scene.h"
-
 #include "base/error.h"
+#include "base/int_limits.h"
+#include "base/notify/notice_queue.h"
+#include "gui/l10n/strings.h"
+#include "project/setting_group.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/take_actions.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
 #include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/frame.h"
 
-#include "base/notify/notice_queue.h"
-
-#include "ui/scenes/bind/ports/ports.h"
-#include "ui/scenes/bind/target.h"
-#include "ui/widgets/grid/frame.h"
-
-#include "gui/l10n/strings.h"
-#include "project/setting_group.h"
-
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::recorder {
 
@@ -166,7 +160,7 @@ bool RecorderScene::on_enter(const SceneId& id) {
 
 	stopping_ = false;
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	blink_fired_step_ = base::kMaxOf<uint32_t>;
 
 	// `opened()`'s first two statements. `updatedRecordingStatus` has no member here
 	// (see the class docstring); the log wipe does, because the recording is about to make every

@@ -1,5 +1,4 @@
 #include "ui/widgets/oled/column_drawings.h"
-
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
@@ -13,12 +12,7 @@
 #include "ui/widgets/oled/page_drawing.h"
 #include "ui/widgets/oled/waveform.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

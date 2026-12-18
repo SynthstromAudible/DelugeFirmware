@@ -46,13 +46,7 @@
 #include "project/lane_play.h"
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::players {
 

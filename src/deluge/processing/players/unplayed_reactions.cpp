@@ -14,7 +14,7 @@
 #include "processing/players/reaction_counts.h"
 #include "processing/players/set_kind.h"
 #include "processing/sound/sound.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::players {
 

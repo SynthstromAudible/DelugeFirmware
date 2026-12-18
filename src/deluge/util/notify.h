@@ -12,9 +12,7 @@
 // themselves, same as they would for any other enum they use by value.
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp" // Error
-#include <cstddef>             // size_t, for the enum's underlying type below
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::l10n {
 enum class String : size_t;

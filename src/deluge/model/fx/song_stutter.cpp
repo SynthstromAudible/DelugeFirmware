@@ -35,8 +35,7 @@
 #include "playback/playback_handler.h"
 #include "util/structural_edit_probe.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

@@ -10,10 +10,7 @@
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

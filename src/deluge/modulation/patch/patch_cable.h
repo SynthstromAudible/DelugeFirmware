@@ -23,8 +23,7 @@
 #include "modulation/automation/auto_param.h"
 #include "project/param_automation.h"
 #include "synth/modulation/cable.h"
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 class Sound;
 class ParamManagerForTimeline;

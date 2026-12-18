@@ -25,9 +25,7 @@
 #include "effects/mod_fx.h"
 #include "effects/stutter.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -30,7 +30,6 @@
 
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/buttons.h"
-#include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -69,12 +68,8 @@
 #include "util/container/ordered_pos_vector.h"
 #include "util/notify.h"
 #include "util/played_automation.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <math.h>
-#include <optional>
-#include <string>
-#include <utility>
 
 namespace deluge::automation {
 

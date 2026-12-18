@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include <bit>
-#include <cstdint>
-#include <limits>
+import std.compat;
+
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
 #endif
 
+#include "base/int_limits.h"
 #include "dsp/core/high_word_asm.h"
 
 /// @file
@@ -161,13 +161,17 @@ template <uint8_t bits>
 /// Matches ARM `qadd`: saturating add, clamped to the signed 32-bit range.
 [[gnu::always_inline]] inline int32_t add_saturate(int32_t a, int32_t b) {
 	int64_t r = static_cast<int64_t>(a) + b;
-	return r > INT32_MAX ? INT32_MAX : (r < INT32_MIN ? INT32_MIN : static_cast<int32_t>(r));
+	return r > base::kMaxOf<std::int32_t>
+	           ? base::kMaxOf<std::int32_t>
+			   : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
 }
 
 /// Matches ARM `qsub`: saturating subtract, clamped to the signed 32-bit range.
 [[gnu::always_inline]] inline int32_t subtract_saturate(int32_t a, int32_t b) {
 	int64_t r = static_cast<int64_t>(a) - b;
-	return r > INT32_MAX ? INT32_MAX : (r < INT32_MIN ? INT32_MIN : static_cast<int32_t>(r));
+	return r > base::kMaxOf<std::int32_t>
+	           ? base::kMaxOf<std::int32_t>
+			   : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
 }
 
 [[gnu::always_inline]] constexpr int32_t q31_from_float(float value) {
@@ -189,7 +193,7 @@ template <uint8_t bits>
 
 	// saturate if |value| >= 1.f (vcvt.s32.f32 #31 saturates to INT32_MIN / INT32_MAX)
 	if (exponent >= 0) {
-		return negative ? std::numeric_limits<int32_t>::min() : std::numeric_limits<int32_t>::max();
+		return negative ? base::kMinOf<std::int32_t> : base::kMaxOf<std::int32_t>;
 	}
 
 	// |value| < 2^-31 truncates to 0; the shift would be >= the operand width.

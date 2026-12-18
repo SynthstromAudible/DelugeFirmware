@@ -2,7 +2,7 @@
 
 #include "model/note/note.h"
 #include "model/note/note_row.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::edits {
 

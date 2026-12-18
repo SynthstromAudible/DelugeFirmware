@@ -19,10 +19,7 @@
 
 #include "modulation/params/param.h" // params::LOCAL_LAST, kNumParams, FIRST_GLOBAL
 #include "synth/modulation/patch_source.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 /// The per-scope modulation data plane: the patch source values the matrix reads, and the param final
 /// values it writes out. Grouped into one POD so the synth core can own a single unit (the Phase-4 Voice

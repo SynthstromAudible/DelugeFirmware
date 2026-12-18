@@ -27,13 +27,7 @@
 #include "project/param_layers.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

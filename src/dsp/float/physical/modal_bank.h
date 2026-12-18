@@ -23,11 +23,7 @@
 #include "dsp/core/vectorize.h"
 #include "dsp/float/filter/svf.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::ModalBank<M>: M resonant modes per copy, each a band-pass SVF with its own left and right gain, in float,

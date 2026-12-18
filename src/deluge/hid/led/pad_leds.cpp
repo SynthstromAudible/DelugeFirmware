@@ -57,12 +57,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <optional>
+import std.compat;
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 using deluge::dsp::fixed::kSineTable;

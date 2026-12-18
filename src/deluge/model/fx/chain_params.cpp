@@ -27,9 +27,7 @@
 #include "plugin/types/param_mapping.h"
 #include "project/param_automation.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::model {
 

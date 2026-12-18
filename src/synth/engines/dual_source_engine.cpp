@@ -31,12 +31,8 @@
 #include "synth/voice/block_values.h"
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstdint>
-#include <optional>
-#include <span>
 
 namespace deluge::synth {
 

@@ -17,10 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"

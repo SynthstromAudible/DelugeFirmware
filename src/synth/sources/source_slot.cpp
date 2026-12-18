@@ -27,9 +27,7 @@
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
-#include <cstdint>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 namespace deluge::synth {
 

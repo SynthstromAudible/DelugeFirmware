@@ -23,17 +23,7 @@
 #include "dsp/float/wavetable/table_builder.h"
 #include "storage/audio/audio_file_format.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::storage {
 

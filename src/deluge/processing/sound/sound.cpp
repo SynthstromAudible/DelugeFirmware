@@ -141,19 +141,9 @@
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
+import std.compat;
 #include <cstddef>
-#include <cstdint>
 #include <cstring>
-#include <functional>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <utility>
 
 using namespace deluge;
 

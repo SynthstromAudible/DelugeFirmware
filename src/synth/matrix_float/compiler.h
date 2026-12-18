@@ -19,8 +19,7 @@
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/program.h"
 
-#include <array>
-#include <span>
+import std;
 
 /// @file
 /// @brief Compiles a layer's cables into a Program (interaction tier).

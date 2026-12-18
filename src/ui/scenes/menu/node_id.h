@@ -5,8 +5,7 @@
 ///        calls `assign_node_ids` before its checks, and the menu dump emits the ids it produces.
 #include "ui/scenes/menu/node.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

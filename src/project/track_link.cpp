@@ -6,9 +6,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

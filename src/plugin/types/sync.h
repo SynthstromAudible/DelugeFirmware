@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <algorithm>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::plugin {
 

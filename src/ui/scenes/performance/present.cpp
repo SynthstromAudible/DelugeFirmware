@@ -8,10 +8,7 @@
 #include "ui/views/grid/performance.h"
 #include "ui/views/oled/performance.h"
 
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::performance {
 

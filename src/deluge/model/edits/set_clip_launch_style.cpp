@@ -8,8 +8,7 @@
 #include "model/edits/row_notes.h"
 #include "model/song/song.h"
 #include "project/topology/ids.h"
-#include <cstdint>
-#include <expected>
+import std.compat;
 
 namespace deluge::edits {
 

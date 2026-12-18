@@ -18,11 +18,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed::timestretch {
 

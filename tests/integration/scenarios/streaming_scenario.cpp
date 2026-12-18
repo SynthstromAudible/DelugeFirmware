@@ -38,7 +38,6 @@
 #include <string>
 #include <strings.h> // strcasecmp
 #include <sys/stat.h>
-#include <sys/types.h>
 #include <unistd.h>
 #include <vector>
 

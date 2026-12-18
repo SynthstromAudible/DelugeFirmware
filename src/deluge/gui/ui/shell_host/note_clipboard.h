@@ -12,7 +12,7 @@
 #include "base/error.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 
-#include <cstdint>
+import std.compat;
 
 class Deserializer;
 class Serializer;

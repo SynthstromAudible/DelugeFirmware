@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

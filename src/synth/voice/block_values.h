@@ -20,10 +20,7 @@
 #include "dsp/fixed/filter/filter_modes.h" // LowPassSlot, HighPassSlot, FilterRoute
 #include "synth/modulation/patch_source.h"
 #include "synth/types/limits.h"
-#include <array>
-#include <bitset>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth {
 

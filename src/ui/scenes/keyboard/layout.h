@@ -5,8 +5,6 @@
 ///        every call.
 
 #include "gui/l10n/strings.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
 #include "ui/gfx/grid/rgb.h"
@@ -15,11 +13,9 @@
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/keyboard/notes.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::ui::scenes::keyboard {
 

@@ -6,8 +6,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/row_blink.h"
 #include "ui/widgets/grid/sidebar.h"
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

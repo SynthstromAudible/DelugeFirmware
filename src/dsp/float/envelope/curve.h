@@ -20,10 +20,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief main's envelope curve in float: a falling curve of k octaves, normalised to run from 1 to 0 whatever its

@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The slicer's host: `SlicerScene`'s `SliceOps`, performed with `SliceCore`.

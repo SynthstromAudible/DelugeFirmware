@@ -21,8 +21,7 @@
 #include "storage/save_dispatch.h"
 #include "storage/temp_swap.h"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 /// @brief How a document save ended.
 enum class DocumentSaveEvent : uint8_t {

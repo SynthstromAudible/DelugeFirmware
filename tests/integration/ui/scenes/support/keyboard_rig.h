@@ -7,41 +7,24 @@
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
+#include "base/notify/notice_queue.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "hid/display/display.h"
-#include "libdeluge/control_surface.h"
-#include "project/keyboard_state.h"
-#include "support/differential/differential.h"
-#include "support/mocks/fake_surfaces.h"
-#include "support/popup_capture.h"
-#include "support/real_services.h"
-#include "support/song_fixture.h"
-
-#include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/scenes/keyboard/keyboard_scene.h"
-#include "ui/scenes/registry.h"
-#include "ui/shell/input_lowering.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/router.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/service.h"
-#include "ui/shell/shell.h"
-
 #include "gui/ui/shell_host/keyboard_facts.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
+#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -52,20 +35,29 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
+#include "project/keyboard_state.h"
+#include "support/differential/differential.h"
+#include "support/mocks/fake_surfaces.h"
+#include "support/popup_capture.h"
+#include "support/real_services.h"
+#include "support/song_fixture.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
+#include "ui/shell/input_lowering.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
+#include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "board_config.h"
-#include "board_layout.hpp"
-#include "definitions_cxx.hpp"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "project/keyboard_state.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/scenes/bind/ports/ports.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -76,6 +68,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.music;
 
 /// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
 ///       `isButtonPressed` / `isShiftButtonPressed` read.

@@ -22,9 +22,7 @@
 /// Every helper is `constexpr`: the conversions and the division are core-language operations, so none needs
 /// `<cmath>`.
 
-#include <cstdint>
-#include <limits>
-#include <optional>
+import std.compat;
 
 namespace deluge::base {
 

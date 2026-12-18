@@ -29,15 +29,8 @@
 #include "dsp/float/shaping/macro_curves.h"
 #include "memory/heaps.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <tuple>
-#include <type_traits>
 
 namespace deluge::bench {
 

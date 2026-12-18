@@ -25,9 +25,7 @@
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine_table.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 /// @file
 /// @brief ModFx: chorus, dimension, flanger, warble and the phaser as one moded kernel of stereo frames.

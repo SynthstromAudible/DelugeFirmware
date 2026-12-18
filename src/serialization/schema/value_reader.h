@@ -6,12 +6,7 @@
 #include "serialization/schema/reader.h"
 #include "serialization/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

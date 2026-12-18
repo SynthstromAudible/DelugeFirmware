@@ -28,10 +28,7 @@
 #include "effects/saturation.h"
 #include "effects/stutter.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::effects {
 

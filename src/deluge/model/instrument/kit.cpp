@@ -96,16 +96,9 @@
 #include "util/sound_menu_open.h"
 #include "util/string.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <atomic>
+import std.compat;
 #include <cstddef>
-#include <cstdint>
 #include <cstring>
-#include <limits>
-#include <optional>
-#include <span>
-#include <variant>
-#include <vector>
 
 namespace params = deluge::modulation::params;
 

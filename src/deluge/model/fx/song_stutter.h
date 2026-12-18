@@ -24,7 +24,7 @@
 #include "effects/state.h"
 #include "effects/stutter.h"
 
-#include <cstdint>
+import std.compat;
 
 class ParamManager;
 

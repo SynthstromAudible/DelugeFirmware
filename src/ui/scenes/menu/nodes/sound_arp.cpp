@@ -27,9 +27,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

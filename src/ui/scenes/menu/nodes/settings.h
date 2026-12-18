@@ -95,11 +95,7 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-#include <array>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

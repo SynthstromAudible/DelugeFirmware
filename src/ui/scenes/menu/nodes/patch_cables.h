@@ -95,10 +95,7 @@
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/values.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

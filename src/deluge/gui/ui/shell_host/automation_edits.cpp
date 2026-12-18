@@ -74,14 +74,7 @@
 #include "project/param_node.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host::automation {
 

@@ -3,10 +3,7 @@
 #include "definitions.h"
 #include "memory/heaps.h"
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge {
 namespace {

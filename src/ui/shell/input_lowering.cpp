@@ -1,4 +1,5 @@
 #include "ui/shell/input_lowering.h"
+#include "base/int_limits.h"
 #include "libdeluge/control_surface.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -6,12 +7,7 @@
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/input.h"
 
-#include <algorithm>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::ui::shell {
 
@@ -307,7 +303,8 @@ void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_m
 		if (deferred_count_ > 0) {
 			DeferredEvent& last = deferred_[(deferred_head_ + deferred_count_ - 1) % kDeferredCapacity];
 			const int32_t sum = last.ev.value + edges;
-			if (last.ev.kind == DELUGE_EVENT_ENCODER && last.ev.x == index && sum >= INT8_MIN && sum <= INT8_MAX) {
+			if (last.ev.kind == DELUGE_EVENT_ENCODER && last.ev.x == index
+			    && sum >= base::kMinOf<int8_t> && sum <= base::kMaxOf<int8_t>) {
 				last.ev.value = static_cast<int16_t>(sum);
 				last.now_ms = now_ms;
 				last.time_us = time_us;

@@ -49,11 +49,7 @@
 #include "project/topology/ids.h"
 #include "util/functions.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <optional>
+import std.compat;
 
 extern "C" {}
 

@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::browser {
 

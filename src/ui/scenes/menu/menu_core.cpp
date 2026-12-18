@@ -27,9 +27,7 @@
 #include "ui/scenes/overlay/param_popup_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

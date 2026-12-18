@@ -4,8 +4,7 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/widgets/grid/row_colour.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

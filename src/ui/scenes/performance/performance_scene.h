@@ -1,6 +1,7 @@
 #pragma once
 #include "base/notify/dirty_set.h"
 #include "plugin/types/param.h"
+#include "project/clip_address.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/performance/performance_state.h"
@@ -13,13 +14,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include "project/clip_address.h"
-
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief `PerformanceScene`: the performance view, a root scene. Sixteen FX columns, one song param each; a pad sets

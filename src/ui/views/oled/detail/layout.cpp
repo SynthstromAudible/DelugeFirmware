@@ -6,10 +6,7 @@
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::views::oled::detail {
 

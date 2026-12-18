@@ -27,10 +27,7 @@
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/remote_controls.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::host::chains {
 

@@ -12,20 +12,17 @@ stands.
 from __future__ import annotations
 
 import functools
-import json
 import os
 import re
 import shlex
 import subprocess
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 from includes_scope import for_language, is_header
-from tidy_scope import compile_args, parse_findings, tidy_binary
+from tidy_scope import compile_args, parse_findings, shared_pass, tidy_for
 
-CHECKS = "-*,misc-include-cleaner"
 INSERTED = re.compile(r'^#include ([<"][^>"]+[>"])\n?$')
 
 
@@ -53,37 +50,6 @@ class Judgement:
     removals: tuple[Removal, ...]
     insertions: tuple[Insertion, ...]
     errors: tuple[str, ...]
-
-
-def command(
-    binary: str,
-    repo: Path,
-    rel_path: str,
-    flags: list[str],
-    ignore_headers: tuple[str, ...],
-    fixes: Path,
-    language: str,
-) -> list[str]:
-    """The clang-tidy command judging @p rel_path: the include check alone, its own configuration (so no .clang-tidy
-    applies), the ignore list, and no error limit."""
-    absolute = str(repo / rel_path)
-    options = {
-        "CheckOptions": {"misc-include-cleaner.IgnoreHeaders": ";".join(ignore_headers)}
-    }
-    cmd = [
-        binary,
-        "--quiet",
-        f"--checks={CHECKS}",
-        f"--config={json.dumps(options)}",
-        f"--header-filter=^{re.escape(absolute)}$",
-        "--extra-arg=-ferror-limit=0",
-        f"--export-fixes={fixes}",
-        absolute,
-        "--",
-    ]
-    if is_header(rel_path):
-        cmd += ["-x", f"{language}-header"]
-    return cmd + flags
 
 
 def parse(
@@ -121,35 +87,25 @@ def judge(
     entry: dict,
     ignore_headers: tuple[str, ...],
     language: str,
+    full: bool = False,
+    tree: str | None = None,
 ) -> Judgement:
     """misc-include-cleaner's judgement of @p rel_path compiled with @p entry's flags, as @p language ("c" or
-    "c++")."""
-    with tempfile.TemporaryDirectory() as scratch:
-        fixes = Path(scratch) / "fixes.yaml"
-        result = subprocess.run(
-            command(
-                tidy_binary(),
-                repo,
-                rel_path,
-                for_language(compile_args(entry), language),
-                ignore_headers,
-                fixes,
-                language,
-            ),
-            cwd=entry["directory"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        )
-        exported = fixes.read_text() if fixes.exists() else ""
-    return parse(
-        exported,
-        result.stdout + result.stderr,
+    "c++"): from the shared pass the clang-tidy and shape gates read too when @p full (tidy_scope.shared_pass()),
+    kept for @p tree, the staged tree's id."""
+    found = shared_pass(
         repo,
         rel_path,
-        (repo / rel_path).read_bytes(),
+        entry["directory"],
+        for_language(compile_args(entry), language),
+        language,
+        ignore_headers,
+        tidy_for(entry),
+        full=full,
+        tree=tree,
+    )
+    return parse(
+        found.fixes, found.output, repo, rel_path, (repo / rel_path).read_bytes()
     )
 
 

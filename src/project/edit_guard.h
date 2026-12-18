@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @brief Exclude the render, unless the caller is the render itself, before a structural edit to a container the
 /// render may read; supplied by the host at link time.

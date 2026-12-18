@@ -24,11 +24,8 @@
 #include "util/boot.h"
 #include "util/containers.h"
 #include "util/pack.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <cstring>
-#include <optional>
-#include <utility>
 
 #define MAX_DIR_LINES 25
 

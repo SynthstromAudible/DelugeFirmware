@@ -19,12 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <utility>
+import std.compat;
 
 class InstrumentClip;
 class Song;

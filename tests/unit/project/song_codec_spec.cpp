@@ -1,5 +1,4 @@
 #include "codec_support.h"
-#include "music/scales.h"
 #include "plugin/types/sync.h"
 #include "project/codec.h"
 #include "project/groove.h"
@@ -15,6 +14,8 @@
 #include "support/printers/song_settings_printer.h"
 
 #include <cstdint>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

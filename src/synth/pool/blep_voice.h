@@ -27,10 +27,7 @@
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief The float voice slice's voice as pool stages: a BLEP oscillator, an SVF and an envelope amplifier, each an

@@ -2,10 +2,7 @@
 
 #include "ui/gfx/grid/palette.h"
 #include "ui/widgets/grid/rows.h"
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

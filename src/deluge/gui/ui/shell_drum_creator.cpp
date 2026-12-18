@@ -34,10 +34,7 @@
 
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
-#include <iterator>
-#include <optional>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::gui::ui {
 

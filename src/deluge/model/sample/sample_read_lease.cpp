@@ -25,10 +25,7 @@
 #include "storage/audio/stream/sample_stream.h"
 #include "storage/cluster/cluster.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 SampleReadLease::~SampleReadLease() {
 	let_go();

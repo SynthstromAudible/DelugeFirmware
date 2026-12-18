@@ -49,10 +49,7 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/node.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::relevance {
 

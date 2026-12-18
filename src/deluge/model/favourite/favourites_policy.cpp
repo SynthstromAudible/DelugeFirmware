@@ -1,9 +1,7 @@
 #include "model/favourite/favourites_policy.h"
 #include "storage/byte_channel.h"
 
-#include <cstdint>
-#include <deque>
-#include <utility>
+import std.compat;
 
 namespace deluge::favourites {
 

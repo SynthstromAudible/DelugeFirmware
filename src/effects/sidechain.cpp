@@ -21,7 +21,7 @@
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "effects/state.h"
 #include "plugin/types/sync.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::effects {
 

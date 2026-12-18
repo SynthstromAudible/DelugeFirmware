@@ -23,12 +23,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 

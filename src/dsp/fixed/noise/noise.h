@@ -19,8 +19,7 @@
 #include "dsp/core/concepts.h"
 #include "dsp/fixed/noise/cong.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief SeededNoise: a private noise stream as a generator component.

@@ -16,7 +16,7 @@
  */
 
 #include "model/sample/sample_perc_cache_zone.h"
-#include <cstdint>
+import std.compat;
 
 SamplePercCacheZone::SamplePercCacheZone(int32_t newStartPos) {
 	startPos = newStartPos;

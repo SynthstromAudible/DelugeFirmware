@@ -9,8 +9,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/pages.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

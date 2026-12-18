@@ -3,8 +3,7 @@
 #include "ui/gfx/grid/tween.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

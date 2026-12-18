@@ -33,9 +33,8 @@
 #include "util/functions.h"
 #include "util/string.h"
 
-#include <cstdint>
+import std.compat;
 #include <string.h>
-#include <string>
 
 // The channel (0) and note (0) defaults come from DocDrum's member initializers, applied when adoptDrum binds the
 // record (the ctor runs before the drum is bound, so it can't write the model here).

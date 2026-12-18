@@ -50,15 +50,7 @@
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <limits>
-#include <memory>
-#include <new>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

@@ -16,7 +16,6 @@
  */
 
 #include "model/edits/scale_snapshot.h"
-
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
@@ -30,19 +29,11 @@
 #include "model/output.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
-#include "music/key.h"
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <memory>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
+import deluge.music;
 
 namespace deluge::edits {
 

@@ -21,12 +21,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <algorithm>
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The rotated wavetable's arithmetic (the wavetable design §1.2, §2.2, §2.4): one cycle is the segment through

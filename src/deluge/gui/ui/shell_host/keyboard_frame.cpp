@@ -8,7 +8,7 @@
 #include "hid/led/pad_leds.h"
 #include "project/clip_address.h"
 
-#include <cstring>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

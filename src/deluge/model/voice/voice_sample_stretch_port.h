@@ -23,9 +23,7 @@
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 class Sample;
 class SamplePlaybackGuide;

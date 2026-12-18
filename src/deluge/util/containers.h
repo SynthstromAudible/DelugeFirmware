@@ -1,17 +1,7 @@
 #pragma once
 #include "memory/external_allocator.h"
 #include "memory/fast_allocator.h"
-#include <deque>
-#include <forward_list>
-#include <functional>
-#include <list>
-#include <map>
-#include <queue>
-#include <set>
-#include <stack>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge {
 // For most purposes containers relying on a fallback allocation strategy should be fine.

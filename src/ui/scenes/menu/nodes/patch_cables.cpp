@@ -65,15 +65,7 @@
 #include "project/device_settings.h"
 #include "synth/modulation/cable.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -887,7 +879,7 @@ std::optional<deluge::ui::scenes::bind::WriteRequest> cable_request(const MenuCo
 	// `PatchCableStrength::writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`):
 	// "rescale from 5000 to 2^30. The magic constant is ((2^30)/5000), shifted 32 bits for precision
 	// ((1<<(30+32))/5000)".
-	const int64_t magic_constant = (INT64_C(922337203685477) * 5000) / plugin::kCableMenuMax;
+	const int64_t magic_constant = (int64_t{922337203685477} * 5000) / plugin::kCableMenuMax;
 	return deluge::ui::scenes::bind::WriteRequest{
 	    .target = {.kind = deluge::ui::scenes::bind::Target::Kind::CABLE, .param = address->id},
 	    .where = ctx.addresses,

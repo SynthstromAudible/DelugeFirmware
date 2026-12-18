@@ -20,8 +20,7 @@
 #include "synth/engines/dual_source_engine.h"
 #include "synth/engines/engine.h"
 #include "synth/types/limits.h"
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

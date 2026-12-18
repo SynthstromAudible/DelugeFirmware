@@ -23,8 +23,7 @@
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Svf: the state-variable filter as a processor kernel.

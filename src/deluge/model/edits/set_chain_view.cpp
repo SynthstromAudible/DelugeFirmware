@@ -8,11 +8,7 @@
 #include "model/project_bridge/chain_bridge.h"
 #include "project/fx_chain.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -44,10 +44,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "processing/engines/audio_engine.h"
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <optional>
+import std.compat;
 
 Action::Action(ActionType newActionType) {
 	firstConsequence = nullptr;

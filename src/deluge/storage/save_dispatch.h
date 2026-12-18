@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <string>
+import std;
 
 namespace deluge::storage {
 

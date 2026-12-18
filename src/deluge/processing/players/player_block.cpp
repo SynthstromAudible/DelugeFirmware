@@ -45,12 +45,7 @@
 #include "project/lane_play.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::players {
 

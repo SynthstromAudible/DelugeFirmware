@@ -28,10 +28,7 @@
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/vca/pan.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief Granular: the granular effect as one processor kernel of stereo frames.

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstddef>
+import std.compat;
 #include <etl/intrusive_links.h>
 
 inline constexpr size_t kRenderingDrumsLinkId = 0;

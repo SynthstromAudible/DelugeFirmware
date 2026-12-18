@@ -35,13 +35,7 @@
 #include "storage/flash_storage.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <list>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

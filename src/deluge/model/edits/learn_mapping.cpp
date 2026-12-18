@@ -36,12 +36,7 @@
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

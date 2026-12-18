@@ -19,11 +19,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "serialization/value.h"
-#include <expected>
-#include <optional>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

@@ -20,8 +20,7 @@
 #include "dsp/core/phasor.h" // deluge::dsp::Phasor
 #include "dsp/core/ramp.h"   // deluge::dsp::Ramp
 #include "synth/sources/source.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::synth {
 

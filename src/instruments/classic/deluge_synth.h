@@ -33,10 +33,7 @@
 #include "synth/voice/sound_config.h"
 #include "synth/voice/voice_host.h"
 
-#include <bitset>
-#include <cstdint>
-#include <expected>
-#include <utility>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

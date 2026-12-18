@@ -33,9 +33,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
-#include <cstdint>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

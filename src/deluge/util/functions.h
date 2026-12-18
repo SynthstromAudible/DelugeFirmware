@@ -17,22 +17,19 @@
 
 #pragma once
 #include "base/string_format.h"
-#include "libdeluge/types.h"
-#include "music/western/spelling.h"
-
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/triangle.h"
+#include "libdeluge/types.h"
 #include "project/track_kind.h"
 #include "util/cfunctions.h" // IWYU pragma: export — the helpers with C linkage, which the legacy tree reaches here
 #include "util/name_compare.h" // IWYU pragma: export — strcmpspecial and the other name comparisons, which the legacy tree reaches here
 #include "util/synth_noise.h"
-#include <bit>
-#include <cstdint>
-#include <cstring>
+
 #include <etl/string.h>
-#include <optional>
-#include <string>
+
+import std.compat;
+import deluge.music;
 
 class UI;
 

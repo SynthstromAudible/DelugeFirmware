@@ -33,8 +33,7 @@
 
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief MI's FM drum envelope curve, the level after each 256th of the decay.

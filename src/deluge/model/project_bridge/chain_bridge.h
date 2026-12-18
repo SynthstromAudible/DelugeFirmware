@@ -25,9 +25,7 @@
 #include "project/song.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class Output;
 class Song;

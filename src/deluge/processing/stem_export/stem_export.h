@@ -24,8 +24,7 @@
 #include "io/stall_bound.h"
 #include "processing/sound/sound_drum.h"
 #include "runtime/app_loop.h"
-#include <cstdint>
-#include <string>
+import std.compat;
 
 class Output;
 class Clip;

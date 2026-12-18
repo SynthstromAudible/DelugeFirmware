@@ -45,9 +45,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/transport.h"
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

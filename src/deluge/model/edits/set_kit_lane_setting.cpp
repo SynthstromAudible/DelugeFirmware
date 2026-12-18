@@ -15,9 +15,7 @@
 #include "plugin/types/setting.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::edits {
 

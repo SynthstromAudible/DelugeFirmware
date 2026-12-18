@@ -18,11 +18,9 @@
 #pragma once
 
 #include "dsp/fixed/tables/cent_adjust.h"
-#include "music/western/note_names.h"
 #include "plugin/types/rate_tables.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 // NOTE: the preset name table (chordNames), which needs gui/l10n, lives in util/lookuptables/preset_tables.h, so
 // this header stays a leaf of numeric DSP tables (no gui/ or model/ reach). Include preset_tables.h for it.
@@ -48,30 +46,6 @@ extern const int32_t noteIntervalTable[12];
 // The sidechain's rate tables are plugin data (plugin/types/rate_tables.h).
 inline constexpr const auto& attackRateTable = deluge::plugin::kSidechainAttackRates;
 inline constexpr const auto& releaseRateTable = deluge::plugin::kSidechainReleaseRates;
-
-// The note-name tables are music's (music/note_names.h), laid out by pitch class under the names the
-// app's callers index.
-inline constexpr std::array<char, 12> noteCodeToNoteLetter = [] {
-	std::array<char, 12> letters{};
-	for (int32_t pitchClass = 0; pitchClass < 12; pitchClass++) {
-		letters[pitchClass] = deluge::music::western::note_letter(pitchClass, true);
-	}
-	return letters;
-}();
-inline constexpr std::array<char, 12> noteCodeToNoteLetterFlats = [] {
-	std::array<char, 12> letters{};
-	for (int32_t pitchClass = 0; pitchClass < 12; pitchClass++) {
-		letters[pitchClass] = deluge::music::western::note_letter(pitchClass, false);
-	}
-	return letters;
-}();
-inline constexpr std::array<bool, 12> noteCodeIsSharp = [] {
-	std::array<bool, 12> black{};
-	for (int32_t pitchClass = 0; pitchClass < 12; pitchClass++) {
-		black[pitchClass] = deluge::music::western::is_accidental(pitchClass);
-	}
-	return black;
-}();
 
 #define MAX_CHORD_TYPES 9
 #define MAX_CHORD_NOTES 4

@@ -18,10 +18,7 @@
 
 #include "dsp/core/fixed_point.h"
 #include "synth/sources/source.h" // Source, SourceBlock, BlockControls
-#include <algorithm>              // std::ranges::fill
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

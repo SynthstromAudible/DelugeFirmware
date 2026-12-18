@@ -17,9 +17,7 @@
 #include "instruments/classic/mod_matrix.h"
 #include "instruments/classic/cable_records.h"
 #include "synth/modulation/cable.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

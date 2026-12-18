@@ -26,12 +26,7 @@
 #include "storage/byte_channel.h" // noteIoTier, for the inline read
 #include "util/boot.h"
 #include "util/notify.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 

@@ -31,9 +31,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/voice_inputs.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 using deluge::synth::NoteSetup;

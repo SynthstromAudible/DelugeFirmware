@@ -23,11 +23,7 @@
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/wavetable/table.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 #include <argon.hpp>
 

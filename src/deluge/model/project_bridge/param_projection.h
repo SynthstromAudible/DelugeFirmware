@@ -19,8 +19,7 @@
 
 #include "project/param_automation.h"
 
-#include <cstdint>
-#include <vector>
+import std.compat;
 
 class AutoParam;
 class ParamSet;

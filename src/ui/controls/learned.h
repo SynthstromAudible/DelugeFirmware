@@ -30,10 +30,7 @@
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::controls {
 

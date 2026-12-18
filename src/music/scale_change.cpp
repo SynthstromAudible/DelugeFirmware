@@ -1,16 +1,9 @@
-#include "music/scale_change.h"
+module;
 
 #include "base/panic.h"
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_mapper.h"
-#include "music/western/degree_letters.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

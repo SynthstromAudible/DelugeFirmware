@@ -9,11 +9,7 @@
 #include "base/notify/notice_queue.h"
 #include "ui/shell/scene.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

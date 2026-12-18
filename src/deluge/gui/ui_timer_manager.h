@@ -20,9 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// How long the "ui routine" job waits before it runs again, in µs, when the next timer is
 /// @p remainingSamples away on the render's sample clock (zero or less: already due).

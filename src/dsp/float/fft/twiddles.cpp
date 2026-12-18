@@ -74,11 +74,7 @@
 #include "dsp/float/fft/complex.h"
 
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 

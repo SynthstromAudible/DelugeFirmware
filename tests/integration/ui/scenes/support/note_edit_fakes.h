@@ -4,7 +4,6 @@
 /// @brief Recording fakes of the note-editing and arrangement ports, for the scenes' specs: each records every call as
 ///        a line and answers reads from public maps and fields.
 
-#include "music/scales.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/iterance.h"
@@ -43,6 +42,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::spec {
 

@@ -11,10 +11,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

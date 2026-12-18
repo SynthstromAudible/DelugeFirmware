@@ -21,8 +21,7 @@
 #include "memory/heaps.h"
 #include "model/project_bridge/lane_target.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// How the interaction tier moves the playhead while the render can tick.
 ///

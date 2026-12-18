@@ -22,10 +22,7 @@
 #include <clap/host.h>
 #include <clap/plugin.h>
 
-#include <array>
-#include <cstddef>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The slot kinds: a compile-time list of the built-in effects, made a runtime table. Adding a kind is one

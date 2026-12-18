@@ -25,10 +25,7 @@
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/modal_voice.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief The modal resonator's shapes (string, bar, marimba bar, membrane, plate, bell) as mode tables, and the

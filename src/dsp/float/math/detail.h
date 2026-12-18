@@ -23,10 +23,8 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cstdint>
-#include <numbers>
 
 namespace deluge::dsp::fp::detail {
 

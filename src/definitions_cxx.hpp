@@ -48,11 +48,7 @@
 #include "ui/widgets/core/metrics.h"
 #include "util/misc.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1

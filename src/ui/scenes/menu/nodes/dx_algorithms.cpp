@@ -1,9 +1,6 @@
 #include "ui/scenes/menu/nodes/dx_algorithms.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

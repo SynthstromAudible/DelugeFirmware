@@ -18,7 +18,6 @@
 #include "libdeluge/usb.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
@@ -35,15 +34,9 @@
 #include "board_config.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/device_settings.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 namespace {

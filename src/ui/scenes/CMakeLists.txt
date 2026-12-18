@@ -225,7 +225,6 @@ target_link_libraries(deluge_ui_scenes PUBLIC deluge_ui_shell deluge_ui_scenes_b
                                               deluge_ui_views_grid deluge_base
                                               deluge_l10n deluge_arp)
 target_compile_options(deluge_ui_scenes PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
-set_target_properties(deluge_ui_scenes PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES)
 # UI code, run at menu and input rate: built for size, as deluge_ui_scenes_bind is.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_ui_scenes)

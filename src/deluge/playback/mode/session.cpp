@@ -52,15 +52,8 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
-#include <algorithm>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
+import std.compat;
 #include <string.h>
-#include <utility>
 // #include <algorithm>
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"

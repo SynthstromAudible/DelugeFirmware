@@ -18,11 +18,7 @@
 #include "project/note_address.h"
 #include "util/exceptions.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

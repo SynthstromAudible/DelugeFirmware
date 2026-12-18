@@ -1,8 +1,7 @@
 #pragma once
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The sample marker editor's screen: the selected marker's name, the loop lock, and where the marker sits.

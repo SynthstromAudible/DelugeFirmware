@@ -1,9 +1,9 @@
-#include "music/pitch_class_set.h"
+module;
+
 #include "base/panic.h"
-#include "music/pitch.h"
-#include <bit>
-#include <cstdint>
-#include <optional>
+
+module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

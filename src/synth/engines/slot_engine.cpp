@@ -26,9 +26,7 @@
 #include "synth/voice/sound_config.h"
 #include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth {
 

@@ -8,10 +8,7 @@
 #include "project/param_address.h"
 #include "project/param_layers.h"
 
-#include <cstdint>
-#include <functional>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 struct LaneTarget;

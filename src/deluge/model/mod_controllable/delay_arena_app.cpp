@@ -24,9 +24,7 @@
 #include "runtime/app_loop.h"
 #include "util/structural_edit_probe.h"
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::model {
 namespace {

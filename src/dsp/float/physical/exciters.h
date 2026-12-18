@@ -20,10 +20,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Exciters for the resonators (a noise burst, a mallet, particles and an open-loop bow), each four samples a

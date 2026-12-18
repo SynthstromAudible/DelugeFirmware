@@ -6,11 +6,7 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::shell {
 

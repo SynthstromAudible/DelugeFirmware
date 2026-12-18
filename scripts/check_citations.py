@@ -49,8 +49,8 @@ REPO = Path(__file__).resolve().parent.parent
 
 # Where citations are read, and what they may point into: the legacy tree.
 SCAN_ROOT = "src/deluge"
-SCAN_SUFFIXES = {".h", ".hpp", ".cpp", ".txt", ".md"}
-CITED_SUFFIXES = {".h", ".hpp", ".cpp", ".c"}
+SCAN_SUFFIXES = {".h", ".hpp", ".cpp", ".cppm", ".txt", ".md"}
+CITED_SUFFIXES = {".h", ".hpp", ".cpp", ".cppm", ".c"}
 
 # `path.ext:N` or `path.ext:N-M`. The path may be any suffix of the real one; `resolve` turns it
 # into a repo path.

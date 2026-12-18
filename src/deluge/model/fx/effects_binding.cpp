@@ -25,9 +25,7 @@
 #include "modulation/sync.h"
 #include "storage/flash_storage.h"
 #include "util/structural_edit_probe.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::model {
 

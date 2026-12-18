@@ -20,11 +20,7 @@
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/values.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

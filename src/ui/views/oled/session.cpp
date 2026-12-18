@@ -7,9 +7,7 @@
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/timeline_strips.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

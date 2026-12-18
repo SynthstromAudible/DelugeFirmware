@@ -21,8 +21,7 @@
 #include "dsp/fixed/sample_read/read_head.h"
 #include "libdeluge/types.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Sample;
 class SamplePlaybackGuide;

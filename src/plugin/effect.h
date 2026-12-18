@@ -22,9 +22,7 @@
 #include "plugin/plugin.h"
 #include "plugin/types/param.h"
 
-#include <concepts>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The effect concept, the instrument concept's sibling: CLAP's plugin without notes, a stereo block processed

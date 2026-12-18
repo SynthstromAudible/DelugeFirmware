@@ -47,15 +47,7 @@
 #include "serialization/tree.h"
 #include "util/misc.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <functional>
-#include <iterator>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::bridge {
 

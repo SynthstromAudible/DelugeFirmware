@@ -29,10 +29,7 @@
 #include "project/owner_plugin.h"
 #include "synth/modulation/envelope_state.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::l10n {
 

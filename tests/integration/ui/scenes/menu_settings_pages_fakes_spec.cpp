@@ -3,13 +3,27 @@
 ///        song behind the menu: what a page shows is the fake's value, and what a turn writes reaches the fake's
 ///        store.
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "music/pitch_class_set.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "midi/device_id.h"
+#include "project/device_settings.h"
+#include "project/features.h"
+#include "project/instrument_slot.h"
+#include "project/midi_command.h"
 #include "project/song.h"
 #include "serialization/value.h"
+#include "support/fake_host_rig.h"
+#include "support/fake_menu_shell.h"
+#include "support/mocks/fake_surfaces.h"
+#include "support/popup_capture.h"
+#include "support/printers/learned_binding_printer.h"
 #include "support/scale_presets.h"
+#include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -24,26 +38,9 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/registry.h"
-
-#include "base/notify/dirty_set.h"
-#include "gui/l10n/l10n.h"
-#include "instruments/classic/sound_state.h"
-#include "instruments/classic/state_access.h"
-#include "midi/device_id.h"
-#include "project/device_settings.h"
-#include "project/features.h"
-#include "project/instrument_slot.h"
-#include "project/midi_command.h"
-#include "ui/gfx/oled/glyphs.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-
-#include "support/fake_host_rig.h"
-#include "support/fake_menu_shell.h"
-#include "support/mocks/fake_surfaces.h"
-#include "support/popup_capture.h"
-#include "support/printers/learned_binding_printer.h"
 
 #include <array>
 #include <cstddef>
@@ -57,6 +54,8 @@
 
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
+
+import deluge.music;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

@@ -20,7 +20,7 @@
 #include "project/midi_device_ref.h"
 #include "serialization/value.h"
 
-#include <optional>
+import std;
 
 namespace deluge::project {
 

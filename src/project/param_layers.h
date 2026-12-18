@@ -3,8 +3,7 @@
 // The arithmetic of param value layers: value = clamp(baseline + clipOffset + nodeOffset). Offsets are unclamped and
 // saturate, never wrap; the resolved value clamps to the param's range.
 
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace deluge::project {
 

@@ -21,11 +21,7 @@
 #include "synth/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h" // the shape vocabulary + va_shape::Wave
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::synth {
 

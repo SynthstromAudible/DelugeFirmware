@@ -29,9 +29,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 class Song;

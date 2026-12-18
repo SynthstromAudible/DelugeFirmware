@@ -24,8 +24,7 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
 #include "storage/flash_storage.h"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui {
 

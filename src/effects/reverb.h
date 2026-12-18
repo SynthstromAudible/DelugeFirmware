@@ -26,11 +26,7 @@
 #include "effects/sidechain.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

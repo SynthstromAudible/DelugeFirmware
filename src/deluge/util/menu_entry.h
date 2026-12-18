@@ -79,7 +79,7 @@
 #include "board_layout.hpp"
 #include "ui/gfx/grid/rgb.h"
 
-#include <cstdint>
+import std.compat;
 
 class Clip;
 

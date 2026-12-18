@@ -21,10 +21,7 @@
 #include "dsp/fixed/sample_read/frame_source.h"
 
 #include <argon.hpp>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 namespace deluge::dsp::fixed::sample_read {
 

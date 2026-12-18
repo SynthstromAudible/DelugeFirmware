@@ -33,11 +33,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

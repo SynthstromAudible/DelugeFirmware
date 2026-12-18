@@ -1,24 +1,17 @@
 #include "util/string.h"
-
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "music/western/spelling.h"
 #include "printf.h"
 #include "util/c_string.h" // intToHex
 #include "util/etl_string.h"
-#include "util/lookuptables/lookuptables.h"
+#include "util/lookuptables/note_letters.h"
 #include "util/try.h"
-#include <algorithm>
-#include <array>
-#include <cctype>
-#include <cstdint>
-#include <cstring>
+
 #include <etl/string.h>
-#include <expected>
-#include <string>
-#include <string_view>
 #include <strings.h> // strncasecmp
-#include <system_error>
+
+import std.compat;
+import deluge.music;
 
 extern "C" {}
 

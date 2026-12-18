@@ -1,10 +1,7 @@
 #pragma once
 #include "base/error.h"
 #include "base/string_format.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 extern "C" {}
 

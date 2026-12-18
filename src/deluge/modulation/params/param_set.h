@@ -27,11 +27,7 @@
 #include "modulation/params/param_collection.h"
 #include "processing/players/set_kind.h"
 #include "project/param_automation.h"
-#include <array>
-#include <cstdint>
-#include <initializer_list>
-#include <memory>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 struct DocParamSet;

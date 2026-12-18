@@ -31,11 +31,7 @@
 #include "storage/load/song_loader.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::hid::encoders {
 

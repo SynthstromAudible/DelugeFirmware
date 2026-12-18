@@ -5,9 +5,7 @@
 #include "ui/widgets/oled/routing.h"
 #include "ui/widgets/oled/values.h"
 
-#include <array>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The menu's patch-cable screens beyond its lists: the cable strength page.

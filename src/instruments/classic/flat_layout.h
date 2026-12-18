@@ -24,11 +24,7 @@
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
 
-#include <cstdint>
-#include <expected>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 /// @file
 /// @brief A sound's settings in the file's flat layout, inside the library: the codec's parse form (a file's keys

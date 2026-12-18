@@ -1,5 +1,5 @@
 #include "playback/clock_output_scheduler.h"
-#include <cstdint>
+import std.compat;
 
 ClockSchedulingResult computeExternalClockSchedule(int64_t lastTickDone, int64_t lastInputTickReceived,
                                                    uint32_t internalTicksPer, uint32_t outTicksPer,

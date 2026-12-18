@@ -9,8 +9,7 @@
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

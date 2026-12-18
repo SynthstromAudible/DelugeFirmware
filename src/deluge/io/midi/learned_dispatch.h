@@ -22,7 +22,7 @@
 ///        the app's facts, sink and takeover states. Defined with the scenes' host, which holds them
 ///        (gui/ui/shell_host/learned_dispatch.cpp).
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::midi {
 class Device;

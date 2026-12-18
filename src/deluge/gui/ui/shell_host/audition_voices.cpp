@@ -30,7 +30,6 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
-#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
@@ -48,10 +47,9 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

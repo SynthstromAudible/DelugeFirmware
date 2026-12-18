@@ -22,16 +22,7 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <cstdlib>
-#include <expected>
-#include <limits>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

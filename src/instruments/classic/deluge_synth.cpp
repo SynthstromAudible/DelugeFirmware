@@ -33,11 +33,7 @@
 #include "synth/voice/unison.h"
 #include "synth/voice/voicing_state.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <utility>
+import std.compat;
 
 namespace deluge::instruments::classic {
 namespace {

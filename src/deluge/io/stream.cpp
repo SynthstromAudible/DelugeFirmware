@@ -7,12 +7,7 @@
 #include "libdeluge/stream_io.h"
 #include "libdeluge/types.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::io {
 

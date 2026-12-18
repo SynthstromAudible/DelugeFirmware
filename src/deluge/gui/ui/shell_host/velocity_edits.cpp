@@ -61,15 +61,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

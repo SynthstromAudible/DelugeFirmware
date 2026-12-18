@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 // NOTE: deliberately NOT `deluge::sample` -- that collides with the unrelated
 // `deluge::gui::menu_item::sample` namespace (repeat.h et al.) and makes unqualified `sample::`

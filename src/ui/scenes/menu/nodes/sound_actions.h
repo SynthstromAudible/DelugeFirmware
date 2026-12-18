@@ -59,10 +59,7 @@
 #include "ui/scenes/menu/nodes/sound_osc.h" // sample0_recorder, sample1_recorder
 #include "ui/scenes/menu/relevance.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

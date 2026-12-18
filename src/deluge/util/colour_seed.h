@@ -4,8 +4,7 @@
 /// @brief The colour seed a song's new clips and rows take their colours from (`project::colour_offset_for`): the
 ///        clock's on the device, a fixed one on a host build, or one a harness pinned.
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge {
 

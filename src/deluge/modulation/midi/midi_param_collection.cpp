@@ -46,15 +46,8 @@
 #include "project/param_automation.h"
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
-#include <algorithm>
+import std.compat;
 #include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <new>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
 
 using deluge::project::EditGuard;
 using deluge::project::ModelEdit;

@@ -25,8 +25,7 @@
 #include "dsp/fixed/pitch_shift/waveform_aligner.h"
 #include "dsp/fixed/sample_format.h" // kMaxSampleValue
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The live pitch shifter's next hop: where its new head starts, and how long the hop runs.

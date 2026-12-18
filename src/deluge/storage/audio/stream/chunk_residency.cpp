@@ -25,7 +25,7 @@
 #include "deluge_storage_resource.h" // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
 #include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/sample_stream.h"
-#include <cstdint>
+import std.compat;
 
 // Resource-manager Source callbacks (contract documented in deluge_storage_resource.h and chunk_residency.h).
 // `owner` is the Sample* registered by deluge_streaming_define_asset() below. The chunk IS the

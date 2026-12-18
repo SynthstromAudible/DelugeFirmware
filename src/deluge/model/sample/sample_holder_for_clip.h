@@ -20,7 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/sample/sample_holder.h"
 #include "storage/audio/audio_file_holder.h"
-#include <cstdint>
+import std.compat;
 
 class SampleHolderForClip final : public SampleHolder {
 public:

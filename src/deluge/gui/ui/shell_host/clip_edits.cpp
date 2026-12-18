@@ -10,18 +10,17 @@
 #include "gui/ui/shell_host/clip_edits.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "board_layout.hpp"
-#include "gui/ui/shell_host/clip_screen.h"
-#include "gui/ui/shell_host/drum_creator.h"
-#include "gui/ui/shell_host/knob_focus.h"
-
 #include "board_config.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/clip_screen.h"
+#include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -49,9 +48,6 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/scales.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -69,25 +65,8 @@
 #include "util/notify.h"
 #include "util/synth_noise.h"
 
-#include "base/error.h"
-#include "board_layout.hpp"
-#include "modulation/action/action_type.h"
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/scales.h"
-#include "project/keyboard_state.h"
-#include "project/note_params.h"
-#include "project/track_kind.h"
-#include <algorithm>
-#include <concepts>
-#include <cstdint>
-#include <iterator>
-#include <limits>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

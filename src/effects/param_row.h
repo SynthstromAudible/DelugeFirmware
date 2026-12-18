@@ -25,9 +25,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

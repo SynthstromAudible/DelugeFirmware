@@ -5,9 +5,7 @@
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/timeline_strips.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The editing moments: zoom, quantize, a held step, the automation lane, the slicer, moving a kit row,

@@ -6,10 +6,7 @@
 #include "serialization/schema/containers.h"
 #include "serialization/schema/descriptor.h"
 
-#include <optional>
-#include <string_view>
-#include <type_traits>
-#include <variant>
+import std;
 
 namespace deluge::serialization::schema {
 namespace detail {

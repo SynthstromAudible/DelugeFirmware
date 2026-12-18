@@ -7,13 +7,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::shell {
 

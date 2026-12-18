@@ -18,8 +18,7 @@
 
 #include "dsp/core/sample.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The wavetable build's per-sample loops in NEON: a band's peak magnitude, and its quantisation to int16.

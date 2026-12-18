@@ -20,11 +20,7 @@
 #include "base/function_ref.h"
 #include "modulation/params/param_manager.h" // ParamManager (stored by value)
 #include "project/param_address.h"
-#include <cstdint>
-#include <list>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 class Clip;
 class Drum;

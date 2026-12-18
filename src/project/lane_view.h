@@ -20,10 +20,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::project {
 

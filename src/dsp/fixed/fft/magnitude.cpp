@@ -17,12 +17,7 @@
 #include "dsp/fixed/fft/magnitude.h"
 #include "dsp/fixed/fft/complex.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <cstdint>
-#include <limits>
-#include <utility>
+import std.compat;
 
 namespace deluge::dsp::fixed::fft {
 

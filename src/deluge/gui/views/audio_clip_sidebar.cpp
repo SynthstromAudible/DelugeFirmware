@@ -28,8 +28,7 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 bool renderAudioClipSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {

@@ -20,7 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "project/topology/ids.h"
-#include <cstddef>
+import std.compat;
 
 /// @brief A clip's linear recording begun, by id: undo aborts it and turns the clip off (where playback is running in
 ///        the session and nothing else makes that unwise); redo turns it on again. A clip the song no longer holds is

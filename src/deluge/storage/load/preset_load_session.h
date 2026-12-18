@@ -14,10 +14,7 @@
 #include "project/note_address.h"
 #include "storage/load/instrument_load.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 class Instrument;
 class InstrumentClip;

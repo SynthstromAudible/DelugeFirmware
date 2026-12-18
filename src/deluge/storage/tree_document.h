@@ -21,9 +21,7 @@
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

@@ -31,8 +31,7 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::midi {
 class Device;

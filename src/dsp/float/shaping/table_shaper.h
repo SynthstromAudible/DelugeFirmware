@@ -23,10 +23,7 @@
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/shaping/macro_curves.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::TableShaper: MI's waveshaper, a morph across five curves, in float, written once over its value type.

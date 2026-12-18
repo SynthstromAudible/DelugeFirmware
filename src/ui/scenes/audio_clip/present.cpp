@@ -26,12 +26,7 @@
 #include "ui/widgets/grid/row_colour.h"
 #include "ui/widgets/grid/waveform.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::audio_clip {
 

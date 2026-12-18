@@ -17,20 +17,15 @@
 
 #include "project/device_settings.h"
 
-#include "music/scales.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
 #include "project/features.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::project {
 

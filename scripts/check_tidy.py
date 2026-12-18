@@ -14,8 +14,8 @@ Each file is checked on its own: a source file with its library's compile flags 
 so their sources are not compile-database entries), a header as a C++ header with the same flags, which also
 holds every header to compiling standalone. Any finding, or any compiler error, fails the check.
 
-Needs build/compile_commands.json (`./dbt configure`). The pre-commit hook installs the pinned clang-tidy;
-run by hand, the clang-tidy on PATH (or $CLANG_TIDY) must be that version.
+Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
+compiler's version and tidy_scope.TIDY_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
     scripts/check_tidy.py FILE...           # check the staged lines of FILE...
@@ -35,20 +35,20 @@ from pathlib import Path
 
 import check_layers
 from tidy_scope import (
-    TIDY_VERSION,
-    flags_for,
-    general_checks,
+    build_compiler,
+    build_modules,
+    general_findings,
     in_scope,
     parse_findings,
-    run_tidy,
+    shared_pass,
+    staged_tree,
     tidy_binary,
-    tidy_version,
+    version_problem,
 )
+from tidy_shared import SharedInputs, shared_inputs
 
 REPO = Path(__file__).resolve().parent.parent
 DATABASE = REPO / "build" / "compile_commands.json"
-# General lint only: the shape checks are check_shape.py's.
-GENERAL_CHECKS = general_checks()
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -112,29 +112,43 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    version = tidy_version(tidy_binary())
-    if version != TIDY_VERSION:
-        print(
-            f"check_tidy: clang-tidy {TIDY_VERSION} is required (found {version or 'none'})",
-            file=sys.stderr,
-        )
+    problem = version_problem(tidy_binary(), build_compiler())
+    if problem:
+        print(f"check_tidy: {problem}", file=sys.stderr)
         return 1
 
     with open(DATABASE) as f:
         database = json.load(f)
-    jobs = []
+    checked = []
     for path in files:
         ranges = None if options.all_lines else staged_lines(path)
-        if ranges == []:
-            continue
-        directory, flags = flags_for(database, config, path)
-        jobs.append((path, directory, flags, ranges))
+        if ranges != []:
+            checked.append((path, ranges))
+    # Compiled as the include gate's device config compiles it, so the three gates read one pass.
+    jobs = [
+        (path, shared_inputs(REPO, config, database, path), ranges)
+        for path, ranges in checked
+    ]
+    problem = build_modules([inputs.entry for _, inputs, _ in jobs])
+    if problem:
+        print(f"check_tidy: {problem}", file=sys.stderr)
+        return 1
 
-    def check(job: tuple[str, str, list[str], list[list[int]] | None]) -> list[str]:
-        path, directory, flags, ranges = job
-        found, errors = parse_findings(
-            run_tidy(REPO, path, directory, flags, GENERAL_CHECKS, ranges), REPO, path
+    def check(job: tuple[str, SharedInputs, list[list[int]] | None]) -> list[str]:
+        path, inputs, ranges = job
+        shared = shared_pass(
+            REPO,
+            path,
+            inputs.directory,
+            inputs.flags,
+            inputs.language,
+            inputs.ignore_headers,
+            tidy_binary(),
+            full=True,
+            tree=staged_tree(),
         )
+        found, errors = parse_findings(shared.output, REPO, path)
+        found = general_findings(found, ranges)
         return errors + [
             f"{REPO / f.file}:{f.line}: {f.message} [{f.check}]" for f in found
         ]

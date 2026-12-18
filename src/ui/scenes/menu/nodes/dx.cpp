@@ -33,14 +33,7 @@
 
 #include "instruments/classic/state_access.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

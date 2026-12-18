@@ -3,7 +3,7 @@
 /// @file
 /// @brief What a scene asks of the card's files.
 
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

@@ -32,13 +32,7 @@
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/column_drawings.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

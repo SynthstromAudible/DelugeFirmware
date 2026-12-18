@@ -1,6 +1,6 @@
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/contract.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::gfx::grid {
 

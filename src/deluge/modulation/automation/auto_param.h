@@ -23,8 +23,7 @@
 #include "project/param_automation.h"      // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"            // deluge::project::RegionWriteResult (projectRegionFromStore)
 #include "project/param_layers.h"
-#include <cstdint>
-#include <iterator>
+import std.compat;
 
 // model/action/action.h and storage/storage_manager.h are deliberately NOT included here: ActionType comes
 // from the leaf modulation/action/action_type.h, while Action / Serializer / Deserializer appear only as

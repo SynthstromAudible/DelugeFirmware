@@ -20,9 +20,7 @@
 #include "dsp/fixed/curves/param_curve.h"
 #include "plugin/types/param_mapping.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::effects {
 

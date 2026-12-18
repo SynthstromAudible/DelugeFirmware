@@ -23,14 +23,7 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::session {
 

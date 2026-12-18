@@ -22,9 +22,7 @@
 #include "dsp/core/sample.h"
 
 #include <cassert>
-#include <cstddef>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief detail::Copies<K, N>: the per-lane coefficients, state and mode that Poly and Bank share.

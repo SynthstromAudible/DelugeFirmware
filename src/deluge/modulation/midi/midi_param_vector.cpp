@@ -19,8 +19,7 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/params/param_collection.h"
 #include "project/param_layers.h"
-#include <cstdint>
-#include <iterator>
+import std.compat;
 
 MIDIParam* MIDIParamVector::getParamFromCC(int32_t cc) {
 	auto it = find_key(cc);

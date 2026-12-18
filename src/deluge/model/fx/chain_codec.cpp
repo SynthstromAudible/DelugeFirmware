@@ -55,11 +55,7 @@
 #include "synth/modulation/cable.h"
 #include "util/functions.h"
 
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::model {
 

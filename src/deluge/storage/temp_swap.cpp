@@ -22,9 +22,7 @@
 #include "libdeluge/types.h"
 #include "storage/byte_channel.h"
 
-#include <cstddef>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::storage {
 

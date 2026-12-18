@@ -18,15 +18,7 @@
 #include "serialization/value.h"
 
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <limits>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::serialization::schema {
 namespace detail {

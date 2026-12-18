@@ -37,8 +37,7 @@
 #include "project/param_automation.h" // DocAutoParam::nodes
 #include "project/param_edit.h"
 #include "project/song.h" // Song::resolveParam
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::edits {
 

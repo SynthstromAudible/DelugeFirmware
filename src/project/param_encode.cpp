@@ -30,13 +30,7 @@
 #include "project/param_layers.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

@@ -29,10 +29,7 @@
 #include "instruments/classic/words.h"
 #include "synth/sources/source_state.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::instruments::classic {
 namespace {

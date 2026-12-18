@@ -23,8 +23,7 @@
 #include "midi/protocol/expression_input.h"
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 // These numbers are what get stored just in the internal Deluge flash memory to represent things.
 #define VENDOR_ID_NONE 0

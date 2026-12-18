@@ -7,10 +7,7 @@
 #include "project/instrument_slot.h"
 #include "serialization/value.h"
 
-#include <expected>
-#include <string>
-#include <string_view>
-#include <utility>
+import std;
 
 class Song;
 class Sound;

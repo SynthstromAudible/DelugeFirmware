@@ -2,12 +2,7 @@
 #include "base/fixed_vector.h"
 #include "project/note_params.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

@@ -48,12 +48,7 @@
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/input.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 

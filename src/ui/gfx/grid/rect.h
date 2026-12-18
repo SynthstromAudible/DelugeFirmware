@@ -1,6 +1,5 @@
 #pragma once
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::gfx::grid {
 /// @brief Rectangle in pad units (columns, rows).

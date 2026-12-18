@@ -135,7 +135,6 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "music/pitch.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
@@ -222,9 +221,6 @@
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
 #include "playback/mode/arrangement.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
@@ -255,7 +251,10 @@
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/ports.h"
+
 #include <variant>
+
+import deluge.music;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {

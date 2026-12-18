@@ -21,7 +21,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "midi/device.h"
 #include "storage/storage_manager.h"
-#include <cstdint>
+import std.compat;
 
 #define MIDI_MESSAGE_NONE 0
 #define MIDI_MESSAGE_NOTE 1

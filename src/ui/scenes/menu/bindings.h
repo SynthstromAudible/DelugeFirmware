@@ -21,11 +21,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h" // ui::shell::TextScratch
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

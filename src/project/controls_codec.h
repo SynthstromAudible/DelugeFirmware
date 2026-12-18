@@ -21,7 +21,7 @@
 #include "project/controller_mapping.h"
 #include "serialization/value.h"
 
-#include <vector>
+import std;
 
 namespace deluge::project {
 

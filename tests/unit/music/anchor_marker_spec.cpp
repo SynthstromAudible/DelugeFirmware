@@ -1,6 +1,7 @@
-#include "music/anchor_marker.h"
 
 #include <cstdint>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

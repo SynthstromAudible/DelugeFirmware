@@ -21,10 +21,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/misc.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

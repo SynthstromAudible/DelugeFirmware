@@ -130,10 +130,7 @@
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

@@ -26,16 +26,7 @@
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 
-#include <algorithm>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <memory>
-#include <optional>
-#include <system_error>
-#include <utility>
-#include <vector>
+import std.compat;
 
 #ifdef DELUGE_HOST
 #include "model/clip/clip.h"
@@ -43,10 +34,6 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <string>
 #endif
 
 namespace deluge::model {

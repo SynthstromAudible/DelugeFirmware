@@ -19,26 +19,22 @@
 #include "midi/device_id.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
 #include "project/midi_device_ref.h"
+#include "project/song.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/view_state.h"
-
-#include "project/mapping_table.h"
-#include "project/midi_command.h"
-#include "project/song.h"
-#include "project/track_kind.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

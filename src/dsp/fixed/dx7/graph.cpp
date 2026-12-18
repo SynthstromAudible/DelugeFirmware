@@ -67,11 +67,8 @@
 #include "dsp/fixed/dx7/modern_vector_operator.h"
 #include "dsp/fixed/dx7/operator.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
 
 #ifdef DELUGE_DX7_NEON_KERNEL
 /// The device's NEON modern operator (neon_fm_kernel.s, or a test-local copy under another name).

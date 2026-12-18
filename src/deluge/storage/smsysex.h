@@ -5,9 +5,7 @@
 
 #include "io/file.hpp"
 #include "storage/fs_status.h"
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 struct FILdata;
 

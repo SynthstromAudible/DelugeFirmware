@@ -7,8 +7,7 @@
 /// With nothing installed every save runs as it always does. The seam answers after the save's own pre-write check
 /// has passed, so a refusal there (SAME NAME) is the real one.
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::save::seams {
 

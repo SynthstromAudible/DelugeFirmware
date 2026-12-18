@@ -31,10 +31,7 @@
 #include "ui/scenes/menu/context.h"
 
 #include "ui/scenes/menu/nodes/detail.h"
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

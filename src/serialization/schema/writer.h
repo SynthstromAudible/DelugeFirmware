@@ -5,8 +5,7 @@
 
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

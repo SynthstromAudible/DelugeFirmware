@@ -20,37 +20,26 @@
 ///        `sound_fx.h`.
 
 #include "ui/scenes/menu/nodes/sound_fx.h"
-
+#include "effects/state.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
-#include "ui/scenes/bind/target.h"
-#include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/detail.h"
-#include "ui/views/oled/menu.h"
-
-#include <algorithm>
-
-#include "ui/scenes/l10n_bridge.h"
-#include "ui/scenes/menu/bindings.h"
-#include "ui/scenes/menu/context.h"
-
-#include "effects/state.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/sync.h"
 #include "project/song.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/l10n_bridge.h"
+#include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

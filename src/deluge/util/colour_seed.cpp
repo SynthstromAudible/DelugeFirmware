@@ -2,9 +2,7 @@
 
 #include "project/colour_key.h"
 
-#include <atomic>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 #if !defined(DELUGE_HOST) && defined(__arm__)
 #include "libdeluge/clock.h" // deluge_clock_now

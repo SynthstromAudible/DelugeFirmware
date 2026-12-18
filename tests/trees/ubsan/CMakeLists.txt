@@ -21,6 +21,7 @@
 #     saturates, and an out-of-bounds table read gives a neighbour's value. Every spec runs with every check; only the
 #     verbatim references' legacy sums are unchecked, per function
 cmake_minimum_required(VERSION 3.24)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeDspUbsan)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 
@@ -32,6 +33,10 @@ add_compile_options(-Wno-unknown-warning-option -m32 -mfpmath=sse -msse2 -Og -gg
 add_link_options(-m32)
 
 set(DELUGE_TEST_TREE ubsan)
+# Every compile checks the standard library's preconditions (span and container bounds among them), so a read past an
+# end fails the spec rather than going unseen at the tree's optimisation level. Tree-wide, not per target: the std
+# module is built once for the tree, and libstdc++'s inline code differs under the macro.
+add_compile_definitions(_GLIBCXX_ASSERTIONS)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/specs.cmake)
 
 set(_ubsan -fsanitize=signed-integer-overflow,shift,float-cast-overflow,array-bounds -fno-sanitize-recover=all)

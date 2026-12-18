@@ -36,11 +36,7 @@
 #include "instruments/classic/words.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

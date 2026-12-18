@@ -18,12 +18,8 @@
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/program.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <utility>
 
 namespace deluge::synth::matrix_float {
 

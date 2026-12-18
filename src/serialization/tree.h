@@ -3,15 +3,7 @@
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <system_error>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization {
 

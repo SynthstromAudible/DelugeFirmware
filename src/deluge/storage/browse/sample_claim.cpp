@@ -61,13 +61,8 @@
 #include "project/setting_group.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
-#include <cstdint>
-#include <cstring>
-#include <iterator>
-#include <optional>
+import std.compat;
 #include <string.h>
-#include <string>
-#include <utility>
 
 namespace params = deluge::modulation::params;
 

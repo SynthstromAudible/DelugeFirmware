@@ -17,13 +17,7 @@
 
 #include "serialization/json_escape.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::serialization {
 namespace {

@@ -20,7 +20,7 @@
 #include "synth/matrix_float/program.h"
 
 #include <cassert>
-#include <span>
+import std;
 
 namespace deluge::synth::matrix_float {
 

@@ -9,11 +9,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -3,8 +3,7 @@
 #include "project/owner_key.h"
 #include "project/owner_plugin.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

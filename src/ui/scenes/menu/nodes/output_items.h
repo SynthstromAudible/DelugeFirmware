@@ -87,11 +87,7 @@
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/response.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

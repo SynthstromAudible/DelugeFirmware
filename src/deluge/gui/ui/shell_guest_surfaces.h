@@ -28,11 +28,7 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::gui::ui {
 

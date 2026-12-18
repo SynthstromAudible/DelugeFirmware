@@ -14,9 +14,7 @@
 #include "project/instrument_slot.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <optional>
-#include <string_view>
+import std;
 
 namespace deluge::edits {
 

@@ -11,14 +11,7 @@
 #include "project/param_address.h"
 #include "project/param_edit.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -35,10 +35,7 @@
 #include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 class Song;

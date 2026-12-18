@@ -27,7 +27,7 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/byte_channel.h"
-#include <cstdint>
+import std.compat;
 
 deluge::storage::CardReinsert cardReinsert;
 

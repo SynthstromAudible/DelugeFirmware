@@ -22,8 +22,7 @@
 /// board_config.h. Both the application and the BSP may include it, so neither
 /// has to reach across the boundary for these board dimensions.
 #pragma once
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 // Display information (actually pads, not the display proper)
 constexpr int32_t kDisplayHeight = 8; // pad-grid rows

@@ -46,8 +46,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/render_scratch.h"
 
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

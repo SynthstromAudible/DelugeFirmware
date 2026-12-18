@@ -17,11 +17,7 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

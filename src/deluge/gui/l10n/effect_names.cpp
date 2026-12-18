@@ -22,10 +22,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 
-#include <array>
-#include <cstddef>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::l10n {
 

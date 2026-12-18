@@ -28,8 +28,7 @@
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"
 
-#include <optional>
-#include <utility>
+import std;
 
 ConsequenceInstrumentDelta::ConsequenceInstrumentDelta(deluge::project::ParamAddress owner, CableEdit edit)
     : owner_(owner), edit_(std::move(edit)) {

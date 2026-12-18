@@ -44,10 +44,7 @@
 #include "project/param_address.h"
 #include "storage/multi_range/multi_range.h"
 
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

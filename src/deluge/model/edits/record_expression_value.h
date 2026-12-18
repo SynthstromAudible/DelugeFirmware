@@ -3,7 +3,7 @@
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/param_address.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -23,7 +23,7 @@
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file.h"
 #include "util/lookuptables/lookuptables.h"
-#include <cstdint>
+import std.compat;
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 

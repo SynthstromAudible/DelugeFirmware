@@ -6,7 +6,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

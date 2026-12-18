@@ -19,9 +19,7 @@
 
 #include "midi/protocol/group_protocol.h"
 #include "model/lane_owner.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 #ifdef __cplusplus
 
 #include "definitions_cxx.hpp"
@@ -29,7 +27,6 @@
 #include "playback/playback_handler.h"
 #include <libdeluge/midi_io.h>
 #include <libdeluge/timed_output.h>
-#include <span>
 
 namespace deluge::midi {
 class Device;

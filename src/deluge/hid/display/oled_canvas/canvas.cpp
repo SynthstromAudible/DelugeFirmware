@@ -19,7 +19,7 @@
 // primitive that reads a firmware setting, so it cannot be a plain forwarder.
 
 #include "canvas.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::hid::display::oled_canvas {
 

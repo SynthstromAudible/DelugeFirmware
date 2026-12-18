@@ -22,10 +22,7 @@
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::SinePm: a sine with a phase-modulation input, in float, written once over its value type.

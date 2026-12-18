@@ -22,8 +22,7 @@
 #include "model/song/song.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
-#include <optional>
-#include <string>
+import std;
 
 namespace deluge::gui::shell_host {
 

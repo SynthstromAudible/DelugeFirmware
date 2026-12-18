@@ -29,7 +29,7 @@
 #include "model/project_bridge/param_reads.h"
 #include "plugin/types/param.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
 
 namespace deluge::model {

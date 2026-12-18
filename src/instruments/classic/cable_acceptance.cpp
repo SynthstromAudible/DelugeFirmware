@@ -26,7 +26,7 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
-#include <optional>
+import std;
 
 namespace deluge::instruments::classic {
 

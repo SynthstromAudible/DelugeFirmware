@@ -22,7 +22,7 @@
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
-#include <cstdint>
+import std.compat;
 
 ConsequenceTempoChange::ConsequenceTempoChange(uint64_t newTimePerBigBefore, uint64_t newTimePerBigAfter) {
 	type = Consequence::TEMPO_CHANGE;

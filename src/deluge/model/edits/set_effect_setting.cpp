@@ -14,9 +14,7 @@
 #include "processing/sound/sound.h"
 #include "project/fx_chain.h"
 
-#include <algorithm>
-#include <optional>
-#include <string_view>
+import std;
 
 namespace deluge::edits {
 

@@ -18,7 +18,7 @@
 
 #include "plugin/instrument.h"
 
-#include <string_view>
+import std;
 
 /// @file
 /// @brief A host's leases as an interface: what serves an instrument's resource requests when its host serves none

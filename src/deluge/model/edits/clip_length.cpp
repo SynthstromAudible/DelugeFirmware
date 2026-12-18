@@ -31,14 +31,7 @@
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 extern bool allowResyncingDuringClipLengthChange; // song.cpp: lowered across the undo of a run a lengthening replaces
 

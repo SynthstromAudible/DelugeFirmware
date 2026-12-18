@@ -24,8 +24,7 @@
 #include "processing/players/binding.h"
 #include "processing/players/playing_value.h"
 #include "project/param_address.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::players {
 

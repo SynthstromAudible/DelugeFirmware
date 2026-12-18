@@ -6,9 +6,7 @@
 #include "ui/controls/board.h"
 #include "ui/scenes/bind/knob_focus.h"
 
-#include <cstdint>
-#include <string_view>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

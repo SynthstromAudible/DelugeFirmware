@@ -42,11 +42,7 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "ui/controls/takeover.h"
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -27,15 +27,7 @@
 
 #include "board_layout.hpp"
 #include "project/topology/ids.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -23,13 +23,7 @@
 #include "effects/words.h"
 
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <new>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

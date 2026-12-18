@@ -28,12 +28,7 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <bitset>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui::note_edit {
 

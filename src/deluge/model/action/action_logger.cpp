@@ -67,13 +67,7 @@
 #include "util/notify.h"
 #include "util/pattern_load_open.h"
 #include "util/scale_list_open.h"
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 ActionLogger actionLogger{};
 

@@ -2,7 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Small amount and count marks for the OLED, in the house's solid-then-dotted idiom: an amount line, the

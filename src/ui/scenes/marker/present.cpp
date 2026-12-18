@@ -19,12 +19,7 @@
 #include "ui/widgets/grid/markers.h"
 #include "ui/widgets/grid/waveform.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::marker {
 

@@ -18,7 +18,6 @@
 #include "model/clip/scale_mode.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
 
 #include <cstdint>
 #include <optional>
@@ -27,13 +26,14 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "music/key.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;

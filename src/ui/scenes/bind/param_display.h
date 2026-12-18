@@ -6,8 +6,7 @@
 
 #include "plugin/types/param_mapping.h"
 
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

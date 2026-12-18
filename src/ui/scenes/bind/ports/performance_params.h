@@ -1,9 +1,7 @@
 #pragma once
 #include "plugin/types/param.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief What the performance scene reads and writes of the song's FX params: a param's knob position at the play

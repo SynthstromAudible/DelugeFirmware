@@ -23,12 +23,7 @@
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/envelope/stages.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief EnvBank: envelopes stepped a block at a time, each lane of V its own Program. A stage's level comes from its

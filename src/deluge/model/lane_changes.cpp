@@ -24,8 +24,7 @@
 #include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
 #include "project/owner_key.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::model {
 namespace {

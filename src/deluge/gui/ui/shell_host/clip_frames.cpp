@@ -14,8 +14,7 @@
 #include "project/clip_address.h"
 #include "ui/scenes/timeline/timeline.h"
 
-#include <cstring>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

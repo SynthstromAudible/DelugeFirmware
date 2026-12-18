@@ -6,11 +6,7 @@
 /// The record stores each as its index here, which is the engine's enum value: `AudioOutputMode` for the mode and
 /// `AudioInputChannel` (from NONE) for the channel.
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

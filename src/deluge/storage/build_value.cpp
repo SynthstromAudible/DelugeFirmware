@@ -2,8 +2,7 @@
 #include "storage/deserializer.h"
 #include "storage/value.h"
 
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::storage {
 

@@ -1,12 +1,7 @@
-#include "music/scales.h"
-#include "music/pitch.h"
+module;
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <variant>
+module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

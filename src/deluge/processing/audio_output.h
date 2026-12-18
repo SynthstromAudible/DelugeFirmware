@@ -27,10 +27,7 @@
 #include "processing/players/sound_player.h"
 #include "synth/modulation/envelope.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 class ModelStackWithTimelineCounter;
 

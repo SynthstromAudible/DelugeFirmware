@@ -20,9 +20,7 @@
 #include "effects/chain_core.h"
 #include "effects/state.h"
 #include "model/fx/effects_owner.h"
-#include <cstddef>
-#include <cstdint>
-#include <functional>
+import std.compat;
 
 class AutoParam;
 class ParamManager;

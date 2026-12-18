@@ -27,7 +27,7 @@
 #include "instruments/classic/words.h"
 #include "synth/sources/source_state.h"
 
-#include <span>
+import std;
 
 namespace deluge::instruments::classic {
 

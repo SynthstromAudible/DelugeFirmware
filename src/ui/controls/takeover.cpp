@@ -20,12 +20,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::controls {
 

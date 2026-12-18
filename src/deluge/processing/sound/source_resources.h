@@ -24,13 +24,11 @@
 #include "synth/sources/input/live/live_inputs.h"
 
 #include "instruments/classic/sound_state.h"
-#include <cstdint>
+import std.compat;
 
 class ParamManagerForTimeline;
 class WaveTable;
 class SampleHolder;
-
-#include <vector>
 
 class SourceResources {
 public:

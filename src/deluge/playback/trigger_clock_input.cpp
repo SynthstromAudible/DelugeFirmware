@@ -17,7 +17,7 @@
 
 #include "playback/trigger_clock_input.h"
 
-#include <cstdint>
+import std.compat;
 #include <libdeluge/cv_gate.h>
 
 namespace deluge::playback {

@@ -55,14 +55,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/types/synth_mode.h"
 #include "util/functions.h" // sourceToString
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

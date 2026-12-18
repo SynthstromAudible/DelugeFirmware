@@ -26,11 +26,7 @@
 #include "model/edits/scale_snapshot.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
-#include <cstddef>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -6,11 +6,7 @@
 #include "model/note/note.h"
 #include "project/note_address.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::edits {
 

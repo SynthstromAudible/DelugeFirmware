@@ -22,12 +22,7 @@
 #include "synth/sources/input/input_channel.h"
 #include "synth/types/sample_repeat_mode.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::synth {
 

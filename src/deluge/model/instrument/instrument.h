@@ -23,10 +23,10 @@
 #include "processing/players/clip_player.h"
 #include "processing/players/player_block.h"
 #include "storage/flash_storage.h"
-#include <cstdint>
-#include <string>
-#include <string_view>
+
 #include <strings.h>
+
+import std.compat;
 
 namespace deluge::dsp {
 struct StereoSample;

@@ -1,5 +1,3 @@
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
 
 #include "mock_panic.h"
 
@@ -7,6 +5,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

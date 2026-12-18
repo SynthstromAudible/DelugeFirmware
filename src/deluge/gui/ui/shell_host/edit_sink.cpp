@@ -94,16 +94,7 @@
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/target.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 // The input a new audio track starts on: unsaved song state (`model/song/song.cpp`), set by the audio-source menu.
 extern AudioInputChannel defaultAudioOutputInputChannel;

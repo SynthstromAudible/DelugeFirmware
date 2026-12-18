@@ -5,10 +5,7 @@
 
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

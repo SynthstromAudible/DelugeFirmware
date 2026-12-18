@@ -3,7 +3,7 @@
 /// @file
 /// @brief What a scene reads of the loads the card is running, and of the file last loaded from it.
 
-#include <string>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

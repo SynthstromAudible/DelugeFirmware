@@ -8,10 +8,7 @@
 #include "ui/widgets/grid/rows.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

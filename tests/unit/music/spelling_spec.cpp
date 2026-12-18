@@ -1,9 +1,8 @@
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/western/spelling.h"
 #include "support/scale_presets.h"
 
 #include <cstdint>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

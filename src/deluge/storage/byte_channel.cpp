@@ -26,14 +26,7 @@
 #include "runtime/app_loop.h"
 #include "util/boot.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <deque>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::storage::bytes {
 

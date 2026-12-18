@@ -23,13 +23,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief The float mod matrix's LFOs: each its own kind by its settings (scope, trigger, sync, shape, start phase),

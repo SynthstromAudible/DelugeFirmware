@@ -7,8 +7,7 @@
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

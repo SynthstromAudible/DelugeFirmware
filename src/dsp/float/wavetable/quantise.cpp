@@ -18,14 +18,9 @@
 #include "dsp/float/wavetable/quantise.h"
 #include "dsp/core/sample.h"
 
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
-#include <array>
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <span>
 
 namespace deluge::dsp::fp::wavetable {
 

@@ -1,6 +1,7 @@
 ---
-# The checks below are enabled by family, so the set grows with each clang-tidy release. The version is pinned
-# (23.1.4: the pre-commit hook's wheel and CI's install); bumping it means reviewing the checks it newly enables.
+# The checks below are enabled by family, so the set grows with each clang-tidy release. The major version is pinned
+# (tidy_scope.TIDY_MAJOR, 23); clang-tidy is the one installed with the compiler, at its version, since it must read the
+# module interfaces the compiler builds. Moving to a new major means reviewing the checks it newly enables.
 #
 # Off because fixed-point DSP relies on what they forbid: signed shifts are q31 arithmetic (defined since C++20),
 # std::array indexing sits in per-sample loops, NEON and sample buffers are reinterpreted and read through unions,

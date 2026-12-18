@@ -11,9 +11,7 @@
 
 #include "libdeluge/system.h"
 
-#include <cstddef>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge {
 

@@ -34,7 +34,7 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 
-#include <cstdint>
+import std.compat;
 #include <etl/string.h>
 
 #include "board_layout.hpp"
@@ -44,11 +44,6 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
 
 namespace deluge::gui::shell_host {
 

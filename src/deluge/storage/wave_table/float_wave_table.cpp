@@ -34,12 +34,7 @@
 #include "storage/wave_table/indexed_block_reader.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <memory>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::storage {
 

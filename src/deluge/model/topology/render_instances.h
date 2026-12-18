@@ -25,12 +25,7 @@
 #include "model/topology/track_table.h"
 #include "project/topology/ids.h"
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::model {
 

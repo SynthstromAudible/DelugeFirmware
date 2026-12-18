@@ -24,7 +24,7 @@
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include <cstddef>
-#include <cstdint>
+import std.compat;
 
 class NonAudioDrum : public Drum {
 	bool state_ = false;

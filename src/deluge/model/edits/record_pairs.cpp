@@ -21,13 +21,7 @@
 #include "project/version_capture.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <limits>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

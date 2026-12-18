@@ -12,10 +12,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "project/lane_records.h"
 #include "project/param_address.h"
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

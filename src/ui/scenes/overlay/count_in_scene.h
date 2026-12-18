@@ -102,10 +102,7 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 

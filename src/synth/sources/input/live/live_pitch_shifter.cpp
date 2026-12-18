@@ -29,11 +29,7 @@
 #include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <new>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

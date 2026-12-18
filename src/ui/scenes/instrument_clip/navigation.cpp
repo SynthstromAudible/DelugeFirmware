@@ -43,9 +43,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

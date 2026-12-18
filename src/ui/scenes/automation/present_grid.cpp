@@ -32,12 +32,7 @@
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/grid/sidebar.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

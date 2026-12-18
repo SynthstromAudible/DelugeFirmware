@@ -24,8 +24,7 @@
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::midi {
 class Device;

@@ -21,11 +21,7 @@
 #include "effects/words.h"
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <concepts>
-#include <cstdint>
-#include <string_view>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::effects {
 

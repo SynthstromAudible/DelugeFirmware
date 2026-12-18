@@ -34,11 +34,7 @@
 #include "synth/sources/sample/stretch_position.h"
 #include "synth/types/loop_type.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::synth {
 

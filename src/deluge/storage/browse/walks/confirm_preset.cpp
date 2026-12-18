@@ -22,10 +22,7 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "util/functions.h" // getInstrumentFolder
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui {
 

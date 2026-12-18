@@ -11,9 +11,7 @@
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

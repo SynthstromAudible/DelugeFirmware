@@ -23,7 +23,7 @@
 #include "synth/types/sample_repeat_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
 #include "synth/types/synth_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
 
-#include <string_view>
+import std;
 
 namespace deluge::instruments::classic {
 

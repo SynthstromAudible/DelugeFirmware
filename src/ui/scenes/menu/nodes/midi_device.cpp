@@ -39,13 +39,7 @@
 
 #include "ui/scenes/bind/ports/midi_devices.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

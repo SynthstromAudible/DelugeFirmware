@@ -48,16 +48,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "util/structural_edit_probe.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <limits>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

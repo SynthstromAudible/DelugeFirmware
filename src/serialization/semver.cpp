@@ -1,10 +1,5 @@
 #include "serialization/semver.h"
-#include <charconv>
-#include <compare>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <system_error>
+import std.compat;
 
 std::strong_ordering SemVer::operator<=>(const SemVer& other) const {
 	if (auto cmp = (this->major <=> other.major); cmp != 0) {

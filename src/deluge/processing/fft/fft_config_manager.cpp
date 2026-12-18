@@ -20,11 +20,7 @@
 #include "dsp/fixed/fft/twiddles.h"
 #include "memory/general_memory_allocator.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <span>
+import std.compat;
 
 namespace FFTConfigManager {
 

@@ -44,9 +44,7 @@
 
 #include <argon.hpp>
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The modern operator four samples at a time, by the device's polynomial sine, in Argon.

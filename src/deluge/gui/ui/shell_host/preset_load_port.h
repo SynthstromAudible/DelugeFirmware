@@ -4,7 +4,7 @@
 /// @brief The host's `PresetLoad`: the preset load browser's loads, through `instrumentLoad` and the browse session.
 ///        See `ui/scenes/bind/ports/preset_load.h`.
 
-#include <cstdint>
+import std.compat;
 
 class Instrument;
 class InstrumentClip;

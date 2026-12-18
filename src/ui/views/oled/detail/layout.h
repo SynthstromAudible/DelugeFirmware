@@ -3,9 +3,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The row layout the OLED views share: text rows under the title band, the body below a row, a big value and

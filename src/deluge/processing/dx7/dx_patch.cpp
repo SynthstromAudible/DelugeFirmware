@@ -20,9 +20,7 @@
 #include "dsp/fixed/dx7/patch.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "processing/dx7/dx_engine.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 DxPatch::DxPatch() {
 	std::ranges::copy(deluge::instruments::classic::kDx7InitVoice, params.begin());

@@ -21,8 +21,7 @@
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::synth {
 

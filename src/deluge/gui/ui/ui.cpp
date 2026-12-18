@@ -32,12 +32,7 @@
 #include "libdeluge/control_surface.h"
 #include "midi/device.h"
 #include "model/song/song.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 using deluge::hid::display::OLED;
 

@@ -2,7 +2,7 @@
 
 #include "storage/readback_policy.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::storage {
 

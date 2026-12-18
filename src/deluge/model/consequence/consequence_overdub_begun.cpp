@@ -29,8 +29,7 @@
 #include "playback/playback_handler.h"
 #include "project/topology/ids.h"
 
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 ConsequenceOverdubBegun::ConsequenceOverdubBegun(deluge::project::ClipId clip) : clip_(clip) {
 	type = Consequence::OVERDUB_BEGUN;

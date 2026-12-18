@@ -17,8 +17,7 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

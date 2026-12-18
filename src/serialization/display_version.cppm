@@ -1,12 +1,11 @@
-#pragma once
+module;
 
 #include "serialization/semver.h"
 
-#include <array>
-#include <cstddef>
-#include <string_view>
+export module deluge.serialization.display_version;
+import std.compat;
 
-namespace deluge::serialization {
+export namespace deluge::serialization {
 
 /// @brief A firmware version string, held without the heap.
 class DisplayVersion {
@@ -17,7 +16,7 @@ public:
 	/// @brief Appends @p text, as much of it as fits.
 	void append(std::string_view text) noexcept;
 
-	[[nodiscard]] std::string_view view() const noexcept { return {chars_.data(), size_}; }
+	[[nodiscard]] constexpr std::string_view view() const noexcept { return {chars_.data(), size_}; }
 
 private:
 	std::array<char, kCapacity> chars_{};

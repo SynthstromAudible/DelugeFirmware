@@ -6,11 +6,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/param_address.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

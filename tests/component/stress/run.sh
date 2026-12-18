@@ -41,9 +41,16 @@ echo "== building (${CXX} -fsanitize=thread) =="
 # The four binaries build concurrently (through ccache when it is installed); each build's own exit status is checked.
 LAUNCHER=""
 command -v ccache >/dev/null 2>&1 && LAUNCHER="ccache"
+FLAGS=(-std=c++23 -fsanitize=thread -O1 -g -pthread)
+# The sources import std: std built once for these flags, for all four builds.
+mapfile -t STD < <(python3 "${REPO_ROOT}/scripts/std_module_flags.py" -- "${CXX}" "${FLAGS[@]}")
+if [ "${#STD[@]}" -eq 0 ]; then
+    echo "ERROR: std did not build for ${CXX} ${FLAGS[*]}" >&2
+    exit 1
+fi
 build_one() { # SRC BIN [extra include dir]
-    ${LAUNCHER} "${CXX}" -std=c++23 -fsanitize=thread -O1 -g \
-        -I "${REPO_ROOT}/src" ${3:+-I "$3"} -I "${REPO_ROOT}/include" -pthread \
+    ${LAUNCHER} "${CXX}" "${FLAGS[@]}" "${STD[@]}" \
+        -I "${REPO_ROOT}/src" ${3:+-I "$3"} -I "${REPO_ROOT}/include" \
         "$1" -o "$2"
 }
 build_one "${SRC}" "${BIN}" & p1=$!
@@ -68,8 +75,8 @@ if [ -z "${ETL_INCLUDE}" ]; then
     ETL_INCLUDE="${ETL_DIR}/include"
 fi
 build_one4() {
-    ${LAUNCHER} "${CXX}" -std=c++23 -fsanitize=thread -O1 -g \
-        -I "${SCRIPT_DIR}/stubs" -I "${REPO_ROOT}/src" -I "${REPO_ROOT}/src/deluge" -I "${REPO_ROOT}/include" -I "${ETL_INCLUDE}" -pthread \
+    ${LAUNCHER} "${CXX}" "${FLAGS[@]}" "${STD[@]}" \
+        -I "${SCRIPT_DIR}/stubs" -I "${REPO_ROOT}/src" -I "${REPO_ROOT}/src/deluge" -I "${REPO_ROOT}/include" -I "${ETL_INCLUDE}" \
         "${SRC4}" "${REPO_ROOT}/src/deluge/model/instrument/rendering_drums.cpp" \
         "${REPO_ROOT}/src/deluge/model/project_bridge/model_hooks.cpp" -o "${BIN4}"
 }

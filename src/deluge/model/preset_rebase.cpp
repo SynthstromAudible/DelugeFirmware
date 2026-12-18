@@ -45,15 +45,7 @@
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <initializer_list>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::save {
 

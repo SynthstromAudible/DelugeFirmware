@@ -4,11 +4,7 @@
 #include "model/favourite/favourites_policy.h"
 
 #include "ui/scenes/bind/ports/favourites.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

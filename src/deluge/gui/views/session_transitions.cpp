@@ -40,9 +40,7 @@
 #include "model/song/song.h"
 #include "util/misc.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 namespace {
 

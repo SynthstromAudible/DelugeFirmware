@@ -42,12 +42,7 @@
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

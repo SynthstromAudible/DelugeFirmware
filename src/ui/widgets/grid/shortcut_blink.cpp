@@ -18,8 +18,7 @@
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

@@ -20,13 +20,7 @@
 #include "project/midi_device_ref.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "util/misc.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

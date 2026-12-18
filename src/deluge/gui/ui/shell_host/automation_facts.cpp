@@ -69,7 +69,7 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-#include <cstddef>
+import std.compat;
 #include <etl/string.h>
 
 #include "effects/state.h"
@@ -81,11 +81,6 @@
 #include "project/param_automation.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
 
 namespace deluge::gui::shell_host::automation {
 

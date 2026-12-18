@@ -28,14 +28,7 @@
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::slicing {
 

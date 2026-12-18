@@ -16,11 +16,7 @@
 #include "model/song/song.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::edits {
 

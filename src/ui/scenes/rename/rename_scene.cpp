@@ -47,13 +47,7 @@
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::rename {
 

@@ -20,7 +20,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
-#include <optional>
+import std;
 
 std::optional<ClipViewState> ClipViewState::of(::Clip& clip) {
 	if (clip.type != ClipType::INSTRUMENT) {

@@ -22,8 +22,7 @@
 #include "libdeluge/timed_output.h"
 #include "processing/engines/audio_engine.h"
 #include "util/output_trace.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <math.h>
 // #include <algorithm>
 #include "playback/playback_handler.h"

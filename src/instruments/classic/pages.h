@@ -29,11 +29,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/remote_controls.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

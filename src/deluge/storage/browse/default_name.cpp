@@ -16,12 +16,7 @@
  */
 
 #include "storage/browse/default_name.h"
-#include <algorithm>
-#include <cctype>
-#include <cstdint>
-#include <cstring>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::browser {
 

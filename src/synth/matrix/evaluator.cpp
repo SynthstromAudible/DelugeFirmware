@@ -23,9 +23,7 @@
 #include "synth/matrix/program.h"
 #include "synth/modulation/cable.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth::matrix {
 

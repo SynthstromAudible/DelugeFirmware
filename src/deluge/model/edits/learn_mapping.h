@@ -11,9 +11,7 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 class Clip;
 class LearnedMIDI;

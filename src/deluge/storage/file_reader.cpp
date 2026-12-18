@@ -40,13 +40,7 @@
 #include "storage/storage_manager.h"
 #include "util/boot.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
+import std.compat;
 
 FileReader::FileReader() {
 	fileClusterBufferBase = static_cast<char*>(deluge::memory::alloc_sdram(32768 + CACHE_LINE_SIZE * 2));

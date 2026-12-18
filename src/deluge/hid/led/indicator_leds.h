@@ -19,8 +19,7 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 constexpr size_t numLedBlinkers = 6;
 

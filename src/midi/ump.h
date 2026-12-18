@@ -19,11 +19,7 @@
 
 #include "midi/message.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Universal MIDI Packets (UMP) and the MIDI 1.0 messages they carry: system messages (type 0x1) and MIDI 1.0

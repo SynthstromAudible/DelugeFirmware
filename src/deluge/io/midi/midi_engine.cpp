@@ -52,14 +52,7 @@
 #include "util/notify.h"
 #include "util/output_trace.h"
 #include "util/sound_menu_open.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
+import std.compat;
 
 using deluge::midi::Kind;
 using deluge::midi::Message;

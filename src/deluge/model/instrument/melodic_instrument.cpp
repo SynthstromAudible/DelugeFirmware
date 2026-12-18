@@ -59,12 +59,7 @@
 #include "project/param_address.h"
 #include "project/record_store.h"
 #include "util/misc.h"
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <ranges>
-#include <span>
+import std.compat;
 
 namespace {
 

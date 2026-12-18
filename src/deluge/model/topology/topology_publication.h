@@ -19,9 +19,8 @@
 
 #include "model/topology/topology_snapshot.h"
 
-#include <cstdint>
+import std.compat;
 #ifdef DELUGE_HOST
-#include <string>
 #endif
 
 class Output;

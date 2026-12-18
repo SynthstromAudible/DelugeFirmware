@@ -4,8 +4,7 @@
 #include "storage/save/document_saver.h"
 #include "storage/save/song_saver.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::save {
 

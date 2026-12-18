@@ -22,10 +22,7 @@
 #include "project/mapping_table.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

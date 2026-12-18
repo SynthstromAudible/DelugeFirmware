@@ -1,8 +1,7 @@
 #pragma once
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The performance view's OLED: the view display, the editing modes' display, and an FX column's (its param and

@@ -25,9 +25,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/rainfall.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

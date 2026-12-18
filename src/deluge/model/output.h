@@ -33,13 +33,7 @@
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "util/container/ordered_pos_vector.h"
-#include <cstdint>
-#include <list>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 class InstrumentClip;
 class Song;

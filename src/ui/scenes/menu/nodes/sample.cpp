@@ -36,8 +36,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

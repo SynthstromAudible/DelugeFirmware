@@ -1,5 +1,5 @@
 #pragma once
-#include <cstdint>
+import std.compat;
 
 /// The four possible outcomes of the external clock scheduling decision.
 enum class ClockScheduleAction : uint8_t {

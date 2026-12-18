@@ -27,9 +27,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
-#include <optional>
-#include <type_traits>
-#include <variant>
+import std;
 
 namespace deluge::model {
 

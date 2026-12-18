@@ -88,13 +88,7 @@
 #include "plugin/types/display_mapping.h"
 #include "ui/shell/profile.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdio>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::bindings {
 

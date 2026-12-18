@@ -3,8 +3,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

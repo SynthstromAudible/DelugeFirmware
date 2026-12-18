@@ -21,16 +21,30 @@
 ///       last group asks that it asked every row (`OracleTable::unasked`).
 
 #include "base/notify/dirty_set.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
+#include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
+#include "model/song/song.h"
 #include "modulation/params/param.h"
-#include "music/pitch_class_set.h"
 #include "plugin/types/param_kind.h"
+#include "processing/sound/sound_instrument.h"
+#include "processing/sound/source_resources.h"
 #include "project/mapping_table.h"
 #include "project/song.h"
 #include "support/fake_ports.h"
+#include "support/main_numbering.h"
+#include "support/matchers/address_of.h"
+#include "support/menu_engine.h"
+#include "support/mocks/fake_surfaces.h"
+#include "support/oracle_table.h"
+#include "support/oracle_tree.h"
+#include "support/printers/controller_mapping_printer.h"
+#include "support/song_fixture.h"
+#include "support/tables_1_fixtures.h"
 #include "support/tables_2_fixtures.h"
 #include "synth/sources/source_state.h"
+#include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
@@ -47,33 +61,12 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
-
-#include "gui/l10n/strings.h"
-#include "hid/display/display.h"
-#include "ui/gfx/oled/glyphs.h"
-
-#include "model/song/song.h"
-#include "processing/sound/sound_instrument.h"
-#include "processing/sound/source_resources.h"
-
-#include "support/main_numbering.h"
-#include "support/menu_engine.h"
-#include "support/oracle_table.h"
-#include "support/oracle_tree.h"
-#include "support/song_fixture.h"
-#include "support/tables_1_fixtures.h"
-
-#include "support/mocks/fake_surfaces.h"
-#include "support/printers/controller_mapping_printer.h"
-
-#include "support/matchers/address_of.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -83,10 +76,12 @@
 #include <vector>
 
 #include "support/menu_context.h"
-
-#include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

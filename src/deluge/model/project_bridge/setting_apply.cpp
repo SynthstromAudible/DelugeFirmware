@@ -48,12 +48,7 @@
 #include "serialization/value.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "util/comparison.h"
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

@@ -20,9 +20,7 @@
 #include "plugin/types/param_mapping.h"
 #include "project/param_address.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace deluge::ui::controls {
 

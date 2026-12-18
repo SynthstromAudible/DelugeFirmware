@@ -51,9 +51,7 @@
 #include "base/error.h"
 #include "definitions.h"
 #include "project/clip_address.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

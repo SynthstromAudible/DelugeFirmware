@@ -1,9 +1,7 @@
-#include "music/western/spelling.h"
+module;
 
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include <cstdint>
+module deluge.music;
+import std.compat;
 
 namespace deluge::music::western {
 

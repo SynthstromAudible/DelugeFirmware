@@ -29,12 +29,7 @@
 #include "dsp/core/types.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Freeverb: eight combs and four allpasses per channel, as one block-staged kernel of stereo frames.

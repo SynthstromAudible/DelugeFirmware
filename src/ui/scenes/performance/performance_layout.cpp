@@ -6,8 +6,7 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/performance/performance_state.h"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::performance {
 

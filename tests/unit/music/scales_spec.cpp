@@ -1,6 +1,3 @@
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
 
 #include "support/printers/pitch_class_set_printer.h"
 
@@ -12,6 +9,8 @@
 #include <string_view>
 
 #include <cppspec.hpp>
+
+import deluge.music;
 
 using namespace deluge::music;
 

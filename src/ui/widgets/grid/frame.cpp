@@ -8,9 +8,7 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/core/response.h"
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

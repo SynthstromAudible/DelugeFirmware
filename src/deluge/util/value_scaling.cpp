@@ -1,7 +1,7 @@
 #include "util/value_scaling.h"
 #include "definitions_cxx.hpp"
 
-#include <cstdint>
+import std.compat;
 
 int32_t computeCurrentValueForUnsignedMenuItem(uint32_t value) {
 	return ((int64_t)value * kMaxMenuValue + 2147483648) >> 32;

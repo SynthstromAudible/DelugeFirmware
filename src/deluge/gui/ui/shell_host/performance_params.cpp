@@ -33,11 +33,7 @@
 #include "effects/state.h"
 #include "modulation/action/action_type.h"
 #include "project/param_address.h"
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

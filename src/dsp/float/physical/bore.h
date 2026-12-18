@@ -22,11 +22,7 @@
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::Bore: the layered drum's tube, a two-section waveguide over four lines its owner holds.

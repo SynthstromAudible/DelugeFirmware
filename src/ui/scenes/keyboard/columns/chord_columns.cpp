@@ -11,11 +11,7 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

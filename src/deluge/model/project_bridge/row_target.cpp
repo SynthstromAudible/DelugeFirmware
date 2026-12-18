@@ -21,8 +21,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "project/note_address.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::bridge {
 

@@ -19,8 +19,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 class AudioClip;
 class AudioFileHolder;

@@ -20,12 +20,7 @@
 /// @file
 /// @brief A sample's detected pitches, kept so a detection with the same search answers without reading the card.
 
-#include <array>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::sample {
 

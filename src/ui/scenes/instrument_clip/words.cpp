@@ -1,7 +1,6 @@
 #include "ui/scenes/instrument_clip/words.h"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

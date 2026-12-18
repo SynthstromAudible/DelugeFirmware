@@ -43,16 +43,7 @@
 #include "ui/widgets/grid/sidebar.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::session {
 

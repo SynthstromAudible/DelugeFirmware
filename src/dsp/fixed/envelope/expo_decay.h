@@ -38,9 +38,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/fixed/tables/expo_decay_curve.h"
 
-#include <cmath>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief ExpoDecay: a one-shot exponential decay from 1 to 0 in a set time, as a generator kernel.

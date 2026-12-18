@@ -3,8 +3,7 @@
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

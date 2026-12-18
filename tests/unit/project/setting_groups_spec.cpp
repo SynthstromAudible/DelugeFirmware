@@ -1,4 +1,3 @@
-#include "music/scales.h"
 #include "plugin/types/setting.h"
 #include "project/arp_codec.h"
 #include "project/arp_record.h"
@@ -30,8 +29,11 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

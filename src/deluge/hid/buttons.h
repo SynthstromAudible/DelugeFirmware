@@ -19,8 +19,7 @@
 
 #include "button.h"
 #include "definitions_cxx.hpp"
-#include <cstdint>
-#include <initializer_list>
+import std.compat;
 #include <stddef.h>
 
 namespace Buttons {

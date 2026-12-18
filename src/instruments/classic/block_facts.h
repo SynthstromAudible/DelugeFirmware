@@ -18,7 +18,7 @@
 
 #include "effects/words.h"
 #include "synth/voice/block_values.h"
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief What a Deluge sound reads of itself and its params for its voices' block, gathered by the host.

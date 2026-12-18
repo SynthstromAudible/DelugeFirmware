@@ -6,9 +6,7 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/param_shortcut_overview.h"
-#include <cstddef>
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

@@ -30,13 +30,7 @@
 #include "storage/storage_manager.h"
 #include "util/misc.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 namespace deluge::bridge {
 

@@ -25,11 +25,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::modulation {
 

@@ -23,7 +23,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
-#include <cstddef>
+import std.compat;
 
 class ModelStackWithAutoParam;
 class Song;

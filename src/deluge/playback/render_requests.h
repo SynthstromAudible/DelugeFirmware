@@ -18,8 +18,7 @@
 
 #include "project/owner_key.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Clip;
 class Song;

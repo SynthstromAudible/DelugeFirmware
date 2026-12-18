@@ -50,11 +50,7 @@
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief MkI's fused feedback stacks: algorithms 4 and 6 with feedback, as one generator kernel.

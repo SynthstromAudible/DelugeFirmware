@@ -3,13 +3,6 @@
 ///        does to the song, its instrument and the undo log.
 
 #include "definitions_cxx.hpp"
-#include "project/clip_address.h"
-#include "project/keyboard_state.h"
-#include "project/track_kind.h"
-#include "support/feature_setting.h"
-#include "support/midi_live_group.h"
-#include "support/song_fixture.h"
-
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/clip_notes.h"
 #include "gui/ui/shell_host/keyboard_facts.h"
@@ -24,26 +17,35 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
-
+#include "project/clip_address.h"
+#include "project/keyboard_state.h"
+#include "project/track_kind.h"
+#include "support/feature_setting.h"
+#include "support/midi_live_group.h"
+#include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
+
 #include <cstdint>
 #include <optional>
 
 #include "definitions_cxx.hpp"
-#include "music/key.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+
 #include <cstdint>
 #include <optional>
 #include <span>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace host = deluge::gui::shell_host;

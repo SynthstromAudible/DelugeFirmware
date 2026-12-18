@@ -7,10 +7,7 @@
 #include "memory/heaps.h"
 #include "synth/modulation/envelope.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <new>
+import std.compat;
 
 namespace deluge::bench {
 

@@ -49,15 +49,7 @@
 #include "serialization/tree.h"
 #include "storage/storage_manager.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

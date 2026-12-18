@@ -18,7 +18,7 @@
 // clang-format off
 
 #include "util/lookuptables/lookuptables.h"
-#include <cstdint>
+import std.compat;
 // The l10n preset name table (chordNames) lives in preset_tables.cpp
 // so this TU stays gui-free (numeric DSP tables only).
 

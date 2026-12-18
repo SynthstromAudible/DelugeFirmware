@@ -29,10 +29,7 @@
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "util/notify.h"
-#include <cstdint>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

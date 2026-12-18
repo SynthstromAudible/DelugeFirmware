@@ -18,7 +18,9 @@
 #pragma once
 
 #include "midi/device.h"
-#include <cstdint>
+
+import deluge.music;
+import std.compat;
 
 #define MIDI_DEVICE_LUMI_KEYS_VP_COUNT 1
 

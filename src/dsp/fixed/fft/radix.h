@@ -52,10 +52,7 @@
 #include "dsp/fixed/fft/complex.h"
 
 #include <argon.hpp>
-#include <array>
-#include <cstdint>
-#include <span>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The int32 FFT's radix kernels, stage loop and real splits. The values are Q31 sample words, unscaled, and

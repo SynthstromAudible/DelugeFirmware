@@ -10,9 +10,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <cstdint>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

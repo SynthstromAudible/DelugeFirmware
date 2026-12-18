@@ -80,11 +80,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace {
 

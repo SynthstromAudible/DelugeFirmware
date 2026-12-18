@@ -40,12 +40,7 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/song.h"
-#include <algorithm>
-#include <atomic>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace {
 /// [render] or [interaction] The serial the next collection made is given.

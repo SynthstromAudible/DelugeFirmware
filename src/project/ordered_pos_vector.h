@@ -20,12 +20,7 @@
 #include "base/panic.h"
 #include "project/containers.h"
 #include "project/edit_guard.h"
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <functional>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::project {
 

@@ -21,12 +21,7 @@
 #include "midi/endpoint.h"
 #include "midi/protocol/group_protocol.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::midi {
 

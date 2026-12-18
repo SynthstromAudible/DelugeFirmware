@@ -22,9 +22,7 @@
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
 
-#include <concepts>
-#include <cstdint>
-#include <functional>
+import std.compat;
 
 namespace deluge::model {
 

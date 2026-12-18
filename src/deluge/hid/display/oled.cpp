@@ -36,12 +36,9 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include "util/etl_string.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <etl/string.h>
-#include <optional>
 #include <string.h>
-#include <string_view>
 
 extern "C" {
 extern void v7_dma_flush_range(uint32_t start, uint32_t end);

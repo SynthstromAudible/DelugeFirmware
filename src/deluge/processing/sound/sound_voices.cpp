@@ -44,12 +44,7 @@
 #include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/synth_noise.h"
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <new>
+import std.compat;
 
 using deluge::synth::SourceSlot;
 

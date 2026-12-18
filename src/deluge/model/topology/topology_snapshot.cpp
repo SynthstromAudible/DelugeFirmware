@@ -27,12 +27,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::model {
 namespace {

@@ -25,10 +25,7 @@
 #include "memory/alloc_metadata.h"
 
 #include "util/pack.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 #if MEM_GUARD
 // Baseline for the leak snapshot/diff workflow (Debug sysex subcommand 3). Persists between sysex calls so a developer

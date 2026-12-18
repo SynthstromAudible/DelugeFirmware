@@ -23,10 +23,7 @@
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::SvfLowHigh: an SVF whose coefficients ramp across the block, giving low- and high-pass from one state, in

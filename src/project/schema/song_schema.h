@@ -15,7 +15,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
 
-#include <array>
+import std;
 
 namespace deluge::project::schema {
 

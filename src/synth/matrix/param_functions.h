@@ -18,7 +18,7 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include <cstdint>
+import std.compat;
 
 /// @brief An exponential-family param's final value: the release-rate table for envelope decays and releases, the
 /// inverted exponential for envelope attacks, the exponential for the rest.

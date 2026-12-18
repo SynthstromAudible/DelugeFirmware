@@ -71,15 +71,9 @@
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/views/grid/waveform.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::ui::scenes::audio_clip {
 

@@ -21,11 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "storage/browse/walks/walk_listing.h"
 
-#include <array>
-#include <cstdint>
-#include <expected>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class FolderListing;

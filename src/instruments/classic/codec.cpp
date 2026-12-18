@@ -45,21 +45,7 @@
 #include "synth/sources/source_state.h"
 #include "synth/voice/voicing_state.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <functional>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

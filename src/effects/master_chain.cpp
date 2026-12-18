@@ -26,9 +26,7 @@
 #include "effects/mod_fx.h"
 #include "effects/state.h"
 
-#include <array>
-#include <span>
-#include <string_view>
+import std;
 
 namespace deluge::effects {
 

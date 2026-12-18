@@ -8,14 +8,7 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

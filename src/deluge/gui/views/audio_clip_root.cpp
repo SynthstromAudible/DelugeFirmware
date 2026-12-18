@@ -32,7 +32,7 @@
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
-#include <cstdint>
+import std.compat;
 
 namespace {
 

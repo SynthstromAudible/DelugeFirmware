@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

@@ -4,15 +4,7 @@
 
 #include "model/session/session_model.h"
 
-#include <algorithm>
-#include <cctype>
-#include <cmath>
-#include <cstdlib>
-#include <iterator>
-#include <new>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
@@ -80,9 +72,6 @@
 #include "ui/scenes/services/follow.h"
 #include "util/notify.h"
 #include "util/string.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
 
 namespace deluge::gui::session_model {
 

@@ -25,12 +25,7 @@
 #include "project/param_node.h"
 #include "project/shared.h"
 #include "serialization/schema/extras.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

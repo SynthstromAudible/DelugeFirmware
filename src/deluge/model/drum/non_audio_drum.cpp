@@ -27,9 +27,7 @@
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
-#include <cstdint>
-#include <cstring>
-#include <optional>
+import std.compat;
 
 // The engine's copy of the record's channel (the drum is bound before any read: adopt precedes tag reads at load;
 // runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.

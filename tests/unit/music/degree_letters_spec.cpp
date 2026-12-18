@@ -1,15 +1,11 @@
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
-#include "music/western/degree_letters.h"
-#include "music/western/letter_mapping.h"
-#include "music/western/spelling.h"
 
 #include <array>
-
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <string>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 

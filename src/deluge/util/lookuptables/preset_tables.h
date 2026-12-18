@@ -19,7 +19,7 @@
 
 #include "gui/l10n/strings.h"               // deluge::l10n::String
 #include "util/lookuptables/lookuptables.h" // MAX_CHORD_TYPES
-#include <array>
+import std;
 
 // The preset name tables, split out of lookuptables.h. They need an app-layer type (l10n::String), and so would
 // otherwise drag gui/l10n -- and, via l10n/strings.h -> midi_device.h, model/model_stack.h -- into every lookuptables.h

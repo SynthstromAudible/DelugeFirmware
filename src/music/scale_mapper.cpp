@@ -1,10 +1,9 @@
-#include "music/scale_mapper.h"
+module;
 
 #include "base/panic.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include <cstdint>
-#include <optional>
+
+module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

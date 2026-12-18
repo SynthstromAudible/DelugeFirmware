@@ -15,8 +15,9 @@
 #include <span>
 #include <string_view>
 
-#include "cppspec.hpp"
 #include "unit/ui/gfx/support/golden.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

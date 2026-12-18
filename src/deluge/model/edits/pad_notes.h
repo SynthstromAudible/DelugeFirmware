@@ -11,10 +11,7 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -5,10 +5,7 @@
 #include "plugin/types/setting.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <span>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

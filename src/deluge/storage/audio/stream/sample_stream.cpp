@@ -28,10 +28,7 @@
 #include "storage/audio/stream/chunk_residency.h"
 #include "storage/audio/stream/read_source.h"
 #include "storage/cluster/cluster.h"
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 #include "deluge_storage_resource.h"    // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
 #include "deluge_storage_sample_fill.h" // DelugeStreamingFillContext + deluge_streaming_set_fill_context

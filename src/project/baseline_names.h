@@ -23,11 +23,7 @@
 /// track's `presetUnpatchedParams`, a MIDI track's `presetMidiValues` keyed by CC. A route's key is the instrument's
 /// (InstrumentCodec::route_key).
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

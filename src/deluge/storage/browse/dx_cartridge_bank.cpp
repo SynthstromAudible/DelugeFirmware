@@ -31,13 +31,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/try.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace {
 

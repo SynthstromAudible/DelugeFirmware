@@ -8,10 +8,7 @@
 #include "ui/widgets/oled/routing.h"
 #include "ui/widgets/oled/values.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

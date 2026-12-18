@@ -19,8 +19,7 @@
 
 #include "synth/matrix/matrix_block.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth::matrix {
 

@@ -26,11 +26,11 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "music/pitch_class_set.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
-#include <cstdint>
-#include <cstring>
+
+import std.compat;
+import deluge.music;
 
 using deluge::midi::Device;
 

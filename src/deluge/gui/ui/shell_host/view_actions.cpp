@@ -10,7 +10,7 @@
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/shell/scene.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

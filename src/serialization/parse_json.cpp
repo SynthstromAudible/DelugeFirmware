@@ -1,14 +1,7 @@
 #include "serialization/parse_json.h"
 #include "serialization/value.h"
 
-#include <cctype>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <system_error>
-#include <utility>
+import std.compat;
 
 namespace deluge::serialization {
 
@@ -248,7 +241,7 @@ private:
 		}
 	}
 
-	/// @brief Read a `\u` escape's code point, joining a UTF-16 surrogate pair; the reader is after the `u`.
+	/// @brief Read a `\\u` escape's code point, joining a UTF-16 surrogate pair; the reader is after the `u`.
 	/// @return The code point, or nullopt for bad hex digits or a lone or invalid surrogate.
 	[[nodiscard]] std::optional<uint32_t> parse_unicode_escape() {
 		const auto hi = parse_hex4();

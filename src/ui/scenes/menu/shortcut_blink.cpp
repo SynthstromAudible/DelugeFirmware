@@ -29,12 +29,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

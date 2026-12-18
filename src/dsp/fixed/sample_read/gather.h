@@ -21,7 +21,7 @@
 #include "dsp/fixed/sample_read/stage.h"
 
 #include <argon.hpp>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed::sample_read {
 

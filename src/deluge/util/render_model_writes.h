@@ -6,7 +6,7 @@
 //
 // Compiled in only with ALPHA_OR_BETA_VERSION (definitions.h); otherwise note_model_write() counts nothing.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge {
 

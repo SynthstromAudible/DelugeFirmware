@@ -30,8 +30,7 @@
 #include "project/model_memory.h"
 #include "util/exceptions.h"
 #include "util/structural_edit_probe.h"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

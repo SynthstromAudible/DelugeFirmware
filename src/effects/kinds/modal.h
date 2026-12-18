@@ -30,12 +30,7 @@
 #include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.modal: a 64-mode fp::ModalResonator as a slot kind, excited by the mono sum of its input, its pitch

@@ -1,16 +1,15 @@
-#pragma once
+module;
 
-#include "music/pitch.h"
+export module deluge.music:western.note_names;
+import std.compat;
+
+import :pitch;
 
 /// @file
 /// @brief Notes named as the menus and popups spell them: a letter, an accidental on the black keys, and an octave
 ///        number on which MIDI note 60 is C3.
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-
-namespace deluge::music::western {
+export namespace deluge::music::western {
 
 /// @brief The sign a note's name carries after its letter.
 enum class Accidental : uint8_t {

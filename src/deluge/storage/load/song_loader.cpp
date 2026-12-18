@@ -26,13 +26,7 @@
 #include "runtime/app_loop.h"
 #include "storage/load/cancel_result.h"
 #include "util/c_string.h"
-#include <atomic>
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #endif
@@ -65,10 +59,6 @@
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/notify.h"
-
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
 
 PLACE_SDRAM_DATA SongLoader songLoader{};
 

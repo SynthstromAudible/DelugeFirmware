@@ -23,10 +23,7 @@
 #include "modulation/params/param.h"
 #include "project/midi_settings.h"
 #include "project/param_address.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class AudioClip;
 class InstrumentClip;

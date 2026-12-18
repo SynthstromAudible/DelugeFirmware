@@ -23,12 +23,7 @@
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <expected>
-#include <iterator>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::edits {
 

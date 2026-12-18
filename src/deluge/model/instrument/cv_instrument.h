@@ -26,7 +26,7 @@
 #include "project/cv_mode.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include <cstdint>
+import std.compat;
 
 class ParamManagerForTimeline;
 class ModelStackWithThreeMainThings;

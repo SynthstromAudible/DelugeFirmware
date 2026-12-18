@@ -14,9 +14,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

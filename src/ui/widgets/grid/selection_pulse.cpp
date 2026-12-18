@@ -2,7 +2,7 @@
 
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

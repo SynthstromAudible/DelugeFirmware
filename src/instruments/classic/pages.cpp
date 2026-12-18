@@ -30,12 +30,7 @@
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/remote_controls.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

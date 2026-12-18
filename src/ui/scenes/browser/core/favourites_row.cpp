@@ -9,13 +9,7 @@
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

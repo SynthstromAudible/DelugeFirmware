@@ -29,12 +29,7 @@
 #include "project/midi_settings_store.h"
 #include "project/param_address.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

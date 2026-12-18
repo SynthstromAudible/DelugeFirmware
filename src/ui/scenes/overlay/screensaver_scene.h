@@ -67,8 +67,7 @@
 #include "ui/widgets/oled/rainfall.h"
 #include "ui/widgets/oled/starfield.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 

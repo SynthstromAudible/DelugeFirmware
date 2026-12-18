@@ -26,10 +26,7 @@
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief HighPassLadder: the transistor-ladder high-pass as a processor kernel.

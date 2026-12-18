@@ -17,13 +17,7 @@
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/shell/scene.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <limits>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 

@@ -20,10 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <variant>
+import std.compat;
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #include "runtime/app_loop.h"
@@ -37,9 +34,6 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
 #include "util/notify.h"
-
-#include <algorithm>
-#include <utility>
 
 namespace deluge::storage {
 

@@ -17,22 +17,17 @@
 
 #include "model/project_bridge/song_serialization.h"
 #include "base/error.h"
-#include "model/project_bridge/param_ids.h"
-#include "music/scales.h"
-#include "project/lane_write_scope.h"
-#include "project/param_codec.h"
-
-#include "model/baselines.h"
-
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "model/baselines.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
@@ -41,8 +36,10 @@
 #include "project/arrangement_codec.h"
 #include "project/baselines.h"
 #include "project/codec.h"
+#include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/midi_device_ref.h"
+#include "project/param_codec.h"
 #include "project/reverb_settings.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
@@ -50,16 +47,9 @@
 #include "serialization/tree.h"
 #include "storage/storage_manager.h" // Serializer / Deserializer
 #include "storage/value_tree_deserializer.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+
+import std.compat;
+import deluge.music;
 
 namespace deluge::bridge {
 

@@ -28,9 +28,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 struct DocBaselines;

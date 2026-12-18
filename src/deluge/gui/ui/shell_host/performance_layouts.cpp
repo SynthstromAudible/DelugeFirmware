@@ -17,14 +17,7 @@
 #include "definitions_cxx.hpp"
 
 #include "base/error.h"
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

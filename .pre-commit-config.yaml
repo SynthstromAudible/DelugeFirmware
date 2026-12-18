@@ -41,7 +41,6 @@ repos:
           shape checks are the shape hook's)
         entry: python3 scripts/check_tidy.py
         language: python
-        additional_dependencies: ["clang-tidy==23.1.4"]
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true
@@ -52,7 +51,7 @@ repos:
           builds together; pragmas keep and export carry a reason, exports only in scripts/includes.toml's facades
         entry: python3 scripts/check_includes.py
         language: python
-        additional_dependencies: ["clang-tidy==23.1.4", "pyyaml==6.0.5"]
+        additional_dependencies: ["pyyaml==6.0.5"]
         types_or: [c, c++]
         files: ^(src|include|tests)/
         require_serial: true
@@ -66,14 +65,14 @@ repos:
         entry: python3 scripts/check_fixed_point_raw.py
         language: system
         pass_filenames: false
-        files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_fixed_point_raw\.py|fixed_point_raw_allowlist\.txt))
+        files: ^(src/.*\.(c|cc|cpp|cxx|cppm|h|hh|hpp|inc)$|scripts/(check_fixed_point_raw\.py|fixed_point_raw_allowlist\.txt))
       - id: raw-neon
         name: raw NEON ratchet
         description: arm_neon.h includes, NEON intrinsics and types, and NEON-register asm outside Argon may only shrink
         entry: python3 scripts/check_raw_neon.py
         language: system
         pass_filenames: false
-        files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_raw_neon\.py|raw_neon_allowlist\.txt))
+        files: ^(src/.*\.(c|cc|cpp|cxx|cppm|h|hh|hpp|inc)$|scripts/(check_raw_neon\.py|raw_neon_allowlist\.txt))
       - id: shape
         name: shape ratchet
         description: >-
@@ -81,7 +80,6 @@ repos:
           macros or unscoped enums, counted over whole files against scripts/tidy_baseline.txt
         entry: python3 scripts/check_shape.py
         language: python
-        additional_dependencies: ["clang-tidy==23.1.4"]
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true
@@ -116,6 +114,12 @@ repos:
   # ---- house rules -----------------------------------------------------------------------------------------------
   - repo: local
     hooks:
+      - id: std-imports
+        name: std imports
+        description: C++ under src/ includes no C++ standard header textually (scripts/check_std_imports.py --fix rewrites)
+        entry: python3 scripts/check_std_imports.py
+        language: system
+        files: ^src/.*\.(h|hpp|cpp|cppm|inl)$
       - id: model-words
         name: model words
         description: >-
@@ -132,7 +136,7 @@ repos:
           ARMv7 address that is not word-aligned; declare the buffer alignas(ModelStackWithAutoParam)
         entry: '^(?!.*alignas).*\b(char|std::byte|uint8_t)\s+\w+\s*\[MODEL_STACK_MAX_SIZE'
         language: pygrep
-        files: ^(src|tests)/.*\.(h|hpp|cpp|c)$
+        files: ^(src|tests)/.*\.(h|hpp|cpp|cppm|c)$
       - id: setting-menus
         name: setting menus
         description: >-
@@ -150,7 +154,7 @@ repos:
         entry: python3 scripts/check_spec_comparisons.py --staged
         language: system
         pass_filenames: false
-        files: ^tests/.*\.(cpp|h|hpp|inc)$|^scripts/check_spec_comparisons\.py$
+        files: ^tests/.*\.(cpp|cppm|h|hpp|inc)$|^scripts/check_spec_comparisons\.py$
       - id: test-support-names
         name: test support names
         description: a file under a support/ folder in tests/ never has a path tests/support/ also has

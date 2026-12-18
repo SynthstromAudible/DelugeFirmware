@@ -17,8 +17,11 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

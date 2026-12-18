@@ -27,8 +27,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "project/topology/ids.h"
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 ConsequenceClipBeginLinearRecord::ConsequenceClipBeginLinearRecord(deluge::project::ClipId clip) : clip_(clip) {
 	type = Consequence::CLIP_BEGIN_LINEAR_RECORD;

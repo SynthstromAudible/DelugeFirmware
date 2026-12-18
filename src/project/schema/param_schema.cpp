@@ -1,5 +1,4 @@
 #include "project/schema/param_schema.h"
-
 #include "arp/element_names.h"
 #include "arp/params.h"
 #include "plugin/types/param.h"
@@ -32,20 +31,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <limits>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <system_error>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project::schema {
 

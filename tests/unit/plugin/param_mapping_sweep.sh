@@ -10,7 +10,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 out="${root}/build/param-mapping-sweep"
 mkdir -p "${out}"
-"${CXX:-clang++}" -std=c++23 -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -I"${root}/src" \
-	-I"${root}/tests/unit/plugin" "${root}/tests/unit/plugin/param_mapping_sweep.cpp" \
-	-o "${out}/param_mapping_sweep"
+cxx="${CXX:-clang++}"
+flags=(-std=c++23 -O2 -fsanitize=undefined -fno-sanitize-recover=undefined)
+# The sources import std: std built for this compile.
+mapfile -t std < <(python3 "${root}/scripts/std_module_flags.py" -- "${cxx}" "${flags[@]}")
+"${cxx}" "${flags[@]}" "${std[@]}" -I"${root}/src" -I"${root}/tests/unit/plugin" \
+	"${root}/tests/unit/plugin/param_mapping_sweep.cpp" -o "${out}/param_mapping_sweep"
 "${out}/param_mapping_sweep"

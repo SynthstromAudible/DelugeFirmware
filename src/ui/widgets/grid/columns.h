@@ -3,9 +3,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

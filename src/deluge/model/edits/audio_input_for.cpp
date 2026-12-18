@@ -9,8 +9,7 @@
 #include "serialization/value.h"
 #include "util/misc.h"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::edits {
 

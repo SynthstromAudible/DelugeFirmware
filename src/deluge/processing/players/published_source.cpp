@@ -24,8 +24,7 @@
 #include "project/lane_view.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::players {
 

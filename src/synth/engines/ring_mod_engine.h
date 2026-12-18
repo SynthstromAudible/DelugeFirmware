@@ -23,9 +23,7 @@
 #include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

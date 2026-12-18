@@ -24,8 +24,7 @@
 #include "modulation/arpeggiator.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include <cstdint>
-#include <string>
+import std.compat;
 
 class Kit;
 class ParamManagerForTimeline;

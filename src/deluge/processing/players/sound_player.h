@@ -31,9 +31,7 @@
 #include "project/owner_key.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ParamManager;
 class Sound;

@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/int_limits.h"
 #include "effects/kinds/kinds.h"
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
@@ -38,18 +39,8 @@
 #include "synth/matrix_float/descriptors.h"
 #include "synth/pool/stage.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <variant>
+#include <climits>
+import std.compat;
 
 /// @file
 /// @brief The float instrument: layers of float engine rows, each playing its voices in a pool the instrument
@@ -1042,9 +1033,9 @@ private:
 	int latest_ = -1;              ///< The generation last handed over (interaction tier).
 	std::atomic<int> pending_{-1}; ///< A generation set_state built that the audio tier has not taken.
 	NoteMap notes_;
-	LayerValues values_{};                             ///< The params' values (audio tier).
-	std::array<int, kMaxLayers> values_row_{};         ///< The row whose params each layer's values hold.
-	static constexpr uint32_t kNoSetting = UINT32_MAX; ///< No setting value waiting.
+	LayerValues values_{};                                         ///< The params' values (audio tier).
+	std::array<int, kMaxLayers> values_row_{};                     ///< The row whose params each layer's values hold.
+	static constexpr uint32_t kNoSetting = base::kMaxOf<uint32_t>; ///< No setting value waiting.
 	/// Each layer's setting values the audio tier took and the interaction tier has yet to write into the state
 	/// (apply_settings), by row param id: the state serial's low 16 bits it was taken under, then the step;
 	/// kNoSetting where none waits.

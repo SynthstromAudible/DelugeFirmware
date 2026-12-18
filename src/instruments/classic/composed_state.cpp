@@ -28,13 +28,7 @@
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/source_state.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

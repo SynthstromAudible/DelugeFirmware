@@ -58,12 +58,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
-#include <algorithm>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <ranges>
-#include <utility>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

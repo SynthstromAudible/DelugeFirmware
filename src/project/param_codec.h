@@ -15,11 +15,7 @@
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

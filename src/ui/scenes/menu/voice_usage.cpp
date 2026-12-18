@@ -26,10 +26,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/settings.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

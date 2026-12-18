@@ -16,10 +16,11 @@
  */
 
 #pragma once
-#include "music/anchor_marker.h"
 #include "project/note_probability.h"
 
-#include <cstdint>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::project {
 
@@ -37,7 +38,7 @@ struct DocNote {
 	uint16_t iterance{0};       ///< `Iterance::packed()`; 0 is kIteranceOff
 	uint8_t fill{0};            ///< FillMode::OFF
 	uint8_t lift{kDefaultLift}; ///< noteOff velocity
-	/// What the note remembers of the in-key note it hangs off in a scale-mode clip (music/accidentals.h); stored as
+	/// What the note remembers of the in-key note it hangs off in a scale-mode clip (music/accidentals.cppm); stored as
 	/// the row's `noteAnchors`.
 	music::AnchorMarker anchor{};
 	bool operator==(const DocNote&) const = default;

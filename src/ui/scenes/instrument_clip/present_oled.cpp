@@ -5,10 +5,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/widgets/oled/scroll_text.h"
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

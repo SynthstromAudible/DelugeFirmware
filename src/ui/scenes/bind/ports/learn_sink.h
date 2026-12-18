@@ -11,8 +11,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

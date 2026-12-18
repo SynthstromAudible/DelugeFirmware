@@ -1,5 +1,4 @@
 #include "ui/widgets/oled/meters.h"
-
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
@@ -8,12 +7,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <cstdlib>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

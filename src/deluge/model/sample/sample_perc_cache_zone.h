@@ -18,7 +18,7 @@
 #pragma once
 
 #include "dsp/fixed/timestretch/perc_analysis.h"
-#include <cstdint>
+import std.compat;
 
 class SamplePercCacheZone {
 public:

@@ -127,10 +127,7 @@
 #include "ui/views/oled/slicer_count.h"
 #include "ui/views/waveform/view.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::slicing {
 

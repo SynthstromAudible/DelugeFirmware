@@ -16,9 +16,7 @@
  */
 
 #include "model/project_bridge/source_bridge.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -31,8 +29,6 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "synth/sources/source_state.h"
-
-#include <vector>
 
 namespace deluge::bridge {
 

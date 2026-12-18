@@ -25,8 +25,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::project::detail {
 

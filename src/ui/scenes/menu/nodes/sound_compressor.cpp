@@ -28,13 +28,7 @@
 #include "plugin/types/display_mapping.h"
 #include "ui/scenes/menu/node.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-
-#include <limits>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -19,21 +19,10 @@
 #include "base/function_ref.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "model/channel/instance_copy.h"
-#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
-#include "modulation/params/cable_structure.h"
-#include "modulation/params/structure_follow.h"
-#include "modulation/patch/patch_cable_set.h"
-#include "processing/players/address_index.h"
-#include <cstddef>
-#include <cstdint>
-#include <exception>
-#include <optional>
-#include <vector>
-
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -44,14 +33,19 @@
 #include "model/song/song.h"
 #include "model/topology/revert_probe.h"
 #include "modulation/automation/working_copies.h"
+#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
+#include "modulation/params/structure_follow.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/address_index.h"
 #include "processing/players/binding.h"
 #include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
@@ -62,11 +56,7 @@
 #include "project/param_layers.h"
 #include "util/spsc_ring.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <exception>
-#include <span>
+import std.compat;
 
 namespace deluge::modulation {
 

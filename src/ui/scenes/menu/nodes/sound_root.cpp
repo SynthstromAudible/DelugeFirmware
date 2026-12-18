@@ -23,7 +23,7 @@
 
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/node.h"
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

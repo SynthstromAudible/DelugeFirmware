@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <array>
-#include <atomic>
-#include <cstdint>
+import std.compat;
 
 /// @brief The render's per-block input levels, handed to the screen: the loudest mean absolute samples since the
 ///        screen last took them, and how many samples they cover.

@@ -59,8 +59,7 @@
 #include "libdeluge/audio_load.h" // DelugeAudioLoadGeometry, DELUGE_PATH_MAX
 #include "libdeluge/types.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 class AudioFile;
 

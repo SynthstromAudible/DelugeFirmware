@@ -4,7 +4,7 @@
 /// @brief The colour a new clip takes: `project::colour_offset_for` under the song's colour seed, keyed by the
 ///        clip's id, so the same seed gives the same colour whatever random draws came before.
 
-#include <cstdint>
+import std.compat;
 
 class Clip;
 class Song;

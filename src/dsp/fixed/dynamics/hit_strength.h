@@ -19,8 +19,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief A sidechain hit's strength: two hits before one block combined, and a hit waiting for the next block.

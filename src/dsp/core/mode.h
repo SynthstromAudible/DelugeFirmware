@@ -16,9 +16,7 @@
  */
 #pragma once
 
-#include <concepts>
-#include <type_traits>
-#include <utility>
+import std;
 
 /// @file
 /// @brief Per-block mode dispatch: a runtime mode value selects a step instantiated for that value.

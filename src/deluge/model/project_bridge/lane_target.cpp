@@ -28,9 +28,7 @@
 #include "project/param_address.h"
 #include "project/param_layers.h"
 
-#include <atomic>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::bridge {
 

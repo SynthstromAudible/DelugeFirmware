@@ -23,7 +23,7 @@
 #include "midi/device.h"
 #include "midi/protocol/expression_config.h"
 #include "midi/protocol/mpe_zones.h"
-#include <cstdint>
+import std.compat;
 
 class Serializer;
 class Deserializer;

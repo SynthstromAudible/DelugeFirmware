@@ -7,7 +7,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

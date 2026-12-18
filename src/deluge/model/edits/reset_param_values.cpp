@@ -38,13 +38,7 @@
 #include "project/preset_baselines.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

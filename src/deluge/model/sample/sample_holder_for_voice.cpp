@@ -24,7 +24,7 @@
 #include "model/sample/sample_transpose.h"
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
-#include <cstdint>
+import std.compat;
 
 SampleHolderForVoice::SampleHolderForVoice() {
 	loopStartPos = 0;

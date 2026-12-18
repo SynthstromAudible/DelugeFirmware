@@ -16,6 +16,7 @@
  */
 
 #include "model/song/song.h"
+#include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/panic.h"
@@ -101,10 +102,6 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
 #include "modulation/sync.h"
-#include "music/accidentals.h"
-#include "music/pitch.h"
-#include "music/scale_change.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
@@ -164,23 +161,14 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/string.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
+
 #include <cstring>
 #include <etl/string.h>
-#include <expected>
 #include <hid/buttons.h>
-#include <iterator>
-#include <new>
-#include <optional>
-#include <span>
 #include <stdint.h>
 #include <strings.h>
-#include <type_traits>
-#include <utility>
-#include <variant>
-#include <vector>
+
+import std;
 
 extern "C" {}
 
@@ -466,6 +454,8 @@ Song::~Song() {
 #include "project/param_layers.h"
 #include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
+
+import deluge.music;
 
 namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
@@ -2857,7 +2847,7 @@ namespace {
 uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
 	const float scaled = (float)gap * new_time_big / old_time_big;
 	constexpr float kTwoTo32 = 4294967296.0f;
-	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : UINT32_MAX;
+	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::kMaxOf<uint32_t>;
 }
 
 } // namespace
@@ -3373,8 +3363,8 @@ bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes, DetachedRow
 	newScaleNotes.add(0); // ensure root
 
 	// Scales of up to 7 notes map every note by its degree letter, which never refuses: notes on a letter the new scale
-	// lacks keep their pitch (music/degree_letters.h). Larger user scales go through the mapper, counting each note as
-	// its anchor, so accidentals do not alter the mapping.
+	// lacks keep their pitch (music/western/degree_letters.cppm). Larger user scales go through the mapper, counting
+	// each note as its anchor, so accidentals do not alter the mapping.
 	const deluge::music::NotesInUse inUse{.anchors = anchorsInScaleModeClips(project.scale.key),
 	                                      .pitches = notesInScaleModeClips()};
 	const std::optional<deluge::music::ScaleChange> changes =

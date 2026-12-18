@@ -1,6 +1,7 @@
-#include "music/note_length.h"
 
 #include <cppspec.hpp>
+
+import deluge.music;
 
 using namespace deluge::music;
 

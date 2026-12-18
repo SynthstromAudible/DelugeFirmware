@@ -9,10 +9,7 @@
 #include "processing/dx7/dx_patch.h"
 #include "processing/dx7/dx_voice_adapter.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
+import std.compat;
 
 namespace deluge::bench {
 

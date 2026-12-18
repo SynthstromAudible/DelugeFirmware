@@ -7,8 +7,7 @@
 #include "project/instrument_slot.h"
 #include "ui/views/waveform/peaks.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

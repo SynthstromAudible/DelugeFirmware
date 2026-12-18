@@ -22,9 +22,7 @@
 #include "synth/sources/sample/perc_fill.h"
 #include "synth/types/loop_type.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

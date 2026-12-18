@@ -23,8 +23,7 @@
 #include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Clip;
 class Output;

@@ -3,7 +3,6 @@
 ///        pinned here against recording ports, case by case from the minder's `buttonAction` and `selectEncoderAction`;
 ///        their bodies are the host's, which the legacy minder calls too.
 
-#include "music/scales.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/keyboard_state.h"
@@ -30,8 +29,11 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 using deluge::ui::scenes::deluge_profile;
 using deluge::ui::shell::ButtonId;

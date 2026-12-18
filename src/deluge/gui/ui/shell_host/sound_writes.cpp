@@ -40,14 +40,7 @@
 #include "storage/browse/dx_cartridge_bank.h"
 #include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

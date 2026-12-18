@@ -10,8 +10,7 @@
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/target.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

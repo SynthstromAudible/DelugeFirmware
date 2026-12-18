@@ -7,7 +7,7 @@
 
 #include "runtime/app_loop.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::save {
 

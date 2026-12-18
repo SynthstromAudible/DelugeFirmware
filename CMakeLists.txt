@@ -7,6 +7,7 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/scripts/cmake/CMakeToolchainDelugeClang.cmake)
 endif()
 
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/deluge_std_manifest.cmake)
 project(Deluge
     LANGUAGES CXX C ASM
     VERSION 2.0.0

@@ -29,10 +29,7 @@
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/misc.h"
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
+import std.compat;
 
 // Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in
 // song.cpp/view.cpp.

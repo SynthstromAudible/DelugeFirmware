@@ -25,10 +25,7 @@
 #include "storage/audio/audio_file_manager.h"
 
 #include "deluge_storage_resource.h" // resource manager: manager-owned clusters lease instead of queueing
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <type_traits>
+import std.compat;
 
 // ComputedChunk must stay standard-layout + non-polymorphic: it's placement-new'd into a raw slab
 // slot (as a pure metadata header) and its payload lives, via payload_, elsewhere in the same slot.

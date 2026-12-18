@@ -28,9 +28,7 @@
 #include "model/edits/audio_input_for.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 extern AudioInputChannel defaultAudioOutputInputChannel;
 

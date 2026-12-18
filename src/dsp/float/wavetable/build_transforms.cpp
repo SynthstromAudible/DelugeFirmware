@@ -23,13 +23,8 @@
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 
-#include <array>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
 
 namespace deluge::dsp::fp::wavetable {
 

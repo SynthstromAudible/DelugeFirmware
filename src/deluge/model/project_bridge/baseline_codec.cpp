@@ -44,9 +44,7 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h" // sourceToString, stringToSource
 
-#include <optional>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::bridge {
 

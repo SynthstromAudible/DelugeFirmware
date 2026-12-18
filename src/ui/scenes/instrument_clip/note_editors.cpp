@@ -28,15 +28,14 @@
 /// | horizontal turn | notes held: their velocity; the row's audition pad held: the row's length; else the screen's |
 /// | vertical turn | the screen's own, Y held only with a row auditioned; then the menu reads its value again |
 
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
+#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
-#include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/profile.h"
@@ -45,11 +44,7 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

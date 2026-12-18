@@ -21,10 +21,7 @@
 #include "project/lane_play.h"
 #include "project/lane_view.h"
 #include "project/param_layers.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::players {
 

@@ -19,10 +19,7 @@
 #include "util/boot.h"
 #include "util/notify.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <utility>
+import std.compat;
 
 PLACE_SDRAM_DATA DocumentSaver documentSaver{};
 

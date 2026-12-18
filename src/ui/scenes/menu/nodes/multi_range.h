@@ -68,12 +68,7 @@
 
 #include "ui/shell/profile.h" // ui::shell::TextScratch
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

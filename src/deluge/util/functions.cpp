@@ -27,21 +27,20 @@
 #include "libdeluge/clock.h"
 #include "libdeluge/types.h"
 #include "modulation/params/param.h"
-#include "music/note_length.h"
-#include "music/western/spelling.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "project/midi_channels.h"
 #include "project/track_kind.h"
-#include "util/lookuptables/lookuptables.h"
+#include "util/lookuptables/note_letters.h"
 #include "util/synth_noise.h"
-#include <cstdint>
+
 #include <cstring>
 #include <etl/string.h>
-#include <optional>
 #include <string.h>
-#include <string_view>
 #include <strings.h>
+
+import std.compat;
+import deluge.music;
 
 namespace params = deluge::modulation::params;
 using namespace deluge;

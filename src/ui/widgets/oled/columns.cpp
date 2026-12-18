@@ -12,11 +12,7 @@
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <cctype>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

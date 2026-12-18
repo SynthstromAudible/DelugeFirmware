@@ -9,8 +9,7 @@
 #include "project/arp_record.h"
 #include "serialization/schema/extras.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

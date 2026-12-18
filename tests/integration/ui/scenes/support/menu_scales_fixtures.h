@@ -5,12 +5,13 @@
 ///        example starts from. The spec and the menu oracle freezer share them.
 
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "storage/flash_storage.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::spec::scales {
 

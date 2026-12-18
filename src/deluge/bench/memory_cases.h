@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The memory list's cases: memcpy, memset, memmove and strcmp, each timed per call at a size and an alignment.

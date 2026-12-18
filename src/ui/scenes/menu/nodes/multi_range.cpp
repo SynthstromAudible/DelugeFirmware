@@ -24,8 +24,6 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
-#include "music/western/note_names.h"
-#include "music/western/spelling.h"
 #include "project/song.h"
 
 #include "ui/scenes/menu/context.h"
@@ -48,15 +46,9 @@
 
 #include "ui/widgets/oled/value_steps.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::ui::scenes::menu::nodes {
 

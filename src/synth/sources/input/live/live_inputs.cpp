@@ -22,9 +22,7 @@
 #include "synth/sources/input/live/live_input.h"
 #include "synth/types/osc_type.h"
 
-#include <memory>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::synth {
 

@@ -1,8 +1,7 @@
-#include "music/western/accidental_display.h"
-#include "music/pitch.h"
-#include "music/western/spelling.h"
-#include <cstdint>
-#include <optional>
+module;
+
+module deluge.music;
+import std.compat;
 
 namespace deluge::music::western {
 

@@ -44,8 +44,6 @@
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
-#include "music/key.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -61,9 +59,11 @@
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
-#include <cstdint>
+
 #include <etl/string.h>
-#include <string>
+
+import std.compat;
+import deluge.music;
 
 using namespace deluge;
 

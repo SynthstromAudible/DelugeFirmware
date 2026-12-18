@@ -11,10 +11,7 @@
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/widgets/grid/sidebar.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

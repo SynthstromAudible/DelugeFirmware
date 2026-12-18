@@ -14,8 +14,7 @@
 #include "ui/views/grid/pad_image.h"
 #include "ui/widgets/core/input.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

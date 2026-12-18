@@ -11,9 +11,7 @@
 #include "definitions_cxx.hpp"
 #include "ui/scenes/bind/ports/session_edits.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 class AudioClip;
 class Clip;

@@ -16,17 +16,11 @@
  */
 
 #include "bench/memory_check.h"
-
 #include "bench/memory_cases.h"
 #include "bench/opaque.h"
 #include "bench/runner.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <string_view>
+import std.compat;
 
 namespace deluge::bench {
 

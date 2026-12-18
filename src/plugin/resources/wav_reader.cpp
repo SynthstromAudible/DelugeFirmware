@@ -17,12 +17,7 @@
 #include "plugin/resources/wav_reader.h"
 #include "plugin/resources/seams.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::plugin::resources {
 

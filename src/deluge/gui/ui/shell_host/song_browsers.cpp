@@ -12,8 +12,7 @@
 
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
-#include <cstring>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 

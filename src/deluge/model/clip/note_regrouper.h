@@ -19,14 +19,10 @@
 
 #include "definitions_cxx.hpp"
 #include "model/note/note_row.h"
-#include "music/accidentals.h"
-#include "music/scale_change.h"
 #include "project/topology/ids.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <vector>
+import std.compat;
+import deluge.music;
 
 class InstrumentClip;
 class ModelStackWithTimelineCounter;

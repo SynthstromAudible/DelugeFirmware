@@ -5,9 +5,7 @@
 #include "model/edits/edit.h"
 #include "project/instrument_slot.h"
 
-#include <cstdint>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

@@ -21,8 +21,7 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 
-#include <cstdint>
-#include <vector>
+import std.compat;
 
 class Sound;
 class SourceResources;

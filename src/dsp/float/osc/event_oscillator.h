@@ -25,10 +25,7 @@
 #include "dsp/float/math/events.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::EventOscillator: MI's event-BLEP oscillators (Oscillator, VariableShapeOscillator,

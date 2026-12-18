@@ -6,7 +6,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "music/pitch_class_set.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 #include "support/song_fixture.h"
@@ -22,7 +21,6 @@
 #include "hid/button.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
 #include "ui/gfx/oled/geometry.h"
@@ -38,14 +36,14 @@
 #include <string>
 
 #include "definitions_cxx.hpp"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
 #include "storage/load/song_actions.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include <span>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
 
 namespace {
 

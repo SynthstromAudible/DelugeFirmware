@@ -22,9 +22,7 @@
 #include "gui/ui_timer_manager.h"
 #include "libdeluge/control_surface.h"
 #include "util/misc.h"
-#include <array>
-#include <cstdint>
-#include <cstdlib> // std::abs (int); libc++ doesn't provide it transitively via <cstdint>
+import std.compat;
 
 namespace indicator_leds {
 

@@ -28,8 +28,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Action;
 class CopiedParamAutomation;

@@ -4,9 +4,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::shell {
 

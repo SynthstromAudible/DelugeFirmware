@@ -23,7 +23,7 @@
 #include "model/song/song.h"
 #include "project/param_address.h"
 
-#include <utility>
+import std;
 
 ConsequenceCcDelta::ConsequenceCcDelta(deluge::project::ParamAddress owner, CcEdit edit)
     : owner_(owner), edit_(std::move(edit)) {

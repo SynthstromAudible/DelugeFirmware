@@ -15,13 +15,7 @@
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/value_steps.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

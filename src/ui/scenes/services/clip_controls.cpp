@@ -7,7 +7,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

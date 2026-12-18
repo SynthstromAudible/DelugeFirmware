@@ -13,8 +13,7 @@
 #include "plugin/types/param.h"
 #include "processing/players/set_kind.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @brief The runtime store of one arp's params: a sound's, a kit's, a kit row's, or a MIDI or CV clip's. It sits in
 ///        its owner's ParamManager as the last main collection, so playback, undo, cloning and stealing carry it as

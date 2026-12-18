@@ -13,9 +13,7 @@
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

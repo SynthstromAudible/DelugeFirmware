@@ -35,9 +35,7 @@
 #include "project/mapping_table.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -21,9 +21,7 @@
 #include "dsp/float/osc/detail/quarter_sine.h"
 #include "dsp/float/osc/saw_bands.h"
 
-#include <array>
-#include <cstddef>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fp {
 

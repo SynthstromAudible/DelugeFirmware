@@ -83,11 +83,7 @@
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
 
-#include <array>
-#include <cstdint>
-#include <functional>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 struct Ports;

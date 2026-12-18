@@ -30,7 +30,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 class AutomationScene;

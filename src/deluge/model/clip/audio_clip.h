@@ -28,10 +28,7 @@
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "ui/gfx/grid/rgb.h"
-#include <atomic>
-#include <cstdint>
-#include <span>
-#include <string>
+import std.compat;
 
 class VoiceSample;
 class SampleRecorder;

@@ -9,8 +9,7 @@
 #include "dsp/core/detail/raw_ops.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <algorithm>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::bench {
 

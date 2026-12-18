@@ -52,9 +52,7 @@
 #include "dsp/float/fft/twiddles.h"
 
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 

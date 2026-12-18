@@ -7,8 +7,7 @@
 #include "effects/reverb.h"
 #include "processing/engines/audio_engine.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::bench {
 

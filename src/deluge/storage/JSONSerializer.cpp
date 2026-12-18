@@ -16,14 +16,12 @@
  */
 
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "serialization/json_escape.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
-#include <cstdint>
+import std.compat;
 #include <string.h>
-#include <string>
 
 /*******************************************************************************
 

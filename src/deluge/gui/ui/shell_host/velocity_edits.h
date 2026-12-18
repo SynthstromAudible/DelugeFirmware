@@ -8,9 +8,7 @@
 /// Velocities are MIDI velocities (1..127); ticks are the clip's. A relative scale's ratio is rounded exactly through
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class NoteHolds;

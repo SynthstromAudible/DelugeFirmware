@@ -20,8 +20,7 @@
 #include "modulation/midi/midi_param.h"
 #include "util/container/ordered_pos_vector.h"
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @brief The most CC lanes one collection holds: every MIDI CC number and the expression keys above them.
 inline constexpr std::size_t kMaxNumMIDIParams = 128;

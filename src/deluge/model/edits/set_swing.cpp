@@ -4,7 +4,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/song.h"
-#include <expected>
+import std;
 
 namespace deluge::edits {
 

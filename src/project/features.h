@@ -24,13 +24,7 @@
 /// A feature's value is the index of its word in `choices`. The file stores that index as a number; a menu shows the
 /// feature as the DEVICE row `features/<path>` (`device_settings.h`).
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

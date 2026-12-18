@@ -20,10 +20,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/physical/modal_bank.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
+import std.compat;
 
 /// @file
 /// @brief The physical-modelling voicing layer: Mutable Instruments' knob curves (structure, brightness, damping,

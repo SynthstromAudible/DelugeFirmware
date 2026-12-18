@@ -27,12 +27,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::model {
 

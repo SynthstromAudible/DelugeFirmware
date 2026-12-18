@@ -20,8 +20,7 @@
 #include "effects/delay.h"
 #include "effects/mod_fx.h"
 #include "effects/state.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

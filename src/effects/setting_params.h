@@ -22,10 +22,7 @@
 #include "plugin/types/param_mapping.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -25,9 +25,7 @@
 #include "synth/sources/input/live/live_pitch_shifter.h"
 #include "synth/sources/source.h"
 #include "synth/types/osc_type.h"
-#include <algorithm> // std::fill_n
-#include <cstdint>
-#include <tuple>
+import std.compat;
 
 namespace deluge::synth {
 

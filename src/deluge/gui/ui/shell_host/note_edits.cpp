@@ -56,18 +56,7 @@
 #include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/note_edits.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

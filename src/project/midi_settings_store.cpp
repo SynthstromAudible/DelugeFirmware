@@ -20,16 +20,7 @@
 #include "project/midi_device_ref.h"
 #include "project/midi_settings.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

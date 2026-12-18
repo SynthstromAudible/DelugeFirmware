@@ -31,13 +31,7 @@
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"
 #include "synth/voice/block_values.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 using namespace deluge;
 

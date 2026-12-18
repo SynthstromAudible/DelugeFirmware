@@ -28,11 +28,7 @@
 #include "project/note_address.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/ports/track_facts.h"
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

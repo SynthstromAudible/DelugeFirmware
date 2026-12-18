@@ -21,8 +21,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Tanh<Drive>: @ref tanh at a compile-time drive, as a stateless processor kernel, so that it can sit in a

@@ -21,8 +21,7 @@
 #include "deluge_storage_sample_reader.h"       // DelugeFrameWindow
 #include "model/sample/recorder_write_policy.h" // UnproductiveSpan, kMaxUnproductiveUs
 #include "model/sample/sample_reader_bridge.h"  // SampleFrameReader
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Sample;
 

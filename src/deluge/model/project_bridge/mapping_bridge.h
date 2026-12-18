@@ -29,11 +29,7 @@
 #include "project/param_address.h"
 #include "serialization/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 class Drum;
 class Kit;

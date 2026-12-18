@@ -20,11 +20,7 @@
 #include "project/topology/ids.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/session_macros.h"
-#include <algorithm>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

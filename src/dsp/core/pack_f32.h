@@ -21,14 +21,8 @@
 #include "dsp/core/recip_estimate.h"
 #include "dsp/core/sample.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
 
 #include <argon.hpp>
 

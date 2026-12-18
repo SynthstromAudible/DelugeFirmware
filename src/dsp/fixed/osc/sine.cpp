@@ -16,9 +16,7 @@
  */
 #include "sine.h"
 #include "dsp/core/fixed_point_neon.h"
-#include <array>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace {
 /// A full-circle phase is a q32 value: 2^32 represents one cycle.

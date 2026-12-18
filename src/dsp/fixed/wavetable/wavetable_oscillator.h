@@ -22,9 +22,7 @@
 #include "dsp/core/types.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_cycle_chunker.h"
-#include <cstdint>
-#include <optional>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

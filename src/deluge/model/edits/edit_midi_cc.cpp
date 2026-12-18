@@ -27,8 +27,7 @@
 #include "playback/recording_pass.h"
 #include "project/param_address.h"
 
-#include <new>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

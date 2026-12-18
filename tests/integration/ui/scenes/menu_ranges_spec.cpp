@@ -7,14 +7,19 @@
 /// start, edge and turn. `RangeStorageGuard` restores whatever the process had before, so no example leaks into the
 /// next.
 
+#include "base/notify/notice_queue.h"
 #include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
+#include "model/song/song.h"
 #include "project/song.h"
+#include "storage/flash_storage.h"
+#include "support/mocks/fake_surfaces.h"
+#include "support/oracle_table.h"
+#include "support/song_fixture.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -24,22 +29,11 @@
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-
-#include "base/notify/notice_queue.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-
-#include "gui/l10n/strings.h"
-#include "model/song/song.h"
-#include "storage/flash_storage.h"
-
-#include "support/oracle_table.h"
-#include "support/song_fixture.h"
-
-#include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
@@ -57,10 +51,12 @@
 #include <vector>
 
 #include "support/menu_context.h"
-
-#include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

@@ -45,11 +45,7 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

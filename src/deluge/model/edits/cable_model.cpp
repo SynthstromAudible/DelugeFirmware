@@ -17,13 +17,7 @@
 #include "project/param_automation.h"
 #include "synth/modulation/cable.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits::cables {
 

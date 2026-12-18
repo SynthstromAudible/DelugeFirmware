@@ -21,11 +21,7 @@
 #include "plugin/events.h"
 #include "synth/pool/stage.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief The float instrument's notes: the host's note ids, the voices each layer started for them, and their

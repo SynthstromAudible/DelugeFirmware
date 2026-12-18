@@ -29,10 +29,7 @@
 #include "effects/state.h"
 #include "effects/stutter.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::effects {
 

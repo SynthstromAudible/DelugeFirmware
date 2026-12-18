@@ -9,8 +9,7 @@
 #include "project/note_params.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/services/auditions.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -33,10 +33,7 @@
 #include "ui/scenes/menu/nodes/sound_randomizer.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <ranges>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

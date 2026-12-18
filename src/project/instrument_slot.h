@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/int_limits.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
@@ -24,12 +25,7 @@
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 
@@ -37,7 +33,7 @@ namespace deluge::project {
 /// host routes them, as a plugin host routes a plugin's output ports and note output.
 struct SoundRouting {
 	/// The whole level, the most a send can be: what the sample preview and a kick one-shot send.
-	static constexpr int32_t kFullSend = INT32_MAX;
+	static constexpr int32_t kFullSend = base::kMaxOf<int32_t>;
 	/// The file's word for no channel and no note.
 	static constexpr uint8_t kNone = 255;
 

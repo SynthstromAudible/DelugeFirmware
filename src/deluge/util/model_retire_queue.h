@@ -7,9 +7,7 @@
 #include "project/model_memory.h"
 #include "util/published.h"
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::util {
 

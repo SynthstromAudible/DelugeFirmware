@@ -1,6 +1,6 @@
 #include "serialization/firmware_version.h"
 #include "serialization/semver.h"
-#include <string_view>
+import std;
 
 FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {
 	const bool community = version_string.starts_with('c');

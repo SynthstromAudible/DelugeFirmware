@@ -29,6 +29,8 @@ import includes_order as od
 import includes_reach as rc
 import includes_rules as ru
 import includes_scope as sc
+import tidy_scope as ts
+import tidy_shared as ts_shared
 import yaml
 from test_check_layers import Repo
 
@@ -53,6 +55,11 @@ header = "src/definitions.h"
 reason = "r"
 [[ignore]]
 regex = "sys/_.*\\\\.h"
+reason = "r"
+
+[[ignore]]
+regex = "c\\\\+\\\\+/.*"
+language = "c++"
 reason = "r"
 """
 
@@ -87,7 +94,10 @@ class Loading(RepoCase):
         self.assertEqual(self.cfg.trees, ("src/", "include/", "tests/"))
         self.assertEqual(self.cfg.exclude, ("src/platform/*",))
         self.assertEqual(self.cfg.facades, frozenset({"src/definitions.h"}))
-        self.assertEqual(self.cfg.ignore_headers, ("sys/_.*\\.h",))
+        self.assertEqual(self.cfg.ignore_headers_for("c"), ("sys/_.*\\.h",))
+        self.assertEqual(
+            self.cfg.ignore_headers_for("c++"), ("sys/_.*\\.h", "c\\+\\+/.*")
+        )
         self.assertEqual(self.cfg.c_headers, ("include/libdeluge/*",))
         self.assertEqual(self.cfg.include_roots, ("tests", "include"))
         self.assertEqual(self.cfg.last, ("cppspec.hpp",))
@@ -188,6 +198,22 @@ class Membership(RepoCase):
             sc.source_entry(entries, self.layers, self.repo.root, "src/synth/c.cpp")
         )
 
+    def test_a_unity_entry_list_is_read_for_what_it_holds_now(self):
+        """A list's id outlives what it held (and a freed list's id is reused): the members follow the entries."""
+        first = "build/src/synth/CMakeFiles/synth.dir/Unity/unity_0_cxx.cxx"
+        second = "build/src/synth/CMakeFiles/synth.dir/Unity/unity_1_cxx.cxx"
+        self.repo.plant(first, f'#include "{self.root}/src/synth/a.cpp"\n')
+        self.repo.plant(second, f'#include "{self.root}/src/synth/b.cpp"\n')
+        entries = [entry(f"{self.root}/{first}", "Debug")]
+        self.assertIsNone(
+            sc.source_entry(entries, self.layers, self.repo.root, "src/synth/b.cpp")
+        )
+        entries[:] = [entry(f"{self.root}/{second}", "Debug")]
+        self.assertIs(
+            sc.source_entry(entries, self.layers, self.repo.root, "src/synth/b.cpp"),
+            entries[0],
+        )
+
     def test_a_header_only_c_sources_include_is_c(self):
         includers = {
             "tests/h/s.h": {"tests/h/s.c"},
@@ -202,6 +228,23 @@ class Membership(RepoCase):
             ["-Ifoo", "-std=gnu17"],
         )
         self.assertEqual(sc.for_language(["-std=gnu23", "-Ifoo"], "c++"), ["-Ifoo"])
+
+    def test_a_c_judgement_drops_the_cpp_prelude_and_modules(self):
+        flags = [
+            "-include",
+            "/b/std_module/prelude.h",
+            "-include/b/std_module/prelude.h",
+            "-include",
+            "/r/other.h",
+            "@x.o.modmap",
+            "-fmodule-file=std=a.bmi",
+            "-fmodule-output=m.pcm",
+            "-Ifoo",
+        ]
+        self.assertEqual(
+            sc.for_language(flags, "c"), ["-include", "/r/other.h", "-Ifoo"]
+        )
+        self.assertEqual(sc.for_language(flags, "c++"), flags)
 
     def test_c_files_and_listed_headers_are_c(self):
         self.assertTrue(sc.is_c(self.cfg, "src/base/a.c"))
@@ -328,14 +371,15 @@ class Parsing(unittest.TestCase):
 
 class Command(unittest.TestCase):
     def test_runs_only_the_include_check_with_the_ignore_list(self):
-        cmd = en.command(
+        cmd = ts.shared_command(
             "tidy",
             Path("/r"),
             "src/a.h",
             ["-I/r/src"],
+            "c++",
             ("sys/_.*",),
             Path("/t/f.yaml"),
-            "c++",
+            full=False,
         )
         self.assertIn("--checks=-*,misc-include-cleaner", cmd)
         self.assertIn("--export-fixes=/t/f.yaml", cmd)
@@ -348,8 +392,15 @@ class Command(unittest.TestCase):
         self.assertEqual(cmd[-3:], ["-x", "c++-header", "-I/r/src"])
 
     def test_a_c_header_is_read_as_a_c_header(self):
-        cmd = en.command(
-            "tidy", Path("/r"), "include/a.h", [], (), Path("/t/f.yaml"), "c"
+        cmd = ts.shared_command(
+            "tidy",
+            Path("/r"),
+            "include/a.h",
+            [],
+            "c",
+            (),
+            Path("/t/f.yaml"),
+            full=False,
         )
         self.assertEqual(cmd[-2:], ["-x", "c-header"])
 
@@ -888,7 +939,7 @@ class Driving(RepoCase):
         }
 
     def judge_file(self, rel, entries, verdicts):
-        def judge(repo, rel_path, e, ignore, language):
+        def judge(repo, rel_path, e, ignore, language, **kwargs):
             return verdicts["device" if "RelWithDebInfo" in e["command"] else "host"]
 
         return ci.judge_file(
@@ -1075,6 +1126,54 @@ class Ordering(unittest.TestCase):
         self.assertEqual(self.order().findings("tests/unit/a_spec.cpp", text), [])
 
 
+class SharedInputs(RepoCase):
+    """The clang-tidy and shape gates compile a file as the include gate's device config does, so the three share one
+    clang-tidy pass (tidy_scope.shared_pass())."""
+
+    def batch(self, n: int, members: list[str]) -> dict:
+        rel = f"build/src/synth/CMakeFiles/synth.dir/Unity/unity_{n}_cxx.cxx"
+        self.repo.plant(rel, "".join(f'#include "{self.root}/{m}"\n' for m in members))
+        return entry(f"{self.root}/{rel}", "RelWithDebInfo")
+
+    def test_a_unity_built_source_takes_its_own_batch_as_the_include_gate_does(self):
+        self.repo.plant("src/synth/a.cpp", "int a;\n")
+        self.repo.plant("src/synth/b.cpp", "int b;\n")
+        database = [
+            self.batch(0, ["src/synth/a.cpp"]),
+            self.batch(1, ["src/synth/b.cpp"]),
+        ]
+        inputs = ts_shared.shared_inputs(
+            self.repo.root,
+            self.layers,
+            database,
+            "src/synth/b.cpp",
+            cfg=self.cfg,
+            graph={},
+        )
+        self.assertIs(inputs.entry, database[1])
+        self.assertEqual(inputs.language, "c++")
+        self.assertEqual(inputs.ignore_headers, self.cfg.ignore_headers_for("c++"))
+        self.assertEqual(
+            inputs.flags, sc.for_language(ts.compile_args(database[1]), "c++")
+        )
+
+    def test_a_file_the_device_config_does_not_build_borrows_as_before(self):
+        self.repo.plant("src/synth/c.cpp", "int c;\n")
+        database = [self.batch(0, ["src/synth/a.cpp"])]
+        inputs = ts_shared.shared_inputs(
+            self.repo.root,
+            self.layers,
+            database,
+            "src/synth/c.cpp",
+            cfg=self.cfg,
+            graph={},
+        )
+        self.assertEqual(
+            (inputs.directory, inputs.flags),
+            ts.flags_for(database, self.layers, "src/synth/c.cpp"),
+        )
+
+
 class ClangdSync(unittest.TestCase):
     def test_clangd_judges_includes_as_the_gate_does(self):
         cfg = sc.load(REPO_ROOT / "scripts" / "includes.toml")
@@ -1083,7 +1182,9 @@ class ClangdSync(unittest.TestCase):
         self.assertEqual(diagnostics["UnusedIncludes"], "Strict")
         includes = diagnostics["Includes"]
         self.assertIs(includes["AnalyzeAngledIncludes"], True)
-        self.assertEqual(tuple(includes["IgnoreHeader"] or ()), cfg.ignore_headers)
+        self.assertEqual(
+            tuple(includes["IgnoreHeader"] or ()), cfg.ignore_headers_for("c++")
+        )
 
 
 if __name__ == "__main__":

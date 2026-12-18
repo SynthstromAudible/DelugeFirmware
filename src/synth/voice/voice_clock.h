@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The tick counter every voice stamps its envelope-stage entries from, shared across every sound.

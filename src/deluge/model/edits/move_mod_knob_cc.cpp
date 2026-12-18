@@ -11,9 +11,7 @@
 #include "modulation/action/action_type.h"
 #include "project/version_capture.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

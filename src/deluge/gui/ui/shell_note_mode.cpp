@@ -43,8 +43,7 @@
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::ui {
 namespace {

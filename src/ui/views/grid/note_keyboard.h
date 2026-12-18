@@ -6,7 +6,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::views::grid {
 

@@ -46,13 +46,7 @@
 #include "synth/sources/sample/sample_stretcher.h"
 #include "synth/sources/sample/stretch_mix.h"
 #include "synth/sources/sample/stretch_position.h"
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 extern "C" {}
 

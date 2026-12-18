@@ -18,9 +18,10 @@
 #pragma once
 
 #include "model/positionable.h"
-#include "music/anchor_marker.h"
 #include "project/iterance.h"
-#include <cstdint>
+import std.compat;
+
+import deluge.music;
 
 class Note : public Positionable {
 public:
@@ -61,7 +62,7 @@ public:
 	/// Lift is noteOff velocity.
 	uint8_t lift{};
 	/// What the note remembers of the in-key note it hangs off in a scale-mode clip, when the key cannot derive it
-	/// (music/accidentals.h). Written by scale changes; a note moved by hand starts derived again. Copied wherever a
+	/// (music/accidentals.cppm). Written by scale changes; a note moved by hand starts derived again. Copied wherever a
 	/// note's fields are copied one by one, and saved as the row's `noteAnchors`. Sits in what was trailing padding.
 	deluge::music::AnchorMarker anchor{};
 

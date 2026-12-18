@@ -4,7 +4,7 @@
 /// @brief The song browsers, as the views and the root scenes open them: the song load browser and the save browser.
 ///        Each is a scene, opened through the guest.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::ui {
 

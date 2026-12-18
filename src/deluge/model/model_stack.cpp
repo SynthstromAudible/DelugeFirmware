@@ -34,8 +34,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 using namespace deluge::modulation::params;
 

@@ -4,9 +4,7 @@
 #include "project/device_settings.h"
 
 #include <cassert>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

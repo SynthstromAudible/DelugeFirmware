@@ -25,7 +25,7 @@
 #include "effects/param_fragment.h"
 #include "plugin/types/param_mapping.h"
 
-#include <array>
+import std;
 
 namespace deluge::effects::params {
 

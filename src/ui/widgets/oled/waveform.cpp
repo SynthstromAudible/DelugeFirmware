@@ -6,10 +6,7 @@
 #include "ui/widgets/core/peaks.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

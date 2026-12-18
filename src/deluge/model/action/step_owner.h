@@ -19,7 +19,7 @@
 
 #include "playback/recording_pass.h"
 
-#include <variant>
+import std;
 
 /// @brief What an undo step belongs to, by which ActionLogger::step_for() finds it again: a recording pass, so far.
 using StepOwner = std::variant<deluge::playback::RecordingPass>;

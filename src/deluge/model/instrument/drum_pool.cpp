@@ -20,11 +20,7 @@
 #include "model/drum/drum.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::model {
 

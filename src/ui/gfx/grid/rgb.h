@@ -1,11 +1,5 @@
 #pragma once
-#include <algorithm>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 // NB: these live in a *named* nested namespace, not an anonymous one, and every use below is
 // qualified. This header shares translation units with `util/functions.h`, which is included

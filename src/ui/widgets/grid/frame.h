@@ -7,11 +7,7 @@
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/core/response.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

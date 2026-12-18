@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstdint>
+import std.compat;
 #include <etl/string.h>
 
 #include "plugin/types/sync.h"

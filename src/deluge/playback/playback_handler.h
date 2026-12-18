@@ -21,7 +21,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
-#include <cstdint>
+import std.compat;
 #include <etl/string.h>
 
 enum class RecordingMode {

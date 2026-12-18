@@ -22,9 +22,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

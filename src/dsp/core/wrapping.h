@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Wrapping addition and subtraction of raw 32-bit words: two's complement, as the hardware's `add` and `sub`

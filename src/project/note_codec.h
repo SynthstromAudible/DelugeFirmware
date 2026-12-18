@@ -8,10 +8,7 @@
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

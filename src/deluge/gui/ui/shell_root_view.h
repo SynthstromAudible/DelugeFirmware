@@ -55,13 +55,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/gfx/grid/rgb.h"
-#include <algorithm>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 

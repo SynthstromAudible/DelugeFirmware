@@ -25,9 +25,7 @@
 #include "dsp/fixed/pitch_shift/play_head.h"
 #include "dsp/fixed/sample_format.h" // kMaxSampleValue
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief When the live pitch shifter hops, and how its heads cross-fade between hops.

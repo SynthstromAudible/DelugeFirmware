@@ -26,12 +26,7 @@
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
 #include "util/notify.h"
-#include <cstdint>
-#include <cstring>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 #define SETTINGS_FOLDER "SETTINGS"
 #define RUNTIME_FEATURE_SETTINGS_FILE "SETTINGS/CommunityFeatures.XML"

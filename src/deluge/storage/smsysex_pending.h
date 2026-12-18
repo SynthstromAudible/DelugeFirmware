@@ -20,8 +20,7 @@
 #include "io/file.hpp"
 #include "libdeluge/types.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief The one path operation a SysEx request may have in flight.

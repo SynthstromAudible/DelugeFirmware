@@ -25,13 +25,7 @@
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::storage {
 

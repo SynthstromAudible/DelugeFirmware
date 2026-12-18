@@ -12,6 +12,7 @@ entry, or else of the nearest source's in the same language. C files and the lis
 from __future__ import annotations
 
 import fnmatch
+import functools
 import os
 import re
 from dataclasses import dataclass
@@ -41,11 +42,17 @@ class IncludesConfig:
     trees: tuple[str, ...]
     exclude: tuple[str, ...]
     facades: frozenset[str]
-    ignore_headers: tuple[str, ...]
+    ignore_headers: tuple[tuple[str, str | None], ...]
     configs: tuple[BuildConfig, ...]
     c_headers: tuple[str, ...] = ()
     include_roots: tuple[str, ...] = ()
     last: tuple[str, ...] = ()
+
+    def ignore_headers_for(self, language: str) -> tuple[str, ...]:
+        """The ignore regexes for a judgement as @p language ("c" or "c++"): those for every language and its own."""
+        return tuple(
+            regex for regex, only in self.ignore_headers if only in (None, language)
+        )
 
 
 def load(path: Path) -> IncludesConfig:
@@ -54,7 +61,9 @@ def load(path: Path) -> IncludesConfig:
         trees=tuple(data["trees"]),
         exclude=tuple(e["pattern"] for e in data.get("exclude", [])),
         facades=frozenset(f["header"] for f in data.get("facade", [])),
-        ignore_headers=tuple(i["regex"] for i in data.get("ignore", [])),
+        ignore_headers=tuple(
+            (i["regex"], i.get("language")) for i in data.get("ignore", [])
+        ),
         configs=tuple(
             BuildConfig(
                 name, c["database"], c["build_config"], tuple(c.get("configure", []))
@@ -99,14 +108,36 @@ def is_c(
     return bool(sources) and all(Path(rel).suffix == ".c" for rel in sources)
 
 
+# The std prelude every C++ compile includes first (cmake/deluge_std_module.cmake).
+PRELUDE = "std_module/prelude.h"
+
+
 def for_language(flags: list[str], language: str) -> list[str]:
-    """@p flags without a language standard of the other language: an entry of one language lends its flags to a
-    header judged in the other."""
-    return [
-        flag
-        for flag in flags
-        if not flag.startswith("-std=") or ("++" in flag) == (language == "c++")
-    ]
+    """@p flags without what belongs to the other language: an entry of one language lends its flags to a header
+    judged in the other. Its language standard goes, and for C, the C++ std prelude and the module flags (the entry's
+    module map, the modules it loads or writes)."""
+    kept: list[str] = []
+    skip = False
+    for i, flag in enumerate(flags):
+        if skip:
+            skip = False
+            continue
+        if flag.startswith("-std=") and ("++" in flag) != (language == "c++"):
+            continue
+        if language == "c":
+            if (
+                flag == "-include"
+                and i + 1 < len(flags)
+                and flags[i + 1].endswith(PRELUDE)
+            ):
+                skip = True
+                continue
+            if (
+                flag.startswith("-include") and flag.endswith(PRELUDE)
+            ) or flag.startswith(("@", "-fmodule-file=", "-fmodule-output")):
+                continue
+        kept.append(flag)
+    return kept
 
 
 def _entry_is_c(entry: dict) -> bool:
@@ -198,25 +229,28 @@ def _library_entry(
     )
 
 
-_UNITY: dict[int, dict[str, dict]] = {}
+@functools.cache
+def _unity_file_members(path: str, mtime_ns: int) -> tuple[str, ...]:
+    """The real paths of the sources unity file @p path (as of @p mtime_ns) includes."""
+    text = Path(path).read_text()
+    return tuple(os.path.realpath(m) for m in UNITY_MEMBER.findall(text))
 
 
 def _unity_members(entries: list[dict]) -> dict[str, dict]:
-    """Each unity-built source of @p entries, by real path, mapped to the unity entry that includes it."""
-    key = id(entries)
-    if key not in _UNITY:
-        members: dict[str, dict] = {}
-        for e in entries:
-            if "/Unity/unity_" not in e["file"]:
-                continue
-            try:
-                text = Path(_absolute(e)).read_text()
-            except OSError:
-                continue
-            for member in UNITY_MEMBER.findall(text):
-                members.setdefault(os.path.realpath(member), e)
-        _UNITY[key] = members
-    return _UNITY[key]
+    """Each unity-built source of @p entries, by real path, mapped to the unity entry that includes it. Each unity
+    file is read once while it is unchanged."""
+    members: dict[str, dict] = {}
+    for e in entries:
+        if "/Unity/unity_" not in e["file"]:
+            continue
+        path = _absolute(e)
+        try:
+            mtime = os.stat(path).st_mtime_ns
+        except OSError:
+            continue
+        for member in _unity_file_members(path, mtime):
+            members.setdefault(member, e)
+    return members
 
 
 def source_entry(
@@ -274,3 +308,38 @@ def header_entry(
         return n
 
     return max(same, key=shared)
+
+
+# The config that judges the device build: its passes are the ones the clang-tidy and shape gates share.
+DEVICE = "device"
+
+
+def judging_entries(
+    repo: Path,
+    layers: check_layers.Config,
+    cfg: IncludesConfig,
+    entries: dict[str, list[dict]],
+    rel_path: str,
+    includers: dict[str, set[str]] | None = None,
+) -> tuple[str, list[tuple[str, dict]], bool]:
+    """@p rel_path's language, each config that judges it with the entry it is compiled with, and, for a header,
+    whether any config uses it at all."""
+    header = is_header(rel_path)
+    c = is_c(cfg, rel_path, includers)
+    judging: list[tuple[str, dict]] = []
+    entered = False
+    for build in cfg.configs:
+        config_entries = entries.get(build.name) or []
+        if not config_entries:
+            continue
+        if header:
+            e = header_entry(
+                config_entries, layers, repo, rel_path, c=c, includers=includers
+            )
+            if e is not None:
+                entered = True
+        else:
+            e = source_entry(config_entries, layers, repo, rel_path)
+        if e is not None:
+            judging.append((build.name, e))
+    return ("c" if c else "c++"), judging, entered

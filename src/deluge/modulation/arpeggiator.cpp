@@ -26,8 +26,6 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "modulation/sync.h"
-#include "music/key.h"
-#include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/arp_rhythm.h"
 #include "plugin/types/sync.h"
@@ -43,15 +41,9 @@
 #include "util/misc.h"
 #include "util/synth_noise.h"
 #include "util/value_scaling.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <iterator>
-#include <limits>
-#include <optional>
-#include <string_view>
+
+import std.compat;
+import deluge.music;
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 #define ARP_DEBUG false

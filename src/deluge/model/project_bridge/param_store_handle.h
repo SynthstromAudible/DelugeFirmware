@@ -19,9 +19,7 @@
 
 #include "model/project_bridge/param_tree.h"
 #include "plugin/types/param_kind.h"
-#include <cstdint>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 struct DocParamSet;

@@ -6,8 +6,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "project/song.h"
-#include <cstdint>
-#include <expected>
+import std.compat;
 
 namespace deluge::edits {
 

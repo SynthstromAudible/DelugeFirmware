@@ -38,10 +38,7 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 class Song;
 

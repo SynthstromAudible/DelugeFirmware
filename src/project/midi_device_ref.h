@@ -20,16 +20,7 @@
 /// @brief Which MIDI device something names: a song's learned command, a settings file's device. One form wherever a
 ///        device is named, on disk and in the model.
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

@@ -47,17 +47,7 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <type_traits>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::bridge {
 

@@ -22,8 +22,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief ShiftTracker: a one-pole low-pass whose coefficient is a fixed right shift, as a processor kernel.

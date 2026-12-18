@@ -36,12 +36,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

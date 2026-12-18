@@ -52,9 +52,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

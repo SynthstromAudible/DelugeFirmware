@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "music/western/spelling.h"
+import deluge.music;
 
 /// @return How note names are spelled: as the current song's key is (music::western::spelling_of), sharps when there is
 /// no song.

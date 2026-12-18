@@ -30,9 +30,7 @@
 #include "ui/views/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::song_load {
 

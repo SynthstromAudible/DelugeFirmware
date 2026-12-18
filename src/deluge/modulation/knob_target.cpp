@@ -22,8 +22,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::modulation {
 

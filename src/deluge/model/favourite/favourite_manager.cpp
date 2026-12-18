@@ -29,16 +29,8 @@
 #include "storage/storage_manager.h"
 #include "util/notify.h"
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 #include <string.h>
-#include <string>
-#include <utility>
-#include <vector>
 
 FavouritesManager favouritesManager{};
 

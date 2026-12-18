@@ -19,7 +19,7 @@
 
 #include "storage/existence_policy.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::storage {
 

@@ -39,13 +39,7 @@
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <expected>
-#include <map>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

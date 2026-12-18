@@ -5,8 +5,7 @@
 #include "project/setting_group.h"
 #include "serialization/value.h"
 
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

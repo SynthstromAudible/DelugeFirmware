@@ -31,8 +31,7 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/effects.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::ui {
 

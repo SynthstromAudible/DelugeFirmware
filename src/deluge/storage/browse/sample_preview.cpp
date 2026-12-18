@@ -25,11 +25,7 @@
 #include "util/notify.h"
 #include "util/volume_param_gain.h"
 
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 

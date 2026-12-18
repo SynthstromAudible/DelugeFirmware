@@ -25,10 +25,7 @@
 #include "project/song.h"
 #include "ui/controls/board.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::controls {
 

@@ -36,9 +36,7 @@
 #include "project/doc_output.h"
 #include "project/song.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::bridge {
 

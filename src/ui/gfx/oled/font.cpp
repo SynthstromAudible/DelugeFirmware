@@ -1,10 +1,7 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/fonts/fonts.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::gfx::oled {
 

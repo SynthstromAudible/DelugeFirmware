@@ -4,9 +4,6 @@
 /// @brief The schemas of the song's transport, groove, scale and reverb, and the codecs of a key, a note set and a
 ///        set of scales.
 
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
 #include "plugin/types/sync.h"
 #include "project/groove.h"
 #include "project/reverb_settings.h"
@@ -22,13 +19,8 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <charconv>
-#include <cstdint>
-#include <expected>
-#include <string_view>
-#include <system_error>
-#include <utility>
+import std.compat;
+import deluge.music;
 
 namespace deluge::project::schema {
 

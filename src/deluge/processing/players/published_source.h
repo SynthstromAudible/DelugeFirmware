@@ -19,7 +19,7 @@
 
 #include "project/lane_view.h"
 #include "project/param_layers.h"
-#include <cstdint>
+import std.compat;
 
 class ParamCollection;
 namespace deluge::modulation {

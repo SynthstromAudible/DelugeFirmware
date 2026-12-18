@@ -39,6 +39,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.music;
+
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::MenuState;
 

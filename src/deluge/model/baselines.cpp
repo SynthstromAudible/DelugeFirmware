@@ -31,13 +31,7 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::model {
 

@@ -1,8 +1,6 @@
 #include "serialization/schema/walk_context.h"
-#include <cstddef>
-#include <string>
-#include <string_view>
-#include <variant>
+
+import std.compat;
 
 namespace deluge::serialization::schema {
 

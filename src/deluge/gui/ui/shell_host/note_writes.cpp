@@ -42,7 +42,6 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
-#include "music/western/accidental_display.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
@@ -64,16 +63,9 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_writes.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

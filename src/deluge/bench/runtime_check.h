@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The runtime self-check (DELUGE_RUNTIME_CHECK): what the C and C++ libraries the image links compute, so two

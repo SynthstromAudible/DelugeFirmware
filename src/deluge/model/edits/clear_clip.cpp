@@ -17,11 +17,7 @@
 #include "model/song/song.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::edits {
 

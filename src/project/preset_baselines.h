@@ -29,11 +29,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

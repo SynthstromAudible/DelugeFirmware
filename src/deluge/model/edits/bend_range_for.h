@@ -10,7 +10,7 @@
 /// and a clipless track's two are its track settings of the same names, which its expression set carries to its first
 /// clip (P5-4a2c3b3, decision 8).
 
-#include <cstdint>
+import std.compat;
 
 class InstrumentClip;
 class NoteRow;

@@ -13,7 +13,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
-#include "music/note_length.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
@@ -31,13 +30,9 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <utility>
+import std.compat;
+
+import deluge.music;
 
 namespace deluge::ui::scenes::arranger {
 

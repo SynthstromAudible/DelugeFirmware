@@ -21,7 +21,7 @@
 #include "modulation/sync.h"
 #include "storage/flash_storage.h"
 #include "util/lookuptables/lookuptables.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::modulation {
 

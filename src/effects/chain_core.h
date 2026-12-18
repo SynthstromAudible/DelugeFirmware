@@ -33,10 +33,7 @@
 #include "effects/state.h"
 #include "effects/words.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

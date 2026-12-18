@@ -21,8 +21,7 @@
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "libdeluge/types.h"
 #include "model/sample/pitch_results.h"
-#include <cstddef>
-#include <optional>
+import std.compat;
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -35,10 +34,6 @@
 #include "storage/cluster/cluster.h" // Cluster::size_magnitude, for geometricClusterCount()
 #include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
-#include <array>
-#include <cstdint>
-#include <span>
-#include <string>
 
 /// A sample's waveform peak index (`deluge_storage_sample_peaks.h`).
 struct DelugePeakIndex;

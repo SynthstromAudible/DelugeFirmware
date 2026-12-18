@@ -25,9 +25,7 @@
 #include "effects/mod_fx.h" // RingAllocator
 #include "effects/words.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -22,10 +22,7 @@
 #include "plugin/types/remote_controls.h"
 #include "plugin/types/set_layout.h"
 
-#include <algorithm>
-#include <optional>
-#include <span>
-#include <string_view>
+import std;
 
 namespace deluge::plugin {
 

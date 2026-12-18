@@ -43,14 +43,8 @@
 
 #include "libdeluge/audio_load.h"
 
-#include <algorithm>
+import std.compat;
 #include <cstddef> // offsetof
-#include <cstdint>
-#include <cstdio>
-#include <memory>
-#include <optional>
-#include <string>
-#include <string_view>
 
 static_assert(DELUGE_PATH_MAX == kFilenameBufferSize,
               "DELUGE_PATH_MAX documents itself as matching this codebase's existing whole-path ceiling");

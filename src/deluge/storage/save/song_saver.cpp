@@ -17,7 +17,6 @@
 #include "storage/save/song_saver.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_settings_app.h"
@@ -47,15 +46,8 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <span>
+import std.compat;
 #include <strings.h>
-#include <utility>
-#include <vector>
 
 using namespace deluge;
 using namespace gui;

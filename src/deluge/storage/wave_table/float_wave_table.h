@@ -28,9 +28,7 @@
 #include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class FileByteSource;
 

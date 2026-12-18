@@ -31,10 +31,7 @@
 #include "project/param_automation.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::project {
 

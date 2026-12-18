@@ -18,16 +18,7 @@
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::project::schema {
 

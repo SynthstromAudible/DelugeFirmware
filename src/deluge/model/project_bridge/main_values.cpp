@@ -24,10 +24,7 @@
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <string>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::bridge {
 

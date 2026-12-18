@@ -20,8 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "hid/button.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::midi {
 class Device;
