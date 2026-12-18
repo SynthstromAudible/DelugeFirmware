@@ -35,6 +35,8 @@ sys.path.insert(0, str(REPO / "scripts" / "tasks"))
 import golden_update
 
 EXIT = re.compile(r"^DRV-EXIT code=(-?\d+)$", re.MULTILINE)
+# The golden harness's line for reads the render made of a lane or store in the model (lane_publication.h).
+RENDER_MODEL_READ = re.compile(r"^RENDER-MODEL-READ n=(\d+)$", re.MULTILINE)
 
 
 @dataclass
@@ -154,6 +156,11 @@ def run(
         except subprocess.TimeoutExpired:
             return Result(-1, "", "TIMEOUT")
         found = EXIT.findall(proc.stdout)
+        # The harness's own exit check: the render reached a lane or store in the model. The driver's code does not
+        # carry it, so the run fails on it here.
+        model_reads = RENDER_MODEL_READ.findall(proc.stdout)
+        if found and model_reads and int(found[-1]) == 0:
+            found.append("3")
         if direct:
             code = int(found[-1]) if found else -2
             return Result(code, proc.stdout, proc.stderr)
@@ -169,7 +176,10 @@ def run(
             except FileNotFoundError:
                 return ""
 
-        return Result(int(found[-1]), read(out_path), read(err_path))
+        err = read(err_path)
+        if model_reads:
+            err += "".join(f"\nRENDER-MODEL-READ n={n}" for n in model_reads)
+        return Result(int(found[-1]), read(out_path), err)
 
 
 def default_jobs() -> int:

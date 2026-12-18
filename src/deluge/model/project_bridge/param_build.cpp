@@ -470,7 +470,7 @@ void clip_destroyed(::Song& song, Clip& clip) {
 			project::DocParamManager copy = *lanes;
 			copy.expression.reset();
 			{
-				project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+				const project::EditGuard guard{project::ModelEdit::ParamStore};
 				project.backed_params.getOrCreate(owner, std::nullopt) = std::move(copy);
 			}
 			rebuild_clipless(project, clip.output, owner);
@@ -499,7 +499,7 @@ void clip_destroyed(::Song& song, Clip& clip) {
 		auto& entries = project.backed_params.by_owner;
 		decltype(project.backed_params.by_owner)::node_type dropped; // its lanes are freed after the section
 		{
-			project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+			const project::EditGuard guard{project::ModelEdit::ParamStore};
 			dropped = entries.extract(project::BackedParamKey{owner_key, std::nullopt});
 			auto node = entries.extract(project::BackedParamKey{owner_key, clipId});
 			node.key().clip_id = std::nullopt;
@@ -639,7 +639,7 @@ void copy_lanes(project::Song& project, const ParamOwnerKey& from, const ParamOw
 	}
 	project::DocParamManager copy = *source; // allocated before the slot is touched
 	copy.expression.reset();                 // a clip's expression set is its own, never moved with its lanes
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	tree_slot(project, to) = std::move(copy);
 }
 
@@ -690,7 +690,7 @@ void frame_all_by_owner(::Song& song) {
 }
 
 void rebase_all_to_owner(::Song& song) {
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	for_each_tree_manager(
 	    song, [&](const ParamOwnerKey& key, ParamManager& manager) { rebase_to_owner(song.project, key, manager); });
 }

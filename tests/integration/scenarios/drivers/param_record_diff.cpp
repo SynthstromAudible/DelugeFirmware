@@ -649,7 +649,7 @@ void overriddenAtRecordStartCase(InstrumentClip* clip, ModelStackWithAutoParam* 
 	deluge::modulation::commitBeforeJob(*currentSong); // the take ends: its copies are released
 	const int32_t len = clip->loopLength();
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len / 2, 300000000, true);
 	}
 	AudioEngine::audioSampleTimer += 100;
@@ -706,7 +706,7 @@ void regionOutsideEditCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) 
 void baseWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	const int32_t len = clip->loopLength();
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len / 2, 300000000, true);
 	}
 	clip->armedForRecording = false;
@@ -757,7 +757,7 @@ void renderTakeEndCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 void undoWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	const int32_t len = clip->loopLength();
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len / 2, 300000000, true);
 	}
 	actionLogger.firstAction[BEFORE] = nullptr;

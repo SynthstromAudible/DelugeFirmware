@@ -32,6 +32,7 @@
 #include <string_view>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -158,6 +159,4 @@ describe clean_codec("the clean format's envelope", ${
 });
 // clang-format on
 
-int clean_codec_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(clean_codec).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(clean_codec_spec, clean_codec)

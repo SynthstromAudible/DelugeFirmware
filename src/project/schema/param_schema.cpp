@@ -774,7 +774,7 @@ sch::PluginRead read_baselines_node(const Value& node, const CleanContext& clean
 		return failed(cursor, context);
 	}
 	report(cursor, context);
-	const EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::Records};
 	*baselines.by_owner.write(owner) = std::move(table);
 	return sch::PluginRead::Decoded;
 }
@@ -797,7 +797,7 @@ void write_table(const DocBaselines* table, const plugin::ParamNaming* naming, s
 }
 
 void place_backed(BackedParams& sets, const OwnerId& owner, std::optional<uint32_t> clip, DocParamManager set) {
-	const EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	sets.by_owner[BackedParamKey{.owner = owner, .clip_id = clip}] = std::move(set);
 }
 
@@ -1068,7 +1068,7 @@ sch::PluginRead read_clip_params(ClipView& view, const Value& node, const CleanC
 			place_backed(*view.sets, OwnerId::instrument(view.entry->track), id, std::move(set));
 			return;
 		}
-		const EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		view.own->by_id[id] = std::move(set);
 	});
 }

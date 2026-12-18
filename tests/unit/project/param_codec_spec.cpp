@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <optional>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -291,6 +292,4 @@ describe param_codec("a param element read into a store", ${
 });
 // clang-format on
 
-int param_codec_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(param_codec).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(param_codec_spec, param_codec)

@@ -59,14 +59,14 @@ bool holds(std::vector<Entry>& ccs, uint8_t cc) {
 /// resolves a CC's lane by scanning the list, so the section holds only the insert.
 void insert(std::vector<Entry>& ccs, uint8_t cc, project::DocAutoParam lane) {
 	ccs.reserve(std::max(ccs.size() + 1, kMaxNumMIDIParams));
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	ccs.insert(place_of(ccs, cc), Entry{.cc = cc, .param = std::move(lane)});
 }
 
 /// @p cc out of @p ccs, its lane returned.
 project::DocAutoParam take(std::vector<Entry>& ccs, uint8_t cc) {
 	const auto at = place_of(ccs, cc);
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	project::DocAutoParam lane = std::move(at->param);
 	ccs.erase(at);
 	return lane;

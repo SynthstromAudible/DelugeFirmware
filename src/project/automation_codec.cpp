@@ -202,7 +202,7 @@ std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view 
 		}
 		if (pos >= up_to) {
 			if (pos == up_to && (lane_nodes.empty() || lane_nodes[0].pos != 0)) {
-				const EditGuard guard{ModelEdit::NODE_KERNEL}; // a node insert at an index is a section's
+				const EditGuard guard{ModelEdit::NodeKernel}; // a node insert at an index is a section's
 				if (!lane_nodes.insertAt(0).has_value()) {
 					return std::unexpected(AutomationError::OutOfMemory);
 				}

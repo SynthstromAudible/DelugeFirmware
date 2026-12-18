@@ -26,12 +26,12 @@ import std.compat;
 
 namespace deluge::project {
 
-// Every kernel that edits nodes holds one EditGuard (ModelEdit::NODE_KERNEL) across its whole body. The render walks
-// these nodes and, on the device, preempts at any instruction: between two node ops it would see a half-done edit,
-// and an index the kernel computed before it could be stale after a render-side record write.
+// Every kernel that edits nodes holds one EditGuard (ModelEdit::NodeKernel) across its whole body: its node ops and the
+// index arithmetic between them are one compound edit, which the probe checks no indexed op runs outside. The render
+// plays published copies, so a kernel runs with it live.
 
 int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t value, bool interpolate) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	auto& nodes = p.write_nodes();
 	// nodes are kept sorted ascending by pos; find the first node at or after pos.
 	auto it = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
@@ -162,7 +162,7 @@ void insert_time(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
 	if (lengthToInsert == 0 || p.nodes().firstAtOrAfter(pos) == std::ssize(p.nodes())) {
 		return; // no node moves, nothing written
 	}
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 	nodes.move(nodes.first_at_or_after(pos), nodes.size(), lengthToInsert);
 }
@@ -171,7 +171,7 @@ void shift_horizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength
 	if (amount == 0 || p.nodes().empty()) {
 		return; // nothing to shift, nothing written
 	}
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 
 	// The song's automation runs on past the arrangement, so it can hold nodes at or past the length shifted over (a
@@ -228,7 +228,7 @@ void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
 }
 
 void remove_inserted_time(DocAutoParam& lane, int32_t pos, int32_t length) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	auto& nodes = lane.write_nodes();
 	const auto gap = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
 	const auto after = std::ranges::lower_bound(gap, nodes.end(), pos + length, {}, &RelativeParamNode::pos);
@@ -298,7 +298,7 @@ void tileRepeats(NodeWriter& nodes, int32_t wrapPoint, int32_t endPos) {
 } // namespace
 
 void shiftValues(DocAutoParam& p, int32_t offset) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	p.clip_offset = add_saturating(p.clip_offset, offset);
 	if (p.absolute_nodes) {
 		for (RelativeParamNode& node : p.write_nodes()) {
@@ -378,7 +378,7 @@ void pingpong_repeats(NodeWriter& nodes, uint32_t oldLength, uint32_t newLength)
 }
 
 void generate_repeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bool shouldPingpong) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 	if (nodes.empty()) {
 		return;
@@ -526,7 +526,7 @@ int32_t place_region(ParamNodeVector& nodes, const RegionEdges& edges, EdgeNodes
 int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t length, int32_t startValue,
                          bool interpolateLeftNode, bool interpolateRightNode, int32_t effectiveLength, bool reversed,
                          bool recordingLinearly, int32_t posAtWhichClipWillCut) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	ParamNodeVector& nodes = p.write_nodes();
 	// Proceeding with any of these would produce out-of-order nodes, so bail with the error return. The engine
 	// wrapper (AutoParam::homogenizeRegion) freezes on them in alpha/beta builds.
@@ -624,7 +624,7 @@ void delete_time(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int3
 	// - at 0, the first node's value as a step, where every node from the first is cut and that node was a ramp from a
 	//   value other than the last node's;
 	// - at the cut point, a step holding the value at the cut's far edge, unless a node is there, which becomes a step.
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 	const int32_t endPos = startPos + lengthToDelete;
 	const int32_t numNodes = nodes.size();
@@ -746,7 +746,7 @@ void move_region_left(NodeWriter& nodes, RegionIndexes at, int32_t pos, int32_t 
 }
 
 void move_region_horizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_t offset, int32_t lengthBeforeLoop) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 	if (nodes.empty()) {
 		return;
@@ -802,7 +802,7 @@ void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_
 }
 
 void deleteNodesWithinRegion(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t length, int32_t effectiveLength) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	auto& nodes = p.write_nodes();
 	if (nodes.empty()) {
 		return;
@@ -841,7 +841,7 @@ void deleteNodesWithinRegion(LaneFrame frame, DocAutoParam& p, int32_t pos, int3
 }
 
 void transposeCCValuesToChannelPressure(LaneFrame frame, DocAutoParam& p) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	auto transpose = [](int64_t value) -> int64_t { return (clamp_to(kFullRange, value) >> 1) + (1 << 30); };
 	const int64_t oldReference = node_reference(frame.baseline, p);
 	set_clip_value(p, frame.baseline, transpose(clip_value(frame.baseline, p)));
@@ -852,7 +852,7 @@ void transposeCCValuesToChannelPressure(LaneFrame frame, DocAutoParam& p) {
 }
 
 void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	auto& nodes = p.write_nodes();
 	int32_t numNodes = static_cast<int32_t>(nodes.size());
 	if (!reverseDirectionWithLength || !numNodes) {
@@ -899,7 +899,7 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 namespace {
 
 void trim_to_length(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 
 	// If no nodes, nothing to do.
@@ -954,7 +954,7 @@ void appendParam(LaneFrame frame, DocAutoParam& dest, const DocAutoParam& src, i
 
 void appendParam(LaneFrame frame, DocAutoParam& dest, LaneView src, int32_t oldLength,
                  int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	auto& destNodes = dest.write_nodes();
 	const auto& srcNodes = src.nodes;
 	// What turns a source offset into a dest one: the two references' difference.
@@ -1062,7 +1062,7 @@ void appendParam(LaneFrame frame, DocAutoParam& dest, LaneView src, int32_t oldL
 namespace {
 
 void nudge_non_interpolating_nodes_at_pos(DocAutoParam& p, int32_t pos, int32_t offset, int32_t lengthBeforeLoop) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 
 	const int32_t nodeI = nodes.first_at_or_after(pos);
@@ -1137,7 +1137,7 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
                                                    int32_t value, int32_t effectiveLength, bool interpolateLeftNode,
                                                    bool interpolateRightNode, bool recordingLinearly, bool clockActive,
                                                    int32_t livePos, bool currentlyPlayingReversed) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	auto& nodes = p.write_nodes();
 
 	// The user can't edit beyond the length of the loop/Clip/TimelineCounter they're editing within.
@@ -1200,7 +1200,7 @@ std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoP
 		return result; // nothing touched, or a whole-loop hold, which leaves the value as the clip value
 	}
 	// The write kept the clip value: the node at @p pos takes the whole of the value held, past the range
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	ParamNodeVector& nodes = lane.write_nodes();
 	const auto at = std::ranges::lower_bound(nodes, static_cast<int32_t>(pos), {}, &RelativeParamNode::pos);
 	if (at != nodes.end() && at->pos == static_cast<int32_t>(pos)) {
@@ -1308,7 +1308,7 @@ void paste_nodes(LaneFrame frame, DocAutoParam& lane, int32_t start_pos, int32_t
 
 void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t endPos, float scaleFactor,
                  int32_t loopLength, bool isPatchCable, const CopiedAutomation& copied) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	// Nothing to paste, or a region at or past the loop's end: none of it lands within the loop (#5425)
 	if (copied.nodes.empty() || loopLength <= 0 || startPos >= loopLength) {
 		return;
@@ -1352,7 +1352,7 @@ namespace {
 
 void steal_nodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                  StolenNodes* outStolen) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	NodeWriter nodes{p.write_nodes()};
 
 	int32_t stopAt = pos + regionLength;
@@ -1411,7 +1411,7 @@ void steal_nodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLe
 
 void insert_stolen_nodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                          const StolenNodes& stolenNodes) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	// First, clear the destination area (an un-recorded steal).
 	steal_nodes(frame, p, pos, regionLength, loopLength, nullptr);
 
@@ -1518,7 +1518,7 @@ std::optional<LaneRecord> insert_stolen_recorded(LaneFrame frame, DocAutoParam& 
 
 std::optional<LaneRecord> clear_recorded(DocAutoParam& lane, int64_t clip_after) {
 	return recorded(lane, [&] {
-		EditGuard guard{ModelEdit::NODE_KERNEL};
+		const EditGuard guard{ModelEdit::NodeKernel};
 		NodeWriter nodes{lane.write_nodes()};
 		nodes.erase(0, nodes.size());
 		lane.clip_offset = clip_after;
@@ -1577,7 +1577,7 @@ std::optional<int32_t> insert_steps(LaneFrame frame, DocAutoParam& lane, int32_t
 } // namespace
 
 bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLength, int32_t quantizationRShift) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	if (p.nodes().size() <= 1) {
 		return true;
 	}
@@ -1619,7 +1619,7 @@ bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLe
 int32_t recordLiveValue(LaneFrame frame, DocAutoParam& p, int32_t livePos, int32_t value, int32_t ticksToClear,
                         bool doMPEMode, bool interpolateLeft, int32_t effectiveLength, bool reversed,
                         bool recordingLinearly, int32_t posAtWhichPlaybackWillCut) {
-	EditGuard guard{ModelEdit::NODE_KERNEL};
+	const EditGuard guard{ModelEdit::NodeKernel};
 	int32_t leftI;
 
 	// Special case: recording MPE linearly, or a zero-length region — insert one node.

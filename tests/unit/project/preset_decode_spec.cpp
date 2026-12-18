@@ -20,6 +20,7 @@
 #include <string>
 #include <variant>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -127,6 +128,4 @@ describe preset_decode("a legacy preset read into the model", ${
 });
 // clang-format on
 
-int preset_decode_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(preset_decode).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(preset_decode_spec, preset_decode)
