@@ -82,23 +82,24 @@ inline constexpr float kStringStretchLevel = 0.02f;
 	}
 }
 
-/// What a line's string could read that it hasn't written (ResonatorState::written), zeroed: in @p line, the ring
-/// samples more than written and at most @p reach behind where it writes next, and their copies past the ring's ends.
-/// A line can be handed on from an old note without being cleared, so at first that's as far as the taps reach; once
-/// the string's written that far back, nothing.
+/// What a line's string could read that isn't known clean (ResonatorState::clean), zeroed: in @p line, the ring
+/// samples more than clean and at most @p reach behind where it writes next, and their copies past the ring's ends;
+/// then they're clean too. A line can be handed on from an old note without being cleared, so at first that's as far
+/// as the taps reach; after, only as far as the period's grown by since. Every sample's cleared once at most.
 ///
 /// @p reach is the block's period + 3 (render_string()'s coefficients), one past the farthest tap: lane 0's of the
 /// block's first four or eight, a period + 2 back (its taps run from a period − 1 to a period + 2 back, every other
 /// lane's are nearer, and each four or eight after reads at most what the block's written since). At most
 /// kMaxStringPeriod + 3, short of the ring, so it never comes round to what the string has written; nor, while a comb
 /// runs (a period of at most kCombMaxPeriod), to its history, kCombOffset ahead
-inline void clear_unwritten(float* line, const ResonatorState& state, uint32_t reach) {
+inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) {
 	static_assert(kMaxStringPeriod + 3 < kStringLength);
-	if (reach <= state.written) [[likely]] {
+	if (reach <= state.clean) [[likely]] {
 		return;
 	}
 	const uint32_t first = ring_back(state.write, reach); // the farthest back, then on round the ring
-	const uint32_t count = reach - state.written;
+	const uint32_t count = reach - state.clean;
+	state.clean = reach;
 	const uint32_t to_end = static_cast<uint32_t>(kStringLength) - first;
 	std::fill_n(line + first, std::min(count, to_end), 0.f);
 	if (count > to_end) {

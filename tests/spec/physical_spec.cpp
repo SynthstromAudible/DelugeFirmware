@@ -126,7 +126,7 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	       && ar.write == br.write && ar.cancel == br.cancel && ar.cancel_left == br.cancel_left && ar.level == br.level
 	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.line_fresh == br.line_fresh
 	       && ar.comb_primed == br.comb_primed && ar.comb_left == br.comb_left && ar.comb_scale == br.comb_scale
-	       && ar.since_comb == br.since_comb && ar.written == br.written && a.line == b.line;
+	       && ar.since_comb == br.since_comb && ar.clean == br.clean && a.line == b.line;
 }
 
 struct RenderTiming {
@@ -291,7 +291,7 @@ std::pair<bool, double> reused_line_unheard(float shape, double top, int block, 
 	Voice reused{fresh};
 	std::ranges::fill(reused.line, 123.f);
 	reused.state.resonator.line_fresh = false; // as whoever hands it on leaves it
-	reused.state.resonator.written = 0;
+	reused.state.resonator.clean = 0;
 	const auto grow = [&](Voice& voice, int done) {
 		const int b = done / block;
 		const double period = 100. + ((top - 100.) * std::min(b, 29) / 29.);
@@ -1252,16 +1252,45 @@ describe physical(
 	        });
 
 	    it(
-	        "counts what a string has written, up to its ring", _ {
+	        "clears a reused line once as its taps reach further, and keeps count of how far back it's clean", _ {
 		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.5f};
-		        expect(voice.state.resonator.written).to_equal(0u);
-		        voice.render(1000, 37);
-		        expect(voice.state.resonator.written).to_equal(1000u);
-		        voice.state.retrigger(); // the line rings on: what's in it is still its own
-		        voice.render(1100, 128);
-		        expect(voice.state.resonator.written).to_equal(static_cast<uint32_t>(engine::kStringLength));
+		        std::ranges::fill(voice.line, 123.f); // an old note's
+		        voice.state.resonator.line_fresh = false;
+		        expect(voice.state.resonator.clean).to_equal(0u);
+		        float* const line = voice.line.data() + engine::kStringFront;
+		        // The ring sample @p back behind where the string writes next
+		        const auto at = [&](uint32_t back) -> float& {
+			        return line[engine::ring_back(voice.state.resonator.write, back)];
+		        };
+
+		        // Its first block clears out to its reach, a period + 3 back, as it starts; its samples move that on
+		        voice.render(37, 37);
+		        const uint32_t reach = voice.state.coefficients.payload.string.period + 3;
+		        expect(voice.state.resonator.clean).to_equal(reach + 37);
+		        expect(at(reach + 37)).to_equal(0.f);
+		        expect(at(reach + 38)).to_equal(123.f);
+
+		        // The next, at the same period, clears nothing: not even what it cleared but hasn't written yet
+		        at(reach) = 7.f;
+		        voice.render(37, 37);
+		        expect(at(reach + 37)).to_equal(7.f);
+		        expect(voice.state.resonator.clean).to_equal(reach + 74);
+
+		        // Reaching further, only what's past what's clean
+		        engine::clear_unwritten(line, voice.state.resonator, reach + 100);
+		        expect(at(reach + 37)).to_equal(7.f);
+		        expect(at(reach + 74)).to_equal(0.f);
+		        expect(at(reach + 75)).to_equal(0.f);
+		        expect(at(reach + 100)).to_equal(0.f);
+		        expect(at(reach + 101)).to_equal(123.f);
+		        expect(voice.state.resonator.clean).to_equal(reach + 100);
+
+		        // Clean all round once it's written all the way round; a note on leaves that, the line ringing on
+		        voice.render(static_cast<int>(engine::kStringLength), 128);
+		        expect(voice.state.resonator.clean).to_equal(static_cast<uint32_t>(engine::kStringLength));
+		        voice.state.retrigger();
 		        voice.render(1000, 128);
-		        expect(voice.state.resonator.written).to_equal(static_cast<uint32_t>(engine::kStringLength));
+		        expect(voice.state.resonator.clean).to_equal(static_cast<uint32_t>(engine::kStringLength));
 	        });
 
 	    it(

@@ -143,11 +143,12 @@ struct ResonatorState {
 	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
 	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
 	uint32_t since_comb;
-	/// Samples the string's written since its line was attached, up to kStringLength: the ones just behind write are
-	/// its own. Further back, the line can still hold an old note's (a line's handed on without being cleared), which
-	/// are zeroed before the taps can reach them (string.h's clear_unwritten()). Whoever attaches a line sets this to
-	/// 0, whatever's in it; a note on (retrigger()) leaves it, the line ringing on
-	uint32_t written;
+	/// How far back from write the string's line is known clean, up to kStringLength: every sample that near is the
+	/// string's own or zeroed. Further back, the line can still hold an old note's (a line's handed on without being
+	/// cleared), which are zeroed as the taps come to reach them (string.h's clear_unwritten(), which moves this out to
+	/// what it's cleared); each block's samples move it on by as many. Whoever attaches a line sets this to 0,
+	/// whatever's in it; a note on (retrigger()) leaves it, the line ringing on
+	uint32_t clean;
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
 	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
 	/// (part.cpp's string_stretch())
@@ -211,7 +212,7 @@ struct SourceState {
 		state.resonator.quiet = true;
 		state.resonator.line_fresh = true;
 		state.resonator.since_comb = kStringLength; // a new line's silent: nothing kept to keep off
-		state.resonator.written = 0;
+		state.resonator.clean = 0;
 		return state;
 	}
 
