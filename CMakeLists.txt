@@ -7,8 +7,7 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/scripts/cmake/CMakeToolchainDelugeClang.cmake)
 endif()
 
-# import std: CMake builds std and std.compat from the manifest cmake/deluge_std_module.cmake writes here.
-set(CMAKE_CXX_STDLIB_MODULES_JSON "${CMAKE_BINARY_DIR}/std_module/modules.json")
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/deluge_std_manifest.cmake)
 project(Deluge
     LANGUAGES CXX C ASM
     VERSION 2.0.0

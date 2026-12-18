@@ -21,8 +21,7 @@
 #     saturates, and an out-of-bounds table read gives a neighbour's value. Every spec runs with every check; only the
 #     verbatim references' legacy sums are unchecked, per function
 cmake_minimum_required(VERSION 3.24)
-# import std: CMake builds std and std.compat from the manifest cmake/deluge_std_module.cmake writes here.
-set(CMAKE_CXX_STDLIB_MODULES_JSON "${CMAKE_BINARY_DIR}/std_module/modules.json")
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeDspUbsan)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 

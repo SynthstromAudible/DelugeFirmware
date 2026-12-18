@@ -6,8 +6,7 @@
 #     Pass extra ctest arguments after --, e.g. `dbt test unit -- -R stitch_spec`
 
 cmake_minimum_required(VERSION 3.24)
-# import std: CMake builds std and std.compat from the manifest cmake/deluge_std_module.cmake writes here.
-set(CMAKE_CXX_STDLIB_MODULES_JSON "${CMAKE_BINARY_DIR}/std_module/modules.json")
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
 project(DelugeTests)
 # scripts/check_includes.py judges the host build from this tree's compile database.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
