@@ -52,8 +52,9 @@ struct SourceSetup {
 	/// The exciter's timbre and colour, −1 to 1, and its shape, 0 to 1: where it strikes or plucks its resonator (0
 	/// off, 1 the middle)
 	SourceParams exciter_params;
-	/// The resonator's timbre (its pitch as a ratio of the note's), colour (damping, 0 to 1) and shape (tone or
-	/// structure, 0 to 1)
+	/// The resonator's timbre (its pitch as a ratio of the note's), colour (damping, 0 to 1; a string's darker as it's
+	/// damped) and shape (a string's stiffness, string.h's kMaxStringStiffness at 1, or a modal one's structure, 0 to
+	/// 1)
 	SourceParams resonator_params;
 	/// The exciter's level in Q31 units (as analog::OscillatorSetup::gain), its start and end averaged for the block: a
 	/// resonator carries on ringing after it's gone to 0

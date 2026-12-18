@@ -26,7 +26,9 @@
 /// | Exciter s     | Osc s PW: how hard (strike,   | Osc s wave index: how bright   | Osc s feedback (Position):  |
 /// |               | pluck) or how dense (noise)   | (pluck, noise), ±              | where it strikes, 0 off     |
 /// | Resonator m   | Mod m ratio: its pitch as a   | Mod m level: its damping: it   | Mod m feedback: a string's  |
-/// |               | ratio of the note's           | rings 20 s at 0, 40 ms at 50   | tone, the modes' structure  |
+/// |               | ratio of the note's           | rings 20 s at 0, 40 ms at 50;  | stiffness (0 harmonic), the |
+/// |               |                               | a string's darker as it's      | modes' structure            |
+/// |               |                               | damped                         |                             |
 ///
 /// - Osc s's type picks its exciter (exciterFor()): pluck for SAW, strike for SINE, noise for SQUARE.
 /// - Mod s's warp type picks its resonator: off (the exciter heard as it is), string, bar, bell or drum. Resonator 1
@@ -97,7 +99,7 @@ PairedSourceBlock physicalBlock(const Sound& sound) {
 	               util::to_underlying(exciterFor(sound.sources[1].oscType))},
 	    .warpTypes = {},
 	    .bandLimitAbove = 0,
-	    // Each resonator's shape (tone or structure) and each exciter's (its position), 0 to 1
+	    // Each resonator's shape (stiffness or structure) and each exciter's (its position), 0 to 1
 	    .shapeScales = {kShapeScale, kShapeScale, kShapeScale, kShapeScale},
 	    .warperScales = {},
 	};
