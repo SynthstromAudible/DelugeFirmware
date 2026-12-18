@@ -320,6 +320,7 @@
     "STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING": "Can't create overdub while clips soloing",
     "STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH": "Clip would breach max arrangement length",
     "STRING_FOR_NO_UNUSED_CHANNELS": "No unused channels",
+    "STRING_FOR_TRANSPOSE_TRACK_IN_USE": "Transpose track in use",
     "STRING_FOR_CLIP_HAS_INSTANCES_IN_ARRANGER": "Clip has instances in arranger",
     "STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING": "Can't save while overdubs pending",
     "STRING_FOR_DIN_PORTS": "DIN ports",
