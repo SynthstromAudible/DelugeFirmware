@@ -72,3 +72,7 @@ add_library(deluge_ui_widgets_grid STATIC
 target_include_directories(deluge_ui_widgets_grid PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_grid PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_widgets_grid PUBLIC deluge_ui_widgets_core deluge_ui_gfx_grid)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_widgets_core)
+deluge_library_warnings(deluge_ui_widgets_oled)
+deluge_library_warnings(deluge_ui_widgets_grid)

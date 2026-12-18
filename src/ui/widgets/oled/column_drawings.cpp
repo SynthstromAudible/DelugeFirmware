@@ -1,5 +1,4 @@
 #include "ui/widgets/oled/column_drawings.h"
-
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
@@ -318,7 +317,7 @@ void detune(OledFrame& f, gfx::oled::Rect slot, float norm) {
 	const int32_t middle = top + line_spacing;
 	const auto spread = static_cast<int32_t>(max_y_offset * norm * 0.5f);
 	image.draw_line(x0, middle - spread, x1, middle + spread);
-	if (norm > 0.7 && norm < 1) {
+	if (norm > 0.7f && norm < 1) {
 		image.clear_pixel(x0, middle - spread);
 		image.clear_pixel(x1, middle + spread);
 		image.draw_pixel(x0, middle - spread - 1);

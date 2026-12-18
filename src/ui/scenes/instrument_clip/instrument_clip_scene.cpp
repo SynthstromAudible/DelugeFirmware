@@ -2,10 +2,8 @@
 /// @brief The instrument clip scene's lifecycle, input and drawing.
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "ui/gfx/grid/rect.h"
@@ -308,7 +306,7 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 		gold_knob_turned();
 		break;
 	case widgets::core::EncoderRole::Select:
-		held = held_select(event.delta, ctx) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
+		held = held_select(event.delta) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
 		       || preset_select(event.delta, ctx);
 		break;
 	default:

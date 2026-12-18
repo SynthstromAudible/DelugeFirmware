@@ -42,7 +42,6 @@
 /// both spec expectations at once.
 
 #include "ui/scenes/timeline/timeline.h"
-
 #include "base/divide.h"
 #include "base/notify/notice_queue.h"
 #include "project/timeline_limits.h"
@@ -54,7 +53,6 @@
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
-
 import deluge.music;
 
 namespace deluge::ui::scenes::timeline {
@@ -179,11 +177,11 @@ int32_t TimelineState::square_from_pos(int32_t pos, bool* right_on_square, int32
 		if (zoom < triplets_level * 2) {
 			int32_t posRelativeToTripletsStart = posRelativeToScroll % (triplets_level * 3);
 			if (right_on_square != nullptr) {
-				*right_on_square =
-				    (posRelativeToTripletsStart == 0 || posRelativeToTripletsStart == triplets_level * 2);
+				*right_on_square = (posRelativeToTripletsStart == 0
+				                    || static_cast<uint32_t>(posRelativeToTripletsStart) == triplets_level * 2);
 			}
 
-			if (posRelativeToTripletsStart >= triplets_level * 2) {
+			if (static_cast<uint32_t>(posRelativeToTripletsStart) >= triplets_level * 2) {
 				posRelativeToTripletsStart -= triplets_level * 2;
 			}
 			return divide_round_negative(posRelativeToScroll - posRelativeToTripletsStart, zoom);
@@ -343,7 +341,8 @@ ZoomOutcome TimelineState::zoom(int32_t offset, uint32_t max_zoom, uint32_t now_
 	// Constrain to zoom limits. Note that the delay above was armed BEFORE this refusal, and the zoom arm of
 	// legacy's `TimelineView::horizontalEncoderAction` arms it the same way round.
 	if ((zoomMagnitude == -1 && oldXZoom <= 3)
-	    || (zoomMagnitude == 1 && oldXZoom >= std::min<uint32_t>(clipLengthMaxZoom * 16, project::kMaxZoom))) {
+	    || (zoomMagnitude == 1
+	        && static_cast<uint32_t>(oldXZoom) >= std::min<uint32_t>(clipLengthMaxZoom * 16, project::kMaxZoom))) {
 		return ZoomOutcome::Refused;
 	}
 
@@ -373,12 +372,10 @@ bool TimelineState::scroll(int32_t offset, uint32_t max_length) {
 	}
 
 	// Make sure we don't scroll too far right
-	if (newXScroll < max_length || offset < 0) {
-		if (newXScroll != x_scroll) {
-			// The state half of `TimelineView::initiateXScroll`.
-			x_scroll = newXScroll;
-			return true;
-		}
+	if ((static_cast<uint32_t>(newXScroll) < max_length || offset < 0) && newXScroll != x_scroll) {
+		// The state half of `TimelineView::initiateXScroll`.
+		x_scroll = newXScroll;
+		return true;
 	}
 	return false;
 }
@@ -425,7 +422,7 @@ bool TimelineState::scroll_for_linear_recording(int32_t new_scroll, uint32_t max
 	// but it is ALSO inside `if (!display->hasPopup())`, so a true return means "legacy would have CONSIDERED showing
 	// the scroll position", not "legacy showed it". A caller that shows one unconditionally will show a popup legacy
 	// suppresses.
-	if (new_scroll < max_length) {
+	if (static_cast<uint32_t>(new_scroll) < max_length) {
 		x_scroll = new_scroll;
 		return true;
 	}

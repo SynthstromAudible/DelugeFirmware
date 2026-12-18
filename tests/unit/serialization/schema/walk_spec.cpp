@@ -14,12 +14,9 @@
 
 #include <algorithm>
 #include <array>
-
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-
-#include <array>
 #include <new>
 #include <optional>
 #include <string>
@@ -332,6 +329,18 @@ describe walk("the generic walk", ${
 		expect(member_at<std::optional<int32_t>>(kPanelSchema, panel, "offset")).to_equal(&panel.offset);
 		expect(member_at<int32_t>(kPanelSchema, panel, "level")).to_be_null();
 		expect(member_at<int8_t>(kPanelSchema, panel, "nothing")).to_be_null();
+	});
+
+	it("names a key it was given a copy of after the key's own storage is gone", _ {
+		WalkContext where;
+		where.enter("song");
+		{
+			std::string key(40, 'k'); // past any short-string buffer: its bytes are on the heap
+			where.enter_copy(key);
+			key.assign(40, 'x');
+		}
+		where.enter(std::size_t{2});
+		expect(where.path()).to_equal("song/" + std::string(40, 'k') + "/2");
 	});
 });
 // clang-format on

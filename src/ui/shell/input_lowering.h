@@ -426,7 +426,7 @@ private:
 	/// @brief Turn one board encoder event's edge count into detents and emit a `UiEvent`.
 	///
 	/// @warning **`edges` is an `int8_t` and `dispatch` narrows into it with no clamp** --
-	///          `apply_encoder_edges(ev.x, static_cast<int8_t>(ev.value), now_ms)`
+	///          `apply_encoder_edges(ev.x, static_cast<int8_t>(ev.value), time_us)`
 	///          in `dispatch`, where `DelugeInputEvent::value` is an `int16_t`. A
 	///          `DetentedEncoder` reports `edges_per_detent` (2) edges per click, so **an event
 	///          carrying more than 63 detents wraps negative**: 120 detents is 240 edges, which
@@ -450,9 +450,8 @@ private:
 	///          detents between two dispatches.
 	/// @param index  The board's encoder index, resolved through `BoardProfile::encoder_by_index`.
 	/// @param edges  Signed quadrature edges since the last event; see the warning.
-	/// @param now_ms The tick's clock.
 	/// @param time_us When the board decoded them; 0 for none.
-	void apply_encoder_edges(uint8_t index, int8_t edges, uint32_t now_ms, uint64_t time_us = 0);
+	void apply_encoder_edges(uint8_t index, int8_t edges, uint64_t time_us = 0);
 	/// @brief Add a Select turn to the tick's `turns`, folding it into the last when they are full.
 	void add_turn(int8_t detents, uint64_t time_us);
 	/// @brief Take a routed Select turn of @p delta out of the snapshot's `turns`: the oldest still in it, which is

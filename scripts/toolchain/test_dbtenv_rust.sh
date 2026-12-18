@@ -17,7 +17,7 @@ DBTENV_LIB_ONLY=1 . "$REPO_ROOT/scripts/toolchain/dbtenv.sh"
 # --- fixture: a fake toolchain arch dir with a stub rustup-init ---------------
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-TOOLCHAIN_ARCH_DIR="$WORK/toolchain/v27/linux-x86_64"
+TOOLCHAIN_ARCH_DIR="$WORK/toolchain/v28/linux-x86_64"
 mkdir -p "$TOOLCHAIN_ARCH_DIR/rustup-init"
 cat > "$TOOLCHAIN_ARCH_DIR/rustup-init/rustup-init" <<'STUB'
 #!/usr/bin/env bash

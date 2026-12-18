@@ -15,9 +15,10 @@ pub fn link(repo_root: &Path, manifest_dir: &Path, out_dir: &Path) {
     emit_forced_link_roots();
     let (build_dir, cfg, ar) = resolve_build_dir(repo_root);
     emit_bench_cfg(&build_dir);
+    emit_measurement_floor(&build_dir);
     let app_archives = archive_app_objects(repo_root, &build_dir, &cfg, &ar, out_dir);
     link_app_closure(&build_dir, &cfg, &app_archives);
-    emit_runtime_link_args();
+    emit_runtime_link_args(&build_dir);
     emit_size_link_args();
 }
 
@@ -52,14 +53,6 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
         ("__exidx_end", "__sdram_exidx_end"),
     ] {
         println!("cargo:rustc-link-arg=-Wl,--defsym={sym}={at}");
-    }
-    // The rig harness's code lives in SRAM; its images are never shipped, so they may take a few
-    // KB more of the heap than a shipping image may.
-    if env::var("CARGO_FEATURE_RIG_HARNESS").is_ok() {
-        println!(
-            "cargo:rustc-link-arg=-Wl,--defsym=__sram_heap_floor_test={}",
-            96 * 1024
-        );
     }
     println!("cargo:rerun-if-changed=linker/memory.x");
     println!("cargo:rerun-if-changed=linker/memory_rtt.x");
@@ -106,17 +99,47 @@ fn resolve_build_dir(repo_root: &Path) -> (PathBuf, String, PathBuf) {
 /// Sets `cfg(dsp_bench)` when the C++ tree at `build_dir` was configured with `DELUGE_DSP_BENCH`,
 /// so a normal image carries none of the bench's boot path.
 fn emit_bench_cfg(build_dir: &Path) {
-    let cache = build_dir.join("CMakeCache.txt");
-    println!("cargo:rerun-if-changed={}", cache.display());
-    let on = fs::read_to_string(&cache).is_ok_and(|text| {
-        text.lines()
-            .filter_map(|line| line.strip_prefix("DELUGE_DSP_BENCH:"))
-            .filter_map(|rest| rest.split_once('=').map(|(_, value)| value))
-            .any(cmake_true)
-    });
-    if on {
+    if cmake_option(build_dir, "DELUGE_DSP_BENCH") {
         println!("cargo::rustc-cfg=dsp_bench");
     }
+}
+
+/// The SRAM heap's floor for an image that is never shipped, in bytes.
+const MEASUREMENT_HEAP_FLOOR: usize = 80 * 1024;
+
+/// Lowers the SRAM heap's floor (`__sram_heap_floor`, 100 KiB in `linker/sdram_sections.x`) for an image that is never
+/// shipped: the rig harness, the audio-timing probe, USB rings in SDRAM, the DSP bench and the streaming bench. Their
+/// code and buffers take SRAM a shipping image does not carry, so they may leave a smaller heap than one may.
+fn emit_measurement_floor(build_dir: &Path) {
+    let feature = ["RIG_HARNESS", "AUDIO_TIMING", "USB_RINGS_SDRAM"]
+        .iter()
+        .any(|f| env::var_os(format!("CARGO_FEATURE_{f}")).is_some());
+    let bench = ["DELUGE_DSP_BENCH", "DELUGE_STREAM_BENCH"]
+        .iter()
+        .any(|option| cmake_option(build_dir, option));
+    if feature || bench {
+        println!(
+            "cargo:rustc-link-arg=-Wl,--defsym=__sram_heap_floor_test={MEASUREMENT_HEAP_FLOOR}"
+        );
+    }
+}
+
+/// Whether the C++ tree at `build_dir` was configured with the CMake option `name` on.
+fn cmake_option(build_dir: &Path, name: &str) -> bool {
+    cmake_value(build_dir, name).is_some_and(|value| cmake_true(&value))
+}
+
+/// The value of the cache entry `name` (`NAME:TYPE=value`) of the C++ tree at `build_dir`.
+fn cmake_value(build_dir: &Path, name: &str) -> Option<String> {
+    let cache = build_dir.join("CMakeCache.txt");
+    println!("cargo:rerun-if-changed={}", cache.display());
+    let text = fs::read_to_string(&cache).ok()?;
+    text.lines()
+        .filter_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
+        .find_map(|rest| {
+            rest.split_once('=')
+                .map(|(_, value)| value.trim().to_owned())
+        })
 }
 
 /// CMake's true constants: `1`, `ON`, `YES`, `TRUE`, `Y`, case-insensitive.
@@ -266,6 +289,20 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
         ("src/deluge/gui/l10n", "libdeluge_l10n.a"),
     ];
 
+    // The memory routines (`src/platform/mem`) go in whole. Rust's compiler_builtins defines memcpy, memset,
+    // memmove and the run-time ABI's __aeabi_mem* weakly, and a linker extracts no archive member for a name a
+    // definition it has already loaded satisfies, weak or not. A loaded object's strong definition always wins over
+    // a weak one, whatever the order of the inputs. task-build.py's staging checks the image's.
+    let memory = build_dir
+        .join("src/platform/mem")
+        .join(cfg)
+        .join("libdeluge_platform_mem.a");
+    assert!(memory.is_file(), "missing dep archive {}", memory.display());
+    println!("cargo:rerun-if-changed={}", memory.display());
+    println!("cargo:rustc-link-arg=-Wl,--whole-archive");
+    println!("cargo:rustc-link-arg={}", memory.display());
+    println!("cargo:rustc-link-arg=-Wl,--no-whole-archive");
+
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     for archive in app_archives {
         println!("cargo:rustc-link-arg={}", archive.display());
@@ -281,14 +318,50 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
 }
 
 /// Re-adds the C and C++ runtime the app needs, which rustc's `-nodefaultlibs` drops, grouped
-/// for their circular references. The unwind tables C++ unwinding needs are kept, in SDRAM
-/// (`linker/sdram_sections.x`).
-fn emit_runtime_link_args() {
+/// for their circular references: the runtimes the C++ tree was configured with
+/// (`link_runtimes`). The unwind tables C++ unwinding needs are kept,
+/// in SDRAM (`linker/sdram_sections.x`).
+fn emit_runtime_link_args(build_dir: &Path) {
+    let runtimes = link_runtimes(build_dir);
+    let libs: &[&str] = match runtimes.as_str() {
+        "gnu" => &["-lstdc++", "-lsupc++", "-lc", "-lm", "-lgcc", "-lnosys"],
+        "llvm" => &[
+            "-lc++",
+            "-lc++abi",
+            "-lunwind",
+            "-lc",
+            "-lm",
+            "-lclang_rt.builtins",
+        ],
+        other => panic!("DELUGE_RUNTIMES is '{other}': it must be gnu or llvm"),
+    };
+    println!("cargo::rustc-cfg=deluge_runtimes=\"{runtimes}\"");
     println!("cargo:rustc-link-arg=-Wl,--start-group");
-    for l in ["-lstdc++", "-lsupc++", "-lc", "-lm", "-lgcc", "-lnosys"] {
+    for l in libs {
         println!("cargo:rustc-link-arg={l}");
     }
     println!("cargo:rustc-link-arg=-Wl,--end-group");
+}
+
+/// The runtimes the C++ tree at `build_dir` was configured with (its `DELUGE_RUNTIMES` cache entry; `llvm`, the
+/// default, for a tree without one). `DELUGE_RUNTIMES` in the environment, which `dbt build` passes, must agree: the
+/// objects were compiled against the cache's set's headers.
+///
+/// # Panics
+///
+/// If the environment names other runtimes than the tree's.
+fn link_runtimes(build_dir: &Path) -> String {
+    println!("cargo:rerun-if-env-changed=DELUGE_RUNTIMES");
+    let configured = cmake_value(build_dir, "DELUGE_RUNTIMES").unwrap_or_else(|| "llvm".into());
+    if let Ok(wanted) = env::var("DELUGE_RUNTIMES") {
+        assert!(
+            wanted == configured,
+            "DELUGE_RUNTIMES={wanted}, but the tree at {} is configured for {configured}; \
+             ./dbt configure -f --runtimes {wanted}",
+            build_dir.display()
+        );
+    }
+    configured
 }
 
 /// Link options that shrink the image, which must fit in on-chip SRAM (docs/dev/image_size.md).

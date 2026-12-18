@@ -88,7 +88,7 @@ ScaleSet with_one_enabled(const ScaleRegistry& registry, ScaleSet disabled) {
 
 uint8_t flash_code_of(const DefaultScale& choice) {
 	if (const ScaleId* id = std::get_if<ScaleId>(&choice)) {
-		const auto* found = std::ranges::find(kFlashCodes, *id, &FlashCode::id);
+		const auto found = std::ranges::find(kFlashCodes, *id, &FlashCode::id);
 		return found != kFlashCodes.end() ? found->code : kFlashCodeNoScale;
 	}
 	if (std::holds_alternative<UserScale>(choice)) {
@@ -101,7 +101,7 @@ uint8_t flash_code_of(const DefaultScale& choice) {
 }
 
 DefaultScale default_scale_from_flash_code(uint8_t code) {
-	if (const auto* found = std::ranges::find(kFlashCodes, code, &FlashCode::code); found != kFlashCodes.end()) {
+	if (const auto found = std::ranges::find(kFlashCodes, code, &FlashCode::code); found != kFlashCodes.end()) {
 		return found->id;
 	}
 	if (code == kFlashCodeUserScale) {

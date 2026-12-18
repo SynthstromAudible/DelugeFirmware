@@ -1,5 +1,4 @@
 #include "project/param_codec.h"
-
 #include "arp/element_names.h"
 #include "arp/params.h"
 #include "plugin/types/param.h"
@@ -130,7 +129,7 @@ DocAutoParam* layered_lane(DocParamManager& store, const ParamRead& read, std::s
 	if (!store.arp) {
 		return nullptr;
 	}
-	const auto* const row =
+	const auto row =
 	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
 	return row != arp::kParams.end() ? store.arp->find(row->info.id) : nullptr;
 }

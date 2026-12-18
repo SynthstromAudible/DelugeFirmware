@@ -16,3 +16,6 @@ add_library(deluge_base STATIC
 target_include_directories(deluge_base PUBLIC ${SHARED_INCLUDE})
 
 add_subdirectory(notify)
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_base)

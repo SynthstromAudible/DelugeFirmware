@@ -435,8 +435,8 @@ void Canvas::draw_string_centred(char const* string, int32_t pixel_y, int32_t te
 	draw_string(str, pixel_x, pixel_y, text_width, text_height);
 }
 
-void Canvas::draw_string_centered(char const* string, int32_t pixel_x, int32_t pixel_y, int32_t text_spacing_x,
-                                  int32_t text_spacing_y, int32_t total_width) {
+void Canvas::draw_string_centered(char const* string, int32_t pixel_x, int32_t pixel_y, int32_t text_spacing_y,
+                                  int32_t total_width) {
 	// A fixed 24-char stack buffer, trimmed below to fit, avoids pulling etl into gfx.
 	constexpr size_t kMaxChars = 24;
 	char buf[kMaxChars + 1];

@@ -24,6 +24,25 @@ describe string("deluge::string", ${
 		it("left-pads with '0's", _ {
 			expect(string::fromInt(42, 3)).to_equal("042"s);
 		});
+
+		it("converts zero", _ {
+			expect(string::fromInt(0)).to_equal("0"s);
+			expect(string::fromInt(0, 3)).to_equal("000"s);
+		});
+
+		it("pads a negative number after its sign", _ {
+			expect(string::fromInt(-7)).to_equal("-7"s);
+			expect(string::fromInt(-7, 3)).to_equal("-007"s);
+		});
+
+		it("converts the extremes", _ {
+			expect(string::fromInt(INT32_MAX)).to_equal("2147483647"s);
+			expect(string::fromInt(INT32_MIN)).to_equal("-2147483648"s);
+		});
+
+		it("never shortens a number longer than the padding", _ {
+			expect(string::fromInt(12345, 3)).to_equal("12345"s);
+		});
 	});
 
 	context("fromFloat", _ {

@@ -19,54 +19,22 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_config.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/fixed/vca/pan.h"
-#include "dsp/float/dynamics/level_detector.h"
-#include "effects/master_chain.h"
-#include "effects/state.h"
-#include "host/chains/params.h"
-#include "libdeluge/audio_ports.h"
-#include "libdeluge/timed_output.h"
-#include "libdeluge/types.h"
-#include "model/channel/instance_copy.h"
-#include "model/clip/clip_array.h"
-#include "model/clip/instrument_clip.h"
-#include "model/fx/chain_inputs.h"
-#include "model/fx/reverb_candidate.h"
-#include "model/lane_owner.h"
-#include "model/model_stack.h"
-#include "model/project_bridge/param_reads.h"
-#include "modulation/params/lane_publication.h"
-#include "modulation/params/param_set.h"
-#include "modulation/params/staged_repeat.h"
-#include "modulation/patch/patch_cable.h"
-#include "plugin/clap/ext/budget.h"
-#include "plugin/types/cull_kind.h"
-#include "plugin/types/param.h"
-#include "processing/engines/input_monitor.h"
-#include "processing/engines/voice_budget.h"
-#include "processing/players/param_reads.h"
-#include "processing/players/player_block.h"
-#include "project/edit_keep_alive.h"
-#include "project/model_memory.h"
-#include "project/param_layers.h"
-#include "synth/voice/voice_host.h"
-#include "util/audio_owned_list.h"
-#include "util/containers.h"
-#include "util/exceptions.h"
-#include "util/notify.h"
-
-import std.compat;
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/dynamics/hit_strength.h" // combine_hit_strengths
 #include "dsp/fixed/mix/mix_in_peak.h"
 #include "dsp/fixed/mix/output_fold.h"
 #include "dsp/fixed/sample_read/stage.h"
+#include "dsp/fixed/vca/pan.h"
+#include "dsp/float/dynamics/level_detector.h"
+#include "effects/master_chain.h"
 #include "effects/reverb.h"
+#include "effects/state.h"
 #include "extern.h"
+#include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_engine.h"
@@ -74,34 +42,59 @@ import std.compat;
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
 #include "libdeluge/audio_io.h"
+#include "libdeluge/audio_ports.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_resource_manager()
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
+#include "libdeluge/timed_output.h"
+#include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "memory/stack_guard.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
+#include "model/clip/instrument_clip.h"
+#include "model/fx/chain_inputs.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/param_reads.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h" // IWYU pragma: keep — defines SoundVoice, whose size the voice pool takes
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
+#include "modulation/params/lane_publication.h"
+#include "modulation/params/param_set.h"
+#include "modulation/params/staged_repeat.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
+#include "plugin/clap/ext/budget.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/engines/input_monitor.h"
+#include "processing/engines/voice_budget.h"
 #include "processing/metronome/metronome.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/player_block.h"
 #include "processing/render_scratch.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/edit_keep_alive.h"
+#include "project/model_memory.h"
+#include "project/param_layers.h"
 #include "runtime/app_loop.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
@@ -109,15 +102,23 @@ import std.compat;
 #include "synth/modulation/envelope.h"
 #include "synth/sources/sample/sample_stretcher.h"
 #include "synth/sources/sample/stretch_context.h"
+#include "synth/voice/voice_host.h"
+#include "util/audio_owned_list.h"
 #include "util/boot.h"
+#include "util/containers.h"
+#include "util/exceptions.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/published.h"
 #include "util/sample_preview_open.h"
 #include "util/synth_noise.h"
+
 #include <clap/plugin.h>
 #include <cstdio>
 #include <cstring>
 #include <libdeluge/scheduler.h>
+
+import std.compat;
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
@@ -587,8 +588,8 @@ alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::Q<31>, 2 * SSI_TX_BUFFER_NUM_SA
 // The reverb's own output, before it is mixed into renderingMemory, so the engine can tell when its tail has died away
 alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> reverbOutputMemory;
 
-StereoSample* renderingBufferOutputPos = renderingMemory.begin();
-StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
+StereoSample* renderingBufferOutputPos = renderingMemory.data();
+StereoSample* renderingBufferOutputEnd = renderingMemory.data();
 
 int32_t masterVolumeAdjustmentL;
 int32_t masterVolumeAdjustmentR;
@@ -1348,8 +1349,8 @@ void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 
 	sinks.after_measure();
 
-	renderingBufferOutputPos = renderingMemory.begin();
-	renderingBufferOutputEnd = renderingMemory.begin() + numSamples;
+	renderingBufferOutputPos = renderingMemory.data();
+	renderingBufferOutputEnd = renderingMemory.data() + numSamples;
 }
 
 WindowSinks liveSinks() {

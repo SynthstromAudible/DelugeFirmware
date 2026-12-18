@@ -250,7 +250,7 @@ void InputLowering::dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool s
 		on_matrix(ev.x, ev.y, ev.value != 0, now_ms);
 		break;
 	case DELUGE_EVENT_ENCODER:
-		apply_encoder_edges(ev.x, static_cast<int8_t>(ev.value), now_ms, time_us);
+		apply_encoder_edges(ev.x, static_cast<int8_t>(ev.value), time_us);
 		break;
 	case DELUGE_EVENT_NO_PRESSES:
 		clear_all_held(now_ms);
@@ -314,7 +314,7 @@ void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_m
 		defer(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, edges}, now_ms, false, time_us);
 		return;
 	}
-	apply_encoder_edges(index, edges, now_ms, time_us);
+	apply_encoder_edges(index, edges, time_us);
 }
 
 void InputLowering::add_turn(int8_t detents, uint64_t time_us) {
@@ -357,7 +357,7 @@ void InputLowering::sync_snapshot_turns() {
 	snap_.turns = std::span<const ui::widgets::core::TimedTurn>(turns_.begin() + first, turns_.size() - first);
 }
 
-void InputLowering::apply_encoder_edges(uint8_t index, int8_t edges, uint32_t now_ms, uint64_t time_us) {
+void InputLowering::apply_encoder_edges(uint8_t index, int8_t edges, uint64_t time_us) {
 	if (index >= profile_.encoder_by_index.size()) {
 		return;
 	}

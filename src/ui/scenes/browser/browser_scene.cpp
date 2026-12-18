@@ -19,49 +19,45 @@
 /// @brief The `Descriptor` table and the scene. See `browser_scene.h`.
 
 #include "ui/scenes/browser/browser_scene.h"
-
 #include "base/error.h"
+#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
+#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
+#include "project/device_settings.h"
+#include "project/setting_group.h"
+#include "project/song.h"
 #include "serialization/value.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/rect.h"
+#include "ui/gfx/oled/icons.h"
+#include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/core/file_browse.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/services/peak_retry.h"
+#include "ui/scenes/services/waveform_paint.h"
+#include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/grid/pad_image.h"
+#include "ui/views/grid/waveform.h"
 #include "ui/views/oled/browser.h"
 #include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
-
-#include "ui/gfx/oled/icons.h"
-
-#include "gui/l10n/strings.h"
-
-#include "base/int_limits.h"
-#include "instruments/classic/state_access.h"
-#include "project/device_settings.h"
-#include "project/setting_group.h"
-#include "project/song.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/context_menu/context_menu_scene.h"
-#include "ui/scenes/recorder/recorder_scene.h"
-#include "ui/scenes/services/waveform_paint.h"
-#include "ui/scenes/slicing/slicer_scene.h"
-#include "ui/views/grid/waveform.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/grid/shortcut_blink.h"
@@ -808,7 +804,7 @@ Result BrowserScene::enter_key_press(bool shift) {
 		// One load at a time: each legacy browser's load refuses a second Enter until it ends.
 		if (!awaiting_deferred_) {
 			awaiting_deferred_ = true;
-			host().perform(BrowserChoice{id_, std::move(path)});
+			host().perform(BrowserChoice{.id = id_, .path = std::move(path)});
 		}
 		Result r;
 		r.handled = true;

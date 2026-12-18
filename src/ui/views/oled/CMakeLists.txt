@@ -31,3 +31,5 @@ target_include_directories(deluge_ui_views_oled PUBLIC ${SHARED_INCLUDE})
 # See src/ui/gfx/CMakeLists.txt for what DELUGE_COMMON_COMPILE_OPTIONS carries and why it is PRIVATE.
 target_compile_options(deluge_ui_views_oled PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_views_oled PUBLIC deluge_ui_widgets_oled)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_views_oled)

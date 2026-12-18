@@ -108,21 +108,6 @@ std::optional<int32_t> integer_of(const Value& value) {
 // ---------------------------------------------------------------------------------------------
 // SONG
 
-constexpr std::string_view kSongFixedPaths[] = {"reverb/roomSize",
-                                                "reverb/dampening",
-                                                "reverb/width",
-                                                "reverb/hpf",
-                                                "reverb/lpf",
-                                                "reverb/pan",
-                                                "reverb/model",
-                                                "reverb/compressor/attack",
-                                                "reverb/compressor/release",
-                                                "reverb/compressor/volume",
-                                                "reverb/compressor/shape",
-                                                "reverb/compressor/syncLevel",
-                                                "swingInterval",
-                                                "syncScalingClip"};
-
 constexpr std::string_view kDisabledPrefix = "scales/disabled/";
 
 /// The reverb models with filters of their own: mutable and digital.

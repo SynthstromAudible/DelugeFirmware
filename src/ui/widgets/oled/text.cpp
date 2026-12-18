@@ -1,5 +1,4 @@
 #include "ui/widgets/oled/text.h"
-
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icon.h"
@@ -95,16 +94,12 @@ void centred_shrink(OledFrame& f, Rect rect, std::string_view s, int32_t text_wi
 	f.glyphs(s, pixel_x, rect.y, text_width, text_height, 0, rect.right(), shrink);
 }
 
-/// Port of `Canvas::draw_string_centered(string, pixel_x, pixel_y, text_spacing_x,
-/// text_spacing_y, total_width)`, with the rect standing in for the `pixel_x` / `total_width`
-/// pair.
+/// Port of `Canvas::draw_string_centered(string, pixel_x, pixel_y, text_spacing_y, total_width)`, with the rect
+/// standing in for the `pixel_x` / `total_width` pair.
 ///
-/// Two legacy quirks are kept rather than fixed: the routine ignores its own `text_spacing_x`
-/// parameter entirely (it passes the measured width as draw_string's text_width, and
-/// `use_text_width` is false, so it is never read), and it rounds the left padding *up*
-/// ("1px right is better than 1px left"), which differs from drawStringCentred's `>> 1` when
-/// `total_width` is odd. A `std::string_view` subrange replaces the legacy 24-char stack buffer;
-/// trimming is the same loop.
+/// A legacy quirk is kept rather than fixed: it rounds the left padding *up* ("1px right is better than 1px left"),
+/// which differs from drawStringCentred's `>> 1` when `total_width` is odd. A `std::string_view` subrange replaces the
+/// legacy 24-char stack buffer; trimming is the same loop.
 void centred_truncate(OledFrame& f, Rect rect, std::string_view s, int32_t text_height) {
 	constexpr size_t kMaxChars = 24;
 	size_t length = std::min(s.length(), kMaxChars);

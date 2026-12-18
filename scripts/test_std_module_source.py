@@ -69,6 +69,46 @@ INDIRECT = """namespace std {
 """
 
 
+FSTREAM = """#  include <__config>
+#  if _LIBCPP_HAS_FILESYSTEM && _LIBCPP_HAS_LOCALIZATION || _LIBCPP_LIBC_NEWLIB
+class basic_filebuf;
+#  endif
+"""
+
+
+SETJMP = """typedef struct {
+    int        savesigs;
+    __sigset_t sigs;
+    jmp_buf    jmpb;
+} sigjmp_buf[1];
+"""
+
+
+class TagSigjmpBuf(unittest.TestCase):
+    def test_the_struct_behind_the_array_typedef_gets_a_tag(self):
+        self.assertEqual(
+            sms.tag_sigjmp_buf(SETJMP),
+            SETJMP.replace("typedef struct {", "typedef struct __sigjmp_buf {"),
+        )
+
+    def test_a_header_without_it_needs_no_copy(self):
+        self.assertIsNone(sms.tag_sigjmp_buf("typedef int jmp_buf[10];\n"))
+
+
+class GuardFstream(unittest.TestCase):
+    def test_libcxx_fstream_needs_localization_even_on_newlib(self):
+        self.assertEqual(
+            sms.guard_fstream(FSTREAM),
+            FSTREAM.replace(
+                "_LIBCPP_HAS_FILESYSTEM && _LIBCPP_HAS_LOCALIZATION || _LIBCPP_LIBC_NEWLIB",
+                "(_LIBCPP_HAS_FILESYSTEM || _LIBCPP_LIBC_NEWLIB) && _LIBCPP_HAS_LOCALIZATION",
+            ),
+        )
+
+    def test_a_correctly_guarded_fstream_needs_no_copy(self):
+        self.assertIsNone(sms.guard_fstream("#  if _LIBCPP_HAS_LOCALIZATION\n"))
+
+
 class Quiet(unittest.TestCase):
     def test_warnings_are_off_from_the_global_module_fragment(self):
         text = "// licence\n\nmodule;\n#include <bits/stdc++.h>\nexport module std;\n"
@@ -134,11 +174,11 @@ class QualifyAliases(unittest.TestCase):
 class Write(unittest.TestCase):
     def make(self, root: Path, std: str) -> Path:
         inc = root / "include" / "bits"
-        inc.mkdir(parents=True)
+        inc.mkdir(parents=True, exist_ok=True)
         (inc / "std.cc").write_text(std)
         (inc / "std.compat.cc").write_text("export module std.compat;\n")
         lib = root / "lib"
-        lib.mkdir()
+        lib.mkdir(exist_ok=True)
         manifest = lib / "libstdc++.modules.json"
         manifest.write_text(
             json.dumps(
@@ -215,6 +255,47 @@ class Write(unittest.TestCase):
             )
             self.assertFalse((overlay / "bits" / "indirect.h").exists())
             self.assertTrue(overlay.is_dir())
+
+    def fixes(self, d: Path, headers: dict[str, str]) -> Path:
+        """Run with an overlay and a header listing of @p headers (name: text), some under the overlay already."""
+        manifest = self.make(d, STD15)
+        overlay = d / "overlay"
+        overlay.mkdir(exist_ok=True)
+        listed = []
+        for name, text in headers.items():
+            path = d / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            listed.append(str(path))
+        deps = d / "std.d"
+        deps.write_text("std.o: std.cppm \\\n  " + " \\\n  ".join(listed) + "\n")
+        args = [str(manifest), str(d / "out"), "--overlay", str(overlay)]
+        self.assertEqual(sms.main([*args, "--deps", str(deps)]), 0)
+        return overlay
+
+    def test_the_overlay_holds_libcxx_fstream_guarded_on_localization(self):
+        with tempfile.TemporaryDirectory() as d:
+            overlay = self.fixes(Path(d), {"v1/fstream": FSTREAM})
+            self.assertIn(
+                "#  if (_LIBCPP_HAS_FILESYSTEM || _LIBCPP_LIBC_NEWLIB) && _LIBCPP_HAS_LOCALIZATION\n",
+                (overlay / "fstream").read_text(),
+            )
+            self.fixes(Path(d), {"v1/fstream": "#  if _LIBCPP_HAS_LOCALIZATION\n"})
+            self.assertFalse((overlay / "fstream").exists())
+
+    def test_the_overlay_holds_setjmp_h_with_sigjmp_buf_tagged(self):
+        with tempfile.TemporaryDirectory() as d:
+            overlay = self.fixes(Path(d), {"include/setjmp.h": SETJMP})
+            self.assertIn(
+                "typedef struct __sigjmp_buf {", (overlay / "setjmp.h").read_text()
+            )
+
+    def test_the_overlays_own_copies_are_not_the_library(self):
+        with tempfile.TemporaryDirectory() as d:
+            overlay = self.fixes(Path(d), {"include/setjmp.h": SETJMP})
+            fixed = (overlay / "setjmp.h").read_text()
+            self.fixes(Path(d), {"overlay/setjmp.h": fixed, "include/setjmp.h": SETJMP})
+            self.assertEqual((overlay / "setjmp.h").read_text(), fixed)
 
     def test_a_manifest_without_std_compat_fails(self):
         with tempfile.TemporaryDirectory() as d:

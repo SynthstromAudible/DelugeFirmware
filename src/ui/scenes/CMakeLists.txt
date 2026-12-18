@@ -228,3 +228,6 @@ target_compile_options(deluge_ui_scenes PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS}
 # UI code, run at menu and input rate: built for size, as deluge_ui_scenes_bind is.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_ui_scenes)
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_scenes)

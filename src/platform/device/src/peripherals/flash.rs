@@ -86,14 +86,35 @@ pub unsafe fn seal_xip_window() {
 #[cfg(target_os = "none")]
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_flash_read(offset: u32, dst: *mut c_void, len: u32) {
-    // SAFETY: reads the settings sector through the uncached mirror; the app passes a `len`-byte
-    // dst.
+    // The uncached mirror is strongly ordered, where an unaligned access faults whatever SCTLR.A
+    // says; memcpy may load unaligned words when the two pointers disagree in alignment. So every
+    // read here is an aligned word or a byte, and only the stores to `dst`, Normal memory, may be
+    // unaligned.
+    let mut src = (SETTINGS_XIP_BASE + offset) as *const u8;
+    let mut dst = dst as *mut u8;
+    let mut left = len as usize;
+    // SAFETY: reads stay within the settings sector through the uncached mirror, each aligned to
+    // its own size; the app passes a `len`-byte dst.
     unsafe {
-        core::ptr::copy_nonoverlapping(
-            (SETTINGS_XIP_BASE + offset) as *const u8,
-            dst as *mut u8,
-            len as usize,
-        );
+        while left > 0 && !(src as usize).is_multiple_of(4) {
+            dst.write(src.read_volatile());
+            src = src.add(1);
+            dst = dst.add(1);
+            left -= 1;
+        }
+        while left >= 4 {
+            dst.cast::<u32>()
+                .write_unaligned(src.cast::<u32>().read_volatile());
+            src = src.add(4);
+            dst = dst.add(4);
+            left -= 4;
+        }
+        while left > 0 {
+            dst.write(src.read_volatile());
+            src = src.add(1);
+            dst = dst.add(1);
+            left -= 1;
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 #include "base/notify/dirty_set.h"
 #include "plugin/types/param.h"
+#include "project/clip_address.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/performance/performance_state.h"
@@ -13,8 +14,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include "project/clip_address.h"
-
 import std.compat;
 
 /// @file
@@ -26,7 +25,7 @@ import std.compat;
 /// none, so no undo record carries the scene's own state.
 
 namespace deluge::project {
-struct Song;
+class Song;
 }
 
 namespace deluge::ui::scenes::services {

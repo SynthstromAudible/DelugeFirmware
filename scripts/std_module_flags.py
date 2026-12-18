@@ -98,14 +98,85 @@ def multilib_manifest(flags: list[str]) -> Path | None:
     return None
 
 
-def build(directory: Path, compiler: str, flags: list[str]) -> None:
-    """Builds std and std.compat for @p compiler with @p flags into @p directory, with the prelude."""
-    manifest = multilib_manifest(flags) or Path(
-        run([compiler, *flags, "-print-file-name=libstdc++.modules.json"]).strip()
+def library_of(flags: list[str]) -> str:
+    """The C++ library @p flags compile with: libc++ where they say so, else libstdc++."""
+    return "libc++" if "-stdlib=libc++" in flags else "libstdc++"
+
+
+def manifest_for(compiler: str, flags: list[str], library: str) -> Path:
+    """The modules manifest of @p library for @p compiler with @p flags: the LLVM runtimes' sysroot holds one multilib,
+    its manifest directly in lib/; a GCC sysroot's is the multilib's (multilib_manifest); else the compiler's own."""
+    sysroot = next(
+        (f.removeprefix("--sysroot=") for f in flags if f.startswith("--sysroot=")),
+        None,
+    )
+    flat = Path(sysroot) / "lib" / f"{library}.modules.json" if sysroot else None
+    if flat is not None and flat.is_file():
+        return flat
+    if library == "libstdc++":
+        multilib = multilib_manifest(flags)
+        if multilib is not None:
+            return multilib
+    manifest = Path(
+        run([compiler, *flags, f"-print-file-name={library}.modules.json"]).strip()
     )
     if not manifest.is_absolute() or not manifest.is_file():
-        raise RuntimeError(f"{compiler} finds no libstdc++.modules.json")
+        raise RuntimeError(f"{compiler} finds no {library}.modules.json")
+    return manifest
+
+
+def library_directories(manifest: Path, library: str) -> list[Path]:
+    """The directories the module sources search besides the overlay: the manifest's own (libc++'s holds the std/*.inc
+    its std.cppm includes), and libstdc++'s backward/ (<strstream>), which clang's bare-metal driver doesn't search."""
+    module = json.loads(manifest.read_text())["modules"][0]
+    arguments = module.get("local-arguments", {})
+    directories = [
+        (manifest.parent / d).resolve()
+        for d in arguments.get("system-include-directories", [])
+    ]
+    if library == "libstdc++":
+        directories.append(library_include(manifest) / "backward")
+    return directories
+
+
+def header_root(deps: Path, manifest: Path, library: str) -> Path:
+    """The library's public header directory: libc++'s <__config>'s among the headers @p deps lists, libstdc++'s the
+    parent of its std source's directory."""
+    if library == "libstdc++":
+        return library_include(manifest)
+    text = deps.read_text().replace("\\\n", " ")
+    for token in text.partition(": ")[2].split():
+        if Path(token).name == "__config":
+            return Path(token).parent
+    raise RuntimeError(f"a compile of {manifest}'s std source parses no <__config>")
+
+
+def build(directory: Path, compiler: str, flags: list[str]) -> None:
+    """Builds std and std.compat for @p compiler with @p flags into @p directory, with the prelude."""
+    library = library_of(flags)
+    manifest = manifest_for(compiler, flags, library)
+    modules = json.loads(manifest.read_text())["modules"]
+    source = (manifest.parent / modules[0]["source-path"]).resolve()
     sources, overlay = directory / "sources", directory / "overlay"
+    searched = [f"-isystem{d}" for d in library_directories(manifest, library)]
+    quiet = ["-w", "-Wno-reserved-module-identifier"]
+    # The headers the library's std source parses: the prelude guards them and the overlay fixes some. The listing
+    # searches the library's directories alone: through the overlay it would list the fixed copies instead.
+    deps = directory / "std.d"
+    run(
+        [
+            compiler,
+            *flags,
+            *quiet,
+            *searched,
+            "-M",
+            "-MF",
+            str(deps),
+            "-x",
+            "c++",
+            str(source),
+        ]
+    )
     run(
         [
             sys.executable,
@@ -114,28 +185,8 @@ def build(directory: Path, compiler: str, flags: list[str]) -> None:
             str(sources),
             "--overlay",
             str(overlay),
-        ]
-    )
-    include = library_include(manifest)
-    # Its backward/ holds <strstream>, which clang's bare-metal driver does not search.
-    module_flags = [
-        *flags,
-        "-w",
-        "-Wno-reserved-module-identifier",
-        f"-isystem{overlay}",
-        f"-isystem{include / 'backward'}",
-    ]
-    deps = directory / "std.d"
-    run(
-        [
-            compiler,
-            *module_flags,
-            "-M",
-            "-MF",
+            "--deps",
             str(deps),
-            "-x",
-            "c++",
-            str(sources / "std.cppm"),
         ]
     )
     run(
@@ -143,10 +194,20 @@ def build(directory: Path, compiler: str, flags: list[str]) -> None:
             sys.executable,
             str(ROOT / "scripts/std_prelude.py"),
             str(deps),
-            str(include),
+            str(header_root(deps, manifest, library)),
             str(directory / "prelude.h"),
         ]
     )
+    # As in the CMake trees, the module units take the prelude too, which DELUGE_MODULE_UNIT empties but for what every
+    # compile must agree on (std_prelude.py).
+    module_flags = [
+        *flags,
+        *quiet,
+        f"-isystem{overlay}",
+        *searched,
+        "-DDELUGE_MODULE_UNIT=1",
+        f"-include{directory / 'prelude.h'}",
+    ]
     std_bmi = directory / "std.pcm"
     run(
         [

@@ -20,11 +20,12 @@
 /// @details Each block runs one transform of the case's size through the configuration the app uses.
 
 #include "bench/cases.h"
-
 #include "dsp/fixed/fft/real_fft.h"
 #include "dsp/fixed/noise/noise.h"
 #include "memory/general_memory_allocator.h"
 #include "processing/fft/fft_config_manager.h"
+
+#include <libdeluge/system.h>
 
 import std.compat;
 
@@ -52,7 +53,11 @@ void FftCase::setup(std::size_t /*n*/) {
 	if (rig.config == nullptr) {
 		rig.config = FFTConfigManager::getConfig(m);
 		if (rig.config == nullptr) {
-			std::printf("BENCH-ERROR fft_%s_%d: no transform\n", config_.inverse ? "inv" : "fwd", 1 << m);
+			// Through the debug log, as the runner's lines go: the firmware links no stdio for printf to write to.
+			std::array<char, 48> line{};
+			std::snprintf(line.data(), line.size(), "BENCH-ERROR fft_%s_%d: no transform\n",
+			              config_.inverse ? "inv" : "fwd", 1 << m);
+			deluge_log(line.data());
 			return;
 		}
 	}

@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/float/wavetable/builtin/builtin.h"
-
 #include "dsp/core/sample.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_fft.h"
@@ -163,7 +162,7 @@ std::optional<BuiltinRequest> parse_builtin(std::string_view path) {
 	path.remove_prefix(kPrefix.size());
 	const std::size_t at = path.find('@');
 	const std::string_view name = path.substr(0, at);
-	const auto* found = std::ranges::find(kNames, name, &std::pair<std::string_view, Builtin>::first);
+	const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Builtin>::first);
 	if (found == kNames.end()) {
 		return std::nullopt;
 	}

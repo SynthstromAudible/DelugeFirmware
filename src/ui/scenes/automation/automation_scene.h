@@ -48,7 +48,7 @@
 import std.compat;
 
 namespace deluge::project {
-struct Song;
+class Song;
 }
 
 namespace deluge::ui::scenes::services {
@@ -499,7 +499,7 @@ private:
 	/// @brief The rename scene on the MIDI clip's CC the editor shows.
 	shell::Result open_cc_rename();
 	/// @brief A type button on an instrument clip: the selection cleared, then the track's type through `TrackOps`.
-	shell::Result type_button(project::TrackKind kind, bool on, const shell::UiContext& ctx);
+	shell::Result type_button(project::TrackKind kind, bool on);
 	/// @brief SCALE on an instrument clip, as the instrument clip screen takes it: a kit's press alerts on KIT's LED;
 	///        otherwise LEARN held learns the user scale, SHIFT in scale mode opens the scale list, one row auditioned
 	///        takes the root from it, and a plain press holds the scale-button mode (the key shown, the default root

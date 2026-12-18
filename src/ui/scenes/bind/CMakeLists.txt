@@ -20,3 +20,6 @@ if(DEFINED DELUGE_CXX_STANDARD)
 endif()
 target_link_libraries(deluge_ui_scenes_bind PUBLIC deluge_project deluge_ui_controls deluge_instruments_classic deluge_host_chains deluge_arp deluge_ui_views_waveform)
 target_compile_options(deluge_ui_scenes_bind PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_scenes_bind)

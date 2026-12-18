@@ -1,6 +1,6 @@
 """The std and std.compat module sources, copied from the standard library into the build tree.
 
-Usage: std_module_source.py <*.modules.json> <out-dir> [--overlay <dir>]
+Usage: std_module_source.py <*.modules.json> <out-dir> [--overlay <dir> [--deps <std.d>]]
 
 Writes <out-dir>/std.cppm and <out-dir>/std.compat.cppm from the sources the manifest names (relative to it), only when
 their content changes. libstdc++ 15's std.cc exports thread facilities unconditionally, which a build without gthreads
@@ -18,12 +18,22 @@ build searches before the library's own: its std::pmr aliases name their targets
 (`using indirect = indirect<_Tp, ...>;`), which, once `import std;` has brought std::pmr::indirect in, a later textual
 <memory> resolves to the alias itself. qualify_aliases() names std::indirect and std::polymorphic. Without an
 indirect.h in the library the overlay holds none.
+
+With --deps, a depfile listing the headers a compile of the std module source parses, the overlay also holds fixed
+copies of two of them, each only where the library's needs it:
+- libc++'s <fstream>, which compiles its streams on newlib without localization (`_LIBCPP_HAS_FILESYSTEM &&
+  _LIBCPP_HAS_LOCALIZATION || _LIBCPP_LIBC_NEWLIB`), where <ios> declares no std::ios_base: a picolibc build without
+  localization fails every compile of std.cppm, which includes every header. guard_fstream() requires localization.
+- picolibc's <setjmp.h>, whose sigjmp_buf is an array of a struct with no name, which a module's copy and a textual
+  include's cannot be the same type of: a compile that imports std and includes <setjmp.h> (as the prelude does) sees
+  two __sigjmp_getsigs. tag_sigjmp_buf() names the struct; the functions are extern "C", so no symbol changes.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -103,6 +113,46 @@ def quiet(text: str) -> str:
     return QUIET + text
 
 
+FSTREAM_GUARD = (
+    "_LIBCPP_HAS_FILESYSTEM && _LIBCPP_HAS_LOCALIZATION || _LIBCPP_LIBC_NEWLIB"
+)
+
+
+def guard_fstream(text: str) -> str | None:
+    """libc++'s <fstream> @p text with its streams requiring localization, or None where they already do."""
+    if FSTREAM_GUARD not in text:
+        return None
+    return text.replace(
+        FSTREAM_GUARD,
+        "(_LIBCPP_HAS_FILESYSTEM || _LIBCPP_LIBC_NEWLIB) && _LIBCPP_HAS_LOCALIZATION",
+    )
+
+
+SIGJMP_BUF = re.compile(r"typedef struct \{(?=[^{}]*\} sigjmp_buf\[)")
+
+
+def tag_sigjmp_buf(text: str) -> str | None:
+    """picolibc's <setjmp.h> @p text with sigjmp_buf's struct named, or None where it has no unnamed one."""
+    fixed, count = SIGJMP_BUF.subn("typedef struct __sigjmp_buf {", text)
+    return fixed if count else None
+
+
+# Each header the overlay may hold a fixed copy of, and its fix.
+FIXES = {"fstream": "guard_fstream", "setjmp.h": "tag_sigjmp_buf"}
+
+
+def library_headers(deps: Path, overlay: Path) -> dict[str, Path]:
+    """The headers @p deps lists that FIXES names, by name, outside @p overlay (its own copies)."""
+    text = deps.read_text().replace("\\\n", " ")
+    _, _, listed = text.partition(": ")
+    found = {}
+    for token in listed.split():
+        path = Path(os.path.normpath(token))
+        if path.name in FIXES and overlay.resolve() not in path.resolve().parents:
+            found.setdefault(path.name, path)
+    return found
+
+
 MODULE_DECLARATION = re.compile(r"^export module [\w.:]+;\n", re.MULTILINE)
 
 
@@ -126,7 +176,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("manifest", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument(
-        "--overlay", type=Path, help="write a fixed bits/indirect.h here"
+        "--overlay", type=Path, help="write the fixed library headers here"
+    )
+    parser.add_argument(
+        "--deps", type=Path, help="the headers a compile of the std module parses"
     )
     options = parser.parse_args(argv)
     manifest, out = options.manifest, options.out
@@ -159,6 +212,13 @@ def main(argv: list[str]) -> int:
             write_if_changed(fixed, qualify_aliases(library.read_text()))
         else:
             fixed.unlink(missing_ok=True)
+        found = library_headers(options.deps, options.overlay) if options.deps else {}
+        for name, fix in FIXES.items():
+            text = globals()[fix](found[name].read_text()) if name in found else None
+            if text is None:
+                (options.overlay / name).unlink(missing_ok=True)
+            else:
+                write_if_changed(options.overlay / name, text)
     return 0
 
 

@@ -42,7 +42,7 @@
 import std.compat;
 
 namespace deluge::project {
-struct Song;
+class Song;
 }
 
 namespace deluge::ui::scenes::services {

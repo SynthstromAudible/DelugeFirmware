@@ -9,10 +9,9 @@
 /// step; its presses are the scene's, not `NoteEditSession`'s, and set no UI mode. Velocities are MIDI velocities
 /// (1..127); ticks are the clip's.
 
+#include "gui/l10n/strings.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
-
-#include "gui/l10n/strings.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/value_scale.h"
@@ -136,7 +135,7 @@ void AutomationScene::fold_press(uint8_t x, uint8_t y) {
 	if (!columns || !(*columns)[x].step_velocity()) {
 		return;
 	}
-	auto* const free = std::ranges::find_if(fold_presses_, [](const auto& p) { return !p.has_value(); });
+	const auto free = std::ranges::find_if(fold_presses_, [](const auto& p) { return !p.has_value(); });
 	if (free == fold_presses_.end()) {
 		return;
 	}
@@ -175,7 +174,7 @@ void AutomationScene::fold_press(uint8_t x, uint8_t y) {
 }
 
 void AutomationScene::fold_release(uint8_t x, uint8_t y) {
-	auto* const held =
+	const auto held =
 	    std::ranges::find_if(fold_presses_, [&](const auto& p) { return p.has_value() && p->x == x && p->y == y; });
 	if (held == fold_presses_.end()) {
 		return;

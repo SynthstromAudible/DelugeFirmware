@@ -12,3 +12,6 @@ target_compile_options(deluge_ui_gfx_oled PRIVATE ${DELUGE_COMMON_COMPILE_OPTION
 add_library(deluge_ui_gfx_grid STATIC grid/rgb.cpp grid/sine_table.cpp grid/exp_table.cpp grid/pad_grid.cpp grid/tween.cpp grid/composite.cpp)
 target_include_directories(deluge_ui_gfx_grid PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_gfx_grid PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_gfx_oled)
+deluge_library_warnings(deluge_ui_gfx_grid)

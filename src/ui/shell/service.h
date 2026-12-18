@@ -27,22 +27,24 @@ public:
 	/// @param event The event.
 	/// @param ctx   The world around it.
 	/// @return Whether the event was handled, and what should happen next.
-	virtual Result handle(const UiEvent& event, const UiContext& ctx) { return {}; }
+	virtual Result handle([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) { return {}; }
 	/// @brief A button a UI over the root handed down to it, which the root scene declined (`Shell::route_to_root`).
 	/// @param event The button.
 	/// @param ctx   The world around it.
 	/// @return Whether the service took it.
-	virtual Result handed_down_button(const UiEvent& /*event*/, const UiContext& /*ctx*/) { return {}; }
+	virtual Result handed_down_button([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) {
+		return {};
+	}
 	/// @brief Declare this service's LED and knob-indicator states for the tick.
 	/// @param frame The tick's LED declarations, composed alongside every scene's.
-	virtual void leds(widgets::core::LedFrame& frame) {}
+	virtual void leds([[maybe_unused]] widgets::core::LedFrame& frame) {}
 	/// @brief Take this tick's facts, before any scene does.
 	/// @param dirty The facts raised since the last drain; every scene sees the same set after every service.
-	virtual void on_model_changed(const base::notify::DirtySet& /*dirty*/) {}
+	virtual void on_model_changed([[maybe_unused]] const base::notify::DirtySet& dirty) {}
 	/// @brief Advance any time-based state.
 	/// @param now_ms The tick's wall clock.
 	/// @param dt_ms   Milliseconds since this service was last ticked.
-	virtual void tick(uint32_t now_ms, uint32_t dt_ms) {}
+	virtual void tick([[maybe_unused]] uint32_t now_ms, [[maybe_unused]] uint32_t dt_ms) {}
 	/// @brief When this service next needs a `tick()` even with no input.
 	/// @return Milliseconds from now, or `std::nullopt` for "no timer".
 	/// @see timer_repaints, for which surfaces (if any) that deadline arms.

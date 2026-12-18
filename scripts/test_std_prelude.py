@@ -47,6 +47,13 @@ class Prelude(unittest.TestCase):
         self.assertNotIn("std.compat", text)
         self.assertTrue(text.rstrip().endswith("#endif"))
 
+    def test_every_compile_sees_the_library_as_one_optimisation_level_builds_it(self):
+        text = Library(self.tmp, {"vector": guarded("vector")}, ["vector"]).prelude()
+        self.assertLess(
+            text.index("#undef __OPTIMIZE_SIZE__\n"),
+            text.index("#ifndef DELUGE_MODULE_UNIT"),
+        )
+
     def test_the_import_repeats_on_every_inclusion_and_the_rest_runs_once(self):
         text = Library(self.tmp, {"vector": guarded("vector")}, ["vector"]).prelude()
         self.assertNotIn("#pragma once", text)
@@ -139,6 +146,48 @@ class Depfile(unittest.TestCase):
             self.assertEqual(
                 sp.depfile_paths(path), {Path("/a/b"), Path("/c/d e"), Path("/g")}
             )
+
+
+class LibcxxPrelude(unittest.TestCase):
+    """libc++: its configuration is <__config>, and its C wrappers (<stdio.h> beside <cstdio>) clean up after the C
+    library themselves."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.tmp = Path(self.dir.name)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def library(self) -> Library:
+        return Library(
+            self.tmp,
+            {
+                "__config": "#ifndef _LIBCPP___CONFIG\n#define _LIBCPP___CONFIG\n#endif\n",
+                "vector": "#ifndef _LIBCPP_VECTOR\n#define _LIBCPP_VECTOR\n#endif\n",
+                "cstdio": "#ifndef _LIBCPP_CSTDIO\n#define _LIBCPP_CSTDIO\n#include <stdio.h>\n#undef getc\n#endif\n",
+                "stdio.h": "#include_next <stdio.h>\n",
+            },
+            ["__config", "vector", "cstdio", "stdio.h"],
+        )
+
+    def test_it_takes_libcxx_configuration_and_not_libstdcxx(self):
+        text = self.library().prelude()
+        self.assertIn("#include <__config>\n#include <version>\n", text)
+        self.assertNotIn("c++config", text)
+        self.assertNotIn("_GLIBCXX", text)
+
+    def test_the_c_headers_come_in_before_the_guards_and_the_public_guards_are_set(
+        self,
+    ):
+        text = self.library().prelude()
+        self.assertIn("#include <stdio.h>", text)
+        self.assertIn("#define _LIBCPP_VECTOR\n", text)
+        self.assertIn("#define _LIBCPP_CSTDIO\n", text)
+        self.assertLess(
+            text.index("#include <stdio.h>"), text.index("#define _LIBCPP_CSTDIO")
+        )
+        self.assertIn("#undef getc", text)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,23 @@ a variety of possible debug hardware.
 If you'd like to use our suggested config, just copy the folder from IDE_configs/vscode to .vscode in the repo root.
 .vscode itself is gitignored so you can modify it as needed to fit your desired workflow later.
 
+### Device runtimes
+
+The device links one of two sets of C and C++ runtimes, picked when the tree is configured:
+
+- `llvm` (the default): picolibc, compiler-rt, libunwind, libc++abi and libc++. The toolchain pack builds them for the
+  firmware's exact target flags into `llvm-runtimes/`.
+- `gnu`: newlib, libgcc and libstdc++, from the toolchain's `arm-none-eabi-gcc/`.
+
+```shell
+./dbt configure -f --runtimes gnu
+./dbt build release
+```
+
+The C++ objects are compiled against one set's headers, so a build refuses to link the other: setting
+`DELUGE_RUNTIMES` to the other value stops it with the configure command to run. memcpy, memset and memmove come from
+neither set: the firmware has its own (`src/platform/mem`), under every name clang and rustc call.
+
 ### Loading new firmware via USB (loadfw)
 
 To use this feature, you will need to first install a build built with `ENABLE_SYSEX_LOAD=YES` (its deluge.uf2, through USB UPDATE).

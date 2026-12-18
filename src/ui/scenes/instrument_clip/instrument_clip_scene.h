@@ -286,7 +286,7 @@ private:
 	/// @brief SELECT's turn no hold takes: the clip's presets or MIDI channel (the clip screen's minder), then scale
 	///        mode left where the clip now plays the transpose channel under chromatic control.
 	bool preset_select(int8_t offset, const shell::UiContext& ctx);
-	bool held_select(int8_t offset, const shell::UiContext& ctx);
+	bool held_select(int8_t offset);
 	void nudge(int32_t offset);
 	/// @brief A single press's note's offset from its square, as the nudge popup shows it.
 	[[nodiscard]] int32_t single_nudge_offset();

@@ -24,6 +24,8 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(has_app)");
     // `dsp_bench`: the C++ tree was configured with `DELUGE_DSP_BENCH` (set by `device::link`).
     println!("cargo::rustc-check-cfg=cfg(dsp_bench)");
+    // `deluge_runtimes`: the device's C and C++ runtimes, from `DELUGE_RUNTIMES` (set by `device::link`).
+    println!("cargo::rustc-check-cfg=cfg(deluge_runtimes, values(\"gnu\", \"llvm\"))");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("none") {
         println!("cargo::rustc-cfg=has_app");
         bindgen::run(

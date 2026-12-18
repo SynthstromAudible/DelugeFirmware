@@ -16,6 +16,7 @@
 /// A press refused by the gate (an audition held, SESSION held) does nothing; a press while every slot is held is
 /// still the latest press.
 
+#include "base/notify/notice_queue.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
@@ -25,8 +26,6 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-
-#include "base/notify/notice_queue.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -35,7 +34,6 @@
 #include "ui/shell/scene.h"
 
 import std.compat;
-
 import deluge.music;
 
 namespace deluge::ui::scenes::instrument_clip {
@@ -473,7 +471,7 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 	return false;
 }
 
-bool InstrumentClipScene::held_select(int8_t offset, const UiContext& ctx) {
+bool InstrumentClipScene::held_select(int8_t offset) {
 	// Only notes held, nothing else: the X mode turns the select encoder to the presets.
 	services::NoteEditSession* s = session();
 	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || state_.x_mode) {

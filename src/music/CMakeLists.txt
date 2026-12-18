@@ -41,3 +41,6 @@ deluge_optimise_target_for_size(deluge_music)
 # Its own sources include base/ and plugin/ headers from src/ (this directory's parent).
 target_include_directories(deluge_music PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 target_compile_features(deluge_music PUBLIC cxx_std_23)
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_music)

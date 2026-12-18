@@ -11,9 +11,10 @@
 #include <math.h>
 #include <string>
 
-#include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -421,7 +422,7 @@ void renderInHorizontalMenu(Canvas& image, int32_t slot_x, int32_t slot_y, int32
 		return drawSidechainDucking(image, slot_x, slot_y, slot_w, value, max_value);
 	default: {
 		const std::string paramValue = std::to_string(value);
-		return image.draw_string_centered(paramValue.c_str(), slot_x, slot_y + 2, 9, 10, slot_w);
+		return image.draw_string_centered(paramValue.c_str(), slot_x, slot_y + 2, 10, slot_w);
 	}
 	}
 }

@@ -18,19 +18,15 @@ Checks: >
   modernize-*,
   bugprone-*,
   llvm-include-order,
-  performance-for-range-copy,
-  performance-implicit-conversion-in-loop,
-  performance-inefficient-algorithm,
-  performance-inefficient-string-concatenation,
-  performance-inefficient-vector-operation,
-  performance-move-const-arg,
-  performance-move-constructor-init,
-  performance-no-automatic-move,
-  performance-no-int-to-ptr,
-  performance-trivially-destructible,
-  performance-type-promotion-in-math-fn,
-  performance-unnecessary-copy-initialization,
-  performance-unnecessary-value-param,
+  performance-*,
+  misc-confusable-identifiers,
+  misc-const-correctness,
+  misc-definitions-in-headers,
+  misc-explicit-constructor,
+  misc-redundant-expression,
+  misc-unused-parameters,
+  misc-unused-using-decls,
+  misc-use-internal-linkage,
   -modernize-use-trailing-return-type,
   -modernize-avoid-c-arrays,
   -modernize-use-integer-sign-comparison,
@@ -56,9 +52,10 @@ WarningsAsErrors: false # should be true once we get there
 HeaderFileExtensions: ["h", "hh", "hpp", "hxx"]
 ImplementationFileExtensions: ["c", "cc", "cpp", "cxx"]
 HeaderFilterRegex: "^((?!/(lib|libdeluge)/).)*$" # don't touch external trees (path-segment anchored, so e.g. chord_library.h is still linted)
-# -Wdocumentation holds Doxygen comments to the declaration they document: an @param naming no parameter, an @return
-# on a void function, a command Doxygen does not know.
-ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W", "-Wdocumentation", "-Wdocumentation-unknown-command"]
+# -W is -Wextra, less what the libraries' warning set leaves out (cmake/library_warnings.cmake): a designated
+# initialiser may leave fields to their defaults. -Wdocumentation holds Doxygen comments to the declaration they
+# document: an @param naming no parameter, an @return on a void function, a command Doxygen does not know.
+ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W", "-Wno-missing-designated-field-initializers", "-Wdocumentation", "-Wdocumentation-unknown-command"]
 FormatStyle: file
 CheckOptions:
   - key: cppcoreguidelines-explicit-virtual-functions.IgnoreDestructors

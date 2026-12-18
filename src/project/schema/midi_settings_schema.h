@@ -57,7 +57,7 @@ inline std::expected<void, sch::LoadError::Kind> read_channel(uint8_t& channel, 
                                                               sch::Reader& in, sch::WalkContext& context) {
 	if (in.peek() == sch::Token::Text) {
 		const std::optional<std::string> word = in.text();
-		const auto* const named = std::ranges::find(kChannelWords, word.value_or(std::string{}));
+		const auto named = std::ranges::find(kChannelWords, word.value_or(std::string{}));
 		const int64_t value = int64_t{kLowerZoneChannel} + (named - kChannelWords.begin());
 		if (named == kChannelWords.end() || value > rule.max) {
 			context.note(sch::LoadNote::Kind::UnknownWord);

@@ -190,20 +190,18 @@
 ///          (`ui/shell/input_lowering.h`).
 
 #include "base/notify/dirty_set.h"
+#include "project/song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/learn_mode.h"
-
-#include "project/song.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/led_frame.h"
-
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
+#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 
@@ -514,9 +512,8 @@ private:
 	/// @param result Where a refusal popup is appended.
 	void handle_sync_scaling(bool on, const deluge::ui::shell::UiContext& ctx, deluge::ui::shell::Result& result);
 	/// @brief The `SELECT_ENC`+shift arm of `View::buttonAction`: open the settings menu.
-	/// @param ctx    The world around it.
 	/// @param result Where the refusal popup or the push is appended.
-	void handle_settings_menu(const deluge::ui::shell::UiContext& ctx, deluge::ui::shell::Result& result);
+	void handle_settings_menu(deluge::ui::shell::Result& result);
 
 	/// @brief Bump @p which's counter -- see `song_opens()` -- and open it through `bind::RootViews`, when the host
 	///        gives one.

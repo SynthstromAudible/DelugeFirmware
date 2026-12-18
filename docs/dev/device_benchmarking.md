@@ -157,7 +157,8 @@ A `rig-harness` image takes level-3 UI scripts' gestures and reports what its pa
 script runs on the real Deluge with nobody at it:
 
 1. Build it: `tools/bench_image.py --out harness.elf --no-bench --features rig-harness`. The feature is never in
-   a shipping image; its images link with a 96 KiB SRAM heap floor instead of 100 KiB.
+   a shipping image; its images link with an 80 KiB SRAM heap floor instead of 100 KiB, as every image that is
+   never shipped does (the DSP and streaming benches, `audio-timing`, `usb-rings-sdram`).
 2. Check it boots: `tools/device_check.py harness.elf --expect-harness`.
 3. Compare it with delugemu: `tools/ui_flows.py compare --a-backend device --b-backend emu --build harness.elf
    --out DIR flows…` (the card is the one the flows' headers name); `./dbt test ui-device` runs the device flows this
@@ -406,6 +407,31 @@ twice (built and cached, then adopted from the cache) through the audio file man
 `$DELUGE_PROBE_HOST` set, `tools/deluge_jlink.py X.elf --select IP=<probe-host> --until WT-LOAD-DONE --json` collects
 its `WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
 takes the app loop's bench slot first. Reset the option after (`./dbt configure -DDELUGE_WAVETABLE_LOAD_BENCH=OFF`).
+
+**The memory list and the runtime self-check.** `DELUGE_DSP_BENCH_CASES=memory` times memcpy, memset, memmove and
+strcmp per call (a case's cycles are cycles per call) at 16 B to 4 KB: `_a` with both pointers aligned, `_u` with
+neither word-aligned nor aligned to each other, and `_r` aligned with every line of the destination loaded into L1
+first. The `_r` cases are the ones to compare routines with. A store that misses the A9's L1 does not bring its line
+in: it goes out to the L2 and stalls the core. So an `_a` case's time depends on which destination lines earlier code
+left in L1, and that changes with the image's layout and the cases before it. One 4 KB memset measured 665 cycles in
+one image and 1,779 in another. `_lib_` cases call the routines the image links. memcpy, memset and memmove are the
+firmware's own (`src/platform/mem`: the Arm optimized-routines memcpy and memset and a NEON memmove), under either
+runtime set and under every name the compilers call (`__aeabi_mem*` included). strcmp comes from the C library.
+
+`DELUGE_RUNTIME_CHECK=ON` prints what the libraries compute (`rtcheck_` keys among the capture's `BENCH-INFO` lines, its
+`meta.info`):
+- rounding (`llround`, `lround`, `lroundf`) and text-to-integer conversion (`strtol`, `strtoll`, `atoi`) over fixed
+  inputs;
+- float and double `to_chars`/`from_chars` over fixed inputs;
+- 2^19-value round-trip sweeps of float, double and integer text;
+- every memory and string routine over each alignment and the lengths around each power of two, memcpy, memmove and
+  memset under their run-time ABI names (`__aeabi_memcpy`, `__aeabi_memmove`, `__aeabi_memset`, `__aeabi_memclr`) too.
+
+Each sweep and check prints a `_failures` count, which must be 0. `tools/runtime_check_compare.py A.json B.json` compares two
+images' captures (one per runtime set). It fails on any `_failures` above 0, on any value that differs, and on any
+group only one image prints. It passes differences in the C standard's unspecified out-of-range results. The check
+prints about 35 lines, so its image times one case (`DELUGE_DSP_BENCH_ONLY=strcmp_lib_8`) to stay within the
+capture's 70 lines.
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
 image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it

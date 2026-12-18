@@ -77,6 +77,55 @@ class MultilibManifest(unittest.TestCase):
             )
 
 
+class Library(unittest.TestCase):
+    """The flags choose the C++ library; libc++'s manifest, in a flat sysroot, names its own include directories."""
+
+    def libcxx(self, root: Path) -> Path:
+        sysroot = root / "llvm-runtimes"
+        (sysroot / "lib").mkdir(parents=True)
+        (sysroot / "share" / "libc++" / "v1").mkdir(parents=True)
+        manifest = sysroot / "lib" / "libc++.modules.json"
+        manifest.write_text(
+            '{"modules": [{"logical-name": "std", "source-path": "../share/libc++/v1/std.cppm",'
+            ' "local-arguments": {"system-include-directories": ["../share/libc++/v1"]}}]}'
+        )
+        return sysroot
+
+    def test_libcxx_where_the_flags_say_so(self):
+        self.assertEqual(smf.library_of(["-stdlib=libc++"]), "libc++")
+        self.assertEqual(smf.library_of(["-stdlib=libstdc++"]), "libstdc++")
+        self.assertEqual(smf.library_of([]), "libstdc++")
+
+    def test_the_libcxx_manifest_is_the_sysroots(self):
+        with tempfile.TemporaryDirectory() as d:
+            sysroot = self.libcxx(Path(d))
+            flags = ["-stdlib=libc++", f"--sysroot={sysroot}"]
+            self.assertEqual(
+                smf.manifest_for("cc", flags, "libc++"),
+                sysroot / "lib" / "libc++.modules.json",
+            )
+
+    def test_the_manifests_include_directories_are_searched(self):
+        with tempfile.TemporaryDirectory() as d:
+            sysroot = self.libcxx(Path(d))
+            manifest = sysroot / "lib" / "libc++.modules.json"
+            self.assertEqual(
+                smf.library_directories(manifest, "libc++"),
+                [(sysroot / "share" / "libc++" / "v1").resolve()],
+            )
+
+    def test_libcxxs_headers_are_where_its_config_is(self):
+        with tempfile.TemporaryDirectory() as d:
+            deps = Path(d) / "std.d"
+            deps.write_text(
+                "std.o: std.cppm \\\n  /x/include/c++/v1/__config \\\n  /x/include/stdio.h\n"
+            )
+            self.assertEqual(
+                smf.header_root(deps, Path(d) / "m.json", "libc++"),
+                Path("/x/include/c++/v1"),
+            )
+
+
 class Reuse(unittest.TestCase):
     def test_a_built_directory_is_not_built_again(self):
         with tempfile.TemporaryDirectory() as work:

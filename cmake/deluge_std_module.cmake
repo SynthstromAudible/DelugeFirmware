@@ -42,10 +42,6 @@ add_compile_options(
 # them from (<out>/modules.json), and the std prelude.
 function(_deluge_std_module_sources out)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  set(library libstdc++)
-  if(APPLE)
-    set(library libc++)
-  endif()
   # The flags that choose the standard library: CMAKE_CXX_FLAGS, the compiler target and sysroot, and the
   # directory's compile options that apply to C++ (the device toolchain file adds --target and --sysroot as
   # `$<$<COMPILE_LANGUAGE:C,CXX>:…>`; the host tree adds -m32).
@@ -67,9 +63,21 @@ function(_deluge_std_module_sources out)
       list(APPEND flags "${option}")
     endif()
   endforeach()
-  # A bare-metal clang searches only the sysroot's base multilib, so the device toolchain's (DELUGE_MULTILIB) is named.
-  set(manifest "${DELUGE_SYSROOT}/lib/${DELUGE_MULTILIB}/${library}.modules.json")
-  if(NOT DELUGE_SYSROOT OR NOT DELUGE_MULTILIB OR NOT EXISTS "${manifest}")
+  # The C++ library the flags choose: libc++ where they say so (the device's LLVM runtimes) and on Apple.
+  set(library libstdc++)
+  if(APPLE OR "-stdlib=libc++" IN_LIST flags)
+    set(library libc++)
+  endif()
+  # A bare-metal clang searches only the sysroot's base multilib, so the device toolchain's (DELUGE_MULTILIB) is named;
+  # the LLVM runtimes' sysroot is one multilib, its manifest directly in lib/.
+  set(manifest "")
+  foreach(candidate "${DELUGE_SYSROOT}/lib/${DELUGE_MULTILIB}/${library}.modules.json"
+      "${DELUGE_SYSROOT}/lib/${library}.modules.json")
+    if(DELUGE_SYSROOT AND NOT manifest AND EXISTS "${candidate}")
+      set(manifest "${candidate}")
+    endif()
+  endforeach()
+  if(NOT manifest)
     execute_process(
       COMMAND ${CMAKE_CXX_COMPILER} ${flags} -print-file-name=${library}.modules.json
       OUTPUT_VARIABLE manifest OUTPUT_STRIP_TRAILING_WHITESPACE)
@@ -77,29 +85,72 @@ function(_deluge_std_module_sources out)
   if(NOT IS_ABSOLUTE "${manifest}" OR NOT EXISTS "${manifest}")
     message(FATAL_ERROR "import std: ${CMAKE_CXX_COMPILER} finds no ${library}.modules.json")
   endif()
-  execute_process(COMMAND ${Python3_EXECUTABLE} ${_DELUGE_STD_MODULE_SCRIPT} "${manifest}" "${out}"
-    --overlay "${_DELUGE_STD_OVERLAY}"
-    RESULT_VARIABLE result)
-  if(result)
-    message(FATAL_ERROR "import std: scripts/std_module_source.py failed for ${manifest}")
-  endif()
   set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${manifest}")
   file(READ "${manifest}" json)
   string(JSON path GET "${json}" modules 0 source-path)
   cmake_path(GET manifest PARENT_PATH manifest_dir)
   cmake_path(ABSOLUTE_PATH path BASE_DIRECTORY "${manifest_dir}" NORMALIZE)
-  cmake_path(GET path PARENT_PATH bits)
-  cmake_path(GET bits PARENT_PATH include)
+  # The directories the module sources search: the fixed headers first, then the library's own (libc++'s holds the
+  # std/*.inc its std.cppm includes), and libstdc++'s backward/, which clang's bare-metal driver doesn't search.
+  set(directories "${_DELUGE_STD_OVERLAY}")
+  string(JSON count ERROR_VARIABLE none LENGTH "${json}" modules 0 local-arguments system-include-directories)
+  if(NOT none AND count GREATER 0)
+    math(EXPR last "${count} - 1")
+    foreach(i RANGE ${last})
+      string(JSON directory GET "${json}" modules 0 local-arguments system-include-directories ${i})
+      cmake_path(ABSOLUTE_PATH directory BASE_DIRECTORY "${manifest_dir}" NORMALIZE)
+      list(APPEND directories "${directory}")
+    endforeach()
+  endif()
+  if(library STREQUAL "libstdc++")
+    cmake_path(GET path PARENT_PATH bits)
+    cmake_path(GET bits PARENT_PATH include)
+    list(APPEND directories "${include}/backward")
+  endif()
+
+  # The headers a compile of the library's std module source parses, with that compile's flags: the prelude guards them,
+  # the overlay holds fixed copies of those that need them, and their directory, the library's public headers', is
+  # libstdc++'s module source's parent's parent and libc++'s <__config>'s.
+  # The listing searches the library's directories alone (not the overlay, among the directory's options too): through
+  # the overlay it would list the fixed copies instead.
+  file(MAKE_DIRECTORY "${out}")
+  set(deps "${out}/std.d")
+  set(searched "${directories}")
+  list(REMOVE_ITEM searched "${_DELUGE_STD_OVERLAY}")
+  list(TRANSFORM searched PREPEND "-isystem")
+  set(listing_flags "${flags}")
+  list(FILTER listing_flags EXCLUDE REGEX "${_DELUGE_STD_OVERLAY}")
+  execute_process(
+    COMMAND ${CMAKE_CXX_COMPILER} ${listing_flags} -std=gnu++${DELUGE_CXX_STANDARD} -w
+      -Wno-reserved-module-identifier ${searched} -M -MF "${deps}" -x c++ "${path}"
+    RESULT_VARIABLE result ERROR_VARIABLE error)
+  if(result)
+    message(FATAL_ERROR "import std: listing the headers of ${path} failed:\n${error}")
+  endif()
+  if(library STREQUAL "libc++")
+    file(READ "${deps}" listed)
+    if(NOT listed MATCHES "([^ \t\n\\]+)/__config[ \t\n\\]")
+      message(FATAL_ERROR "import std: a compile of ${path} parses no <__config>")
+    endif()
+    set(include "${CMAKE_MATCH_1}")
+  endif()
+  execute_process(COMMAND ${Python3_EXECUTABLE} ${_DELUGE_STD_MODULE_SCRIPT} "${manifest}" "${out}"
+    --overlay "${_DELUGE_STD_OVERLAY}" --deps "${deps}"
+    RESULT_VARIABLE result)
+  if(result)
+    message(FATAL_ERROR "import std: scripts/std_module_source.py failed for ${manifest}")
+  endif()
 
   # The manifest CMake builds std and std.compat from. Each compiles with the options of the target that imports it,
-  # plus: the fixed headers and libstdc++'s backward/ (which clang's bare-metal driver doesn't search), and
-  # DELUGE_MODULE_UNIT, which empties the prelude every C++ compile includes.
-  set(overlay "${_DELUGE_STD_OVERLAY}")
+  # plus those directories and DELUGE_MODULE_UNIT, which empties the prelude every C++ compile includes.
+  list(TRANSFORM directories PREPEND "\"" OUTPUT_VARIABLE quoted)
+  list(TRANSFORM quoted APPEND "\"")
+  list(JOIN quoted ", " quoted)
   set(entries "")
   foreach(name std std.compat)
     string(CONFIGURE [=[
   {"logical-name": "@name@", "source-path": "@out@/@name@.cppm", "is-std-library": true,
-   "local-arguments": {"system-include-directories": ["@overlay@", "@include@/backward"],
+   "local-arguments": {"system-include-directories": [@quoted@],
                        "definitions": [{"name": "DELUGE_MODULE_UNIT", "value": "1"}]}}]=] entry @ONLY)
     list(APPEND entries "${entry}")
   endforeach()
@@ -107,21 +158,6 @@ function(_deluge_std_module_sources out)
   file(CONFIGURE OUTPUT "${out}/modules.json"
     CONTENT "{\"version\": 1, \"revision\": 1, \"modules\": [\n${entries}]}\n")
 
-  # The prelude guards the headers a compile of std.cppm parses, so it takes that compile's flags.
-  if(library STREQUAL "libc++")
-    file(CONFIGURE OUTPUT "${_DELUGE_STD_PRELUDE}" CONTENT
-      "#ifndef DELUGE_MODULE_UNIT\nimport std;\n#endif\n")
-    return()
-  endif()
-  set(deps "${out}/std.d")
-  execute_process(
-    COMMAND ${CMAKE_CXX_COMPILER} ${flags} -std=gnu++${DELUGE_CXX_STANDARD} -w
-      -Wno-reserved-module-identifier "-isystem${_DELUGE_STD_OVERLAY}" "-isystem${include}/backward"
-      -M -MF "${deps}" -x c++ "${out}/std.cppm"
-    RESULT_VARIABLE result ERROR_VARIABLE error)
-  if(result)
-    message(FATAL_ERROR "import std: listing the headers of ${out}/std.cppm failed:\n${error}")
-  endif()
   execute_process(COMMAND ${Python3_EXECUTABLE} ${_DELUGE_STD_PRELUDE_SCRIPT} "${deps}" "${include}" "${_DELUGE_STD_PRELUDE}" RESULT_VARIABLE result)
   if(result)
     message(FATAL_ERROR "import std: scripts/std_prelude.py failed")

@@ -7,6 +7,9 @@
 #include "bench/cases.h"
 #include "bench/pmu_a9.h"
 #include "bench/runner.h"
+#ifdef DELUGE_RUNTIME_CHECK
+#include "bench/runtime_check.h"
+#endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_VOICE) || defined(DELUGE_DSP_BENCH_FLOAT_WARP)                                      \
     || defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
 #include "dsp/float/osc/saw_bands.h"
@@ -60,6 +63,9 @@ extern "C" bool deluge_app_bench(void) noexcept {
 	const bool were_masked = irqs_masked();
 	asm volatile("cpsid i" ::: "memory");
 	log_dbgauthstatus();
+#ifdef DELUGE_RUNTIME_CHECK
+	deluge::bench::runtime_check(log_line);
+#endif
 	deluge::bench::PmuA9 pmu;
 #if defined(DELUGE_DSP_BENCH_FLOAT_VOICE) || defined(DELUGE_DSP_BENCH_FLOAT_WARP)                                      \
     || defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)

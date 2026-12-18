@@ -1,5 +1,4 @@
 #include "project/schema/param_schema.h"
-
 #include "arp/element_names.h"
 #include "arp/params.h"
 #include "plugin/types/param.h"
@@ -734,8 +733,9 @@ void report(const Cursor& cursor, sch::WalkContext& context) {
 
 sch::PluginRead failed(const Cursor& cursor, sch::WalkContext& context) {
 	report(cursor, context);
+	// The walk's error names where the read failed, after the cursor is gone: the walk keeps its own copy of each key.
 	for (const std::string& key : cursor.at) {
-		context.enter(key); // the walk's error names where the read failed
+		context.enter_copy(key);
 	}
 	return sch::PluginRead::Bad;
 }

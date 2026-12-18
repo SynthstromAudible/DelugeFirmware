@@ -1,5 +1,4 @@
 #include "ui/widgets/oled/meters.h"
-
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
@@ -83,7 +82,7 @@ void knob_arc(OledFrame& f, Rect slot, float norm) {
 	// narrows to float, and the rounded endpoints below are sensitive to that -- spelled out
 	// here so no feature-test macro decides whether M_PI exists.
 	constexpr double pi = 3.14159265358979323846;
-	const float radians = current_angle * pi / 180.0f;
+	const auto radians = static_cast<float>(static_cast<double>(current_angle) * pi / 180.0);
 	constexpr float outer_radius = static_cast<float>(knob_radius) - 1.0f;
 	constexpr float inner_radius = 3.5f;
 	const float cos_a = std::cos(radians);

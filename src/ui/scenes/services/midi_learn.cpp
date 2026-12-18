@@ -19,18 +19,17 @@
 #include "midi/device_id.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
 #include "project/midi_device_ref.h"
+#include "project/song.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/view_state.h"
-
-#include "project/mapping_table.h"
-#include "project/midi_command.h"
-#include "project/song.h"
-#include "project/track_kind.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
@@ -48,8 +47,6 @@ namespace {
 
 constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
 constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
-
-constexpr uint32_t kFlashMs = MidiLearn::kFlashMs;
 
 /// @brief `LedId` for a `ButtonId`, exactly as `global_controls.cpp` spells it: the Deluge profile
 ///        numbers its LEDs by their button (`ui/shell/profiles/deluge.h`'s `kDelugeLedByButton`).

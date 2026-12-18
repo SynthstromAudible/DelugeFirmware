@@ -16,7 +16,6 @@
  */
 
 #include "project/controls_codec.h"
-
 #include "arp/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
@@ -78,9 +77,10 @@ std::vector<ControllerMapping> decode_controls(const Value& element, const delug
 	}
 	std::vector<ControllerMapping> controls;
 	for (std::size_t at = 0; at < targets.size(); ++at) {
-		if (targets[at]) {
-			controls.push_back(
-			    {ModKnobControl{static_cast<uint8_t>(at / 2), static_cast<uint8_t>(at % 2)}, *targets[at]});
+		if (const std::optional<ParamTarget>& target = targets[at]; target.has_value()) {
+			controls.push_back({.control = ModKnobControl{.button = static_cast<uint8_t>(at / 2),
+			                                              .knob = static_cast<uint8_t>(at % 2)},
+			                    .target = *target});
 		}
 	}
 	return controls;
