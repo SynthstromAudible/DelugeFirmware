@@ -59,8 +59,8 @@ void shift_clip_colour(Clip& clip, int8_t offset);
 ///        the song, the current clip as it was.
 void focus_clip(Clip* clip);
 /// @brief RECORD + SESSION with the song stopped: the arrangement recorded from the arranger's scroll (its record
-///        mode, the active clips' first instances placed, playback started, RECORD and SESSION blinking). RECORD's
-///        press is used up.
+///        mode, the active clips' first instances placed, playback started, RECORD and SESSION blinking). The caller
+///        spends RECORD's press.
 /// @return Whether recording began: not while playing, nor when placing the instances fails (its error shown).
 [[nodiscard]] bool record_arrangement();
 /// @brief The arrangement record ended where it has got to, the cloned clips resumed.

@@ -18,7 +18,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "hid/buttons.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -583,7 +582,6 @@ void focus_clip(Clip* clip) {
 }
 
 bool record_arrangement() {
-	Buttons::recordButtonPressUsedUp = true;
 	if (playbackHandler.playbackState != 0) {
 		return false;
 	}

@@ -123,9 +123,11 @@ public:
 		if (on) {
 			session_used_ = false;
 			// Only from stopped: RECORD's press is used up only then, as the view's own arm had it.
-			if (record_held && playbackHandler.playbackState == 0
-			    && deluge::model::session_model::record_arrangement()) {
-				session_used_ = true;
+			if (record_held && playbackHandler.playbackState == 0) {
+				Buttons::recordButtonPressUsedUp = true;
+				if (deluge::model::session_model::record_arrangement()) {
+					session_used_ = true;
+				}
 			}
 			return;
 		}

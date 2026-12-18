@@ -15,6 +15,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "hid/buttons.h"
 #include "model/clip/clip_array.h"
 #include "model/output.h"
 #include "model/project_bridge/clips.h"
@@ -223,7 +224,10 @@ public:
 		}
 	}
 
-	bool record_arrangement() override { return sm::record_arrangement(); }
+	bool record_arrangement() override {
+		Buttons::recordButtonPressUsedUp = true; // RECORD's press is spent on the arrangement, recorded or not
+		return sm::record_arrangement();
+	}
 
 	void transpose(int8_t offset) override { currentSong->commandTranspose(offset); }
 
