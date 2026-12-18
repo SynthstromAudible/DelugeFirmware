@@ -7,7 +7,8 @@ resolution or a build file; a push, merge queue run or manual run checks the who
 
 ## How a file is judged
 
-clang-tidy's `misc-include-cleaner` (clang-tidy 23.1.4, the version `.clang-tidy` pins) judges each file under every
+clang-tidy's `misc-include-cleaner` (clang-tidy 23.1.4 in CI; locally the clang-tidy installed with the build's compiler,
+23 or newer) judges each file under every
 build config in `scripts/includes.toml` that builds it: the device build (RelWithDebInfo), the host test build, and
 the host simulator app (the legacy tree with `DELUGE_HOST`). A source is judged where a config compiles it (a
 unity-built one through the unity source that includes it); a header where it compiles standalone, with the flags of the
