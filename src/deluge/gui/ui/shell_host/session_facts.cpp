@@ -9,7 +9,6 @@
 #include "playback/mode/playback_mode.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/global_controls.h"
 
@@ -41,9 +40,12 @@ import std.compat;
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 
@@ -69,7 +71,7 @@ project::TrackKind kind_of(OutputType type) {
 	}
 }
 
-deluge::ui::scenes::bind::PadColour pad_colour(RGB c) {
+deluge::ui::scenes::bind::PadColour pad_colour(Color c) {
 	return {.r = c.r, .g = c.g, .b = c.b};
 }
 
@@ -172,7 +174,7 @@ public:
 			return out; // an instrument clip's row is drawn from its notes (`ClipRowFacts::clip_row_cells`)
 		}
 		auto* const audio = static_cast<::AudioClip*>(clip);
-		RGB image[kDisplayWidth]{};
+		Color image[kDisplayWidth]{};
 		const auto& view = currentSong->persistentView;
 		const uint32_t zoom = view.xZoom[NAVIGATION_CLIP];
 		const int32_t scroll = sessionClipLocalScroll(clip, view.xScroll[NAVIGATION_CLIP], zoom);

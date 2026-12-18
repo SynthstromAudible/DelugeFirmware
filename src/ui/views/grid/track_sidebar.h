@@ -1,16 +1,17 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
 
 import std;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::views::grid {
 
 /// @brief One sidebar pad of a session's track sidebar: a clip's status pad, a section pad, a ready-made colour (an
 ///        audition or macro pad), an arranger track's mute square, or dark.
-using SidebarPad = std::variant<std::monostate, widgets::grid::StatusPad, widgets::grid::SectionPad, RGB,
+using SidebarPad = std::variant<std::monostate, widgets::grid::StatusPad, widgets::grid::SectionPad, gfx::Color,
                                 widgets::grid::TrackStatusPad>;
 
 /// @brief The session's two sidebar columns, each row top-down from row 7, and the status palette.

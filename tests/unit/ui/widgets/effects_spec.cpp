@@ -1,18 +1,21 @@
 #include "support/frames.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <cstdint>
 #include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
@@ -24,12 +27,12 @@ namespace uitest = deluge::ui::test;
 
 namespace {
 
-const RGB kPainted{200, 100, 40};
+const Color kPainted{200, 100, 40};
 
-// The colour legacy would leave: RGB::greyOut is the shared helper both sides call, so the spec
+// The colour legacy would leave: Color::grey_out is the shared helper both sides call, so the spec
 // pins *which pads* change, not the maths.
-RGB greyed(RGB c, int32_t amount) {
-	return c.greyOut(amount);
+Color greyed(Color c, int32_t amount) {
+	return c.grey_out(amount);
 }
 
 uitest::GridRig painted_rig() {

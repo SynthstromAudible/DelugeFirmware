@@ -19,10 +19,13 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "storage/storage_manager.h"
-#include "ui/gfx/grid/rgb.h"
 #include "util/c_string.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::storage {
 
@@ -36,7 +39,7 @@ namespace {
 /// @param reader     A deserializer whose document is already open and positioned past the root tag.
 /// @param imageStore Destination pad rows, written in place.
 /// @return `true` if a `preview` attribute was found and painted.
-bool runPreviewWalk(FileDeserializer* reader, RGB (*imageStore)[kDisplayWidth + kSideBarWidth]) {
+bool runPreviewWalk(FileDeserializer* reader, Color (*imageStore)[kDisplayWidth + kSideBarWidth]) {
 	char const* tagName;
 	bool rendered = false;
 
@@ -77,7 +80,7 @@ bool runPreviewWalk(FileDeserializer* reader, RGB (*imageStore)[kDisplayWidth + 
 						imageStore[y][x][colour] = hexToByte(hexChars);
 						hexChars += 2;
 					}
-					imageStore[y][x] = imageStore[y][x].greyOut(6500000);
+					imageStore[y][x] = imageStore[y][x].grey_out(6500000);
 				}
 			}
 			rendered = true;
@@ -98,7 +101,7 @@ stopLoadingPreview:
 ///
 /// Split out purely so decodeSongPreview() has ONE exit at which to put that global back -- see there.
 SongPreviewOutcome decodeSongPreviewInto(std::span<uint8_t> buffer, bool isJson,
-                                         RGB (*imageStore)[kDisplayWidth + kSideBarWidth], ::Error* openError) {
+                                         Color (*imageStore)[kDisplayWidth + kSideBarWidth], ::Error* openError) {
 	::Error error = StorageManager::openDelugeBuffer(buffer, isJson, "song");
 	if (error != ::Error::NONE) {
 		if (openError != nullptr) {
@@ -122,7 +125,7 @@ SongPreviewOutcome decodeSongPreviewInto(std::span<uint8_t> buffer, bool isJson,
 } // namespace
 
 SongPreviewOutcome decodeSongPreview(std::span<uint8_t> buffer, bool isJson,
-                                     RGB (*imageStore)[kDisplayWidth + kSideBarWidth], ::Error* openError) {
+                                     Color (*imageStore)[kDisplayWidth + kSideBarWidth], ::Error* openError) {
 	// Put `activeDeserializer` back on EVERY path, the failed open included (openDelugeBuffer() points
 	// it at the memory reader before it knows whether the document opened). This is not tidiness: the
 	// memory reader's `fileClusterBuffer` IS the caller's borrowed span, and code downstream writes
@@ -136,7 +139,7 @@ SongPreviewOutcome decodeSongPreview(std::span<uint8_t> buffer, bool isJson,
 	return outcome;
 }
 
-SongPreviewOutcome decodeSongPreviewFromFile(char const* path, RGB (*imageStore)[kDisplayWidth + kSideBarWidth],
+SongPreviewOutcome decodeSongPreviewFromFile(char const* path, Color (*imageStore)[kDisplayWidth + kSideBarWidth],
                                              ::Error* openError) {
 	// Save and restore `activeDeserializer` for the reason decodeSongPreview() gives above, which now
 	// applies here too: this entry point stages the song and parses from those bytes, so the global is

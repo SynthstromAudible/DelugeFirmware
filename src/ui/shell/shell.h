@@ -349,7 +349,7 @@ public:
 	/// - `ScrollV`: `ui::gfx::grid::scroll_vertical(from, live, param * t / 65536, live)`; `param` is the
 	///   target offset, in rows.
 	/// - `GreyOut`: `ui::widgets::grid::greyout(live, greyout_mask, param * t / 65536)`; `param` is the target
-	///   `RGB::greyOut` proportion (the ~0..6500000 scale, e.g. `kGreyoutAmountFull`), reached at
+	///   `Color::grey_out` proportion (the ~0..6500000 scale, e.g. `kGreyoutAmountFull`), reached at
 	///   `t == 65535`; ramps **in** only -- there is no ramp-out kind.
 	///
 	/// Here `t` is `(now_ms - tw.start_ms) * 65536 / tw.duration_ms`, clamped to 0..65535.
@@ -738,7 +738,7 @@ private:
 	/// `scroll_vertical` read `incoming` at column/row indices other than the one they are
 	/// writing, so blending straight into the live grid could read a cell this same pass already
 	/// overwrote. Reused every step rather than a per-tick stack local (~1.5 KB for `kMaxGridRows`
-	/// x `kMaxGridCols` `RGB`s -- `PadGrid`'s own doc), since `Shell` already lives for the whole
+	/// x `kMaxGridCols` `Color`s -- `PadGrid`'s own doc), since `Shell` already lives for the whole
 	/// tick loop and the render path should not pay for it on every call.
 	std::optional<ui::gfx::grid::PadGrid> tween_scratch_;
 	/// The shared blink phases, indexed by `ui::BlinkRate`, and the rate each board LED blinked on at the last

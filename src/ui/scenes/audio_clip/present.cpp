@@ -5,11 +5,9 @@
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "project/track_kind.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/services/global_controls.h"
@@ -28,6 +26,8 @@
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::scenes::audio_clip {
 
 namespace {
@@ -45,7 +45,7 @@ constexpr int32_t kRows = deluge::ui::gfx::grid::kDelugeGrid.rows;
 /// argument `ui::widgets::grid::tick_squares` takes -- legacy's `mutedColourMenu.getRGB()`, a `gui/`
 /// menu-item read this layer may not make -- can never be consulted. Black is passed, and this note
 /// is why that is not a missing port.
-constexpr RGB kUnreachableMutedColour = deluge::gui::colours::black;
+constexpr gfx::Color kUnreachableMutedColour = deluge::ui::gfx::colors::black;
 
 } // namespace
 
@@ -147,10 +147,10 @@ AudioClipScene::present_waveform(const deluge::ui::scenes::services::WaveformFra
 	return peaks;
 }
 
-RGB AudioClipScene::present_colour() const {
+gfx::Color AudioClipScene::present_colour() const {
 	// `AudioClip::getColour`: the pastel hue its colour offset names.
 	const deluge::project::DocClip* record = doc();
-	return RGB::fromHuePastel(widgets::grid::row_hue(record != nullptr ? record->colour_offset : 0));
+	return gfx::Color::from_hue_pastel(widgets::grid::row_hue(record != nullptr ? record->colour_offset : 0));
 }
 
 deluge::ui::views::grid::PadImage AudioClipScene::present_overview() const {
@@ -166,7 +166,7 @@ deluge::ui::views::grid::PadImage AudioClipScene::present_overview() const {
 	for (size_t y = 0; y < pads.size(); ++y) {
 		for (size_t x = 0; x < pads[y].size(); ++x) {
 			const deluge::ui::scenes::bind::OverviewPad p = pads[y][x];
-			image.pads[y][x] = RGB{.r = p.r, .g = p.g, .b = p.b};
+			image.pads[y][x] = gfx::Color{.r = p.r, .g = p.g, .b = p.b};
 		}
 	}
 	return image;

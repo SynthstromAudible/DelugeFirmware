@@ -8,7 +8,6 @@
 #include "ui/gfx/grid/rect.h"
 #include "ui/scenes/automation/automation_scene.h"
 
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -34,6 +33,8 @@
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::scenes::automation {
 
 namespace {
@@ -48,9 +49,9 @@ constexpr uint8_t kParamBlinkFrequency = 10;
 ///        then); armed in the arming view, bright red when it would begin recording into the arrangement, else dull.
 constexpr widgets::grid::StatusColours kTrackStatusColours = [] {
 	widgets::grid::StatusColours c = widgets::grid::kDefaultStatusColours;
-	c.stopped = gui::colours::muted;
-	c.red = RGB(255, 1, 0);
-	c.red_dull = RGB(60, 25, 15);
+	c.stopped = gfx::colors::muted;
+	c.red = gfx::Color(255, 1, 0);
+	c.red_dull = gfx::Color(60, 25, 15);
 	return c;
 }();
 
@@ -184,7 +185,7 @@ views::grid::TrackSidebar AutomationScene::present_tracks() const {
 		    .blink_on = launch_.arming_blink_on(),
 		};
 		// The auditioned row's audition pad is red.
-		d.right[y] = track_audition_ && track_audition_->y == y ? gui::colours::red : gui::colours::black;
+		d.right[y] = track_audition_ && track_audition_->y == y ? gfx::colors::red : gfx::colors::black;
 	}
 	return d;
 }

@@ -45,7 +45,6 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -58,9 +57,12 @@
 #include "util/shell_slice_out.h"
 
 #include "board_config.h"
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
+
 import deluge.midi.device;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::ui {
 
@@ -406,7 +408,7 @@ void ShellHostUI::refreshOledUnderneath() {
 	runtime_.surfaces().setOledFootprint(footprint);
 }
 
-bool ShellHostUI::serveGrid(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1,
+bool ShellHostUI::serveGrid(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1,
                             deluge::ui::shell::PadRegions region) {
 	const bool isOpaque = deluge::ui::shell::holds(surfaces().owned_regions(), region);
 	// The query form. `UI`'s own contract: "These *must* check whether image has been supplied - if
@@ -421,7 +423,7 @@ bool ShellHostUI::serveGrid(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
 	return isOpaque;
 }
 
-bool ShellHostUI::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+bool ShellHostUI::renderMainPads(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) {
 	(void)occupancyMask;
 	// `drawUndefinedArea` is a timeline concept -- how far past a clip's end to paint -- and the
@@ -430,7 +432,7 @@ bool ShellHostUI::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth +
 	return serveGrid(whichRows, image, 0, kDisplayWidth, deluge::ui::shell::PadRegions::Main);
 }
 
-bool ShellHostUI::renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+bool ShellHostUI::renderSidebar(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
                                 uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
 	if (deluge::ui::shell::holds(surfaces().owned_regions(), deluge::ui::shell::PadRegions::Sidebar)) {
 		return serveGrid(whichRows, image, kDisplayWidth, kDisplayWidth + kSideBarWidth,

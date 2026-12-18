@@ -1,9 +1,10 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -91,9 +92,9 @@ char text_keyboard_char_at(KeyboardLayoutKind layout, int32_t x, int32_t y, int3
 ///
 /// | pads | colour |
 /// |---|---|
-/// | row `hr-1`, x 1-2 and 13-14 (shift) | `colours::blue` |
-/// | row `hr`, x 14-15 (enter) | `colours::green` |
-/// | row `hr+2`, x 14-15 (backspace) | `colours::red` |
+/// | row `hr-1`, x 1-2 and 13-14 (shift) | `colors::blue` |
+/// | row `hr`, x 14-15 (enter) | `colors::green` |
+/// | row `hr+2`, x 14-15 (backspace) | `colors::red` |
 /// | row `hr-2`, x 5-10 (space bar) | `monochrome(160)` |
 /// | row `hr`, x 6 and 9 (home keys) | `monochrome(160)` |
 /// | row `hr`, x 3-5 and 10-12 (home keys) | `monochrome(64)` |
@@ -107,7 +108,7 @@ char text_keyboard_char_at(KeyboardLayoutKind layout, int32_t x, int32_t y, int3
 /// @param y        Pad row.
 /// @param home_row Row the keyboard is centred on.
 /// @return The pad's colour, or `nullopt` if the keyboard leaves it unpainted.
-std::optional<RGB> text_keyboard_key_colour(int32_t x, int32_t y, int32_t home_row);
+std::optional<gfx::Color> text_keyboard_key_colour(int32_t x, int32_t y, int32_t home_row);
 
 /// @brief Is (@p x, @p y) one of the four shift pads? Exactly the set `text_keyboard_key_colour`
 ///        paints blue.
@@ -164,14 +165,14 @@ core::Response text_keyboard(GridFrame& f, TextKeyboardState& state, KeyboardLay
 // Legacy adapters -- bridges, not components
 // ---------------------------------------------------------------------------------------------
 
-/// @brief The shape of legacy's pad image: `RGB image[rows][cols]`, matching
+/// @brief The shape of legacy's pad image: `Color image[rows][cols]`, matching
 ///        `KeyboardLayout::renderPads` and `ControlColumn::renderColumn`.
 ///
 /// Spelled out here as literals because `ui/widgets/grid` must not include `gui/` -- that is the entire
 /// point of these two adapters.
 constexpr int32_t kLegacyImageRows = 8;
 constexpr int32_t kLegacyImageCols = 18;
-using LegacyImage = RGB[kLegacyImageRows][kLegacyImageCols];
+using LegacyImage = gfx::Color[kLegacyImageRows][kLegacyImageCols];
 
 /// @brief Copy the whole scratch image into the frame, clipped to `f.bounds()`.
 /// @param f     Frame to paint into.
@@ -195,10 +196,10 @@ void copy_legacy_column(GridFrame& f, int32_t x, const LegacyImage& image);
 ///
 /// Required interface of `Layout`, matching `KeyboardLayout` exactly:
 ///
-///     void renderPads(RGB image[][18]);         // may be a no-op
-///     void renderSidebarPads(RGB image[][18]);  // draws the two sidebar columns
+///     void renderPads(Color image[][18]);         // may be a no-op
+///     void renderSidebarPads(Color image[][18]);  // draws the two sidebar columns
 ///
-/// A `RGB (&)[8][18]` argument decays to `RGB (*)[18]`, so the real virtuals bind unchanged.
+/// A `Color (&)[8][18]` argument decays to `Color (*)[18]`, so the real virtuals bind unchanged.
 ///
 /// The scratch image is zero-initialised each call and then copied wholesale, sidebar included --
 /// `renderSidebarPads` writes columns 16 and 17, and the root frame addresses those in the same
@@ -220,7 +221,7 @@ void keyboard(GridFrame& f, Layout& layout) {
 ///
 /// Required interface of `Column`:
 ///
-///     void renderColumn(RGB image[][18], int32_t column, void* layout);
+///     void renderColumn(Color image[][18], int32_t column, void* layout);
 ///
 /// Legacy's virtual takes a `KeyboardLayout*` third parameter; naming that type here would mean
 /// including `gui/`, so it is passed through as `void*`. The concrete `Column` the scene supplies

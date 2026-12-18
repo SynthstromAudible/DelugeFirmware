@@ -23,6 +23,7 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     deluge_serialization
     deluge_base
     deluge_base_modules
+    deluge_ui_gfx_grid
     deluge_music
     deluge_midi
   INCLUDES

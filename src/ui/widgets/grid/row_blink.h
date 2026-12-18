@@ -1,13 +1,14 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::widgets::grid {
 
 /// @brief The edited row's audition pad while a note-row editor is open, on the flash's on phase: the row colour's
-///        blur colour (`RGB::forBlur()`).
+///        blur colour (`Color::for_blur()`).
 ///
 /// The off phase is the pad's normal drawing, which is the caller's (black on a non-root scale row, the row colour on
 /// the root row, a tint for a kit's selected drum), so this paints nothing then: the caller draws the normal pad first
@@ -18,6 +19,6 @@ namespace deluge::ui::widgets::grid {
 /// @param y The pad's row, in frame coordinates.
 /// @param row_colour The row's colour, before the blur.
 /// @param flash_on The blink's current phase; false leaves the pad as it is.
-void row_blink(GridFrame& f, int32_t x, int32_t y, RGB row_colour, bool flash_on);
+void row_blink(GridFrame& f, int32_t x, int32_t y, gfx::Color row_colour, bool flash_on);
 
 } // namespace deluge::ui::widgets::grid

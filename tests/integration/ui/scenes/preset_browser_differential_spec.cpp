@@ -64,13 +64,14 @@
 #include <vector>
 
 #include "serialization/value.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include <utility>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
 
 namespace {
 

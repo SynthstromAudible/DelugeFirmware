@@ -1,16 +1,19 @@
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/views/grid/zoom_slide.h"
 #include "ui/widgets/grid/zoom_transition.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::gfx::grid::GridDimensions;
@@ -29,7 +32,7 @@ PadGrid pattern(uint8_t salt) {
 	PadGrid g(kMain);
 	for (uint8_t y = 0; y < kMain.rows; y++) {
 		for (uint8_t x = 0; x < kMain.main_cols; x++) {
-			g.set(x, y, RGB{static_cast<uint8_t>(16 * x + salt), static_cast<uint8_t>(32 * y), salt});
+			g.set(x, y, Color{static_cast<uint8_t>(16 * x + salt), static_cast<uint8_t>(32 * y), salt});
 		}
 	}
 	return g;
@@ -47,7 +50,7 @@ describe zoom_slide_v("ui::views::grid::zoom_slide", $ {
 		uitest::GridRig r;
 		ZoomTransition z;
 		expect(zoom_slide(r.frame, z)).to_be_false();
-		expect(r.grid.at(5, 3)).to_equal(RGB{});
+		expect(r.grid.at(5, 3)).to_equal(Color{});
 	});
 
 	it("paints the slide's step halfway through, and matches its golden", _ {
@@ -62,7 +65,7 @@ describe zoom_slide_v("ui::views::grid::zoom_slide", $ {
 		at_half.t = 32768;
 		deluge::ui::gfx::grid::zoom(pattern(1), pattern(77), at_half, half);
 		expect(r.grid.at(5, 3)).to_equal(half.at(5, 3));
-		expect(r.grid.at(16, 0)).to_equal(RGB{});
+		expect(r.grid.at(16, 0)).to_equal(Color{});
 		expect_golden(self, "ui/views/grid/zoom_slide_half.state", r.state());
 	});
 
@@ -74,7 +77,7 @@ describe zoom_slide_v("ui::views::grid::zoom_slide", $ {
 		r.begin_tick(1110);
 		expect(zoom_slide(r.frame, z)).to_be_false();
 		expect(z.active).to_be_false();
-		expect(r.grid.at(5, 3)).to_equal(RGB{});
+		expect(r.grid.at(5, 3)).to_equal(Color{});
 	});
 });
 // clang-format on

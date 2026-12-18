@@ -43,8 +43,6 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -62,6 +60,10 @@
 #include "util/sound_menu_open.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 /// @file
 /// @brief The fourteen sites that open the menu, and what each one wanted open.
@@ -380,7 +382,7 @@ bool editKitAffectEntire() {
 	return getCurrentOutputType() == OutputType::KIT && clip != nullptr && clip->affectEntire;
 }
 
-void clipShortcutsOverviewColours(RGB colours[kDisplayHeight][kDisplayWidth]) {
+void clipShortcutsOverviewColours(Color colours[kDisplayHeight][kDisplayWidth]) {
 	const menu::MenuContext ctx =
 	    resolveContext(getCurrentClip(), 0, /*performanceView=*/false,
 		               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, editKitAffectEntire());
@@ -394,19 +396,19 @@ void clipShortcutsOverviewColours(RGB colours[kDisplayHeight][kDisplayWidth]) {
 	const deluge::project::ShortcutsVersion version = menu::shortcuts_version(asked);
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			colours[y][x] = editingNothing ? deluge::gui::colours::black
+			colours[y][x] = editingNothing ? deluge::ui::gfx::colors::black
 			                               : menu::shortcut_colour(asked, version, static_cast<uint8_t>(x),
 			                                                       static_cast<uint8_t>(y), askRelevance);
 		}
 	}
 }
 
-void renderClipShortcutsOverview(RGB image[][kDisplayWidth + kSideBarWidth],
+void renderClipShortcutsOverview(Color image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
 	// Grey-out before the overlay, cancelling any fade in either direction.
 	PadLEDs::doGreyoutInstantly();
 	PadLEDs::sendOutSidebarColoursSoon();
-	RGB colours[kDisplayHeight][kDisplayWidth]{};
+	Color colours[kDisplayHeight][kDisplayWidth]{};
 	clipShortcutsOverviewColours(colours);
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth; x++) {

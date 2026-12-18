@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -36,7 +37,7 @@ inline constexpr int32_t kMaxMarkers = 4;
 /// three quarters of the marker colour.
 ///
 /// @note Reading the **red channel only** is legacy's, not a simplification: the waveform under a
-///       marker is drawn monochrome (`WaveformRenderer::drawColBar`'s `RGB::monochrome` arm), so
+///       marker is drawn monochrome (`WaveformRenderer::drawColBar`'s `Color::monochrome` arm), so
 ///       all three channels are equal there and red stands for the lot. Over a *coloured* waveform
 ///       the blend would be tinted by red alone -- which is what legacy does, and what the port
 ///       must keep doing.
@@ -46,8 +47,8 @@ inline constexpr int32_t kMaxMarkers = 4;
 /// @param y_start First row to tint.
 /// @param y_end   One past the last row to tint.
 /// @param colour  The marker's colour, already resolved by the caller.
-/// @param dim     Paint it at `RGB::dim(3)` -- legacy's "this marker is not the selected one".
-void marker_tint(GridFrame& f, int32_t x, int32_t y_start, int32_t y_end, RGB colour, bool dim);
+/// @param dim     Paint it at `Color::dim(3)` -- legacy's "this marker is not the selected one".
+void marker_tint(GridFrame& f, int32_t x, int32_t y_start, int32_t y_end, gfx::Color colour, bool dim);
 
 /// @brief Which markers land on one column, and how they are stacked there.
 struct MarkerStack {
@@ -80,6 +81,6 @@ struct MarkerStack {
 /// @param x       Column, frame-local.
 /// @param stack   Which markers are here and which is selected.
 /// @param colours One colour per marker index; entries past `stack.active`'s highest bit are unused.
-void marker_column(GridFrame& f, int32_t x, const MarkerStack& stack, std::span<const RGB> colours);
+void marker_column(GridFrame& f, int32_t x, const MarkerStack& stack, std::span<const gfx::Color> colours);
 
 } // namespace deluge::ui::widgets::grid

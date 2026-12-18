@@ -25,6 +25,9 @@
 #endif
 
 import deluge.base.contract;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -114,7 +117,7 @@ describe contract("gfx preconditions", $ {
 		expect(dies_on_signal([] {
 			using namespace deluge::ui::gfx::grid;
 			PadGrid from{kDelugeGrid}, to{kDelugeGrid}, out{kDelugeGrid};
-			from.set(0, 0, RGB{200, 40, 40});
+			from.set(0, 0, Color{200, 40, 40});
 			zoom(from, to, ZoomParams{192, 3, 9 * 65536, 9 * 65536, 0}, out);
 			g_sink = out.at(0, 0).r;
 		})).to_be_true();
@@ -125,7 +128,7 @@ describe contract("gfx preconditions", $ {
 			using namespace deluge::ui::gfx::grid;
 			static_assert(kMaxZoomMagnitude == 5);
 			PadGrid from{kDelugeGrid}, to{kDelugeGrid}, out{kDelugeGrid};
-			from.set(0, 0, RGB{200, 40, 40});
+			from.set(0, 0, Color{200, 40, 40});
 			zoom(from, to, ZoomParams{96, 3, 9 * 65536, 9 * 65536, 0}, out);
 			g_sink = out.at(0, 0).r;
 		})).to_be_false();

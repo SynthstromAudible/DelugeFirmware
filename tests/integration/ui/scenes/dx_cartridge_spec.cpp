@@ -66,6 +66,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::dx_rig;
 using deluge::gui::ui::DxCartridgeRead;
@@ -441,7 +445,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		int32_t lit = 0; // `qwertyVisible = false`: no keys drawn on the main pads
 		for (uint8_t x = 0; x < 16; x++) {
 			for (uint8_t y = 0; y < 8; y++) {
-				lit += r.fake.grid().grid().at(x, y) == RGB{} ? 0 : 1;
+				lit += r.fake.grid().grid().at(x, y) == Color{} ? 0 : 1;
 			}
 		}
 		expect(lit).to_equal(0);

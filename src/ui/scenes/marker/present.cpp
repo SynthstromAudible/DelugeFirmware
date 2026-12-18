@@ -5,7 +5,6 @@
 #include "base/divide.h"
 #include "project/device_settings.h"
 #include "project/sample_marker.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/marker/pins.h"
@@ -20,6 +19,8 @@
 #include "ui/widgets/grid/waveform.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::marker {
 
@@ -124,7 +125,7 @@ views::grid::Playhead MarkerScene::present_playhead(int32_t main_cols, std::opti
 	const deluge::project::FlashCursor cursor = play_cursor();
 	views::grid::Playhead d{.per_row = {},
 	                        .paint = cursor == deluge::project::FlashCursor::SLOW,
-	                        .muted = deluge::gui::colours::black,
+	                        .muted = deluge::ui::gfx::colors::black,
 	                        .flash = cursor != deluge::project::FlashCursor::OFF,
 	                        .fast = cursor == deluge::project::FlashCursor::FAST};
 	if (!d.flash) {

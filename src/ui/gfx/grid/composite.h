@@ -8,7 +8,7 @@ namespace deluge::ui::gfx::grid {
 ///
 /// Ported from the SDK's `deluge-grid-toolkit::layer::BlendMode`, which composites `GridLayer`s
 /// whose cells are `Option<Color>` (`None` = transparent) onto a `Grid`. `PadGrid` has no such
-/// per-cell transparency channel -- every cell is a concrete `RGB` -- so black (`RGB{0, 0, 0}`)
+/// per-cell transparency channel -- every cell is a concrete `Color` -- so black (`Color{0, 0, 0}`)
 /// stands in for "nothing here" wherever the SDK's `None` would have made a cell transparent. That
 /// substitution is exact for Overlay (the SDK already treats a black *destination* cell as empty)
 /// but is a deliberate adaptation for Replace, documented per mode below.

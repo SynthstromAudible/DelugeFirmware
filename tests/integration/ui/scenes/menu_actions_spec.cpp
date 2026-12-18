@@ -46,7 +46,6 @@
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/song_actions.h"
@@ -136,6 +135,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -2319,14 +2322,14 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 			const uint8_t* p = host_script_pad_shadow() + (2 * 8 + 2) * 3;
 			return (int32_t{p[0]} << 16) | (int32_t{p[1]} << 8) | int32_t{p[2]};
 		};
-		const RGB saved_pad = PadLEDs::image[2][2];
+		const Color saved_pad = PadLEDs::image[2][2];
 		currentUIMode = UI_MODE_NONE;
 		PadLEDs::needToSendOutMainPadColours = false;
 		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
 		PadLEDs::slowFlashSquares[2] = 3; // row 2's square on column 3: columns 2 and 3 go out as one pair
 		const int32_t before = sent();
 		// A colour the shadow does not hold, so a send of column 2 changes it.
-		PadLEDs::image[2][2] = RGB{.r = static_cast<uint8_t>((before >> 16) ^ 0x55),
+		PadLEDs::image[2][2] = Color{.r = static_cast<uint8_t>((before >> 16) ^ 0x55),
 		                            .g = static_cast<uint8_t>((before >> 8) ^ 0x55),
 		                            .b = static_cast<uint8_t>(before ^ 0x55)};
 		menu::bindings::write(nodes::flash_status, on_device, FLASH_CURSOR_FAST);

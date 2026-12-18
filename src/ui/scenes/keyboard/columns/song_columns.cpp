@@ -3,7 +3,6 @@
 ///        DX7 operators and the session macros.
 
 #include "project/keyboard_state.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/keyboard/columns/columns.h"
@@ -14,7 +13,9 @@
 #include "ui/widgets/grid/columns.h"
 
 import std.compat;
+
 import deluge.music.core;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -45,7 +46,7 @@ void ScaleModeColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 		const bool supported =
 		    std::holds_alternative<music::ScaleId>(s.scales[y]) && c.layout.supports_scale(s.scales[y]);
 		const uint8_t base = selected ? 0xff : (supported ? 0x7f : 0);
-		image[y][x] = RGB{base, base, selected ? uint8_t{0xf0} : uint8_t{0}};
+		image[y][x] = gfx::Color{.r = base, .g = base, .b = selected ? uint8_t{0xf0} : uint8_t{0}};
 	}
 }
 
@@ -105,22 +106,22 @@ void DxColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 	}
 	for (int32_t y = 0; y < kHeight; ++y) {
 		const int32_t op = kHeight - 1 - y; // operators 0-5 from the top; the bottom two rows are dark
-		RGB colour{};
+		gfx::Color colour{};
 		if (op < static_cast<int32_t>(dx.operators.size())) {
 			switch (dx.operators[op]) {
 			case bind::DxOperator::Off:
-				colour = RGB{255, 0, 0};
+				colour = gfx::Color{.r = 255, .g = 0, .b = 0};
 				break;
 			case bind::DxOperator::Carrier:
-				colour = RGB{0, 128, 255};
+				colour = gfx::Color{.r = 0, .g = 128, .b = 255};
 				break;
 			case bind::DxOperator::Modulator:
-				colour = RGB{0, 255, 0};
+				colour = gfx::Color{.r = 0, .g = 255, .b = 0};
 				break;
 			}
 		}
 		if (dx.flash_row == y) {
-			colour = RGB{255, 255, 255};
+			colour = gfx::Color{.r = 255, .g = 255, .b = 255};
 		}
 		image[y][x] = colour;
 	}

@@ -40,8 +40,6 @@
 #include "hid/led/pad_leds.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/song_loader.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
@@ -51,6 +49,10 @@
 #include "util/notify.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::ui::root_knobs {
 namespace {
@@ -262,7 +264,7 @@ bool update_vu_meter_shown() {
 	return cache.rendered;
 }
 
-bool render_vu_meter(RGB image[][kDisplayWidth + kSideBarWidth]) {
+bool render_vu_meter(Color image[][kDisplayWidth + kSideBarWidth]) {
 	VuCache& cache = vu_cache();
 	if (!vu_meter_shows()) {
 		cache.rendered = false;
@@ -275,8 +277,8 @@ bool render_vu_meter(RGB image[][kDisplayWidth + kSideBarWidth]) {
 		cache.max_y_left = left;
 		cache.max_y_right = right;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			RGB* const row = &image[y][kDisplayWidth];
-			std::fill(row, row + kSideBarWidth, deluge::gui::colours::black);
+			Color* const row = &image[y][kDisplayWidth];
+			std::fill(row, row + kSideBarWidth, deluge::ui::gfx::colors::black);
 			// The left meter in the first sidebar column, the right in the second; a silent one lights nothing.
 			if (left != deluge::ui::widgets::grid::kVuSilent && y <= left) {
 				row[0] = deluge::ui::widgets::grid::vu_row_colour(y);

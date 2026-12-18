@@ -1,7 +1,6 @@
 #include "ui/views/grid/note_grid.h"
 
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
@@ -9,6 +8,8 @@
 #include "ui/widgets/grid/selection_pulse.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::views::grid {
 
@@ -45,7 +46,7 @@ void paint_rows(widgets::grid::GridFrame& main, const NoteGrid& d) {
 		}
 		for (int32_t x = 0; x < kMainCols; x++) {
 			if (r.undefined.test(static_cast<size_t>(x))) {
-				(void)main.pad(x, y, gui::colours::grey);
+				(void)main.pad(x, y, gfx::colors::grey);
 			}
 		}
 	}
@@ -55,14 +56,14 @@ void paint_rows(widgets::grid::GridFrame& main, const NoteGrid& d) {
 void paint_marks(widgets::grid::GridFrame& main, const NoteGrid& d) {
 	const bool any_held = std::ranges::any_of(d.held, [](const std::bitset<16>& cols) { return cols.any(); });
 	for (int32_t y = 0; y < kRows; y++) {
-		const RGB colour = d.rows[y].row.colour;
+		const gfx::Color colour = d.rows[y].row.colour;
 		const std::bitset<16>& marks = any_held ? d.held[y] : d.pulse[y];
 		for (int32_t x = 0; x < kMainCols; x++) {
 			if (!marks.test(static_cast<size_t>(x))) {
 				continue;
 			}
 			(void)main.pad(x, y,
-			               any_held ? colour.forBlur()
+			               any_held ? colour.for_blur()
 			                        : widgets::grid::selection_pulse(main.peek(x, y), colour, d.pulse_progress));
 		}
 	}

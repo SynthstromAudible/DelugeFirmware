@@ -22,7 +22,6 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "project/iterance.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/shell/profile.h"
@@ -40,6 +39,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::test::instrument_clip_ledger {
 
@@ -719,7 +720,7 @@ template <typename At>
 	std::string out;
 	for (size_t y = 0; y < kDisplayHeight + 2; ++y) {
 		for (size_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			const RGB c = at(y, x);
+			const gfx::Color c = at(y, x);
 			out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 		}
 		out += '\n';

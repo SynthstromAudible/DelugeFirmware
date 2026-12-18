@@ -19,7 +19,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "libdeluge/board.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -29,6 +28,8 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::gui::ui {
 
@@ -92,7 +93,8 @@ public:
 	/// @brief Bytes written into `PadLEDs::image` by one `send_columns()`.
 	///
 	/// Sixteen pads -- two columns of eight -- as two strided eight-cell column writes.
-	static constexpr uint32_t kGridCopyBytesPerColumnPair = deluge::ui::shell::kColumnPairLeds * sizeof(RGB);
+	static constexpr uint32_t kGridCopyBytesPerColumnPair =
+	    deluge::ui::shell::kColumnPairLeds * sizeof(deluge::ui::gfx::Color);
 
 	/// @brief Bytes written into `PadLEDs::image` by a flush that re-sends every column pair.
 	///
@@ -230,7 +232,8 @@ private:
 	bool mainHeld_ = false;
 	/// The root scene's pads, as `take_root_redraws` last saw them under an input scene; none while no root scene is
 	/// beneath one.
-	std::optional<std::array<std::array<RGB, kDisplayWidth + kSideBarWidth>, kDisplayHeight>> rootSeen_;
+	std::optional<std::array<std::array<deluge::ui::gfx::Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight>>
+	    rootSeen_;
 
 	/// @brief Is the stack's bottom scene a root scene with an input scene above it (a menu over the root view)?
 	[[nodiscard]] bool root_beneath_input() const;

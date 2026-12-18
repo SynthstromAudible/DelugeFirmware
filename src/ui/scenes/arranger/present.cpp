@@ -5,7 +5,6 @@
 #include "project/doc_clip.h"
 #include "project/topology/ids.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 
@@ -34,6 +33,8 @@
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::scenes::arranger {
 
 namespace {
@@ -43,7 +44,7 @@ using widgets::grid::InstanceSpan;
 using widgets::oled::detail::int_text;
 
 /// @brief The colour an arrangement-only or empty instance is drawn in.
-constexpr RGB kWhiteInstance = RGB::monochrome(128);
+constexpr gfx::Color kWhiteInstance = gfx::Color::monochrome(128);
 
 [[nodiscard]] InstanceFill fill_of(bind::InstanceClip clip) {
 	switch (clip) {
@@ -61,7 +62,7 @@ constexpr RGB kWhiteInstance = RGB::monochrome(128);
 ///        holding its start, its body through every column starting before its end (a recording one's, the play
 ///        position), each body column starting on a repeat of its clip's loop marked.
 [[nodiscard]] InstanceSpan span_of(const bind::ArrangementInstance& instance, int32_t from, int32_t zoom,
-                                   std::optional<int32_t> play, RGB colour) {
+                                   std::optional<int32_t> play, gfx::Color colour) {
 	const int32_t end_pos = instance.recording && play ? *play : instance.pos + instance.length;
 	InstanceSpan span{.head = static_cast<int32_t>(base::floor_div(instance.pos - from, zoom)),
 	                  .end = 0,
@@ -92,10 +93,10 @@ struct Square {
 
 } // namespace
 
-RGB ArrangerScene::instance_colour(const bind::ArrangementInstance& instance) const {
+gfx::Color ArrangerScene::instance_colour(const bind::ArrangementInstance& instance) const {
 	if (instance.clip_kind == bind::InstanceClip::SESSION && session() != nullptr) {
 		const bind::PadColour c = session()->section(instance.section).colour;
-		return RGB{c.r, c.g, c.b};
+		return gfx::Color{.r = c.r, .g = c.g, .b = c.b};
 	}
 	return kWhiteInstance;
 }

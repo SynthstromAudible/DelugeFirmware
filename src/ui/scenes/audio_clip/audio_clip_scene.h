@@ -32,7 +32,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -70,6 +69,8 @@
 #include "ui/widgets/grid/slides.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::project {
 struct DocClip;
@@ -256,7 +257,7 @@ public:
 	present_waveform(const deluge::ui::scenes::services::WaveformFrame& wf,
 	                 const deluge::ui::views::grid::ClipMarkers& m, bool reversed) const;
 	/// @brief The clip's colour: the pastel hue its colour offset names.
-	[[nodiscard]] RGB present_colour() const;
+	[[nodiscard]] gfx::Color present_colour() const;
 	/// @brief The SHIFT overview's pads, from the root views' port.
 	[[nodiscard]] deluge::ui::views::grid::PadImage present_overview() const;
 	/// @brief The sidebar: the macros while @p session_held, each row's held pad from @p held.

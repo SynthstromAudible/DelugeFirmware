@@ -1,10 +1,10 @@
 #include "ui/widgets/grid/keyboard.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -91,46 +91,60 @@ char text_keyboard_char_at(KeyboardLayoutKind layout, int32_t x, int32_t y, int3
 	return newChar;
 }
 
-std::optional<RGB> text_keyboard_key_colour(int32_t x, int32_t y, int32_t home_row) {
+namespace {
+
+/// @brief A key on the home row: the two bumps brightest, the letters around them dimmer, the rest dimmest.
+std::optional<gfx::Color> home_row_key_colour(int32_t x) {
+	if (x == 6 || x == 9) {
+		return gfx::Color::monochrome(160);
+	}
+	if ((x >= 3 && x <= 5) || (x >= 10 && x <= 12)) {
+		return gfx::Color::monochrome(64);
+	}
+	if (x >= 3 && x < 14) {
+		return gfx::Color::monochrome(10); // x = 7, 8, 13
+	}
+	return std::nullopt;
+}
+
+/// @brief A key on the digit row, two above the home row.
+std::optional<gfx::Color> digit_row_key_colour(int32_t x) {
+	if (x == 13) {
+		return gfx::Color::monochrome(10); // the '-' key, dimmer than the digits
+	}
+	if (x >= 3 && x < 13) {
+		return gfx::Color::monochrome(64);
+	}
+	return std::nullopt;
+}
+
+} // namespace
+
+std::optional<gfx::Color> text_keyboard_key_colour(int32_t x, int32_t y, int32_t home_row) {
 	// Ordered last-write-first: later checks would overwrite earlier ones if a pad matched both.
 	if (text_keyboard_is_shift_pad(x, y, home_row)) {
-		return gui::colours::blue;
+		return gfx::colors::blue;
 	}
 	if (y == home_row && x >= 14 && x < 16) {
-		return gui::colours::green;
+		return gfx::colors::green;
 	}
 	if (y == home_row + 2 && x >= 14 && x < 16) {
-		return gui::colours::red;
+		return gfx::colors::red;
 	}
 	if (y == home_row - 2 && x >= 5 && x < 11) {
-		return RGB::monochrome(160);
+		return gfx::Color::monochrome(160);
 	}
 	if (y == home_row) {
-		if (x == 6 || x == 9) {
-			return RGB::monochrome(160);
-		}
-		if ((x >= 3 && x <= 5) || (x >= 10 && x <= 12)) {
-			return RGB::monochrome(64);
-		}
-		if (x >= 3 && x < 14) {
-			return RGB::monochrome(10); // x = 7, 8, 13
-		}
-		return std::nullopt;
+		return home_row_key_colour(x);
 	}
 	if (y == home_row + 2) {
-		if (x == 13) {
-			return RGB::monochrome(10); // the '-' key, dimmer than the digits
-		}
-		if (x >= 3 && x < 13) {
-			return RGB::monochrome(64);
-		}
-		return std::nullopt;
+		return digit_row_key_colour(x);
 	}
 	if (y == home_row + 1 && x >= 3 && x < 13) {
-		return RGB::monochrome(10);
+		return gfx::Color::monochrome(10);
 	}
 	if (y == home_row - 1 && x >= 3 && x < 12) {
-		return RGB::monochrome(10);
+		return gfx::Color::monochrome(10);
 	}
 	return std::nullopt;
 }
@@ -162,8 +176,7 @@ core::Response text_keyboard(GridFrame& f, TextKeyboardState& state, KeyboardLay
 		for (int32_t x = 0; x < w; x++) {
 			// One pass: painting and clearing collapsed together, since a pad the map has no
 			// colour for is exactly a pad that should be left cleared.
-			const core::Response r =
-			    f.pad(x, y, text_keyboard_key_colour(x, y, home_row).value_or(gui::colours::black));
+			const core::Response r = f.pad(x, y, text_keyboard_key_colour(x, y, home_row).value_or(gfx::colors::black));
 
 			if ((r.held || r.pressed) && text_keyboard_is_shift_pad(x, y, home_row)) {
 				shift_held = true;

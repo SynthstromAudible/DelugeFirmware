@@ -1,6 +1,4 @@
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/slicer.h"
 #include "ui/views/grid/waveform.h"
 #include "ui/widgets/grid/frame.h"
@@ -8,12 +6,16 @@
 #include "unit/ui/views/oled/support/fixtures.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::views::oled::test::break_peaks;
@@ -64,18 +66,18 @@ describe slice_marks_v("ui::views::grid::slice_marks", $ {
 	it("marks each slice on the lower half's first row, the current one brighter, and clips one past the edge", _ {
 		uitest::GridRig r;
 		draw(r, manual());
-		expect(r.grid.at(1, 4)).to_equal(RGB(1, 16, 1));
-		expect(r.grid.at(7, 4)).to_equal(RGB(1, 200, 1));
-		expect(r.grid.at(16, 4)).not_().to_equal(RGB(1, 16, 1));
+		expect(r.grid.at(1, 4)).to_equal(Color(1, 16, 1));
+		expect(r.grid.at(7, 4)).to_equal(Color(1, 200, 1));
+		expect(r.grid.at(16, 4)).not_().to_equal(Color(1, 16, 1));
 	});
 
 	it("draws the slot grid: placed slots brighter than free ones, the current one full", _ {
 		uitest::GridRig r;
 		draw(r, manual());
-		expect(r.grid.at(1, 0)).to_equal(deluge::gui::colours::green.dim());
-		expect(r.grid.at(0, 0)).to_equal(deluge::gui::colours::green.dim(2));
-		expect(r.grid.at(3, 3)).to_equal(deluge::gui::colours::green.dim(6));
-		expect(r.grid.at(4, 0)).to_equal(deluge::gui::colours::darkblue.dim(6));
+		expect(r.grid.at(1, 0)).to_equal(deluge::ui::gfx::colors::green.dim());
+		expect(r.grid.at(0, 0)).to_equal(deluge::ui::gfx::colors::green.dim(2));
+		expect(r.grid.at(3, 3)).to_equal(deluge::ui::gfx::colors::green.dim(6));
+		expect(r.grid.at(4, 0)).to_equal(deluge::ui::gfx::colors::darkblue.dim(6));
 		expect_golden(self, "ui/views/grid/slice_marks_manual.state", r.state());
 	});
 });

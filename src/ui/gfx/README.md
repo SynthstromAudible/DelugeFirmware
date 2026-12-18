@@ -11,13 +11,13 @@ libraries in `scripts/layers.toml`):
 - `ui/gfx/oled` and `ui/gfx/grid` do not include each other.
 - The sine and exp lookup tables and their linear readers are `base/small_tables.h`'s, shared with DSP.
 
-## Deferred
-
-- `RGB` and the palette (`ui/gfx/grid/rgb.h`, `ui/gfx/grid/palette.h`) live at their new path but are
-  still declared in the **global namespace** (palette contents under `deluge::gui::colours`,
-  unchanged). Moving `RGB` into `deluge::ui::gfx::grid` touches roughly 600 call sites across the
-  codebase; do it as its own pass.
 Run the check locally with `python3 scripts/check_layers.py`; it is also the `layers` ctest.
+
+## `deluge.ui.gfx.color`
+
+`deluge::ui::gfx::Color` is one pad's three 8-bit channels, with the hue wheels and the derivations views draw with;
+`deluge::ui::gfx::colors` is the palette, with three named sets (`pastel`, `kelly`, `wad`). `src/ui/gfx/color/README.md`
+has its rules.
 
 ## Preconditions: `deluge::base::expects`
 
@@ -58,7 +58,7 @@ overlay onto another per a `BlendMode`, writing into `out` (which may alias `bas
 only the rows of `out` whose colour actually changed dirty. Ported from
 `deluge-grid-toolkit::layer` (its `BlendMode` enum and `apply_layer`), whose `GridLayer` cells are
 `Option<Color>` -- `None` meaning transparent. This
-`PadGrid` has no such channel, so black (`RGB{0, 0, 0}`) stands in for "nothing here" wherever the
+`PadGrid` has no such channel, so black (`Color{0, 0, 0}`) stands in for "nothing here" wherever the
 SDK's `None` would have:
 
 | mode | rule | vs. the SDK |
@@ -83,7 +83,7 @@ timing and calls one of these once per tick with its own progress parameter. `fa
 |---|---|---|
 | `fade` | `PadLEDs::renderFade` | blend `from`→`to` at `t` (0..65535) |
 | `scroll_horizontal`/`scroll_vertical` | `horizontal::renderScroll`/`vertical::renderScroll` | whole-square shift; vertical moves the sidebar with the rows, horizontal does not |
-| `grey_out` | `RGB::greyOut` applied per pad | sidebar untouched |
+| `grey_out` | `Color::grey_out` applied per pad | sidebar untouched |
 | `smear_scroll_horizontal`/`_vertical` | no legacy software routine exists — legacy hands the smooth part to the PIC in hardware, which the host sim and any second display have nothing for | ported from `deluge-grid-toolkit`'s `smear_scroll` animation, with its `blend_static` argument order swapped: the SDK's own code is a whole pixel out of place at a zero offset (verified — an integral `offset_px_16` is byte-identical to `scroll_horizontal`/`_vertical`, the legacy whole-square behaviour, only after the swap) |
 | `zoom` | `renderZoom` + `renderZoomWithProgress`/`renderZoomedSquare` | `ZoomParams` incl. `kMaxZoomMagnitude = 5` (`expects`-enforced: the shift arithmetic in `renderZoom`'s port is UB past it) |
 | `explode` | `renderExplodeAnimation` | `ExplodeParams` incl. `OccupancyMask from_occupancy` |
@@ -100,5 +100,4 @@ Five legacy quirks are reproduced rather than fixed in `zoom`/`explode`/`expand_
 `src/ui/widgets/README.md`'s "Legacy quirks reproduced on purpose" section, which lists them alongside the
 ones from the widget layer.
 
-Deferred to later phases (tracked in the UI redesign spec): `RGB` into the `deluge::ui::gfx::grid`
-namespace; the raw `uint8_t[]` graphics still on `OLED`.
+Deferred to later phases (tracked in the UI redesign spec): the raw `uint8_t[]` graphics still on `OLED`.

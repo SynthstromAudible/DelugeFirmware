@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
 
 import deluge.base.contract;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::gfx::grid {
 
@@ -70,12 +70,12 @@ public:
 	/// @param x Column index; must satisfy in_range(x, y).
 	/// @param y Row index; must satisfy in_range(x, y).
 	/// @return Reference to the cell.
-	RGB& at(uint8_t x, uint8_t y) {
+	Color& at(uint8_t x, uint8_t y) {
 		deluge::base::expects(in_range(x, y));
 		return cells_[y][x];
 	}
 	/// @copydoc at(uint8_t, uint8_t)
-	const RGB& at(uint8_t x, uint8_t y) const {
+	[[nodiscard]] const Color& at(uint8_t x, uint8_t y) const {
 		deluge::base::expects(in_range(x, y));
 		return cells_[y][x];
 	}
@@ -85,12 +85,12 @@ public:
 	///          rather than silently clamping, for the same reason as at() above.
 	/// @param y Row index; must satisfy y < dims().rows.
 	/// @return Pointer to the first cell of row y.
-	RGB* row(uint8_t y) {
+	Color* row(uint8_t y) {
 		deluge::base::expects(y < dims_.rows);
 		return cells_[y];
 	}
 	/// @copydoc row(uint8_t)
-	const RGB* row(uint8_t y) const {
+	[[nodiscard]] const Color* row(uint8_t y) const {
 		deluge::base::expects(y < dims_.rows);
 		return cells_[y];
 	}
@@ -101,7 +101,7 @@ public:
 	/// @param x Column index.
 	/// @param y Row index.
 	/// @param c Colour to write.
-	void set(uint8_t x, uint8_t y, RGB c);
+	void set(uint8_t x, uint8_t y, Color c);
 	/// @brief Clear every cell to black and mark every row dirty.
 	void clear();
 	/// @brief Clear row @p y to black and mark it dirty. Out-of-range @p y is silently ignored.
@@ -114,7 +114,7 @@ public:
 	/// @param w Rectangle width in columns.
 	/// @param h Rectangle height in rows.
 	/// @param c Colour to fill with.
-	void fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, RGB c);
+	void fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, Color c);
 
 	/// @brief Bitmask of rows changed since the last clear_dirty(); bit y set means row y is dirty.
 	/// @return The dirty-row bitmask.
@@ -138,7 +138,7 @@ public:
 private:
 	GridDimensions dims_;
 	uint32_t dirty_ = 0;
-	RGB cells_[kMaxGridRows][kMaxGridCols];
+	Color cells_[kMaxGridRows][kMaxGridCols];
 };
 
 } // namespace deluge::ui::gfx::grid

@@ -2,19 +2,19 @@
 #include "base/divide.h"
 #include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+
 import deluge.music.core;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
 namespace {
 
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 
 /// @brief Each octave's notes a held pad plays, as the note's place above the root.
 std::array<bool, music::kStepsPerOctave> octave_active(const NotesState& notes, int32_t root) {
@@ -104,7 +104,7 @@ void IsomorphicLayout::render(PadImage& image) {
 		int32_t colour_index = note - state().isomorphic.scroll_offset;
 		int32_t in_octave = music::pitch_class(note - root_note());
 		for (int32_t x = 0; x < kWidth; x++) {
-			RGB& pad = image[y][x];
+			gfx::Color& pad = image[y][x];
 			if (active[in_octave] || in_octave == 0) {
 				pad = colours_[colour_index];
 			}
@@ -113,10 +113,10 @@ void IsomorphicLayout::render(PadImage& image) {
 				pad = colours_[colour_index].adjust(highlighted(note), 1);
 			}
 			else if (in_scale.contains(in_octave)) {
-				pad = colours_[colour_index].forTail();
+				pad = colours_[colour_index].for_tail();
 			}
 			else {
-				pad = colours::black;
+				pad = colors::black;
 			}
 			// A sound editor page picking a note range brightens the notes inside it.
 			if (in_open_range(note)) {
@@ -211,8 +211,8 @@ void InKeyLayout::render(PadImage& image) {
 			const auto pad_index = static_cast<uint16_t>(pad_index_at(x, y));
 			const int32_t note = note_from_pad_index(pad_index);
 			const int32_t in_scale = music::pitch_class(note - root_note());
-			const RGB source = colours_[pad_index - state().in_key.scroll_offset];
-			RGB& pad = image[y][x];
+			const gfx::Color source = colours_[pad_index - state().in_key.scroll_offset];
+			gfx::Color& pad = image[y][x];
 			if (in_scale == 0 && active[in_scale]) {
 				pad = source.adjust(255, 1);
 			}
@@ -226,7 +226,7 @@ void InKeyLayout::render(PadImage& image) {
 				pad = source.adjust(127, 3);
 			}
 			else {
-				pad = RGB::monochrome(1);
+				pad = gfx::Color::monochrome(1);
 			}
 		}
 	}
@@ -297,14 +297,14 @@ void PianoLayout::render(PadImage& image) {
 	const music::PitchClassSet in_scale = octave_scale(scale_mode(), scale_notes());
 	for (int32_t y = 0; y < kHeight; ++y) {
 		for (int32_t x = 0; x < kWidth; x++) {
-			RGB& pad = image[y][x];
+			gfx::Color& pad = image[y][x];
 			if (interval_at(x, y) == 0) {
-				pad = colours::black;
+				pad = colors::black;
 				continue;
 			}
 			const int32_t note = note_at(x, y);
 			const int32_t in_octave = music::pitch_class(note - root_note());
-			const RGB source = colours_[y / 2];
+			const gfx::Color source = colours_[y / 2];
 			if (in_octave == 0 && active[in_octave]) {
 				pad = source.adjust(255, 1);
 			}
@@ -343,7 +343,7 @@ void NornsLayout::render(PadImage& image) {
 	for (int32_t y = 0; y < kHeight; ++y) {
 		for (int32_t x = 0; x < kWidth; x++) {
 			const uint8_t lit = norns(x + y * kWidth);
-			image[y][x] = lit != 0 ? colours::white_full.adjust(lit, 1) : colours::black;
+			image[y][x] = lit != 0 ? colors::white_full.adjust(lit, 1) : colors::black;
 		}
 	}
 }

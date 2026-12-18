@@ -37,7 +37,6 @@
 #include "project/lane_write_scope.h"
 #include "support/browser_host_fake.h"
 #include "support/peak_seed.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -106,7 +105,7 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/browser_request_printer.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 
 #include "support/record_state.h"
 
@@ -124,7 +123,6 @@
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -140,6 +138,10 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -1003,7 +1005,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`), zoomed all the way out.
 		const deluge::ui::views::waveform::WaveformView view =
 		    deluge::ui::views::waveform::WaveformView::open(sample->lengthInSamples, std::nullopt);
-		RGB legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)waveformRenderer.renderFullScreen(sample, static_cast<uint64_t>(view.scroll()),
 		                                        static_cast<uint64_t>(view.zoom()), legacy);
 		int32_t differ = 0;
@@ -1011,7 +1013,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				differ += r.fake.grid().grid().at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == legacy[y][x] ? 0 : 1;
-				lit += legacy[y][x] == RGB{} ? 0 : 1;
+				lit += legacy[y][x] == Color{} ? 0 : 1;
 			}
 		}
 		expect(lit).to_be_greater_than(0);
@@ -1021,8 +1023,8 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 	it("Q34: a reversed single row waits for its last source column; main reads column -1 and draws it blank", _ {
 		// Clusters 0-29 scanned: at two clusters a column, source columns 0-14 are answered and 15 is pending.
 		Sample* sample = make_overview_sample(30);
-		RGB row[kDisplayWidth + kSideBarWidth]{};
-		const RGB colour{.r = 255, .g = 255, .b = 255};
+		Color row[kDisplayWidth + kSideBarWidth]{};
+		const Color colour{.r = 255, .g = 255, .b = 255};
 		// `origin/main:src/deluge/gui/waveform/waveform_renderer.cpp` `WaveformRenderer::renderAsSingleRow` asks
 		// about source columns [-1, 15): it draws, column 15 blank.
 		expect(waveformRenderer.renderAsSingleRow(sample, 0, 32768, row, nullptr, colour, true, 0, kDisplayWidth))
@@ -1055,7 +1057,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		for (uint8_t x = 0; x < kDisplayWidth; x++) {
 			for (uint8_t y = 0; y < kDisplayHeight; y++) {
 				differ += first.at(x, y) == r.fake.grid().grid().at(x, y) ? 0 : 1;
-				lit += first.at(x, y) == RGB{} ? 0 : 1;
+				lit += first.at(x, y) == Color{} ? 0 : 1;
 			}
 		}
 		expect(lit).to_be_greater_than(0);
@@ -3725,10 +3727,10 @@ describe browser_favourites("scenes::browser::BrowserScene the favourites row", 
 		Rig r;
 		r.open_and_land(context_of(f), BrowserId::Sample);
 		expect(fake.category).to_equal(std::string{"SAMPLES"});
-		expect(r.fake.grid().grid().at(2, 7)).to_equal(RGB{}); // no keyboard yet: the root view's
+		expect(r.fake.grid().grid().at(2, 7)).to_equal(Color{}); // no keyboard yet: the root view's
 		tap(r, 9, 7);
 		r.settle();
-		const std::array<RGB, 16> want = deluge::ui::widgets::grid::favourite_row_colours(fake.slots);
+		const std::array<Color, 16> want = deluge::ui::widgets::grid::favourite_row_colours(fake.slots);
 		for (uint8_t x = 0; x < 16; x++) {
 			expect(r.fake.grid().grid().at(x, 7)).to_equal(want[x]);
 		}
@@ -3856,7 +3858,7 @@ describe browser_favourites("scenes::browser::BrowserScene the favourites row", 
 		expect(browser_scene().favourite_row()).to_equal(6);
 		tap(r, 9, 7);
 		r.settle();
-		const std::array<RGB, 16> banks = deluge::ui::widgets::grid::favourite_bank_colours();
+		const std::array<Color, 16> banks = deluge::ui::widgets::grid::favourite_bank_colours();
 		expect(r.fake.grid().grid().at(5, 7)).to_equal(banks[5]);
 		tap(r, 5, 7);
 		expect(fake.bank).to_equal(uint8_t(5));

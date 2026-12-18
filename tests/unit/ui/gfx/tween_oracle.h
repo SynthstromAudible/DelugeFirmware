@@ -5,7 +5,7 @@
 /// from `src/deluge/hid/led/pad_leds.cpp`. They exist so `ui/gfx/grid/tween.cpp` can be written
 /// idiomatically (runtime `PadGrid` dimensions, hoisted invariants, helpers factored out) while
 /// still being byte-compared against the legacy arithmetic it claims parity with. Deliberately NOT
-/// written in terms of the toolkit: fixed 8x18 `RGB` arrays indexed `image[y][x]`, the legacy
+/// written in terms of the toolkit: fixed 8x18 `Color` arrays indexed `image[y][x]`, the legacy
 /// variable names, the legacy control flow, and local copies of the fixed-point helpers.
 ///
 /// Occupancy stays a real input here -- `renderExplodeAnimation` and
@@ -25,13 +25,13 @@
 /// invisible to the byte-compares below; `kSineSmall` is pinned by `dsp_tables_spec`'s fingerprint, and
 /// `kExpTableSmall` was checked against the legacy lookup table by eye, entry for entry.
 #include "base/small_tables.h"
-#include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <limits>
 
 import deluge.base.bits;
+import deluge.ui.gfx.color;
 
 namespace legacy {
 
@@ -42,7 +42,7 @@ constexpr int32_t kSideBarWidth = 2;
 constexpr int32_t kDisplayHeight = 8;
 constexpr int32_t kTotalWidth = kDisplayWidth + kSideBarWidth;
 
-using Image = RGB[kDisplayHeight][kTotalWidth];
+using Image = deluge::ui::gfx::Color[kDisplayHeight][kTotalWidth];
 using OccupancyMask = uint8_t[kDisplayHeight][kTotalWidth];
 
 /// @brief Transcription of util/const_functions.h's `rshift_round`: shift right with
@@ -63,8 +63,9 @@ inline uint32_t rshift_round(uint32_t value, uint32_t rshift) {
 /// @param occupancyMask                In/out: existing coverage (0..64), updated by the blend.
 /// @param occupancyFromWhichColourCame Unused; kept because the legacy signature carried it.
 /// @return The blended pixel colour.
-inline RGB drawSquare(const RGB& squareColour, int32_t intensity, const RGB& square, uint8_t* occupancyMask,
-                      int32_t occupancyFromWhichColourCame) {
+inline deluge::ui::gfx::Color drawSquare(const deluge::ui::gfx::Color& squareColour, int32_t intensity,
+                                         const deluge::ui::gfx::Color& square, uint8_t* occupancyMask,
+                                         int32_t occupancyFromWhichColourCame) {
 	(void)occupancyFromWhichColourCame;
 	int32_t modifiedIntensity = intensity;
 	int32_t colourRemainingAmount = 65536;
@@ -76,14 +77,14 @@ inline RGB drawSquare(const RGB& squareColour, int32_t intensity, const RGB& squ
 	    static_cast<int32_t>(rshift_round(static_cast<uint32_t>(*occupancyMask * colourRemainingAmount), 16))
 	    + static_cast<int32_t>(rshift_round(static_cast<uint32_t>(modifiedIntensity), 10));
 	*occupancyMask = static_cast<uint8_t>(std::min<int32_t>(64, newOccupancyMaskValue));
-	return RGB::blend2(square, squareColour, static_cast<uint32_t>(colourRemainingAmount),
-	                   static_cast<uint32_t>(modifiedIntensity));
+	return deluge::ui::gfx::Color::blend2(square, squareColour, static_cast<uint32_t>(colourRemainingAmount),
+	                                      static_cast<uint32_t>(modifiedIntensity));
 }
 
 /// @brief Whether `c` is not pure black.
 /// @param c Colour to test.
 /// @return True if any channel of `c` is non-zero.
-inline bool anythingHere(const RGB& c) {
+inline bool anythingHere(const deluge::ui::gfx::Color& c) {
 	return (c.r | c.g | c.b) != 0;
 }
 
@@ -101,11 +102,11 @@ inline bool anythingHere(const RGB& c) {
 /// @param explodeAnimationXWidthBig  Explosion width, Q16.16.
 /// @param explodeAnimationYOriginBig Explosion origin Y, Q16.16.
 /// @param image                      Out: the rendered frame (8x18, no margin).
-inline void renderExplodeAnimation(const RGB imageStore[kDisplayHeight + 2][kTotalWidth],
+inline void renderExplodeAnimation(const deluge::ui::gfx::Color imageStore[kDisplayHeight + 2][kTotalWidth],
                                    const uint8_t occupancyMaskStore[kDisplayHeight + 2][kTotalWidth],
                                    int32_t explodedness, int32_t explodeAnimationXStartBig,
                                    int32_t explodeAnimationXWidthBig, int32_t explodeAnimationYOriginBig, Image image) {
-	std::memset(image, 0, sizeof(RGB) * kDisplayHeight * kTotalWidth);
+	std::memset(image, 0, sizeof(deluge::ui::gfx::Color) * kDisplayHeight * kTotalWidth);
 	OccupancyMask occupancyMask;
 	std::memset(occupancyMask, 0, sizeof(occupancyMask));
 
@@ -202,7 +203,7 @@ inline void renderExplodeAnimation(const RGB imageStore[kDisplayHeight + 2][kTot
 /// @param progress             Expandedness, 0..65536 (collapsing callers pass `65536 - t`).
 /// @param image                In/out: pre-filled with the destination frame; rows in transit are
 ///                             blended in over it.
-inline void renderInstrumentClipCollapseAnimation(const RGB imageStore[kDisplayHeight][kTotalWidth],
+inline void renderInstrumentClipCollapseAnimation(const deluge::ui::gfx::Color imageStore[kDisplayHeight][kTotalWidth],
                                                   const uint8_t occupancyMaskStore[kDisplayHeight][kTotalWidth],
                                                   const uint8_t destinationOccupied[kDisplayHeight][kTotalWidth],
                                                   const int16_t animatedRowGoingFrom[kDisplayHeight],
@@ -233,7 +234,7 @@ inline void renderInstrumentClipCollapseAnimation(const RGB imageStore[kDisplayH
 			if (!occupancyMaskStore[i][col]) {
 				continue;
 			}
-			RGB squareColours = imageStore[i][col];
+			deluge::ui::gfx::Color squareColours = imageStore[i][col];
 			int32_t intensity1 = intensity1Array[i];
 			int32_t intensity2 = intensity2Array[i];
 
@@ -266,7 +267,8 @@ inline void renderInstrumentClipCollapseAnimation(const RGB imageStore[kDisplayH
 /// @param drawingAnything                Out: set true if any sampled source pixel was non-black.
 inline void renderZoomedSquare(int32_t outputSquareStartOnSourceImage, int32_t outputSquareEndOnSourceImage,
                                uint32_t sourceImageTimesBiggerThanNormal, uint32_t sourceImageFade, uint32_t* output,
-                               const RGB* inputImageRow, int32_t inputImageWidth, bool* drawingAnything) {
+                               const deluge::ui::gfx::Color* inputImageRow, int32_t inputImageWidth,
+                               bool* drawingAnything) {
 	int32_t outImageStartSquareLeftEdge =
 	    static_cast<int32_t>(static_cast<uint32_t>(outputSquareStartOnSourceImage) & ~static_cast<uint32_t>(65535));
 	for (int32_t sourceSquareLeftEdge = std::max<int32_t>(0, outImageStartSquareLeftEdge); true;
@@ -308,9 +310,10 @@ inline void renderZoomedSquare(int32_t outputSquareStartOnSourceImage, int32_t o
 /// @param zoomPinSquare                On-screen anchor both images are pinned to, Q16.16.
 /// @param image                        Out: the rendered frame; only the main columns are written.
 inline void renderZoomWithProgress(int32_t inImageTimesBiggerThanNative, uint32_t inImageFadeAmount,
-                                   int8_t zoomMagnitude, const RGB innerImage[kDisplayHeight][kTotalWidth],
-                                   const RGB outerImage[kDisplayHeight][kTotalWidth], int32_t zoomPinSquare,
-                                   Image image) {
+                                   int8_t zoomMagnitude,
+                                   const deluge::ui::gfx::Color innerImage[kDisplayHeight][kTotalWidth],
+                                   const deluge::ui::gfx::Color outerImage[kDisplayHeight][kTotalWidth],
+                                   int32_t zoomPinSquare, Image image) {
 	uint32_t outImageTimesBiggerThanNative = static_cast<uint32_t>(inImageTimesBiggerThanNative) << zoomMagnitude;
 	uint32_t inImageTimesSmallerThanNative = 4294967295u / static_cast<uint32_t>(inImageTimesBiggerThanNative);
 	uint32_t outImageTimesSmallerThanNative = 4294967295u / outImageTimesBiggerThanNative;
@@ -388,7 +391,7 @@ inline void renderZoomWithProgress(int32_t inImageTimesBiggerThanNative, uint32_
 				}
 			}
 			else {
-				image[yDisplay][xDisplay] = RGB{0, 0, 0};
+				image[yDisplay][xDisplay] = deluge::ui::gfx::Color{0, 0, 0};
 			}
 		}
 	}
@@ -404,9 +407,9 @@ inline void renderZoomWithProgress(int32_t inImageTimesBiggerThanNative, uint32_
 /// @param zoomPinSquare      On-screen anchor both images are pinned to, Q16.16.
 /// @param transitionProgress Animation position, 0..65536.
 /// @param image              Out: the rendered frame.
-inline void renderZoom(const RGB innerImage[kDisplayHeight][kTotalWidth],
-                       const RGB outerImage[kDisplayHeight][kTotalWidth], bool zoomingIn, int8_t zoomMagnitude,
-                       int32_t zoomPinSquare, int32_t transitionProgress, Image image) {
+inline void renderZoom(const deluge::ui::gfx::Color innerImage[kDisplayHeight][kTotalWidth],
+                       const deluge::ui::gfx::Color outerImage[kDisplayHeight][kTotalWidth], bool zoomingIn,
+                       int8_t zoomMagnitude, int32_t zoomPinSquare, int32_t transitionProgress, Image image) {
 	if (!zoomingIn) {
 		transitionProgress = 65536 - transitionProgress;
 	}

@@ -24,8 +24,6 @@
 #include "instruments/classic/params.h"
 #include "project/device_settings.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -38,6 +36,8 @@
 #include "ui/widgets/core/input.h"
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::scenes::menu {
 
 static_assert(kShortcutCols == deluge::ui::gfx::grid::kDelugeGrid.main_cols
@@ -46,30 +46,30 @@ static_assert(kShortcutCols == deluge::ui::gfx::grid::kDelugeGrid.main_cols
 
 namespace {
 
-namespace c = deluge::gui::colours;
+namespace c = deluge::ui::gfx::colors;
 
-constexpr RGB kSample = c::green;
-constexpr RGB kMainOsc = c::blue;
-constexpr RGB kFmOsc = c::purple;
-constexpr RGB kSynthGlobal = c::amber;
-constexpr RGB kWaveshape = c::red;
-constexpr RGB kNoise = c::darkblue;
-constexpr RGB kEnv = c::green;
-constexpr RGB kLfo = c::pastel::green;
-constexpr RGB kArp = c::pastel::blue;
-constexpr RGB kSidechain = c::yellow_orange;
-constexpr RGB kFilter = c::red_orange;
-constexpr RGB kEq = c::magenta;
-constexpr RGB kFx = c::orange;
-constexpr RGB kReverb = c::red;
-constexpr RGB kDelay = c::cyan;
-constexpr RGB kNone = c::black;
-constexpr RGB kMeta = c::white;
+constexpr gfx::Color kSample = c::green;
+constexpr gfx::Color kMainOsc = c::blue;
+constexpr gfx::Color kFmOsc = c::purple;
+constexpr gfx::Color kSynthGlobal = c::amber;
+constexpr gfx::Color kWaveshape = c::red;
+constexpr gfx::Color kNoise = c::darkblue;
+constexpr gfx::Color kEnv = c::green;
+constexpr gfx::Color kLfo = c::pastel::green;
+constexpr gfx::Color kArp = c::pastel::blue;
+constexpr gfx::Color kSidechain = c::yellow_orange;
+constexpr gfx::Color kFilter = c::red_orange;
+constexpr gfx::Color kEq = c::magenta;
+constexpr gfx::Color kFx = c::orange;
+constexpr gfx::Color kReverb = c::red;
+constexpr gfx::Color kDelay = c::cyan;
+constexpr gfx::Color kNone = c::black;
+constexpr gfx::Color kMeta = c::white;
 
 } // namespace
 
 // clang-format off
-const std::array<std::array<RGB, kShortcutRows>, kShortcutCols> kShortcutColours = {{
+constexpr std::array<std::array<gfx::Color, kShortcutRows>, kShortcutCols> kShortcutColours = {{
     {{kSample,      kSample,      kSample,      kSample,      kSample,      kSample,    kSample,    kSample}},
     {{kSample,      kSample,      kSample,      kSample,      kSample,      kSample,    kSample,    kSample}},
     {{kMainOsc,     kMainOsc,     kMainOsc,     kMainOsc,     kMainOsc,     kMainOsc,   kMainOsc,   kNoise}},
@@ -89,7 +89,7 @@ const std::array<std::array<RGB, kShortcutRows>, kShortcutCols> kShortcutColours
 }};
 
 // Rows bottom to top: the LFO, the pitch envelope and globals, then operators 1 to 6.
-const std::array<std::array<RGB, kShortcutRows>, kShortcutCols> kDxShortcutColours = {{
+constexpr std::array<std::array<gfx::Color, kShortcutRows>, kShortcutCols> kDxShortcutColours = {{
     {{c::pastel::blue,  c::pastel::green, c::cyan,   c::cyan,   c::cyan,   c::cyan,   c::cyan,   c::cyan}},
     {{c::pastel::blue,  c::pastel::green, c::cyan,   c::cyan,   c::cyan,   c::cyan,   c::cyan,   c::cyan}},
     {{c::pastel::blue,  c::pastel::green, c::cyan,   c::cyan,   c::cyan,   c::cyan,   c::cyan,   c::cyan}},
@@ -125,8 +125,8 @@ bool other_source_pad_held(const deluge::ui::widgets::core::PadMask& held, uint8
 	return false;
 }
 
-RGB shortcut_colour(const MenuContext& ctx, project::ShortcutsVersion version, uint8_t x, uint8_t y,
-                    bool ask_relevance) {
+gfx::Color shortcut_colour(const MenuContext& ctx, project::ShortcutsVersion version, uint8_t x, uint8_t y,
+                           bool ask_relevance) {
 	const Node* node = shortcut_node(ctx.root, version, false, x, y);
 	if (node == nullptr) {
 		return kNone;

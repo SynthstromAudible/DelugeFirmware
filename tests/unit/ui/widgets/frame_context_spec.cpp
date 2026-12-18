@@ -1,7 +1,6 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/frame_context.h"
@@ -17,9 +16,9 @@
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/scroll_text.h"
 
+#include "support/printers/color_printer.h"
 #include "support/printers/frame_context_printer.h"
 #include "support/printers/geometry_printer.h"
-#include "support/printers/rgb_printer.h"
 #include <algorithm>
 #include <array>
 
@@ -31,6 +30,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui;
 using deluge::ui::gfx::oled::FontId;
@@ -283,17 +286,17 @@ describe frame_context("ui::FrameContext", $ {
 		r.frame.region(GridRect{8, 0, 8, 8}, false, [&](GridFrame& f) {
 			expect(f.focused()).to_be_false();
 			expect(int(f.turn())).to_equal(0);          // encoders are masked ...
-			const widgets::core::Response hit = f.pad(2, 2, RGB{1, 2, 3});
+			const widgets::core::Response hit = f.pad(2, 2, Color{1, 2, 3});
 			expect(hit.pressed).to_be_true();           // ... pads are not
 			expect(int(hit.velocity)).to_equal(88);
-			expect(f.pad(3, 2, RGB{4, 5, 6}).held).to_be_true();
+			expect(f.pad(3, 2, Color{4, 5, 6}).held).to_be_true();
 			expect(f.local_events().size()).to_equal(size_t(1));
 			expect(int(f.local_events()[0].x)).to_equal(2);
 			expect(f.first_press_in(GridRect{0, 0, 8, 8}).has_value()).to_be_true();
 			expect(f.held_pads().test(11, 2)).to_be_true();
-			expect(f.peek(2, 2)).to_equal(RGB{1, 2, 3});
+			expect(f.peek(2, 2)).to_equal(Color{1, 2, 3});
 		});
-		expect(r.grid.at(10, 2)).to_equal(RGB{1, 2, 3});   // and it painted, as always
+		expect(r.grid.at(10, 2)).to_equal(Color{1, 2, 3});   // and it painted, as always
 	});
 
 	it("a covered root frame reports no presses, held pads, shift or select-held, in every region", _ {
@@ -307,15 +310,15 @@ describe frame_context("ui::FrameContext", $ {
 		expect(covered.shift()).to_be_false();
 		expect(covered.select_held()).to_be_false();
 		covered.region(GridRect{8, 0, 8, 8}, false, [&](GridFrame& f) {
-			const widgets::core::Response hit = f.pad(2, 2, RGB{1, 2, 3});
+			const widgets::core::Response hit = f.pad(2, 2, Color{1, 2, 3});
 			expect(hit.pressed).to_be_false();
-			expect(f.pad(3, 2, RGB{4, 5, 6}).held).to_be_false();
+			expect(f.pad(3, 2, Color{4, 5, 6}).held).to_be_false();
 			expect(f.local_events().size()).to_equal(size_t(0));
 			expect(f.first_press_in(GridRect{0, 0, 8, 8}).has_value()).to_be_false();
 			expect(f.held_pads().test(11, 2)).to_be_false();
 			expect(f.shift()).to_be_false();
 		});
-		expect(r.grid.at(10, 2)).to_equal(RGB{1, 2, 3}); // it still paints
+		expect(r.grid.at(10, 2)).to_equal(Color{1, 2, 3}); // it still paints
 
 		uitest::Rig48 o;
 		o.input.shift = true;
@@ -334,12 +337,12 @@ describe frame_context("ui::FrameContext", $ {
 			expect(f.visible()).to_equal(GridRect{0, 0, 4, 4});
 			// Local coordinates are measured from the *requested* corner either way, so a pad
 			// inside the granted part lands where the component thinks it does ...
-			expect(f.pad(3, 3, RGB{9, 9, 9}).pressed).to_be_false();
+			expect(f.pad(3, 3, Color{9, 9, 9}).pressed).to_be_false();
 			// ... and one outside it is dropped rather than wrapped onto another pad.
-			f.pad(5, 0, RGB{7, 7, 7});
+			f.pad(5, 0, Color{7, 7, 7});
 		});
-		expect(r.grid.at(17, 7)).to_equal(RGB{9, 9, 9});
-		expect(r.grid.at(0, 4)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(17, 7)).to_equal(Color{9, 9, 9});
+		expect(r.grid.at(0, 4)).to_equal(Color{0, 0, 0});
 
 		// An OLED region overhanging its parent answers the same way.
 		uitest::Rig48 o;
@@ -595,9 +598,9 @@ describe frame_context("ui::FrameContext", $ {
 		g.input.turn = 1;
 		GridFrame none_root = root_grid_frame(g.grid, g.ctx, widgets::core::InputMask::none());
 		expect(int(none_root.turn())).to_equal(0);
-		const widgets::core::Response hit = none_root.pad(2, 2, RGB{9, 9, 9});
+		const widgets::core::Response hit = none_root.pad(2, 2, Color{9, 9, 9});
 		expect(hit.pressed).to_be_true();
-		expect(g.grid.at(2, 2)).to_equal(RGB{9, 9, 9});
+		expect(g.grid.at(2, 2)).to_equal(Color{9, 9, 9});
 		expect(g.ctx.claims.any()).to_be_false();
 	});
 });

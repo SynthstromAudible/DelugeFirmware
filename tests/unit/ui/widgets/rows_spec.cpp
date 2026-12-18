@@ -1,11 +1,9 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/rows.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstdint>
 #include <span>
@@ -15,29 +13,33 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 using deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
 // `row` and `clip_row`, the two components every pad view's `renderRow` is made of. `clip_row` is
 // a direct port of `NoteRow::renderRow`'s colour rules, so the colours below are spelled as the
-// legacy expressions -- `colour.adjustFractional((65 + v + v / 2) << 8, 255 << 8)` and the two
+// legacy expressions -- `colour.adjust_fractional((65 + v + v / 2) << 8, 255 << 8)` and the two
 // derived colours -- and never as literals a port could drift from silently.
 
 namespace {
 // The row's three colours, as a view derives them before calling `NoteRow::renderRow`: the base
-// colour plus `RGB::forTail()` / `RGB::forBlur()`.
-constexpr RGB kBase = RGB{200, 100, 50};
-const RGB kTail = kBase.forTail();
-const RGB kBlur = kBase.forBlur();
+// colour plus `Color::for_tail()` / `Color::for_blur()`.
+constexpr Color kBase = Color{200, 100, 50};
+const Color kTail = kBase.for_tail();
+const Color kBlur = kBase.for_blur();
 
 /// Transcribed here from legacy's `NoteRow::renderRow`, so the spec asserts against legacy's
 /// arithmetic rather than against the port's own.
-RGB velocity_colour(RGB colour, uint8_t velocity) {
-	return colour.adjustFractional(static_cast<uint16_t>((65 + velocity + (velocity / 2)) << 8),
-	                               static_cast<uint16_t>(255 << 8));
+Color velocity_colour(Color colour, uint8_t velocity) {
+	return colour.adjust_fractional(static_cast<uint16_t>((65 + velocity + (velocity / 2)) << 8),
+	                                static_cast<uint16_t>(255 << 8));
 }
 } // namespace
 
@@ -57,8 +59,8 @@ describe rows("ui::widgets::grid rows", $ {
 		expect(r.grid.at(0, 2)).to_equal(velocity_colour(kBase, 127));   // starts exactly on the square
 		expect(r.grid.at(1, 2)).to_equal(kTail);                         // continuing
 		expect(r.grid.at(2, 2)).to_equal(kTail);
-		expect(r.grid.at(3, 2)).to_equal(RGB{0, 0, 0});                  // past the note: cleared
-		expect(r.grid.at(4, 2)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(3, 2)).to_equal(Color{0, 0, 0});                  // past the note: cleared
+		expect(r.grid.at(4, 2)).to_equal(Color{0, 0, 0});
 		expect(r.grid.at(5, 2)).to_equal(kBlur);                         // starts within the square
 		// At full velocity the fraction is 255 << 8 over 255 << 8, i.e. the row colour itself.
 		expect(r.grid.at(0, 2)).to_equal(kBase);
@@ -75,7 +77,7 @@ describe rows("ui::widgets::grid rows", $ {
 		// is a quarter-ish of the row colour, never black, and never the full colour.
 		expect(int(r.grid.at(1, 0).r)).to_equal(int(kBase.r) * ((65 + 0) << 8) / (255 << 8));
 		expect(r.grid.at(1, 0)).not_().to_equal(kBase);
-		expect(r.grid.at(1, 0)).not_().to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(1, 0)).not_().to_equal(Color{0, 0, 0});
 	});
 	it("draws no tail when the note does not allow one", _ {
 		uitest::GridRig r;
@@ -83,17 +85,17 @@ describe rows("ui::widgets::grid rows", $ {
 		const NoteCell notes[] = {{.start_col = 4, .len_cols = 4, .velocity = 127, .starts_within = false, .tail = false}};
 		clip_row(r.frame, 3, ClipRowData{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur, .notes = notes});
 		expect(r.grid.at(4, 3)).to_equal(velocity_colour(kBase, 127));
-		expect(r.grid.at(5, 3)).to_equal(RGB{0, 0, 0});
-		expect(r.grid.at(6, 3)).to_equal(RGB{0, 0, 0});
-		expect(r.grid.at(7, 3)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(5, 3)).to_equal(Color{0, 0, 0});
+		expect(r.grid.at(6, 3)).to_equal(Color{0, 0, 0});
+		expect(r.grid.at(7, 3)).to_equal(Color{0, 0, 0});
 	});
 	it("clears an empty row, and clears one that had been painted", _ {
 		uitest::GridRig r;
-		r.frame.pad(3, 6, RGB{9, 9, 9});
+		r.frame.pad(3, 6, Color{9, 9, 9});
 		const NoteCell none[] = {};
 		clip_row(r.frame, 6, ClipRowData{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur,
 		                                 .notes = std::span<const NoteCell>(none, 0)});
-		expect(r.grid.at(3, 6)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(3, 6)).to_equal(Color{0, 0, 0});
 		expect(r.state()).to_equal(std::string(""));
 	});
 	it("paints the playhead column over the notes, in the driver's flash colour", _ {
@@ -102,14 +104,14 @@ describe rows("ui::widgets::grid rows", $ {
 		ClipRowData data{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur, .notes = notes, .playhead_col = 2};
 		clip_row(r.frame, 4, data);
 		// PadLEDs::flashColours[0].
-		expect(r.grid.at(2, 4)).to_equal(RGB{130, 120, 130});
-		expect(kPlayheadColour).to_equal(RGB{130, 120, 130});
+		expect(r.grid.at(2, 4)).to_equal(Color{130, 120, 130});
+		expect(kPlayheadColour).to_equal(Color{130, 120, 130});
 		expect(r.grid.at(1, 4)).to_equal(kTail);      // its neighbours are untouched
 		expect(r.grid.at(3, 4)).to_equal(kTail);
 		// A playhead on a column with no note still lights.
 		ClipRowData empty{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur, .playhead_col = 9};
 		clip_row(r.frame, 5, empty);
-		expect(r.grid.at(9, 5)).to_equal(RGB{130, 120, 130});
+		expect(r.grid.at(9, 5)).to_equal(Color{130, 120, 130});
 	});
 	it("lets a note's start win the column another note's tail crosses", _ {
 		uitest::GridRig r;
@@ -132,7 +134,7 @@ describe rows("ui::widgets::grid rows", $ {
 		expect(r.grid.at(0, 2)).to_equal(kTail);
 		expect(r.grid.at(1, 2)).to_equal(kTail);
 		expect(r.grid.at(2, 2)).to_equal(kTail);
-		expect(r.grid.at(3, 2)).to_equal(RGB{0, 0, 0});   // the note ends before column 3
+		expect(r.grid.at(3, 2)).to_equal(Color{0, 0, 0});   // the note ends before column 3
 		// The start colour appears nowhere: the start square is off the window, not clamped onto it.
 		for (uint8_t x = 0; x < 16; x++) {
 			expect(r.grid.at(x, 2)).not_().to_equal(velocity_colour(kBase, 127));
@@ -140,7 +142,7 @@ describe rows("ui::widgets::grid rows", $ {
 		// A note with no tails and a negative start draws nothing at all.
 		const NoteCell no_tail[] = {{.start_col = -1, .len_cols = 4, .velocity = 127, .starts_within = false, .tail = false}};
 		clip_row(r.frame, 4, ClipRowData{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur, .notes = no_tail});
-		expect(r.grid.at(0, 4)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(0, 4)).to_equal(Color{0, 0, 0});
 	});
 	it("wraps a note's tail around the end of the loop, as legacy's tryGetLast arm does", _ {
 		uitest::GridRig r;
@@ -160,35 +162,35 @@ describe rows("ui::widgets::grid rows", $ {
 		expect(r.grid.at(15, 5)).to_equal(kTail);
 		expect(r.grid.at(0, 5)).to_equal(kTail);                          // wrapped round
 		expect(r.grid.at(1, 5)).to_equal(kTail);
-		expect(r.grid.at(2, 5)).to_equal(RGB{0, 0, 0});
-		expect(r.grid.at(13, 5)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(2, 5)).to_equal(Color{0, 0, 0});
+		expect(r.grid.at(13, 5)).to_equal(Color{0, 0, 0});
 	});
 	it("composites note rows into one grid row when overwrite_existing is false", _ {
 		uitest::GridRig r;
 		// InstrumentClip::renderAsSingleRow renders every
 		// note row into the same image row with overwriteExisting = false and its own colour triple
 		// Two calls, two colours, one row.
-		constexpr RGB kOther{0, 80, 160};
-		const RGB kOtherTail = kOther.forTail();
+		constexpr Color kOther{0, 80, 160};
+		const Color kOtherTail = kOther.for_tail();
 		const NoteCell low[] = {{.start_col = 0, .len_cols = 2, .velocity = 127, .starts_within = false, .tail = true}};
 		const NoteCell high[] = {{.start_col = 4, .len_cols = 2, .velocity = 127, .starts_within = false, .tail = true}};
-		r.frame.pad(9, 0, RGB{3, 3, 3});   // some other component's pixel, further right
+		r.frame.pad(9, 0, Color{3, 3, 3});   // some other component's pixel, further right
 		clip_row(r.frame, 0, ClipRowData{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur,
 		                                 .notes = low, .overwrite_existing = false});
 		clip_row(r.frame, 0, ClipRowData{.colour = kOther, .tail_colour = kOtherTail,
-		                                 .blur_colour = kOther.forBlur(), .notes = high,
+		                                 .blur_colour = kOther.for_blur(), .notes = high,
 		                                 .overwrite_existing = false});
 		expect(r.grid.at(0, 0)).to_equal(velocity_colour(kBase, 127));
 		expect(r.grid.at(1, 0)).to_equal(kTail);
 		expect(r.grid.at(4, 0)).to_equal(velocity_colour(kOther, 127));
 		expect(r.grid.at(5, 0)).to_equal(kOtherTail);
-		expect(r.grid.at(2, 0)).to_equal(RGB{0, 0, 0});   // touched by neither call
-		expect(r.grid.at(9, 0)).to_equal(RGB{3, 3, 3});   // and cleared by neither
+		expect(r.grid.at(2, 0)).to_equal(Color{0, 0, 0});   // touched by neither call
+		expect(r.grid.at(9, 0)).to_equal(Color{3, 3, 3});   // and cleared by neither
 		// The same call with overwrite_existing at its default clears everything else away.
 		clip_row(r.frame, 0, ClipRowData{.colour = kOther, .tail_colour = kOtherTail,
-		                                 .blur_colour = kOther.forBlur(), .notes = high});
-		expect(r.grid.at(0, 0)).to_equal(RGB{0, 0, 0});
-		expect(r.grid.at(9, 0)).to_equal(RGB{0, 0, 0});
+		                                 .blur_colour = kOther.for_blur(), .notes = high});
+		expect(r.grid.at(0, 0)).to_equal(Color{0, 0, 0});
+		expect(r.grid.at(9, 0)).to_equal(Color{0, 0, 0});
 		expect(r.grid.at(4, 0)).to_equal(velocity_colour(kOther, 127));
 	});
 	it("hit-tests only the columns a composited call paints", _ {
@@ -247,26 +249,26 @@ describe rows("ui::widgets::grid rows", $ {
 	});
 	it("paints only the frame it is given, so a region keeps the sidebar out of it", _ {
 		uitest::GridRig r;
-		r.frame.pad(16, 1, RGB{5, 5, 5});
-		r.frame.pad(17, 1, RGB{6, 6, 6});
+		r.frame.pad(16, 1, Color{5, 5, 5});
+		r.frame.pad(17, 1, Color{6, 6, 6});
 		const NoteCell notes[] = {{.start_col = 0, .len_cols = 18, .velocity = 127, .starts_within = false, .tail = true}};
 		r.frame.region(Rect{0, 0, 16, 8}, [&](GridFrame& main) {
 			clip_row(main, 1, ClipRowData{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur, .notes = notes});
 		});
 		expect(r.grid.at(15, 1)).to_equal(kTail);
-		expect(r.grid.at(16, 1)).to_equal(RGB{5, 5, 5});   // untouched by a 16-wide frame
-		expect(r.grid.at(17, 1)).to_equal(RGB{6, 6, 6});
+		expect(r.grid.at(16, 1)).to_equal(Color{5, 5, 5});   // untouched by a 16-wide frame
+		expect(r.grid.at(17, 1)).to_equal(Color{6, 6, 6});
 	});
 	it("reports the pressed column in `index` and the pad's own velocity in `velocity`", _ {
 		uitest::GridRig r;
-		const std::array<RGB, 4> cells{RGB{1, 1, 1}, RGB{2, 2, 2}, RGB{3, 3, 3}, RGB{4, 4, 4}};
+		const std::array<Color, 4> cells{Color{1, 1, 1}, Color{2, 2, 2}, Color{3, 3, 3}, Color{4, 4, 4}};
 		widgets::core::PadEvent ev[] = {{2, 3, 90, true}};
 		r.input.pads = ev;
 		const widgets::core::Response pressed = row(r.frame, 3, cells);
 		expect(pressed.pressed).to_be_true();
 		expect(int(pressed.index)).to_equal(2);             // the column itself, not x + 1
 		expect(int(pressed.velocity)).to_equal(90);         // a real velocity, not an encoding
-		expect(r.grid.at(2, 3)).to_equal(RGB{3, 3, 3});
+		expect(r.grid.at(2, 3)).to_equal(Color{3, 3, 3});
 		// A row with no press reports index -1, and a different row does not see this one's event.
 		const widgets::core::Response quiet = row(r.frame, 4, cells);
 		expect(quiet.pressed).to_be_false();
@@ -275,7 +277,7 @@ describe rows("ui::widgets::grid rows", $ {
 	});
 	it("reports the leftmost press, and ORs release and held across the row", _ {
 		uitest::GridRig r;
-		const std::array<RGB, 8> cells{};
+		const std::array<Color, 8> cells{};
 		widgets::core::PadEvent ev[] = {{5, 2, 40, true}, {1, 2, 90, true}, {7, 2, 0, false}};
 		r.input.pads = ev;
 		r.input.held_pads.set(3, 2, true);
@@ -287,15 +289,15 @@ describe rows("ui::widgets::grid rows", $ {
 	});
 	it("stops at the frame's width and at the span's end", _ {
 		uitest::GridRig r;
-		const std::array<RGB, 20> wide{[] { std::array<RGB, 20> a{}; for (auto& c : a) { c = RGB{7, 7, 7}; } return a; }()};
+		const std::array<Color, 20> wide{[] { std::array<Color, 20> a{}; for (auto& c : a) { c = Color{7, 7, 7}; } return a; }()};
 		r.frame.region(Rect{0, 0, 4, 8}, [&](GridFrame& f) { row(f, 0, wide); });
-		expect(r.grid.at(3, 0)).to_equal(RGB{7, 7, 7});
-		expect(r.grid.at(4, 0)).to_equal(RGB{0, 0, 0});    // past the region
-		const std::array<RGB, 2> few{RGB{8, 8, 8}, RGB{8, 8, 8}};
-		r.frame.pad(2, 7, RGB{3, 3, 3});
+		expect(r.grid.at(3, 0)).to_equal(Color{7, 7, 7});
+		expect(r.grid.at(4, 0)).to_equal(Color{0, 0, 0});    // past the region
+		const std::array<Color, 2> few{Color{8, 8, 8}, Color{8, 8, 8}};
+		r.frame.pad(2, 7, Color{3, 3, 3});
 		row(r.frame, 7, few);
-		expect(r.grid.at(1, 7)).to_equal(RGB{8, 8, 8});
-		expect(r.grid.at(2, 7)).to_equal(RGB{3, 3, 3});    // a short span leaves the rest alone
+		expect(r.grid.at(1, 7)).to_equal(Color{8, 8, 8});
+		expect(r.grid.at(2, 7)).to_equal(Color{3, 3, 3});    // a short span leaves the rest alone
 	});
 	it("matches the recorded pad state", _ {
 		uitest::GridRig r;
@@ -309,7 +311,7 @@ describe rows("ui::widgets::grid rows", $ {
 			clip_row(main, 0, ClipRowData{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur, .notes = notes});
 			clip_row(main, 1, ClipRowData{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur,
 			                              .notes = notes, .playhead_col = 6});
-			const std::array<RGB, 4> cells{RGB{10, 0, 0}, RGB{0, 10, 0}, RGB{0, 0, 10}, RGB{10, 10, 10}};
+			const std::array<Color, 4> cells{Color{10, 0, 0}, Color{0, 10, 0}, Color{0, 0, 10}, Color{10, 10, 10}};
 			row(main, 3, cells);
 		});
 		// Every cell the golden carries is asserted here first, so the recording cannot pin a
@@ -320,40 +322,40 @@ describe rows("ui::widgets::grid rows", $ {
 		expect(r.grid.at(8, 0)).to_equal(velocity_colour(kBase, 32));
 		expect(r.grid.at(9, 0)).to_equal(kTail);
 		expect(r.grid.at(13, 0)).to_equal(velocity_colour(kBase, 100));
-		expect(r.grid.at(14, 0)).to_equal(RGB{0, 0, 0});   // the no-tail note's second column
+		expect(r.grid.at(14, 0)).to_equal(Color{0, 0, 0});   // the no-tail note's second column
 		expect(r.grid.at(6, 1)).to_equal(kPlayheadColour);
-		expect(r.grid.at(0, 3)).to_equal(RGB{10, 0, 0});
+		expect(r.grid.at(0, 3)).to_equal(Color{10, 0, 0});
 		expect_golden(self, "ui/widgets/clip_row_notes.state", r.state());
 	});
 	it("matches the recorded pad state for a composited row", _ {
 		uitest::GridRig r;
 		// One grid row built the way SessionView::renderRow builds it: three note rows, each with
 		// its own colour triple, composited with overwrite_existing = false, plus the playhead.
-		constexpr RGB kLow{200, 100, 50};
-		constexpr RGB kMid{0, 80, 160};
-		constexpr RGB kHigh{160, 0, 120};
+		constexpr Color kLow{200, 100, 50};
+		constexpr Color kMid{0, 80, 160};
+		constexpr Color kHigh{160, 0, 120};
 		const NoteCell low[] = {{.start_col = 0, .len_cols = 3, .velocity = 127, .starts_within = false, .tail = true}};
 		const NoteCell mid[] = {{.start_col = -2, .len_cols = 6, .velocity = 100, .starts_within = false, .tail = true},
 		                        {.start_col = 9, .len_cols = 1, .velocity = 64, .starts_within = true}};
 		const NoteCell high[] = {{.start_col = 12, .len_cols = 3, .velocity = 32, .starts_within = false, .tail = true}};
 		r.frame.region(Rect{0, 0, 16, 8}, [&](GridFrame& main) {
-			clip_row(main, 0, ClipRowData{.colour = kLow, .tail_colour = kLow.forTail(),
-			                              .blur_colour = kLow.forBlur(), .notes = low});
-			clip_row(main, 0, ClipRowData{.colour = kMid, .tail_colour = kMid.forTail(),
-			                              .blur_colour = kMid.forBlur(), .notes = mid,
+			clip_row(main, 0, ClipRowData{.colour = kLow, .tail_colour = kLow.for_tail(),
+			                              .blur_colour = kLow.for_blur(), .notes = low});
+			clip_row(main, 0, ClipRowData{.colour = kMid, .tail_colour = kMid.for_tail(),
+			                              .blur_colour = kMid.for_blur(), .notes = mid,
 			                              .overwrite_existing = false});
-			clip_row(main, 0, ClipRowData{.colour = kHigh, .tail_colour = kHigh.forTail(),
-			                              .blur_colour = kHigh.forBlur(), .notes = high, .playhead_col = 7,
+			clip_row(main, 0, ClipRowData{.colour = kHigh, .tail_colour = kHigh.for_tail(),
+			                              .blur_colour = kHigh.for_blur(), .notes = high, .playhead_col = 7,
 			                              .overwrite_existing = false});
 		});
-		expect(r.grid.at(0, 0)).to_equal(kMid.forTail());   // the middle row's leading tail, over the low row's start
-		expect(r.grid.at(2, 0)).to_equal(kMid.forTail());
-		expect(r.grid.at(3, 0)).to_equal(kMid.forTail());   // past the low row entirely
-		expect(r.grid.at(4, 0)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(0, 0)).to_equal(kMid.for_tail());   // the middle row's leading tail, over the low row's start
+		expect(r.grid.at(2, 0)).to_equal(kMid.for_tail());
+		expect(r.grid.at(3, 0)).to_equal(kMid.for_tail());   // past the low row entirely
+		expect(r.grid.at(4, 0)).to_equal(Color{0, 0, 0});
 		expect(r.grid.at(7, 0)).to_equal(kPlayheadColour);
-		expect(r.grid.at(9, 0)).to_equal(kMid.forBlur());
+		expect(r.grid.at(9, 0)).to_equal(kMid.for_blur());
 		expect(r.grid.at(12, 0)).to_equal(velocity_colour(kHigh, 32));
-		expect(r.grid.at(13, 0)).to_equal(kHigh.forTail());
+		expect(r.grid.at(13, 0)).to_equal(kHigh.for_tail());
 		expect_golden(self, "ui/widgets/clip_row_composite.state", r.state());
 	});
 });

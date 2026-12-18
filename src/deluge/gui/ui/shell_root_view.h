@@ -45,7 +45,6 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -54,8 +53,9 @@
 #include "board_layout.hpp"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::gui::ui {
 
@@ -639,7 +639,7 @@ public:
 		return ActionResult::DEALT_WITH;
 	}
 
-	bool renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+	bool renderMainPads(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
 	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) override {
 		(void)occupancyMask;
 		(void)drawUndefinedArea;
@@ -651,7 +651,7 @@ public:
 	}
 
 	/// @brief The shell's sidebar.
-	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+	bool renderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override {
 		if (image == nullptr || leaving()) {
 			return true;
@@ -979,13 +979,13 @@ private:
 ///        sidebar's occupancy as `PadLEDs` reads it. Row `kDisplayHeight` on is what a fade ends on.
 inline void padsIntoTransitionStore(const deluge::ui::gfx::grid::PadGrid& pads, int32_t first) {
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		RGB* const row = PadLEDs::imageStore[first + y];
+		deluge::ui::gfx::Color* const row = PadLEDs::imageStore[first + y];
 		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[first + y];
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
 			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 		}
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != RGB{} ? 64 : 0;
+			occupancy[x] = row[x] != deluge::ui::gfx::Color{} ? 64 : 0;
 		}
 		PadLEDs::refreshSidebarOccupancy(row, occupancy);
 	}

@@ -31,7 +31,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/param_facts.h"
@@ -77,10 +76,13 @@
 
 #include "project/note_address.h"
 #include "ui/controls/knob_focus.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/note_edit_session.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -685,7 +687,7 @@ void automation_audio_clip_length_to_sample() {
 	redraw_scene();
 }
 
-void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
+void automation_transition_pads(Color (*image)[kDisplayWidth + kSideBarWidth],
                                 uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
 	// Not the root yet: the pads as the scene would draw them opened on the clip the transition goes into.
 	::Clip* const current = getCurrentClip();
@@ -696,7 +698,7 @@ void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
 			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-			occupancy[y][x] = image[y][x] != RGB{} ? 64 : 0;
+			occupancy[y][x] = image[y][x] != Color{} ? 64 : 0;
 		}
 	}
 }

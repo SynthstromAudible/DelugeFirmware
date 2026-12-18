@@ -5,7 +5,6 @@
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
@@ -28,6 +27,8 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::preset_load {
 
@@ -684,7 +685,8 @@ void PresetLoadScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		for (size_t y = 0; y < sidebar_->size(); ++y) {
 			for (size_t x = 0; x < (*sidebar_)[y].size(); ++x) {
 				const bind::SidebarPad& p = (*sidebar_)[y][x];
-				(void)f.pad(static_cast<int32_t>(kMuteColumn + x), static_cast<int32_t>(y), RGB{p.r, p.g, p.b});
+				(void)f.pad(static_cast<int32_t>(kMuteColumn + x), static_cast<int32_t>(y),
+				            gfx::Color{.r = p.r, .g = p.g, .b = p.b});
 			}
 		}
 	}

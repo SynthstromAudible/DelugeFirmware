@@ -1,17 +1,17 @@
 #include "ui/gfx/grid/tween.h"
 #include "base/small_tables.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
 
 import deluge.base.bits;
 import deluge.base.contract;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::gfx::grid {
 
 namespace {
 
-bool is_lit(RGB c) {
+bool is_lit(Color c) {
 	return (c.r | c.g | c.b) != 0;
 }
 
@@ -25,7 +25,7 @@ bool occupied(OccupancyMask mask, const PadGrid& g, uint8_t x, uint8_t y) {
 }
 
 /// Port of the SDK's `get_source_color`, restricted to the main columns of a `PadGrid` pair.
-RGB smear_sample_col(const PadGrid& from, const PadGrid& incoming, int32_t x, uint8_t y, int32_t main) {
+Color smear_sample_col(const PadGrid& from, const PadGrid& incoming, int32_t x, uint8_t y, int32_t main) {
 	if (x >= 0 && x < main) {
 		return from.at(static_cast<uint8_t>(x), y);
 	}
@@ -33,10 +33,10 @@ RGB smear_sample_col(const PadGrid& from, const PadGrid& incoming, int32_t x, ui
 	if (wrapped >= 0 && wrapped < main) {
 		return incoming.at(static_cast<uint8_t>(wrapped), y);
 	}
-	return RGB{};
+	return Color{};
 }
 
-RGB smear_sample_row(const PadGrid& from, const PadGrid& incoming, uint8_t x, int32_t y, int32_t rows) {
+Color smear_sample_row(const PadGrid& from, const PadGrid& incoming, uint8_t x, int32_t y, int32_t rows) {
 	if (y >= 0 && y < rows) {
 		return from.at(x, static_cast<uint8_t>(y));
 	}
@@ -44,12 +44,12 @@ RGB smear_sample_row(const PadGrid& from, const PadGrid& incoming, uint8_t x, in
 	if (wrapped >= 0 && wrapped < rows) {
 		return incoming.at(x, static_cast<uint8_t>(wrapped));
 	}
-	return RGB{};
+	return Color{};
 }
 
 } // namespace
 
-RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occupancy_mask) {
+Color draw_square(Color square_colour, int32_t intensity, Color square, uint8_t* occupancy_mask) {
 	int32_t modified_intensity = intensity;
 	int32_t colour_remaining_amount = 65536;
 	int32_t max_old_occupancy = (65536 - modified_intensity) >> 10;
@@ -61,8 +61,8 @@ RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occup
 	        static_cast<uint32_t>(*occupancy_mask) * static_cast<uint32_t>(colour_remaining_amount), 16))
 	    + static_cast<int32_t>(deluge::base::rshift_round(static_cast<uint32_t>(modified_intensity), 10));
 	*occupancy_mask = static_cast<uint8_t>(std::min<int32_t>(64, new_occupancy_mask_value));
-	return RGB::blend2(square, square_colour, static_cast<uint32_t>(colour_remaining_amount),
-	                   static_cast<uint32_t>(modified_intensity));
+	return Color::blend2(square, square_colour, static_cast<uint32_t>(colour_remaining_amount),
+	                     static_cast<uint32_t>(modified_intensity));
 }
 
 void fade(const PadGrid& from, const PadGrid& to, uint16_t t, PadGrid& out) {
@@ -73,8 +73,8 @@ void fade(const PadGrid& from, const PadGrid& to, uint16_t t, PadGrid& out) {
 	deluge::base::expects(out.dims() == d);
 	for (uint8_t y = 0; y < d.rows; y++) {
 		for (uint8_t x = 0; x < d.cols(); x++) {
-			// RGB::blend(a, b, index): index 0 = b, 65535 = a.
-			out.at(x, y) = RGB::blend(to.at(x, y), from.at(x, y), t);
+			// Color::blend(a, b, index): index 0 = b, 65535 = a.
+			out.at(x, y) = Color::blend(to.at(x, y), from.at(x, y), t);
 		}
 	}
 	out.mark_all_dirty();
@@ -140,8 +140,8 @@ void grey_out(const PadGrid& in, int32_t proportion, PadGrid& out) {
 	deluge::base::expects(out.dims() == d);
 	for (uint8_t y = 0; y < d.rows; y++) {
 		for (uint8_t x = 0; x < d.cols(); x++) {
-			RGB c = in.at(x, y);
-			out.at(x, y) = (x < d.main_cols) ? c.greyOut(proportion) : c;
+			const Color c = in.at(x, y);
+			out.at(x, y) = (x < d.main_cols) ? c.grey_out(proportion) : c;
 		}
 	}
 	out.mark_all_dirty();
@@ -159,11 +159,11 @@ void smear_scroll_horizontal(const PadGrid& from, const PadGrid& incoming, int32
 			const int32_t source_16 = (static_cast<int32_t>(x) << 16) - offset_px_16;
 			const int32_t source = source_16 >> 16;
 			const uint16_t frac = static_cast<uint16_t>(source_16 & 0xFFFF);
-			const RGB here = smear_sample_col(from, incoming, source, y, main);
-			const RGB next = smear_sample_col(from, incoming, source + 1, y, main);
-			// RGB::blend's index weights its *first* argument, so `next` goes first: frac == 0
+			const Color here = smear_sample_col(from, incoming, source, y, main);
+			const Color next = smear_sample_col(from, incoming, source + 1, y, main);
+			// Color::blend's index weights its *first* argument, so `next` goes first: frac == 0
 			// must return `here` (see the SDK deviation noted in tween.h).
-			out.at(x, y) = RGB::blend(next, here, frac);
+			out.at(x, y) = Color::blend(next, here, frac);
 		}
 		for (uint8_t x = d.main_cols; x < d.cols(); x++) {
 			out.at(x, y) = from.at(x, y);
@@ -183,9 +183,9 @@ void smear_scroll_vertical(const PadGrid& from, const PadGrid& incoming, int32_t
 		const int32_t source = source_16 >> 16;
 		const uint16_t frac = static_cast<uint16_t>(source_16 & 0xFFFF);
 		for (uint8_t x = 0; x < d.cols(); x++) {
-			const RGB here = smear_sample_row(from, incoming, x, source, rows);
-			const RGB next = smear_sample_row(from, incoming, x, source + 1, rows);
-			out.at(x, y) = RGB::blend(next, here, frac);
+			const Color here = smear_sample_row(from, incoming, x, source, rows);
+			const Color next = smear_sample_row(from, incoming, x, source + 1, rows);
+			out.at(x, y) = Color::blend(next, here, frac);
 		}
 	}
 	out.mark_all_dirty();
@@ -210,7 +210,7 @@ void render_zoomed_square(int32_t start, int32_t end, uint32_t source_times_bigg
 		if (x_source >= source_width) {
 			break;
 		}
-		const RGB colour = source.at(static_cast<uint8_t>(x_source), y);
+		const Color colour = source.at(static_cast<uint8_t>(x_source), y);
 		if (!is_lit(colour)) { // legacy's "nothing (i.e. black) at this input pixel" test
 			continue;
 		}
@@ -328,11 +328,11 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 			render_zoomed_square(start_on_out_image[x], end_on_out_image[x], out_image_times_bigger,
 			                     65535u - in_image_fade_per_col[x], out_value, outer, y, main, &drawing_anything);
 
-			RGB result{};
+			Color result{};
 			if (drawing_anything) {
 				for (int32_t colour = 0; colour < 3; colour++) {
-					result[static_cast<size_t>(colour)] = static_cast<RGB::channel_type>(
-					    std::min<uint32_t>(RGB::channel_max, deluge::base::rshift_round(out_value[colour], 16)));
+					result[static_cast<size_t>(colour)] = static_cast<Color::channel_type>(
+					    std::min<uint32_t>(Color::kChannelMax, deluge::base::rshift_round(out_value[colour], 16)));
 				}
 			}
 			out.at(static_cast<uint8_t>(x), y) = result;
@@ -415,7 +415,7 @@ void explode(const PadGrid& from, ExplodeParams params, PadGrid& out) {
 		for (int32_t x_source = x_start; x_source < x_end; x_source++) {
 			const uint8_t xs = static_cast<uint8_t>(x_source);
 			const uint8_t ys = static_cast<uint8_t>(y_source);
-			const RGB source_colour = from.at(xs, ys);
+			const Color source_colour = from.at(xs, ys);
 			if (!occupied(params.from_occupancy, from, xs, ys)) { // legacy: `if (occupancyMaskStore[...])`
 				continue;
 			}
@@ -496,7 +496,7 @@ void expand_collapse(const PadGrid& from, const PadGrid& to, ExpandCollapseParam
 	for (uint8_t col = 0; col < d.cols(); col++) {
 		for (int32_t i = 0; i < d.rows; i++) {
 			const uint8_t src_row = static_cast<uint8_t>(i);
-			const RGB square_colours = from.at(col, src_row);
+			const Color square_colours = from.at(col, src_row);
 			// legacy: `if (!occupancyMaskStore[i][col]) continue;`
 			if (!occupied(params.from_occupancy, from, col, src_row)) {
 				continue;

@@ -13,7 +13,6 @@
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -36,6 +35,8 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::project {
 class Song;
@@ -192,7 +193,8 @@ public:
 	/// @brief Clip @p c's single row on the rows layout: an audio clip's waveform (or a pending overdub's red) from its
 	///        picture, an instrument clip's notes composited, each greyed past its end.
 	/// @param[out] loading Set when the row is not whole yet.
-	[[nodiscard]] std::array<RGB, kMainColumns> clip_row_pads(const bind::SessionClipFact& c, bool& loading) const;
+	[[nodiscard]] std::array<gfx::Color, kMainColumns> clip_row_pads(const bind::SessionClipFact& c,
+	                                                                 bool& loading) const;
 	/// @brief The rows layout's sidebar alone.
 	[[nodiscard]] views::grid::TrackSidebar present_rows_sidebar() const;
 	/// @brief Main's screen as the present step draws it.
@@ -358,7 +360,7 @@ private:
 	bool grid_mode_used_ = false;
 	bool pulse_running_ = false; ///< legacy's `gridSelectedClipPulsing`
 	std::optional<project::ClipAddress> pulse_clip_;
-	RGB pulse_colour_{};
+	gfx::Color pulse_colour_{};
 	int32_t pulse_progress_ = 0;
 	bool pulse_forward_ = false;
 	uint32_t pulse_due_ms_ = 0;

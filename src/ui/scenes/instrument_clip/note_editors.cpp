@@ -32,7 +32,6 @@
 #include "base/notify/notice_queue.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
@@ -45,6 +44,8 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -483,7 +484,7 @@ void InstrumentClipScene::draw_note_pulse(widgets::grid::GridFrame& main, const 
 	if (s->count() != 0) {
 		for (const std::optional<services::EditPress>& held : s->presses()) {
 			if (held && held->x < kMainColumns && held->y < kRows) {
-				(void)main.pad(held->x, held->y, grid.rows[held->y].row.colour.forBlur());
+				(void)main.pad(held->x, held->y, grid.rows[held->y].row.colour.for_blur());
 			}
 		}
 		return;
@@ -510,8 +511,8 @@ void InstrumentClipScene::draw_note_pulse(widgets::grid::GridFrame& main, const 
 }
 
 void InstrumentClipScene::pulse_remembered(widgets::grid::GridFrame& main, const services::EditPress& remembered,
-                                           uint8_t y, RGB row_colour, uint32_t& pulsed) const {
-	const uint8_t divider = row_colour == gui::colours::red ? 4 : 3;
+                                           uint8_t y, gfx::Color row_colour, uint32_t& pulsed) const {
+	const uint8_t divider = row_colour == gfx::colors::red ? 4 : 3;
 	// A square's notes pulse while they start inside it; a note alone, only itself
 	const uint32_t span = remembered.kind == services::PressKind::BLURRED_SQUARE ? remembered.length : 1;
 	for (const uint32_t pos : ports_->clip_rows->note_starts(remembered.row, remembered.pos, span)) {
@@ -521,8 +522,8 @@ void InstrumentClipScene::pulse_remembered(widgets::grid::GridFrame& main, const
 		}
 		pulsed |= 1U << x;
 		(void)main.pad(x, y,
-		               RGB::blend(main.peek(x, y).adjust(255, divider), row_colour.forBlur(),
-		                          static_cast<uint16_t>(65536 - pulse_.progress)));
+		               gfx::Color::blend(main.peek(x, y).adjust(255, divider), row_colour.for_blur(),
+		                                 static_cast<uint16_t>(65536 - pulse_.progress)));
 	}
 }
 

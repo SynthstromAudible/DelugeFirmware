@@ -84,7 +84,6 @@
 ///          its port is `InputLowering::set_sd_busy`, which is not an `Action` and is not this scene's to file.
 
 #include "project/sample_marker.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/context.h"
@@ -111,6 +110,8 @@
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::synth {
 struct SourceRange;
 } // namespace deluge::synth
@@ -135,7 +136,7 @@ inline constexpr uint32_t kBlinkPhaseMs = static_cast<uint32_t>(widgets::core::k
 /// out because `ui::widgets::grid::marker_column` takes colours rather than markers -- the widgets include only
 /// `ui/**`, so they cannot know what a `project::SampleMarker` is.
 /// @return A span of `project::kSampleMarkerCount` colours: green, cyan, magenta, red.
-std::span<const RGB> marker_colours();
+std::span<const gfx::Color> marker_colours();
 
 /// @brief The marker a reversed sample's marker plays as: its start is the sample's end, and its loop runs the other
 ///        way.

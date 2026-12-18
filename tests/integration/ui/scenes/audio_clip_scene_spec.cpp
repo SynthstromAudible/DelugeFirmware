@@ -67,8 +67,6 @@
 #include "support/card_access.h"
 #include "support/menu_context.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -107,6 +105,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 namespace {
 /// @brief Press or release @p b through the rig's own shell at @p at_ms, and render the frame.
 void press_through_shell(Rig& r, ButtonId b, bool on, uint32_t at_ms) {
@@ -117,15 +119,15 @@ void press_through_shell(Rig& r, ButtonId b, bool on, uint32_t at_ms) {
 
 /// @brief Whether every main pad of @p r is @p colours' pad greyed at full strength; and how many were not black,
 ///        through @p lit.
-bool main_pads_are_greyed(Rig& r, const RGB (&colours)[kDisplayHeight][kDisplayWidth], int32_t& lit) {
+bool main_pads_are_greyed(Rig& r, const Color (&colours)[kDisplayHeight][kDisplayWidth], int32_t& lit) {
 	const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
 	bool same = true;
 	lit = 0;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			RGB c = colours[y][x];
-			lit += c == RGB{} ? 0 : 1;
-			same = same && g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == c.greyOut(6500000);
+			Color c = colours[y][x];
+			lit += c == Color{} ? 0 : 1;
+			same = same && g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == c.grey_out(6500000);
 		}
 	}
 	return same;
@@ -324,19 +326,19 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(r.scene().blink_on()).to_be_true();
 		r.tick(0);
 		// The end column at scroll 0, zoom 48 and length 768 is `(768 - 1) / 48` = 15, and on
-		// the bright phase it is `colours::red` (`AudioClipView::renderMainPads` in `origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
+		// the bright phase it is `colors::red` (`AudioClipView::renderMainPads` in `origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
 		expect_pads_match(self, r, pads_answer("end_marker/bright"),
-		                  PadExpectation::waveform(16).and_column(15, deluge::gui::colours::red));
+		                  PadExpectation::waveform(16).and_column(15, deluge::ui::gfx::colors::red));
 
 		// One blink phase later, both are on the dim half -- legacy's after one `AudioClipView::timerCallback`, the
 		// port's through the deadline `next_timer()` armed on the tick above, with no input at all.
 		r.tick(deluge::ui::scenes::audio_clip::kMarkerBlinkMs);
 		expect(r.scene().blink_on()).to_be_false();
-		// The subject of this half: on the dim phase the end column is `colours::red_dull`
+		// The subject of this half: on the dim phase the end column is `colors::red_dull`
 		// (`AudioClipView::renderMainPads` in `origin/main:src/deluge/gui/views/audio_clip_view.cpp`), where the bright phase drew
-		// `colours::red`. The end column at scroll 0, zoom 48 and length 768 is `(768 - 1) / 48` = 15.
+		// `colors::red`. The end column at scroll 0, zoom 48 and length 768 is `(768 - 1) / 48` = 15.
 		expect_pads_match(self, r, pads_answer("end_marker/dim"),
-		                  PadExpectation::waveform(16).and_column(15, deluge::gui::colours::red_dull));
+		                  PadExpectation::waveform(16).and_column(15, deluge::ui::gfx::colors::red_dull));
 	});
 
 	// --- the playhead ---------------------------------------------------------------------------
@@ -607,7 +609,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().greyout_mask().rows).to_equal(0u);
 		expect(audio_clip_scene().greyout_changes_instantly()).to_be_true();
 		// The pads are the host's overview for this clip (`renderClipShortcutsOverview`'s colours), greyed.
-		RGB colours[kDisplayHeight][kDisplayWidth]{};
+		Color colours[kDisplayHeight][kDisplayWidth]{};
 		deluge::gui::ui::clipShortcutsOverviewColours(colours);
 		int32_t lit = 0;
 		expect(main_pads_are_greyed(r, colours, lit)).to_be_true();

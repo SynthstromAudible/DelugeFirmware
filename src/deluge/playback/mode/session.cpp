@@ -62,9 +62,11 @@ import std.compat;
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "util/containers.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 Session session{};
 
@@ -74,31 +76,31 @@ enum class LaunchStatus {
 	LAUNCH_ALONG_WITH_EXISTING_LAUNCHING,
 };
 
-using namespace deluge::gui::colours;
-const Colour defaultClipSectionColours[] = {RGB::fromHue(102), // bright light blue
-                                            RGB::fromHue(168), // bright dark pink
-                                            RGB::fromHue(24),  // bright light orange
-                                            RGB::fromHue(84),  // bright turquoise
-                                            red,
-                                            lime,
-                                            blue,
-                                            RGB::fromHue(12),  // bright dark orange
-                                            RGB::fromHue(147), // bright purple
-                                            yellow,
-                                            green,
-                                            RGB::fromHue(157), // bright magenta
-                                            pastel::blue,
-                                            pink_full,
-                                            pastel::orange,
-                                            pastel::green,
-                                            pink.forTail(),
-                                            lime.forTail(),
-                                            cyan.forTail(),
-                                            orange.forTail(),
-                                            purple.forTail(),
-                                            pastel::yellow.forTail(),
-                                            green.forTail(),
-                                            magenta.forTail()};
+using namespace deluge::ui::gfx::colors;
+const Color defaultClipSectionColours[] = {Color::from_hue(102), // bright light blue
+                                           Color::from_hue(168), // bright dark pink
+                                           Color::from_hue(24),  // bright light orange
+                                           Color::from_hue(84),  // bright turquoise
+                                           red,
+                                           lime,
+                                           blue,
+                                           Color::from_hue(12),  // bright dark orange
+                                           Color::from_hue(147), // bright purple
+                                           yellow,
+                                           green,
+                                           Color::from_hue(157), // bright magenta
+                                           pastel::blue,
+                                           pink_full,
+                                           pastel::orange,
+                                           pastel::green,
+                                           pink.for_tail(),
+                                           lime.for_tail(),
+                                           cyan.for_tail(),
+                                           orange.for_tail(),
+                                           purple.for_tail(),
+                                           pastel::yellow.for_tail(),
+                                           green.for_tail(),
+                                           magenta.for_tail()};
 
 // Manual clip launch doesn't pre-arm an outgoing active audio clip when another clip is launching on the same output;
 // doLaunch() stops it when the incoming clip takes that output. Section launch keeps the same pre-launch state for

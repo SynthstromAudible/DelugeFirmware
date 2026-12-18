@@ -24,9 +24,10 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/shell_root_view.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::session {
 class SessionScene;
@@ -118,7 +119,7 @@ void sessionTransitionToSessionView();
 void sessionFinishedTransitioningHere();
 /// @brief The rows layout's row @p yDisplay as the session draws it, into @p row and @p occupancy (`renderRow`, for
 ///        the audio clip's collapse onto it).
-void sessionTransitionRow(uint8_t yDisplay, RGB row[kDisplayWidth + kSideBarWidth],
+void sessionTransitionRow(uint8_t yDisplay, deluge::ui::gfx::Color row[kDisplayWidth + kSideBarWidth],
                           uint8_t occupancy[kDisplayWidth + kSideBarWidth]);
 /// @brief Where @p clip scrolls to for @p overviewScroll at @p xZoom: its last screen at most (`getClipLocalScroll`).
 [[nodiscard]] uint32_t sessionClipLocalScroll(Clip* clip, uint32_t overviewScroll, uint32_t xZoom);

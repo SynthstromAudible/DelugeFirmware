@@ -1,19 +1,19 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "base/divide.h"
 #include "project/keyboard_state.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+
 import deluge.music.western;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
 namespace {
 
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 using music::western::ChordQuality;
 
 /// @brief @p a modulo @p n, never negative.
@@ -23,8 +23,8 @@ int32_t wrap(int32_t a, int32_t n) {
 }
 
 /// @brief Each chord quality's colour on the chord keyboard, in `ChordQuality`'s order.
-constexpr std::array<RGB, 6> kQualityColours{
-    colours::blue, colours::purple, colours::green, colours::kelly::very_light_blue, colours::cyan, colours::yellow};
+constexpr std::array<gfx::Color, 6> kQualityColours{
+    colors::blue, colors::purple, colors::green, colors::kelly::very_light_blue, colors::cyan, colors::yellow};
 
 /// @brief Which scale degree, counted from the root, each row-mode column plays (a degree past the scale's notes is
 ///        an octave up).
@@ -232,29 +232,29 @@ void ChordKeyboardLayout::render(PadImage& image) {
 	const int32_t count = scale_note_count();
 	for (int32_t x = 0; x < kWidth; x++) {
 		for (int32_t y = 0; y < kHeight; ++y) {
-			RGB& pad = image[y][x];
+			gfx::Color& pad = image[y][x];
 			if (x < kChordColumns) {
 				const int32_t degree = wrap((mode == Mode::Row ? y : x) + state().chord.scale_offset, count);
 				const ChordQuality quality = qualities_[degree];
-				const RGB colour = kQualityColours[static_cast<size_t>(quality)];
-				pad = degree == 0 ? colour : colour.forTail();
+				const gfx::Color colour = kQualityColours[std::to_underlying(quality)];
+				pad = degree == 0 ? colour : colour.for_tail();
 				if (mode == Mode::Column) {
 					const auto row = music::western::chords_of(quality);
 					if (row[y % row.size()].name.empty()) {
-						pad = colours::black;
+						pad = colors::black;
 					}
 				}
 			}
 			else {
-				pad = colours::black;
+				pad = colors::black;
 			}
 			if (x == kChordColumns - 1 && mode == Mode::Row) {
-				pad = colours::orange;
+				pad = colors::orange;
 			}
 		}
 	}
-	image[kHeight - 1][kWidth - 1] = mode == Mode::Row ? colours::blue : colours::blue.forTail();
-	image[kHeight - 2][kWidth - 1] = mode == Mode::Column ? colours::purple : colours::purple.forTail();
+	image[kHeight - 1][kWidth - 1] = mode == Mode::Row ? colors::blue : colors::blue.for_tail();
+	image[kHeight - 2][kWidth - 1] = mode == Mode::Column ? colors::purple : colors::purple.for_tail();
 }
 
 // --- chord library ---
@@ -333,10 +333,10 @@ void ChordLibraryLayout::render(PadImage& image) {
 	for (int32_t x = 0; x < kWidth; x++) {
 		const int32_t root = root_at(x);
 		const auto in_octave = static_cast<uint16_t>(music::pitch_class(root - root_note()));
-		const RGB colour = colours_[x % colours_.size()];
+		const gfx::Color colour = colours_[x % colours_.size()];
 		for (int32_t y = 0; y < kHeight; ++y) {
 			const int32_t chord_no = chord_at(y);
-			RGB& pad = image[y][x];
+			gfx::Color& pad = image[y][x];
 			if (in_scale) {
 				const music::PitchClassSet chord =
 				    music::western::chord_library()[chord_no].intervals().rotated(static_cast<uint8_t>(in_octave));

@@ -38,7 +38,6 @@
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
@@ -95,6 +94,8 @@
 
 #include "support/matchers/value_matchers.h"
 #include "unit/ui/gfx/support/golden.h" // IWYU pragma: keep — its templates call it with dependent arguments, which resolve only where they are instantiated
+
+import deluge.ui.gfx.color;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at
@@ -420,7 +421,7 @@ struct Rig {
 
 /// @brief One full pad image, sidebar included, as the DEVICE would show it.
 struct LegacyPads {
-	RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+	deluge::ui::gfx::Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 };
 
 /// @brief Where the port's pads first differ from a legacy image, and how many differ.
@@ -465,7 +466,7 @@ void expect_grid_has_content(Self& self, Rig& r, int32_t at_least) {
 	int32_t lit = 0;
 	for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			const RGB& c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+			const deluge::ui::gfx::Color& c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 			if (c.r != 0 || c.g != 0 || c.b != 0) {
 				lit++;
 			}
@@ -478,8 +479,8 @@ void expect_grid_has_content(Self& self, Rig& r, int32_t at_least) {
 ///
 /// `PadLEDs::flashColours[0]` (`hid/led/pad_leds.cpp`), which is `ui::widgets::grid::tick_colour`'s
 /// `kPlayheadColour`. No waveform bar can take it: the bars are a scaling of the clip's colour,
-/// whose green channel is 26, and grey is `RGB::monochrome(7)`.
-constexpr RGB kPlayheadColour{130, 120, 130};
+/// whose green channel is 26, and grey is `Color::monochrome(7)`.
+constexpr deluge::ui::gfx::Color kPlayheadColour{130, 120, 130};
 
 /// @brief How many pads the port painted in the play cursor's colour.
 /// @param r The rig.
@@ -524,14 +525,14 @@ public:
 
 	/// @brief Also require that column @p x is @p colour on every row.
 	///
-	/// What the two halves of the blink example are actually about: the end column is `colours::red` on the bright
-	/// phase and `colours::red_dull` on the dim one (`AudioClipView::renderMainPads` in
+	/// What the two halves of the blink example are actually about: the end column is `colors::red` on the bright
+	/// phase and `colors::red_dull` on the dim one (`AudioClipView::renderMainPads` in
 	/// `origin/main:src/deluge/gui/views/audio_clip_view.cpp`). Without it either half would pass on any pair of
 	/// agreeing images.
 	/// @param x      The column.
 	/// @param colour The colour every row of it must be.
 	/// @return This expectation, for chaining onto a factory.
-	PadExpectation and_column(int32_t x, RGB colour) const {
+	PadExpectation and_column(int32_t x, deluge::ui::gfx::Color colour) const {
 		PadExpectation out = *this;
 		out.column_ = x;
 		out.column_colour_ = colour;
@@ -572,7 +573,7 @@ private:
 	int32_t cursor_pads_;
 	/// A column that must be uniformly `column_colour_`, or -1 for "this example does not say".
 	int32_t column_ = -1;
-	RGB column_colour_{};
+	deluge::ui::gfx::Color column_colour_{};
 };
 
 /// @brief Assert the port's pads are the legacy image, pad for pad -- **and** that the comparison
@@ -633,7 +634,7 @@ std::string pads_text(const LegacyPads& p) {
 	std::string out;
 	for (int32_t y = kDisplayHeight - 1; y >= 0; y--) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			const RGB& c = p.image[y][x];
+			const deluge::ui::gfx::Color& c = p.image[y][x];
 			out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 		}
 		out += '\n';
@@ -653,7 +654,7 @@ LegacyPads pads_answer(std::string_view path) {
 				return LegacyPads{};
 			}
 			const uint32_t v = static_cast<uint32_t>(std::stoul(cell, nullptr, 16));
-			out.image[y][x] = RGB{
+			out.image[y][x] = deluge::ui::gfx::Color{
 			    .r = static_cast<uint8_t>(v >> 16), .g = static_cast<uint8_t>(v >> 8), .b = static_cast<uint8_t>(v)};
 		}
 	}

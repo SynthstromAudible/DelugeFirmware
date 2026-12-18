@@ -1,11 +1,9 @@
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/note_grid.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/rows.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <bitset>
 #include <cstddef>
@@ -16,12 +14,16 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::ClipRowData;
 using deluge::ui::widgets::grid::NoteCell;
 using deluge::ui::widgets::grid::TickColour;
 using deluge::ui::widgets::grid::TickSquare;
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 namespace uitest = deluge::ui::test;
 
 // Expected pads are main's own expressions (`NoteRow::renderRow`, `Clip::drawUndefinedArea`,
@@ -30,18 +32,18 @@ namespace uitest = deluge::ui::test;
 
 namespace {
 
-constexpr RGB kGreen{30, 160, 90};
-constexpr RGB kBlue{40, 60, 220};
-constexpr RGB kAmber{220, 120, 20};
+constexpr Color kGreen{30, 160, 90};
+constexpr Color kBlue{40, 60, 220};
+constexpr Color kAmber{220, 120, 20};
 
 /// @brief A row's colour triple, as every caller of `NoteRow::renderRow` derives it.
-ClipRowData row_of(RGB colour, std::span<const NoteCell> notes) {
-	return {.colour = colour, .tail_colour = colour.forTail(), .blur_colour = colour.forBlur(), .notes = notes};
+ClipRowData row_of(Color colour, std::span<const NoteCell> notes) {
+	return {.colour = colour, .tail_colour = colour.for_tail(), .blur_colour = colour.for_blur(), .notes = notes};
 }
 
 /// @brief `renderRow`'s start colour for a note on its square's start.
-RGB start_colour(RGB colour, int32_t v) {
-	return colour.adjustFractional(static_cast<uint16_t>((65 + v + (v / 2)) << 8), static_cast<uint16_t>(255 << 8));
+Color start_colour(Color colour, int32_t v) {
+	return colour.adjust_fractional(static_cast<uint16_t>((65 + v + (v / 2)) << 8), static_cast<uint16_t>(255 << 8));
 }
 
 /// @brief A synth's three rows: a long note on row 1, a tail wrapping in from the loop's end and a note starting
@@ -71,25 +73,25 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		uitest::GridRig r;
 		for (int32_t y = 0; y < 8; y++) {
 			for (int32_t x = 0; x < 18; x++) {
-				(void)r.frame.pad(x, y, colours::red);
+				(void)r.frame.pad(x, y, colors::red);
 			}
 		}
 		note_grid(r.frame, s.grid());
 		expect(r.grid.at(2, 1)).to_equal(start_colour(kGreen, 100));
-		expect(r.grid.at(3, 1)).to_equal(kGreen.forTail());
-		expect(r.grid.at(4, 1)).to_equal(kGreen.forTail());
-		expect(r.grid.at(5, 1)).to_equal(RGB{});
+		expect(r.grid.at(3, 1)).to_equal(kGreen.for_tail());
+		expect(r.grid.at(4, 1)).to_equal(kGreen.for_tail());
+		expect(r.grid.at(5, 1)).to_equal(Color{});
 		expect(r.grid.at(9, 1)).to_equal(start_colour(kGreen, 40));
-		expect(r.grid.at(0, 3)).to_equal(kBlue.forTail());
-		expect(r.grid.at(1, 3)).to_equal(kBlue.forTail());
-		expect(r.grid.at(2, 3)).to_equal(RGB{});
-		expect(r.grid.at(6, 3)).to_equal(kBlue.forBlur());
+		expect(r.grid.at(0, 3)).to_equal(kBlue.for_tail());
+		expect(r.grid.at(1, 3)).to_equal(kBlue.for_tail());
+		expect(r.grid.at(2, 3)).to_equal(Color{});
+		expect(r.grid.at(6, 3)).to_equal(kBlue.for_blur());
 		expect(r.grid.at(12, 5)).to_equal(start_colour(kAmber, 127));
-		expect(r.grid.at(13, 5)).to_equal(kAmber.forTail());
+		expect(r.grid.at(13, 5)).to_equal(kAmber.for_tail());
 		// An empty row is cleared; the sidebar is not the view's.
-		expect(r.grid.at(7, 0)).to_equal(RGB{});
-		expect(r.grid.at(16, 0)).to_equal(RGB{colours::red});
-		expect(r.grid.at(17, 7)).to_equal(RGB{colours::red});
+		expect(r.grid.at(7, 0)).to_equal(Color{});
+		expect(r.grid.at(16, 0)).to_equal(Color{colors::red});
+		expect(r.grid.at(17, 7)).to_equal(Color{colors::red});
 		expect_golden(self, "ui/views/grid/note_grid_synth.state", r.state());
 	});
 
@@ -104,7 +106,7 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		d.rows[1].row = row_of(kBlue, snare);
 		d.rows[2].row = row_of(kGreen, hat);
 		d.show_ticks = true;
-		d.muted_tick = colours::yellow_orange;
+		d.muted_tick = colors::yellow_orange;
 		for (int32_t y = 0; y < 8; y++) {
 			d.ticks[y] = TickSquare{.col = 4, .colour = TickColour::Normal};
 		}
@@ -115,10 +117,10 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		expect(r.grid.at(8, 0)).to_equal(start_colour(kAmber, 127));
 		expect(r.grid.at(6, 2)).to_equal(start_colour(kGreen, 60));
 		// The tick square beats the note under it, and is drawn on the empty rows too.
-		expect(r.grid.at(4, 0)).to_equal(RGB{130, 120, 130});
-		expect(r.grid.at(4, 1)).to_equal(RGB{colours::yellow_orange});
-		expect(r.grid.at(4, 2)).to_equal(RGB{130, 120, 130});
-		expect(r.grid.at(4, 7)).to_equal(RGB{130, 120, 130});
+		expect(r.grid.at(4, 0)).to_equal(Color{130, 120, 130});
+		expect(r.grid.at(4, 1)).to_equal(Color{colors::yellow_orange});
+		expect(r.grid.at(4, 2)).to_equal(Color{130, 120, 130});
+		expect(r.grid.at(4, 7)).to_equal(Color{130, 120, 130});
 		expect_golden(self, "ui/views/grid/note_grid_kit_ticks.state", r.state());
 	});
 
@@ -127,7 +129,7 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		d.ticks[3] = TickSquare{.col = 5, .colour = TickColour::Red};
 		uitest::GridRig r;
 		note_grid(r.frame, d);
-		expect(r.grid.at(5, 3)).to_equal(RGB{});
+		expect(r.grid.at(5, 3)).to_equal(Color{});
 	});
 
 	it("draws the accidentals washed out on an in-scale row, off the row's own columns", _ {
@@ -145,15 +147,15 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		uitest::GridRig r;
 		note_grid(r.frame, d);
 		// Main's wash: the row colour averaged with its grey, three quarters of it.
-		const RGB grey = RGB::monochrome((kGreen.r + kGreen.g + kGreen.b) / 3);
-		const RGB wash = RGB::average(kGreen, grey).adjustFractional(3, 4);
+		const Color grey = Color::monochrome((kGreen.r + kGreen.g + kGreen.b) / 3);
+		const Color wash = Color::average(kGreen, grey).adjust_fractional(3, 4);
 		expect(r.grid.at(3, 4)).to_equal(start_colour(kGreen, 127));
-		expect(r.grid.at(4, 4)).to_equal(kGreen.forTail());
-		expect(r.grid.at(5, 4)).to_equal(wash.forTail());
-		expect(r.grid.at(6, 4)).to_equal(wash.forTail());
-		expect(r.grid.at(7, 4)).to_equal(wash.forTail());
+		expect(r.grid.at(4, 4)).to_equal(kGreen.for_tail());
+		expect(r.grid.at(5, 4)).to_equal(wash.for_tail());
+		expect(r.grid.at(6, 4)).to_equal(wash.for_tail());
+		expect(r.grid.at(7, 4)).to_equal(wash.for_tail());
 		expect(r.grid.at(10, 4)).to_equal(start_colour(wash, 127));
-		expect(r.grid.at(11, 4)).to_equal(RGB{});
+		expect(r.grid.at(11, 4)).to_equal(Color{});
 		expect_golden(self, "ui/views/grid/note_grid_accidentals.state", r.state());
 	});
 
@@ -166,8 +168,8 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		d.rows[2].hidden_tails = false;
 		uitest::GridRig r;
 		note_grid(r.frame, d);
-		expect(r.grid.at(4, 2)).not_().to_equal(RGB{});
-		expect(r.grid.at(5, 2)).to_equal(RGB{});
+		expect(r.grid.at(4, 2)).not_().to_equal(Color{});
+		expect(r.grid.at(5, 2)).to_equal(Color{});
 	});
 
 	it("greys the undefined area over notes, accidentals and empty rows", _ {
@@ -184,14 +186,14 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		d.rows[1].undefined = past_end | std::bitset<16>{0b1111'1100'0000} | std::bitset<16>{1u << 3};
 		uitest::GridRig r;
 		note_grid(r.frame, d);
-		expect(r.grid.at(12, 5)).to_equal(RGB{colours::grey});
-		expect(r.grid.at(13, 5)).to_equal(RGB{colours::grey});
-		expect(r.grid.at(9, 1)).to_equal(RGB{colours::grey});
-		expect(r.grid.at(3, 1)).to_equal(RGB{colours::grey});
+		expect(r.grid.at(12, 5)).to_equal(Color{colors::grey});
+		expect(r.grid.at(13, 5)).to_equal(Color{colors::grey});
+		expect(r.grid.at(9, 1)).to_equal(Color{colors::grey});
+		expect(r.grid.at(3, 1)).to_equal(Color{colors::grey});
 		expect(r.grid.at(2, 1)).to_equal(start_colour(kGreen, 100));
-		expect(r.grid.at(15, 0)).to_equal(RGB{colours::grey});
-		expect(r.grid.at(9, 0)).to_equal(RGB{});
-		expect(r.grid.at(16, 0)).to_equal(RGB{});
+		expect(r.grid.at(15, 0)).to_equal(Color{colors::grey});
+		expect(r.grid.at(9, 0)).to_equal(Color{});
+		expect(r.grid.at(16, 0)).to_equal(Color{});
 		expect_golden(self, "ui/views/grid/note_grid_undefined.state", r.state());
 	});
 
@@ -204,12 +206,12 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 			d.pulse_progress = progress;
 			uitest::GridRig r;
 			note_grid(r.frame, d);
-			const auto pulse = [&](RGB base) {
-				return RGB::blend(base.adjust(255, 3), kGreen.forBlur(), static_cast<uint16_t>(65536 - progress));
+			const auto pulse = [&](Color base) {
+				return Color::blend(base.adjust(255, 3), kGreen.for_blur(), static_cast<uint16_t>(65536 - progress));
 			};
 			expect(r.grid.at(2, 1)).to_equal(pulse(start_colour(kGreen, 100)));
-			expect(r.grid.at(5, 1)).to_equal(pulse(RGB{}));
-			expect(r.grid.at(3, 1)).to_equal(kGreen.forTail());
+			expect(r.grid.at(5, 1)).to_equal(pulse(Color{}));
+			expect(r.grid.at(3, 1)).to_equal(kGreen.for_tail());
 			if (progress == 18000) {
 				expect_golden(self, "ui/views/grid/note_grid_pulse.state", r.state());
 			}
@@ -219,14 +221,14 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 	it("dims a red row's pulse further, as main does", _ {
 		const std::array<NoteCell, 1> n{{{.start_col = 7, .len_cols = 1, .velocity = 127}}};
 		NoteGrid d;
-		d.rows[6].row = row_of(colours::red, n);
+		d.rows[6].row = row_of(colors::red, n);
 		d.pulse[6].set(7);
 		d.pulse_progress = 30000;
 		uitest::GridRig r;
 		note_grid(r.frame, d);
-		const RGB base = start_colour(colours::red, 127);
+		const Color base = start_colour(colors::red, 127);
 		expect(r.grid.at(7, 6))
-		    .to_equal(RGB::blend(base.adjust(255, 4), RGB{colours::red}.forBlur(), static_cast<uint16_t>(65536 - 30000)));
+		    .to_equal(Color::blend(base.adjust(255, 4), Color{colors::red}.for_blur(), static_cast<uint16_t>(65536 - 30000)));
 	});
 
 	it("draws the note editor's held pads in the row's blur colour and pulses nothing while one is held", _ {
@@ -237,7 +239,7 @@ describe note_grid_v("ui::views::grid::note_grid", $ {
 		d.pulse_progress = 18000;
 		uitest::GridRig r;
 		note_grid(r.frame, d);
-		expect(r.grid.at(12, 5)).to_equal(kAmber.forBlur());
+		expect(r.grid.at(12, 5)).to_equal(kAmber.for_blur());
 		expect(r.grid.at(2, 1)).to_equal(start_colour(kGreen, 100));
 	});
 });

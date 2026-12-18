@@ -1,11 +1,11 @@
 #include "ui/widgets/grid/row_collapse.h"
 
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -14,12 +14,12 @@ namespace {
 constexpr int32_t kRows = 8;
 constexpr int32_t kMute = 16;
 
-using Image = std::array<std::array<RGB, kRowCollapseCols + 1>, kRows>;
+using Image = std::array<std::array<gfx::Color, kRowCollapseCols + 1>, kRows>;
 using Occupancy = std::array<std::array<uint8_t, kRowCollapseCols + 1>, kRows>;
 
 /// @brief Draw @p colour, a moving row's pad in column @p col, at @p progress of its move @p m: across the pad row its
 ///        position is in and the one above, weighted by the position's fraction.
-void draw_moving(Image& image, Occupancy& occupancy, int32_t col, RGB colour, RowMove m, int32_t progress) {
+void draw_moving(Image& image, Occupancy& occupancy, int32_t col, gfx::Color colour, RowMove m, int32_t progress) {
 	const int32_t position = (m.from * 65536) + ((m.to - m.from) * progress);
 	const int32_t row = position >> 16;
 	const int32_t lower = static_cast<uint16_t>(position);
@@ -62,19 +62,19 @@ bool row_collapse(GridFrame& f, RowCollapse& s) {
 	Image image{};
 	Occupancy occupancy{};
 	for (int32_t y = 0; y < kRows; ++y) {
-		image[y][kMute] = deluge::gui::colours::enabled;
+		image[y][kMute] = deluge::ui::gfx::colors::enabled;
 		occupancy[y][kMute] = 64;
 	}
 	for (int32_t col = 0; col < static_cast<int32_t>(kRowCollapseCols); ++col) {
 		if (col < kMute && s.grey.test(static_cast<size_t>(col))) {
 			for (int32_t y = 0; y < kRows; ++y) {
-				image[y][col] = deluge::gui::colours::grey;
+				image[y][col] = deluge::ui::gfx::colors::grey;
 			}
 			continue;
 		}
 		for (size_t i = 0; i < s.moves.size(); ++i) {
 			const std::optional<RowMove>& move = s.moves[i];
-			if (move.has_value() && s.rows[i][col] != RGB{}) {
+			if (move.has_value() && s.rows[i][col] != gfx::Color{}) {
 				draw_moving(image, occupancy, col, s.rows[i][col], *move, progress);
 			}
 		}

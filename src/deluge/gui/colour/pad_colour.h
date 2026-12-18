@@ -1,9 +1,10 @@
 #pragma once
 
 #include "storage/flash_storage.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::gui {
 
@@ -25,9 +26,9 @@ inline constexpr int32_t kNumPadColours = 9;
 
 /// @brief The colour a pad-colour value paints.
 /// @param value A `PadColour`, below `kNumPadColours`.
-RGB padColourValueRGB(uint8_t value);
+deluge::ui::gfx::Color padColourValueRGB(uint8_t value);
 
 /// @brief The colour pad-colour setting @p slot paints now.
-RGB padColourRGB(FlashStorage::PadColourSlot slot);
+deluge::ui::gfx::Color padColourRGB(FlashStorage::PadColourSlot slot);
 
 } // namespace deluge::gui

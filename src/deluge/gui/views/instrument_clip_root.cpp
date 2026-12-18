@@ -26,7 +26,6 @@
 #include "hid/button.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
@@ -63,9 +62,12 @@
 
 #include "project/clip_address.h"
 #include "project/note_address.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -120,13 +122,13 @@ static void pads_into_fade_store(const InstrumentClip& clip) {
 	const InstrumentClipScene::TransitionImage drawn = instrument_clip_scene().transition_image_on(
 	    ports, currentSong->project, {.clip_id = clip.id()}, true, false, true);
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		RGB* const row = PadLEDs::imageStore[kDisplayHeight + y];
+		Color* const row = PadLEDs::imageStore[kDisplayHeight + y];
 		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
 			row[x] = drawn[y + 1][x];
 		}
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != RGB{} ? 64 : 0;
+			occupancy[x] = row[x] != Color{} ? 64 : 0;
 		}
 		PadLEDs::refreshSidebarOccupancy(row, occupancy);
 	}
@@ -410,7 +412,7 @@ bool instrumentClipOpenNoteRowEditor(bool play_direction) {
 	return opened;
 }
 
-bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+bool instrumentClipRenderSidebar(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancy[][kDisplayWidth + kSideBarWidth]) {
 	// The current clip's, as `main`'s view draws it: the scene may be open on another, or on none under the keyboard
 	const InstrumentClip* clip = getCurrentInstrumentClip();
@@ -427,7 +429,7 @@ bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth +
 		for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; ++x) {
 			image[y][x] = drawn[y + 1][x];
 			if (occupancy != nullptr) {
-				occupancy[y][x] = image[y][x] != RGB{} ? 64 : 0;
+				occupancy[y][x] = image[y][x] != Color{} ? 64 : 0;
 			}
 		}
 	}
@@ -441,7 +443,7 @@ void instrumentClipTransitionImage(const InstrumentClip& clip, TransitionParts p
 	// A lit pad is occupied, as the clip view's drawing marks it for the animations
 	const auto put = [&](int32_t row, int32_t x) {
 		PadLEDs::imageStore[row][x] = drawn[row][x];
-		PadLEDs::occupancyMaskStore[row][x] = drawn[row][x] != RGB{} ? 64 : 0;
+		PadLEDs::occupancyMaskStore[row][x] = drawn[row][x] != Color{} ? 64 : 0;
 	};
 	for (int32_t row = 0; row < kDisplayHeight + 2; ++row) {
 		const bool edge = row == 0 || row == kDisplayHeight + 1;

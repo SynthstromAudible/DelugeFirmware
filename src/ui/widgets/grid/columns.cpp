@@ -1,10 +1,10 @@
 #include "ui/widgets/grid/columns.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -38,7 +38,7 @@ int32_t vu_max_row(float level) {
 	return maxYDisplay;
 }
 
-RGB vu_row_colour(int32_t y) {
+gfx::Color vu_row_colour(int32_t y) {
 	if (y < 5) {
 		return kVuGreen;
 	}
@@ -54,8 +54,8 @@ void vu_meter(GridFrame& f, int32_t x, float level_l, float level_r) {
 	// "erase current image as it will be refreshed" (main's gui/views/view.cpp): both columns,
 	// every row, before either meter is drawn. Without it a falling meter never loses its top pads.
 	for (int32_t y = 0; y < rows; y++) {
-		f.pad(x, y, gui::colours::black);
-		f.pad(x + 1, y, gui::colours::black);
+		f.pad(x, y, gfx::colors::black);
+		f.pad(x + 1, y, gfx::colors::black);
 	}
 
 	// Left in column x, right in column x + 1 (view.cpp). `kVuSilent` is *greater* than
@@ -80,27 +80,27 @@ void vu_meter(GridFrame& f, int32_t x, float level_l, float level_r) {
 
 // --- Macro column ---------------------------------------------------------------------------
 
-RGB macro_colour(const MacroCell& cell, bool selected_here, bool other_selected) {
+gfx::Color macro_colour(const MacroCell& cell, bool selected_here, bool other_selected) {
 	const uint8_t dark = selected_here ? 32 : 0;
 	const uint8_t light = other_selected ? 208 : 255;
 
-	RGB colour = gui::colours::black;
+	gfx::Color colour = gfx::colors::black;
 	switch (cell.kind) {
 	case MacroKind::ClipLaunch:
-		colour = cell.clip_active ? RGB{0, light, 0} : RGB{light, 0, 0};
+		colour = cell.clip_active ? gfx::Color{.r = 0, .g = light, .b = 0} : gfx::Color{.r = light, .g = 0, .b = 0};
 		// An armed clip blacks out on the flash's on phase.
 		if (cell.clip_armed && cell.arm_flash) {
-			colour = gui::colours::black;
+			colour = gfx::colors::black;
 		}
 		break;
 	case MacroKind::OutputCycle:
-		colour = RGB{0, 64, light};
+		colour = gfx::Color{.r = 0, .g = 64, .b = light};
 		break;
 	case MacroKind::Section:
-		colour = RGB{light, 0, 128};
+		colour = gfx::Color{.r = light, .g = 0, .b = 128};
 		break;
 	case MacroKind::None:
-		colour = RGB{dark, dark, dark};
+		colour = gfx::Color{.r = dark, .g = dark, .b = dark};
 		break;
 	}
 
@@ -126,12 +126,12 @@ void macros(GridFrame& f, int32_t x, std::span<const MacroCell> rows, int32_t se
 
 // --- Velocity column ------------------------------------------------------------------------
 
-RGB velocity_colour(const VelocityData& data, int32_t y) {
+gfx::Color velocity_colour(const VelocityData& data, int32_t y) {
 	if (data.square == NoteSquare::None) {
-		return gui::colours::black; // velocity.cpp, legacy's "erase pad"
+		return gfx::colors::black; // velocity.cpp, legacy's "erase pad"
 	}
 	if (static_cast<int32_t>(data.velocity) < kUnipolarRowMin[y]) {
-		return gui::colours::black;
+		return gfx::colors::black;
 	}
 	switch (data.square) {
 	case NoteSquare::Head:
@@ -143,7 +143,7 @@ RGB velocity_colour(const VelocityData& data, int32_t y) {
 	case NoteSquare::None:
 		break; // unreachable: handled above
 	}
-	return gui::colours::black;
+	return gfx::colors::black;
 }
 
 void velocity_column(GridFrame& f, int32_t x, const VelocityData& data) {
@@ -178,21 +178,21 @@ bool automation_row_lit(const AutomationData& data, int32_t y) {
 namespace {
 
 /// `renderAutomationUnipolarSquare` (mod_controllable.cpp).
-RGB automation_unipolar_colour(const AutomationData& data, int32_t y) {
+gfx::Color automation_unipolar_colour(const AutomationData& data, int32_t y) {
 	const bool do_render = automation_row_lit(data, y);
 
 	// The pad-selection cursor replaces whatever the value chose.
 	if (data.pad_selected) {
-		return do_render ? kAutomationRowBlur[y] : gui::colours::grey;
+		return do_render ? kAutomationRowBlur[y] : gfx::colors::grey;
 	}
 	if (!do_render) {
-		return gui::colours::black;
+		return gfx::colors::black;
 	}
 	return data.automated ? kAutomationRow[y] : kAutomationRowTail[y];
 }
 
 /// `renderAutomationBipolarSquare` (mod_controllable.cpp).
-RGB automation_bipolar_colour(const AutomationData& data, int32_t y) {
+gfx::Color automation_bipolar_colour(const AutomationData& data, int32_t y) {
 	// A patch cable's range is -128..128 about 0; every other bipolar parameter's is
 	// 0..128 about 64.
 	const int32_t middle = data.patch_cable ? 0 : 64;
@@ -202,7 +202,7 @@ RGB automation_bipolar_colour(const AutomationData& data, int32_t y) {
 	// The half of the column the value does not point into is erased and *returns*, so
 	// the pad-selection cursor below never reaches it.
 	if ((above && y < 4) || (below && y > 3)) {
-		return gui::colours::black;
+		return gfx::colors::black;
 	}
 
 	const bool do_render = automation_row_lit(data, y);
@@ -212,17 +212,17 @@ RGB automation_bipolar_colour(const AutomationData& data, int32_t y) {
 	const int32_t ramp = above ? (7 - y) : y;
 
 	if (data.pad_selected) {
-		return do_render ? kAutomationBipolarBlur[ramp] : gui::colours::grey;
+		return do_render ? kAutomationBipolarBlur[ramp] : gfx::colors::grey;
 	}
 	if (!do_render) {
-		return gui::colours::black;
+		return gfx::colors::black;
 	}
 	return data.automated ? kAutomationBipolar[ramp] : kAutomationBipolarTail[ramp];
 }
 
 } // namespace
 
-RGB automation_colour(const AutomationData& data, int32_t y) {
+gfx::Color automation_colour(const AutomationData& data, int32_t y) {
 	return data.bipolar ? automation_bipolar_colour(data, y) : automation_unipolar_colour(data, y);
 }
 
@@ -235,21 +235,21 @@ void automation_column(GridFrame& f, int32_t x, const AutomationData& data) {
 
 // --- Tick squares ---------------------------------------------------------------------------
 
-RGB tick_colour(TickColour kind, RGB muted) {
+gfx::Color tick_colour(TickColour kind, gfx::Color muted) {
 	switch (kind) {
 	case TickColour::Muted:
 		// `prepareColour`, hid/led/pad_leds.cpp: the menu colour, untransformed. The
 		// channel transform is never read -- see `tick_colour`'s declaration.
 		return muted;
 	case TickColour::Red:
-		return gui::colours::red; // flashColours[2], pad_leds.cpp
+		return gfx::colors::red; // flashColours[2], pad_leds.cpp
 	case TickColour::Normal:
 		break;
 	}
 	return kPlayheadColour; // flashColours[0], pad_leds.cpp
 }
 
-void tick_squares(GridFrame& f, std::span<const TickSquare> per_row, RGB muted_colour) {
+void tick_squares(GridFrame& f, std::span<const TickSquare> per_row, gfx::Color muted_colour) {
 	const int32_t count = std::min(f.bounds().h, static_cast<int32_t>(per_row.size()));
 	for (int32_t y = 0; y < count; y++) {
 		const TickSquare& square = per_row[y];

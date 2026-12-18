@@ -1,14 +1,14 @@
 #include "ui/widgets/grid/frame.h"
 
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/core/response.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -26,7 +26,7 @@ GridFrame root_grid_frame(gfx::grid::PadGrid& grid, core::FrameContext& ctx, cor
 	return GridFrame{{ctx, mask, {}, covered}, grid, all, all, flashes, surface_gate};
 }
 
-core::Response GridFrame::pad(int32_t x, int32_t y, RGB colour) {
+core::Response GridFrame::pad(int32_t x, int32_t y, gfx::Color colour) {
 	const int32_t abs_x = rect.x + x;
 	const int32_t abs_y = rect.y + y;
 	// Tested against `clip`, not `bounds()`: local coordinates are measured from the *requested*
@@ -76,21 +76,21 @@ void GridFrame::flash(int32_t x, int32_t y, FlashColour colour) {
 	(void)flashes->push(PadFlash{static_cast<uint8_t>(abs_x), static_cast<uint8_t>(abs_y), colour});
 }
 
-RGB GridFrame::peek(int32_t x, int32_t y) const {
+gfx::Color GridFrame::peek(int32_t x, int32_t y) const {
 	const int32_t abs_x = rect.x + x;
 	const int32_t abs_y = rect.y + y;
 	if (!clip.contains(abs_x, abs_y)) { // same crop as pad()
-		return gui::colours::black;
+		return gfx::colors::black;
 	}
 	// Same narrowing guard as pad(): clip only ever shrinks from the grid's own dimensions, so
 	// this holds by construction, and a wrapped coordinate would read the wrong pad.
 	if (abs_x < 0 || abs_y < 0 || abs_x > 0xFF || abs_y > 0xFF) {
-		return gui::colours::black;
+		return gfx::colors::black;
 	}
 	const auto px = static_cast<uint8_t>(abs_x);
 	const auto py = static_cast<uint8_t>(abs_y);
 	if (!grid.in_range(px, py)) {
-		return gui::colours::black;
+		return gfx::colors::black;
 	}
 	return grid.at(px, py);
 }

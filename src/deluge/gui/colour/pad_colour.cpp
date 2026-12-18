@@ -1,38 +1,41 @@
 #include "gui/colour/pad_colour.h"
 
 #include "storage/flash_storage.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+namespace colors = deluge::ui::gfx::colors;
+
 namespace deluge::gui {
 
-RGB padColourValueRGB(uint8_t value) {
+Color padColourValueRGB(uint8_t value) {
 	switch (static_cast<PadColour>(value)) {
 	case RED:
-		return colours::red;
+		return colors::red;
 	case GREEN:
-		return colours::enabled;
+		return colors::enabled;
 	case BLUE:
-		return colours::blue;
+		return colors::blue;
 	case YELLOW:
-		return colours::yellow_orange;
+		return colors::yellow_orange;
 	case CYAN:
-		return colours::cyan;
+		return colors::cyan;
 	case MAGENTA:
-		return colours::magenta;
+		return colors::magenta;
 	case AMBER:
-		return colours::amber;
+		return colors::amber;
 	case WHITE:
-		return colours::white;
+		return colors::white;
 	case PINK:
-		return colours::pink;
+		return colors::pink;
 	}
 	std::unreachable(); // `readSettings` keeps every stored value below `kNumPadColours`
 }
 
-RGB padColourRGB(FlashStorage::PadColourSlot slot) {
+Color padColourRGB(FlashStorage::PadColourSlot slot) {
 	return padColourValueRGB(FlashStorage::padColours[slot]);
 }
 

@@ -9,9 +9,7 @@
 #include "project/device_settings.h"
 #include "storage/flash_storage.h"
 #include "support/host_flash.h"
-#include "support/printers/rgb_printer.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
+#include "support/printers/color_printer.h"
 #include "util/functions.h"
 #include "util/synth_noise.h"
 
@@ -27,6 +25,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace spec = deluge::ui::scenes::spec;
@@ -153,8 +155,8 @@ describe flash_shortcuts_byte("the shortcut layout is flash byte 60", $ {
 describe flash_pad_colours("a pad-colour setting paints main's colour for its value", $ {
 	it("paints each of the nine values as main's Colour::getRGB does", _ {
 		SettingsGuard guard;
-		namespace c = deluge::gui::colours;
-		const RGB want[deluge::gui::kNumPadColours] = {c::red,  c::enabled, c::blue,  c::yellow_orange, c::cyan,
+		namespace c = deluge::ui::gfx::colors;
+		const Color want[deluge::gui::kNumPadColours] = {c::red,  c::enabled, c::blue,  c::yellow_orange, c::cyan,
 		                                               c::magenta, c::amber, c::white, c::pink};
 		for (uint8_t v = 0; v < deluge::gui::kNumPadColours; v++) {
 			FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE] = v;
@@ -166,7 +168,7 @@ describe flash_pad_colours("a pad-colour setting paints main's colour for its va
 		SettingsGuard guard;
 		FlashStorage::padColours[FlashStorage::PAD_COLOUR_ACTIVE] = deluge::gui::RED;
 		FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED] = deluge::gui::BLUE;
-		expect(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED)).to_equal(deluge::gui::colours::blue);
+		expect(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED)).to_equal(deluge::ui::gfx::colors::blue);
 	});
 
 	it("reads a stored colour past the nine as the slot's default, which has a colour to paint", _ {

@@ -579,7 +579,7 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 			// legacy's parting frame for the transition it is about to run. It has no counterpart
 			// here and needs none: the shell recomposes the grid bottom-up on the next tick from
 			// whatever scenes are then on the stack, so there is no image to leave behind.
-			// (`Slicer::buttonAction`'s own `RGB myImage[...]` is 432 bytes of dead stack -- declared, never read,
+			// (`Slicer::buttonAction`'s own `Color myImage[...]` is 432 bytes of dead stack -- declared, never read,
 			// never written, since the render goes into `PadLEDs::image` instead. The REGION arm of
 			// `renderMainPads` has the identical dead array. Recorded in
 			// the first entry of `src/ui/scenes/README.md`'s "Defects this port found in shipping

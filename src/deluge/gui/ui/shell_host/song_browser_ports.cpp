@@ -20,7 +20,6 @@
 #include "storage/save_dispatch.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
@@ -29,11 +28,14 @@
 
 #include "base/error.h"
 #include "board_layout.hpp"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -172,7 +174,7 @@ public:
 		}
 		if (!deluge::boot::finished()) {
 			// Before boot nothing would answer a channel request: read the file inline.
-			RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			Error error = Error::NONE;
 			const auto outcome = deluge::storage::decodeSongPreviewFromFile(path_.c_str(), image, &error);
 			finish(outcome, error, image);
@@ -212,7 +214,7 @@ private:
 			fail(Error::FILE_NOT_FOUND); // the file would not open, size or read: what the file backing reports
 			return;
 		}
-		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		Error error = Error::NONE;
 		const auto outcome =
 		    deluge::storage::decodeSongPreview(std::span<uint8_t>{g_previewPrefix.data(), length},
@@ -227,7 +229,7 @@ private:
 	}
 
 	void finish(deluge::storage::SongPreviewOutcome outcome, Error error,
-	            const RGB (&image)[kDisplayHeight][kDisplayWidth + kSideBarWidth]) {
+	            const Color (&image)[kDisplayHeight][kDisplayWidth + kSideBarWidth]) {
 		if (outcome == deluge::storage::SongPreviewOutcome::Error) {
 			fail(error);
 			return;
@@ -235,7 +237,7 @@ private:
 		PreviewPads pads{};
 		for (size_t y = 0; y < pads.size(); ++y) {
 			for (size_t x = 0; x < pads[y].size(); ++x) {
-				const RGB& c = image[y][x];
+				const Color& c = image[y][x];
 				pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
 			}
 		}

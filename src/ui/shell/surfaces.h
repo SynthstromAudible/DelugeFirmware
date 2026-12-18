@@ -1,7 +1,6 @@
 #pragma once
 #include "libdeluge/board.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
@@ -11,6 +10,8 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::shell {
 
@@ -66,7 +67,7 @@ struct OledSurface {
 /// Legacy order (`pad_leds.cpp` `sortLedsForCol`): column `x` rows 0..7, then column `x + 1`
 /// rows 0..7.
 struct ColumnPair {
-	RGB colours[kColumnPairLeds];
+	gfx::Color colours[kColumnPairLeds];
 	bool operator==(const ColumnPair&) const = default;
 };
 
@@ -77,7 +78,7 @@ struct ActiveTween {
 	uint32_t start_ms;
 	uint32_t duration_ms;
 	/// Meaning depends on `kind`: unused for `Fade`; a target scroll offset in pads for
-	/// `ScrollH`/`ScrollV`; a target `RGB::greyOut` proportion (the ~0..6500000 scale) for
+	/// `ScrollH`/`ScrollV`; a target `Color::grey_out` proportion (the ~0..6500000 scale) for
 	/// `GreyOut`. See `Shell::start_tween`'s doc for the full per-kind table.
 	int32_t param;
 };

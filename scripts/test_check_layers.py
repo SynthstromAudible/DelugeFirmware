@@ -1026,7 +1026,10 @@ class RealTable(unittest.TestCase):
 
     def test_gfx_oled_and_grid_never_include_each_other(self):
         self.assertEqual(
-            len(self.library_found("ui-gfx-oled", '#include "ui/gfx/grid/rgb.h"\n')), 1
+            len(
+                self.library_found("ui-gfx-oled", '#include "ui/gfx/grid/pad_grid.h"\n')
+            ),
+            1,
         )
         self.assertEqual(
             len(self.library_found("ui-gfx-grid", '#include "ui/gfx/oled/canvas.h"\n')),
@@ -1048,7 +1051,8 @@ class RealTable(unittest.TestCase):
             '#include "ui/widgets/grid/frame.h"\n',
             '#include "ui/views/grid/waveform.h"\n',
             '#include "ui/widgets/core/response.h"\n',
-            '#include "ui/gfx/grid/rgb.h"\n',
+            '#include "ui/gfx/grid/pad_grid.h"\n',
+            "import deluge.ui.gfx.color;\n",
             "#include <cstdint>\n",
         ):
             with self.subTest(accepted=accepted):

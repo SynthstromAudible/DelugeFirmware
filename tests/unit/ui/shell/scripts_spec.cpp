@@ -1,6 +1,5 @@
 #include "base/notify/dirty_set.h"
 #include "libdeluge/board.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
@@ -28,6 +27,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
 
 namespace {
@@ -37,10 +40,10 @@ constexpr SceneKind kDemo = SceneKind::FirstApp;
 
 /// The three colours `DemoScene` paints its diagonal with, one per pad; picked distinct in every
 /// channel so a `.state` line cannot be confused with its neighbour.
-constexpr RGB kDemoColours[] = {RGB{200, 0, 0}, RGB{0, 180, 0}, RGB{0, 0, 160}};
+constexpr Color kDemoColours[] = {Color{200, 0, 0}, Color{0, 180, 0}, Color{0, 0, 160}};
 
 /// The colour a held pad is lit; white, so it cannot be mistaken for any of the three above.
-constexpr RGB kHeldColour{255, 255, 255};
+constexpr Color kHeldColour{255, 255, 255};
 
 /// The period `DemoScene` declares its `Record` blink at.
 constexpr uint16_t kRecordBlinkMs = 500;
@@ -216,7 +219,7 @@ public:
 	void render_grid(deluge::ui::widgets::grid::GridFrame& frame) override {
 		for (uint8_t y = 0; y < kFillRows; y++) {
 			for (uint8_t x = 0; x < kFillCols + 2; x++) { // + the profile's 2 sidebar columns
-				(void)frame.pad(x, y, RGB{1, 1, 1});
+				(void)frame.pad(x, y, Color{1, 1, 1});
 			}
 		}
 	}

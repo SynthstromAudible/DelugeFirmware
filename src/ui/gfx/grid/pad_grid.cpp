@@ -19,12 +19,12 @@ PadGrid::PadGrid(GridDimensions d) : dims_(d) {
 	deluge::base::expects(d.rows <= 32);
 	for (uint8_t y = 0; y < kMaxGridRows; y++) {
 		for (uint8_t x = 0; x < kMaxGridCols; x++) {
-			cells_[y][x] = RGB{0, 0, 0};
+			cells_[y][x] = Color{.r = 0, .g = 0, .b = 0};
 		}
 	}
 }
 
-void PadGrid::set(uint8_t x, uint8_t y, RGB c) {
+void PadGrid::set(uint8_t x, uint8_t y, Color c) {
 	if (!in_range(x, y)) {
 		return;
 	}
@@ -35,7 +35,7 @@ void PadGrid::set(uint8_t x, uint8_t y, RGB c) {
 void PadGrid::clear() {
 	for (uint8_t y = 0; y < kMaxGridRows; y++) {
 		for (uint8_t x = 0; x < kMaxGridCols; x++) {
-			cells_[y][x] = RGB{0, 0, 0};
+			cells_[y][x] = Color{.r = 0, .g = 0, .b = 0};
 		}
 	}
 	mark_all_dirty();
@@ -46,12 +46,12 @@ void PadGrid::clear_row(uint8_t y) {
 		return;
 	}
 	for (uint8_t x = 0; x < dims_.cols(); x++) {
-		cells_[y][x] = RGB{0, 0, 0};
+		cells_[y][x] = Color{.r = 0, .g = 0, .b = 0};
 	}
 	dirty_ |= 1u << y;
 }
 
-void PadGrid::fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, RGB c) {
+void PadGrid::fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, Color c) {
 	// x + w / y + h are computed in int32_t: x, w (and y, h) are each up to 255, so their sum can
 	// exceed uint8_t range before the clamp below has a chance to bring it back into range.
 	const int32_t x1_wide = static_cast<int32_t>(x) + w;

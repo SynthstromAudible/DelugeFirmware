@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/rows.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 /// @file
 /// @brief A clip's note rows composited into one pad row: how the session's rows and the clip screen's rows just off
@@ -24,7 +25,7 @@ public:
 	/// @brief Grey each column @p columns marks: the clip's end and the triplet squares that hold no time.
 	void grey(std::bitset<kCompositeColumns> columns);
 	/// @brief Each column's colour, black where nothing painted it.
-	[[nodiscard]] const std::array<RGB, kCompositeColumns>& pads() const { return pads_; }
+	[[nodiscard]] const std::array<gfx::Color, kCompositeColumns>& pads() const { return pads_; }
 	/// @brief Each column's occupancy, as a transition's occupancy store holds it: 64 where painted, else 0.
 	[[nodiscard]] std::array<uint8_t, kCompositeColumns> occupancy() const;
 
@@ -32,7 +33,7 @@ public:
 	static constexpr uint8_t kOccupied = 64;
 
 private:
-	std::array<RGB, kCompositeColumns> pads_{};
+	std::array<gfx::Color, kCompositeColumns> pads_{};
 	std::bitset<kCompositeColumns> painted_;
 };
 

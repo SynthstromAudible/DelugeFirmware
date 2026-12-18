@@ -32,7 +32,6 @@
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/registry.h"
@@ -91,7 +90,6 @@
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -106,6 +104,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.ui.gfx.color;
 
 /// @brief The input a new audio track takes, which the last input chosen sets (`model/song/song.cpp`, no header).
 extern AudioInputChannel defaultAudioOutputInputChannel;
@@ -724,7 +724,7 @@ public:
 		PadLEDs::skipGreyoutFade();
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-				const RGB c =
+				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}

@@ -7,7 +7,6 @@
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -40,6 +39,8 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.color;
 
 #ifndef UI_SCRIPTS_DIR
 #error "UI_SCRIPTS_DIR must be defined by CMake"
@@ -363,7 +364,7 @@ inline std::string state_text(const Shell& shell, FakeSurfaceSet& fake, bool& ov
 		const deluge::ui::gfx::grid::PadGrid& g = fake.grid().grid();
 		for (uint8_t y = 0; y < g.dims().rows; y++) {
 			for (uint8_t x = 0; x < g.dims().cols(); x++) {
-				const RGB& c = g.at(x, y);
+				const deluge::ui::gfx::Color& c = g.at(x, y);
 				deluge::harness::add_pad_line(lines, x, y, c.r, c.g, c.b);
 			}
 		}

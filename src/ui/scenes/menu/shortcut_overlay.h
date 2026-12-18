@@ -6,7 +6,6 @@
 ///        `renderMainPads` while `should_render_shortcut_overlay()`.
 
 #include "project/device_settings.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
@@ -16,13 +15,17 @@
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::scenes::menu {
 
+// NOLINTBEGIN(bugprone-dynamic-static-initializers): declarations; shortcut_overlay.cpp defines both constexpr.
 /// @brief `main`'s `shortcut_colours`, [x][y]: each shortcut pad's colour by what it edits.
-extern const std::array<std::array<RGB, kShortcutRows>, kShortcutCols> kShortcutColours;
+extern const std::array<std::array<gfx::Color, kShortcutRows>, kShortcutCols> kShortcutColours;
 /// @brief `main`'s `dx_shortcut_colours`, [x][y]: the DX7 parameter page's own pad layout, coloured by what each pad
 ///        picks (`nodes::dx_pad_layout`).
-extern const std::array<std::array<RGB, kShortcutRows>, kShortcutCols> kDxShortcutColours;
+extern const std::array<std::array<gfx::Color, kShortcutRows>, kShortcutCols> kDxShortcutColours;
+// NOLINTEND(bugprone-dynamic-static-initializers)
 
 /// @brief `SoundEditor::should_render_shortcut_overlay` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the setting
 ///        is on, @p shift is held (latched or not), and the menu edits a sound-editor root -- not the settings, note or
@@ -38,8 +41,8 @@ bool overlay_shown(const MenuContext& ctx, bool shift);
 /// @param y             The pad's row.
 /// @param ask_relevance Black out a pad whose node is not relevant.
 /// @return The pad's colour.
-RGB shortcut_colour(const MenuContext& ctx, project::ShortcutsVersion version, uint8_t x, uint8_t y,
-                    bool ask_relevance = true);
+gfx::Color shortcut_colour(const MenuContext& ctx, project::ShortcutsVersion version, uint8_t x, uint8_t y,
+                           bool ask_relevance = true);
 
 /// @brief `renderMainShortcutsOnly` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): every main-grid pad its colour
 ///        from `kShortcutColours` where its shortcut names an item relevant here, asked for source `x % 2`, else black.

@@ -50,9 +50,10 @@
 /// for the same `deluge_ui_scenes` closure reason `shell_action_dispatch.h` gives.
 
 #include "board_layout.hpp"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::gui::ui {
 
@@ -160,7 +161,7 @@ void setPadForwardPerform(PadForwardPerform perform);
 /// @param image Legacy's pad image, or null to ask without drawing.
 /// @param occupancyMask Legacy's occupancy map, passed through.
 /// @return True when the clip view's sidebar was drawn (or would be), false to obey the UI underneath.
-bool renderClipViewSidebarUnderMarker(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+bool renderClipViewSidebarUnderMarker(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
                                       uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);
 
 } // namespace deluge::gui::ui

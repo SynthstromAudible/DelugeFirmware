@@ -4,9 +4,10 @@
 /// @brief The host's `KeyboardFacts`, and the keyboard's note colours, incoming-note highlights and recording tick
 ///        square, which the legacy keyboard reads from here too, so each has one copy.
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 class Clip;
 class InstrumentClip;
@@ -17,7 +18,7 @@ namespace deluge::gui::shell_host {
 [[nodiscard]] const deluge::ui::scenes::bind::KeyboardFacts& keyboard_facts();
 
 /// @brief The colour @p clip draws @p note (a pitch, or a kit row's index) in on the keyboard.
-[[nodiscard]] RGB keyboard_note_colour(InstrumentClip& clip, int32_t note);
+[[nodiscard]] deluge::ui::gfx::Color keyboard_note_colour(InstrumentClip& clip, int32_t note);
 
 /// @brief Where the recording playhead is on the keyboard's top row while @p clip records.
 [[nodiscard]] deluge::ui::scenes::bind::TickSquare keyboard_tick_square(::Clip& clip);

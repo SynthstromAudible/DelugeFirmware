@@ -1,11 +1,9 @@
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/arrangement.h"
 #include "ui/widgets/grid/instance_row.h"
 #include "ui/widgets/grid/sidebar.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstdint>
 
@@ -13,13 +11,17 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui::views::grid;
 using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
 namespace {
-constexpr RGB kSection = RGB{0, 200, 80};
+constexpr Color kSection = Color{0, 200, 80};
 } // namespace
 
 // clang-format off
@@ -44,7 +46,7 @@ describe arrangement_v("ui::views::grid::arrangement", $ {
 		const std::array covering{InstanceSpan{.head = 0, .end = 4, .colour = kSection}};
 		d.rows[6] = InstanceRow{.spans = covering};
 		arrangement(r.frame, d);
-		expect(r.grid.at(2, 6)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(2, 6)).to_equal(kSection.for_blur().dim(3));
 		for (int32_t y = 0; y < 8; ++y) {
 			expect(r.grid.at(0, y)).to_equal(palette::grey);
 			expect(r.grid.at(1, y)).to_equal(palette::grey);

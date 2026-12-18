@@ -50,7 +50,6 @@
 #include "storage/load/instrument_load.h"
 #include "storage/storage_manager.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -83,13 +82,16 @@
 
 #include "board_layout.hpp"
 #include "serialization/value.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include <utility>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -418,7 +420,7 @@ public:
 			deluge::ui::test::root_input::open();
 			// The frozen frames' sidebar is the one nothing had drawn: the open's own frame is not part of them.
 			for (auto& row : PadLEDs::image) {
-				std::ranges::fill(row, RGB{});
+				std::ranges::fill(row, Color{});
 			}
 			break;
 		case Root::Session:
@@ -516,9 +518,9 @@ public:
 						f.pads[y][x] = {c.r, c.g, c.b};
 						continue;
 					}
-					RGB c = PadLEDs::image[y][x];
+					Color c = PadLEDs::image[y][x];
 					if (((mask.cols >> (diff::Mask::kColumns - 1 - x)) & 1U) != 0 || ((mask.rows >> y) & 1U) != 0) {
-						c = c.greyOut(kGreyoutFull);
+						c = c.grey_out(kGreyoutFull);
 					}
 					f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
 				}

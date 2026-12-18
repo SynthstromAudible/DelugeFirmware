@@ -10,7 +10,6 @@
 /// follows.
 
 #include "support/oracle_table.h"
-#include "ui/gfx/grid/rgb.h"
 
 #include <charconv>
 #include <cstddef>
@@ -27,6 +26,8 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::spec {
 
@@ -59,14 +60,14 @@ public:
 	}
 
 	/// @brief The colours @p answer holds, into @p colours; those past its end left as they are.
-	static void colours_parse(std::string_view answer, std::span<RGB> colours) {
+	static void colours_parse(std::string_view answer, std::span<gfx::Color> colours) {
 		for (size_t i = 0; i < colours.size() && i * 7 + 6 <= answer.size(); i++) {
 			const auto byte = [&](size_t at) {
 				uint8_t v = 0;
 				(void)std::from_chars(answer.data() + i * 7 + at, answer.data() + i * 7 + at + 2, v, 16);
 				return v;
 			};
-			colours[i] = RGB{byte(0), byte(2), byte(4)};
+			colours[i] = gfx::Color{byte(0), byte(2), byte(4)};
 		}
 	}
 

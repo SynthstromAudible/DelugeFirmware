@@ -1,6 +1,5 @@
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
@@ -23,12 +22,16 @@
 #include <string>
 #include <string_view>
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "support/printers/scene_printer.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
 using deluge::base::notify::Notice;
 using deluge::base::notify::NoticeQueue;
@@ -439,13 +442,13 @@ describe shell_notices("shell::Notices", $ {
 			// Composites nothing, so dims nothing: legacy popups have no grid effect at all.
 			// None of them paints a pad: `render_grid` is the base `Scene`'s do-nothing default.
 			deluge::ui::gfx::grid::PadGrid grid{{16, 2, 8}};
-			grid.set(3, 3, RGB{9, 9, 9});
+			grid.set(3, 3, Color{9, 9, 9});
 			deluge::ui::widgets::core::InputSnapshot snap{};
 			deluge::ui::widgets::core::RepaintGate gate;
 			deluge::ui::widgets::core::FrameContext ctx{snap, gate};
 			deluge::ui::widgets::grid::GridFrame frame = deluge::ui::widgets::grid::root_grid_frame(grid, ctx);
 			scene->render_grid(frame);
-			expect(grid.at(3, 3)).to_equal(RGB{9, 9, 9});
+			expect(grid.at(3, 3)).to_equal(Color{9, 9, 9});
 		}
 	});
 

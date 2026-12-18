@@ -5,9 +5,8 @@
 #include "hid/led/pad_leds.h"
 #include "support/shell_host_ui_rig.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -19,6 +18,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace shell_host_ui_rig;
 
@@ -91,8 +94,8 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 				expect(PadLEDs::image[y][x]).to_equal(PatternScene::pad_for(x, y));
 			}
 			// The sidebar is `renderSidebar`'s, and legacy asks the two questions separately.
-			expect(PadLEDs::image[y][kDisplayWidth]).to_equal(RGB{0, 0, 0});
-			expect(PadLEDs::image[y][kDisplayWidth + 1]).to_equal(RGB{0, 0, 0});
+			expect(PadLEDs::image[y][kDisplayWidth]).to_equal(Color{0, 0, 0});
+			expect(PadLEDs::image[y][kDisplayWidth + 1]).to_equal(Color{0, 0, 0});
 			// The occupancy map is untouched, and that is a stated gap rather than a feature:
 			// nothing in the shell populates one (as for `send_columns`),
 			// so the guest leaves legacy's alone rather than inventing values for it.
@@ -113,8 +116,8 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			expect(PadLEDs::image[y][kDisplayWidth]).to_equal(PatternScene::pad_for(kDisplayWidth, y));
 			expect(PadLEDs::image[y][kDisplayWidth + 1]).to_equal(PatternScene::pad_for(kDisplayWidth + 1, y));
-			expect(PadLEDs::image[y][0]).to_equal(RGB{0, 0, 0});
-			expect(PadLEDs::image[y][kDisplayWidth - 1]).to_equal(RGB{0, 0, 0});
+			expect(PadLEDs::image[y][0]).to_equal(Color{0, 0, 0});
+			expect(PadLEDs::image[y][kDisplayWidth - 1]).to_equal(Color{0, 0, 0});
 		}
 	});
 
@@ -128,9 +131,9 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		(void)r.guest.renderMainPads(0b00000101, PadLEDs::image, PadLEDs::occupancyMask, true);
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			const bool asked = (y == 0 || y == 2);
-			const RGB got = PadLEDs::image[y][3];
+			const Color got = PadLEDs::image[y][3];
 			expect(got == PatternScene::pad_for(3, y)).to_equal(asked);
-			expect(got == RGB{0, 0, 0}).to_equal(!asked);
+			expect(got == Color{0, 0, 0}).to_equal(!asked);
 		}
 	});
 
@@ -153,7 +156,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		// and can assert about, rather than in whatever follows `image` in the fake's data segment.
 		// (The suite's sanitizers are opt-in, `DELUGE_TEST_SANITIZERS` defaulting OFF in
 		// `tests/support/cmake/specs.cmake`, so an out-of-bounds write is otherwise silent here.)
-		RGB oversized[deluge::ui::gfx::grid::kMaxGridRows][kDisplayWidth + kSideBarWidth]{};
+		Color oversized[deluge::ui::gfx::grid::kMaxGridRows][kDisplayWidth + kSideBarWidth]{};
 
 		const bool usedUp = r.guest.renderMainPads(0xFFFFFFFF, oversized, PadLEDs::occupancyMask, true);
 		expect(usedUp).to_be_true();
@@ -165,14 +168,14 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 			}
 			// Columns it does not: left alone, rather than read out of the grid's range.
 			for (int32_t x = 10; x < kDisplayWidth + kSideBarWidth; x++) {
-				expect(oversized[y][x]).to_equal(RGB{0, 0, 0});
+				expect(oversized[y][x]).to_equal(Color{0, 0, 0});
 			}
 		}
 		// Rows past legacy's eight: never written, however many rows the board's grid has. This is
 		// the assertion that would have caught a write past the end of `PadLEDs::image`.
 		for (int32_t y = kDisplayHeight; y < deluge::ui::gfx::grid::kMaxGridRows; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				expect(oversized[y][x]).to_equal(RGB{0, 0, 0});
+				expect(oversized[y][x]).to_equal(Color{0, 0, 0});
 			}
 		}
 	});
@@ -191,7 +194,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		expect(static_cast<::UI&>(r.guest).renderSidebar()).to_be_true();
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				expect(PadLEDs::image[y][x]).to_equal(RGB{0, 0, 0});
+				expect(PadLEDs::image[y][x]).to_equal(Color{0, 0, 0});
 			}
 		}
 	});
@@ -232,7 +235,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		r.guest.shell().tick(0);
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				PadLEDs::image[y][x] = RGB{9, 8, 7}; // the root view's pads
+				PadLEDs::image[y][x] = Color{9, 8, 7}; // the root view's pads
 			}
 		}
 
@@ -242,8 +245,8 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
 				expect(PadLEDs::image[y][x]).to_equal(PatternScene::pad_for(x, y));
 			}
-			expect(PadLEDs::image[y][kDisplayWidth]).to_equal(RGB{9, 8, 7});
-			expect(PadLEDs::image[y][kDisplayWidth + 1]).to_equal(RGB{9, 8, 7});
+			expect(PadLEDs::image[y][kDisplayWidth]).to_equal(Color{9, 8, 7});
+			expect(PadLEDs::image[y][kDisplayWidth + 1]).to_equal(Color{9, 8, 7});
 		}
 		expect(fakelegacyui::marker_sidebar_requests).to_equal(0);
 	});
@@ -274,7 +277,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		expect(r.open()).to_be_true();
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				PadLEDs::image[y][x] = RGB{9, 8, 7}; // the root view's pads
+				PadLEDs::image[y][x] = Color{9, 8, 7}; // the root view's pads
 			}
 		}
 		r.guest.surfaces().grid().gate.request_repaint();
@@ -287,7 +290,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		    .to_be_false();
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				expect(PadLEDs::image[y][x]).to_equal(RGB{9, 8, 7});
+				expect(PadLEDs::image[y][x]).to_equal(Color{9, 8, 7});
 			}
 		}
 		expect(fakelegacy::column_sends.empty()).to_be_true();
@@ -383,7 +386,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		r.guest.shell().tick(0);
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				PadLEDs::image[y][x] = RGB{9, 8, 7}; // the root view's pads
+				PadLEDs::image[y][x] = Color{9, 8, 7}; // the root view's pads
 			}
 		}
 		const int reassessed = fakelegacy::greyout_reassessments;
@@ -396,7 +399,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		(void)r.guest.timerCallback();
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				expect(PadLEDs::image[y][x]).to_equal(RGB{0, 0, 0});
+				expect(PadLEDs::image[y][x]).to_equal(Color{0, 0, 0});
 			}
 		}
 		expect(fakelegacy::greyout_reassessments).to_equal(reassessed + 1);

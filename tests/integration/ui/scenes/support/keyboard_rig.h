@@ -42,7 +42,6 @@
 #include "support/real_services.h"
 #include "support/song_fixture.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/profile.h"
@@ -70,6 +69,7 @@
 #include <vector>
 
 import deluge.music.core;
+import deluge.ui.gfx.color;
 
 /// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
 ///       `isButtonPressed` / `isShiftButtonPressed` read.
@@ -561,7 +561,7 @@ public:
 		}
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-				const RGB c =
+				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}

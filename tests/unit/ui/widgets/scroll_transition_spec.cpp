@@ -1,15 +1,18 @@
 #include "support/frames.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/scroll_transition.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstdint>
 #include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
@@ -29,7 +32,7 @@ PadGrid pattern(uint8_t salt) {
 	PadGrid g(kMain);
 	for (uint8_t y = 0; y < kMain.rows; y++) {
 		for (uint8_t x = 0; x < kMain.main_cols; x++) {
-			g.set(x, y, RGB{static_cast<uint8_t>(16 * x + salt), static_cast<uint8_t>(32 * y), salt});
+			g.set(x, y, Color{static_cast<uint8_t>(16 * x + salt), static_cast<uint8_t>(32 * y), salt});
 		}
 	}
 	return g;
@@ -38,8 +41,8 @@ PadGrid pattern(uint8_t salt) {
 /// `renderScroll`, transcribed: `image` starts as what the pads showed, `store` holds the new view, and each call is
 /// one step of `squaresScrolled`, which `setupScroll` starts at the area less the squares to scroll.
 struct LegacyScroll {
-	std::array<std::array<RGB, 16>, 8> image{};
-	std::array<std::array<RGB, 16>, 8> store{};
+	std::array<std::array<Color, 16>, 8> image{};
+	std::array<std::array<Color, 16>, 8> store{};
 	int32_t direction = 1;
 	int32_t squaresScrolled = 0;
 	void step() {
@@ -120,7 +123,7 @@ describe scroll_transition_grid("ui::widgets::grid::scroll_transition", $ {
 		expect(scroll_transition(r.frame, s)).to_equal(true);
 		expect(r.gate.next_deadline()).to_equal(std::optional<uint32_t>{500 + kScrollStepMs});
 		// The sidebar is the owner's.
-		expect(r.grid.at(16, 0)).to_equal(RGB{});
+		expect(r.grid.at(16, 0)).to_equal(Color{});
 		r.begin_tick(500 + 14 * kScrollStepMs);
 		expect(scroll_transition(r.frame, s)).to_equal(true);
 		r.begin_tick(500 + 15 * kScrollStepMs);

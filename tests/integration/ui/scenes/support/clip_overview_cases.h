@@ -12,7 +12,6 @@
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "processing/sound/sound_drum.h"
-#include "ui/gfx/grid/rgb.h"
 #include "util/menu_entry.h"
 
 #include "support/song_fixture.h"
@@ -20,6 +19,8 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::spec::clip_overview {
 
@@ -168,7 +169,7 @@ inline RootUI& set_up(Case c) {
 }
 
 /// @brief A pad colour as the reference tables spell it: `r,g,b`.
-inline std::string rgb_text(const RGB& c) {
+inline std::string rgb_text(const gfx::Color& c) {
 	return std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b);
 }
 

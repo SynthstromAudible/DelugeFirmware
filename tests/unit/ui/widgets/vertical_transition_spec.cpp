@@ -1,15 +1,18 @@
 #include "support/frames.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/vertical_transition.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstdint>
 #include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
@@ -30,7 +33,7 @@ PadGrid pattern(uint8_t salt) {
 	PadGrid g(kGrid);
 	for (uint8_t y = 0; y < kRows; y++) {
 		for (uint8_t x = 0; x < kCols; x++) {
-			g.set(x, y, RGB{static_cast<uint8_t>(12 * x + salt), static_cast<uint8_t>(30 * y), salt});
+			g.set(x, y, Color{static_cast<uint8_t>(12 * x + salt), static_cast<uint8_t>(30 * y), salt});
 		}
 	}
 	return g;
@@ -39,8 +42,8 @@ PadGrid pattern(uint8_t salt) {
 /// `vertical::renderScroll`, transcribed: `image` starts as what the pads showed, `store` holds the new view, and each
 /// call is one step of `squaresScrolled`.
 struct LegacyScroll {
-	std::array<std::array<RGB, kCols>, kRows> image{};
-	std::array<std::array<RGB, kCols>, kRows> store{};
+	std::array<std::array<Color, kCols>, kRows> image{};
+	std::array<std::array<Color, kCols>, kRows> store{};
 	int32_t direction = 1;
 	int32_t squaresScrolled = 0;
 	void step() {

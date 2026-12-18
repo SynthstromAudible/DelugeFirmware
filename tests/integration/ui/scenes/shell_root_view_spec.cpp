@@ -72,7 +72,6 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/slicer_host_open.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -112,7 +111,6 @@
 #include <variant>
 #include <vector>
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
@@ -128,6 +126,10 @@
 import deluge.music.core;
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace menu = deluge::ui::scenes::menu;
 using deluge::gui::ui::ShellRootView;
@@ -785,7 +787,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().open(std::nullopt, nullptr);
-		static RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+		static Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 		static uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 		expect(instrumentClipRenderSidebar(0xFFFFFFFF, image, occupancy)).to_equal(true);
 	});
@@ -841,12 +843,12 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback();
 		// What the pads show under the menu: the menu owns none, so the root view's copy of the shell's grid.
-		RGB before[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color before[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)keyboardScreen.renderMainPads(0xFF, before, occupancy, true);
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
 		(void)shellHostUI.timerCallback();
-		RGB shifted[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color shifted[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)shellHostUI.renderMainPads(0xFF, shifted, occupancy, true);
 		int32_t changed = 0;
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -859,7 +861,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
 		(void)shellHostUI.timerCallback();
 		(void)shellHostUI.timerCallback();
-		RGB after[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color after[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)keyboardScreen.renderMainPads(0xFF, after, occupancy, true);
 		int32_t still = 0;
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -1286,11 +1288,11 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		(void)shellHostUI.timerCallback();
 		// The status column as the root view draws it for legacy (`renderSidebar`), packed per row.
 		const auto status_column = [] {
-			RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			(void)sessionView.renderSidebar(0xFFFFFFFFu, image, nullptr);
 			std::vector<uint32_t> column;
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				const RGB c = image[y][kDisplayWidth];
+				const Color c = image[y][kDisplayWidth];
 				column.push_back((uint32_t{c.r} << 16) | (uint32_t{c.g} << 8) | c.b);
 			}
 			return column;
@@ -1393,13 +1395,13 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		// The main pads as the root view draws them for legacy, packed.
 		const auto main_pads = [] {
-			RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			(void)sessionView.renderMainPads(0xFFFFFFFFu, image, occupancy, true);
 			std::vector<uint32_t> pads;
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				for (int32_t x = 0; x < kDisplayWidth; x++) {
-					const RGB c = image[y][x];
+					const Color c = image[y][x];
 					pads.push_back((uint32_t{c.r} << 16) | (uint32_t{c.g} << 8) | c.b);
 				}
 			}
@@ -1669,12 +1671,12 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 	};
 	/// The sidebar @p ui draws, each pad's colour in hex, as the frozen facts hold it.
 	const auto sidebar_of = [](UI& ui) {
-		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)ui.renderSidebar(0xFFFFFFFFu, image, nullptr);
 		std::string pads;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
-				const RGB c = image[y][x];
+				const Color c = image[y][x];
 				pads += std::format("{:02x}{:02x}{:02x} ", c.r, c.g, c.b);
 			}
 		}
@@ -2678,7 +2680,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		open_editor();
 		enterUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		// What the scroll left on the main pads: another view's grid.
-		constexpr RGB kLeft{1, 2, 3};
+		constexpr Color kLeft{1, 2, 3};
 		for (auto& row : PadLEDs::image) {
 			std::fill_n(row, kDisplayWidth, kLeft);
 		}
@@ -2731,8 +2733,8 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		g.begin_tick(shellRuntime().nowMs() + 1000);
 		automation_scene().render_grid(g.frame);
 		constexpr uint8_t kAuditionColumn = kDisplayWidth + 1;
-		const RGB at5 = g.grid.at(kAuditionColumn, 5);
-		const RGB at7 = g.grid.at(kAuditionColumn, 7);
+		const Color at5 = g.grid.at(kAuditionColumn, 5);
+		const Color at7 = g.grid.at(kAuditionColumn, 7);
 		expect(std::array{at5.r, at5.g, at5.b}).to_equal(std::array<uint8_t, 3>{128, 0, 128}, "(17,5) purple");
 		expect(std::array{at7.r, at7.g, at7.b}).to_equal(std::array<uint8_t, 3>{0, 0, 0}, "(17,7) dark");
 		shellHostUI.closeNow();

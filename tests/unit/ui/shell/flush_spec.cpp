@@ -2,7 +2,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
@@ -18,8 +17,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/printers/color_printer.h"
 #include "support/printers/pad_flash_printer.h"
-#include "support/printers/rgb_printer.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/style.h"
@@ -29,6 +28,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
 using deluge::base::notify::Dirty;
 
@@ -68,13 +71,13 @@ constexpr uint32_t kFadeCadenceMs = 50;
 /// @brief `count` distinct colours, deterministic from `seed`, for a scroll-tween spec: a flat
 ///        fill would look identical at any offset, so shifting it could never be told apart from
 ///        merely recolouring it.
-std::vector<RGB> gradient(size_t count, uint8_t seed) {
-	std::vector<RGB> v;
+std::vector<Color> gradient(size_t count, uint8_t seed) {
+	std::vector<Color> v;
 	v.reserve(count);
 	for (size_t i = 0; i < count; i++) {
 		const auto x = static_cast<uint8_t>(i);
-		v.push_back(RGB{static_cast<uint8_t>(x * 7 + seed), static_cast<uint8_t>(x * 13 + seed),
-		                static_cast<uint8_t>(x * 19 + seed)});
+		v.push_back(Color{static_cast<uint8_t>(x * 7 + seed), static_cast<uint8_t>(x * 13 + seed),
+		                  static_cast<uint8_t>(x * 19 + seed)});
 	}
 	return v;
 }
@@ -95,7 +98,7 @@ public:
 		const deluge::ui::gfx::grid::Rect b = frame.bounds();
 		for (int32_t y = 0; y < b.h; y++) {
 			for (int32_t x = 0; x < b.w; x++) {
-				RGB c = colour;
+				Color c = colour;
 				// A pattern (one colour per column, or per row) lets a scroll spec tell "shifted"
 				// apart from "recoloured" -- a flat fill would look identical at any offset.
 				if (!row_colours.empty() && static_cast<size_t>(y) < row_colours.size()) {
@@ -137,10 +140,10 @@ public:
 
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return mask; }
 
-	RGB colour{10, 20, 30};
-	std::vector<std::pair<int32_t, RGB>> column_overrides;
-	std::vector<RGB> column_colours;
-	std::vector<RGB> row_colours;
+	Color colour{10, 20, 30};
+	std::vector<std::pair<int32_t, Color>> column_overrides;
+	std::vector<Color> column_colours;
+	std::vector<Color> row_colours;
 	deluge::ui::widgets::grid::GreyoutMask mask{};
 	bool play_on = true;
 	/// When false, `leds()` leaves `kPlayLed` undeclared.
@@ -305,7 +308,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.grid().dirty).to_be_false();
 
 		// Column 3 sits in pair 1 (columns 2,3); column 12 in pair 6 (columns 12,13).
-		r.base.column_overrides = {{3, RGB{9, 9, 9}}, {12, RGB{7, 7, 7}}};
+		r.base.column_overrides = {{3, Color{9, 9, 9}}, {12, Color{7, 7, 7}}};
 		r.fake.space = kBytesPerColumnPair; // budget for exactly one pair this tick.
 		deluge::base::notify::dirty().raise(Dirty::GridMain);
 		r.shell.tick(10);
@@ -319,7 +322,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		const ColumnPair& pair1 = r.fake.columns_sent.back().second;
 		for (uint8_t i = 0; i < 8; i++) {
 			expect(pair1.colours[i]).to_equal(r.base.colour);
-			expect(pair1.colours[i + 8]).to_equal(RGB{9, 9, 9});
+			expect(pair1.colours[i + 8]).to_equal(Color{9, 9, 9});
 		}
 
 		// The retry, with no dirty fact raised again: the backpressure branch re-armed the gate.
@@ -329,7 +332,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.grid().dirty).to_be_false();
 		const ColumnPair& pair6 = r.fake.columns_sent.back().second;
 		for (uint8_t i = 0; i < 8; i++) {
-			expect(pair6.colours[i]).to_equal(RGB{7, 7, 7});
+			expect(pair6.colours[i]).to_equal(Color{7, 7, 7});
 			expect(pair6.colours[i + 8]).to_equal(r.base.colour);
 		}
 	});
@@ -463,8 +466,8 @@ describe shell_flush("shell::Shell::flush", $ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		r.shell.init({kBase, 0});
-		const RGB kFrom{40, 60, 80};
-		const RGB kTo{200, 10, 250};
+		const Color kFrom{40, 60, 80};
+		const Color kTo{200, 10, 250};
 		r.base.colour = kFrom;
 		r.shell.tick(0);
 
@@ -501,8 +504,8 @@ describe shell_flush("shell::Shell::flush", $ {
 		Rig r;
 		r.shell.init({kBase, 0});
 		const deluge::ui::gfx::grid::GridDimensions dims = r.fake.grid().grid().dims();
-		const std::vector<RGB> from_cols = gradient(dims.cols(), 10);
-		const std::vector<RGB> to_cols = gradient(dims.cols(), 200);
+		const std::vector<Color> from_cols = gradient(dims.cols(), 10);
+		const std::vector<Color> to_cols = gradient(dims.cols(), 200);
 		r.base.column_colours = from_cols;
 		r.shell.tick(0);
 
@@ -543,8 +546,8 @@ describe shell_flush("shell::Shell::flush", $ {
 		Rig r;
 		r.shell.init({kBase, 0});
 		const deluge::ui::gfx::grid::GridDimensions dims = r.fake.grid().grid().dims();
-		const std::vector<RGB> from_rows = gradient(dims.rows, 20);
-		const std::vector<RGB> to_rows = gradient(dims.rows, 210);
+		const std::vector<Color> from_rows = gradient(dims.rows, 20);
+		const std::vector<Color> to_rows = gradient(dims.rows, 210);
 		r.base.row_colours = from_rows;
 		r.shell.tick(0);
 
@@ -583,18 +586,18 @@ describe shell_flush("shell::Shell::flush", $ {
 		// `GreyoutMask`'s right-to-left column numbering (see `tests/unit/ui/shell/tick_spec.cpp`'s greyout test).
 		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
 		r.shell.init({kBase, 0});
-		RGB colour{120, 90, 60};
+		Color colour{120, 90, 60};
 		r.base.colour = colour;
 		r.shell.tick(0);
 		// Baseline: no tween is running, so the mask being in place (recomputed on this first,
 		// stack-changing tick) means the ordinary static pass already grades it at full strength.
-		const RGB full_grey = colour.greyOut(kGreyoutAmountFull);
+		const Color full_grey = colour.grey_out(kGreyoutAmountFull);
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(full_grey);
 
 		r.shell.start_tween(ActiveTween{ActiveTween::Kind::GreyOut, 0, 200, kGreyoutAmountFull});
 		r.shell.tick(100); // halfway: t == 32768, proportion == kGreyoutAmountFull / 2
 
-		const RGB half_grey = colour.greyOut(kGreyoutAmountFull / 2);
+		const Color half_grey = colour.grey_out(kGreyoutAmountFull / 2);
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(half_grey);
 		// Not the static full-strength pass stacked underneath the ramp: if it were, this pad
 		// would already be at `full_grey` regardless of the ramp's own halfway proportion.
@@ -682,11 +685,11 @@ describe shell_flush("shell::Shell::flush", $ {
 		// A colour the grid has never sent, so the repaint the arm buys is observable through the
 		// diff rather than through a count -- the grid's flush sends nothing for an unchanged
 		// frame, which is exactly why over-arming it is cheap.
-		r.base.colour = RGB{99, 88, 77};
+		r.base.colour = Color{99, 88, 77};
 		r.shell.tick(100);
 		r.fake.blits.clear();
 		r.fake.columns_sent.clear();
-		r.base.colour = RGB{1, 2, 3};
+		r.base.colour = Color{1, 2, 3};
 		r.shell.tick(160); // 100 + the 60 ms the service asked for
 		expect(r.fake.columns_sent.empty()).to_be_false(); // the grid repainted and the diff sent
 		expect(r.fake.blits.empty()).to_be_true();         // and the OLED panels stayed asleep
@@ -702,12 +705,12 @@ describe shell_flush("shell::Shell::flush", $ {
 		// Distinct content on BOTH surfaces, so "the OLED repainted" and "the grid did not" are
 		// each observable rather than inferred: the OLED blits whatever it rendered, and the grid
 		// sends only what its diff finds changed.
-		r.base.colour = RGB{200, 150, 100};
+		r.base.colour = Color{200, 150, 100};
 		r.shell.tick(300);
 		r.fake.blits.clear();
 		r.fake.columns_sent.clear();
 		r.base.oled_renders = 0;
-		r.base.colour = RGB{7, 8, 9};
+		r.base.colour = Color{7, 8, 9};
 		r.shell.tick(360); // 300 + the 60 ms the service asked for
 		expect(r.base.oled_renders).to_be_greater_than(0);      // the OLED gate fired and the scene drew
 		expect(r.fake.blits.empty()).to_be_false();        // …and the panels were blitted
@@ -729,7 +732,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		quiet.shell.tick(0);
 		quiet.fake.blits.clear();
 		quiet.fake.columns_sent.clear();
-		quiet.base.colour = RGB{4, 5, 6};
+		quiet.base.colour = Color{4, 5, 6};
 		quiet.shell.tick(500);
 		expect(quiet.fake.columns_sent.empty()).to_be_true();
 		expect(quiet.fake.blits.empty()).to_be_true();
@@ -761,12 +764,12 @@ describe shell_flush("shell::Shell::flush", $ {
 		// …and the same answer through the shell, at the deadline. Distinct content on both
 		// surfaces so each half is observed rather than inferred, exactly as the leg above does.
 		r.service.timer = 60;
-		r.base.colour = RGB{200, 150, 100};
+		r.base.colour = Color{200, 150, 100};
 		r.shell.tick(100);
 		r.fake.blits.clear();
 		r.fake.columns_sent.clear();
 		r.base.oled_renders = 0;
-		r.base.colour = RGB{7, 8, 9};
+		r.base.colour = Color{7, 8, 9};
 		r.shell.tick(160); // 100 + the 60 ms the service asked for
 		expect(r.fake.columns_sent.empty()).to_be_false(); // the grid it named repainted
 		expect(r.base.oled_renders).to_equal(0);           // the OLED it did not name never drew
@@ -811,7 +814,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		r.shell.init({kBase, 0});
 		r.shell.tick(0); // baseline: all 9 pairs sent
 
-		r.base.column_overrides = {{3, RGB{9, 9, 9}}, {12, RGB{7, 7, 7}}};
+		r.base.column_overrides = {{3, Color{9, 9, 9}}, {12, Color{7, 7, 7}}};
 		r.fake.space = kBytesPerColumnPair; // budget for exactly one pair
 		deluge::base::notify::dirty().raise(Dirty::GridMain);
 		r.shell.tick(10);

@@ -1,8 +1,6 @@
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/row_composite.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "ui/widgets/grid/rows.h"
 #include <array>
 #include <bitset>
@@ -13,17 +11,21 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui::views::grid;
 namespace wg = deluge::ui::widgets::grid;
 
 namespace {
 
-constexpr RGB kRed{200, 0, 0};
-constexpr RGB kGreen{0, 200, 0};
+constexpr Color kRed{200, 0, 0};
+constexpr Color kGreen{0, 200, 0};
 
 /// A row of @p colour whose blur is its own colour, so a note starting within a column shows it plainly.
-wg::ClipRowData row_of(RGB colour, std::span<const wg::NoteCell> notes) {
-	return wg::ClipRowData{.colour = colour, .tail_colour = colour.forTail(), .blur_colour = colour, .notes = notes};
+wg::ClipRowData row_of(Color colour, std::span<const wg::NoteCell> notes) {
+	return wg::ClipRowData{.colour = colour, .tail_colour = colour.for_tail(), .blur_colour = colour, .notes = notes};
 }
 
 } // namespace
@@ -33,7 +35,7 @@ describe row_composite_v("ui::views::grid::RowComposite", $ {
 	it("is black and unoccupied with nothing added", _ {
 		const RowComposite c;
 		for (size_t x = 0; x < kCompositeColumns; ++x) {
-			expect(c.pads()[x]).to_equal(RGB{});
+			expect(c.pads()[x]).to_equal(Color{});
 			expect(c.occupancy()[x]).to_equal(uint8_t{0});
 		}
 	});
@@ -44,12 +46,12 @@ describe row_composite_v("ui::views::grid::RowComposite", $ {
 		RowComposite c;
 		c.add(row_of(kRed, red));
 		c.add(row_of(kGreen, green));
-		expect(c.pads()[1]).to_equal(RGB{});
+		expect(c.pads()[1]).to_equal(Color{});
 		expect(c.pads()[2]).to_equal(kRed);
-		expect(c.pads()[3]).to_equal(kRed.forTail());
+		expect(c.pads()[3]).to_equal(kRed.for_tail());
 		expect(c.pads()[4]).to_equal(kGreen);
-		expect(c.pads()[5]).to_equal(kRed.forTail());
-		expect(c.pads()[6]).to_equal(RGB{});
+		expect(c.pads()[5]).to_equal(kRed.for_tail());
+		expect(c.pads()[6]).to_equal(Color{});
 		expect(c.occupancy()[1]).to_equal(uint8_t{0});
 		expect(c.occupancy()[3]).to_equal(RowComposite::kOccupied);
 		expect(c.occupancy()[5]).to_equal(RowComposite::kOccupied);
@@ -72,10 +74,10 @@ describe row_composite_v("ui::views::grid::RowComposite", $ {
 		undefined.set(14);
 		undefined.set(15);
 		c.grey(undefined);
-		expect(c.pads()[5]).to_equal(RGB{deluge::gui::colours::grey});
-		expect(c.pads()[14]).to_equal(RGB{deluge::gui::colours::grey});
-		expect(c.pads()[15]).to_equal(RGB{deluge::gui::colours::grey});
-		expect(c.pads()[4]).to_equal(RGB{});
+		expect(c.pads()[5]).to_equal(Color{deluge::ui::gfx::colors::grey});
+		expect(c.pads()[14]).to_equal(Color{deluge::ui::gfx::colors::grey});
+		expect(c.pads()[15]).to_equal(Color{deluge::ui::gfx::colors::grey});
+		expect(c.pads()[4]).to_equal(Color{});
 		expect(c.occupancy()[5]).to_equal(RowComposite::kOccupied);
 		expect(c.occupancy()[4]).to_equal(uint8_t{0});
 	});
@@ -86,7 +88,7 @@ describe row_composite_v("ui::views::grid::RowComposite", $ {
 		data.playhead_col = 7;
 		c.add(data);
 		expect(c.pads()[7]).to_equal(wg::kPlayheadColour);
-		expect(c.pads()[6]).to_equal(RGB{});
+		expect(c.pads()[6]).to_equal(Color{});
 	});
 });
 // clang-format on

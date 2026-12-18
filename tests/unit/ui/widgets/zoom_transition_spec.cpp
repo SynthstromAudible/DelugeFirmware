@@ -1,15 +1,18 @@
 #include "support/frames.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/widgets/grid/zoom_transition.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <cstdint>
 #include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
@@ -30,7 +33,7 @@ PadGrid pattern(uint8_t salt) {
 	PadGrid g(kMain);
 	for (uint8_t y = 0; y < kMain.rows; y++) {
 		for (uint8_t x = 0; x < kMain.main_cols; x++) {
-			g.set(x, y, RGB{static_cast<uint8_t>(16 * x + salt), static_cast<uint8_t>(32 * y), salt});
+			g.set(x, y, Color{static_cast<uint8_t>(16 * x + salt), static_cast<uint8_t>(32 * y), salt});
 		}
 	}
 	return g;
@@ -73,7 +76,7 @@ describe zoom_transition_grid("ui::widgets::grid::zoom_transition", $ {
 		expect(shows(r, half)).to_be_true();
 		expect(r.gate.next_deadline()).to_equal(std::optional<uint32_t>{1105});
 		// The sidebar is the owner's.
-		expect(r.grid.at(16, 0)).to_equal(RGB{});
+		expect(r.grid.at(16, 0)).to_equal(Color{});
 
 		r.grid.clear();
 		r.begin_tick(1109);
@@ -82,7 +85,7 @@ describe zoom_transition_grid("ui::widgets::grid::zoom_transition", $ {
 		r.begin_tick(1110);
 		expect(zoom_transition(r.frame, z)).to_be_false();
 		expect(z.active).to_be_false();
-		expect(r.grid.at(5, 3)).to_equal(RGB{});
+		expect(r.grid.at(5, 3)).to_equal(Color{});
 		r.begin_tick(1111);
 		expect(zoom_transition(r.frame, z)).to_be_false();
 	});

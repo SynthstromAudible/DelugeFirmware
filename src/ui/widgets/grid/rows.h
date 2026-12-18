@@ -1,11 +1,11 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -20,7 +20,7 @@ constexpr uint8_t kMaxRowCells = gfx::grid::kMaxGridCols;
 
 /// @brief Paint one row of already-decided colours, hit-testing each pad in the same pass.
 ///
-/// Stands in for the many `renderRow`-shaped legacy routines that each fill a run of `RGB`s into
+/// Stands in for the many `renderRow`-shaped legacy routines that each fill a run of `Color`s into
 /// one image row: the caller passes that same run as a span and the frame does the writing, so the
 /// row is hit-tested in the same pass that paints it.
 ///
@@ -41,7 +41,7 @@ constexpr uint8_t kMaxRowCells = gfx::grid::kMaxGridCols;
 /// @param y     Row to paint, in frame coordinates.
 /// @param cells Colours to paint, left to right.
 /// @return The row's hit-test result; see the @note above.
-core::Response row(GridFrame& f, int32_t y, std::span<const RGB> cells);
+core::Response row(GridFrame& f, int32_t y, std::span<const gfx::Color> cells);
 
 /// @brief Mirrors `project::FillMode`, restated here because this layer may depend only on `ui/**`,
 ///        `ui/gfx/**` and the standard library. Same three states in the same order.
@@ -94,18 +94,18 @@ struct NoteCell {
 /// @brief One clip/note row's worth of already-windowed model data.
 ///
 /// The three colours are legacy's `rowColour` / `rowTailColour` / `rowBlurColour` triple, which
-/// every caller of `NoteRow::renderRow` derives from the row's base colour with `RGB::forTail()`
-/// and `RGB::forBlur()` before calling. They stay three separate fields, not one colour plus
+/// every caller of `NoteRow::renderRow` derives from the row's base colour with `Color::for_tail()`
+/// and `Color::for_blur()` before calling. They stay three separate fields, not one colour plus
 /// derivations, because several views substitute their own: the performance view's pastel tail
 /// colours, and `InstrumentClip::renderAsSingleRow`, whose blur colour is the *main* colour when
 /// `allowBlur` is false.
 struct ClipRowData {
 	/// Legacy `rowColour`: scaled by velocity on a note that starts exactly on a square.
-	RGB colour;
+	gfx::Color colour;
 	/// Legacy `rowTailColour`: a note continuing through a square.
-	RGB tail_colour;
+	gfx::Color tail_colour;
 	/// Legacy `rowBlurColour`: a note starting somewhere within a square.
-	RGB blur_colour;
+	gfx::Color blur_colour;
 	/// The notes visible in this window.
 	///
 	/// @note Two notes that start in the *same* column resolve to whichever comes last in this
@@ -141,11 +141,11 @@ struct ClipRowData {
 	bool note_editor = false;
 	/// The colour a fill note takes while fill mode is active. A field rather than a palette read
 	/// so the component stays pure.
-	RGB blue = gui::colours::blue;
+	gfx::Color blue = gfx::colors::blue;
 	/// The colour a not-fill note takes while fill mode is active.
-	RGB red = gui::colours::red;
+	gfx::Color red = gfx::colors::red;
 	/// The colour a note with non-default parameters takes in the note editor.
-	RGB yellow = gui::colours::yellow;
+	gfx::Color yellow = gfx::colors::yellow;
 };
 
 /// @brief The playhead colour, substituted for a square's own colour while the cursor sits on it
@@ -156,7 +156,7 @@ struct ClipRowData {
 /// component handles the overlay across a whole grid, and `ClipRowData::playhead_col` is the
 /// one-row shorthand for the same pixel. The muted and recording variants belong to
 /// `tick_squares`, which knows the per-row mute/record state; this call has only a column.
-constexpr RGB kPlayheadColour = RGB{130, 120, 130};
+constexpr gfx::Color kPlayheadColour = gfx::Color{.r = 130, .g = 120, .b = 130};
 
 /// @brief Paint one note row: legacy `NoteRow::renderRow`'s colour rules over a caller-windowed
 ///        `ClipRowData`.
@@ -169,7 +169,7 @@ constexpr RGB kPlayheadColour = RGB{130, 120, 130};
 ///    whole of what a note with a negative `start_col` draws;
 /// 3. a note starting in the column, `starts_within` -> `blur_colour`;
 /// 4. a note starting in the column, exactly on it ->
-///    `colour.adjustFractional((65 + v + v / 2) << 8, 255 << 8)` -- "colour * (0.25 + 0.75 *
+///    `colour.adjust_fractional((65 + v + v / 2) << 8, 255 << 8)` -- "colour * (0.25 + 0.75 *
 ///    velocity) in fixed point", as the legacy comment puts it;
 /// 5. that start colour is then recoloured: while `fill_mode_active`, a `Fill` note becomes
 ///    `blue` and a `NotFill` note `red`; otherwise, while `note_editor`, a note with
@@ -205,8 +205,8 @@ core::Response clip_row(GridFrame& f, int32_t y, const ClipRowData& data);
 
 /// @brief One note row's columns as `clip_row` decides them, before any are painted.
 struct ClipRowCells {
-	std::array<RGB, kMaxRowCells> colours{}; ///< each column's colour; black where `painted` is clear
-	std::bitset<kMaxRowCells> painted;       ///< the columns the row's notes or playhead decide
+	std::array<gfx::Color, kMaxRowCells> colours{}; ///< each column's colour; black where `painted` is clear
+	std::bitset<kMaxRowCells> painted;              ///< the columns the row's notes or playhead decide
 };
 
 /// @brief `clip_row`'s colour rules over @p width columns (at most `kMaxRowCells`), as values: what `clip_row` paints,

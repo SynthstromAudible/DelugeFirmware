@@ -1,8 +1,9 @@
 #include "ui/views/grid/row_composite.h"
 
-#include "ui/gfx/grid/palette.h"
 #include "ui/widgets/grid/rows.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::views::grid {
 
@@ -19,7 +20,7 @@ void RowComposite::add(const widgets::grid::ClipRowData& row) {
 void RowComposite::grey(std::bitset<kCompositeColumns> columns) {
 	for (size_t x = 0; x < kCompositeColumns; ++x) {
 		if (columns.test(x)) {
-			pads_[x] = gui::colours::grey;
+			pads_[x] = gfx::colors::grey;
 		}
 	}
 	painted_ |= columns;

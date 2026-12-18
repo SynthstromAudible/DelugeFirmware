@@ -1,15 +1,15 @@
 #include "ui/widgets/grid/section_pad.h"
 
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::widgets::grid {
 
-RGB section_colour(const SectionPad& p) {
+gfx::Color section_colour(const SectionPad& p) {
 	if (p.learn_flash && p.learned) {
-		return gui::colours::midi_command;
+		return gfx::colors::midi_command;
 	}
 	if (p.learn_flash && p.learning) {
 		return p.colour.dim();

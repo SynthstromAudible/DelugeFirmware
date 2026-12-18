@@ -1,11 +1,12 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 /// @file
 /// @brief An instrument clip's main pads: each pad row's notes or kit row, the accidentals hidden behind an in-scale
@@ -41,7 +42,7 @@ struct NoteGrid {
 	/// Each row's tick square, by row with 0 at the bottom.
 	std::array<widgets::grid::TickSquare, gfx::grid::kDelugeGrid.rows> ticks{};
 	/// A muted row's tick square colour (the muted-colour setting).
-	RGB muted_tick{};
+	gfx::Color muted_tick{};
 	/// Paint the tick squares (the flash cursor is Slow and no horizontal scroll is running).
 	bool show_ticks = false;
 };
@@ -50,14 +51,14 @@ struct NoteGrid {
 ///
 /// Per row, bottom-up: `clip_row` over the row's notes (clearing the row first), then `accidental_row` with the
 /// hidden notes, which keep off every column the row's own notes painted, then the undefined area. Then over the
-/// whole grid the note editor's marks: each held pad's row colour blurred (`RGB::forBlur()`), or, with nothing held,
+/// whole grid the note editor's marks: each held pad's row colour blurred (`Color::for_blur()`), or, with nothing held,
 /// each selected square's pulse (`widgets::grid::selection_pulse` of the pad as drawn so far and the row colour).
 /// The tick squares go over everything, as the pad driver substitutes them as it sends the pads.
 ///
 /// The undefined area: each row's effective length is the row's own loop length
 /// when it has one, else the clip's (a pad row with no note row takes the clip's). Every column from the one after the
 /// square holding the length's last tick (that square plus one, at least column 0) to the right edge is grey
-/// (`gui::colours::grey`), whatever the notes or accidentals drew there. While triplets are on and the zoom is at or
+/// (`ui::gfx::colors::grey`), whatever the notes or accidentals drew there. While triplets are on and the zoom is at or
 /// below the triplets level, a square whose start and end positions coincide holds no time and is grey too. The scene
 /// works out those columns into `NoteGridRow::undefined`; the view paints them.
 ///

@@ -1,9 +1,7 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/instance_row.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstdint>
 
@@ -11,17 +9,21 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
-// The shades are spelled as the colour's own steps (`colour.dim(3)`, `colour.forBlur().dim(3)`, `colour.dim(2)`,
+// The shades are spelled as the colour's own steps (`colour.dim(3)`, `colour.for_blur().dim(3)`, `colour.dim(2)`,
 // `colour.dim(4)`), never as literals a port could drift from. The dragged span is the instance's ghost: head, the
-// square after it left as the row had it, the rest `forTail()`.
+// square after it left as the row had it, the rest `for_tail()`.
 
 namespace {
-constexpr RGB kSection = RGB{0, 200, 80};
-const RGB kWhite = RGB::monochrome(128);
+constexpr Color kSection = Color{0, 200, 80};
+const Color kWhite = Color::monochrome(128);
 } // namespace
 
 // clang-format off
@@ -34,9 +36,9 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		instance_row(r.frame, 3, InstanceRow{.spans = spans});
 		expect(r.grid.at(1, 3)).to_equal(palette::black);
 		expect(r.grid.at(2, 3)).to_equal(kSection);
-		expect(r.grid.at(3, 3)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(3, 3)).to_equal(kSection.for_blur().dim(3));
 		expect(r.grid.at(5, 3)).to_equal(kSection.dim(3));
-		expect(r.grid.at(7, 3)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(7, 3)).to_equal(kSection.for_blur().dim(3));
 		expect(r.grid.at(8, 3)).to_equal(palette::black);
 		expect_golden(self, "ui/widgets/grid/instance_row_session.state", r.state());
 	});
@@ -61,8 +63,8 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		uitest::GridRig r;
 		const std::array spans{InstanceSpan{.head = -3, .end = 2, .colour = kSection, .fill = InstanceFill::Session}};
 		instance_row(r.frame, 1, InstanceRow{.spans = spans});
-		expect(r.grid.at(0, 1)).to_equal(kSection.forBlur().dim(3));
-		expect(r.grid.at(1, 1)).to_equal(kSection.forBlur().dim(3));
+		expect(r.grid.at(0, 1)).to_equal(kSection.for_blur().dim(3));
+		expect(r.grid.at(1, 1)).to_equal(kSection.for_blur().dim(3));
 		expect(r.grid.at(2, 1)).to_equal(palette::black);
 	});
 
@@ -70,9 +72,9 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		uitest::GridRig lit;
 		const DraggedSpan d{.head = 4, .end = 7, .colour = kSection, .on_square = false, .lit = true};
 		instance_row(lit.frame, 2, InstanceRow{.spans = {}, .dragged = d});
-		expect(lit.grid.at(4, 2)).to_equal(kSection.forBlur());
+		expect(lit.grid.at(4, 2)).to_equal(kSection.for_blur());
 		expect(lit.grid.at(5, 2)).to_equal(palette::black);
-		expect(lit.grid.at(6, 2)).to_equal(kSection.forTail());
+		expect(lit.grid.at(6, 2)).to_equal(kSection.for_tail());
 		expect(lit.grid.at(7, 2)).to_equal(palette::black);
 		expect_golden(self, "ui/widgets/grid/instance_row_dragged.state", lit.state());
 		uitest::GridRig dark;
@@ -89,8 +91,8 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		                                                                              .colour = kSection}});
 		expect(lit.grid.at(2, 0)).to_equal(kSection);
 		expect(lit.grid.at(3, 0)).to_equal(kWhite.dim(4));
-		expect(lit.grid.at(4, 0)).to_equal(kSection.forTail());
-		expect(lit.grid.at(5, 0)).to_equal(kSection.forTail());
+		expect(lit.grid.at(4, 0)).to_equal(kSection.for_tail());
+		expect(lit.grid.at(5, 0)).to_equal(kSection.for_tail());
 		expect(lit.grid.at(6, 0)).to_equal(kWhite.dim(4));
 		uitest::GridRig dark;
 		instance_row(dark.frame, 0, InstanceRow{.spans = spans, .dragged = DraggedSpan{.head = 2, .end = 6,
@@ -106,8 +108,8 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		                                                                         .colour = kSection}});
 		expect(r.grid.at(0, 0)).to_equal(kSection);
 		expect(r.grid.at(1, 0)).to_equal(palette::black);
-		expect(r.grid.at(2, 0)).to_equal(kSection.forTail());
-		expect(r.grid.at(15, 0)).to_equal(kSection.forTail());
+		expect(r.grid.at(2, 0)).to_equal(kSection.for_tail());
+		expect(r.grid.at(15, 0)).to_equal(kSection.for_tail());
 	});
 
 	it("keeps a short ghost's tail shade inside its end, the row's own squares past it", _ {
@@ -122,7 +124,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		uitest::GridRig three;
 		instance_row(three.frame, 0, InstanceRow{.spans = spans, .dragged = DraggedSpan{.head = 1, .end = 4,
 		                                                                                .colour = kSection}});
-		expect(three.grid.at(3, 0)).to_equal(kSection.forTail());
+		expect(three.grid.at(3, 0)).to_equal(kSection.for_tail());
 		expect(three.grid.at(4, 0)).to_equal(kWhite.dim(4));
 	});
 
@@ -151,7 +153,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 		                                                                            .colour = kSection}});
 		expect(r.grid.at(0, 0)).to_equal(kSection);
 		expect(r.grid.at(1, 0)).to_equal(kWhite.dim(4));
-		expect(r.grid.at(2, 0)).to_equal(kSection.forTail());
+		expect(r.grid.at(2, 0)).to_equal(kSection.for_tail());
 		expect(r.grid.at(5, 0)).to_equal(kWhite.dim(4));
 	});
 });

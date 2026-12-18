@@ -1,7 +1,6 @@
 #pragma once
 #include "libdeluge/board.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/input.h"
@@ -18,6 +17,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.ui.gfx.color;
 
 /// Test doubles for the shell's hardware seam: a `SurfaceSet` whose sinks record instead of
 /// touching libdeluge, plus the board descriptor and board profile the shell specs run against.
@@ -137,7 +138,7 @@ public:
 			const deluge::ui::gfx::grid::PadGrid& g = *grid_.grid_storage;
 			for (uint8_t y = 0; y < g.dims().rows; y++) {
 				for (uint8_t x = 0; x < g.dims().cols(); x++) {
-					const RGB& c = g.at(x, y);
+					const deluge::ui::gfx::Color& c = g.at(x, y);
 					if (c.r || c.g || c.b) {
 						lines.push_back("pad " + std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(c.r)
 						                + " " + std::to_string(c.g) + " " + std::to_string(c.b));

@@ -1,13 +1,14 @@
 #include "ui/scenes/services/clip_composite.h"
 #include "project/clip_address.h"
 #include "project/note_probability.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/row_composite.h"
 #include "ui/widgets/grid/rows.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::services {
 
@@ -54,11 +55,11 @@ views::grid::RowComposite clip_composite(const bind::ClipRowFacts& facts, projec
 		if (!row) {
 			continue;
 		}
-		const RGB colour{.r = row->colour.r, .g = row->colour.g, .b = row->colour.b};
+		const gfx::Color colour{.r = row->colour.r, .g = row->colour.g, .b = row->colour.b};
 		out.add(grid::ClipRowData{
 		    .colour = colour,
-		    .tail_colour = colour.forTail(),
-		    .blur_colour = colour.forBlur(),
+		    .tail_colour = colour.for_tail(),
+		    .blur_colour = colour.for_blur(),
 		    .notes = note_cells(row->cells, row->tails, cells),
 		    .overwrite_existing = false,
 		    .fill_mode_active = fill_mode,

@@ -20,8 +20,9 @@
 #include "definitions_cxx.hpp"
 #include "playback/mode/launch_command.h"
 #include "playback/mode/playback_mode.h"
-#include "ui/gfx/grid/palette.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 class InstrumentClip;
 class Clip;
@@ -143,4 +144,4 @@ private:
 };
 
 extern Session session;
-extern const deluge::gui::colours::Colour defaultClipSectionColours[];
+extern const deluge::ui::gfx::Color defaultClipSectionColours[];

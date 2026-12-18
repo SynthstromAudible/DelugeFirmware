@@ -111,7 +111,6 @@
 #include "playback/render_requests.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/song_loader.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "util/menu_entry.h"
@@ -126,6 +125,10 @@
 #include <string_view>
 #include <system_error>
 #include <unistd.h>
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
 #ifdef printf
@@ -202,8 +205,8 @@ public:
 		return ActionResult::DEALT_WITH;
 	}
 	void scrollFinished() override { note(); }
-	bool renderMainPads(uint32_t, RGB image[][kDisplayWidth + kSideBarWidth], uint8_t[][kDisplayWidth + kSideBarWidth],
-	                    bool) override {
+	bool renderMainPads(uint32_t, Color image[][kDisplayWidth + kSideBarWidth],
+	                    uint8_t[][kDisplayWidth + kSideBarWidth], bool) override {
 		if (image != nullptr) {
 			note();
 		}

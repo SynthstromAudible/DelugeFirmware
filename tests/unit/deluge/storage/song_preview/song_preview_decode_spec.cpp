@@ -19,15 +19,17 @@
 #include <utility>
 #include <vector>
 
-#include "ui/gfx/grid/rgb.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 constexpr const char* kJsonFixture = DELUGE_REPO_ROOT "/tests/support/data/songs/JsonPreview.Json";
 
-using Row = RGB[kDisplayWidth + kSideBarWidth];
+using Row = Color[kDisplayWidth + kSideBarWidth];
 
 /// The offset of the first byte at which two images differ, or their size when they are the same.
 template <typename T>

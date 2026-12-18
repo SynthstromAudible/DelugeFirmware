@@ -1,7 +1,6 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
@@ -11,11 +10,15 @@
 #include <optional>
 #include <string>
 
+#include "support/printers/color_printer.h"
 #include "support/printers/pad_flash_printer.h"
-#include "support/printers/rgb_printer.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
@@ -28,11 +31,11 @@ describe grid_frame("ui::widgets::grid::GridFrame", $ {
 		uitest::GridRig r;
 		widgets::core::PadEvent ev[] = {{3, 5, 100, true}};
 		r.input.pads = ev;
-		widgets::core::Response a = r.frame.pad(3, 5, RGB{255, 0, 0});
-		widgets::core::Response b = r.frame.pad(4, 5, RGB{0, 255, 0});
+		widgets::core::Response a = r.frame.pad(3, 5, Color{255, 0, 0});
+		widgets::core::Response b = r.frame.pad(4, 5, Color{0, 255, 0});
 		expect(a.pressed).to_be_true(); expect(a.velocity).to_equal(uint8_t(100));
 		expect(b.pressed).to_be_false();
-		expect(r.grid.at(3, 5)).to_equal(RGB{255, 0, 0});
+		expect(r.grid.at(3, 5)).to_equal(Color{255, 0, 0});
 		// cppspec's to_be_true() static_asserts on `bool`, and the masked uint32_t is not one,
 		// hence the `!= 0`.
 		expect(r.grid.dirty_rows() & (1u << 5)).not_().to_equal(0);
@@ -42,52 +45,52 @@ describe grid_frame("ui::widgets::grid::GridFrame", $ {
 		widgets::core::PadEvent ev[] = {{10, 2, 255, true}};
 		r.input.pads = ev;
 		int hits = 0;
-		r.frame.region(Rect{0, 0, 8, 8}, [&](GridFrame& left) { if (left.pad(2, 2, RGB{1,1,1}).pressed) hits++; expect(left.local_events().size()).to_equal(size_t(0)); });
+		r.frame.region(Rect{0, 0, 8, 8}, [&](GridFrame& left) { if (left.pad(2, 2, Color{1,1,1}).pressed) hits++; expect(left.local_events().size()).to_equal(size_t(0)); });
 		r.frame.region(Rect{8, 0, 8, 8}, [&](GridFrame& right) {
 			expect(right.local_events().size()).to_equal(size_t(1));
 			expect(int(right.local_events()[0].x)).to_equal(2);
-			if (right.pad(2, 2, RGB{2,2,2}).pressed) hits++;
-			right.pad(9, 0, RGB{9,9,9});    // outside the region: not painted
+			if (right.pad(2, 2, Color{2,2,2}).pressed) hits++;
+			right.pad(9, 0, Color{9,9,9});    // outside the region: not painted
 		});
 		expect(hits).to_equal(1);
-		expect(r.grid.at(10, 2)).to_equal(RGB{2, 2, 2});
-		expect(r.grid.at(17, 0)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(10, 2)).to_equal(Color{2, 2, 2});
+		expect(r.grid.at(17, 0)).to_equal(Color{0, 0, 0});
 	});
 	it("spans the sidebar in the same coordinate space as the main pads", _ {
 		uitest::GridRig r;
 		// GridDimensions::cols() is main_cols + sidebar_cols and PadGrid::at addresses that one
 		// range, so the root frame is 18 wide: x = 16, 17 are the sidebar columns.
 		expect(r.frame.bounds()).to_equal(Rect{0, 0, 18, 8});
-		r.frame.pad(17, 7, RGB{4, 5, 6});
-		expect(r.grid.at(17, 7)).to_equal(RGB{4, 5, 6});
+		r.frame.pad(17, 7, Color{4, 5, 6});
+		expect(r.grid.at(17, 7)).to_equal(Color{4, 5, 6});
 		expect(r.state()).to_equal(std::string("pad 17 7 4 5 6\n"));
-		r.frame.pad(18, 0, RGB{7, 7, 7});   // past the last sidebar column: nothing to paint
+		r.frame.pad(18, 0, Color{7, 7, 7});   // past the last sidebar column: nothing to paint
 		expect(r.state()).to_equal(std::string("pad 17 7 4 5 6\n"));
 	});
 	it("reports held from the level, not this tick's edges", _ {
 		uitest::GridRig r;
 		r.input.held_pads.set(2, 3, true);
-		widgets::core::Response held = r.frame.pad(2, 3, RGB{1, 0, 0});
+		widgets::core::Response held = r.frame.pad(2, 3, Color{1, 0, 0});
 		expect(held.held).to_be_true();
 		expect(held.pressed).to_be_false();       // the press was some earlier tick
 		expect(held.released).to_be_false();
 		expect(held.velocity).to_equal(uint8_t(0));
-		widgets::core::Response idle = r.frame.pad(2, 4, RGB{1, 0, 0});
+		widgets::core::Response idle = r.frame.pad(2, 4, Color{1, 0, 0});
 		expect(idle.held).to_be_false();
 		// held_pads is absolute, so a region reads the same pad through its own local coordinates.
 		r.frame.region(Rect{2, 2, 4, 4}, [&](GridFrame& f) {
-			expect(f.pad(0, 1, RGB{1, 0, 0}).held).to_be_true();
-			expect(f.pad(0, 0, RGB{1, 0, 0}).held).to_be_false();
+			expect(f.pad(0, 1, Color{1, 0, 0}).held).to_be_true();
+			expect(f.pad(0, 0, Color{1, 0, 0}).held).to_be_false();
 		});
 	});
 	it("reports a release, and both flags when a pad is pressed and released in one tick", _ {
 		uitest::GridRig r;
 		widgets::core::PadEvent ev[] = {{1, 1, 0, false}, {6, 6, 90, true}, {6, 6, 0, false}};
 		r.input.pads = ev;
-		widgets::core::Response rel = r.frame.pad(1, 1, RGB{3, 3, 3});
+		widgets::core::Response rel = r.frame.pad(1, 1, Color{3, 3, 3});
 		expect(rel.released).to_be_true();
 		expect(rel.pressed).to_be_false();
-		widgets::core::Response both = r.frame.pad(6, 6, RGB{3, 3, 3});
+		widgets::core::Response both = r.frame.pad(6, 6, Color{3, 3, 3});
 		expect(both.pressed).to_be_true();
 		expect(both.released).to_be_true();
 		expect(both.velocity).to_equal(uint8_t(90));   // the velocity is the press's
@@ -106,8 +109,8 @@ describe grid_frame("ui::widgets::grid::GridFrame", $ {
 				expect(inner.local_events().size()).to_equal(size_t(1));
 				expect(int(inner.local_events()[0].x)).to_equal(0);
 				expect(int(inner.local_events()[0].y)).to_equal(1);
-				if (inner.pad(0, 1, RGB{8, 8, 8}).pressed) deep_hits++;
-				inner.pad(4, 0, RGB{5, 5, 5});   // outside the INNER region, inside the outer
+				if (inner.pad(0, 1, Color{8, 8, 8}).pressed) deep_hits++;
+				inner.pad(4, 0, Color{5, 5, 5});   // outside the INNER region, inside the outer
 			});
 			// A child that overhangs its parent is clipped to it, not to the grid. `bounds()` is
 			// what it *asked* for -- local coordinates keep measuring from the region's own
@@ -115,13 +118,13 @@ describe grid_frame("ui::widgets::grid::GridFrame", $ {
 			outer.region(Rect{6, 0, 8, 2}, [&](GridFrame& clipped) {
 				expect(clipped.bounds()).to_equal(Rect{0, 0, 8, 2});
 				expect(clipped.visible()).to_equal(Rect{0, 0, 2, 2});
-				clipped.pad(3, 0, RGB{6, 6, 6});  // would be absolute (17,0) but for the clip
+				clipped.pad(3, 0, Color{6, 6, 6});  // would be absolute (17,0) but for the clip
 			});
 		});
 		expect(deep_hits).to_equal(1);
-		expect(r.grid.at(12, 5)).to_equal(RGB{8, 8, 8});
-		expect(r.grid.at(16, 4)).to_equal(RGB{0, 0, 0});   // the inner region's overhang
-		expect(r.grid.at(17, 0)).to_equal(RGB{0, 0, 0});   // the clipped child's overhang
+		expect(r.grid.at(12, 5)).to_equal(Color{8, 8, 8});
+		expect(r.grid.at(16, 4)).to_equal(Color{0, 0, 0});   // the inner region's overhang
+		expect(r.grid.at(17, 0)).to_equal(Color{0, 0, 0});   // the clipped child's overhang
 	});
 	it("drops an event that lands in no region, and never double-routes one", _ {
 		uitest::GridRig r;
@@ -148,8 +151,8 @@ describe grid_frame("ui::widgets::grid::GridFrame", $ {
 		expect(int(r.frame.local_events()[0].velocity)).to_equal(1);
 		expect(int(r.frame.local_events()[31].velocity)).to_equal(32);   // the 32nd, not the 40th
 		// pad() does not go through the buffer, so a dropped event is still hit-tested.
-		expect(r.frame.pad(3, 2, RGB{1, 1, 1}).pressed).to_be_true();    // event 39
-		expect(int(r.frame.pad(3, 2, RGB{1, 1, 1}).velocity)).to_equal(40);
+		expect(r.frame.pad(3, 2, Color{1, 1, 1}).pressed).to_be_true();    // event 39
+		expect(int(r.frame.pad(3, 2, Color{1, 1, 1}).velocity)).to_equal(40);
 	});
 	it("re-filters when the snapshot's events are swapped under a reused frame", _ {
 		// The frame is per-tick by contract (ui/widgets/grid/frame.h), but the cache must not *depend* on
@@ -313,7 +316,7 @@ describe grid_frame("ui::widgets::grid::GridFrame", $ {
 		expect(r.flashes.flashes()[0]).to_equal(PadFlash{3, 2, FlashColour::Default});
 		expect(r.flashes.flashes()[1]).to_equal(PadFlash{15, 6, FlashColour::Palette6});
 		// A flash paints nothing.
-		expect(r.grid.at(3, 2)).to_equal(RGB{0, 0, 0});
+		expect(r.grid.at(3, 2)).to_equal(Color{0, 0, 0});
 	});
 	it("a region's flash is translated, and one outside the region's visible part is dropped", _ {
 		uitest::GridRig r;

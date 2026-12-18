@@ -7,7 +7,6 @@
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
@@ -26,8 +25,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "support/printers/rgb_printer.h"
-#include "ui/gfx/grid/palette.h"
+#include "support/printers/color_printer.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -41,7 +39,7 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/frame.h"
@@ -56,6 +54,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -72,7 +74,7 @@ namespace {
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace params = deluge::modulation::params;
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 
 constexpr uint8_t kShiftX = 8, kShiftY = 0;
 
@@ -116,9 +118,9 @@ struct Rig {
 		    DelugeInputEvent{DELUGE_EVENT_BUTTON, kShiftX, kShiftY, static_cast<int16_t>(down ? 255 : 0)}, now += 10);
 		tick();
 	}
-	RGB pad_colour(uint8_t x, uint8_t y) {
+	Color pad_colour(uint8_t x, uint8_t y) {
 		const auto& g = fake.grid().grid_storage;
-		return g.has_value() ? g->at(x, y) : RGB{};
+		return g.has_value() ? g->at(x, y) : Color{};
 	}
 };
 
@@ -191,7 +193,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 					       || menu::patching::source_may_patch(ctx, s, params::LOCAL_VOLUME)
 					       || menu::patching::source_may_patch(ctx, s, params::GLOBAL_VOLUME_POST_REVERB_SEND);
 				});
-				const bool got = rig.frame.peek(menu::kShortcutCols - 2 + sx, y) == colours::blue;
+				const bool got = rig.frame.peek(menu::kShortcutCols - 2 + sx, y) == colors::blue;
 				expect(got).to_equal(want);
 				blue += got ? 1 : 0;
 			}
@@ -220,7 +222,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 					continue; // the held pad itself has no other pad held
 				}
 				const bool want = either_layer(sx, y, [](PatchSource s) { return s < kFirstLocalSource; });
-				expect(rig.frame.peek(menu::kShortcutCols - 2 + sx, y) == colours::blue).to_equal(want);
+				expect(rig.frame.peek(menu::kShortcutCols - 2 + sx, y) == colors::blue).to_equal(want);
 				range_cells++;
 			}
 		}
@@ -239,7 +241,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 		r.shift(true);
 		expect(menu_scene().pad_regions()).to_equal(PadRegions::Main);
 		expect(menu_scene().greyout_mask().cols).to_equal(uint32_t{0xFFFFFFFF});
-		expect(r.pad_colour(8, 7)).not_().to_equal(RGB{0, 0, 0}); // the cutoff's filter colour
+		expect(r.pad_colour(8, 7)).not_().to_equal(Color{0, 0, 0}); // the cutoff's filter colour
 		r.shift(false);
 		expect(menu_scene().pad_regions()).to_equal(PadRegions::None);
 		expect(menu_scene().greyout_mask().cols).to_equal(uint32_t{0});

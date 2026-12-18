@@ -57,7 +57,6 @@
 #include "storage/save/save_job.h"
 #include "storage/storage_manager.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -94,7 +93,6 @@
 
 #include "board_layout.hpp"
 #include "serialization/value.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
@@ -102,6 +100,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -379,10 +381,10 @@ public:
 			for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 				for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
 					if (view_sidebar.has_value() && x >= kDisplayWidth) {
-						RGB c = PadLEDs::image[y][x];
+						Color c = PadLEDs::image[y][x];
 						if (((view_sidebar->cols >> (diff::Mask::kColumns - 1 - x)) & 1U) != 0
 						    || ((view_sidebar->rows >> y) & 1U) != 0) {
-							c = c.greyOut(kGreyoutFull);
+							c = c.grey_out(kGreyoutFull);
 						}
 						f.pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
 						continue;

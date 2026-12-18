@@ -5,7 +5,6 @@
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
@@ -32,6 +31,8 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::song_load {
 
@@ -86,7 +87,7 @@ gfx::grid::PadGrid grid_of(const bind::PreviewPads& pads) {
 	for (size_t y = 0; y < pads.size(); ++y) {
 		for (size_t x = 0; x < pads[y].size(); ++x) {
 			const bind::PreviewPad& p = pads[y][x];
-			g.set(static_cast<uint8_t>(x), static_cast<uint8_t>(y), RGB{p.r, p.g, p.b});
+			g.set(static_cast<uint8_t>(x), static_cast<uint8_t>(y), gfx::Color{.r = p.r, .g = p.g, .b = p.b});
 		}
 	}
 	return g;

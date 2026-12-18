@@ -1,4 +1,3 @@
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rect.h"
 #include "ui/views/grid/marker.h"
 #include "ui/views/grid/waveform.h"
@@ -7,13 +6,15 @@
 #include "unit/ui/views/oled/support/fixtures.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <cstdint>
 #include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::views::oled::test::break_peaks;
@@ -30,8 +31,8 @@ MarkerOverlay start_selected(int32_t flood) {
 	MarkerOverlay d{.active = {},
 	                .suppress = 0,
 	                .selected = 0,
-	                .colours = {deluge::gui::colours::green, deluge::gui::colours::cyan, deluge::gui::colours::magenta,
-	                            deluge::gui::colours::red},
+	                .colours = {deluge::ui::gfx::colors::green, deluge::ui::gfx::colors::cyan,
+	                            deluge::ui::gfx::colors::magenta, deluge::ui::gfx::colors::red},
 	                .flood = flood};
 	d.active[2] = 0b0001;
 	d.active[8] = 0b0110;

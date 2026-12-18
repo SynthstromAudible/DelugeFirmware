@@ -4,7 +4,6 @@
 #include "base/notify/notice_queue.h"
 #include "libdeluge/control_surface.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
@@ -24,6 +23,8 @@
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::shell {
 
 namespace {
@@ -33,13 +34,13 @@ using base::notify::Dirty;
 /// @brief Legacy's full greyout strength, as `ui::widgets::grid::greyout`'s `amount` argument.
 ///
 /// The toolkit's `amount` *is* legacy's `greyProportion` (`ui/widgets/grid/effects.h`: "Legacy's `greyProportion`, the
-/// argument `RGB::greyOut` takes"), and `greyProportion` is not the 0..1 float the callers pass --
+/// argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
 /// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000` (`hid/led/pad_leds.cpp`). Every place
 /// that greys a whole view outright asks for the full amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout`'s
 /// instant branch, `skipGreyoutFade`, `doGreyoutInstantly`, and the end of the fade in `timerRoutine`), so the scaled
 /// constant is `1 * 6500000`. (The fractional values at `timerRoutine` (`pad_leds.cpp`) are a transition ramping the
-/// same scale in and out, which the tween driver owns.) `RGB::greyOut` then reads it as `0x808080 - proportion` plus
-/// `totalRGB * (proportion >> 5)` over a 23-bit shift (`ui/gfx/grid/rgb.h`), which is why the number is this size
+/// same scale in and out, which the tween driver owns.) `Color::grey_out` then reads it as `0x808080 - proportion` plus
+/// `totalRGB * (proportion >> 5)` over a 23-bit shift (`Color::grey_out`), which is why the number is this size
 /// rather than 0..255.
 constexpr int32_t kGreyoutAmountFull = 6500000;
 
@@ -86,7 +87,7 @@ void clear_regions(ui::gfx::grid::PadGrid& grid, PadRegions regions) {
 	const uint16_t last = sidebar ? dims.cols() : dims.main_cols;
 	for (uint8_t y = 0; y < dims.rows; y++) {
 		for (uint16_t x = first; x < last; x++) {
-			grid.set(static_cast<uint8_t>(x), y, RGB{});
+			grid.set(static_cast<uint8_t>(x), y, gfx::Color{});
 		}
 	}
 }

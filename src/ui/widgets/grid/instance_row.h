@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -18,9 +19,9 @@ enum class InstanceFill : uint8_t {
 
 /// @brief One instance as one arrangement row shows it, already in columns.
 struct InstanceSpan {
-	int32_t head = 0; ///< the column its head is in; negative when it starts left of the screen
-	int32_t end = 0;  ///< one past the last column it covers, at most `kInstanceRowColumns`
-	RGB colour{};     ///< its section's colour; `RGB::monochrome(128)` for an arrangement-only or empty instance
+	int32_t head = 0;    ///< the column its head is in; negative when it starts left of the screen
+	int32_t end = 0;     ///< one past the last column it covers, at most `kInstanceRowColumns`
+	gfx::Color colour{}; ///< its section's colour; `Color::monochrome(128)` for an arrangement-only or empty instance
 	InstanceFill fill = InstanceFill::Session;
 	std::bitset<kInstanceRowColumns> loop_starts{}; ///< columns whose left edge is a repeat of its clip's loop
 	bool operator==(const InstanceSpan&) const = default;
@@ -30,7 +31,7 @@ struct InstanceSpan {
 struct DraggedSpan {
 	int32_t head = 0;
 	int32_t end = 0;
-	RGB colour{};
+	gfx::Color colour{};
 	bool on_square = true; ///< it starts exactly on its head's column; otherwise its head blurs
 	bool lit = true;       ///< the invalid position's blink phase; always lit where it may land
 	bool operator==(const DraggedSpan&) const = default;
@@ -44,7 +45,7 @@ struct InstanceRow {
 
 /// @brief Column @p x of @p span: the head, a loop start or a body square, each its own shade of the instance's
 ///        colour. Precondition: @p x is in [max(head, 0), end).
-[[nodiscard]] RGB instance_cell(const InstanceSpan& span, int32_t x);
+[[nodiscard]] gfx::Color instance_cell(const InstanceSpan& span, int32_t x);
 
 /// @brief Row @p y painted in one call: every column, black where no instance is. The dragged span goes over the
 ///        instances: lit, its head, the square after it keeping the row's colour, the rest in the tail shade; dark,

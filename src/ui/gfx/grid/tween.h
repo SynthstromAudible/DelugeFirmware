@@ -1,7 +1,8 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::gfx::grid {
 // Pure frame→frame transitions. The caller owns timing; `out` must share `dims()` with the inputs
@@ -40,7 +41,7 @@ using OccupancyMask = std::span<const uint32_t>;
 /// @param square What the pad holds now.
 /// @param occupancy_mask The pad's occupancy, 0..64; updated.
 /// @return The pad's new colour.
-[[nodiscard]] RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occupancy_mask);
+[[nodiscard]] Color draw_square(Color square_colour, int32_t intensity, Color square, uint8_t* occupancy_mask);
 
 /// @brief Blend `from` toward `to`.
 ///
@@ -77,8 +78,8 @@ void scroll_vertical(const PadGrid& from, const PadGrid& incoming, int32_t offse
 /// @brief Grey out every main-grid pad of `in`; sidebar pads pass through untouched.
 ///
 /// @param in         Source frame.
-/// @param proportion Grey-out proportion, as `RGB::greyOut` -- a ~0..6500000 scale for a full
-///                   grey-out, NOT the 0..65535 scale fade()'s `t` and `RGB::blend`'s index use.
+/// @param proportion Grey-out proportion, as `Color::grey_out` -- a ~0..6500000 scale for a full
+///                   grey-out, NOT the 0..65535 scale fade()'s `t` and `Color::blend`'s index use.
 /// @param out        Destination; must share `dims()` with `in`. Left fully dirty.
 void grey_out(const PadGrid& in, int32_t proportion, PadGrid& out);
 

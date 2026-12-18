@@ -113,7 +113,7 @@ void SessionScene::restart_pulse(project::ClipAddress clip) {
 	pulse_clip_ = clip;
 	pulse_progress_ = kMinProgress;
 	pulse_forward_ = true;
-	pulse_colour_ = RGB{};
+	pulse_colour_ = gfx::Color{};
 }
 
 void SessionScene::grid_select(project::ClipAddress clip, const UiContext& ctx) {
@@ -604,7 +604,7 @@ void SessionScene::stop_pulse() {
 	pulse_clip_.reset();
 	pulse_progress_ = kMinProgress;
 	pulse_forward_ = true;
-	pulse_colour_ = RGB{};
+	pulse_colour_ = gfx::Color{};
 }
 
 void SessionScene::pulse_step() {
@@ -645,8 +645,8 @@ void SessionScene::pulse_step() {
 			return;
 		}
 		pulse_clip_ = c.clip;
-		const RGB track = RGB::fromHue(c.output_hue);
-		const RGB clip =
+		const gfx::Color track = gfx::Color::from_hue(c.output_hue);
+		const gfx::Color clip =
 		    widgets::grid::grid_cell_colour(widgets::grid::GridCell{.track_hue = c.output_hue,
 			                                                        .active = c.active,
 			                                                        .soloing = c.soloing || c.armed_to_solo,

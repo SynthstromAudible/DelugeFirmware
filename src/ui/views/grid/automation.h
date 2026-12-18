@@ -9,7 +9,6 @@
 /// (`renderAutomationEditor`, `renderNoteEditor`) and `renderUndefinedArea`. The playhead is not drawn here:
 /// `views::grid::playhead` goes over this frame.
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/grid/columns.h"
@@ -18,6 +17,8 @@
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::views::grid {
 
 /// @brief The main pads' columns and rows.
@@ -25,7 +26,7 @@ inline constexpr size_t kAutomationColumns = 16;
 inline constexpr size_t kAutomationRows = 8;
 
 /// @brief The columns past the end of what the editor shows (the clip's, row's or arrangement's length) or, in the
-///        triplets view, a square that is not defined: each painted `colours::grey` on every row, over the column's
+///        triplets view, a square that is not defined: each painted `colors::grey` on every row, over the column's
 ///        own pads, as `renderUndefinedArea` paints them.
 struct UndefinedArea {
 	std::bitset<kAutomationColumns> columns; ///< bit x: column x is undefined
@@ -52,7 +53,7 @@ struct AutomationGrid {
 	/// @brief The folded note editor: each pad's colour, resolved over every note row, indexed `[x][y]`, row 0 at the
 	///        bottom.
 	struct Fold {
-		std::array<std::array<RGB, kAutomationRows>, kAutomationColumns> pads{};
+		std::array<std::array<gfx::Color, kAutomationRows>, kAutomationColumns> pads{};
 		UndefinedArea undefined;
 	};
 

@@ -1,12 +1,10 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/sidebar.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -18,11 +16,15 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 using deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
 // `status_pad` / `audition_pad` / `sidebar_columns`. The first two are ports of
 // `View::getClipMuteSquareColour` and `InstrumentClipView::drawAuditionSquare`, so both tables
@@ -33,34 +35,34 @@ namespace {
 /// Ten mutually distinguishable colours in place of the five colour menus and the five palette
 /// entries, so a wrong branch cannot accidentally produce the right colour.
 constexpr StatusColours kC{
-    .active = RGB{100, 0, 0},
-    .stopped = RGB{0, 100, 0},
-    .solo = RGB{0, 0, 100},
-    .fill = RGB{100, 100, 0},
-    .once = RGB{100, 0, 100},
-    .midi_command = RGB{0, 100, 100},
-    .magenta = RGB{200, 0, 200},
-    .magenta_dull = RGB{60, 15, 60},
-    .red = RGB{200, 0, 0},
-    .red_dull = RGB{60, 15, 15},
+    .active = Color{100, 0, 0},
+    .stopped = Color{0, 100, 0},
+    .solo = Color{0, 0, 100},
+    .fill = Color{100, 100, 0},
+    .once = Color{100, 0, 100},
+    .midi_command = Color{0, 100, 100},
+    .magenta = Color{200, 0, 200},
+    .magenta_dull = Color{60, 15, 60},
+    .red = Color{200, 0, 0},
+    .red_dull = Color{60, 15, 15},
 };
-constexpr RGB kBlack{0, 0, 0};
-constexpr RGB kRow{200, 100, 50};
+constexpr Color kBlack{0, 0, 0};
+constexpr Color kRow{200, 100, 50};
 
-std::string tag(const char* name, RGB c) {
+std::string tag(const char* name, Color c) {
 	return std::string(name) + " -> " + std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b);
 }
 
 struct StatusCase {
 	const char* name;
 	StatusPad pad;
-	RGB want;
+	Color want;
 };
 
 struct AuditionCase {
 	const char* name;
 	AuditionPad pad;
-	RGB want;
+	Color want;
 };
 } // namespace
 
@@ -136,14 +138,14 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 	});
 	it("ports every branch of InstrumentClipView::drawAuditionSquare", _ {
 		// Legacy's arithmetic, transcribed here rather than borrowed from the port.
-		RGB drum = kRow;
-		RGB base = kRow; // RGB::operator[] is non-const, so the source needs a mutable copy too
+		Color drum = kRow;
+		Color base = kRow; // Color::operator[] is non-const, so the source needs a mutable copy too
 		const int32_t total = int32_t(uint16_t(kRow.r) + kRow.g + kRow.b);
 		for (size_t i = 0; i < 3; i++) {
-			drum[i] = RGB::channel_type((int32_t(base[i]) * (8421504 - 6500000) + (total * (6500000 >> 5))) >> 23);
+			drum[i] = Color::channel_type((int32_t(base[i]) * (8421504 - 6500000) + (total * (6500000 >> 5))) >> 23);
 		}
-		const RGB boosted = kRow.transform([](RGB::channel_type ch) {
-			return std::clamp<uint32_t>(uint32_t(ch) + 30, 0, RGB::channel_max);
+		const Color boosted = kRow.transform([](Color::channel_type ch) {
+			return std::clamp<uint32_t>(uint32_t(ch) + 30, 0, Color::kChannelMax);
 		});
 
 		const AuditionCase cases[] = {
@@ -157,7 +159,7 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 		    {"6038 falls through to normal", {.row_colour = kRow, .midi_flash_on = true, .root_note = true}, kRow},
 		    // in the note editor, this row flashing.
 		    {"6046 note row flash", {.row_colour = kRow, .note_row_flash = true, .in_note_editor = true},
-		     kRow.forBlur()},
+		     kRow.for_blur()},
 		    // in the note editor, not flashing: draw normally, NOT the pressed colour.
 		    {"6049 note editor beats pressed", {.row_colour = kRow, .pressed = true, .in_note_editor = true}, kBlack},
 		    // audition pad pressed.
@@ -213,28 +215,28 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 	});
 	it("paints the two rightmost columns and nothing else", _ {
 		uitest::GridRig r;
-		r.frame.pad(15, 0, RGB{9, 9, 9});   // the last main column stays put
-		const std::array<RGB, 8> left{RGB{1, 0, 0}, RGB{2, 0, 0}, RGB{3, 0, 0}, RGB{4, 0, 0},
-		                              RGB{5, 0, 0}, RGB{6, 0, 0}, RGB{7, 0, 0}, RGB{8, 0, 0}};
-		const std::array<RGB, 8> right{RGB{0, 1, 0}, RGB{0, 2, 0}, RGB{0, 3, 0}, RGB{0, 4, 0},
-		                               RGB{0, 5, 0}, RGB{0, 6, 0}, RGB{0, 7, 0}, RGB{0, 8, 0}};
+		r.frame.pad(15, 0, Color{9, 9, 9});   // the last main column stays put
+		const std::array<Color, 8> left{Color{1, 0, 0}, Color{2, 0, 0}, Color{3, 0, 0}, Color{4, 0, 0},
+		                              Color{5, 0, 0}, Color{6, 0, 0}, Color{7, 0, 0}, Color{8, 0, 0}};
+		const std::array<Color, 8> right{Color{0, 1, 0}, Color{0, 2, 0}, Color{0, 3, 0}, Color{0, 4, 0},
+		                               Color{0, 5, 0}, Color{0, 6, 0}, Color{0, 7, 0}, Color{0, 8, 0}};
 		sidebar_columns(r.frame, left, right);
-		expect(r.grid.at(16, 0)).to_equal(RGB{1, 0, 0});
-		expect(r.grid.at(17, 0)).to_equal(RGB{0, 1, 0});
-		expect(r.grid.at(16, 7)).to_equal(RGB{8, 0, 0});
-		expect(r.grid.at(17, 7)).to_equal(RGB{0, 8, 0});
-		expect(r.grid.at(15, 0)).to_equal(RGB{9, 9, 9});
+		expect(r.grid.at(16, 0)).to_equal(Color{1, 0, 0});
+		expect(r.grid.at(17, 0)).to_equal(Color{0, 1, 0});
+		expect(r.grid.at(16, 7)).to_equal(Color{8, 0, 0});
+		expect(r.grid.at(17, 7)).to_equal(Color{0, 8, 0});
+		expect(r.grid.at(15, 0)).to_equal(Color{9, 9, 9});
 	});
 	it("leaves rows a short span does not reach", _ {
 		uitest::GridRig r;
-		r.frame.pad(16, 6, RGB{4, 4, 4});
-		r.frame.pad(17, 6, RGB{5, 5, 5});
-		const std::array<RGB, 2> left{RGB{1, 1, 1}, RGB{2, 2, 2}};
-		sidebar_columns(r.frame, left, std::span<const RGB>{});
-		expect(r.grid.at(16, 0)).to_equal(RGB{1, 1, 1});
-		expect(r.grid.at(16, 6)).to_equal(RGB{4, 4, 4});   // past the left span
-		expect(r.grid.at(17, 0)).to_equal(RGB{0, 0, 0});   // an empty right span paints nothing
-		expect(r.grid.at(17, 6)).to_equal(RGB{5, 5, 5});
+		r.frame.pad(16, 6, Color{4, 4, 4});
+		r.frame.pad(17, 6, Color{5, 5, 5});
+		const std::array<Color, 2> left{Color{1, 1, 1}, Color{2, 2, 2}};
+		sidebar_columns(r.frame, left, std::span<const Color>{});
+		expect(r.grid.at(16, 0)).to_equal(Color{1, 1, 1});
+		expect(r.grid.at(16, 6)).to_equal(Color{4, 4, 4});   // past the left span
+		expect(r.grid.at(17, 0)).to_equal(Color{0, 0, 0});   // an empty right span paints nothing
+		expect(r.grid.at(17, 6)).to_equal(Color{5, 5, 5});
 	});
 	// `track_status_colour` is the arranger's mute square: each case is one branch of its rules, spelled in the
 	// palette's own expressions (the mute, solo and active slots at their defaults, `dull()`), the arming blink's
@@ -244,7 +246,7 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 		struct Case {
 			const char* name;
 			TrackStatusPad pad;
-			RGB want;
+			Color want;
 		};
 		const Case cases[] = {
 		    {"active", {}, palette::enabled},
@@ -256,14 +258,14 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 		    {"soloing is not dulled", {.soloing = true, .any_soloing = true}, palette::blue},
 		    {"arming, blink on, can record", {.viewing_record_arming = true, .armed_for_recording = true,
 		                                      .wants_arrangement_recording = true, .blink_on = true},
-		     RGB{255, 1, 0}},
+		     Color{255, 1, 0}},
 		    {"arming, blink on, cannot record yet", {.viewing_record_arming = true, .armed_for_recording = true,
 		                                             .blink_on = true},
-		     RGB{60, 25, 15}},
+		     Color{60, 25, 15}},
 		    {"arming, blink off", {.viewing_record_arming = true, .armed_for_recording = true}, palette::black},
 		    {"arming beats solo, blink on",
 		     {.soloing = true, .viewing_record_arming = true, .armed_for_recording = true, .blink_on = true},
-		     RGB{60, 25, 15}},
+		     Color{60, 25, 15}},
 		    {"arming beats solo, blink off", {.soloing = true, .viewing_record_arming = true, .armed_for_recording = true},
 		     palette::black},
 		    {"arming view, track not armed", {.muted = true, .viewing_record_arming = true}, palette::muted},
@@ -280,7 +282,7 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 		struct Case {
 			const char* name;
 			TrackAuditionPad pad;
-			RGB want;
+			Color want;
 		};
 		const Case cases[] = {
 		    {"idle", {}, palette::black},
@@ -326,8 +328,8 @@ describe sidebar("ui::widgets::grid sidebar", $ {
 		    {.row_colour = kRow, .selected_drum = true, .kit = true},
 		    {.row_colour = kRow, .root_note = true, .selecting_ranges = true, .within_range = true},
 		};
-		std::array<RGB, 8> left{};
-		std::array<RGB, 8> right{};
+		std::array<Color, 8> left{};
+		std::array<Color, 8> right{};
 		for (size_t i = 0; i < 8; i++) {
 			left[i] = status_colour(pads[i], kDefaultStatusColours);
 			right[i] = audition_colour(auditions[i]);

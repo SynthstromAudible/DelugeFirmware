@@ -1,10 +1,10 @@
 #pragma once
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -20,29 +20,29 @@ enum class LaunchStyle : uint8_t { Default, Fill, Once };
 /// the port is pure and every branch can be pinned to a distinguishable colour for testing.
 struct StatusColours {
 	/// The colour for an active clip.
-	RGB active;
+	gfx::Color active;
 	/// The colour for a stopped clip.
-	RGB stopped;
+	gfx::Color stopped;
 	/// The colour for a soloing, or armed-to-solo, clip.
-	RGB solo;
+	gfx::Color solo;
 	/// The colour for a clip with Fill launch style.
-	RGB fill;
+	gfx::Color fill;
 	/// The colour for a clip with Once launch style.
-	RGB once;
+	gfx::Color once;
 	/// The colour for a clip with a MIDI mute command assigned, shown while the user is assigning
 	/// MIDI controls.
-	RGB midi_command;
+	gfx::Color midi_command;
 	/// The bright recording-flash colour for an overdub-clone clip that can begin linear
 	/// recording.
-	RGB magenta;
+	gfx::Color magenta;
 	/// The dull recording-flash colour for an overdub-clone clip armed for recording but unable to
 	/// begin linear recording yet.
-	RGB magenta_dull;
+	gfx::Color magenta_dull;
 	/// The bright recording-flash colour for an ordinary clip that can begin linear recording.
-	RGB red;
+	gfx::Color red;
 	/// The dull recording-flash colour for an ordinary clip armed for recording but unable to
 	/// begin linear recording yet.
-	RGB red_dull;
+	gfx::Color red_dull;
 };
 
 /// @brief The five colour menus at their factory defaults, plus the five fixed palette entries.
@@ -50,16 +50,16 @@ struct StatusColours {
 /// A caller that has the user's settings passes its own `StatusColours`; this is what a Deluge
 /// shows out of the box.
 constexpr StatusColours kDefaultStatusColours{
-    .active = gui::colours::enabled, // GREEN
-    .stopped = gui::colours::red,    // RED
-    .solo = gui::colours::blue,      // BLUE
-    .fill = gui::colours::amber,     // AMBER
-    .once = gui::colours::magenta,   // MAGENTA
-    .midi_command = gui::colours::midi_command,
-    .magenta = gui::colours::magenta,
-    .magenta_dull = gui::colours::magenta_dull,
-    .red = gui::colours::red,
-    .red_dull = gui::colours::red_dull,
+    .active = gfx::colors::enabled, // GREEN
+    .stopped = gfx::colors::red,    // RED
+    .solo = gfx::colors::blue,      // BLUE
+    .fill = gfx::colors::amber,     // AMBER
+    .once = gfx::colors::magenta,   // MAGENTA
+    .midi_command = gfx::colors::midi_command,
+    .magenta = gfx::colors::magenta,
+    .magenta_dull = gfx::colors::magenta_dull,
+    .red = gfx::colors::red,
+    .red_dull = gfx::colors::red_dull,
 };
 
 /// @brief Everything `status_colour` needs to know about one clip and the UI around it, flattened
@@ -134,16 +134,17 @@ struct StatusPad {
 /// @param pad     The clip-status square's state.
 /// @param colours The launch-style colour palette to draw from.
 /// @return The square's colour.
-RGB status_colour(const StatusPad& pad, const StatusColours& colours);
+gfx::Color status_colour(const StatusPad& pad, const StatusColours& colours);
 
 /// @brief The palette `track_status_colour` chooses from: the three user-settable pad colours an arranger track's
 ///        mute square shows, and the two fixed colours of its record-arming blink.
 struct TrackStatusColours {
-	RGB active = gui::colours::enabled; ///< a track that plays (the menu's default, green)
-	RGB muted = gui::colours::muted;    ///< a muted track (the menu's default, yellow)
-	RGB soloed = gui::colours::blue;    ///< a soloing track (the menu's default, blue)
-	RGB recording{255, 1, 0};           ///< the arming blink for a track that can begin recording now
-	RGB recording_dull{60, 25, 15};     ///< the arming blink for a track armed but unable to begin yet
+	gfx::Color active = gfx::colors::enabled;       ///< a track that plays (the menu's default, green)
+	gfx::Color muted = gfx::colors::muted;          ///< a muted track (the menu's default, yellow)
+	gfx::Color soloed = gfx::colors::blue;          ///< a soloing track (the menu's default, blue)
+	gfx::Color recording{.r = 255, .g = 1, .b = 0}; ///< the arming blink for a track that can begin recording now
+	gfx::Color recording_dull{
+	    .r = 60, .g = 25, .b = 15}; ///< the arming blink for a track armed but unable to begin yet
 };
 
 /// @brief What `track_status_colour` needs to know about one arranger track and the UI around it.
@@ -166,7 +167,7 @@ struct TrackStatusPad {
 /// @param pad     The track's facts.
 /// @param colours The palette to draw from.
 /// @return The square's colour.
-[[nodiscard]] RGB track_status_colour(const TrackStatusPad& pad, const TrackStatusColours& colours = {});
+[[nodiscard]] gfx::Color track_status_colour(const TrackStatusPad& pad, const TrackStatusColours& colours = {});
 
 /// @brief Paint one clip-status square and hit-test it.
 ///
@@ -188,7 +189,7 @@ core::Response status_pad(GridFrame& f, int32_t x, int32_t y, const StatusPad& p
 ///       clip, the current output, the current UI and six globals.
 struct AuditionPad {
 	/// This row's audition colour.
-	RGB row_colour;
+	gfx::Color row_colour;
 	/// Whether this row's audition pad is currently held, including the pad for a drum note row
 	/// being added.
 	bool pressed = false;
@@ -234,10 +235,10 @@ struct AuditionPad {
 ///
 /// | condition | result |
 /// |---|---|
-/// | MIDI flash on, command assigned | `colours::midi_command` |
+/// | MIDI flash on, command assigned | `colors::midi_command` |
 /// | MIDI flash on, unassigned, holding for learn | `row_colour.dim()` |
 /// | MIDI flash on, unassigned, not holding | fall to *draw normally* |
-/// | in the note editor, this row flashing | `row_colour.forBlur()` |
+/// | in the note editor, this row flashing | `row_colour.for_blur()` |
 /// | in the note editor, not flashing | fall to *draw normally* |
 /// | audition pad pressed | `row_colour`, then the range check |
 /// | *draw normally*, kit, affect-entire hides it | black |
@@ -251,12 +252,12 @@ struct AuditionPad {
 /// @note Two shapes worth naming, because they are easy to "tidy" into something else:
 ///       - the pressed case jumps *into* the not-kit arm in legacy (a `goto`), so a pressed
 ///         audition pad gets the range boost even on a kit;
-///       - the selected-drum blend is `RGB::greyOut(6500000)`'s arithmetic written out by hand,
-///         but with a plain `>> 23` where `greyOut` rounds. It is transcribed literally here, so
+///       - the selected-drum blend is `Color::grey_out(6500000)`'s arithmetic written out by hand,
+///         but with a plain `>> 23` where `grey_out` rounds. It is transcribed literally here, so
 ///         the two can differ by one.
 /// @param pad The audition square's state.
 /// @return The square's colour.
-RGB audition_colour(const AuditionPad& pad);
+gfx::Color audition_colour(const AuditionPad& pad);
 
 /// @brief What `track_audition_colour` needs to know about one arranger track's audition square.
 struct TrackAuditionPad {
@@ -272,7 +273,7 @@ struct TrackAuditionPad {
 ///        ignores the held state), so the arranger has its own.
 /// @param pad The square's facts.
 /// @return The square's colour.
-[[nodiscard]] RGB track_audition_colour(const TrackAuditionPad& pad);
+[[nodiscard]] gfx::Color track_audition_colour(const TrackAuditionPad& pad);
 
 /// @brief Paint one audition square and hit-test it.
 /// @param f   Frame to paint into.
@@ -296,6 +297,6 @@ core::Response audition_pad(GridFrame& f, int32_t x, int32_t y, const AuditionPa
 /// @param f     Frame to paint into.
 /// @param left  Column 16's colours, top-down.
 /// @param right Column 17's colours, top-down.
-void sidebar_columns(GridFrame& f, std::span<const RGB> left, std::span<const RGB> right);
+void sidebar_columns(GridFrame& f, std::span<const gfx::Color> left, std::span<const gfx::Color> right);
 
 } // namespace deluge::ui::widgets::grid

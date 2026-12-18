@@ -115,7 +115,6 @@
 #include "instruments/classic/words.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/song_preview.h"
@@ -134,6 +133,10 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. That implementation emits through `putchar_`, which the Rust BSP builds do not define --
@@ -211,7 +214,7 @@ private:
 			error_ = static_cast<Error>(answer.error());
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-					PadLEDs::imageStore[y][x] = RGB{};
+					PadLEDs::imageStore[y][x] = Color{};
 				}
 			}
 			return;
@@ -221,7 +224,7 @@ private:
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 				const auto& pad = (*answer)[y][x];
-				PadLEDs::imageStore[y][x] = RGB{.r = pad.r, .g = pad.g, .b = pad.b};
+				PadLEDs::imageStore[y][x] = Color{.r = pad.r, .g = pad.g, .b = pad.b};
 			}
 		}
 	}
@@ -447,7 +450,7 @@ ScenarioReport g_report{"SP"};
 /// The folder every case's song lives in.
 constexpr const char* kSongsDir = "SONGS";
 
-/// The greyOut proportion `runPreviewWalk` applies to every pad it paints. Restated here because the
+/// The grey_out proportion `runPreviewWalk` applies to every pad it paints. Restated here because the
 /// expected images below are built from the fixture's hex payloads, and the walk's transform is part
 /// of what a correct render produces.
 constexpr int32_t kPreviewGreyOut = 6500000;
@@ -664,7 +667,7 @@ int32_t g_windowDeferrals = 0;
 
 /// Bytes one rendered preview occupies: exactly what `beginPreviewRender` clears, and the front of
 /// `PadLEDs::imageStore` (which is twice this tall, the rest belonging to a scroll).
-constexpr size_t kImageBytes = kDisplayHeight * (kDisplayWidth + kSideBarWidth) * sizeof(RGB);
+constexpr size_t kImageBytes = kDisplayHeight * (kDisplayWidth + kSideBarWidth) * sizeof(Color);
 
 /// Plain CRC32 (IEEE 802.3, reflected) -- the same routine `audio_load_ab_scenario.cpp` uses.
 uint32_t crc32(const void* data, size_t len) {
@@ -690,9 +693,9 @@ uint32_t imageCrc() {
 /// card-swap check absolute: a stale image from the previous card is a different constant, and a
 /// read that failed leaves a blank image, so neither can satisfy this.
 uint32_t uniformImageCrc(uint8_t value) {
-	std::array<std::array<RGB, kDisplayWidth + kSideBarWidth>, kDisplayHeight> expected{};
-	RGB pad{.r = value, .g = value, .b = value};
-	const RGB greyed = pad.greyOut(kPreviewGreyOut);
+	std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> expected{};
+	Color pad{.r = value, .g = value, .b = value};
+	const Color greyed = pad.grey_out(kPreviewGreyOut);
 	for (auto& row : expected) {
 		row.fill(greyed);
 	}
@@ -702,7 +705,7 @@ uint32_t uniformImageCrc(uint8_t value) {
 /// The image a song that drew nothing renders to: `beginPreviewRender` cleared it and no walk
 /// painted over it.
 uint32_t blankImageCrc() {
-	const std::array<std::array<RGB, kDisplayWidth + kSideBarWidth>, kDisplayHeight> blank{};
+	const std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> blank{};
 	return crc32(blank.data(), kImageBytes);
 }
 
@@ -715,15 +718,15 @@ uint32_t blankImageCrc() {
 void poisonImage() {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::imageStore[y][x] = RGB{.r = 0xA5, .g = 0x5A, .b = 0xC3};
+			PadLEDs::imageStore[y][x] = Color{.r = 0xA5, .g = 0x5A, .b = 0xC3};
 		}
 	}
 }
 
 uint32_t poisonImageCrc() {
-	std::array<std::array<RGB, kDisplayWidth + kSideBarWidth>, kDisplayHeight> poison{};
+	std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> poison{};
 	for (auto& row : poison) {
-		row.fill(RGB{.r = 0xA5, .g = 0x5A, .b = 0xC3});
+		row.fill(Color{.r = 0xA5, .g = 0x5A, .b = 0xC3});
 	}
 	return crc32(poison.data(), kImageBytes);
 }
@@ -773,7 +776,7 @@ Reference g_reference;
 bool g_referenceDispatched = false;
 /// The reference decode's destination, the same shape the browser renders into. Cleared before each decode, as
 /// `beginPreviewRender` clears the browser's.
-RGB g_referenceImage[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+Color g_referenceImage[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 
 /// Decode `g_reference.path` from the card: a blocking read, inline on the calling tier.
 void runReferenceDecode(void*) {
@@ -2551,11 +2554,11 @@ void runOpenScrollTick() {
 		}
 		const bool finished = !SongPreviewAbProbe::pending();
 		// Every row of the answer written: none still carries the poison startCase() laid down.
-		const RGB poison{.r = 0xA5, .g = 0x5A, .b = 0xC3};
+		const Color poison{.r = 0xA5, .g = 0x5A, .b = 0xC3};
 		bool whole = true;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				const RGB& pad = PadLEDs::imageStore[y][x];
+				const Color& pad = PadLEDs::imageStore[y][x];
 				whole = whole && !(pad.r == poison.r && pad.g == poison.g && pad.b == poison.b);
 			}
 		}

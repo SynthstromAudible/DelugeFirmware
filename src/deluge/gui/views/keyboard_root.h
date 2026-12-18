@@ -24,9 +24,10 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 class KeyboardScene;
@@ -64,6 +65,6 @@ void keyboardInstrumentChanged(Instrument* instrument);
 void keyboardOpenedInBackground();
 /// @brief The current clip's keyboard drawn into @p image for the transition into the view: every main pad occupied
 ///        in @p occupancy, as legacy's `renderMainPads` marked them, and the sidebar too when @p sidebar.
-void keyboardTransitionPads(RGB image[][kDisplayWidth + kSideBarWidth],
+void keyboardTransitionPads(deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancy[][kDisplayWidth + kSideBarWidth], bool sidebar);
 /// @}

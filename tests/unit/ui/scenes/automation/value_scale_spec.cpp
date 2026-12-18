@@ -1,4 +1,3 @@
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/widgets/grid/columns.h"
@@ -12,9 +11,11 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
 using namespace deluge::ui::scenes::automation;
 namespace grid = deluge::ui::widgets::grid;
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 
 namespace {
 
@@ -113,7 +114,7 @@ describe value_scale_rows("automation::ValueScale rows lit", ${
 				                             .bipolar = shape != LaneShape::Unipolar,
 				                             .automated = true};
 				for (uint8_t y = 0; y < kRows; ++y) {
-					expect(lit(shape, v, y)).to_equal(grid::automation_colour(d, y) != colours::black);
+					expect(lit(shape, v, y)).to_equal(grid::automation_colour(d, y) != colors::black);
 				}
 			}
 		}
@@ -146,7 +147,7 @@ describe value_scale_velocity("automation::ValueScale velocities", ${
 			const grid::VelocityData d{.velocity = static_cast<uint8_t>(v), .square = grid::NoteSquare::Head};
 			for (uint8_t y = 0; y < kRows; ++y) {
 				expect(velocity_reaches(static_cast<uint8_t>(v), y))
-				    .to_equal(grid::velocity_colour(d, y) != colours::black);
+				    .to_equal(grid::velocity_colour(d, y) != colors::black);
 			}
 		}
 	});

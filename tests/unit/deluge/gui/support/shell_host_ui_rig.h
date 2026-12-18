@@ -182,16 +182,16 @@ public:
 
 	/// @brief The colour this scene paints at (x, y) -- the spec's own sentinel, computed from the
 	///        coordinates rather than read back out of anything the guest touched.
-	static RGB pad_for(int32_t x, int32_t y) {
-		return RGB{static_cast<uint8_t>(1 + x * 7), static_cast<uint8_t>(1 + y * 13),
-		           static_cast<uint8_t>(1 + x + y * 3)};
+	static deluge::ui::gfx::Color pad_for(int32_t x, int32_t y) {
+		return deluge::ui::gfx::Color{static_cast<uint8_t>(1 + x * 7), static_cast<uint8_t>(1 + y * 13),
+		                              static_cast<uint8_t>(1 + x + y * 3)};
 	}
 
 	/// When set, `render_grid` paints only the pads in `lit`, in `lit_colour`, rather than a full
 	/// frame: a scene that draws a few pads, or none.
 	bool sparse = false;
 	std::vector<std::pair<int32_t, int32_t>> lit;
-	RGB lit_colour{130, 120, 130};
+	deluge::ui::gfx::Color lit_colour{130, 120, 130};
 	/// The pads `render_grid` flashes each time it runs.
 	std::vector<deluge::ui::widgets::grid::PadFlash> flashes;
 	bool overlay = false;
@@ -379,7 +379,7 @@ inline const BoardProfile& profile_no_horizontal() {
 inline void blank_legacy_pads() {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::image[y][x] = RGB{0, 0, 0};
+			PadLEDs::image[y][x] = deluge::ui::gfx::Color{0, 0, 0};
 		}
 	}
 }

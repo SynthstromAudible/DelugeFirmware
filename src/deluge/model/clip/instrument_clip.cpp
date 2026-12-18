@@ -105,7 +105,6 @@
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
-#include "ui/gfx/grid/rgb.h"
 #include "util/c_string.h"
 #include "util/const_functions.h"
 #include "util/container/ordered_pos_vector.h"
@@ -123,8 +122,11 @@ import std.compat;
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
 
-import deluge.music.key_change;
 import deluge.midi.protocol;
+import deluge.music.key_change;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using deluge::project::Iterance;
 
@@ -1530,8 +1532,8 @@ NoteRow* InstrumentClip::createNewNoteRowForKit(ModelStackWithTimelineCounter* m
 	return newNoteRow;
 }
 
-RGB InstrumentClip::getMainColourFromY(int32_t yNote, int8_t noteRowColourOffset) {
-	return RGB::fromHue((yNote + colourOffset() + noteRowColourOffset) * -8 / 3);
+Color InstrumentClip::getMainColourFromY(int32_t yNote, int8_t noteRowColourOffset) {
+	return Color::from_hue((yNote + colourOffset() + noteRowColourOffset) * -8 / 3);
 }
 
 std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::music::KeyChange& changes,

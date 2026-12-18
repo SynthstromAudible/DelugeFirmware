@@ -19,12 +19,15 @@
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
 #include "storage/flash_storage.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
+
 import deluge.music.western;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 
@@ -125,7 +128,7 @@ public:
 		if (ic == nullptr) {
 			return {};
 		}
-		const RGB c = keyboard_note_colour(*ic, note);
+		const Color c = keyboard_note_colour(*ic, note);
 		return {.r = c.r, .g = c.g, .b = c.b};
 	}
 
@@ -160,7 +163,7 @@ public:
 
 } // namespace
 
-RGB keyboard_note_colour(InstrumentClip& clip, int32_t note) {
+Color keyboard_note_colour(InstrumentClip& clip, int32_t note) {
 	int8_t colour_offset = 0;
 	// A kit row's colour is offset by the row's own.
 	if (clip.output != nullptr && clip.output->type == OutputType::KIT && note >= 0

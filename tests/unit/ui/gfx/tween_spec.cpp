@@ -1,8 +1,7 @@
 #include "support/grid_state.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "tween_oracle.h"
 #include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/tween.h"
 #include <array>
 #include <cstddef>
@@ -12,6 +11,10 @@
 #include "support/golden.h"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui::gfx::grid;
 
 namespace {
@@ -19,7 +22,7 @@ namespace {
 /// Three colours so a blend that mixes the wrong pair is visible in every channel, laid out with
 /// black gaps so the "is this source pad lit" test the ports substitute for legacy's occupancy
 /// mask actually gets exercised. 18x8 = the legacy `image` shape the oracles transcribe against.
-constexpr RGB kPalette[3] = {RGB{200, 40, 40}, RGB{40, 200, 60}, RGB{50, 60, 220}};
+constexpr Color kPalette[3] = {Color{200, 40, 40}, Color{40, 200, 60}, Color{50, 60, 220}};
 
 PadGrid make_test_grid(uint32_t seed) {
 	PadGrid g(kDelugeGrid);
@@ -35,7 +38,7 @@ PadGrid make_test_grid(uint32_t seed) {
 	return g;
 }
 
-void grid_to_image(const PadGrid& g, RGB image[legacy::kDisplayHeight][legacy::kTotalWidth]) {
+void grid_to_image(const PadGrid& g, Color image[legacy::kDisplayHeight][legacy::kTotalWidth]) {
 	for (uint8_t y = 0; y < kDelugeGrid.rows; y++) {
 		for (uint8_t x = 0; x < kDelugeGrid.cols(); x++) {
 			image[y][x] = g.at(x, y);
@@ -43,7 +46,7 @@ void grid_to_image(const PadGrid& g, RGB image[legacy::kDisplayHeight][legacy::k
 	}
 }
 
-PadGrid image_to_grid(const RGB image[legacy::kDisplayHeight][legacy::kTotalWidth]) {
+PadGrid image_to_grid(const Color image[legacy::kDisplayHeight][legacy::kTotalWidth]) {
 	PadGrid g(kDelugeGrid);
 	for (uint8_t y = 0; y < kDelugeGrid.rows; y++) {
 		for (uint8_t x = 0; x < kDelugeGrid.cols(); x++) {
@@ -62,7 +65,7 @@ MaskWords occupancy_from_colour(const PadGrid& g) {
 	MaskWords m{};
 	for (uint8_t x = 0; x < kDelugeGrid.cols(); x++) {
 		for (uint8_t y = 0; y < kDelugeGrid.rows; y++) {
-			const RGB c = g.at(x, y);
+			const Color c = g.at(x, y);
 			if (c.r | c.g | c.b) {
 				m[x] |= 1u << y;
 			}
@@ -86,44 +89,44 @@ void mask_to_store(const MaskWords& m, uint8_t store[legacy::kDisplayHeight][leg
 describe tween("gfx::grid tweens", $ {
 	it("fade hits both endpoints exactly", _ {
 		PadGrid a(kDelugeGrid), b(kDelugeGrid), out(kDelugeGrid);
-		a.set(2, 2, RGB{200, 0, 0});
-		b.set(2, 2, RGB{0, 0, 200});
+		a.set(2, 2, Color{200, 0, 0});
+		b.set(2, 2, Color{0, 0, 200});
 		fade(a, b, 0, out);
-		expect(out.at(2, 2)).to_equal(RGB{200, 0, 0});
+		expect(out.at(2, 2)).to_equal(Color{200, 0, 0});
 		fade(a, b, 65535, out);
-		expect(out.at(2, 2)).to_equal(RGB{0, 0, 200});
+		expect(out.at(2, 2)).to_equal(Color{0, 0, 200});
 		expect(out.dirty_rows()).to_equal(0xFFu);
 	});
 
 	it("scroll_horizontal moves main pads and pulls incoming columns in, leaving the sidebar alone", _ {
 		PadGrid a(kDelugeGrid), in(kDelugeGrid), out(kDelugeGrid);
-		a.set(0, 0, RGB{9, 9, 9});
-		a.set(16, 0, RGB{7, 7, 7});      // sidebar
-		in.set(15, 0, RGB{1, 2, 3});     // rightmost incoming main column
+		a.set(0, 0, Color{9, 9, 9});
+		a.set(16, 0, Color{7, 7, 7});      // sidebar
+		in.set(15, 0, Color{1, 2, 3});     // rightmost incoming main column
 		scroll_horizontal(a, in, 1, out); // content moves right by one
-		expect(out.at(1, 0)).to_equal(RGB{9, 9, 9});
-		expect(out.at(0, 0)).to_equal(RGB{1, 2, 3});
-		expect(out.at(16, 0)).to_equal(RGB{7, 7, 7});
-		in.set(0, 0, RGB{4, 4, 4});
+		expect(out.at(1, 0)).to_equal(Color{9, 9, 9});
+		expect(out.at(0, 0)).to_equal(Color{1, 2, 3});
+		expect(out.at(16, 0)).to_equal(Color{7, 7, 7});
+		in.set(0, 0, Color{4, 4, 4});
 		scroll_horizontal(a, in, -1, out); // content moves left by one; column 15 comes from incoming's column 0
-		expect(out.at(15, 0)).to_equal(RGB{4, 4, 4});
-		expect(out.at(0, 0)).to_equal(RGB{0, 0, 0});
+		expect(out.at(15, 0)).to_equal(Color{4, 4, 4});
+		expect(out.at(0, 0)).to_equal(Color{0, 0, 0});
 	});
 
 	it("scroll_vertical moves rows", _ {
 		PadGrid a(kDelugeGrid), in(kDelugeGrid), out(kDelugeGrid);
-		a.set(3, 0, RGB{5, 5, 5});
-		in.set(3, 7, RGB{6, 6, 6});
+		a.set(3, 0, Color{5, 5, 5});
+		in.set(3, 7, Color{6, 6, 6});
 		scroll_vertical(a, in, 1, out);
-		expect(out.at(3, 1)).to_equal(RGB{5, 5, 5});
-		expect(out.at(3, 0)).to_equal(RGB{6, 6, 6});
+		expect(out.at(3, 1)).to_equal(Color{5, 5, 5});
+		expect(out.at(3, 0)).to_equal(Color{6, 6, 6});
 	});
 
 	it("clamps scroll_horizontal's offset to the main-axis extent", _ {
 		PadGrid a(kDelugeGrid), in(kDelugeGrid), out16(kDelugeGrid), out17(kDelugeGrid);
-		a.set(0, 0, RGB{9, 9, 9});
-		a.set(16, 0, RGB{7, 7, 7}); // sidebar
-		in.set(5, 3, RGB{1, 2, 3});
+		a.set(0, 0, Color{9, 9, 9});
+		a.set(16, 0, Color{7, 7, 7}); // sidebar
+		in.set(5, 3, Color{1, 2, 3});
 		// offset = 17 has no more meaning than offset = 16 (the full main-axis extent): both must
 		// clamp to the same all-incoming-on-main-columns result, without reading out of range.
 		scroll_horizontal(a, in, 16, out16);
@@ -132,13 +135,13 @@ describe tween("gfx::grid tweens", $ {
 		for (uint8_t x = 0; x < kDelugeGrid.main_cols; x++) {
 			expect(out17.at(x, 3)).to_equal(in.at(x, 3));
 		}
-		expect(out17.at(16, 0)).to_equal(RGB{7, 7, 7}); // sidebar still comes from `a`, untouched
+		expect(out17.at(16, 0)).to_equal(Color{7, 7, 7}); // sidebar still comes from `a`, untouched
 	});
 
 	it("clamps scroll_vertical's offset to the row extent", _ {
 		PadGrid a(kDelugeGrid), in(kDelugeGrid), out8(kDelugeGrid), out9(kDelugeGrid);
-		a.set(1, 0, RGB{9, 9, 9});
-		in.set(4, 2, RGB{8, 8, 8});
+		a.set(1, 0, Color{9, 9, 9});
+		in.set(4, 2, Color{8, 8, 8});
 		// offset = -9 has no more meaning than offset = -8 (the full row extent): both must clamp
 		// to the same all-incoming result (sidebar columns included), without reading out of range.
 		scroll_vertical(a, in, -8, out8);
@@ -151,14 +154,14 @@ describe tween("gfx::grid tweens", $ {
 
 	it("grey_out dims main pads only", _ {
 		PadGrid a(kDelugeGrid), out(kDelugeGrid);
-		a.set(0, 0, RGB{255, 255, 255});
-		a.set(17, 0, RGB{255, 255, 255});
-		// RGB::greyOut's proportion is on a ~0..6500000 scale (see pad_leds.cpp/session_view.cpp/
-		// song_preview.cpp callers), not the 0..65535 scale RGB::blend's index uses -- 65536/2 leaves
+		a.set(0, 0, Color{255, 255, 255});
+		a.set(17, 0, Color{255, 255, 255});
+		// Color::grey_out's proportion is on a ~0..6500000 scale (see pad_leds.cpp/session_view.cpp/
+		// song_preview.cpp callers), not the 0..65535 scale Color::blend's index uses -- 65536/2 leaves
 		// a white pixel completely unchanged under the real formula, so use a value on the real scale.
 		grey_out(a, 6500000 / 2, out);
 		expect(out.at(0, 0).r).to_be_less_than(uint8_t(255));
-		expect(out.at(17, 0)).to_equal(RGB{255, 255, 255});
+		expect(out.at(17, 0)).to_equal(Color{255, 255, 255});
 	});
 
 	// --- smear scroll -------------------------------------------------------------------------
@@ -169,25 +172,25 @@ describe tween("gfx::grid tweens", $ {
 
 	it("smear_scroll_horizontal splits a pad evenly across two columns at a half-pad offset", _ {
 		PadGrid a(kDelugeGrid), in(kDelugeGrid), out(kDelugeGrid);
-		a.set(5, 0, RGB{200, 100, 50});
+		a.set(5, 0, Color{200, 100, 50});
 		smear_scroll_horizontal(a, in, 32768, out); // half a pad to the right
 		// col 5 samples [4, 5] at frac 0.5 -> half of {200,100,50}; col 6 samples [5, 6] -> the
-		// other half. RGB::blendChannel2 rounds: (200*32768 + 32768) >> 16 == 100, 100 -> 50,
+		// other half. Color::blend_channel2 rounds: (200*32768 + 32768) >> 16 == 100, 100 -> 50,
 		// 50 -> 25.
-		expect(out.at(5, 0)).to_equal(RGB{100, 50, 25});
-		expect(out.at(6, 0)).to_equal(RGB{100, 50, 25});
-		expect(out.at(4, 0)).to_equal(RGB{0, 0, 0});
-		expect(out.at(7, 0)).to_equal(RGB{0, 0, 0});
+		expect(out.at(5, 0)).to_equal(Color{100, 50, 25});
+		expect(out.at(6, 0)).to_equal(Color{100, 50, 25});
+		expect(out.at(4, 0)).to_equal(Color{0, 0, 0});
+		expect(out.at(7, 0)).to_equal(Color{0, 0, 0});
 		expect(out.dirty_rows()).to_equal(0xFFu);
 	});
 
 	it("smear_scroll_vertical splits a pad evenly across two rows at a half-pad offset", _ {
 		PadGrid a(kDelugeGrid), in(kDelugeGrid), out(kDelugeGrid);
-		a.set(3, 2, RGB{200, 100, 50});
+		a.set(3, 2, Color{200, 100, 50});
 		smear_scroll_vertical(a, in, 32768, out); // half a pad down
-		expect(out.at(3, 2)).to_equal(RGB{100, 50, 25});
-		expect(out.at(3, 3)).to_equal(RGB{100, 50, 25});
-		expect(out.at(3, 1)).to_equal(RGB{0, 0, 0});
+		expect(out.at(3, 2)).to_equal(Color{100, 50, 25});
+		expect(out.at(3, 3)).to_equal(Color{100, 50, 25});
+		expect(out.at(3, 1)).to_equal(Color{0, 0, 0});
 	});
 
 	it("smear scroll at a whole-pad offset is exactly the whole-square scroll", _ {
@@ -233,7 +236,7 @@ describe tween("gfx::grid tweens", $ {
 		expand_collapse(from, to, ExpandCollapseParams{0, 5, true, 0}, out);
 		for (uint8_t y = 0; y < kDelugeGrid.rows; y++) {
 			for (uint8_t x = 0; x < kDelugeGrid.cols(); x++) {
-				const RGB f = from.at(x, y);
+				const Color f = from.at(x, y);
 				expect(out.at(x, y)).to_equal((f.r | f.g | f.b) ? f : to.at(x, y));
 			}
 		}
@@ -245,7 +248,7 @@ describe tween("gfx::grid tweens", $ {
 			int32_t n = 0;
 			for (uint8_t y = 0; y < kDelugeGrid.rows; y++) {
 				for (uint8_t x = 0; x < kDelugeGrid.cols(); x++) {
-					const RGB c = out.at(x, y);
+					const Color c = out.at(x, y);
 					n += ((c.r | c.g | c.b) != 0) ? 1 : 0;
 				}
 			}
@@ -263,7 +266,7 @@ describe tween("gfx::grid tweens", $ {
 
 	it("zoom reproduces renderZoom byte for byte, zooming in and out", _ {
 		PadGrid from = make_test_grid(3), to = make_test_grid(4);
-		RGB inner_image[8][18], outer_image[8][18];
+		Color inner_image[8][18], outer_image[8][18];
 		const int32_t pin = 9 * 65536;
 
 		// {old_zoom, new_zoom, the legacy zoomingIn / zoomMagnitude they stand for}
@@ -283,7 +286,7 @@ describe tween("gfx::grid tweens", $ {
 				// timeline_view.cpp: the more-zoomed-in frame is the inner one.
 				grid_to_image(c.zooming_in ? to : from, inner_image);
 				grid_to_image(c.zooming_in ? from : to, outer_image);
-				RGB image[8][18];
+				Color image[8][18];
 				// Legacy never clears `image`; renderZoomWithProgress writes only the main
 				// columns, so the sidebar holds the previously rendered frame -- `from`'s.
 				grid_to_image(from, image);
@@ -326,7 +329,7 @@ describe tween("gfx::grid tweens", $ {
 	// magnitude 6. The trap probe for the far side lives in contract_spec.cpp.
 	it("zoom works at the largest legal magnitude", _ {
 		PadGrid from = make_test_grid(3), to = make_test_grid(4), out(kDelugeGrid);
-		RGB inner_image[8][18], outer_image[8][18], image[8][18];
+		Color inner_image[8][18], outer_image[8][18], image[8][18];
 		const int32_t pin = 9 * 65536;
 		// bit_width(3) == 2, bit_width(96) == 7 -> magnitude 5 == kMaxZoomMagnitude.
 		for (int32_t t : {0, 32768, 65535}) {
@@ -347,12 +350,12 @@ describe tween("gfx::grid tweens", $ {
 		const int32_t origin_y_big = 4 * 65536;
 		const int32_t width_big = 5 * 65536;
 
-		RGB store[10][18] = {};        // legacy's imageStore: row 0 / row 9 are the off-screen margin
+		Color store[10][18] = {};        // legacy's imageStore: row 0 / row 9 are the off-screen margin
 		uint8_t occ_store[10][18] = {}; // and its occupancyMaskStore
 		for (uint8_t y = 0; y < 8; y++) {
 			for (uint8_t x = 0; x < 18; x++) {
 				store[y + 1][x] = src.at(x, y);
-				const RGB c = src.at(x, y);
+				const Color c = src.at(x, y);
 				occ_store[y + 1][x] = (c.r | c.g | c.b) ? 64 : 0; // the port's default rule
 			}
 		}
@@ -365,7 +368,7 @@ describe tween("gfx::grid tweens", $ {
 
 				// pad_leds.cpp: explodedness flips for an implode.
 				const int32_t explodedness = implode ? (65536 - t) : t;
-				RGB image[8][18];
+				Color image[8][18];
 				legacy::renderExplodeAnimation(store, occ_store, explodedness, origin_x_big, width_big, origin_y_big,
 				                               image);
 
@@ -378,7 +381,7 @@ describe tween("gfx::grid tweens", $ {
 
 	it("expand_collapse reproduces the renderInstrumentClipCollapseAnimation core byte for byte", _ {
 		PadGrid src = make_test_grid(2), dest = make_test_grid(7);
-		RGB store[8][18];
+		Color store[8][18];
 		grid_to_image(src, store);
 		uint8_t occ_store[8][18], dest_occ[8][18];
 		mask_to_store(occupancy_from_colour(src), occ_store); // the port's default rule, made explicit
@@ -399,7 +402,7 @@ describe tween("gfx::grid tweens", $ {
 					// Legacy's `progress` is expandedness, so each caller flips it for a collapse
 					// (pad_leds.cpp).
 					const int32_t progress = collapsing ? (65536 - t) : t;
-					RGB image[8][18];
+					Color image[8][18];
 					grid_to_image(dest, image);
 					legacy::renderInstrumentClipCollapseAnimation(store, occ_store, dest_occ, going_from, going_to, 8,
 					                                             progress, image);
@@ -414,7 +417,7 @@ describe tween("gfx::grid tweens", $ {
 	// per note row (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), which the scalar `row_to` cannot express.
 	it("expand_collapse follows per-row destinations, as renderNoteRowExpandOrCollapse needs", _ {
 		PadGrid src = make_test_grid(2), dest = make_test_grid(7);
-		RGB store[8][18];
+		Color store[8][18];
 		grid_to_image(src, store);
 		uint8_t occ_store[8][18], dest_occ[8][18];
 		mask_to_store(occupancy_from_colour(src), occ_store);
@@ -438,7 +441,7 @@ describe tween("gfx::grid tweens", $ {
 				going_from[i] = static_cast<int16_t>(i);
 				going_to[i] = destinations[static_cast<size_t>(i)];
 			}
-			RGB image[8][18];
+			Color image[8][18];
 			grid_to_image(dest, image);
 			legacy::renderInstrumentClipCollapseAnimation(store, occ_store, dest_occ, going_from, going_to, 8,
 			                                             65536 - t, image);
@@ -468,12 +471,12 @@ describe tween("gfx::grid tweens", $ {
 		// and "nothing was drawn here" cannot look the same.
 		for (uint8_t x = 0; x < kDelugeGrid.cols(); x++) {
 			for (uint8_t y = 0; y < kDelugeGrid.rows; y++) {
-				dest.set(x, y, RGB{255, 255, 255});
+				dest.set(x, y, Color{255, 255, 255});
 			}
 		}
 		const uint8_t kMacroCol = 16; // the sidebar column renderMacros writes
 		const uint8_t kMacroRow = 2;
-		src.set(kMacroCol, kMacroRow, RGB{0, 0, 0}); // armed clip, flash-off frame
+		src.set(kMacroCol, kMacroRow, Color{0, 0, 0}); // armed clip, flash-off frame
 
 		MaskWords from_mask = occupancy_from_colour(src);
 		from_mask[kMacroCol] |= 1u << kMacroRow; // ...but occupied, as renderMacros marks it
@@ -494,7 +497,7 @@ describe tween("gfx::grid tweens", $ {
 		expect(grid_to_state(masked)).not_().to_equal(grid_to_state(unmasked));
 
 		// And it must change it the way legacy would, byte for byte.
-		RGB store[8][18];
+		Color store[8][18];
 		grid_to_image(src, store);
 		uint8_t occ_store[8][18], dest_occ[8][18];
 		mask_to_store(from_mask, occ_store);
@@ -504,7 +507,7 @@ describe tween("gfx::grid tweens", $ {
 			going_from[i] = static_cast<int16_t>(i);
 			going_to[i] = 4;
 		}
-		RGB image[8][18];
+		Color image[8][18];
 		grid_to_image(dest, image);
 		legacy::renderInstrumentClipCollapseAnimation(store, occ_store, dest_occ, going_from, going_to, 8, 65536 - 32768,
 		                                             image);
@@ -515,7 +518,7 @@ describe tween("gfx::grid tweens", $ {
 		PadGrid src = make_test_grid(1);
 		const uint8_t kMacroCol = 4;
 		const uint8_t kMacroRow = 2;
-		src.set(kMacroCol, kMacroRow, RGB{0, 0, 0});
+		src.set(kMacroCol, kMacroRow, Color{0, 0, 0});
 
 		MaskWords from_mask = occupancy_from_colour(src);
 		from_mask[kMacroCol] |= 1u << kMacroRow;
@@ -528,7 +531,7 @@ describe tween("gfx::grid tweens", $ {
 		// `explode` draws onto a cleared grid, so blending black in changes the *occupancy* the
 		// later source pads are marginalised against, not the first colour written. Byte-compare
 		// against the oracle is the real assertion; that it differs at all is the cheap one.
-		RGB store[10][18] = {};
+		Color store[10][18] = {};
 		uint8_t occ_store[10][18] = {};
 		for (uint8_t y = 0; y < 8; y++) {
 			for (uint8_t x = 0; x < 18; x++) {
@@ -536,7 +539,7 @@ describe tween("gfx::grid tweens", $ {
 				occ_store[y + 1][x] = ((from_mask[x] >> y) & 1u) ? 64 : 0;
 			}
 		}
-		RGB image[8][18];
+		Color image[8][18];
 		legacy::renderExplodeAnimation(store, occ_store, 32768, ox, w, oy, image);
 		expect(grid_to_state(masked)).to_equal(grid_to_state(image_to_grid(image)));
 		expect(grid_to_state(masked)).not_().to_equal(grid_to_state(unmasked));

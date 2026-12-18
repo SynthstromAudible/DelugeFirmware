@@ -36,6 +36,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
 import deluge.midi.device_id;
 
 namespace deluge::ui::widgets::core {
