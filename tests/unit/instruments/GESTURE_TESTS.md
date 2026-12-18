@@ -333,6 +333,12 @@ These fail fuzzer inputs without a device bug behind them:
   allocator never saw; they're now given back to the allocator by name.)
 - **Waits that never end.** The menu gestures can start a drum's stem export, which waits for the SD card. The menu
   walker should skip stem export.
+- **Undefined behaviour under UBSan.** `GestureTests.RandomGesturesKeepEveryCheck`, built with `-DTESTS_UBSAN=ON`,
+  stops in `song.cpp`'s preset navigation (`Song::navigateThroughPresetsForInstrument()`, at
+  `removeWorkingAnimationAndGetOut`), which casts the display to `OLED` whenever `display->haveOLED()`. On the device
+  it is one; the tests' display says it's an OLED without being one. CI runs no UBSan build of this branch, so only a
+  local one shows it. Give `Display` the two calls the cast is for (`consoleTimerEvent()`,
+  `removeWorkingAnimation()`), or make the tests' display an `OLED`.
 
 A lead, not yet a finding: before the scenarios reset the arranger's last instance pressed, seed 315, run after seeds
 231 to 314, froze with `iiii` on a gold knob turned in the clip view while recording, 300 ms after a row was shortened.
