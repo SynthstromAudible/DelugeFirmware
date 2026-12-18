@@ -4752,7 +4752,7 @@ needToDoIt:
 				param->deleteNodesWithinRegion(modelStackWithAutoParam, pos, length);
 			}
 			else {
-				param->setValueForRegion(pos, length, 0, modelStackWithAutoParam);
+				param->clearRegion(pos, length, modelStackWithAutoParam);
 			}
 		}
 

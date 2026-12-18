@@ -1280,7 +1280,7 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 			                            firstPadX, effectiveLength, xScroll, xZoom);
 
 			// set value for ending pad press at the very last node position within that pad
-			// A write which deletes the route, e.g. zero over the whole loop, leaves nothing more to write.
+			// A write which deleted the route leaves nothing more to write.
 			if (modelStackWithParam->autoParam != nullptr) {
 				setAutomationParameterValue(modelStackWithParam, secondPadValue - kKnobPosOffset, squareStart,
 				                            secondPadX, effectiveLength, xScroll, xZoom);
