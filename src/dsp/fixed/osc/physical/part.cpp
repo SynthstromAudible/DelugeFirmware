@@ -333,32 +333,53 @@ template <class F>
 	return combed;
 }
 
-/// A modal resonator's @p increment, its head stretched by a strike or pluck: kPitchDrop sharp while it's excited,
-/// then sagging back with its energy, (level / level struck)², as it dies away, and never back up till it's struck
-/// again. Noise drives it evenly, so it's left at pitch; and so is anything under a cent sharp, so the coefficients
-/// stay cached once it's settled
-[[gnu::always_inline]] inline uint32_t stretched_increment(uint32_t increment, Resonator family, Exciter exciter,
-                                                           ResonatorState& resonator, bool excited) {
+/// How far sharp @p family starts when struck or plucked by @p exciter (modal.h's kPitchDrop): none for noise, which
+/// drives it evenly
+[[gnu::always_inline]] inline float pitch_drop(Resonator family, Exciter exciter) {
 	const auto index = std::clamp<int32_t>(static_cast<int32_t>(family) - static_cast<int32_t>(Resonator::BAR), 0, 2);
-	const float depth = modal_internal::kPitchDrop[index];
-	if (depth <= 0.f || exciter == Exciter::NOISE) {
+	return exciter == Exciter::NOISE ? 0.f : modal_internal::kPitchDrop[index];
+}
+
+/// A modal resonator's @p increment, its head stretched as far as its energy has it (modal_stretch(), as each block
+/// ends). Anything under a cent sharp is left at pitch, so the coefficients stay cached once it's settled
+[[gnu::always_inline]] inline uint32_t stretched_increment(uint32_t increment, float depth,
+                                                           const ResonatorState& resonator) {
+	if (depth <= 0.f) {
 		return increment;
-	}
-	if (excited) {
-		resonator.stretch = depth;
-	}
-	else if (resonator.struck > 0.f) {
-		const float relative =
-		    Argon<float>{resonator.level * neon::reciprocal<2>(Argon<float>{resonator.struck}).GetLane<0>()}
-		        .Min(Argon<float>{1.f})
-		        .GetLane<0>();
-		resonator.stretch = std::min(resonator.stretch, depth * relative * relative);
 	}
 	if (resonator.stretch < 0.000578f) { // a cent
 		return increment;
 	}
 	const float stretched = static_cast<float>(increment) * (1.f + resonator.stretch);
 	return static_cast<uint32_t>(std::min(stretched, 2147483520.f));
+}
+
+/// A modal resonator's stretch for its next block, from its head's energy after this one, rendered with @p coeffs at
+/// its stretched pitch: each mode's y1² − a1·y1·y2 + a2·y2², its amplitude² times sin² ω, so steady through its cycle
+/// and weighted by its frequency², as the stretch a mode makes is; summed, and over the fundamental's ω² as it was
+/// tuned (@p at_rest, the increment unstretched, times 1 + the stretch), so the same strike stretches it as far
+/// whatever the note: its modes' amplitude² times their ratio². So however more comes in, from more osc volume or a
+/// harder strike, it's stretched further: @p depth at kStretchEnergy, and never past twice @p depth. A bright hit's
+/// high modes stretch it most and die soonest, so it falls fast at first and then settles slowly with the low ones
+[[gnu::always_inline]] inline void modal_stretch(const ModalCoeffs& coeffs, ResonatorState& resonator, float depth,
+                                                 uint32_t at_rest) {
+	Argon<float> sum{0.f};
+	for (size_t h = 0; h < 2; h++) {
+		const Argon<float> y1 = Argon<float>::Load(&resonator.modes[4 * h]);
+		const Argon<float> y2 = Argon<float>::Load(&resonator.previous[4 * h]);
+		Argon<float> q = y1 * y1;
+		q = q.MultiplySubtract(coeffs.a1[h] * y1, y2);
+		q = q.MultiplySubtract(coeffs.minus_a2[h] * y2, y2); // + a2·y2², minus_a2 being −a2
+		sum = sum + q;
+	}
+	ArgonHalf<float> pairs = sum.GetLow().PairwiseAdd(sum.GetHigh());
+	pairs = pairs.PairwiseAdd(pairs);
+	// The fundamental's ω as it was tuned (sin ω near enough ω, for any fundamental that rings)
+	const float omega = static_cast<float>(at_rest) * (6.28318531f / 4294967296.f) * (1.f + resonator.stretch);
+	const float energy = pairs.GetLane<0>() * neon::reciprocal<2>(Argon<float>{omega * omega}).GetLane<0>();
+	// depth · 2E / (E + kStretchEnergy): depth at kStretchEnergy, twice it at most
+	resonator.stretch =
+	    2.f * depth * energy * neon::reciprocal<2>(Argon<float>{energy + modal_internal::kStretchEnergy}).GetLane<0>();
 }
 
 /// A source into @p out, adding to it if @p add. Returns whether it wrote anything
@@ -432,14 +453,18 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 	case Resonator::BAR:
 	case Resonator::BELL:
 	case Resonator::DRUM: {
-		const uint32_t increment = stretched_increment(analog::ratio_increment(setup.increment, params.timbre),
-		                                               setup.resonator, setup.exciter, resonator, excited);
+		const float depth = pitch_drop(setup.resonator, setup.exciter);
+		const uint32_t at_rest = analog::ratio_increment(setup.increment, params.timbre);
+		const uint32_t increment = stretched_increment(at_rest, depth, resonator);
 		float loudest = 0.f;
 		with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
 			const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
 			    state, setup.resonator, increment, params.colour, params.shape,
 			    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? bandwidth : 0.f);
 			loudest = render_modal<kInput, kAdd>(out, n, excitation, coeffs, resonator);
+			if (depth > 0.f) {
+				modal_stretch(coeffs, resonator, depth, at_rest);
+			}
 		});
 		measure(resonator, loudest, excited, n);
 		return true;
