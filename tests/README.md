@@ -301,7 +301,7 @@ What reaches a test is written in `registry.toml`:
 - **`[area.<name>]`** tables, each a `paths` list of globs relative to the repository root (`**` any number of
   directories, `*` and `?` within one path component), cut by how the code is tested: `platform`, `storage`, `model`,
   `synth`, `dsp`, `effects`, `ui`, `ui-browser`, `host-app`, `corpus-driver`, `render-data`, `upgrader`, `bench`,
-  `test-support`, `tooling`.
+  `test-support`, `libraries`, `tidy`, `tooling`.
 - **`areas`** on every entry: the areas it exercises, or `["all"]` for a test of the whole app with no narrower claim.
   A variant copy takes its base's. The field is required; "everything" is always written.
 - **A test's own files** reach it without being listed: its `path` directory (when not `.`), the files its `build`,
@@ -309,9 +309,43 @@ What reaches a test is written in `registry.toml`:
   its `baseline` paths.
 - **`[no-gate]`**: files no test measures (docs, the website, CI and editor configuration). Changes only there select
   nothing: `--since: no gate is reachable from the changes since REF`, exit 0.
-- **`[every-gate]`**: files any test can depend on, the build system and the runner itself (`CMakeLists.txt`,
-  the Cargo manifests, `dbt`, `cmake/`, the toolchain, `registry.toml`). A change there selects the whole tier:
-  `--since: <file> reaches every gate`.
+- **`[every-gate]`**: files any test can depend on, the build system and the runner itself (the top-level
+  `CMakeLists.txt` and the two that wire the app, `src/` and `src/deluge/`, the Cargo manifests, `dbt`, `cmake/`, the
+  toolchain). A change there selects the whole tier: `--since: <file> reaches every gate`. A nested `CMakeLists.txt`
+  is an ordinary file: it reaches what its directory's area reaches.
+
+`registry.toml` itself is compared entry by entry with the merge base's, templates and variants expanded: a change
+selects the entries it adds or changes (`reached by registry: <name>`) and nothing for an entry it removes. A change to
+the `[area.*]`, `[no-gate]` or `[every-gate]` tables, or a merge base whose registry does not load, selects the whole
+tier.
+
+### Recorded reach
+
+The tests that run `golden_vt_render` boot the whole app, so their areas claim most of it. `tests/reach.toml` records
+what each of them really reaches, measured by clang source coverage: every C and C++ file with an executed line, and
+every file a translation unit with an executed line depends on, its headers and the modules it imports (so a constant
+in a header counts though coverage reports no line for it). It is kept by file: each line names the tests that reach
+the file, `"all"`, or every recorded test but those under `except`, whichever is shortest. A variant copy takes its
+base's record.
+
+For a changed C or C++ file (`.c .cc .cpp .cppm .h .hpp .inc`), a recorded test is reached through its record and its
+own files, never its areas (`reached by reach: <file>`). For every other file, Rust and data and build files among them,
+it is reached through its areas as before: a new source file comes with the build-file change that compiles it, which
+reaches these tests through their areas, and a new header matters once a reached file includes it. A changed
+`tests/reach.toml` selects the tests whose record changed.
+
+`./dbt test --record-reach [names...]` records it: it builds the products `host-app-cov` and `golden-vt-render-cov`
+(the host app with coverage, in `build/coverage/`), runs each test once (`-j` at a time; every one up to the nightly
+tier unless names are given, which re-records only those) and writes `tests/reach.toml` with the commit it was recorded
+at. A test that fails while recording gets no record and is selected by its areas; `registry-selftest` lists the tests
+with no record and refuses a record for a test that is gone or does not run `golden_vt_render`.
+
+`--since` prints `reach recorded N src commits ago` when `src/` moved on since the record, and a warning past 300 or
+when the record's commit is not in the history. It uses the record however old: a stale record misses a test only
+where code started running that it did not reach before, and CI's whole tiers catch that. Re-record when merging a
+branch into `next`, after its nightly run, with the nightly run's environment: a test that reads `DELUGE_SONG_CORPUS`
+or `DELUGE_LEGACY_CORPUS` and finds none does less than it does in the nightly tier, and its record would be too
+small.
 
 A changed file in no table and in no test's own files selects the whole tier too, naming it: `--since: <file> is in
 no area: running the whole <tier> selection`. `registry-selftest` keeps that rare: every entry's areas exist, every
