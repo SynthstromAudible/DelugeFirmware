@@ -39,11 +39,11 @@ public:
 	/// @brief Declare this service's LED and knob-indicator states for the tick.
 	/// @param frame The tick's LED declarations, composed alongside every scene's.
 	virtual void leds([[maybe_unused]] widgets::core::LedFrame& frame) {}
-	/// @brief Take this tick's facts, before any scene does.
-	/// @param dirty The facts raised since the last drain; every scene sees the same set after every service.
 	/// @brief An engine's outcome (`base/notify/outcome.h`), handed to every installed service once, in raise order,
 	///        just before the notices drain. A service ignores what it does not present.
-	virtual void on_outcome(const base::notify::Outcome& /*outcome*/) {}
+	virtual void on_outcome([[maybe_unused]] const base::notify::Outcome& outcome) {}
+	/// @brief Take this tick's facts, before any scene does.
+	/// @param dirty The facts raised since the last drain; every scene sees the same set after every service.
 	virtual void on_model_changed([[maybe_unused]] const base::notify::DirtySet& dirty) {}
 	/// @brief Advance any time-based state.
 	/// @param now_ms The tick's wall clock.

@@ -1,11 +1,6 @@
 #pragma once
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 /// @file
 /// @brief What an engine reports when something happened that the user may need to see: typed outcomes, presented
@@ -21,7 +16,7 @@ namespace deluge::base::notify {
 inline constexpr uint32_t kNoId = 0xFFFF'FFFF;
 
 /// The kind of document a load or save names.
-enum class Document : uint8_t { Song, Instrument, Pattern, MidiDevice, Samples, Folder, Cartridge };
+enum class Document : uint8_t { Song, Instrument, Pattern, MidiDevice, Samples, Folder };
 
 enum class OutcomeKind : uint8_t {
 	// Load
@@ -51,7 +46,7 @@ enum class OutcomeKind : uint8_t {
 	OutputChannelChanged, ///< ChannelOutcome
 	OutputTypeBlink,      ///< BlinkOutcome
 	OutputRefused,        ///< RefusalOutcome
-	ViewFollowUp,         ///< FollowUpOutcome: a legacy view still to be told; the engine host's
+	ViewFollowUp,         ///< FollowUpOutcome: a step the engine host performs on a legacy view
 	RowsRandomized,       ///< RandomizedOutcome
 	// Session edits
 	SessionEditRefused, ///< RefusalOutcome (why = the port's EditRefusal value)
@@ -64,7 +59,7 @@ enum class OutcomeKind : uint8_t {
 
 enum class ArmState : uint8_t { Unarmed, Armed, NewSongPlaying };
 
-/// Who closed the loading gate (today's `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`).
+/// Who closed the loading gate (the shell keeps it as `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`).
 enum class GateOwner : uint8_t { SongLoad, InstrumentLoad, FolderImport, SampleClaim, RandomizeDrums, ClearSong };
 
 enum class Refusal : uint8_t {
@@ -77,7 +72,7 @@ enum class Refusal : uint8_t {
 
 enum class Replacement : uint8_t { PresetStep, TypeChange, NewInstrument, SwitchedToCv };
 
-/// A legacy view or adapter the engine host still tells, until step A replaces the view.
+/// A step on a legacy view or adapter, which the engine host performs.
 enum class FollowUp : uint8_t {
 	KnobsOnClip,            ///< clip
 	KnobsOnSong,            ///<
@@ -94,9 +89,8 @@ enum class FollowUp : uint8_t {
 	OutputChangedUnderRoot, ///<
 	ClearWorkingNow,        ///< `display->removeWorkingAnimation()`
 	ClearLoadingNow,        ///< `display->removeLoadingAnimation()`
-	ArmTickSoon,            ///<
+	ArmTickSoon,            ///< the shell's tick asked for soon, to take what the completion left
 	ArrangementRecordBegan, ///< clip = the play position's low 32 bits
-	ArrangementRecordEnded, ///<
 	ReleaseUis,             ///< every UI taken down (`nullifyUIs`), the song about to be replaced
 	UiForNewSong,           ///< the new song's root UI set up (`setUIForNewSong`)
 	EndHeldPresses,         ///< every held pad's press ended through the UI that started it, before the UIs go
@@ -104,8 +98,6 @@ enum class FollowUp : uint8_t {
 
 /// Where a one-off failure happened, so its presenter can word it.
 enum class Where : uint8_t {
-	SongLoad,
-	InstrumentLoad,
 	PresetSave,
 	DocumentSave, ///< a pattern, preset or device definition the save seam failed
 	OutputSwap,
@@ -179,7 +171,15 @@ struct Outcome {
 };
 static_assert(std::is_trivially_copyable_v<Outcome>);
 
-inline constexpr size_t kOutcomeCapacity = 16;
+/// @return @p outcome's payload as a @p T, or null when it carries another: a handler returns rather than throw.
+template <class T>
+[[nodiscard]] const T* payload_of(const Outcome& outcome) {
+	return std::get_if<T>(&outcome.payload);
+}
+
+/// Room for a load's or swap's whole burst, the host-only kinds included, so none pushes out a presenter's
+/// begin before the shell drains.
+inline constexpr size_t kOutcomeCapacity = 32;
 
 /// @brief The outcome ring: raised from the interaction tier, popped by the shell's tick. Overwrites the oldest
 ///        when full, as `NoticeQueue` does.
@@ -203,7 +203,7 @@ private:
 OutcomeQueue& outcomes();
 
 using OutcomeHost = void (*)(const Outcome&);
-/// The shell-host's synchronous handler; called on the raising tier before the ring takes the outcome.
+/// The shell-host's synchronous handler; called on the raising tier just after the ring takes the outcome.
 void set_outcome_host(OutcomeHost host);
 /// A spec's observer, called before the host.
 void set_outcome_observer(OutcomeHost observer);

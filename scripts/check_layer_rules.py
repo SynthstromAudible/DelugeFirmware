@@ -324,7 +324,7 @@ CC_SET_WRITES_RX = (
     r"|(?:->|\.)setBendRange\s*\("
 )
 
-# The engines step 0 moved out of gui/: lane (c)'s scope.
+# The engines: the loaders, savers, browse walks and session model, which raise outcomes instead of driving the UI.
 ENGINES = "src/deluge/{storage/load,storage/save,storage/browse,model/session}/**"
 
 ENGINE_UI_RE = (

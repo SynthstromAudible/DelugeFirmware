@@ -108,25 +108,28 @@ void EditPresenter::on_outcome(const base::notify::Outcome& outcome) {
 	switch (outcome.kind) {
 	case OutcomeKind::InstrumentReplaced: {
 		// A view that will not show the new instrument at once gets a word of confirmation.
-		const auto& replaced = std::get<base::notify::InstrumentOutcome>(outcome.payload);
-		if (replaced.how == base::notify::Replacement::SwitchedToCv && !replaced.clip_screen) {
+		const auto* replaced = base::notify::payload_of<base::notify::InstrumentOutcome>(outcome);
+		if (replaced != nullptr && replaced->how == base::notify::Replacement::SwitchedToCv && !replaced->clip_screen) {
 			(void)base::notify::notice_popup("Instrument switched to CV channel", shell::kPopupTypeNone, false);
 		}
 		return;
 	}
 	case OutcomeKind::OutputRefused:
-		present_refusal(
-		    static_cast<base::notify::Refusal>(std::get<base::notify::RefusalOutcome>(outcome.payload).why));
+		if (const auto* refused = base::notify::payload_of<base::notify::RefusalOutcome>(outcome)) {
+			present_refusal(static_cast<base::notify::Refusal>(refused->why));
+		}
 		return;
 	case OutcomeKind::SessionEditRefused:
-		if (const uint16_t text = session_refusal_text(
-		        static_cast<bind::EditRefusal>(std::get<base::notify::RefusalOutcome>(outcome.payload).why));
-		    text != 0) {
-			(void)base::notify::notice_popup(text, shell::kPopupTypeNone, false);
+		if (const auto* refused = base::notify::payload_of<base::notify::RefusalOutcome>(outcome)) {
+			if (const uint16_t text = session_refusal_text(static_cast<bind::EditRefusal>(refused->why)); text != 0) {
+				(void)base::notify::notice_popup(text, shell::kPopupTypeNone, false);
+			}
 		}
 		return;
 	case OutcomeKind::RowsRandomized:
-		present_randomized(std::get<base::notify::RandomizedOutcome>(outcome.payload));
+		if (const auto* randomized = base::notify::payload_of<base::notify::RandomizedOutcome>(outcome)) {
+			present_randomized(*randomized);
+		}
 		return;
 	case OutcomeKind::ClaimRefused:
 		// The one refusal a claim raises: its audio clip is recording.
@@ -134,12 +137,14 @@ void EditPresenter::on_outcome(const base::notify::Outcome& outcome) {
 		                                 shell::kPopupTypeNone, false);
 		return;
 	case OutcomeKind::SessionEditNoted:
-		present_session_note(
-		    static_cast<base::notify::Refusal>(std::get<base::notify::RefusalOutcome>(outcome.payload).why));
+		if (const auto* noted = base::notify::payload_of<base::notify::RefusalOutcome>(outcome)) {
+			present_session_note(static_cast<base::notify::Refusal>(noted->why));
+		}
 		return;
 	case OutcomeKind::OutputChannelChanged:
-		(void)base::notify::notice_popup(channel_readout(std::get<base::notify::ChannelOutcome>(outcome.payload)),
-		                                 shell::kPopupTypeGeneral, false);
+		if (const auto* channel = base::notify::payload_of<base::notify::ChannelOutcome>(outcome)) {
+			(void)base::notify::notice_popup(channel_readout(*channel), shell::kPopupTypeGeneral, false);
+		}
 		return;
 	default:
 		return;

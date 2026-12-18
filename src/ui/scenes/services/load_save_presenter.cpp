@@ -76,7 +76,9 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 		return;
 	case OutcomeKind::LoadEnded:
 	case OutcomeKind::ImportEnded:
-		present_load_ended(std::get<DocumentOutcome>(outcome.payload));
+		if (const auto* ended = base::notify::payload_of<DocumentOutcome>(outcome)) {
+			present_load_ended(*ended);
+		}
 		return;
 	case OutcomeKind::ImportBegan:
 		base::notify::notice_text("Working", Notice::Kind::Working);
@@ -86,23 +88,32 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 		(void)base::notify::notice_popup("Loading complete", shell::kPopupTypeLoading, true);
 		return;
 	case OutcomeKind::SongWillBegin:
-		present_song_will_begin(std::get<base::notify::LoopsOutcome>(outcome.payload).loops_remaining);
+		if (const auto* loops = base::notify::payload_of<base::notify::LoopsOutcome>(outcome)) {
+			present_song_will_begin(loops->loops_remaining);
+		}
 		return;
 	case OutcomeKind::SaveBegan:
 		base::notify::notice_text("Saving", Notice::Kind::Working);
 		return;
 	case OutcomeKind::SaveEnded:
-		present_save_ended(std::get<DocumentOutcome>(outcome.payload));
+		if (const auto* ended = base::notify::payload_of<DocumentOutcome>(outcome)) {
+			present_save_ended(*ended);
+		}
 		return;
 	case OutcomeKind::SaveNameTaken:
 		(void)base::notify::notice_popup(id_of(l10n::String::STRING_FOR_SAME_NAME), shell::kPopupTypeNone, false);
 		return;
 	case OutcomeKind::Saved:
-		base::notify::notice_string(saved_string_for(std::get<DocumentOutcome>(outcome.payload).what),
-		                            Notice::Kind::Console);
+		if (const auto* saved = base::notify::payload_of<DocumentOutcome>(outcome)) {
+			base::notify::notice_string(saved_string_for(saved->what), Notice::Kind::Console);
+		}
 		return;
 	case OutcomeKind::Failed: {
-		const auto& failure = std::get<base::notify::FailureOutcome>(outcome.payload);
+		const auto* failed = base::notify::payload_of<base::notify::FailureOutcome>(outcome);
+		if (failed == nullptr) {
+			return;
+		}
+		const auto& failure = *failed;
 		if (failure.where == base::notify::Where::PresetSave || failure.where == base::notify::Where::DocumentSave
 		    || failure.where == base::notify::Where::OutputSwap || failure.where == base::notify::Where::SessionEdit
 		    || failure.where == base::notify::Where::Preview || failure.where == base::notify::Where::Randomize

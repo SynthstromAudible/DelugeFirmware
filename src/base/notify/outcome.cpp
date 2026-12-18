@@ -79,11 +79,12 @@ void raise_outcome(const Outcome& o) {
 	if (OutcomeHost observer = hooks().observer.load(std::memory_order_acquire)) {
 		observer(o);
 	}
-	if (OutcomeHost host = hooks().host.load(std::memory_order_acquire)) {
-		host(o);
-	}
+	// The ring takes the outcome before the host runs, so whatever the host raises in turn follows it.
 	if (!outcomes().raise(o)) {
 		hooks().dropped.fetch_add(1, std::memory_order_relaxed);
+	}
+	if (OutcomeHost host = hooks().host.load(std::memory_order_acquire)) {
+		host(o);
 	}
 }
 

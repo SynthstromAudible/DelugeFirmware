@@ -54,12 +54,18 @@ deluge::base::notify::Replacement replacementOf(deluge::storage::PresetConsumer 
 }
 
 /// @brief Tell the scenes the gesture's instrument arrived.
-void raiseReplaced(const deluge::storage::PresetRequest& request, const deluge::storage::AcquireResult& acquired) {
+/// @brief Report a completed gesture, once its consumer's tail has run: every completed gesture reports, taken or not.
+/// @param clip The request's clip id, taken before the tail ran: the tail may replace the clip.
+///
+/// The instrument is still alive here: a parsed preset the tail did not take is deleted only after. `clip_screen` is
+/// false: only the CV switch reads it, and the acquirer never raises one.
+void raiseReplaced(const deluge::storage::PresetRequest& request, const deluge::storage::AcquireResult& acquired,
+                   uint32_t clip) {
 	using deluge::base::notify::kNoId;
 	deluge::outcome::raise(
 	    deluge::base::notify::OutcomeKind::InstrumentReplaced,
 	    deluge::base::notify::InstrumentOutcome{
-	        .clip = request.clip != nullptr ? request.clip->id() : kNoId,
+	        .clip = clip,
 	        .output = acquired.instrument != nullptr ? acquired.instrument->id().value_or(kNoId) : kNoId,
 	        .how = replacementOf(request.consumer),
 	        .clip_screen = false});
@@ -186,6 +192,7 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 	if (request.oldInstrument != nullptr && !isStillLive(request.oldInstrument)) {
 		return;
 	}
+	const uint32_t clip = request.clip != nullptr ? request.clip->id() : deluge::base::notify::kNoId;
 	switch (request.consumer) {
 	// Their tails are view code: the shell host installed them (`set_follow_up`).
 	case PresetConsumer::BlankSongPreset:
@@ -228,7 +235,7 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		deluge::model::session_model::complete_new_track_clone(request.targetSection, request.sourceClip, &acquired);
 		break;
 	}
-	raiseReplaced(request, acquired);
+	raiseReplaced(request, acquired, clip);
 	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
 	deluge::model::settleLoadedDelays(*currentSong);
 }

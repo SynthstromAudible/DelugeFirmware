@@ -1,20 +1,15 @@
 #include "gui/ui/shell_host/engine_host.h"
 
-#include "base/notify/outcome.h"
-#include "board_config.h"
-
-#include "board_layout.hpp"
-#include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_guest_follow.h"
-
-import std.compat;
-
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "board_config.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_clipboard.h"
@@ -54,6 +49,8 @@ import std.compat;
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/follow.h"
 #include "util/functions.h"
+
+import std.compat;
 
 extern void setUIForLoadedSong(Song* song);
 extern void setUIForNewSong(Song* song);
@@ -227,7 +224,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	}
 }
 
-/// @brief The preset consumers whose tail is view code, each today's arm of the acquirer's follow-up.
+/// @brief The preset consumers whose tail is view code, each installed as the acquirer's follow-up for it.
 void installPresetFollowUps() {
 	using storage::AcquireResult;
 	using storage::PresetConsumer;
@@ -304,8 +301,12 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		setUIForNewSong(currentSong);
 		currentUIMode = UI_MODE_NONE;
 		return;
-	case OutcomeKind::SongFellBack:
-		if (std::get<base::notify::FlagOutcome>(outcome.payload).on) {
+	case OutcomeKind::SongFellBack: {
+		const auto* fell = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
+		if (fell == nullptr) {
+			return;
+		}
+		if (fell->on) {
 			setupBlankSong();
 		}
 		// The old song survived, its UIs taken down: put its root UI back, or nothing would take input again.
@@ -313,11 +314,16 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 			setUIForLoadedSong(currentSong);
 		}
 		return;
+	}
 	case OutcomeKind::SongArmChanged:
-		onArmChanged(std::get<base::notify::ArmOutcome>(outcome.payload).state);
+		if (const auto* arm = base::notify::payload_of<base::notify::ArmOutcome>(outcome)) {
+			onArmChanged(arm->state);
+		}
 		return;
 	case OutcomeKind::GateChanged:
-		onGateChanged(std::get<base::notify::GateOutcome>(outcome.payload));
+		if (const auto* gate = base::notify::payload_of<base::notify::GateOutcome>(outcome)) {
+			onGateChanged(*gate);
+		}
 		return;
 	case OutcomeKind::ListBegan:
 		base::notify::notice_text("Loading", base::notify::Notice::Kind::Working);
@@ -329,22 +335,29 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		}
 		return;
 	case OutcomeKind::OutputTypeBlink: {
-		const auto& blink = std::get<base::notify::BlinkOutcome>(outcome.payload);
-		blink_output_type(
-		    static_cast<OutputType>(blink.output_type),
-		    blink.clip == base::notify::kNoId || currentSong == nullptr ? nullptr : currentSong->clipForId(blink.clip));
+		const auto* blink = base::notify::payload_of<base::notify::BlinkOutcome>(outcome);
+		if (blink == nullptr) {
+			return;
+		}
+		blink_output_type(static_cast<OutputType>(blink->output_type),
+		                  blink->clip == base::notify::kNoId || currentSong == nullptr
+		                      ? nullptr
+							  : currentSong->clipForId(blink->clip));
 		return;
 	}
 	case OutcomeKind::SyncScalingChanged:
 		indicator_leds::indicateAlertOnLed(IndicatorLED::SYNC_SCALING);
 		return;
 	case OutcomeKind::RecordArmChanged:
-		if (std::get<base::notify::FlagOutcome>(outcome.payload).on) {
+		if (const auto* armed = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
+		    armed != nullptr && armed->on) {
 			indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
 		}
 		return;
 	case OutcomeKind::ViewFollowUp:
-		onFollowUp(std::get<base::notify::FollowUpOutcome>(outcome.payload));
+		if (const auto* follow = base::notify::payload_of<base::notify::FollowUpOutcome>(outcome)) {
+			onFollowUp(*follow);
+		}
 		return;
 	default:
 		return;
