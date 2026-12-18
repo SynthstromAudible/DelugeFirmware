@@ -23,6 +23,7 @@
 #include "serialization/schema/typed_ops.h"
 
 #include "serialization/schema/codec.h"
+#include "serialization/schema/extras.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/plugin_node.h"
 #include "serialization/schema/walk_context.h"
@@ -37,12 +38,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <expected>
+#include <initializer_list>
 #include <optional>
 #include <signal.h>
 #include <stdlib.h>
 #include <string>
+#include <string_view>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include <cppspec.hpp>
@@ -247,16 +251,38 @@ bool has_state(const void* member) {
 void write(const void* member, Writer& out, const WalkContext& walk) {
 	write_state(*static_cast<const int32_t*>(member), out, *walk.caller<Scale>());
 }
-PluginRead read(void* member, const Value& node, WalkContext& walk) {
-	return read_state(*static_cast<int32_t*>(member), node, *walk.caller<Scale>(), walk);
+std::expected<PluginOutcome, LoadError> read(void* member, Reader& in, WalkContext& walk) {
+	const Scale* scale = walk.caller<Scale>();
+	if (scale == nullptr) {
+		(void)in.value();
+		return std::unexpected(walk.error(LoadError::Kind::NoCallerContext));
+	}
+	Value node = in.value();
+	switch (read_state(*static_cast<int32_t*>(member), node, *scale, walk)) {
+	case PluginRead::Decoded:
+		return PluginDecoded{};
+	case PluginRead::Keep:
+		return PluginKept{std::move(node)};
+	case PluginRead::Bad:
+		break;
+	}
+	return std::unexpected(walk.error(LoadError::Kind::BadPluginState));
+}
+bool never_ready(const void* /*member*/) {
+	return false;
 }
 
 inline constexpr ScalarCodec kCodeCodec{.form = "code", .write = &write_code, .read = &read_code};
 inline constexpr OptionalOps kSpareOps{.has_value = &has_value, .value = &value, .emplace = &emplace, .reset = &reset};
 inline constexpr ListOps kNumberOps{
     .for_each = &for_each, .clear = &clear, .append = &append, .capacity = kNumbersCapacity};
-inline constexpr PluginOps kStateOps{
-    .name = "test.scaled", .version = 1, .has_state = &has_state, .write = &write, .read = &read, .takes_caller = true};
+inline constexpr PluginOps kStateOps{.name = "test.scaled",
+                                     .version = 1,
+                                     .has_state = &has_state,
+                                     .write = &write,
+                                     .read = &read,
+                                     .ready = &never_ready,
+                                     .takes_caller = true};
 inline constexpr VariantDesc kShapeKinds{
     .alternatives = kShapeAlternatives, .index = &kind, .get = &view, .emplace = &made};
 
@@ -332,6 +358,74 @@ bool aborts(Run run) {
 	return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
 }
 
+// Plugins read in stream.
+
+/// Its node is its state times the scale; text is a node it cannot read, which it keeps.
+std::expected<PluginOutcome, LoadError> read_streamed(int32_t& state, Reader& in, const Scale& scale,
+                                                      WalkContext& walk) {
+	if (in.peek() == Token::Text) {
+		return PluginKept{in.value()};
+	}
+	const std::optional<int64_t> scaled = in.integer();
+	if (!scaled) {
+		return std::unexpected(walk.error(LoadError::Kind::WrongType));
+	}
+	state = static_cast<int32_t>(*scaled / scale.factor);
+	return PluginDecoded{};
+}
+void write_streamed(const int32_t& state, Writer& out, const Scale& scale) {
+	out.integer(int64_t{state} * scale.factor);
+}
+
+struct Streamed {
+	int32_t state{0};
+	Extras extras;
+	bool operator==(const Streamed&) const = default;
+};
+inline constexpr PluginOps kStreamedOps =
+    plugin_ops_of<&state_held, &write_streamed, &read_streamed>("test.streamed", 1);
+inline constexpr std::array kStreamedFields{plugin<&Streamed::state>("state", kStreamedOps)};
+inline constexpr RecordDesc kStreamedDesc = open_record<&Streamed::extras, kStreamedFields>("streamed");
+inline constexpr Schema<Streamed> kStreamed{&kStreamedDesc};
+
+/// A slot whose plugin reads its node knowing the slot's id: its state is the id plus the node.
+struct Slot {
+	int32_t id{0};
+	int32_t state{0};
+	bool operator==(const Slot&) const = default;
+};
+bool slot_held(const Slot& slot) {
+	return slot.state != 0;
+}
+void write_slot(const Slot& slot, Writer& out, const Scale& /*scale*/) {
+	out.integer(slot.state - slot.id);
+}
+std::expected<PluginOutcome, LoadError> read_slot(Slot& slot, Reader& in, const Scale& /*scale*/, WalkContext& walk) {
+	const std::optional<int64_t> offset = in.integer();
+	if (!offset) {
+		return std::unexpected(walk.error(LoadError::Kind::WrongType));
+	}
+	slot.state = slot.id + static_cast<int32_t>(*offset);
+	return PluginDecoded{};
+}
+/// The slot's plugin is ready once its id is read.
+bool slot_ready(const Slot& slot) {
+	return slot.id != 0;
+}
+inline constexpr PluginOps kSlotOps = plugin_ops_of<&slot_held, &write_slot, &read_slot, &slot_ready>("test.slot", 1);
+inline constexpr std::array kSlotFields{scalar<&Slot::id>("id"), plugin_with("state", kSelf, kSlotOps)};
+inline constexpr RecordDesc kSlotDesc = closed_record<kSlotFields>("slot");
+inline constexpr Schema<Slot> kSlot{&kSlotDesc};
+
+/// A document of @p entries, in their order.
+Value document_of(std::initializer_list<std::pair<std::string_view, Value>> entries) {
+	Value document = Value::make_map();
+	for (const auto& [key, value] : entries) {
+		document.set(std::string{key}, value);
+	}
+	return document;
+}
+
 } // namespace
 
 // clang-format off
@@ -364,14 +458,14 @@ describe typed_ops("the typed edges of the walk", ${
 		const Value written = encode(kTyped, full_gadget(), Scale{.factor = 3});
 		const auto read = decode(kTyped, written, Other{});
 		expect(read).not_().to_have_value();
-		expect(read.error()).to_equal(LoadError{LoadError::Kind::BadPluginState, "state"});
+		expect(read.error()).to_equal(LoadError{LoadError::Kind::NoCallerContext, "state"});
 	});
 
 	it("refuses a plugin node read with no caller context", _ {
 		const Value written = encode(kTyped, full_gadget(), Scale{.factor = 3});
 		const auto read = decode(kTyped, written);
 		expect(read).not_().to_have_value();
-		expect(read.error()).to_equal(LoadError{LoadError::Kind::BadPluginState, "state"});
+		expect(read.error()).to_equal(LoadError{LoadError::Kind::NoCallerContext, "state"});
 	});
 
 #ifdef NDEBUG
@@ -431,6 +525,52 @@ describe typed_ops("the typed edges of the walk", ${
 		expect(walk.caller<Scale>()).to_equal(&scale);
 		expect(walk.caller<Other>()).to_equal(static_cast<const Other*>(nullptr));
 		expect(WalkContext{}.caller<Scale>()).to_equal(static_cast<const Scale*>(nullptr));
+	});
+	it("reads a plugin node in stream through its Reader", _ {
+		const auto read = decode(kStreamed, document_of({{"state", Value::make_integer(21)}}), Scale{.factor = 3});
+		expect(read).to_have_value();
+		expect(read->value.state).to_equal(7);
+	});
+
+	it("keeps a node an in-stream plugin cannot read, whole, under its key", _ {
+		const auto read = decode(kStreamed, document_of({{"state", Value::make_text("later")}}), Scale{.factor = 3});
+		expect(read).to_have_value();
+		expect(read->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::PluginStateKept, "state"}});
+		expect(*encode(kStreamed, read->value, Scale{.factor = 3}).find("state")).to_equal(Value::make_text("later"));
+	});
+
+	it("passes on the error an in-stream plugin read finds, at its path", _ {
+		const auto read = decode(kStreamed, document_of({{"state", Value::make_bool(true)}}), Scale{.factor = 3});
+		expect(read).not_().to_have_value();
+		expect(read.error()).to_equal(LoadError{LoadError::Kind::WrongType, "state"});
+	});
+
+	it("reads a plugin that is not ready yet after the record's other keys", _ {
+		const auto id_first = decode(kSlot, document_of({{"id", Value::make_integer(7)}, {"state", Value::make_integer(5)}}),
+		                             Scale{.factor = 1});
+		const auto id_after = decode(kSlot, document_of({{"state", Value::make_integer(5)}, {"id", Value::make_integer(7)}}),
+		                             Scale{.factor = 1});
+		expect(id_first).to_have_value();
+		expect(id_after).to_have_value();
+		expect(id_first->value).to_equal(Slot{.id = 7, .state = 12});
+		expect(id_after->value).to_equal(Slot{.id = 7, .state = 12});
+	});
+
+	it("answers a scope's caller inside it and the outer caller after", _ {
+		const Scale outer{.factor = 2};
+		const Other inner;
+		WalkContext walk{outer};
+		walk.enter("node");
+		{
+			const WalkContext::CallerScope scope{walk, inner};
+			expect(walk.caller<Other>()).to_equal(&inner);
+			expect(walk.caller<Scale>()).to_equal(static_cast<const Scale*>(nullptr));
+			walk.note(LoadNote::Kind::PluginStateKept);
+		}
+		expect(walk.caller<Scale>()).to_equal(&outer);
+		walk.leave();
+		expect(std::move(walk).take_report().notes)
+		    .to_equal(std::vector<LoadNote>{{LoadNote::Kind::PluginStateKept, "node"}});
 	});
 });
 // clang-format on
