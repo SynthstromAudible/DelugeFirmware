@@ -2595,9 +2595,10 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 					}
 				}
 
+				// The song's transpose track can't take this clip, e.g. while the clip is active in session
 				if (transposeRouting == TransposeRouting::ENTER) {
 					oldNonAudioInstrument->setChannel(oldChannel); // Put it back
-					display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_UNUSED_CHANNELS));
+					display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRANSPOSE_TRACK_IN_USE));
 					return;
 				}
 			}
