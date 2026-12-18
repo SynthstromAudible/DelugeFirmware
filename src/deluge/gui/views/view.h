@@ -95,6 +95,10 @@ public:
 			paramAutomationNotice_ |= kParamNoticeSoundEditor | mod_levels;
 		}
 	}
+	// Playback started: the gold knobs' indicators show the values playing (setKnobIndicatorLevels()), which nothing
+	// playing may change to show them, e.g. automation of one value the whole clip. The UI timer shows them, as an
+	// automation change.
+	void notifyPlaybackStarted() { notifyParamAutomationOccurred(activeModControllableModelStack.paramManager); }
 	// From the UI routine.
 	void handleParamAutomationNotice() {
 		if (paramAutomationNotice_ != 0) {
