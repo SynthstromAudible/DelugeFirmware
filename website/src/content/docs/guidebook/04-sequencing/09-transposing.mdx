@@ -48,7 +48,9 @@ See [Added Master Chromatic Transpose of All Scale Mode Instrument Clips](/featu
 You can also transpose the song by playing notes, either from an external MIDI keyboard or from a MIDI clip on the Deluge. Like transposing from the encoder, this changes only clips in scale mode.
 
 - **From an external controller**: go to `SETTINGS > MIDI > COMMANDS > TRANSPOSE` and learn your controller. It learns the whole MIDI channel, not a single note.
-- **From a MIDI clip**: in a MIDI clip, turn :key[Select] past the last channel and the MPE zones to `TRANSPOSE`. Notes in this clip then transpose the song as it plays, so you can sequence key changes.
+- **From a MIDI clip**: in a MIDI clip, press :key[Select] to open its menu and tick `ACTIONS > TRANSPOSE` <Badge text="c1.4" variant="tip" />. Notes in this clip then transpose the song as it plays, so you can sequence key changes. If the song already has a transpose track, the clip joins it, but only while the clip isn't active (green) in song view: an active clip shows `TRANSPOSE TRACK IN USE` and stays where it is.
+  - Turning :key[Select] in a transpose clip doesn't change its channel, so a bump of the encoder can't undo the routing. To send the clip to a MIDI channel again, untick `ACTIONS > TRANSPOSE`.
+  - Before c1.4, transpose was the last entry in the MIDI channel list, after the MPE zones.
 
 Choose how notes transpose in `SETTINGS > MIDI > TRANSPOSE`:
 
