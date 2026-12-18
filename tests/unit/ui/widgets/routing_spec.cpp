@@ -18,6 +18,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -476,14 +477,4 @@ describe show_cable_strength_w("ui::widgets::oled::show_cable_strength", $ {
 	});
 });
 // clang-format on
-/// Three `describe` groups in one TU, so `DELUGE_SPEC` (one spec per entry point) is spelled out here
-/// with `add_specs` instead -- the shape `tests/integration/ui/scenes/tables_1_spec.cpp` uses for the same
-/// reason.
-int routing_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv)
-	               .add_specs(routing_chain_w, segmented_switch_w, show_cable_strength_w)
-	               .exec()
-	               .is_success()
-	           ? EXIT_SUCCESS
-			   : EXIT_FAILURE;
-}
+DELUGE_SPEC(routing_spec, routing_chain_w, segmented_switch_w, show_cable_strength_w)

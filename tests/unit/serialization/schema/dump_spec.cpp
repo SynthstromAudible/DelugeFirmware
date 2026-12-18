@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::serialization;
@@ -62,6 +63,4 @@ describe schema_dump("the schema dump", ${
 });
 // clang-format on
 
-int dump_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(schema_dump).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(dump_spec, schema_dump)
