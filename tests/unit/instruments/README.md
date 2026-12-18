@@ -62,6 +62,10 @@ unnoticed.
 | `AHeldBlurredSquaresKnobAutomatesFromItsFirstNoteToItsLastNotesEnd` | A pad showing several notes (a blurred square) is automated from the leftmost note's start to the rightmost note's end |
 | `AHeldNotesKnobAutomatesTheNoteItLengthened` | A held note lengthened by pressing a later pad in its row is automated over its new length |
 | `AHeldNotesKnobAutomatesTheNoteItNudged` | A held note nudged a tick later is automated where it's moved to |
+| `AHeldBlurredSquaresKnobAutomatesItsNotesAfterItsFirstIsNudgedOutOfIt` | A blurred square's first note nudged a tick earlier, out of the square: the knob automates from the nudged note's new start to the rightmost note's end |
+| `AHeldBlurredSquaresKnobAutomatesItsNotesAfterANudgeMovesNone` | A blurred square nudged with no note at its start, so none moves: the knob still automates from the leftmost note's start to the rightmost note's end |
+| `AHeldNotesKnobAutomatesANoteWrappingRoundTheLoop` | A held note running past the loop's end, round to its start, is automated over all of it, round to the loop's start too |
+| `AHeldNotesKnobStopsAtTheEndOfAClipShorterThanItsRow` | A held note on a row longer than its clip, running past the clip's end, is automated up to the clip's end and not round to its start |
 | `AHeldNotesKnobKeepsTheRampsBesideTheNote` | A held note's knob turned in automation ramping across the note leaves the ramps either side as they were, as the automation view's pad does |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
 | `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
