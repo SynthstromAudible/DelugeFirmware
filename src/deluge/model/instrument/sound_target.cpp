@@ -17,7 +17,6 @@
 
 #include "model/instrument/sound_target.h"
 
-#include "gui/ui/ui.h"
 #include "instruments/classic/words.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -46,7 +45,7 @@
 
 namespace params = deluge::modulation::params;
 
-namespace deluge::gui {
+namespace deluge::model {
 
 void retargetRangeAfterRetype(SoundTarget& target, RangesRetype retype) {
 	if (!retype.reallocated) {
@@ -72,7 +71,7 @@ ModelStackWithThreeMainThings* modelStackFor(const SoundTarget& target, void* me
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	Instrument* instrument = getCurrentInstrument();
 
-	if (!rootUIIsClipMinderScreen()) {
+	if (!target.clip_screen) {
 		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
 	}
 	if (instrument->type == OutputType::KIT && clip->affectEntire) {
@@ -113,7 +112,7 @@ void cutSound(const SoundTarget& target) {
 }
 
 std::optional<deluge::bridge::LaneTarget> patchedLaneFor(const SoundTarget& target, int32_t paramId) {
-	if (!rootUIIsClipMinderScreen()) {
+	if (!target.clip_screen) {
 		return std::nullopt;
 	}
 	InstrumentClip* clip = getCurrentInstrumentClip();
@@ -158,4 +157,4 @@ void resetSilentOscVolume(const SoundTarget& target) {
 	}
 }
 
-} // namespace deluge::gui
+} // namespace deluge::model

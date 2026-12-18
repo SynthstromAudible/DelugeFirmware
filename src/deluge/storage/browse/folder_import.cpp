@@ -55,7 +55,7 @@
 #include <cstring>
 #include <iterator>
 
-using deluge::gui::SoundTarget;
+using deluge::model::SoundTarget;
 
 extern bool shouldInterpretNoteNames;
 extern bool octaveStartsFromA;

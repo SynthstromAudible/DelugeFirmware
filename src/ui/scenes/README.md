@@ -692,7 +692,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 * **Everything it does to the audio, the model and the card goes through `SliceOps`**: preview,
   voices, the playhead walk, restoring the range, `begin_commit`, and the close (`closed`). The host
-  (`gui/ui/shell_slice_ops.cpp`) performs them with `gui::ui::SliceCore`, the core legacy's `Slicer`
+  (`gui/ui/shell_slice_ops.cpp`) performs them with `deluge::model::SliceCore`, the core legacy's `Slicer`
   drives. The commit is asynchronous: until `SlicerScene::commit_done` the scene refuses buttons and
   pads, then removes itself and the browser closes with it.
 * **Two doors open it:** SLICE in the kit's SAMPLES menu, and Shift+Select on a file in a brand-new

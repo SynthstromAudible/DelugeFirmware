@@ -79,7 +79,7 @@ public:
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 	/// @brief The file this consequence's revert() will bind, if it binds one.
 	///
-	/// deluge::gui::Reversion asks every consequence this BEFORE reverting and loads what comes back, so revert()
+	/// deluge::model::Reversion asks every consequence this BEFORE reverting and loads what comes back, so revert()
 	/// finds the file in memory and reads nothing. A consequence that binds no file returns null, which is almost
 	/// all of them.
 	/// @return The file path revert() needs bound first, or null if it needs none.

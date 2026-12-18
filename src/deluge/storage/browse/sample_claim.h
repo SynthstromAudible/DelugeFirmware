@@ -54,7 +54,7 @@ struct ClaimRequest {
 	ClaimOrigin origin = ClaimOrigin::Explicit;
 	void (*completion)(bool success) = nullptr; ///< Told how the claim ended. A cancelled claim tells it nothing.
 	/// The sound the claim loads into: the menu's resolved sound, source and range.
-	deluge::gui::SoundTarget target{};
+	deluge::model::SoundTarget target{};
 };
 
 /// @brief The sample browser's claim: loading the file the browser is on into the current synth, kit drum or audio

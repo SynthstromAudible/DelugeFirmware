@@ -41,7 +41,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 		const Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
 		    && (instrumentClipIs(drawing) || automation_is(drawing))) {
-			deluge::gui::ui::row_colours_changed();
+			deluge::model::row_colours_changed();
 		}
 	}
 	// The clip view peeks fill notes while fill is held.

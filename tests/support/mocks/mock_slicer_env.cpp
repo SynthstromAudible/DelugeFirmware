@@ -20,7 +20,6 @@
 #include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
@@ -41,6 +40,7 @@
 #include "project/setting_group.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/multi_range/multisample_range.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 
 #include <cstddef>
 #include <cstring>
@@ -167,7 +167,7 @@ Clip* getCurrentClip() {
 	return g_clip.get();
 }
 
-ModelStackWithThreeMainThings* deluge::gui::modelStackFor(const SoundTarget&, void* memory) {
+ModelStackWithThreeMainThings* deluge::model::modelStackFor(const SoundTarget&, void* memory) {
 	std::memset(memory, 0, MODEL_STACK_MAX_SIZE);
 	auto* modelStack = static_cast<ModelStackWithThreeMainThings*>(memory);
 	modelStack->paramManager = g_paramManager.get();
@@ -175,23 +175,23 @@ ModelStackWithThreeMainThings* deluge::gui::modelStackFor(const SoundTarget&, vo
 }
 
 // The osc-volume lane the slicer resets: no lane here has an address, so there is none to reset.
-std::optional<deluge::bridge::LaneTarget> deluge::gui::patchedLaneFor(const SoundTarget& /*target*/,
-                                                                      int32_t /*paramId*/) {
+std::optional<deluge::bridge::LaneTarget> deluge::model::patchedLaneFor(const SoundTarget& /*target*/,
+                                                                        int32_t /*paramId*/) {
 	return std::nullopt;
 }
 deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& /*lane*/) {
 	return nullptr;
 }
 
-AudioFileHolder* deluge::gui::audioFileHolderFor(const SoundTarget&) {
+AudioFileHolder* deluge::model::audioFileHolderFor(const SoundTarget&) {
 	return &g_range.get()->sampleHolder;
 }
 
-void deluge::gui::cutSound(const SoundTarget&) {
+void deluge::model::cutSound(const SoundTarget&) {
 }
 
 // The slicer's retype of a first drum that is not a sample oscillator: the audition specs never begin a slice.
-void deluge::gui::setOscTypeFor(SoundTarget& /*target*/, deluge::synth::OscType /*type*/) {
+void deluge::model::setOscTypeFor(SoundTarget& /*target*/, deluge::synth::OscType /*type*/) {
 }
 
 MultiRange* SourceResources::getOrCreateFirstRange() {
@@ -312,18 +312,18 @@ public:
 
 } // namespace
 
-namespace deluge::gui::shell_host {
+namespace deluge::test {
 
-deluge::ui::scenes::bind::AuditionVoices& audition_voices() {
+deluge::ui::scenes::bind::AuditionVoices& auditionVoices() {
 	static CountingVoices voices;
 	return voices;
 }
 
-project::ClipAddress current_audition_clip() {
+project::ClipAddress auditionClip() {
 	return {};
 }
 
-} // namespace deluge::gui::shell_host
+} // namespace deluge::test
 
 // ---------------------------------------------------------------------------------------------
 // Everything else `slice_core.cpp` references. None of it runs in the audition specs -- these exist so

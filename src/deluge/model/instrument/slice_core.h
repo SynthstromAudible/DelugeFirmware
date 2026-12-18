@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/instrument/sound_target.h"
+#include "project/clip_address.h"
 #include "storage/audio/latest_sample_load.h"
 
 #include <cstdint>
@@ -34,7 +35,11 @@ struct SliceItem {
 	int32_t transpose;
 };
 
-namespace deluge::gui::ui {
+namespace deluge::ui::scenes::bind {
+class AuditionVoices;
+} // namespace deluge::ui::scenes::bind
+
+namespace deluge::model {
 
 /// @brief The slicer's work on the current kit, with no UI of its own: auditioning a stretch of the sample through
 ///        the kit's first drum, slicing that drum's file into one drum per slice, the voice walk that finds where
@@ -47,6 +52,11 @@ namespace deluge::gui::ui {
 ///      the caller last named (`retarget`).
 class SliceCore {
 public:
+	/// @param voices What sounds and silences the first drum's audition note.
+	/// @param current_clip The clip the audition plays on, asked as each note sounds.
+	SliceCore(deluge::ui::scenes::bind::AuditionVoices& voices, project::ClipAddress (*current_clip)())
+	    : voices_(voices), current_clip_(current_clip) {}
+
 	/// @brief One audition: play the first drum from @p startPoint to @p endPoint (-1 keeps the end), transposed.
 	struct AuditionTarget {
 		int64_t startPoint;
@@ -69,7 +79,7 @@ public:
 	};
 
 	/// @brief The sound the next audition, slice or play-position read acts on. The caller sets it before each.
-	void retarget(const deluge::gui::SoundTarget& target) { target_ = target; }
+	void retarget(const deluge::model::SoundTarget& target) { target_ = target; }
 
 	/// @brief Press or release one audition of @p sample on the first drum.
 	///
@@ -117,12 +127,14 @@ private:
 	void sound_audition(const AuditionTarget& target);
 	Error do_slice(int32_t sliceCount);
 
+	deluge::ui::scenes::bind::AuditionVoices& voices_;
+	project::ClipAddress (*current_clip_)();
 	deluge::storage::LatestSampleLoad<AuditionTarget> audition_load_{};
 	int32_t give_ups_{0};
 	deluge::storage::LatestSampleLoad<uint32_t> slice_load_{};
 	bool slicing_{false};
 	Target pending_{};
-	deluge::gui::SoundTarget target_{};
+	SoundTarget target_{};
 };
 
-} // namespace deluge::gui::ui
+} // namespace deluge::model

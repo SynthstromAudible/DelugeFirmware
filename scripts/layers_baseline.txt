@@ -27,8 +27,7 @@ src/deluge/model/favourite/favourite_manager.cpp	model-includes-ui	2
 src/deluge/model/instrument/kit.cpp	model-includes-ui	2
 src/deluge/model/instrument/melodic_instrument.cpp	model-includes-ui	3
 src/deluge/model/instrument/midi_instrument.cpp	model-includes-ui	5
-src/deluge/model/instrument/slice_core.cpp	model-includes-ui	3
-src/deluge/model/instrument/sound_target.cpp	model-includes-ui	1
+src/deluge/model/instrument/slice_core.cpp	legacy-includes-port	1
 src/deluge/model/model_stack.h	model-includes-ui	1
 src/deluge/model/note/note_row.cpp	model-includes-ui	2
 src/deluge/model/output.h	model-includes-ui	1

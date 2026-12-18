@@ -229,15 +229,16 @@ std::string enteredTextFor(std::string_view name) {
 ///        `SoundEditor::setup` would have resolved for the same visit.
 /// @param menuCtx The menu's context.
 /// @return The sound, its source and range, the clip's (or kit row's) params and arp.
-deluge::gui::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuContext& menuCtx) {
-	deluge::gui::SoundTarget resolved{.sound = nullptr,
-	                                  .mod = {},
-	                                  .params = nullptr,
-	                                  .arp = nullptr,
-	                                  .range = nullptr,
-	                                  .rangeIndex = menuCtx.range_index,
-	                                  .sourceIndex = menuCtx.source_index,
-	                                  .source = nullptr};
+deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuContext& menuCtx) {
+	deluge::model::SoundTarget resolved{.sound = nullptr,
+	                                    .mod = {},
+	                                    .params = nullptr,
+	                                    .arp = nullptr,
+	                                    .range = nullptr,
+	                                    .rangeIndex = menuCtx.range_index,
+	                                    .sourceIndex = menuCtx.source_index,
+	                                    .source = nullptr,
+	                                    .clip_screen = !menuCtx.is_song_view};
 	if (currentSong == nullptr) {
 		return resolved;
 	}
@@ -373,7 +374,7 @@ namespace {
 /// @brief The sound a preview is headed for: the menu's resolved sound and params (a kit row's, for a drum), and for a
 ///        kit its clip, whose output volume the preview folds in -- what `main`'s browser reads from the sound editor.
 PreviewSound previewSoundFor(const deluge::ui::scenes::menu::MenuContext& menuCtx) {
-	const deluge::gui::SoundTarget resolved = resolvedFor(menuCtx);
+	const deluge::model::SoundTarget resolved = resolvedFor(menuCtx);
 	::Clip* clip = currentSong != nullptr && menuCtx.addresses.clip
 	                   ? currentSong->clipForId(menuCtx.addresses.clip->clip_id)
 	                   : nullptr;
@@ -544,7 +545,7 @@ namespace {
 /// The owner @p target (resolved from @p menuCtx) edits, as the view knows it: from the menu's own clip and sound, not
 /// the current UI's (a publish runs at a teardown or a song swap too). None where it edits no addressed owner.
 std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::menu::MenuContext& menuCtx,
-                                                      const deluge::gui::SoundTarget& target) {
+                                                      const deluge::model::SoundTarget& target) {
 	if (currentSong == nullptr || deluge::model::is_none(target.mod)) {
 		return std::nullopt;
 	}
@@ -567,7 +568,7 @@ std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::
 } // namespace
 
 void publishMenuTarget() {
-	const deluge::gui::SoundTarget target = menuTarget();
+	const deluge::model::SoundTarget target = menuTarget();
 	publishedOwner.store(deluge::model::pack_owner(target.mod), std::memory_order_relaxed);
 	publishedParams.store(target.params, std::memory_order_relaxed);
 	publishedOwnerKey.store(menuOwnerKey(deluge::ui::scenes::menu_scene().menu_context(), target));
@@ -585,7 +586,7 @@ std::optional<deluge::project::OwnerKey> soundMenuOwner() {
 	return publishedOwnerKey.load();
 }
 
-deluge::gui::SoundTarget menuTarget() {
+deluge::model::SoundTarget menuTarget() {
 	return resolvedFor(deluge::ui::scenes::menu_scene().menu_context());
 }
 

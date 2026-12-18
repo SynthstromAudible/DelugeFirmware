@@ -498,8 +498,8 @@ void registerJobs() {
 	// Undo and redo are the same kind of machine: the reversion's samples are loaded here before it runs. It runs when
 	// a reversion is asked for, when a storage channel answers, and at its pre-load's next tick -- see
 	// Reversion::routine.
-	deluge::gui::reversion.jobId =
-	    appLoop.add("reversion", [] { deluge::gui::reversion.routine(); }, kNever, DELUGE_WAKE_STORAGE);
+	deluge::model::reversion.jobId =
+	    appLoop.add("reversion", [] { deluge::model::reversion.routine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The pattern browser's reads are the same kind of machine, and a load from Enter lands after the browser has
 	// closed. They share this job: one job per UI surface. It runs when either is asked for a load, when a storage
 	// channel answers, and at the time their waits ask for -- see InstrumentLoad::armNextRun and

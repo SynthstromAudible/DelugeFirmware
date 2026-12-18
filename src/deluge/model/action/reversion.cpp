@@ -22,7 +22,7 @@
 #include "model/consequence/consequence.h"
 #include "storage/audio/sample_load_walk.h"
 
-namespace deluge::gui {
+namespace deluge::model {
 
 Reversion reversion{};
 
@@ -133,4 +133,4 @@ void Reversion::releaseHeld() {
 	held_.filePath.clear();
 }
 
-} // namespace deluge::gui
+} // namespace deluge::model

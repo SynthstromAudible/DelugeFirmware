@@ -63,7 +63,7 @@
 #include <string>
 #include <utility>
 
-using deluge::gui::SoundTarget;
+using deluge::model::SoundTarget;
 
 namespace params = deluge::modulation::params;
 

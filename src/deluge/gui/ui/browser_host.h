@@ -215,7 +215,7 @@ void publishMenuTarget();
 
 /// @brief The engine objects the menu's context names now, resolved in the current song: what a claim, an import
 ///        or a slice started from the menu acts on.
-deluge::gui::SoundTarget menuTarget();
+deluge::model::SoundTarget menuTarget();
 
 /// @brief Tell the browser scene whether its next open is the drum creator's: the drum creator
 ///        (`shell_host::enter_drum_creator`) opens the browser with no `SoundEditor::beginScreen` after it, so only the

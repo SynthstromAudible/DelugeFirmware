@@ -933,7 +933,7 @@ bool openBrowserOnSynth(const char* leg, OscType osc) {
 std::string g_osc2TypeBefore;
 
 /// Oscillator 2 of the boot synth on @p clip, as the menu's resolved sound target names it (`resolvedFor`).
-deluge::gui::SoundTarget osc2Target(Clip& clip) {
+deluge::model::SoundTarget osc2Target(Clip& clip) {
 	SourceResources& source = g_synth->sourceResources[1];
 	return {.sound = g_synth,
 	        .mod = g_synth,
@@ -942,7 +942,8 @@ deluge::gui::SoundTarget osc2Target(Clip& clip) {
 	        .range = g_synth->getOrCreateFirstRange(1),
 	        .rangeIndex = 0,
 	        .sourceIndex = 1,
-	        .source = &source};
+	        .source = &source,
+	        .clip_screen = rootUIIsClipMinderScreen()};
 }
 
 /// The boot synth's clip current under the clip view; for the wavetable leg, oscillator 2 a sample oscillator first,

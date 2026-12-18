@@ -181,7 +181,6 @@ src/deluge/model/instrument/non_audio_instrument.cpp	interaction-model-stacks	3
 src/deluge/model/instrument/non_audio_instrument.h	interaction-model-stacks	5
 src/deluge/model/instrument/slice_core.cpp	interaction-model-stacks	6
 src/deluge/model/instrument/slice_core.cpp	no-param-kind-outside-runtime	6
-src/deluge/model/instrument/slice_core.cpp	notices-outside-ui	1
 src/deluge/model/instrument/sound_target.cpp	interaction-model-stacks	7
 src/deluge/model/instrument/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/model/instrument/sound_target.h	interaction-model-stacks	2

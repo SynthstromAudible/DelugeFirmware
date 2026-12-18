@@ -35,7 +35,7 @@ namespace deluge::synth {
 enum class OscType : uint8_t;
 } // namespace deluge::synth
 
-namespace deluge::gui {
+namespace deluge::model {
 
 /// @brief The sound a sample claim, a folder import or a slice acts on, taken when it is asked for and carried with
 ///        it: the sound, its source and range, and the clip's (or the kit row's) params and arp.
@@ -48,6 +48,9 @@ struct SoundTarget {
 	int16_t rangeIndex = -1;
 	int8_t sourceIndex = 0;
 	SourceResources* source = nullptr;
+	/// Whether the target was taken on a clip's screen, where the clip's params and arp are the sound's; elsewhere the
+	/// song's stand in.
+	bool clip_screen = false;
 };
 
 /// @brief Point @p target's range at the one its index names after @p retype, by `SourceResources::setOscType`'s rule
@@ -78,4 +81,4 @@ void cutSound(const SoundTarget& target);
 /// @brief A file is now set on @p target's source: its oscillator volume goes back to full if it is not automated.
 void resetSilentOscVolume(const SoundTarget& target);
 
-} // namespace deluge::gui
+} // namespace deluge::model

@@ -15,13 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "model/instrument/slice_core.h"
 
 #include "mock_display.h"
 #include "mock_slicer_env.h"
 
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -38,20 +40,23 @@ class SlicerPreviewProbe {
 public:
 	SlicerPreviewProbe() {
 		deluge::test::resetSlicerEnv();
-		deluge::base::notify::Notice drained;
-		while (deluge::base::notify::notices().pop(drained)) {}
+		failures().clear();
+		deluge::base::notify::set_outcome_observer(&record);
 	}
+	~SlicerPreviewProbe() { deluge::base::notify::set_outcome_observer(nullptr); }
+	SlicerPreviewProbe(const SlicerPreviewProbe&) = delete;
+	SlicerPreviewProbe& operator=(const SlicerPreviewProbe&) = delete;
 
-	/// @brief Whether an error notice of @p error was raised since the last ask, the notices raised popped.
-	[[nodiscard]] static bool errorRaised(Error error) {
-		bool raised = false;
-		deluge::base::notify::Notice n;
-		while (deluge::base::notify::notices().pop(n)) {
-			raised =
-			    raised
-			    || (n.kind == deluge::base::notify::Notice::Kind::Error && n.error_code == static_cast<int16_t>(error));
+	/// @brief Whether the core reported a slice audition failing with @p error since the last ask, the record cleared.
+	[[nodiscard]] static bool auditionFailed(Error error) {
+		bool failed = false;
+		for (const deluge::base::notify::FailureOutcome& f : failures()) {
+			failed = failed
+			         || (f.where == deluge::base::notify::Where::SliceAudition
+			             && f.error_code == static_cast<int16_t>(error));
 		}
-		return raised;
+		failures().clear();
+		return failed;
 	}
 
 	/// How every tick of a held load answers from now on.
@@ -84,7 +89,18 @@ public:
 	[[nodiscard]] int32_t previewGiveUps() const { return core_.audition_give_ups(); }
 
 private:
-	deluge::gui::ui::SliceCore core_{};
+	/// The failures the core reported.
+	static std::vector<deluge::base::notify::FailureOutcome>& failures() {
+		static std::vector<deluge::base::notify::FailureOutcome> seen;
+		return seen;
+	}
+	static void record(const deluge::base::notify::Outcome& o) {
+		if (o.kind == deluge::base::notify::OutcomeKind::Failed) {
+			failures().push_back(std::get<deluge::base::notify::FailureOutcome>(o.payload));
+		}
+	}
+
+	deluge::model::SliceCore core_{deluge::test::auditionVoices(), &deluge::test::auditionClip};
 };
 
 // clang-format off
@@ -140,7 +156,7 @@ describe slicer_preview_group("slicer preview", ${
 	///
 	/// When to give up is the async sample load's own stall bound (kMaxStalledUs); here the load simply
 	/// answers Failed/Stalled. At the give-up nothing is left held, no audition note is sent, the card
-	/// error is shown and the give-up is counted. The next press asks again, so a card that does answer
+	/// error is reported and the give-up is counted. The next press asks again, so a card that does answer
 	/// later still auditions.
 	it("a stalled load gives up once", _ {
 		SlicerPreviewProbe probe;
@@ -153,7 +169,7 @@ describe slicer_preview_group("slicer preview", ${
 		expect(probe.previewIsPending()).to_be_false();
 		expect(probe.previewGiveUps()).to_equal(1);
 		expect(probe.auditionNotesSent()).to_equal(0);
-		expect(SlicerPreviewProbe::errorRaised(Error::SD_CARD)).to_be_true();
+		expect(SlicerPreviewProbe::auditionFailed(Error::SD_CARD)).to_be_true();
 
 		probe.graphicsRoutine(); // nothing left to tick
 		expect(probe.auditionNotesSent()).to_equal(0);

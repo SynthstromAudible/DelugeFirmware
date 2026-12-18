@@ -505,7 +505,7 @@ void runTick() {
 		g_unAcceptedCommands = 0;
 		g_unLandedInPress = false;
 		g_wait = Wait{g_report, "the reversion landing", kUndoSettleTicks};
-		g_unPreloadsBefore = deluge::gui::reversion.preloads();
+		g_unPreloadsBefore = deluge::model::reversion.preloads();
 		g_stage = Stage::UnAct;
 		break;
 	case Stage::UnAct: {
@@ -535,7 +535,7 @@ void runTick() {
 		// done. The one wait covers both, so neither is read too early.
 		// Idle needs both: the command the midi routine has not yet actioned is no reversion in flight yet.
 		const WaitState landed =
-		    g_wait.poll(pendingGlobalMIDICommand == GlobalMIDICommand::NONE && !deluge::gui::reversion.inFlight());
+		    g_wait.poll(pendingGlobalMIDICommand == GlobalMIDICommand::NONE && !deluge::model::reversion.inFlight());
 		if (landed == WaitState::Pending) {
 			break;
 		}
@@ -545,7 +545,7 @@ void runTick() {
 		}
 		g_unBoundAfter = boundPath();
 		g_unBoundToFile = boundToFile();
-		g_unPreloads = deluge::gui::reversion.preloads() - g_unPreloadsBefore;
+		g_unPreloads = deluge::model::reversion.preloads() - g_unPreloadsBefore;
 		g_stage = Stage::UnCheck;
 		break;
 	}
