@@ -12,7 +12,8 @@ Rules, with roots from tools/placement_roots.toml:
   competes with sample streaming for the one 16-bit bus.
 - vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed. The walk follows
   direct branches and lld's long-branch thunks only, so a virtual call from a hot root is invisible to it; this is
-  where such a call shows.
+  where such a call shows, for a class whose vtable is in SRAM. A placement entry with match = "defined" moves its
+  namespace's vtables to SDRAM too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
 - frame: no function reserves more stack than `[frame] limit` bytes, counted as the sum of its `sub sp` immediates (an
   upper bound when it adjusts sp more than once). Not a placement rule, but it reads the same disassembly: the program
   stack is 32 KB and the interrupt executors nest on it, so one large frame anywhere overruns it.

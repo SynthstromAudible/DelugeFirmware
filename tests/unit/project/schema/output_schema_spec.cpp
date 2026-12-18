@@ -239,6 +239,16 @@ describe output_schema("the outputs' schema", ${
 		    {sch::LoadNote::Kind::PluginStateKept, "outputs/0/instrument/state"}});
 	});
 
+	it("waits for the plugin id of a slot read onto a song that already plays the Deluge instrument there", _ {
+		const CleanContext clean{&plugins(), 1};
+		const auto back = sch::decode(kOutputsOnly, *parse_json(R"({"outputs": [{"kind": "sound", "id": 1,
+		    "instrument": {"state": {"version": 2, "tickMagnitude": 1, "entries": {"layers": 2}}, "plugin": "deluge.float",
+		                   "routing": {"sideChainSend": 0, "midiChannel": null, "midiNote": null}}}]})"), clean, legacy(kLead));
+		expect(back).to_have_value();
+		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
+		    {sch::LoadNote::Kind::PluginStateKept, "outputs/0/instrument/state"}});
+	});
+
 	it("round-trips an FM synth beside a kit", _ {
 		const SongDocument song = legacy(R"(<song inputTickMagnitude="2"><instruments>
 		    <sound id="1" presetName="FM" mode="fm"><modulator1 transpose="5"/><lfo1 syncLevel="4"/></sound>

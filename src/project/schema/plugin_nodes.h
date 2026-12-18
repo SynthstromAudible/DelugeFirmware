@@ -47,8 +47,7 @@ inline constexpr uint32_t kChainStateVersion = 2;
 void write_instrument_state(const InstrumentSlot& slot, sch::Writer& out, const CleanContext& context);
 /// @brief Read an instrument slot's state from its node, in stream: decoded when the slot's plugin is the Deluge
 ///        instrument and its codec is registered, kept otherwise, or when its version is not the one this firmware
-///        writes. The slot's plugin id is read first: the state waits
-///        for it (instrument_ready).
+///        writes. The slot's plugin id is read first: the state waits for it (instrument_ready).
 /// @param slot    The slot.
 /// @param in      The reader, on the node or `null`.
 /// @param context The codecs.
@@ -57,7 +56,8 @@ void write_instrument_state(const InstrumentSlot& slot, sch::Writer& out, const 
 [[nodiscard]] std::expected<sch::PluginOutcome, sch::LoadError>
 read_instrument_state(InstrumentSlot& slot, sch::Reader& in, const CleanContext& context, sch::WalkContext& walk);
 /// @brief Whether an instrument slot's state can be read yet: once its plugin id is.
-/// @param slot The slot.
+/// @param slot The slot, as the walk makes it: an output's slot is made afresh for each output read (decoding onto a
+///             song replaces its outputs), so a plugin id here is one the document named.
 /// @return True when the slot names its plugin.
 [[nodiscard]] bool instrument_ready(const InstrumentSlot& slot);
 /// @brief Whether a chain holds a state of its own.

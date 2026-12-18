@@ -105,8 +105,9 @@ inline constexpr sch::FieldDesc kPitchValue = sch::value_record(kPitchDesc);
 static_assert(binds_each_row(kPitchFields, kRows, "dx7"), "every DX7 row is a pitch field");
 static_assert(binds_each_row(kPitchFields, kRows, "modulator1"), "every modulator row is a pitch field");
 
-/// A zone's sample position as the file holds it: a 32-bit word, read sign-extended (a file's -1 reads as the widest
-/// position) and written back as the signed number it was read from, as the element codec does.
+/// A zone's sample position as a signed number: the model's unsigned 64-bit position written as its two's-complement
+/// value, so a legacy file's -1 (read sign-extended, the widest position) is written back as -1, as the element codec
+/// writes it, and any position up to 2^63 as itself.
 inline void write_sample_pos(const uint64_t& pos, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
 	out.integer(static_cast<int64_t>(pos));
 }

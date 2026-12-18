@@ -619,7 +619,10 @@ reason = "the synth's words are its own (synth/types, synth/modulation/patch_sou
 # the boot, the audio or streaming tier or an interrupt reaches the placed code by a direct call. min_text, min_data
 # and min_bss are the sizes the link must find, so a rename that stops a pattern matching fails the link. match =
 # "defined" takes only what the namespace defines, not the templates instantiated over its types elsewhere (std::'s
-# over serialization::Value, which the audio tier's card mount destroys) nor legacy methods that take them.
+# over serialization::Value, which the audio tier's card mount destroys) nor legacy methods that take them. It takes
+# the namespace's vtables too, and check_placement's vtable rule reads only SRAM's: a virtual call from a hot root
+# into such a class (the walk's Reader and Writer) would go unseen, so a defined entry's classes are for load and save
+# alone, and one the audio or streaming tier calls through stays out of its namespace's entry.
 
 [[placement]]
 path = "src/arp"

@@ -27,7 +27,9 @@ MEMORIES = ("sdram",)
 # How an entry's pattern finds its symbols: "name", any section whose symbol names the namespace anywhere (so a
 # template instantiated over one of its types, wherever it is defined, comes too); "defined", only the symbols the
 # namespace itself defines: its functions and objects, the entities local to its functions, its classes' vtables and
-# type info, and its statics' guards.
+# type info, and its statics' guards. Rarer kinds it defines stay in SRAM, which is safe, only less moved out:
+# ref-qualified members (_ZNR, _ZNO, _ZNKR, _ZNKO), lifetime-extended temporaries (_ZGR), thunks (_ZTh, _ZTv) and the
+# merged string literals in .rodata.str*.
 MATCHES = ("name", "defined")
 DEFINED_PREFIXES = {
     "text": ("_ZN", "_ZNK", "_ZZN", "_ZZNK"),
