@@ -54,6 +54,13 @@ struct StringCoeffs {
 	float period_samples;                  ///< The loop's samples, fraction and all
 };
 
+/// How far sharp a string plucked or struck at kStringStretchLevel starts: a harder one pulls it tighter, so higher,
+/// and it settles back as it rings out (part.cpp's string_stretch()). Never past twice this. Noise, which drives it
+/// evenly, leaves it at pitch. To be tuned by ear
+inline constexpr float kStringPitchDrop = 0.005f;
+/// The level (half its swing, full scale 1) at which a string's stretched kStringPitchDrop
+inline constexpr float kStringStretchLevel = 0.02f;
+
 [[gnu::always_inline]] inline float legal_string_period(float period) {
 	return Argon<float>{period}
 	    .Max(Argon<float>{static_cast<float>(kMinStringPeriod)})
@@ -74,17 +81,18 @@ struct StringCoeffs {
 	}
 }
 
-/// A string's coefficients: its loop @p period in samples (fractional), its @p damping (0 to 1) and @p tone (0 dark
-/// to 1 bright).
+/// A string's coefficients: its loop @p period in samples (fractional, legal), its @p damping (0 to 1) and @p tone (0
+/// dark to 1 bright), with its taps on @p whole: at delays whole − 1 .. whole + 2, so the period must be from whole to
+/// whole + 1, both ends included. At a whole period either whole either side of it gives the same filter, a tap along
+/// (Lagrange's taps and the dip's moments hold for any delay, not just 1 to 2): so a glide can pass through one from
+/// one whole to the next (part.cpp's plan_glide())
 ///
 /// The taps take something from the fundamental every time round (the tone's loss, and a little of the
 /// interpolation's), a lot for a high note, which goes round thousands of times a second: the loop gain makes that up,
 /// worked out from the taps' own response there, so the fundamental dies away in the T60 asked whatever the tone and
 /// pitch, as far as the gain allowed for the longest T60 (undamped, 20 s) can. And the tone eases off for high notes,
 /// so that at the fundamental it takes at most a T60 of 2.3 s's worth a second, which that gain can still make up
-[[gnu::always_inline]] inline StringCoeffs string_coeffs(float period, float damping, float tone) {
-	period = legal_string_period(period);
-	const auto whole = static_cast<uint32_t>(period);
+[[gnu::always_inline]] inline StringCoeffs string_coeffs_on(float period, uint32_t whole, float damping, float tone) {
 	const float f = period - static_cast<float>(whole);
 	// c·ω0² a period, (fs / period) periods a second, at most 3 a second: c at most 3·period³ / ((2π)²·fs)
 	const float c =
@@ -123,6 +131,12 @@ struct StringCoeffs {
 	StringCoeffs coeffs{.taps = {}, .period = whole, .period_samples = period};
 	(shape * gain).StoreTo(coeffs.taps.data());
 	return coeffs;
+}
+
+/// A string's coefficients (string_coeffs_on()), its taps on its own period's whole
+[[gnu::always_inline]] inline StringCoeffs string_coeffs(float period, float damping, float tone) {
+	period = legal_string_period(period);
+	return string_coeffs_on(period, static_cast<uint32_t>(period), damping, tone);
 }
 
 /// The comb's delay for a string struck or plucked @p position (0 to 0.5) of the way along it: that much of its period,
@@ -202,12 +216,25 @@ template <bool kInput>
 /// and @p input must have room for the block rounded up to 8. Returns half its swing (highest less lowest), full
 /// scale 1: how loud it is, whatever DC it has. Unless @p cancels_dc, the caller has already taken the excitation's
 /// area back out (cancel_dc()), into @p input: so the comb (comb_excitation()) can treat that as it does the rest
-template <bool kInput, bool kAdd, bool kWide>
+///
+/// If kGlide, the taps move from @p from's (as they were just before the block) to @p coeffs' (for its last four
+/// samples) in a straight line, a step every four samples: so a period that's moving moves smoothly, not a block at a
+/// time. Both on the same whole period (string_coeffs_on()). Each step's taps are a mix of two filters whose gain is
+/// never above 1, so neither is theirs
+template <bool kInput, bool kAdd, bool kWide, bool kGlide = false>
 [[gnu::noinline]] float render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
-                                      float* line, ResonatorState& state, bool cancels_dc = true) {
+                                      float* line, ResonatorState& state, bool cancels_dc = true,
+                                      const StringCoeffs* from = nullptr) {
 	constexpr uint32_t kMask = kStringLength - 1;
 	constexpr uint32_t kStep = kWide ? 8 : 4;
-	Argon<float> taps = Argon<float>::Load(coeffs.taps.data()); // (not const: GetLane() needs it so)
+	// (not const: GetLane() needs it so)
+	Argon<float> taps = Argon<float>::Load(kGlide ? from->taps.data() : coeffs.taps.data());
+	// What the taps move by every four samples, so the four holding the block's last sample are coeffs' own
+	Argon<float> glide{0.f};
+	if constexpr (kGlide) {
+		const auto steps = static_cast<float>((n + 3) / 4);
+		glide = (Argon<float>::Load(coeffs.taps.data()) - taps) * neon::reciprocal<2>(Argon<float>{steps});
+	}
 	// The excitation's area coming back out (cancel_dc())
 	const Argon<float> dc{cancels_dc ? cancel_dc<kInput>(input, n, coeffs, state) : 0.f};
 	Argon<float> highest{-1e30f};
@@ -245,15 +272,23 @@ template <bool kInput, bool kAdd, bool kWide>
 		const float* x = input + (kStep * i);
 		int32_t* o = out + (kStep * i);
 		if constexpr (kWide) {
+			// The two vectors' taps, a step apart (just taps, without a glide)
+			Argon<float> first_taps = taps;
+			Argon<float> second_taps = taps;
+			if constexpr (kGlide) {
+				first_taps = taps + glide;
+				second_taps = first_taps + glide;
+				taps = second_taps;
+			}
 			// Both vectors' taps, a step of each in turn, so each multiply-accumulate has the other's to issue behind
-			Argon<float> near1 = dc.MultiplyAdd(Argon<float>::Load(tap), taps.GetLane<0>());
-			Argon<float> near2 = dc.MultiplyAdd(Argon<float>::Load(tap + 4), taps.GetLane<0>());
-			Argon<float> far1 = Argon<float>::Load(tap - 2).Multiply(taps.GetLane<2>());
-			Argon<float> far2 = Argon<float>::Load(tap + 2).Multiply(taps.GetLane<2>());
-			near1 = near1.MultiplyAdd(Argon<float>::Load(tap - 1), taps.GetLane<1>());
-			near2 = near2.MultiplyAdd(Argon<float>::Load(tap + 3), taps.GetLane<1>());
-			far1 = far1.MultiplyAdd(Argon<float>::Load(tap - 3), taps.GetLane<3>());
-			far2 = far2.MultiplyAdd(Argon<float>::Load(tap + 1), taps.GetLane<3>());
+			Argon<float> near1 = dc.MultiplyAdd(Argon<float>::Load(tap), first_taps.GetLane<0>());
+			Argon<float> near2 = dc.MultiplyAdd(Argon<float>::Load(tap + 4), second_taps.GetLane<0>());
+			Argon<float> far1 = Argon<float>::Load(tap - 2).Multiply(first_taps.GetLane<2>());
+			Argon<float> far2 = Argon<float>::Load(tap + 2).Multiply(second_taps.GetLane<2>());
+			near1 = near1.MultiplyAdd(Argon<float>::Load(tap - 1), first_taps.GetLane<1>());
+			near2 = near2.MultiplyAdd(Argon<float>::Load(tap + 3), second_taps.GetLane<1>());
+			far1 = far1.MultiplyAdd(Argon<float>::Load(tap - 3), first_taps.GetLane<3>());
+			far2 = far2.MultiplyAdd(Argon<float>::Load(tap + 1), second_taps.GetLane<3>());
 			if constexpr (kInput) {
 				near1 = near1 + Argon<float>::Load(x);
 				near2 = near2 + Argon<float>::Load(x + 4);
@@ -266,6 +301,9 @@ template <bool kInput, bool kAdd, bool kWide>
 			emit(second, o + 4);
 		}
 		else {
+			if constexpr (kGlide) {
+				taps = taps + glide;
+			}
 			const Argon<float> y = four(tap, x);
 			store(y, write);
 			emit(y, o);

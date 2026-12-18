@@ -108,8 +108,14 @@ struct ResonatorState {
 	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
 	uint32_t since_comb;
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
-	/// ended (part.cpp's modal_stretch())
+	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
+	/// (part.cpp's string_stretch())
 	float stretch;
+	/// A string's loudest (as level) over its last whole period: a block can be shorter than a period, and how loud
+	/// that is depends on which part of the string's going past (part.cpp's string_stretch())
+	float period_peak;
+	float period_rising; ///< Its loudest so far over the period it's in
+	float period_left;   ///< Samples left of that period
 };
 
 /// One source's last resonator coefficients. Raw floats keep the voice state independent of the DSP vector headers.

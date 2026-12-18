@@ -382,6 +382,120 @@ template <class F>
 	    2.f * depth * energy * neon::reciprocal<2>(Argon<float>{energy + modal_internal::kStretchEnergy}).GetLane<0>();
 }
 
+/// How far sharp a string starts when struck or plucked by @p exciter (string.h's kStringPitchDrop): none for noise,
+/// which drives it evenly
+[[gnu::always_inline]] inline float string_pitch_drop(Exciter exciter) {
+	return exciter == Exciter::NOISE ? 0.f : kStringPitchDrop;
+}
+
+/// A string's stretch for its next block, from how loud it's been over its last whole @p period (with this block's
+/// @p loudest, of @p n samples, in it): its energy E, that level², pulls it tighter, so sharper, as a string's
+/// stretching does. depth · 2E / (E + kStringStretchLevel²): @p depth there, never past twice it. A level, not the
+/// slope a real string's stretch goes by, so a bright pluck goes no sharper than a dull one as loud: it costs nothing
+/// in the loop
+[[gnu::always_inline]] inline void string_stretch(ResonatorState& resonator, float loudest, int32_t n, float period,
+                                                  float depth) {
+	resonator.period_rising = std::max(resonator.period_rising, loudest);
+	resonator.period_left -= static_cast<float>(n);
+	if (resonator.period_left <= 0.f) {
+		resonator.period_peak = resonator.period_rising;
+		resonator.period_rising = 0.f;
+		resonator.period_left = period;
+	}
+	const float peak = std::max(resonator.period_peak, resonator.period_rising);
+	const float energy = peak * peak;
+	constexpr float kEnergy = kStringStretchLevel * kStringStretchLevel;
+	resonator.stretch = 2.f * depth * energy * neon::reciprocal<2>(Argon<float>{energy + kEnergy}).GetLane<0>();
+}
+
+/// The most whole periods a string's glide passes in a block: past that (a new note, a jump in pitch) it steps
+constexpr uint32_t kMaxGlideWholes = 4;
+
+/// Part of a string's block whose taps glide on one whole period (string.h's render_string())
+struct StringRun {
+	StringCoeffs from; ///< The taps as they were just before its first sample
+	StringCoeffs to;   ///< And for its last four
+	int32_t start;     ///< Its first sample in the block
+	int32_t length;    ///< Samples
+};
+
+/// string_coeffs_on(), once: a glide's runs need it only now and then, at most a few times a block
+[[gnu::noinline]] StringCoeffs glide_coeffs(float period, uint32_t whole, float damping, float tone) {
+	return string_coeffs_on(period, whole, damping, tone);
+}
+
+/// How a string's taps glide over a block of @p n samples, from where they were (@p before, the coefficient cache's)
+/// to @p to (worked out for @p damping and @p tone, effective as the cache keeps them), the period moving in a
+/// straight line. Every time it passes a whole number of samples a run starts, the taps moved onto the next whole
+/// (string_coeffs_on(): at a whole period, the same filter both ways); a run starts on a whole eight, as the
+/// eight-wide loop goes. Damping and tone move during the first run. Returns how many runs: 0 to play the block on
+/// @p to throughout, if nothing's changed, the period was past @p clear (its taps would reach what the comb's
+/// kept), or it passes more than kMaxGlideWholes wholes or more than the block has room for runs of eight
+uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& to, float damping, float tone,
+                    int32_t n, float clear, std::array<StringRun, kMaxGlideWholes + 1>& runs) {
+	const float p0 = before.period_samples;
+	const float p1 = to.period_samples;
+	if (p0 > clear) {
+		return 0;
+	}
+	if (p0 == p1 && std::equal(std::begin(before.taps), std::end(before.taps), to.taps.begin())) {
+		return 0;
+	}
+	const bool up = p1 > p0;
+	const float low = up ? p0 : p1;
+	const float high = up ? p1 : p0;
+	// The wholes strictly between them
+	const uint32_t first = static_cast<uint32_t>(low) + 1;
+	auto last = static_cast<uint32_t>(high);
+	if (static_cast<float>(last) == high) {
+		last--;
+	}
+	const uint32_t wholes = last >= first ? last - first + 1 : 0;
+	if (wholes > kMaxGlideWholes || n < static_cast<int32_t>(8 * (wholes + 1))) {
+		return 0;
+	}
+
+	// The periods the runs go between, and where each starts: where the line from p0 to p1 passes each whole, to the
+	// nearest eight, each at least eight on from the last and leaving the rest room for theirs
+	std::array<float, kMaxGlideWholes + 2> points{};
+	std::array<int32_t, kMaxGlideWholes + 2> starts{};
+	points[0] = p0;
+	points[wholes + 1] = p1;
+	starts[0] = 0;
+	starts[wholes + 1] = n;
+	if (wholes > 0) {
+		const float per_sample = static_cast<float>(n) * neon::reciprocal<2>(Argon<float>{p1 - p0}).GetLane<0>();
+		const int32_t latest = ((n - 1) & ~7) - static_cast<int32_t>(8 * wholes);
+		for (uint32_t j = 1; j <= wholes; j++) {
+			points[j] = static_cast<float>(up ? first + j - 1 : last + 1 - j);
+			const auto at = static_cast<int32_t>(((points[j] - p0) * per_sample * 0.125f) + 0.5f) * 8;
+			starts[j] = std::clamp(at, starts[j - 1] + 8, latest + static_cast<int32_t>(8 * j));
+		}
+	}
+
+	const StringCoeffs was{
+	    .taps = {before.taps[0], before.taps[1], before.taps[2], before.taps[3]},
+	    .period = before.period,
+	    .period_samples = before.period_samples,
+	};
+	for (uint32_t j = 0; j <= wholes; j++) {
+		const float a = points[j];
+		const float b = points[j + 1];
+		const auto whole = static_cast<uint32_t>(std::min(a, b));
+		StringRun& run = runs[j];
+		if (j == 0) {
+			run.from = whole == was.period ? was : glide_coeffs(a, whole, before.damping, before.tone);
+		}
+		else {
+			run.from = glide_coeffs(a, whole, damping, tone);
+		}
+		run.to = j == wholes && whole == to.period ? to : glide_coeffs(b, whole, damping, tone);
+		run.start = starts[j];
+		run.length = starts[j + 1] - starts[j];
+	}
+	return wholes + 1;
+}
+
 /// A source into @p out, adding to it if @p add. Returns whether it wrote anything
 bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch) {
 	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
@@ -427,11 +541,23 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		add ? write_excitation<true>(out, n, excitation) : write_excitation<false>(out, n, excitation);
 		return true;
 	case Resonator::STRING: {
-		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre);
+		// Pulled sharp by how loud it is (string_stretch())
+		const float depth = string_pitch_drop(setup.exciter);
+		const uint32_t increment =
+		    stretched_increment(analog::ratio_increment(setup.increment, params.timbre), depth, resonator);
 		// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
-		const Argon<float> clear{static_cast<float>(kCombClearPeriod - 1 + resonator.since_comb)};
-		const float period = Argon<float>{period_of(increment)}.Min(clear).GetLane<0>();
+		const auto clear = static_cast<float>(kCombClearPeriod - 1 + resonator.since_comb);
+		const float period = Argon<float>{period_of(increment)}.Min(Argon<float>{clear}).GetLane<0>();
+		// Gliding from the last block's taps to this one's, if they've changed (plan_glide())
+		const bool cached = state.coefficients.kind == CoefficientCache::Kind::STRING;
+		CoefficientCache::String before{};
+		if (cached) {
+			before = state.coefficients.payload.string;
+		}
 		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, params.shape);
+		std::array<StringRun, kMaxGlideWholes + 1> runs;
+		const CoefficientCache::String& now = state.coefficients.payload.string;
+		const uint32_t glides = cached ? plan_glide(before, coeffs, now.damping, now.tone, n, clear, runs) : 0;
 		// Struck or plucked along its length: what goes in combed, the excitation and the DC its area's taken back out
 		// with (string.h's cancel_dc()) both, so the comb takes the same harmonics out of each. That goes on while
 		// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
@@ -442,12 +568,33 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		const bool input = excited || combed;
 		float loudest = 0.f;
 		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
-			loudest =
-			    coeffs.period >= kMinWideStringPeriod
-			        ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator, !combed)
-			        : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator, !combed);
+			if (glides == 0) {
+				loudest =
+				    coeffs.period >= kMinWideStringPeriod
+				        ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator, !combed)
+				        : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator,
+				                                             !combed);
+				return;
+			}
+			for (uint32_t r = 0; r < glides; r++) {
+				const StringRun& run = runs[r];
+				int32_t* o = out + run.start;
+				const float* x = excitation + run.start;
+				const float swing = run.to.period >= kMinWideStringPeriod
+				                        ? render_string<kInput, kAdd, true, true>(o, run.length, x, run.to, setup.line,
+				                                                                  resonator, !combed, &run.from)
+				                        : render_string<kInput, kAdd, false, true>(o, run.length, x, run.to, setup.line,
+				                                                                   resonator, !combed, &run.from);
+				loudest = std::max(loudest, swing);
+			}
 		});
 		measure(resonator, loudest, input, n);
+		if (depth > 0.f) {
+			string_stretch(resonator, loudest, n, coeffs.period_samples, depth);
+		}
+		else {
+			resonator.stretch = 0.f;
+		}
 		return true;
 	}
 	case Resonator::BAR:
