@@ -62,11 +62,12 @@ public:
 	// The width of a step's edge, which setStepValue() holds either side of a step, and of the node a pad at either end
 	// of the automation editor's line writes.
 	static constexpr int32_t kParamNodeWidth = 3;
-	// Sets one step of the stack's parameter, which must exist, as a pad pressed in the automation editor or held in
-	// the clip view sets it: the step takes the value, and the automation either side keeps its shape, the nodes
-	// beside the step held at their values with their interpolation. loopLength is the automation's. False if holding
-	// the automation beside the step deleted the parameter (a patch cable or MIDI CC left without effect), writing
-	// nothing; the step's own write can delete it too, so the stack's parameter is looked up again afterwards.
+	// Sets one step of the stack's parameter, which must exist, as a pad pressed in the automation editor sets it, and
+	// as notes held in the clip view set their region: the step takes the value, and the automation either side keeps
+	// its shape, the nodes beside the step held at their values with their interpolation. loopLength is the
+	// automation's. False if holding the automation beside the step deleted the parameter (a patch cable or MIDI CC
+	// left without effect), writing nothing; the step's own write can delete it too, so the stack's parameter is looked
+	// up again afterwards.
 	static bool setStepValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t width, int32_t value,
 	                         int32_t loopLength);
 	static bool controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack);
@@ -95,8 +96,8 @@ public:
 	// False if the edit was refused, showing why, e.g. a linked edit without a cable slot in another clip.
 	bool setValueFromControl(int32_t value, ModelStackWithParamId const* modelStack, int32_t pos = 0,
 	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
-	// As setValueFromControl() of a region, for the step of a pad held in the clip view: written as setStepValue()
-	// writes it, the step ending at the automation's loop's end.
+	// As setValueFromControl() of a region, for the notes held in the clip view, from the first's start to the last's
+	// end: written as setStepValue() writes a step, ending at the automation's loop's end.
 	bool setStepFromControl(int32_t value, ModelStackWithParamId const* modelStack, uint32_t pos, uint32_t width);
 
 	virtual void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength = 0) = 0;

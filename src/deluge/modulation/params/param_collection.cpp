@@ -262,8 +262,8 @@ PLACE_SDRAM_TEXT bool ParamCollection::setStepFromControl(int32_t value, ModelSt
 	if (param_stack == nullptr) {
 		return false;
 	}
-	// A pad held on a row longer than its clip can be past the end of the clip's automation, which has no step there,
-	// or its step run past it.
+	// A note held on a row longer than its clip can start past the end of the clip's automation, which has nothing
+	// there, or run past it.
 	const int32_t loop_length = param_stack->getLoopLength();
 	if (pos >= static_cast<uint32_t>(loop_length) || width == 0) {
 		return true;
