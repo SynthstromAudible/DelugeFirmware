@@ -895,8 +895,8 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 							pixel = colours::black; // erase pad
 							continue;
 						}
-						modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip,
-						                                                    paramID, params::Kind::NONE, false);
+						modelStackWithParam = getModelStackWithParamForClip(
+						    modelStackWithTimelineCounter, clip, paramID, params::Kind::UNPATCHED_GLOBAL, false);
 					}
 				}
 			}
@@ -905,7 +905,7 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 				if (getMIDICCForAutomation(xDisplay, yDisplay) != kNoParamID) {
 					modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip,
 					                                                    getMIDICCForAutomation(xDisplay, yDisplay),
-					                                                    params::Kind::NONE, false);
+					                                                    params::Kind::MIDI, false);
 				}
 			}
 			else if (outputType == OutputType::CV) {
@@ -1366,6 +1366,15 @@ passToOthers:
 
 		uiNeedsRendering(&automationView);
 
+		// AFFECT ENTIRE can change whose parameters the automation edits, a kit's own or its selected drum's, and the
+		// press redraws the gold knobs' indicators with the editor's selection. So the selection, the other context's
+		// parameter, resets before the press, never to be looked up in the new context. The velocity editor's notes
+		// aren't a parameter, and it folds or unfolds instead.
+		const bool affect_entire_resets_selection = on && b == AFFECT_ENTIRE && !inNoteEditor();
+		if (affect_entire_resets_selection) {
+			initParameterSelection();
+		}
+
 		ActionResult result;
 		if (onArrangerView) {
 			result = TimelineView::buttonAction(b, on, inCardRoutine);
@@ -1394,9 +1403,7 @@ passToOthers:
 					blinkShortcuts();
 				}
 			}
-			// otherwise the parameter selection needs to reset
-			else {
-				initParameterSelection();
+			else if (affect_entire_resets_selection) {
 				blinkShortcuts();
 			}
 		}
@@ -3289,12 +3296,7 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 	}
 	else {
 		Clip* clip = getCurrentClip();
-		clip->lastSelectedParamID = params::kNoParamID;
-		clip->lastSelectedParamKind = params::Kind::NONE;
-		clip->lastSelectedParamShortcutX = kNoSelection;
-		clip->lastSelectedParamShortcutY = kNoSelection;
-		clip->lastSelectedPatchSource = PatchSource::NONE;
-		clip->lastSelectedParamArrayPosition = 0;
+		clip->clearAutomationSelection();
 
 		// if you're on automation overview, turn led off if it's on
 		if (clip->type == ClipType::INSTRUMENT && ((InstrumentClip*)clip)->wrapEditing) {
