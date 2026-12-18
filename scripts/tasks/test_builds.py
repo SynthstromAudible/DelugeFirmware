@@ -13,6 +13,8 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import llvm_root
+
 # The cargo target dir every cargo-built test and product shares. Cargo namespaces artifacts by fingerprint, so
 # packages built with different features coexist safely; the cost is that concurrent builds serialize on its lock.
 SHARED_TARGET_SUBDIR = Path("build") / "cargo-harness"
@@ -44,9 +46,38 @@ ARM_TARGET = "armv7-unknown-linux-gnueabihf"
 ARM_CPU_FLAGS = "-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard"
 
 
+def tree_compiler(tree: Path) -> str | None:
+    """The C++ compiler the CMake tree at `tree` was configured with, or None before its first configure finished.
+
+    The cache holds it when the configure line chose it; a toolchain file sets it as a plain variable, which only the
+    compiler record under CMakeFiles/<cmake version>/ keeps.
+    """
+    cache = tree / "CMakeCache.txt"
+    if cache.is_file():
+        found = re.search(
+            r"^CMAKE_CXX_COMPILER:[A-Z]+=(.*)$",
+            cache.read_text(errors="replace"),
+            re.MULTILINE,
+        )
+        if found:
+            return found.group(1)
+    for record in sorted(tree.glob("CMakeFiles/*/CMakeCXXCompiler.cmake")):
+        found = re.search(
+            r'^set\(CMAKE_CXX_COMPILER "(.*)"\)$', record.read_text(), re.MULTILINE
+        )
+        if found:
+            return found.group(1)
+    return None
+
+
+def same_compiler(a: str, b: str) -> bool:
+    """Whether compilers `a` and `b`, each a path or a name looked up on PATH, are one binary."""
+    return Path(shutil.which(a) or a).resolve() == Path(shutil.which(b) or b).resolve()
+
+
 def needs_configure(tree: Path, source: Path, cxx: str | None = None) -> bool:
-    """Whether the CMake tree at `tree` must be configured from `source` (with the C++ compiler `cxx`, if given, unless
-    the tree's toolchain chose it).
+    """Whether the CMake tree at `tree` must be configured from `source` (with the C++ compiler `cxx`, a path or a name
+    on PATH, if given).
 
     A tree configured from another source directory (the source moved), or with another compiler, cannot be reused --
     CMake refuses the first and keeps the old compiler for the second -- so it is removed first; it holds only build
@@ -55,19 +86,19 @@ def needs_configure(tree: Path, source: Path, cxx: str | None = None) -> bool:
     cache = tree / "CMakeCache.txt"
     if not cache.exists():
         return True
-    text = cache.read_text(errors="replace")
-    home = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.*)$", text, re.MULTILINE)
-    compiler = re.search(r"^CMAKE_CXX_COMPILER:[A-Z]+=(.*)$", text, re.MULTILINE)
-    same_source = home is not None and Path(home.group(1)).resolve() == source.resolve()
-    # A toolchain file sets the compiler as a plain variable, which never reaches the cache: a generated tree with no
-    # compiler entry was configured by its toolchain, and reconfiguring cannot change that compiler.
-    toolchain_tree = compiler is None and (tree / "build.ninja").exists()
-    same_compiler = (
-        cxx is None
-        or toolchain_tree
-        or (compiler is not None and Path(compiler.group(1)).name == cxx)
+    home = re.search(
+        r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.*)$",
+        cache.read_text(errors="replace"),
+        re.MULTILINE,
     )
-    if same_source and same_compiler:
+    same_source = home is not None and Path(home.group(1)).resolve() == source.resolve()
+    configured = tree_compiler(tree)
+    reusable = (
+        same_source
+        and configured is not None
+        and (cxx is None or same_compiler(configured, cxx))
+    )
+    if reusable:
         return False
     shutil.rmtree(tree)
     return True
@@ -154,7 +185,8 @@ class HostApp(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_TREE
         steps = []
-        if needs_configure(tree, root / "src/platform/host", "clang++"):
+        cc = llvm_root.host_compilers()
+        if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
             # clang, because the firmware ships built with it: the host renders the golden masters record must take
             # the same code generation.
             steps.append(
@@ -168,8 +200,8 @@ class HostApp(Product):
                         str(tree),
                         "-G",
                         "Ninja",
-                        "-DCMAKE_C_COMPILER=clang",
-                        "-DCMAKE_CXX_COMPILER=clang++",
+                        f"-DCMAKE_C_COMPILER={cc['CC']}",
+                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
                     ],
                     root,
                 )
@@ -184,7 +216,8 @@ class HostAppAsan(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_ASAN_TREE
         steps = []
-        if needs_configure(tree, root / "src/platform/host", "clang++"):
+        cc = llvm_root.host_compilers()
+        if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
             steps.append(
                 Step(
                     "configure",
@@ -196,8 +229,8 @@ class HostAppAsan(Product):
                         str(tree),
                         "-G",
                         "Ninja",
-                        "-DCMAKE_C_COMPILER=clang",
-                        "-DCMAKE_CXX_COMPILER=clang++",
+                        f"-DCMAKE_C_COMPILER={cc['CC']}",
+                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
                         "-DDELUGE_SIM_SANITIZE=ON",
                     ],
                     root,
@@ -213,7 +246,10 @@ class HostAppArm(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_ARM_TREE
         steps = []
-        if needs_configure(tree, root / "src/platform/host", "clang++"):
+        # The toolchain file takes DELUGE_LLVM_ROOT's clang++ as host_compilers does.
+        if needs_configure(
+            tree, root / "src/platform/host", llvm_root.host_compilers()["CXX"]
+        ):
             steps.append(
                 Step(
                     "configure",
@@ -294,7 +330,9 @@ class GoldenVtRenderAsan(Product):
                     "DELUGE_HOSTAPP_BUILD_DIR": str(root / HOST_APP_ASAN_TREE),
                     "CARGO_TARGET_DIR": str(root / ASAN_TARGET_SUBDIR),
                     # clang links, so -fsanitize=address takes clang's runtime, the one the objects were built for.
-                    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER": "clang",
+                    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER": llvm_root.host_compilers()[
+                        "CC"
+                    ],
                 },
             )
         ]

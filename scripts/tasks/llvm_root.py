@@ -2,7 +2,8 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Which LLVM tools the device build runs: DELUGE_LLVM_ROOT's install when that is set, else the dbt toolchain's.
+"""Which LLVM tools the builds run: DELUGE_LLVM_ROOT's install when that is set, else the dbt toolchain's (device) or
+clang from PATH (host).
 
 The Python half of cmake/deluge_llvm_tools.cmake: the cargo/lld link and the device shim must use the compiler that
 built the C++ objects, so both halves resolve tools the same way.
@@ -29,6 +30,21 @@ def llvm_tool(
         why = f"{ENV} is set, but " if root else ""
         raise SystemExit(f"{why}{path} is not an executable")
     return str(path)
+
+
+def host_compilers(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The C and C++ compilers of the host builds (test trees, the host app, cargo's C++), as CC and CXX:
+    DELUGE_LLVM_ROOT's clang and clang++ when that is set, so host and device build with one compiler and its
+    compiler-rt, else clang and clang++ from PATH."""
+    env = os.environ if env is None else env
+    root = env.get(ENV)
+    if not root:
+        return {"CC": "clang", "CXX": "clang++"}
+    bin_dir = Path(root) / "bin"
+    return {
+        "CC": llvm_tool("clang", bin_dir, env),
+        "CXX": llvm_tool("clang++", bin_dir, env),
+    }
 
 
 def tree_compiler_mismatch(build_dir: str | Path, clangxx: str) -> str | None:
