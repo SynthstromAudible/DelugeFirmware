@@ -581,6 +581,41 @@ void PatchCableSet::ownExternalStores() {
 	}
 }
 
+namespace {
+/// @brief What a list read on the render gives: nothing, the read counted as a fault.
+template <typename T>
+std::vector<T>& renderFault() {
+	deluge::modulation::noteRenderModelRead();
+	static std::vector<T> none;
+	none.clear();
+	return none;
+}
+} // namespace
+
+std::vector<deluge::project::DocCable>& PatchCableSet::cables() {
+	if (deluge::memory::onRenderTier()) {
+		return renderFault<deluge::project::DocCable>();
+	}
+	std::vector<deluge::project::DocCable>* const list = treeCableList();
+	return list != nullptr ? *list : ownCables_;
+}
+
+const std::vector<deluge::project::DocCable>& PatchCableSet::cables() const {
+	return const_cast<PatchCableSet&>(*this).cables();
+}
+
+std::vector<deluge::project::DocCableDepth>& PatchCableSet::depths() {
+	if (deluge::memory::onRenderTier()) {
+		return renderFault<deluge::project::DocCableDepth>();
+	}
+	std::vector<deluge::project::DocCableDepth>* const list = treeDepthList();
+	return list != nullptr ? *list : ownDepths_;
+}
+
+const std::vector<deluge::project::DocCableDepth>& PatchCableSet::depths() const {
+	return const_cast<PatchCableSet&>(*this).depths();
+}
+
 void PatchCableSet::publishRecords() {
 	deluge::modulation::markLanesChanged(*this); // the snapshot holds the records too
 }
@@ -665,9 +700,13 @@ const deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(in
 void PatchCableSet::setupPatching(Sound& sound, ParamManager& paramManager) {
 	// The compile starts from the list's order, never the last compile's; the render sees neither half alone.
 	AudioExcludedSection section;
-	compiling_ = true;
-	(void)rebuildFromList();
-	compiling_ = false;
+	if (!deluge::memory::onRenderTier()) {
+		// The render re-patches only for a value crossing silence, which leaves the list as it is: it compiles from
+		// the records it has
+		compiling_ = true;
+		(void)rebuildFromList();
+		compiling_ = false;
+	}
 	const auto usable =
 	    deluge::synth::usability_of(records_.records(), [&](PatchSource s, deluge::synth::CableTarget target) {
 		    // A leftover range placeholder classifies as a global param, past the end of the global params.
@@ -747,8 +786,13 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 
 	// The cables have moved, so which are automated is found again.
 	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
+	const bool render = deluge::memory::onRenderTier();
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
-		if (patchCables[c].param.isAutomated(*docForParam(c))) {
+		// The render reads the published lane, keyed by the cable's source and destination
+		const int32_t key = getParamId(patchCables[c].destination, patchCables[c].from);
+		const bool automated = render ? patchCables[c].param.isAutomated(playedLane(key))
+		                              : patchCables[c].param.isAutomated(*docForParam(c));
+		if (automated) {
 			flagCable(summary.whichParamsAreAutomated, c);
 		}
 	}

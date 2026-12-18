@@ -94,12 +94,16 @@ deluge::project::DocAutoParam* sameAsRender([[maybe_unused]] ParamCollection& co
 // store the address would. The render resolves through the collection alone (`findDocParamForKey()`), which is the same
 // storage an address resolves to.
 namespace {
-/// @brief The lane the render reads for param @p paramId of @p collection: where the collection keeps it, or the unheld
-/// lane. It builds no address and reads no tree map.
+/// @brief The lane a read outside the model's own walk gets for param @p paramId of @p collection: for a playhead
+/// move's collection, where the collection keeps it; on the render, which reads only what is published to it, the
+/// unheld lane, the read counted as a fault. It builds no address and reads no tree map.
 deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t paramId) {
-	deluge::modulation::noteRenderUnpublishedRead();
-	if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
-		return own;
+	if (deluge::memory::onRenderTier()) {
+		// The render reads its lanes from what is published to it: a lane reached here is a fault, read as unheld
+		deluge::modulation::noteRenderModelRead();
+	}
+	else if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
+		return own; // a playhead move: the interaction tier, holding the render off
 	}
 #if ALPHA_OR_BETA_VERSION
 	// A write here would reach every lane nothing holds: counted, and undone.

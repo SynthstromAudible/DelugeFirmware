@@ -98,6 +98,29 @@ describe record_handle("a working copy's handle", ${
 		spec::make_current(nullptr);
 	});
 
+	it("a render-tier doc() is a counted fault that reads the unheld lane", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				(void)bridge::doc_of(*lane)->write_nodes().insertSorted(0);
+			}
+			const uint32_t reads = deluge::modulation::renderModelReads;
+			std::size_t seen = 1;
+			{
+				const deluge::memory::RenderBlock block;
+				seen = bridge::doc_of(*lane)->nodes().size();
+			}
+			expect(seen).to_equal(std::size_t{0});
+			expect(deluge::modulation::renderModelReads - reads).to_equal(1u);
+			deluge::modulation::renderModelReads = reads; // this leg's own fault
+		}
+		spec::make_current(nullptr);
+	});
+
 	it("a recorded lane keeps its value while Track Link turns its baseline mid-take", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);

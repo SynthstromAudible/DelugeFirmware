@@ -76,6 +76,17 @@ ParamSet::ParamSet(ParamSet const& other)
 	}
 }
 
+deluge::project::DocParamSet* ParamSet::activeStore() const {
+	if (deluge::memory::onRenderTier()) {
+		deluge::modulation::noteRenderModelRead();
+		return nullptr;
+	}
+	if (domStore_ != nullptr) {
+		return domStore_.get();
+	}
+	return treeStore_ ? treeStore_->set(getParamKind()) : nullptr;
+}
+
 // Out-of-line so the unique_ptr<DocParamSet> member is destroyed where DocParamSet is complete.
 ParamSet::~ParamSet() = default;
 

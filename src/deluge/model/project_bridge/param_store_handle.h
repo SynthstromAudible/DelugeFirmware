@@ -36,23 +36,25 @@ struct SongMaster {
 };
 
 /// @brief Where a runtime param collection's lanes are in the model: a song and the owner of a tree slot in it (or the
-/// song's master store). The render finds the slot at each use; the interaction tier keeps the slot it found while the
-/// map it searched holds the same entries, so a slot erased and made again, or moved, is the one it reads. The song and
-/// owner are fixed for the handle's life (a holder names another owner with a new handle), so what it kept is theirs.
+/// song's master store), found on the interaction tier alone: the render reads the stores' lanes from what is published
+/// to it. The handle keeps the slot it found while the map it searched holds the same entries, so a slot erased and
+/// made again, or moved, is the one it reads. The song and owner are fixed for the handle's life (a holder names
+/// another owner with a new handle), so what it kept is theirs.
 struct ParamStoreHandle {
 	project::Song* const model{};
 	const std::variant<ParamOwnerKey, SongMaster> owner;
 
-	/// @brief The owner's param manager in the model, or nullptr when the model holds none.
+	/// @brief [interaction] The owner's param manager in the model, or nullptr when the model holds none. On the render
+	///        a fault: counted, and nullptr.
 	[[nodiscard]] project::DocParamManager* manager() const;
-	/// @brief The manager's store for a @p kind collection (storeFor), or nullptr when the manager or the store is
-	/// absent.
+	/// @brief [interaction] The manager's store for a @p kind collection (storeFor), or nullptr when the manager or the
+	///        store is absent.
 	[[nodiscard]] project::DocParamSet* set(plugin::ParamKind kind) const;
-	/// @brief The manager's cable depth lanes, or nullptr.
+	/// @brief [interaction] The manager's cable depth lanes, or nullptr.
 	[[nodiscard]] std::vector<project::DocCableDepth>* cableDepths() const;
-	/// @brief The manager's cable list, or nullptr.
+	/// @brief [interaction] The manager's cable list, or nullptr.
 	[[nodiscard]] std::vector<project::DocCable>* cables() const;
-	/// @brief The manager's CC lanes, or nullptr.
+	/// @brief [interaction] The manager's CC lanes, or nullptr.
 	[[nodiscard]] std::vector<project::DocMidiParam>* midiParams() const;
 
 	/// @brief Two handles are equal when they name the same owner in the same model.
