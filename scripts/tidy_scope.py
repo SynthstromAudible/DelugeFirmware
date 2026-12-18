@@ -32,9 +32,10 @@ import check_layers
 
 REPO = Path(__file__).resolve().parent.parent
 
-# clang-tidy's major version, which .clang-tidy's check families are reviewed against: a new major enables new checks.
-# Within it, clang-tidy is the one installed with the compiler, at its version (find_tidy, version_problem).
-TIDY_MAJOR = "23"
+# The oldest clang-tidy major .clang-tidy's check families are reviewed against. A newer major is accepted: clang-tidy
+# must be the one installed with the compiler, at its exact version (find_tidy, version_problem), and a development
+# LLVM ($DELUGE_LLVM_ROOT) may be a major ahead of the toolchain pack.
+TIDY_MIN_MAJOR = 23
 # Compiler launchers a compile database's command may start with.
 LAUNCHERS = frozenset({"ccache", "sccache"})
 
@@ -499,12 +500,13 @@ def tidy_for(entry: dict) -> str:
 
 
 def version_problem(tidy: str, compiler: str | None) -> str | None:
-    """Why @p tidy cannot check this build, or None: it must be at TIDY_MAJOR and at @p compiler's exact version."""
+    """Why @p tidy cannot check this build, or None: it must be at least TIDY_MIN_MAJOR and at @p compiler's exact
+    version."""
     version = tidy_version(tidy)
     if not version:
-        return f"clang-tidy {TIDY_MAJOR}.x is required (not found: {tidy})"
-    if version.split(".")[0] != TIDY_MAJOR:
-        return f"clang-tidy {TIDY_MAJOR}.x is required (found {version}: {tidy})"
+        return f"clang-tidy {TIDY_MIN_MAJOR} or newer is required (not found: {tidy})"
+    if int(version.split(".")[0]) < TIDY_MIN_MAJOR:
+        return f"clang-tidy {TIDY_MIN_MAJOR} or newer is required (found {version}: {tidy})"
     compiler_version = tidy_version(compiler) if compiler else ""
     if compiler_version and compiler_version != version:
         return (
