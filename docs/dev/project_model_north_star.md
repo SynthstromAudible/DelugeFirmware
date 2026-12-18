@@ -207,8 +207,8 @@ layer is model-only.
   part and refused only where a part it changed has changed since (1b-ii). The render reads only publications (1c-i):
   the topology is published at each operation's end and at a song swap, the lanes, bases and baselines before a player
   binds them, a kit's rows in the track table; model payloads are freed two render blocks after they are let go of,
-  and the param managers find their stores by id. The audio hold for converted stores lifts in 1c-ii; the end state
-  is one published model root swapped at each operation's end. The other records stay exact inverses per edit until
+  and the param managers find their stores by id. Lane and param-store edits run with the render live (1c-ii); the end
+  state is one published model root swapped at each operation's end. The other records stay exact inverses per edit until
   they join the parts.
 
 ---

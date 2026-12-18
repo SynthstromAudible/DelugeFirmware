@@ -620,7 +620,9 @@ void laneAgreementTarget(Song* song) {
 			ModelStackWithAutoParam* lane = owner->getPatchedAutoParamFromId(0);
 			if (lane != nullptr && lane->autoParam != nullptr) {
 				deluge::memory::RenderBlock block;
+				const uint32_t faults = deluge::modulation::renderModelReads;
 				deluge::project::DocAutoParam* missed = lane->doc();
+				check(deluge::modulation::renderModelReads == faults + 1, "the render's miss is a counted fault");
 				check(missed != nullptr && isUnheldLane(*missed), "the render's miss reads the unheld lane");
 				check(set->findDocParamForKey(0) == nullptr, "the render's miss creates no store");
 #if ALPHA_OR_BETA_VERSION
@@ -631,6 +633,7 @@ void laneAgreementTarget(Song* song) {
 				check(base_value(0, *missed) == 0, "a write to the unheld lane is undone");
 				deluge::modulation::unheldLaneWrites = before;
 #endif
+				deluge::modulation::renderModelReads = faults; // this leg's own faults
 			}
 			else {
 				check(false, "the fresh set's lane is reachable");
@@ -1200,6 +1203,7 @@ void songAutomationOnRenderTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target song-automation-on-render\n");
 	const uint32_t lookups = players::addressIndexRenderLookups;
+	const uint32_t modelReads = deluge::modulation::renderModelReads;
 	const bool was = song->runtimeView.paramsInAutomationMode;
 	{
 		AudioExcludedSection section;
@@ -1209,6 +1213,8 @@ void songAutomationOnRenderTarget(Song* song) {
 	}
 	check(players::addressIndexRenderLookups == lookups,
 	      "song-automation-on-render: the song's automation mode reaches no index from the render");
+	check(deluge::modulation::renderModelReads == modelReads,
+	      "song-automation-on-render: the song's automation mode reads no lane in the model from the render");
 	const deluge::project::ParamAddress volume = deluge::project::ParamAddress::of(
 	    deluge::project::OwnerId::song(),
 	    {deluge::project::ParamSpace::ENGINE,
@@ -7332,7 +7338,7 @@ void workingCopiesTarget(Song* song) {
 	const int32_t baseBefore = base_of(*lane);
 	{
 		// The model changed since the copy was made: committing the unwritten copy would undo it
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		set_base_of(*lane, baseBefore + 1111);
 	}
 	modulation::commitWorkingCopies();
@@ -7426,7 +7432,7 @@ void stagedSnapshotTarget(Song* song) {
 	ParamCollection& collection = *lane->paramCollection;
 	{
 		// A lane with nodes, published: the lanes a built snapshot shares
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), clip->loopLength() / 2, 1 << 28, false);
 	}
 	modulation::markLanesChanged(collection);
@@ -7456,7 +7462,7 @@ void stagedSnapshotTarget(Song* song) {
 
 	// A lane given a node the published snapshot lacks is copied; the rest stay shared
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), clip->loopLength() / 4, 1 << 27, false);
 	}
 	const modulation::LaneSnapshot* changed = modulation::buildSnapshot(lanes, bases, published);
@@ -7572,7 +7578,7 @@ void playerBindTarget(Song* song) {
 		const int32_t written = (lane != nullptr ? base_value(baseline, *lane) : 0) + 54321;
 		if (lane != nullptr) {
 			{
-				deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+				const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 				set_base(*lane, baseline, written);
 			}
 			deluge::modulation::markLanesChanged(patched);
@@ -7581,7 +7587,7 @@ void playerBindTarget(Song* song) {
 			check(first.player->patched(plain) == written, "player-bind: a published base reaches the player");
 			// Back as it was: the write went round the manager, which still plays the old base
 			{
-				deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+				const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 				set_base(*lane, baseline, written - 54321);
 			}
 			deluge::modulation::markLanesChanged(patched);
@@ -7915,7 +7921,7 @@ void expressionRowsFollowEditsTarget(Song* song) {
 		// A publish of a kept row's lanes in the same window as a structure change: the kept row follows it
 		const auto keptNodes = kept.docForParam(1)->nodes();
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			(void)deluge::project::setNodeAtPos(kept.frameOf(1), *kept.docForParam(1), 0, 0x20000000, false);
 		}
 		(void)deluge::modulation::publishParamManager(
@@ -7949,7 +7955,7 @@ void expressionRowsFollowEditsTarget(Song* song) {
 			}
 		}
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			kept.docForParam(1)->write_nodes() = keptNodes;
 		}
 		(void)deluge::modulation::publishParamManager(
@@ -8169,7 +8175,7 @@ void unplayedReactionsTarget(Song* song) {
 		// written value's, not the model's at the position it was last played
 		if (song->isOutputActiveInArrangement(output)) {
 			{
-				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+				const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 				(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, before, false);
 			}
 			deluge::modulation::markLanesChanged(*ccs);
@@ -8184,7 +8190,7 @@ void unplayedReactionsTarget(Song* song) {
 			check(players::reactionCounts().cc_send - sent == 1u,
 			      "unplayed-reactions: a once-played set's override write sends the written value's CC");
 			{
-				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+				const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 				lane->doc()->write_nodes().clear();
 			}
 			deluge::modulation::markLanesChanged(*ccs);
@@ -8285,7 +8291,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 		}
 		ParamCollection& collection = *lane->paramCollection;
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, 1 << 28, false);
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
@@ -8314,7 +8320,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 		}
 		song->setCurrentClip(currentBefore);
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			lane->doc()->write_nodes().clear();
 		}
 		deluge::modulation::markLanesChanged(collection);
@@ -8354,7 +8360,7 @@ void overrideCarriesValueTarget(Song* song) {
 		}
 		ParamCollection& collection = *lane->paramCollection;
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, 1 << 28, false);
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
@@ -8391,7 +8397,7 @@ void overrideCarriesValueTarget(Song* song) {
 		clip->activeIfNoSolo = activeBefore;
 		song->persistentView.lastClipInstanceEnteredStartPos = arrangerPosBefore;
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			lane->doc()->write_nodes().clear();
 		}
 		deluge::modulation::markLanesChanged(collection);
@@ -8492,7 +8498,7 @@ std::optional<SeekLane> seekLane(Song* song, char* laneMemory, char* threeMemory
 		found.three = setupModelStackWithThreeMainThingsButNoNoteRow(
 		    threeMemory, song, deluge::model::owner_of(*output), found.clip, &found.clip->paramManager);
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			for (const auto& [pos, value, interpolated] : nodes) {
 				(void)deluge::project::setNodeAtPos(frame_of(*found.lane), *found.lane->doc(), pos * found.length / 8,
 				                                    value, interpolated);
@@ -8522,7 +8528,7 @@ void releaseSeekLane(const SeekLane& at, int32_t positionBefore, bool reversedBe
 	at.clip->lastProcessedPos = positionBefore;
 	at.clip->currentlyPlayingReversed = reversedBefore;
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		at.lane->doc()->write_nodes().clear();
 	}
 	static_cast<ParamSet*>(at.lane->paramCollection)->paramHasNoAutomationNow(at.lane->summary, at.lane->paramId);
@@ -8712,7 +8718,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		}
 		ParamCollection& collection = *lane->paramCollection;
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, 1 << 28, false);
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
@@ -8780,7 +8786,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		clip->armedForRecording = armedBefore;
 		song->persistentView.lastClipInstanceEnteredStartPos = arrangerPosBefore;
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			lane->doc()->write_nodes().clear();
 		}
 		static_cast<ParamSet&>(collection).paramHasNoAutomationNow(lane->summary, kKey);
@@ -8805,7 +8811,7 @@ void fallbackReadsModelTarget(Song* /*song*/) {
 	constexpr int32_t kPlain = 2;
 	constexpr int32_t kAutomated = 3;
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		deluge::project::set_base(*set.docForParam(kPlain), set.baselineOf(kPlain), 0x12340000);
 		deluge::project::set_base(*set.docForParam(kAutomated), set.baselineOf(kAutomated), 0x01000000);
 		(void)deluge::project::setNodeAtPos(set.frameOf(kAutomated), *set.docForParam(kAutomated), 0, 1 << 28, true);
@@ -8824,7 +8830,7 @@ void fallbackReadsModelTarget(Song* /*song*/) {
 	      "fallback-reads-model: an automated lane shows its lane where a seek positioned it");
 	// Played backwards, a step node's value is the segment's before it, as a reversed seek takes it
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(set.frameOf(kAutomated), *set.docForParam(kAutomated), 120, 1 << 25, false);
 	}
 	set.notePositioned(120, 192, true);
@@ -9089,7 +9095,7 @@ void deleteEmptiesLaneTarget(Song* song) {
 		ParamCollection& collection = *lane->paramCollection;
 		const int32_t baseBefore = base_of(*lane);
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 8, 1 << 28, false);
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 16, 1 << 27, false);
 		}
@@ -9106,7 +9112,7 @@ void deleteEmptiesLaneTarget(Song* song) {
 		      "delete-empties-lane: the emptied lane's base is zeroed");
 		check(synth.player().patched(kKey) == 0, "delete-empties-lane: the player plays the zeroed base from now");
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			set_base_of(*lane, baseBefore);
 		}
 		deluge::modulation::markLanesChanged(collection);
@@ -9178,7 +9184,7 @@ void songParamsTarget(Song* song) {
 	song->setParamsInAutomationMode(true); // backs up `before`
 	ParamCollection& globals = *lane->paramCollection;
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, before ^ 0x10000000, false);
 	}
 	deluge::modulation::markLanesChanged(globals);
@@ -9191,7 +9197,7 @@ void songParamsTarget(Song* song) {
 	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == before,
 	      "song-params: leaving automation mode puts the master's unautomated value back in its player");
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		lane->doc()->write_nodes().clear();
 	}
 	deluge::modulation::markLanesChanged(globals);
@@ -9450,7 +9456,7 @@ void playerCommandRaceTarget(Song* song) {
 		}
 		const int32_t held = base_value(0, *lane);
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			set_base(*lane, 0, held ^ 0x01000000); // an older edit's base, published but not yet followed
 		}
 		deluge::modulation::markLanesChanged(patched);
@@ -9463,7 +9469,7 @@ void playerCommandRaceTarget(Song* song) {
 		check(synth.player().patched(kKey) == (held ^ 0x02000000),
 		      "player-command-race: the render keeps the commanded value over an older publish");
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			set_base(*lane, 0, held);
 		}
 		deluge::modulation::markLanesChanged(patched);
@@ -9644,14 +9650,14 @@ void commandKeepsPublishTarget(Song* song) {
 		const deluge::project::DocAutoParam kept = *lane;
 		const int32_t length = output->getActiveClip()->loopLength();
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			deluge::project::setNodeAtPos(patched.frameOf(kAutomated), *lane, 0, 1 << 28, true);
 			deluge::project::setNodeAtPos(patched.frameOf(kAutomated), *lane, length / 2, -(1 << 28), true);
 		}
 		deluge::modulation::markLanesChanged(patched);
 		deluge::modulation::publishDirtyLanes(true); // the render has not followed it yet
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			lane->write_nodes().clear(); // the model moves on, unpublished
 		}
 		const std::optional<int32_t> resonance = players::playingValue(patched, kCommanded);
@@ -9666,7 +9672,7 @@ void commandKeepsPublishTarget(Song* song) {
 		check(synth.player().automated(kAutomated),
 		      "command-keeps-publish: the render follows the publish's lanes after a command");
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			*lane = kept;
 		}
 		deluge::modulation::markLanesChanged(patched);
@@ -10050,7 +10056,7 @@ void cliplessPublishedTarget(Song* song) {
 	}
 	const int32_t written = base_value(0, *lane) + 34567;
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 		set_base(*lane, 0, written);
 	}
 	modulation::markLanesChanged(*collection);
@@ -10098,7 +10104,7 @@ void cliplessPublishedTarget(Song* song) {
 	        drumKey >= 0 ? drumCollection->findDocParamForKey(drumKey) : nullptr) {
 		const int32_t drumWritten = base_value(0, *drumLane) + 45678;
 		{
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			set_base(*drumLane, 0, drumWritten);
 		}
 		modulation::markLanesChanged(*drumCollection);
@@ -11836,12 +11842,13 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	expressionSetJoinsPlayerTarget(song);
 
 #if ALPHA_OR_BETA_VERSION
-	// Only the interaction tier changes a lane store, and each change excludes the render.
+	// Only the interaction tier changes a lane store.
 	check(deluge::renderStructuralEdits(deluge::StructuralContainer::PARAM_STORE) == 0,
 	      "the render changed no lane store");
 	// The interaction tier's lanes are the render's, after every target's mutations too.
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
+	check(deluge::modulation::renderModelReads == 0, "the render reached no lane or param store in the model");
 	check(deluge::players::playerStaleBindings == 0, "every change to what a player plays was announced");
 	check(deluge::players::playerOwnerMismatches == 0, "every bound player's owner is its owner's now");
 	check(deluge::players::addressIndexSplits == 0, "every lane's address names the lane's own collection");

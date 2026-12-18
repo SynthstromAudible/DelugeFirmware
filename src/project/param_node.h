@@ -42,8 +42,10 @@ struct ParamNode {
 	bool operator==(const ParamNode&) const = default;
 
 	/// The render reads and, recording, writes node vectors: an insert or erase at an index worked out beforehand
-	/// belongs inside a compound edit (ModelEdit::NODES_AT_INDEX, checked by the host's probe).
+	/// belongs inside a compound edit (ModelEdit::NodesAtIndex, checked by the host's probe).
 	static constexpr bool kIndexedEditsAreCompound = true;
+	/// An automation lane's node: its vector's edits are a lane's (ModelEdit::LaneNodes).
+	static constexpr bool kLaneNode = true;
 };
 
 /// @brief One automation point of a layered lane: its offset from the lane's clip value at a position, optionally
@@ -96,6 +98,8 @@ struct RelativeParamNode {
 
 	/// As ParamNode's: an insert or erase at an index worked out beforehand belongs inside a compound edit.
 	static constexpr bool kIndexedEditsAreCompound = true;
+	/// An automation lane's node: its vector's edits are a lane's (ModelEdit::LaneNodes).
+	static constexpr bool kLaneNode = true;
 };
 static_assert(sizeof(RelativeParamNode) == 12);
 static_assert(alignof(RelativeParamNode) == 4);

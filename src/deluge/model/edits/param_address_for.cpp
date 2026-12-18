@@ -268,7 +268,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 		}
 	}
 
-	deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 	deluge::project::DocParamManager* mgr = managerForAddress(proj, *address);
 	if (mgr == nullptr) {
 		return nullptr;

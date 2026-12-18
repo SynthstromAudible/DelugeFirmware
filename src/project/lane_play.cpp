@@ -457,7 +457,7 @@ bool delete_redundant_node_in_linear_run(LaneFrame frame, DocAutoParam& lane, in
 
 bool delete_redundant_node_in_linear_run(int64_t reference, ParamRange range, DocAutoParam& lane, int32_t last_i,
                                          int32_t length, bool could_loop_back) {
-	deluge_model_note_structural_edit(static_cast<uint8_t>(ModelEdit::NODE_KERNEL));
+	deluge_model_note_structural_edit(static_cast<uint8_t>(ModelEdit::NodeKernel));
 	auto& nodes = lane.write_nodes();
 	const auto count = static_cast<int32_t>(std::ssize(nodes));
 	if (count < 3) {

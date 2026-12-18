@@ -320,7 +320,7 @@ void commitWorkingCopies() {
 		if (currentSong != nullptr) {
 			catchUpArrangementTakes(*currentSong);
 		}
-		project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
+		const project::EditGuard guard{project::ModelEdit::NodeKernel};
 		for (size_t i = 0; i < g_table.slots().size(); i++) {
 			Entry& entry = g_table.slots()[i];
 			// An ended copy the render wrote before its take ended is committed too: the render no longer writes it

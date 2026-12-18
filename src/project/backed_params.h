@@ -73,7 +73,7 @@ struct BackedParams {
 		if (auto it = by_owner.find(key); it != by_owner.end()) {
 			return it->second;
 		}
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		return by_owner[key];
 	}
 
@@ -82,7 +82,7 @@ struct BackedParams {
 	/// @param clipSerial The clip's id, or nullopt for the owner's shared default.
 	void remove(const OwnerId& owner, std::optional<uint32_t> clipSerial) {
 		decltype(by_owner)::node_type dropped; // its lanes are freed after the section
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		dropped = by_owner.extract(BackedParamKey{owner, clipSerial});
 	}
 
@@ -95,7 +95,7 @@ struct BackedParams {
 	/// @param owner The owning instrument or drum.
 	void removeOwner(const OwnerId& owner) {
 		model_map<BackedParamKey, DocParamManager> dropped;
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		auto it = by_owner.lower_bound(BackedParamKey{owner, std::nullopt});
 		while (it != by_owner.end() && it->first.owner == owner) {
 			dropped.insert(by_owner.extract(it++));

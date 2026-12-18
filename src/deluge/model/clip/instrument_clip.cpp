@@ -4910,7 +4910,7 @@ doNormal: // Wrap it back to the start.
 			param->deleteAutomation(modelStackWithAutoParam, false);
 
 			// The node is placed inside the insert's section: the render never sees it at pos 0 with no value.
-			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			Error error = deluge::error_of(mpeParams->docForParam(m)->write_nodes().insertAt(0));
 			if (error == Error::NONE) {
 				deluge::project::DocAutoParam& lane = *mpeParams->docForParam(m);

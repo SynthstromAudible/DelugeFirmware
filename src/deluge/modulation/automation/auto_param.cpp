@@ -94,13 +94,8 @@ deluge::project::DocAutoParam* sameAsRender([[maybe_unused]] ParamCollection& co
 // store the address would. The render resolves through the collection alone (`findDocParamForKey()`), which is the same
 // storage an address resolves to.
 namespace {
-/// @brief The lane the render reads for param @p paramId of @p collection: where the collection keeps it, or the unheld
-/// lane. It builds no address and reads no tree map.
-deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t paramId) {
-	deluge::modulation::noteRenderUnpublishedRead();
-	if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
-		return own;
-	}
+/// @brief The lane nothing holds, emptied of any write a reader made to it (counted).
+deluge::project::DocAutoParam* unheldLane() {
 #if ALPHA_OR_BETA_VERSION
 	// A write here would reach every lane nothing holds: counted, and undone.
 	if (!g_unheldLane.nodes().empty() || g_unheldLane.clip_offset != 0) {
@@ -110,6 +105,19 @@ deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t p
 	}
 #endif
 	return &g_unheldLane;
+}
+
+/// @brief The lane a read outside the model's own walk gets for param @p paramId of @p collection: for a playhead
+/// move's collection, where the collection keeps it; on the render, which reads only what is published to it, the
+/// unheld lane, the read counted as a fault. It builds no address and reads no tree map.
+deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t paramId) {
+	if (deluge::memory::onRenderTier()) {
+		return deluge::modulation::renderFaultLane();
+	}
+	if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
+		return own; // a playhead move: the interaction tier, holding the render off
+	}
+	return unheldLane();
 }
 
 /// @brief Whether a lane read takes the render's path: on the render, or in a playhead move on the interaction tier,
@@ -124,6 +132,11 @@ deluge::project::DocAutoParam* ModelStackWithAutoParam::doc() const {
 		return renderLane(*paramCollection, paramId);
 	}
 	return deluge::bridge::doc_of(deluge::bridge::target_of(*this, std::nullopt));
+}
+
+deluge::project::DocAutoParam* deluge::modulation::renderFaultLane() {
+	noteRenderModelRead();
+	return unheldLane();
 }
 
 // bridge::doc_of lives with the store's tier rule and the unheld lane it shares with doc().

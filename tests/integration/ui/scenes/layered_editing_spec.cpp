@@ -154,7 +154,7 @@ project::ParamAddress set_of(const Loaded& loaded, const Clip* clip) {
 
 /// Give @p address's lane the clip value @p clip_value and @p nodes, as a file would hold them.
 void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, const std::vector<Node>& nodes) {
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 	project::DocAutoParam* lane = song.project.resolveParam(address);
 	if (lane == nullptr) {

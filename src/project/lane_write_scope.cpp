@@ -7,9 +7,11 @@ namespace deluge::project {
 
 namespace {
 
-/// The check's state: the interaction tier's scopes (one context), and its hooks.
+/// The check's state: each tier's scopes, and the hooks. The render preempts the interaction tier (or, on the host,
+/// runs beside it) inside a scope of the interaction tier's, so each keeps its own innermost scope.
 struct WritePath {
-	LaneWriteScope* innermost{nullptr};
+	LaneWriteScope* innermost{nullptr};        ///< the interaction tier's
+	LaneWriteScope* render_innermost{nullptr}; ///< the render's
 	uint32_t unscoped{0};
 	uint32_t unscoped_records{0};
 	void (*unrecorded_hook)(){nullptr};
@@ -23,24 +25,30 @@ WritePath& write_path() noexcept {
 	return path;
 }
 
+/// The calling tier's innermost scope.
+LaneWriteScope*& innermost_here() noexcept {
+	WritePath& path = write_path();
+	return path.on_render_tier != nullptr && path.on_render_tier() ? path.render_innermost : path.innermost;
+}
+
 } // namespace
 
-LaneWriteScope::LaneWriteScope(LaneWrite kind) noexcept : kind_{kind}, outer_{write_path().innermost} {
-	write_path().innermost = this;
+LaneWriteScope::LaneWriteScope(LaneWrite kind) noexcept : kind_{kind}, stack_{&innermost_here()}, outer_{*stack_} {
+	*stack_ = this;
 }
 
 LaneWriteScope::~LaneWriteScope() {
-	write_path().innermost = outer_;
+	*stack_ = outer_;
 }
 
 DefaultWriteScope::DefaultWriteScope(LaneWrite kind) noexcept {
-	if (write_path().innermost == nullptr) {
+	if (innermost_here() == nullptr) {
 		scope_.emplace(kind);
 	}
 }
 
 std::optional<LaneWrite> current_lane_write() noexcept {
-	const LaneWriteScope* const scope = write_path().innermost;
+	const LaneWriteScope* const scope = innermost_here();
 	return scope != nullptr ? std::optional<LaneWrite>{scope->kind_} : std::nullopt;
 }
 

@@ -772,7 +772,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 		constexpr int64_t kOver = int64_t{std::numeric_limits<int32_t>::max()} + 5;
 		{
-			project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+			const project::EditGuard guard{project::ModelEdit::ParamStore};
 			lane->clip_offset = kOver - 0x7FFFFFF0;
 		}
 		const Loaded again = load_json(saved(*loaded.song));
@@ -805,7 +805,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			return;
 		}
 		{
-			project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+			const project::EditGuard guard{project::ModelEdit::ParamStore};
 			lane->clip_offset = project::add_saturating(lane->clip_offset, int64_t{1} << 31);
 		}
 		deluge::modulation::markLanesChanged(*cables);
