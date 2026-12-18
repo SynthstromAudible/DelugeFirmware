@@ -2626,7 +2626,7 @@ runner = "script"
 kind = "unit"
 status = "gate"
 gates = "every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files"
-areas = ["all"]
+areas = ["libraries", "tidy"]
 run = ["python3", "scripts/check_shape.py", "--all"]
 tier = "pr"
 job = "tooling"
@@ -2978,13 +2978,24 @@ paths = ["src/deluge/bench/**"]
 paths = ["tools/deluge-upgrade/**", "tests/golden/upgrade/**"]
 [area.test-support]
 paths = ["tests/support/**", "tests/trees/**"]
+# The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
+# shape gate checks.
+[area.libraries]
+paths = ["src/arp/**", "src/base/**", "src/control/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
+
+# What clang-tidy and the shape gate read besides the code: the tidy configuration (src/.clang-tidy inherits the root's),
+# the scope, the layer table and the baseline.
+[area.tidy]
+paths = [".clang-tidy", "src/.clang-tidy", "scripts/tidy_*.py", "scripts/tidy_baseline.txt", "scripts/check_layers.py",
+         "scripts/layers.toml", "scripts/enumerator_case.py", "scripts/includes_*.py"]
+
 [area.tooling]
 paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py", "tools/testdata/**", "tools/audible_window/**", "tools/deluge_trace/**",
          "tools/envelope_records/**"]
 
 [no-gate]
 paths = ["docs/**", "website/**", ".github/**", "**/*.md", "LICENSE*", "contrib/**", "CODEOWNERS", ".editorconfig",
-         ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore", ".clang-tidy",
+         ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore",
          ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**"]
 
 # A change here can reach any gate: the build system and the runner itself. A nested CMakeLists.txt reaches what its
