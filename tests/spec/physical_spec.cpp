@@ -105,28 +105,6 @@ struct Voice {
 	}
 };
 
-/// @p voice's next @p samples through the limited render_part(), in blocks of 128, as floats at full scale 1. Each
-/// block's limiter gain into @p gains, if given
-std::vector<double> render_limited(Voice& voice, int samples, engine::LimiterState& limiter,
-                                   std::vector<float>* gains = nullptr) {
-	engine::Scratch scratch{};
-	std::vector<double> out;
-	alignas(16) std::array<int32_t, engine::kMaxBlock> buffer{};
-	for (int done = 0; done < samples; done += 128) {
-		const int n = std::min(128, samples - done);
-		engine::render_part({&voice.setup, nullptr},
-		                    std::span{reinterpret_cast<deluge::dsp::q31*>(buffer.data()), static_cast<size_t>(n)},
-		                    scratch, limiter);
-		for (int i = 0; i < n; i++) {
-			out.push_back(buffer[i] * 0x1p-31);
-		}
-		if (gains != nullptr) {
-			gains->push_back(limiter.gain);
-		}
-	}
-	return out;
-}
-
 bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& ae = a.state.exciter;
 	const auto& be = b.state.exciter;
@@ -583,59 +561,6 @@ describe physical(
 			        else {
 				        expect(loudest).to_be_greater_than(1.5);
 			        }
-		        }
-	        });
-
-	    it(
-	        "never lets a limited part come out above its ceiling", _ {
-		        // A hard strike peaks at about twice its gain on a string, and kMakeup doubles that
-		        constexpr float gain = 0x1p22f;
-		        for (const Resonator resonator : {Resonator::STRING, Resonator::DRUM}) {
-			        for (const double hz : {65.41, 261.63, 1046.5}) {
-				        Voice voice{Exciter::STRIKE, resonator, hz, 0.5f, 0.f, 1.f};
-				        voice.setup.gain = {gain, gain};
-				        engine::LimiterState limiter{};
-				        const std::vector<double> out = render_limited(voice, 22050, limiter);
-				        expect(peak(out) / (gain * 0x1p-31)).to_be_less_than(engine::kCeiling * 1.0001);
-			        }
-		        }
-	        });
-
-	    it(
-	        "turns a part that never reaches its ceiling up by the makeup and nothing else", _ {
-		        // A soft strike on a drum peaks far below its gain
-		        constexpr float gain = 0x1p22f;
-		        Voice limited{Exciter::STRIKE, Resonator::DRUM, 261.63, 0.5f, 0.f, -1.f};
-		        limited.setup.gain = {gain, gain};
-		        Voice plain{limited};
-		        plain.setup.gain = {gain * engine::kMakeup, gain * engine::kMakeup};
-		        engine::LimiterState limiter{};
-		        const std::vector<double> got = render_limited(limited, 22050, limiter);
-		        const std::vector<double> expected = plain.render(22050, 128, gain * engine::kMakeup);
-		        double worst = 0.;
-		        for (size_t i = 0; i < got.size(); i++) {
-			        worst = std::max(worst, std::abs(got[i] - expected[i]));
-		        }
-		        expect(worst).to_be_less_than(0x1p-30);
-		        expect(peak(expected)).to_be_greater_than(1e-4);
-	        });
-
-	    it(
-	        "lets go of an attack it held down", _ {
-		        constexpr float gain = 0x1p22f;
-		        Voice voice{Exciter::STRIKE, Resonator::STRING, 130.81, 0.5f, 0.f, 1.f};
-		        voice.setup.gain = {gain, gain};
-		        engine::LimiterState limiter{};
-		        std::vector<float> gains;
-		        render_limited(voice, 44100, limiter, &gains);
-		        expect(static_cast<double>(*std::min_element(gains.begin(), gains.end()))).to_be_less_than(0.7);
-		        expect(static_cast<double>(gains.back())).to_be_greater_than(0.999);
-		        // Never back up faster than the release allows: at most 1 − e^(−128/kLimiterRelease) of the way a block
-		        // (with 1% for the engine's fast exponential), but for its last 1e-4, let go at once to stop limiting
-		        const double most = 1. - std::exp(-128. / engine::kLimiterRelease);
-		        for (size_t b = 1; b < gains.size(); b++) {
-			        expect(static_cast<double>(gains[b] - gains[b - 1]))
-			            .to_be_less_than((1. - gains[b - 1]) * most * 1.01 + 1.01e-4);
 		        }
 	        });
 

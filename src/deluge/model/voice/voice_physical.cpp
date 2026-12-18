@@ -187,13 +187,7 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 			setup.line = setup.resonator == Resonator::STRING ? physical_.line(u, s) : nullptr;
 		}
 
-		if (deluge::dsp::fixed::physical::kLimitParts && output == Output::REPLACE) {
-			// Turned up and held under its ceiling (part.h's kMakeup, kCeiling)
-			render_part({&setups[0], &setups[1]}, out, scratch, physical_.limiter(u));
-		}
-		else {
-			render_part({&setups[0], &setups[1]}, out, output, scratch); // onto the part before: as it is
-		}
+		render_part({&setups[0], &setups[1]}, out, output, scratch);
 		if (!stereoUnison) {
 			output = Output::ADD; // onto the part before
 		}
