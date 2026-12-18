@@ -52,14 +52,17 @@ unnoticed.
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
 | `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, with Track Link off or on, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
-| `AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWholeClip` | A gold knob turned on a note held on a row longer than its clip, zoomed out until a pad's step is the row's whole length, sets the whole clip and leaves the nodes in order (E433) |
-| `AHeldNotesKnobAutomatesJustItsStep` | A gold knob turned on a held note, alone in its row, for a synth's parameter a note can't lock (the delay's), automates it at just the pad's step, as a pad in the automation view does, rather than setting it for the whole clip |
-| `AHeldNotesKnobAutomatesJustItsStepOfAKitWithAffectEntire` | The same for a kit's own parameter with AFFECT ENTIRE on |
-| `AHeldNotesLearnedKnobAutomatesJustItsStep` | The same for a MIDI-learned knob |
-| `AHeldNotesKnobAutomatesJustItsStepOfAMidiClip` | The same for a MIDI clip's CC |
+| `AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWholeClip` | A gold knob turned on a note held on a row longer than its clip, zoomed out until the note is the row's whole length, sets the whole clip and leaves the nodes in order (E433) |
+| `AHeldNotesKnobAutomatesJustTheNote` | A gold knob turned on a held note, alone in its row, for a synth's parameter a note can't lock (the delay's), automates it over just the note, from its start to its end, rather than setting it for the whole clip |
+| `AHeldNotesKnobAutomatesJustTheNoteOfAKitWithAffectEntire` | The same for a kit's own parameter with AFFECT ENTIRE on |
+| `AHeldNotesLearnedKnobAutomatesJustTheNote` | The same for a MIDI-learned knob |
+| `AHeldNotesKnobAutomatesJustTheNoteOfAMidiClip` | The same for a MIDI clip's CC |
 | `AHeldNotesKnobLeavesTheStepsUpToTheNextNote` | The same with a later note in the row: the steps up to it are left as they were |
-| `AHeldNotesKnobAutomatesJustItsStepOfALongerNote` | The same with the held note lengthened over the next steps: the step is the pad's, not the note's |
-| `AHeldNotesKnobKeepsTheRampsBesideItsStep` | A held note's knob turned in automation ramping across its step leaves the ramps either side as they were, as the automation view's pad does |
+| `AHeldNotesKnobAutomatesANoteShorterThanItsStep` | A note shorter than its pad's step, starting after the step's start, is automated from its start to its end, not over the step |
+| `AHeldBlurredSquaresKnobAutomatesFromItsFirstNoteToItsLastNotesEnd` | A pad showing several notes (a blurred square) is automated from the leftmost note's start to the rightmost note's end |
+| `AHeldNotesKnobAutomatesTheNoteItLengthened` | A held note lengthened by pressing a later pad in its row is automated over its new length |
+| `AHeldNotesKnobAutomatesTheNoteItNudged` | A held note nudged a tick later is automated where it's moved to |
+| `AHeldNotesKnobKeepsTheRampsBesideTheNote` | A held note's knob turned in automation ramping across the note leaves the ramps either side as they were, as the automation view's pad does |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
 | `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
 | `TheAutomationEditorCreatesARouteOnlyForAnEdit` | The automation editor looks a route up without creating it, and shows it at the value a turn edits |

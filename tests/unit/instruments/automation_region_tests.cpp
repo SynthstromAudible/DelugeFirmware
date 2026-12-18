@@ -6,6 +6,8 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
 #include "hid/led/pad_leds.h"
 #include "instruments.h"
 #include "model/instrument/midi_instrument.h"
@@ -186,6 +188,36 @@ void checkJustStep(const KnobsLeft& before, int32_t step, int32_t tolerance = 0)
 	}
 }
 
+// The first gold knob's parameter at each tick of the clip, 96 ticks long.
+using KnobTicks = std::array<int32_t, 96>;
+KnobTicks knobTicks() {
+	KnobTicks ticks{};
+	for (int32_t pos = 0; pos < 96; ++pos) {
+		ticks.at(pos) = HeldNoteClipView::knobAt(0, pos);
+	}
+	return ticks;
+}
+
+// The first gold knob's parameter automated over just the ticks from start up to end, changed at each, and every
+// other tick left as it was.
+void checkJustTicks(const KnobTicks& before, int32_t start, int32_t end) {
+	CHECK(HeldNoteClipView::knobAutomated(0));
+	const KnobTicks after = knobTicks();
+	for (int32_t pos = 0; pos < 96; ++pos) {
+		const bool inside = pos >= start && pos < end;
+		CHECK_TEXT(inside == (after.at(pos) != before.at(pos)),
+		           ("tick " + std::to_string(pos) + (inside ? " left as it was" : " changed")).c_str());
+	}
+}
+
+// A button pressed and released on the panel.
+void press(deluge::hid::Button b) {
+	Buttons::buttonAction(b, true, false);
+}
+void release(deluge::hid::Button b) {
+	Buttons::buttonAction(b, false, false);
+}
+
 // The synth's delay rate, as its clip plays it.
 struct DelayRate {
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -199,11 +231,11 @@ struct DelayRate {
 } // namespace
 
 // A row made a step longer than its clip, its audition pad held and the horizontal encoder turned, then the clip view
-// zoomed out until a pad's step is the row's whole length, a note held there and the gold knobs turned: the step is
-// longer than the clip's automation, which loops at the clip's length. It sets the whole clip, as a step of the clip's
-// own length does. AutoParam::setValueForRegion() took only a region of exactly that length for the whole clip, and a
-// longer one wrapped onto itself, putting the nodes out of order: E433. The synth's delay, a parameter a note can't
-// lock, which a held note's knob automates at its step.
+// zoomed out until a pad's step is the row's whole length, a note made there as long as the step and held, and the
+// gold knobs turned: the note is longer than the clip's automation, which loops at the clip's length. It sets the whole
+// clip, as a note of the clip's own length does. AutoParam::setValueForRegion() took only a region of exactly that
+// length for the whole clip, and a longer one wrapped onto itself, putting the nodes out of order: E433. The synth's
+// delay, a parameter a note can't lock, which a held note's knob automates over the note.
 TEST(AutomationRegionTests, AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWholeClip) {
 	Instruments world;
 	*world.synth->getModKnobMode() = 3;
@@ -232,37 +264,37 @@ TEST(AutomationRegionTests, AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWhol
 }
 
 // A gold knob turned on a held note, for a synth's parameter a note can't lock (here the delay's, a global parameter),
-// automates it at just the pad's step, as a pad pressed in the automation view does. The knob edited the region from
-// the note to the next note in its row: alone in its row, round the row to itself, the whole clip, so the knob set
-// the parameter's value for the clip and left it unautomated, though the knob's popup said it automated it.
-TEST(AutomationRegionTests, AHeldNotesKnobAutomatesJustItsStep) {
+// automates it over just the note, from its start to its end. The knob edited the region from the note to the next
+// note in its row: alone in its row, round the row to itself, the whole clip, so the knob set the parameter's value for
+// the clip and left it unautomated, though the knob's popup said it automated it.
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesJustTheNote) {
 	Instruments world;
 	*world.synth->getModKnobMode() = 3;
 	HeldNoteClipView clip_view(world, world.synth_clip);
-	const KnobsLeft before = KnobsLeft::now();
+	const KnobTicks before = knobTicks();
 	clip_view.holdNote(1, 5);
 	instrumentClipView.modEncoderAction(0, 2);
 	clip_view.release();
-	checkJustStep(before, 1);
+	checkJustTicks(before, 12, 24);
 }
 
 // The same for a kit with AFFECT ENTIRE on, whose gold knobs turn the kit's own parameters, which no note takes a lock
 // of.
-TEST(AutomationRegionTests, AHeldNotesKnobAutomatesJustItsStepOfAKitWithAffectEntire) {
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesJustTheNoteOfAKitWithAffectEntire) {
 	Instruments world;
 	*world.kit->getModKnobMode() = 3;
 	world.kit_clip->affectEntire = true;
 	HeldNoteClipView clip_view(world, world.kit_clip);
-	const KnobsLeft before = KnobsLeft::now();
+	const KnobTicks before = knobTicks();
 	clip_view.holdNote(1, 0);
 	instrumentClipView.modEncoderAction(0, 2);
 	clip_view.release();
-	checkJustStep(before, 1);
+	checkJustTicks(before, 12, 24);
 	world.kit_clip->affectEntire = false;
 }
 
 // The same for a MIDI-learned knob.
-TEST(AutomationRegionTests, AHeldNotesLearnedKnobAutomatesJustItsStep) {
+TEST(AutomationRegionTests, AHeldNotesLearnedKnobAutomatesJustTheNote) {
 	Instruments world;
 	world.learn(*world.synth, 21, params::GLOBAL_DELAY_RATE);
 	HeldNoteClipView clip_view(world, world.synth_clip);
@@ -279,15 +311,15 @@ TEST(AutomationRegionTests, AHeldNotesLearnedKnobAutomatesJustItsStep) {
 }
 
 // The same for a MIDI clip's CC, a MIDI clip's notes taking no locks.
-TEST(AutomationRegionTests, AHeldNotesKnobAutomatesJustItsStepOfAMidiClip) {
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesJustTheNoteOfAMidiClip) {
 	Instruments world;
 	InstrumentClip* clip = midiClipWithKnobs(world);
 	HeldNoteClipView clip_view(world, clip);
-	const KnobsLeft before = KnobsLeft::now();
+	const KnobTicks before = knobTicks();
 	clip_view.holdNote(1, 5);
 	instrumentClipView.modEncoderAction(0, 2);
 	clip_view.release();
-	checkJustStep(before, 1);
+	checkJustTicks(before, 12, 24);
 }
 
 // The same with a later note in the row: the steps up to it, which the knob edited too, are left as they were.
@@ -297,37 +329,91 @@ TEST(AutomationRegionTests, AHeldNotesKnobLeavesTheStepsUpToTheNextNote) {
 	HeldNoteClipView clip_view(world, world.synth_clip);
 	clip_view.holdNote(4, 5);
 	clip_view.release();
-	const KnobsLeft before = KnobsLeft::now();
+	const KnobTicks before = knobTicks();
 	clip_view.holdNote(1, 5);
 	instrumentClipView.modEncoderAction(0, 2);
 	clip_view.release();
-	checkJustStep(before, 1);
+	checkJustTicks(before, 12, 24);
 }
 
-// The same with the held note lengthened over the next steps, by pressing a later pad in its row: the step is the
-// pad's, not the note's.
-TEST(AutomationRegionTests, AHeldNotesKnobAutomatesJustItsStepOfALongerNote) {
+// A note shorter than its pad's step, which starts in it after the step's start, held and a gold knob turned: the
+// parameter is automated from the note's start to its end, not over the step.
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesANoteShorterThanItsStep) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	// Made zoomed in, a step a pad of 3 ticks: the note runs from tick 15 to 18
+	world.song->xZoom[NAVIGATION_CLIP] = 3;
+	clip_view.holdNote(5, 5);
+	clip_view.release();
+	world.song->xZoom[NAVIGATION_CLIP] = 12;
+	const KnobTicks before = knobTicks();
+	clip_view.holdNote(1, 5);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkJustTicks(before, 15, 18);
+}
+
+// A pad showing several notes (a blurred square) held and a gold knob turned: the parameter is automated from the
+// leftmost note's start to the rightmost note's end.
+TEST(AutomationRegionTests, AHeldBlurredSquaresKnobAutomatesFromItsFirstNoteToItsLastNotesEnd) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	// Made zoomed in, a step a pad of 3 ticks: notes from tick 15 to 18 and from 18 to 21, both in the step from 12
+	world.song->xZoom[NAVIGATION_CLIP] = 3;
+	clip_view.holdNote(5, 5);
+	clip_view.release();
+	clip_view.holdNote(6, 5);
+	clip_view.release();
+	world.song->xZoom[NAVIGATION_CLIP] = 12;
+	const KnobTicks before = knobTicks();
+	clip_view.holdNote(1, 5);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkJustTicks(before, 15, 21);
+}
+
+// A held note lengthened over the next steps, by pressing a later pad in its row, then a gold knob turned: the
+// parameter is automated over the note's new length.
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesTheNoteItLengthened) {
 	Instruments world;
 	InstrumentClip* clip = midiClipWithKnobs(world);
 	HeldNoteClipView clip_view(world, clip);
-	const KnobsLeft before = KnobsLeft::now();
+	const KnobTicks before = knobTicks();
 	clip_view.holdNote(1, 5);
 	instrumentClipView.padAction(3, 5, 127);
 	instrumentClipView.padAction(3, 5, 0);
 	instrumentClipView.modEncoderAction(0, 2);
 	clip_view.release();
-	checkJustStep(before, 1);
+	checkJustTicks(before, 12, 48);
 }
 
-// A held note's knob turned in automation which ramps across its step leaves the ramps either side as they were, as a
-// pad pressed in the automation view does (ParamCollection::setStepValue()): the nodes beside the step are written
-// again with their interpolation. Without them, the ramp into the step ran to the step's new value. The ramp after the
-// step runs again from a node at the step's end, so its values can round differently, by 1.
-TEST(AutomationRegionTests, AHeldNotesKnobKeepsTheRampsBesideItsStep) {
+// A held note nudged a tick later, with the horizontal encoder held down and turned, then a gold knob turned: the
+// parameter is automated over the note where it's moved to.
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesTheNoteItNudged) {
 	Instruments world;
 	*world.synth->getModKnobMode() = 3;
 	HeldNoteClipView clip_view(world, world.synth_clip);
-	// Another note in the row, so the region the knob edited before steps ended at it rather than covering the clip
+	const KnobTicks before = knobTicks();
+	clip_view.holdNote(1, 5);
+	press(deluge::hid::button::X_ENC);
+	instrumentClipView.horizontalEncoderAction(1);
+	release(deluge::hid::button::X_ENC);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkJustTicks(before, 13, 25);
+}
+
+// A held note's knob turned in automation which ramps across the note leaves the ramps either side as they were, as a
+// pad pressed in the automation view does (ParamCollection::setStepValue()): the nodes beside the note are written
+// again with their interpolation. Without them, the ramp into the note ran to the note's new value. The ramp after the
+// note runs again from a node at the note's end, so its values can round differently, by 1.
+TEST(AutomationRegionTests, AHeldNotesKnobKeepsTheRampsBesideTheNote) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	// Another note in the row, so the region the knob edited before notes ended at it rather than covering the clip
 	clip_view.holdNote(6, 5);
 	clip_view.release();
 	AutoParam* ramp = HeldNoteClipView::knob(0)->autoParam;
