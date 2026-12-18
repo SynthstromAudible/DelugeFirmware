@@ -128,7 +128,9 @@ struct ResonatorState {
 	/// Its level fell far enough below how loud it was struck, with nothing coming in: it's skipped until it's
 	/// excited again
 	bool quiet;
-	/// True only while the whole string line is zeroed and no string sample has been written to it
+	/// True only while the whole string line is zeroed and no string sample has been written to it: an unprimed comb
+	/// then needn't clear its history's window (string.h's comb_excitation()). Whoever attaches a line that isn't known
+	/// to be all zeros (one an old note's used) sets it false
 	bool line_fresh;
 	/// A string's comb (string.h's comb_excitation()) has kept every sample of its excitation since it last cleared
 	/// what came before. Unset whenever a block goes by without the comb, so the next one starts from silence
@@ -141,6 +143,11 @@ struct ResonatorState {
 	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
 	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
 	uint32_t since_comb;
+	/// Samples the string's written since its line was attached, up to kStringLength: the ones just behind write are
+	/// its own. Further back, the line can still hold an old note's (a line's handed on without being cleared), which
+	/// are zeroed before the taps can reach them (string.h's clear_unwritten()). Whoever attaches a line sets this to
+	/// 0, whatever's in it; a note on (retrigger()) leaves it, the line ringing on
+	uint32_t written;
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
 	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
 	/// (part.cpp's string_stretch())
@@ -204,6 +211,7 @@ struct SourceState {
 		state.resonator.quiet = true;
 		state.resonator.line_fresh = true;
 		state.resonator.since_comb = kStringLength; // a new line's silent: nothing kept to keep off
+		state.resonator.written = 0;
 		return state;
 	}
 

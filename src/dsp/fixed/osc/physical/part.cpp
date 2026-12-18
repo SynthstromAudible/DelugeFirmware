@@ -566,6 +566,8 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		const bool combed =
 		    prepare_string_comb(excitation, n, coeffs, bandwidth, position, excited, setup.line, resonator);
 		const bool input = excited || combed;
+		// A line handed on from an old note: none of its samples within the taps' reach (state.h's written)
+		clear_unwritten(setup.line, resonator, coeffs.period + 3);
 		float loudest = 0.f;
 		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
 			if (glides == 0) {
@@ -588,6 +590,7 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 				loudest = std::max(loudest, swing);
 			}
 		});
+		resonator.written = std::min<uint32_t>(resonator.written + static_cast<uint32_t>(n), kStringLength);
 		measure(resonator, loudest, input, n);
 		if (depth > 0.f) {
 			string_stretch(resonator, loudest, n, coeffs.period_samples, depth);

@@ -126,7 +126,7 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	       && ar.write == br.write && ar.cancel == br.cancel && ar.cancel_left == br.cancel_left && ar.level == br.level
 	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.line_fresh == br.line_fresh
 	       && ar.comb_primed == br.comb_primed && ar.comb_left == br.comb_left && ar.comb_scale == br.comb_scale
-	       && ar.since_comb == br.since_comb && a.line == b.line;
+	       && ar.since_comb == br.since_comb && ar.written == br.written && a.line == b.line;
 }
 
 struct RenderTiming {
@@ -278,6 +278,30 @@ ExciterRender render_exciter_blocks(const engine::ExciterCoeffs& coeffs, int sam
 	engine::render_exciter(coeffs, 0.75f, 128, result.state, output.data());
 	std::copy_n(output.begin(), 128, result.next.begin());
 	return result;
+}
+
+/// A string struck into a line holding an old note's samples (all 123, far louder than anything of its own) and into
+/// a zeroed one, alike but for that, from @p start on the ring, in blocks of @p block, its period growing from 100
+/// samples to @p top over its first 30 blocks. Struck at @p shape along it: if that's not 0, combed, and struck again
+/// every 10 blocks, its comb's history going in somewhere new each time. Whether they play the same, and how loud
+std::pair<bool, double> reused_line_unheard(float shape, double top, int block, uint32_t start) {
+	Voice fresh{Exciter::STRIKE, Resonator::STRING, kSampleRate / 100., 0.1f, 0.5f, -1.f};
+	fresh.setup.exciter_params.shape = shape;
+	fresh.state.resonator.write = start;
+	Voice reused{fresh};
+	std::ranges::fill(reused.line, 123.f);
+	reused.state.resonator.line_fresh = false; // as whoever hands it on leaves it
+	reused.state.resonator.written = 0;
+	const auto grow = [&](Voice& voice, int done) {
+		const int b = done / block;
+		const double period = 100. + ((top - 100.) * std::min(b, 29) / 29.);
+		voice.setup.increment = increment_of(kSampleRate / period);
+		if (shape > 0.f && b > 0 && b % 10 == 0) {
+			voice.state.retrigger();
+		}
+	};
+	const std::vector<double> heard = fresh.render(block * 60, block, 0x1p30f, false, grow);
+	return {reused.render(block * 60, block, 0x1p30f, false, grow) == heard, peak(heard)};
 }
 
 } // namespace
@@ -1192,6 +1216,52 @@ describe physical(
 			        }
 			        expect(worst).to_be_less_than(1e-6);
 		        }
+	        });
+
+	    it(
+	        "never lets a string hear an old note in a reused line", _ {
+		        // Its pitch dropping as it starts, so its taps reach further back each block than it's yet written,
+		        // round the ring's end too: from 3, the first block's taps read the copies before the ring's start.
+		        // And to its lowest note, where the taps reach within 6 of the ring, past the eight-wide loop's overrun
+		        for (const double top : {1500., engine::kMaxStringPeriod + 100.}) {
+			        for (const int block : {128, 37}) {
+				        for (const uint32_t start : {0u, 3u, static_cast<uint32_t>(engine::kStringLength - 50)}) {
+					        const auto [same, loudest] = reused_line_unheard(0.f, top, block, start);
+					        expect(same).to_be_true();
+					        expect(loudest).to_be_greater_than(0.01);
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "never lets a string's comb hear an old note in a reused line", _ {
+		        // As above, struck in the middle: the comb's history is kept kCombOffset ahead of where the string
+		        // writes, in what it hasn't written. Dropping to a period it has room for, and past it, where the comb
+		        // stops; its history's window across the ring's end too
+		        for (const double top : {1200., 1500.}) {
+			        for (const int block : {128, 37}) {
+				        for (const uint32_t start :
+				             {0u, static_cast<uint32_t>(engine::kStringLength - engine::kCombOffset - 60)}) {
+					        const auto [same, loudest] = reused_line_unheard(1.f, top, block, start);
+					        expect(same).to_be_true();
+					        expect(loudest).to_be_greater_than(0.01);
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "counts what a string has written, up to its ring", _ {
+		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.5f};
+		        expect(voice.state.resonator.written).to_equal(0u);
+		        voice.render(1000, 37);
+		        expect(voice.state.resonator.written).to_equal(1000u);
+		        voice.state.retrigger(); // the line rings on: what's in it is still its own
+		        voice.render(1100, 128);
+		        expect(voice.state.resonator.written).to_equal(static_cast<uint32_t>(engine::kStringLength));
+		        voice.render(1000, 128);
+		        expect(voice.state.resonator.written).to_equal(static_cast<uint32_t>(engine::kStringLength));
 	        });
 
 	    it(
