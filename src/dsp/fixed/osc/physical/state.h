@@ -57,7 +57,11 @@ static_assert(kStringLineSlack + 4 >= kStringLineAlign);
 	return ring_wrap(at + static_cast<uint32_t>(kStringLength) - back);
 }
 
-/// The longest loop a string plays: past this its reads would reach samples already written over. 22 Hz
+/// The longest loop a string plays: past this its reads would reach samples already written over. 22 Hz. Right at
+/// it, lane 0's farthest tap (period + 2 back) is the slot 6 past where the string writes next, which the eight-wide
+/// loop's overrun past a block's end (up to 7) can have written over already. That's only safe because that tap's
+/// weight (taps[3]) is exactly 0 at a whole period, which string_coeffs() always has here: the period's clamped to
+/// this, so there's no fraction past it
 inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
 /// The shortest: four samples are worked out at once, each from samples at least this far back. 8.8 kHz
 inline constexpr size_t kMinStringPeriod = 5;
