@@ -247,6 +247,17 @@ class LibraryImports(unittest.TestCase):
             1,
         )
 
+    def test_a_module_file_beside_a_library_s_directory_is_the_library_s(self):
+        # The module layout puts `lib`'s interface at src/lib.cppm, beside the directory of its partitions.
+        self.assertEqual(
+            self.found("export module lib;\nimport app.gui;\n", rel="src/lib.cppm"),
+            ["lib: src/lib.cppm:2: import app.gui;"],
+        )
+
+    def test_a_module_file_beside_a_dependency_s_directory_is_the_dependency_s(self):
+        self.repo.plant("src/dep.cppm", "export module dep;\n")
+        self.assertEqual(self.found("import dep;\n"), [])
+
 
 class ImportRules(unittest.TestCase):
     def setUp(self):
@@ -277,6 +288,11 @@ class ImportRules(unittest.TestCase):
         self.assertEqual(
             self.reached("src/synth/a.cpp"), {"gui/g.cppm": ["gui/g.cppm"]}
         )
+
+    def test_a_module_file_beside_a_forbidden_directory_is_forbidden(self):
+        self.repo.plant("src/deluge/gui.cppm", "export module app.gui;\n")
+        self.repo.plant("src/synth/a.cpp", "import app.gui;\n")
+        self.assertEqual(self.reached("src/synth/a.cpp"), {"gui.cppm": ["gui.cppm"]})
 
 
 class RuleDirectories(unittest.TestCase):
@@ -790,6 +806,19 @@ class TreeChecks(unittest.TestCase):
             self.found(),
             [
                 "tree: src/stray.h is a file at the src/ root that scripts/layers.toml does not list"
+            ],
+        )
+
+    def test_a_module_file_beside_a_listed_directory_passes(self):
+        self.repo.plant("src/lib.cppm", "export module lib;\n")
+        self.assertEqual(self.found(), [])
+
+    def test_a_module_file_beside_no_listed_directory_fails(self):
+        self.repo.plant("src/stray.cppm", "export module stray;\n")
+        self.assertEqual(
+            self.found(),
+            [
+                "tree: src/stray.cppm is a file at the src/ root that scripts/layers.toml does not list"
             ],
         )
 

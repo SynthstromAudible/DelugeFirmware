@@ -78,6 +78,11 @@ jobs:
           python3 scripts/check_layers.py
           (cd scripts && python3 -m unittest test_check_layers)
 
+      - name: Every C++ module unit is at the path its module's name gives
+        run: |
+          python3 scripts/check_module_layout.py
+          (cd scripts && python3 -m unittest test_check_module_layout)
+
       - name: The model names no engine's state
         run: python3 scripts/check_model_words.py
 

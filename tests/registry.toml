@@ -2595,6 +2595,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_layers"]
 
 [[harness]]
+name = "module-layout-selftest"
+template = "unittest"
+path = "scripts"
+gates = "a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions and implementation units under src/a/b/"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_module_layout"]
+
+[[harness]]
 name = "scale-ids"
 template = "unittest"
 path = "scripts"

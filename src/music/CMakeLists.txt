@@ -15,9 +15,10 @@ add_library(deluge_music STATIC
     western/degree_letters.cpp
     western/spelling.cpp
 )
-# The module deluge.music: music.cppm, its primary interface, re-exports every partition.
-target_sources(deluge_music PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
-    music.cppm
+# The module deluge.music: ../music.cppm, its primary interface beside this directory, re-exports every partition
+# (scripts/check_module_layout.py holds the layout).
+target_sources(deluge_music PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR}/.. FILES
+    ../music.cppm
     accidentals.cppm
     anchor_marker.cppm
     key.cppm
