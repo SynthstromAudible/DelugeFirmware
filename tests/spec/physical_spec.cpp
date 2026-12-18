@@ -43,6 +43,8 @@ namespace {
 
 constexpr double kSampleRate = 44100.;
 constexpr double kTau = 6.283185307179586;
+/// About the gain a source gets at the default osc volume (Q31 units: 1/32 of full scale), as the emulator measured
+constexpr float kTypicalGain = 0x1p26f;
 
 /// The phase increment of @p hz
 uint32_t increment_of(double hz) {
@@ -242,6 +244,12 @@ double t60(std::span<const double> x, double from, double to) {
 	return 60. * (to - from) / db;
 }
 
+/// The T60 a resonator's fundamental is tuned to at @p damping, in seconds (decay_rate(), log2(1000) per T60), so
+/// these follow it as it's retuned
+double expected_t60(float damping) {
+	return 9.96578428 / static_cast<double>(engine::decay_rate(damping)) / kSampleRate;
+}
+
 struct ExciterRender {
 	engine::ExciterState state;
 	std::vector<float> output;
@@ -281,33 +289,38 @@ describe physical(
 
 	    it(
 	        "decays a string in about the time its damping asks, high and dark too", _ {
-		        // Damping 0.25, halfway up its menu: 20 s · 2^−4.5 ≈ 0.88 s. Bright, the loss filter takes nothing
-		        // from the fundamental; dark and high, the loop gain makes up what it takes
+		        // Damping 0.25, halfway up its menu. Bright, the loss filter takes nothing from the fundamental; dark
+		        // and high, the loop gain makes up what it takes
+		        const double asked = expected_t60(0.25f);
 		        for (const auto [hz, tone] : {std::pair{220., 1.f}, std::pair{220., 0.f}, std::pair{1760., 0.f}}) {
 			        Voice voice{Exciter::STRIKE, Resonator::STRING, hz, 0.25f, tone, 0.f};
 			        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 0.6));
-			        expect(t60(out, 0.1, 0.5)).to_be_between(0.88 * 0.75, 0.88 * 1.25);
+			        expect(t60(out, 0.1, 0.5)).to_be_between(asked * 0.75, asked * 1.25);
 		        }
 	        });
 
 	    it(
 	        "rings for a long time undamped", _ {
+		        // Its fundamental at the longest T60 there is; what's measured is the whole sound, whose higher modes
+		        // and harmonics die a little sooner
+		        const double longest = expected_t60(0.f);
 		        for (const Resonator resonator :
 		             {Resonator::STRING, Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
 			        Voice voice{Exciter::STRIKE, resonator, 220., 0.f, 1.f, 0.f};
 			        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 2.5));
-			        expect(t60(out, 0.5, 2.4)).to_be_greater_than(10.);
+			        expect(t60(out, 0.5, 2.4)).to_be_greater_than(longest * 0.85);
 		        }
 	        });
 
 	    it(
 	        "lets a quiet note ring out as long as a loud one", _ {
-		        // Rung 25 dB down from where it was struck (0.37 s at a 0.88 s T60): the modes struck 60 dB down, past
-		        // where a level fixed at −72 dBFS would have cut them; the string 36 dB down, as far as its 16 bits go
+		        // Rung 25 dB down from where it was struck: the modes struck 60 dB down, past where a level fixed at
+		        // −72 dBFS would have cut them; the string 36 dB down, as far as its 16 bits go
+		        const double rung = expected_t60(0.25f) * 25. / 60.;
 		        for (const auto [resonator, gain] :
 		             {std::pair{Resonator::BAR, 0x1p20f}, std::pair{Resonator::STRING, 0x1p24f}}) {
 			        Voice voice{Exciter::STRIKE, resonator, 220., 0.25f, 0.5f, 0.f};
-			        voice.render(static_cast<int>(kSampleRate * 0.37), 128, gain);
+			        voice.render(static_cast<int>(kSampleRate * rung), 128, gain);
 			        expect(voice.state.resonator.quiet).to_be_false();
 		        }
 	        });
@@ -498,24 +511,77 @@ describe physical(
 	        });
 
 	    it(
-	        "starts a struck drum sharp and lets it sag back to its pitch as it dies away", _ {
+	        "stretches a struck drum sharp as it's struck and lets it sag back to its pitch as it dies away", _ {
 		        const uint32_t base = increment_of(220.);
 		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
 			        Voice voice{exciter, Resonator::DRUM, 220., 0.3f, 0.f};
 			        std::vector<uint32_t> used; // each block's, read as the next starts
-			        voice.render(44100, 128, 0x1p22f, false, [&](Voice& v, int done) {
+			        voice.render(44100, 128, kTypicalGain, false, [&](Voice& v, int done) {
 				        if (done > 0) {
 					        used.push_back(v.state.coefficients.payload.modal.increment);
 				        }
 			        });
-			        expect(static_cast<double>(used.front()) / base).to_be_greater_than(1.05);
+			        // Its energy is measured as each block ends, so it's sharpest a block or two after the strike. How
+			        // far depends on how much went in: a strike at timbre 0 is the reference (kPitchDrop), a pluck at
+			        // this pitch puts in less
+			        const auto sharpest = std::max_element(used.begin(), used.begin() + 4);
+			        expect(static_cast<double>(*sharpest) / base)
+			            .to_be_greater_than(exciter == Exciter::STRIKE ? 1.05 : 1.01);
 			        expect(static_cast<double>(used.back()) / base).to_be_less_than(1.001);
-			        bool sagging = true; // never back up once it's been struck
-			        for (size_t b = 1; b < used.size(); b++) {
+			        bool sagging = true; // never back up once it's at its sharpest
+			        for (auto b = static_cast<size_t>(sharpest - used.begin()) + 1; b < used.size(); b++) {
 				        sagging = sagging && used[b] <= used[b - 1];
 			        }
 			        expect(sagging).to_be_true();
 		        }
+	        });
+
+	    it(
+	        "lets a struck drum's pitch fall smoothly once it's struck, not hold and then drop", _ {
+		        // Every block after the strike or pluck is over, while it's more than a cent sharp: lower than the one
+		        // before
+		        const std::array<std::pair<Exciter, float>, 3> hits{
+		            {{Exciter::STRIKE, 0.f}, {Exciter::STRIKE, 1.f}, {Exciter::PLUCK, 0.f}}};
+		        for (const auto [exciter, hardness] : hits) {
+			        Voice voice{exciter, Resonator::DRUM, 130.81, 0.3f, 0.f, hardness};
+			        std::vector<float> stretches; // each block's, once the hit's over
+			        voice.render(22016, 128, kTypicalGain, false, [&](Voice& v, int done) {
+				        if (done > 0 && v.state.exciter.position == engine::ExciterState::kOver) {
+					        stretches.push_back(v.state.resonator.stretch);
+				        }
+			        });
+			        bool falling = true;
+			        for (size_t b = 1; b < stretches.size(); b++) {
+				        if (stretches[b - 1] >= 0.000578f) {
+					        falling = falling && stretches[b] < stretches[b - 1];
+				        }
+			        }
+			        expect(falling).to_be_true();
+			        expect(stretches.size()).to_be_greater_than(100u);
+		        }
+	        });
+
+	    it(
+	        "bends a drum further the more it's struck with, however it gets there", _ {
+		        // Its sharpest over the strike's first blocks
+		        const auto sharpest = [](float hardness, float gain, double hz) {
+			        Voice voice{Exciter::STRIKE, Resonator::DRUM, hz, 0.3f, 0.f, hardness};
+			        float most = 0.f;
+			        voice.render(128 * 8, 128, gain, false,
+			                     [&](Voice& v, int) { most = std::max(most, v.state.resonator.stretch); });
+			        return static_cast<double>(most);
+		        };
+		        // Louder (osc volume, say) or harder (velocity to hardness): each bends it further
+		        expect(sharpest(0.f, kTypicalGain * 2.f, 130.81))
+		            .to_be_greater_than(1.3 * sharpest(0.f, kTypicalGain, 130.81));
+		        expect(sharpest(1.f, kTypicalGain, 130.81))
+		            .to_be_greater_than(1.3 * sharpest(-1.f, kTypicalGain, 130.81));
+		        // But never past twice its depth, however hard
+		        expect(sharpest(1.f, kTypicalGain * 64.f, 130.81)).to_be_less_than(2.0001 * 0.12);
+		        // And the same strike bends it about as far whatever the note
+		        const double low = sharpest(0.f, kTypicalGain, 65.41);
+		        const double high = sharpest(0.f, kTypicalGain, 261.63);
+		        expect(high / low).to_be_between(0.7, 1.4);
 	        });
 
 	    it(
@@ -901,7 +967,8 @@ describe physical(
 		        for (const Resonator resonator :
 		             {Resonator::STRING, Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
 			        Voice voice{Exciter::STRIKE, resonator, 440., 1.f, 0.5f, 0.5f};
-			        voice.render(static_cast<int>(kSampleRate * 0.5)); // fully damped, 40 ms T60: long gone
+			        // Fully damped, three of its T60s: long gone, a bell's hum, which rings on longest, too
+			        voice.render(static_cast<int>(kSampleRate * 3. * expected_t60(1.f)));
 			        expect(voice.state.resonator.quiet).to_be_true();
 			        expect(peak(voice.render(1024))).to_equal(0.);
 			        voice.state.retrigger();

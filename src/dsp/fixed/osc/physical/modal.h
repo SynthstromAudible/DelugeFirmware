@@ -83,10 +83,10 @@ inline constexpr std::array<std::array<Structure, 2>, 3> kFamilies{{
     // An ideal membrane's (the zeros of Bessel's functions), then a timpani's (the air loading it near harmonic)
     {{
         {.ratios  = {1.f,  1.594f, 2.136f, 2.296f, 2.653f, 2.918f, 3.156f, 3.501f},
-         .weights = {0.4f, 0.25f,  0.15f,  0.12f,  0.1f,   0.08f,  0.06f,  0.05f},
+         .weights = {0.4f, 0.25f,  0.2f,  0.18f,  0.1f,   0.08f,  0.06f,  0.05f},
          .damping = 5.f},
         {.ratios  = {1.f,   1.5f, 1.74f, 1.98f, 2.27f, 2.44f, 2.89f, 3.32f},
-         .weights = {0.45f, 0.3f, 0.1f,  0.15f, 0.08f, 0.08f, 0.05f, 0.04f},
+         .weights = {0.45f, 0.3f, 0.1f,  0.15f, 0.12f, 0.12f, 0.05f, 0.04f},
          .damping = 4.f},
     }},
 }};
@@ -112,6 +112,11 @@ static_assert(every_mode_decays(), "a slope too steep for a mode under the funda
 /// order. A drum's head is stretched by the strike, which raises its pitch, and settles back as it dies away
 /// (part.cpp's stretched_increment()). Starting values, to be tuned by ear
 inline constexpr std::array<float, 3> kPitchDrop{0.f, 0.f, 0.12f};
+
+/// The head's energy (part.cpp's modal_stretch(): its modes' amplitude² times their ratio², full scale 1) at which
+/// it's stretched kPitchDrop: the default drum's strike, at timbre 0 and the default osc volume. Twice it stretches
+/// it a third further, and however much more, never past twice kPitchDrop
+inline constexpr float kStretchEnergy = 1.25e-4f;
 
 /// The modes' input level. A mode takes in a pulse's area where a string takes its height, so struck by the same
 /// pulse the modes come out far louder: this brings them down to about the string's level. (Not kInput: the input
