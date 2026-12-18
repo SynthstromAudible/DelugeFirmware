@@ -82,7 +82,7 @@ public:
 	void cycleThroughReverbPresets();
 	char const* getReverbPresetDisplayName(int32_t preset);
 	int32_t getCurrentReverbPreset();
-	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0, int32_t noteRowId = 0);
+	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0, int32_t noteRowId = 0, uint32_t rowLength = 0);
 	// Called for every automated parameter value change during playback, from the audio routine. It only
 	// records a change to a parameter which may be on display; the UI routine then starts the display and
 	// MIDI feedback timers (see handleParamAutomationNotice()), so no GUI code runs on the audio path.
@@ -164,6 +164,8 @@ public:
 	// to first check that the TimelineCounter you're thinking of setting some automation on
 	// == activeModControllableTimelineCounter
 	uint32_t modLength;
+	// The length of the row the held notes are on, round whose end their region wraps to its start
+	uint32_t modRowLength;
 
 	int32_t calculateKnobPosForDisplay(deluge::modulation::params::Kind kind, int32_t paramID, int32_t knobPos);
 	/// What a knob turn on held note pads is doing to the param, shown in the value popup
