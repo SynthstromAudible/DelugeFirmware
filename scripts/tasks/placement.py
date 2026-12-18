@@ -24,6 +24,16 @@ LAYERS = ROOT / "scripts/layers.toml"
 FRAGMENT = ROOT / "src/platform/device/linker/sdram_sections.x"
 KINDS = ("text", "data", "bss", "asserts")
 MEMORIES = ("sdram",)
+# How an entry's pattern finds its symbols: "name", any section whose symbol names the namespace anywhere (so a
+# template instantiated over one of its types, wherever it is defined, comes too); "defined", only the symbols the
+# namespace itself defines: its functions and objects, the entities local to its functions, its classes' vtables and
+# type info, and its statics' guards.
+MATCHES = ("name", "defined")
+DEFINED_PREFIXES = {
+    "text": ("_ZN", "_ZNK", "_ZZN", "_ZZNK"),
+    "data": ("_ZN", "_ZNK", "_ZZN", "_ZZNK", "_ZTVN", "_ZTIN", "_ZTSN"),
+    "bss": ("_ZN", "_ZZN", "_ZZNK", "_ZGVN", "_ZGVZN", "_ZGVZNK"),
+}
 
 
 class PlacementError(Exception):
@@ -38,6 +48,7 @@ class Placement:
     min_text: int = 0
     min_data: int = 0
     min_bss: int = 0
+    match: str = "name"
 
 
 def namespace(path: str) -> str:
@@ -69,6 +80,11 @@ def load(layers_toml: Path) -> list[Placement]:
             )
         if not reason:
             raise PlacementError(f"placement: {path}: every entry says why")
+        match = entry.get("match", "name")
+        if match not in MATCHES:
+            raise PlacementError(
+                f"placement: {path}: match {match!r} is not one of {MATCHES}"
+            )
         out.append(
             Placement(
                 path,
@@ -77,6 +93,7 @@ def load(layers_toml: Path) -> list[Placement]:
                 int(entry.get("min_text", 0)),
                 int(entry.get("min_data", 0)),
                 int(entry.get("min_bss", 0)),
+                match,
             )
         )
     return out
@@ -86,24 +103,36 @@ def _tag(p: Placement) -> str:
     return "_".join(Path(p.path).parts[1:])
 
 
+def patterns(p: Placement, sections: tuple[str, ...], kind: str) -> str:
+    """The input section patterns that take @p p's symbols of @p kind from @p sections."""
+    m = mangled(namespace(p.path))
+    if p.match == "defined":
+        return " ".join(
+            f"{section}.*{prefix}{m}*"
+            for section in sections
+            for prefix in DEFINED_PREFIXES[kind]
+        )
+    return " ".join(f"{section}.*{m}*" for section in sections)
+
+
 def blocks(placements: list[Placement]) -> dict[str, str]:
     text, data, bss, asserts = [], [], [], []
     for p in placements:
-        ns, m, tag = namespace(p.path), mangled(namespace(p.path)), _tag(p)
+        ns, tag = namespace(p.path), _tag(p)
         text += [
             f"/* {ns}: {p.reason} */",
             f"__placement_{tag}_text_start = .;",
-            f"*(.text.*{m}*)",
+            f"*({patterns(p, ('.text',), 'text')})",
             f"__placement_{tag}_text_end = .;",
         ]
         data += [
             f"__placement_{tag}_data_start = .;",
-            f"*(.rodata.*{m}* .data.*{m}*)",
+            f"*({patterns(p, ('.rodata', '.data'), 'data')})",
             f"__placement_{tag}_data_end = .;",
         ]
         bss += [
             f"__placement_{tag}_bss_start = .;",
-            f"*(.bss.*{m}*)",
+            f"*({patterns(p, ('.bss',), 'bss')})",
             f"__placement_{tag}_bss_end = .;",
         ]
         for kind, size, what in (
