@@ -22,6 +22,8 @@
 
 import std.compat;
 
+// Transitional, removed by B: the legacy save writes a document as a Value tree until B.
+
 ValueSerializer::ValueSerializer(Writes writes) : writes_(writes) {
 	setMemoryBased();
 	reset();

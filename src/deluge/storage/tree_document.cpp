@@ -27,6 +27,8 @@
 
 import std.compat;
 
+// Transitional, removed by B: songs and presets open as a parsed Value tree (main's XML and next's JSON) until B.
+
 namespace deluge::storage {
 
 Error TreeDocument::open(std::span<const uint8_t> bytes, bool isJson, char const* firstTagName, char const* altTagName,

@@ -13,8 +13,9 @@ Exit codes: 0 every part marked; 1 a part unmarked, marked with another phase, o
 
 Gate transitional-marks:
     each file of TABLE (the design's item 14: Value's kept number text, the XML reader and tree helpers, the hand codecs
-    on Value, the tree backend on the device, the legacy Value callers in src/project) holds a one-line comment naming
-    the phase that removes it, and no transitional mark under src/ outside src/deluge leaves its phase out
+    on Value, the tree backend on the device, the legacy Value callers in src/project and in src/deluge's load and
+    save) holds a one-line comment naming the phase that removes it, and no transitional mark under src/ outside
+    src/deluge leaves its phase out
 """
 
 from __future__ import annotations
@@ -50,6 +51,12 @@ TABLE: dict[str, str] = {
     "src/project/structure_codec.h": "B",
     "src/project/arp_codec.h": "B",
     "src/project/automation_codec.h": "B",
+    # The legacy Value callers in src/deluge: the document load and save paths that hold a whole Value tree.
+    "src/deluge/storage/tree_document.cpp": "B",
+    "src/deluge/storage/value_serializer.cpp": "B",
+    "src/deluge/storage/load/instrument_load.cpp": "B",
+    "src/deluge/storage/storage_manager.cpp": "B",
+    "src/deluge/model/project_bridge/song_serialization.cpp": "B",
 }
 
 _MARK = re.compile(r"transitional\b.*\bremoved by (A2|B|C|D)\b", re.IGNORECASE)
