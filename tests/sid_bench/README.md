@@ -60,21 +60,21 @@ renderer: they're in the next table.
 | Render | 110 Hz before | 110 Hz after | 1760 Hz before | 1760 Hz after |
 |---|---:|---:|---:|---:|
 | `sid_saw` | 37.1 | 5.8 | 38.0 | 8.7 |
-| `sid_pulse` | 37.6 | 6.1 | 39.3 | 11.8 |
+| `sid_pulse` | 37.6 | 6.0 | 39.3 | 11.8 |
 | `sid_triangle` | 24.1 | 5.3 | 24.1 | 5.3 |
 | `sid_saw_pulse` (both heard) | 75.6 | 12.2 | 79.0 | 23.9 |
-| `sid_saw_sync` | 74.3 | 7.9 | 76.1 | 14.8 |
+| `sid_saw_sync` | 74.3 | 7.8 | 76.1 | 14.7 |
 | `sid_triangle_ring` | 83.7 | 9.1 | 85.5 | 11.4 |
 
 **Noise and the combined waves** (the SID's own renderer, `src/dsp/fixed/osc/sid/oscillator.cpp`)
 
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
-| `sid_noise` | 33.0 | 58.8 |
-| `sid_st_6581` | 79.0 | 79.2 |
-| `sid_pt_8580` | 108.0 | 108.8 |
-| `sid_ps_8580` | 98.1 | 98.9 |
-| `sid_pst_8580` | 98.0 | 98.9 |
+| `sid_noise` | 34.0 | 59.8 |
+| `sid_st_6581` | 77.0 | 77.3 |
+| `sid_pt_8580` | 106.8 | 107.6 |
+| `sid_ps_8580` | 98.1 | 99.0 |
+| `sid_pst_8580` | 99.1 | 100.0 |
 
 **reSID parts for one Deluge voice**
 
@@ -104,7 +104,7 @@ renderer: they're in the next table.
 |---|---:|---:|
 | `sid_saw_f8580` | 25.1 | 28.0 |
 | `sid_saw_f6581` | 46.2 | 49.0 |
-| `sid_saw_pulse_f6581` (both oscillators) | 52.6 | 64.3 |
+| `sid_saw_pulse_f6581` (both oscillators) | 52.5 | 64.3 |
 | `sid_saw_f8580_cfg` (set up every block) | 27.9 | 30.8 |
 | `sid_saw_f6581_cfg` (set up every block) | 49.1 | 52.0 |
 
@@ -127,13 +127,13 @@ Of the 6581's 168 cycles, its two divides took 23. A reciprocal estimate (NEON) 
 | `va_saw_b16` | 25.8 | 28.7 |
 | `va_saw_b13` | 32.0 | 34.9 |
 | `va_saw_square_b13` | 61.9 | 74.0 |
-| `sid_saw_b16` | 23.5 | 26.5 |
-| `sid_saw_b13` | 37.0 | 39.9 |
-| `sid_saw_pulse_b16` | 45.9 | 57.9 |
-| `sid_saw_pulse_b13` | 64.6 | 76.7 |
-| `sid_pt_8580_b13` | 138.5 | 144.1 |
-| `sid_saw_f6581_b13` | 80.9 | 83.9 |
-| `sid_saw_f8580_b13` | 59.4 | 62.3 |
+| `sid_saw_b16` | 23.5 | 26.4 |
+| `sid_saw_b13` | 36.9 | 39.8 |
+| `sid_saw_pulse_b16` | 45.7 | 57.7 |
+| `sid_saw_pulse_b13` | 64.5 | 76.5 |
+| `sid_pt_8580_b13` | 137.6 | 143.2 |
+| `sid_saw_f6581_b13` | 80.9 | 83.8 |
+| `sid_saw_f8580_b13` | 59.3 | 62.3 |
 
 Each render's cost a call and a sample, from the same render in 128- and 16-sample calls at 110 Hz:
 
@@ -141,9 +141,9 @@ Each render's cost a call and a sample, from the same render in 128- and 16-samp
 |---|---:|---:|
 | `va_saw` | 309 | 6.4 |
 | `va_saw_square` | 591 | 13.0 |
-| `sid_saw` | 323 | 3.3 |
-| `sid_saw_pulse` | 615 | 7.4 |
-| `sid_saw_f6581` | 375 | 43.3 |
+| `sid_saw` | 322 | 3.3 |
+| `sid_saw_pulse` | 613 | 7.4 |
+| `sid_saw_f6581` | 374 | 43.3 |
 
 An oscillator costs about 310 instructions a call in either engine, in the VA driver they share, against a few a sample
 for a plain wave's own work: in the 12 to 16-sample calls the Deluge makes with a few voices playing, most of it. A

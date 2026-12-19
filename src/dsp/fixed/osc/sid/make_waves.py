@@ -9,9 +9,10 @@ indexed by the triangle's top 11 bits (reSID's output_P_T()), so only its first 
 along the saw like the others, a whole cycle of 4096, up then mirrored back down, so the oscillator reads it as it
 reads them.
 
-Each is written as its running sums (waves.h's RunningSums): the sum of the entries before each, modulo 2^16, and
-every 256th exactly. The oscillator reads a wave's average over a sample's stretch of phase from them, and a single
-entry as the difference of two.
+Each is written as its running sums (waves.h's RunningSums): the sum of the entries before each. The oscillator reads
+a wave's average over a sample's stretch of phase from them, and a single entry as the difference of two. Most entries
+are 0, so the sums are written by blocks of 16 entries: for each block, one word of the sum before it and where in a
+pool its sums within it start, where every block of 16 zeros shares the first.
 """
 
 import pathlib
@@ -24,6 +25,7 @@ TABLES = [
     ("pulse_saw_triangle", "_PST", 4096),
 ]
 CHIPS = [("k6581", "6581"), ("k8580", "8580")]
+BLOCK = 16  # waves.h's RunningSums::kBlock
 
 
 def rows(values, per_row):
@@ -57,16 +59,32 @@ def main() -> None:
             if size == 2048:
                 values = values + values[::-1]
             size = len(values)
-            sums = [0]
-            for value in values:
-                sums.append(sums[-1] + value)
-            out.append(f"constexpr uint16_t {chip_name}_{field}[{size + 1}] = {{")
-            out += rows([s & 0xFFFF for s in sums], 16)
+            if size != 4096:
+                sys.exit(f"{field}: {size} entries, expected 4096")
+            # Per block: the sum before it, and its place in the pool of the sums within it (BLOCK + 1, its total
+            # last). The cycle's end is a block of its own, the zeros'
+            blocks, pool = [], [[0] * (BLOCK + 1)]
+            total = 0
+            for start in range(0, size + BLOCK, BLOCK):
+                within = [0]
+                for value in values[start : start + BLOCK]:
+                    within.append(within[-1] + value)
+                within += [within[-1]] * (BLOCK + 1 - len(within))
+                if within not in pool:
+                    pool.append(within)
+                blocks.append((total << 12) | (pool.index(within) * (BLOCK + 1)))
+                total += within[-1]
+            if len(pool) * (BLOCK + 1) > 4096 or total >= 1 << 20:
+                sys.exit(f"{field}: doesn't fit a block's word")
+            out.append(
+                f"constexpr uint32_t {chip_name}_{field}_blocks[{len(blocks)}] = {{"
+            )
+            out += rows(blocks, 9)
             out.append("};")
             out.append(
-                f"constexpr uint32_t {chip_name}_{field}_every_256[{size // 256 + 1}] = {{"
+                f"constexpr uint16_t {chip_name}_{field}_pool[{len(pool) * (BLOCK + 1)}] = {{"
             )
-            out += rows(sums[::256], 9)
+            out += rows([s for block in pool for s in block], BLOCK + 1)
             out.append("};")
             out.append("")
     out.append("} // namespace")
@@ -75,7 +93,7 @@ def main() -> None:
         out.append(f"const CombinedWaves {chip_name}Waves{{")
         for field, _, _ in TABLES:
             out.append(
-                f"    .{field} = {{{chip_name}_{field}, {chip_name}_{field}_every_256}},"
+                f"    .{field} = {{{chip_name}_{field}_blocks, {chip_name}_{field}_pool}},"
             )
         out.append("};")
         out.append("")

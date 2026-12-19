@@ -65,19 +65,32 @@ constexpr bool is_combined(Wave wave) {
 	       || wave == Wave::PULSE_SAW_TRIANGLE;
 }
 
-/// A sampled wave's 8-bit entries (the output's top 8), kept as their running sums: each the sum of the entries before
-/// it. So a stretch's sum is two reads whatever its length, and an entry the difference of two. Each sum is kept
-/// modulo 2^16, and every 256th exactly, which a stretch within 256 entries never needs
+/// A sampled wave's 4096 8-bit entries (the output's top 8), kept as their running sums: each the sum of the entries
+/// before it. So a stretch's sum is two reads whatever its length, and an entry the difference of two. Most entries
+/// are 0, so the sums are kept by blocks of 16 entries: for each, one word of the sum before it and where in a pool its
+/// sums within it start, where every block of 16 zeros shares the first
 struct RunningSums {
-	const uint16_t* sums;      ///< The sum before entry i, modulo 2^16: one more than there are entries
-	const uint32_t* every_256; ///< The sum before entry 256k, exactly
+	static constexpr uint32_t kBlock = 16;
+	static constexpr uint32_t kInPool = kBlock + 1; ///< A block's sums in the pool, its total last
 
-	/// The sum of the entries before @p i (0 to the number of entries)
-	[[nodiscard]] uint32_t before(uint32_t i) const {
-		return every_256[i >> 8] + static_cast<uint16_t>(sums[i] - sums[i & ~255u]);
+	/// Each block's sum before it (to 2^20), then where in the pool its sums start in the bottom 12 bits: 4096 / 16
+	/// blocks, then the cycle's end
+	const uint32_t* blocks;
+	const uint16_t* pool;
+
+	/// The sum of the entries before @p i (0 to 4096)
+	[[nodiscard]] uint32_t before(uint32_t i) const { return (blocks[i / kBlock] >> 12) + within(i)[0]; }
+	/// Entry @p i (0 to 4095)
+	[[nodiscard]] uint32_t at(uint32_t i) const {
+		const uint16_t* sums = within(i);
+		return sums[1] - sums[0];
 	}
-	/// Entry @p i
-	[[nodiscard]] uint32_t at(uint32_t i) const { return static_cast<uint16_t>(sums[i + 1] - sums[i]); }
+
+private:
+	/// The sums within @p i's block, from @p i's
+	[[nodiscard]] const uint16_t* within(uint32_t i) const {
+		return pool + (blocks[i / kBlock] & 0xFFF) + (i % kBlock);
+	}
 };
 
 /// A chip's combined waveforms, as reSID sampled them from the chip, each 4096 entries along the saw: pulse+triangle,
