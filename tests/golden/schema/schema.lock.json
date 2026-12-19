@@ -1,5 +1,5 @@
 {
- "revision": 13,
+ "revision": 14,
  "records": [
   {
    "name": "transport",
@@ -294,7 +294,7 @@
      "key": "state",
      "kind": "plugin",
      "plugin": "deluge.instrument",
-     "version": 1
+     "version": 2
     }
    ]
   },
@@ -1086,7 +1086,7 @@
      "value": {
       "kind": "plugin",
       "plugin": "deluge.effects/track",
-      "version": 1
+      "version": 2
      }
     },
     {
@@ -1235,7 +1235,7 @@
      "value": {
       "kind": "plugin",
       "plugin": "deluge.effects/track",
-      "version": 1
+      "version": 2
      }
     },
     {
@@ -2294,7 +2294,7 @@
      "key": "masterEffects",
      "kind": "plugin",
      "plugin": "deluge.effects/master",
-     "version": 1
+     "version": 2
     },
     {
      "key": "params",
@@ -2942,6 +2942,944 @@
      "key": "legacyNoticeShown",
      "kind": "scalar",
      "form": "bool"
+    }
+   ]
+  },
+  {
+   "name": "delay",
+   "open": false,
+   "fields": [
+    {
+     "key": "pingPong",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "type",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "off",
+      "digital",
+      "analog"
+     ]
+    },
+    {
+     "key": "syncLevel",
+     "kind": "scalar",
+     "form": "syncLevel"
+    },
+    {
+     "key": "syncType",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "0",
+      "10",
+      "19"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sidechain",
+   "open": false,
+   "fields": [
+    {
+     "key": "attack",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    },
+    {
+     "key": "release",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    },
+    {
+     "key": "syncLevel",
+     "kind": "scalar",
+     "form": "syncLevel"
+    },
+    {
+     "key": "syncType",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "0",
+      "10",
+      "19"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "audioCompressor",
+   "open": false,
+   "fields": [
+    {
+     "key": "attack",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    },
+    {
+     "key": "release",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    },
+    {
+     "key": "thresh",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    },
+    {
+     "key": "ratio",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    },
+    {
+     "key": "compHPF",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    },
+    {
+     "key": "compBlend",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 2147483647
+    }
+   ]
+  },
+  {
+   "name": "stutter",
+   "open": false,
+   "fields": [
+    {
+     "key": "quantized",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "reverse",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "pingPong",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "useSongStutter",
+     "kind": "scalar",
+     "form": "bool"
+    }
+   ]
+  },
+  {
+   "name": "effects",
+   "open": false,
+   "fields": [
+    {
+     "key": "modFXType",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "none",
+      "flanger",
+      "chorus",
+      "phaser",
+      "StereoChorus",
+      "TapeWarble",
+      "dimension",
+      "grainFX"
+     ]
+    },
+    {
+     "key": "lpfMode",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "12dB",
+      "24dB",
+      "24dBDrive",
+      "SVF_Band",
+      "SVF_Notch",
+      "Off"
+     ]
+    },
+    {
+     "key": "hpfMode",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "SVF_Band",
+      "SVF_Notch",
+      "HPLadder",
+      "Off"
+     ]
+    },
+    {
+     "key": "filterRoute",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "H2L",
+      "L2H",
+      "PARA"
+     ]
+    },
+    {
+     "key": "clippingAmount",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 15
+    },
+    {
+     "key": "delay",
+     "kind": "record",
+     "record": "delay"
+    },
+    {
+     "key": "sidechain",
+     "kind": "record",
+     "record": "sidechain"
+    },
+    {
+     "key": "audioCompressor",
+     "kind": "record",
+     "record": "audioCompressor"
+    },
+    {
+     "key": "stutter",
+     "kind": "record",
+     "record": "stutter"
+    }
+   ]
+  },
+  {
+   "name": "chainNode",
+   "open": false,
+   "fields": [
+    {
+     "key": "effects",
+     "kind": "record",
+     "record": "effects"
+    },
+    {
+     "key": "modFXCurrentParam",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "depth",
+      "feedback",
+      "offset"
+     ]
+    },
+    {
+     "key": "currentFilterType",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "lpf",
+      "hpf",
+      "eq"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unison",
+   "open": false,
+   "fields": [
+    {
+     "key": "num",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 1,
+     "max": 8
+    },
+    {
+     "key": "detune",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 50
+    },
+    {
+     "key": "spread",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 50
+    }
+   ]
+  },
+  {
+   "name": "voicing",
+   "open": false,
+   "fields": [
+    {
+     "key": "polyphonic",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "auto",
+      "poly",
+      "mono",
+      "legato",
+      "choke"
+     ]
+    },
+    {
+     "key": "maxVoices",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 1,
+     "max": 127
+    },
+    {
+     "key": "voicePriority",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    {
+     "key": "transpose",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -96,
+     "max": 96
+    },
+    {
+     "key": "cents",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -50,
+     "max": 50
+    },
+    {
+     "key": "unison",
+     "kind": "record",
+     "record": "unison"
+    }
+   ]
+  },
+  {
+   "name": "pitch",
+   "open": false,
+   "fields": [
+    {
+     "key": "transpose",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -96,
+     "max": 96
+    },
+    {
+     "key": "cents",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -50,
+     "max": 50
+    },
+    {
+     "key": "retrigPhase",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": -9223372036854775808,
+      "max": 9223372036854775807
+     }
+    }
+   ]
+  },
+  {
+   "name": "va",
+   "open": false,
+   "fields": [
+    {
+     "key": "pitch",
+     "kind": "record",
+     "record": "pitch"
+    },
+    {
+     "key": "shape",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "sine",
+      "triangle",
+      "square",
+      "analogSquare",
+      "saw",
+      "analogSaw",
+      "supersaw"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "zone",
+   "open": false,
+   "fields": [
+    {
+     "key": "start",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -9223372036854775808,
+     "max": 9223372036854775807
+    },
+    {
+     "key": "end",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -9223372036854775808,
+     "max": 9223372036854775807
+    },
+    {
+     "key": "loopStart",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "loopEnd",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    }
+   ]
+  },
+  {
+   "name": "range",
+   "open": false,
+   "fields": [
+    {
+     "key": "topNote",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -32768,
+     "max": 32767
+    },
+    {
+     "key": "fileName",
+     "kind": "scalar",
+     "form": "text"
+    },
+    {
+     "key": "zone",
+     "kind": "record",
+     "record": "zone"
+    },
+    {
+     "key": "transpose",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -96,
+     "max": 96
+    },
+    {
+     "key": "cents",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -50,
+     "max": 50
+    }
+   ]
+  },
+  {
+   "name": "wavetable",
+   "open": false,
+   "fields": [
+    {
+     "key": "pitch",
+     "kind": "record",
+     "record": "pitch"
+    },
+    {
+     "key": "ranges",
+     "kind": "list",
+     "element": {
+      "kind": "record",
+      "record": "range"
+     }
+    }
+   ]
+  },
+  {
+   "name": "playback",
+   "open": false,
+   "fields": [
+    {
+     "key": "loopMode",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ]
+    },
+    {
+     "key": "timeStretchAmount",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -48,
+     "max": 48
+    },
+    {
+     "key": "linearInterpolation",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "timeStretchEnable",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "reversed",
+     "kind": "scalar",
+     "form": "bool"
+    }
+   ]
+  },
+  {
+   "name": "sample",
+   "open": false,
+   "fields": [
+    {
+     "key": "playback",
+     "kind": "record",
+     "record": "playback"
+    },
+    {
+     "key": "ranges",
+     "kind": "list",
+     "element": {
+      "kind": "record",
+      "record": "range"
+     }
+    }
+   ]
+  },
+  {
+   "name": "input",
+   "open": false,
+   "fields": [
+    {
+     "key": "pitch",
+     "kind": "record",
+     "record": "pitch"
+    },
+    {
+     "key": "channel",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "inLeft",
+      "inRight",
+      "inStereo"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "dual",
+   "open": false,
+   "fields": [
+    {
+     "key": "slots",
+     "kind": "list",
+     "capacity": 2,
+     "element": {
+      "kind": "variant",
+      "alternatives": [
+       {
+        "word": "va",
+        "record": "va"
+       },
+       {
+        "word": "wavetable",
+        "record": "wavetable"
+       },
+       {
+        "word": "sample",
+        "record": "sample"
+       },
+       {
+        "word": "input",
+        "record": "input"
+       }
+      ]
+     }
+    },
+    {
+     "key": "oscillatorSync",
+     "kind": "scalar",
+     "form": "bool"
+    }
+   ]
+  },
+  {
+   "name": "subtractive",
+   "open": false,
+   "fields": [
+    {
+     "key": "oscillators",
+     "kind": "record",
+     "record": "dual"
+    }
+   ]
+  },
+  {
+   "name": "ringmod",
+   "open": false,
+   "fields": [
+    {
+     "key": "oscillators",
+     "kind": "record",
+     "record": "dual"
+    }
+   ]
+  },
+  {
+   "name": "fm",
+   "open": false,
+   "fields": [
+    {
+     "key": "carriers",
+     "kind": "list",
+     "capacity": 2,
+     "element": {
+      "kind": "record",
+      "record": "pitch"
+     }
+    },
+    {
+     "key": "modulators",
+     "kind": "list",
+     "capacity": 2,
+     "element": {
+      "kind": "record",
+      "record": "pitch"
+     }
+    },
+    {
+     "key": "oscillatorSync",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "toModulator1",
+     "kind": "scalar",
+     "form": "bool"
+    }
+   ]
+  },
+  {
+   "name": "dxPatch",
+   "open": false,
+   "fields": [
+    {
+     "key": "params",
+     "kind": "scalar",
+     "form": "hex",
+     "bytes": 156
+    },
+    {
+     "key": "engineMode",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 255
+    },
+    {
+     "key": "randomDetune",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -2147483648,
+     "max": 2147483647
+    }
+   ]
+  },
+  {
+   "name": "dx7",
+   "open": false,
+   "fields": [
+    {
+     "key": "pitch",
+     "kind": "record",
+     "record": "pitch"
+    },
+    {
+     "key": "patch",
+     "kind": "optional",
+     "value": {
+      "kind": "record",
+      "record": "dxPatch"
+     }
+    }
+   ]
+  },
+  {
+   "name": "lfo",
+   "open": false,
+   "fields": [
+    {
+     "key": "type",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "sine",
+      "triangle",
+      "square",
+      "saw",
+      "sah",
+      "rwalk",
+      "warbler"
+     ]
+    },
+    {
+     "key": "syncType",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "0",
+      "10",
+      "19"
+     ]
+    },
+    {
+     "key": "syncLevel",
+     "kind": "scalar",
+     "form": "syncLevel"
+    }
+   ]
+  },
+  {
+   "name": "envelope",
+   "open": false,
+   "fields": [
+    {
+     "key": "mode",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "adsr",
+      "ahd",
+      "ar",
+      "mpe"
+     ]
+    },
+    {
+     "key": "curve",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -50,
+     "max": 50
+    },
+    {
+     "key": "follow",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "z",
+      "y"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "composed",
+   "open": false,
+   "fields": [
+    {
+     "key": "voicing",
+     "kind": "record",
+     "record": "voicing"
+    },
+    {
+     "key": "engine",
+     "kind": "variant",
+     "alternatives": [
+      {
+       "word": "subtractive",
+       "record": "subtractive"
+      },
+      {
+       "word": "ringmod",
+       "record": "ringmod"
+      },
+      {
+       "word": "fm",
+       "record": "fm"
+      },
+      {
+       "word": "dx7",
+       "record": "dx7"
+      }
+     ]
+    },
+    {
+     "key": "instrumentLfos",
+     "kind": "list",
+     "capacity": 2,
+     "element": {
+      "kind": "record",
+      "record": "lfo"
+     }
+    },
+    {
+     "key": "voiceLfos",
+     "kind": "list",
+     "capacity": 2,
+     "element": {
+      "kind": "record",
+      "record": "lfo"
+     }
+    },
+    {
+     "key": "envelopes",
+     "kind": "list",
+     "capacity": 4,
+     "element": {
+      "kind": "record",
+      "record": "envelope"
+     }
+    },
+    {
+     "key": "effects",
+     "kind": "record",
+     "record": "effects"
+    }
+   ]
+  },
+  {
+   "name": "slotMemory",
+   "open": false,
+   "fields": [
+    {
+     "key": "parked",
+     "kind": "optional",
+     "value": {
+      "kind": "variant",
+      "alternatives": [
+       {
+        "word": "va",
+        "record": "va"
+       },
+       {
+        "word": "wavetable",
+        "record": "wavetable"
+       },
+       {
+        "word": "sample",
+        "record": "sample"
+       },
+       {
+        "word": "input",
+        "record": "input"
+       }
+      ]
+     }
+    },
+    {
+     "key": "playback",
+     "kind": "record",
+     "record": "playback"
+    },
+    {
+     "key": "ranges",
+     "kind": "list",
+     "element": {
+      "kind": "record",
+      "record": "range"
+     }
+    },
+    {
+     "key": "samplePitch",
+     "kind": "record",
+     "record": "pitch"
+    }
+   ]
+  },
+  {
+   "name": "recall",
+   "open": false,
+   "fields": [
+    {
+     "key": "slots",
+     "kind": "list",
+     "capacity": 2,
+     "element": {
+      "kind": "record",
+      "record": "slotMemory"
+     }
+    },
+    {
+     "key": "modulators",
+     "kind": "list",
+     "capacity": 2,
+     "element": {
+      "kind": "record",
+      "record": "pitch"
+     }
+    },
+    {
+     "key": "toModulator1",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "oscillatorSync",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "dx7",
+     "kind": "record",
+     "record": "dx7"
+    }
+   ]
+  },
+  {
+   "name": "sound",
+   "open": false,
+   "fields": [
+    {
+     "key": "plays",
+     "kind": "record",
+     "record": "composed"
+    },
+    {
+     "key": "recall",
+     "kind": "record",
+     "record": "recall"
     }
    ]
   }

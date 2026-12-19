@@ -66,6 +66,7 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 
+using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;
 
 Session session{};

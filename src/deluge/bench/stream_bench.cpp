@@ -34,6 +34,9 @@
 
 import std.compat;
 
+using deluge::storage::load::songLoader;
+using deluge::storage::load::SongLoadOutcome;
+
 namespace deluge::bench {
 
 namespace render_profile {

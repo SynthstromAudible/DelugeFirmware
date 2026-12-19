@@ -168,7 +168,8 @@ bool g_settingApplied = false;
 
 /// The load is over once the blank song has asked for its preset and nothing it asked for is still in flight.
 void stepLoading() {
-	const bool loaded = !currentSong->blankPresetPending && !deluge::gui::instrumentLoad.acquisitionInFlight();
+	const bool loaded =
+	    !currentSong->blankPresetPending && !deluge::storage::load::instrumentLoad.acquisitionInFlight();
 	switch (g_wait.poll(loaded)) {
 	case WaitState::Pending:
 		return;

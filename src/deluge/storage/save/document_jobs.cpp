@@ -1,26 +1,26 @@
 #include "storage/save/document_jobs.h"
 #include "base/error.h"
-#include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "project/lane_write_scope.h"
 
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "model/clip/clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/preset_rebase.h"
 #include "model/song/song.h"
+#include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
+#include "project/lane_write_scope.h"
+#include "serialization/value.h"
+#include "storage/load/pattern_io.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
-#include "util/notify.h"
+#include "util/outcome.h"
 #include "util/string.h"
 
 import std;
-
-namespace deluge::gui::save {
+namespace deluge::storage::save {
 
 namespace {
 
@@ -30,7 +30,8 @@ namespace {
 	if (currentSong->getInstrumentFromPresetSlot(type, 0, 0, request.enteredText.c_str(), request.dirPath.c_str(),
 	                                             false)
 	    != nullptr) {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_SAME_NAME, 0, false);
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::SaveNameTaken,
+		                       deluge::outcome::document(deluge::base::notify::Document::Instrument));
 		return false;
 	}
 	currentSong->deleteHibernatingInstrumentWithSlot(type, request.enteredText.c_str());
@@ -41,10 +42,10 @@ namespace {
 /// baselines, and a refusal is shown after "preset saved", the file being saved whatever happens to them (#5425's).
 void preset_saved(const DocumentJob& job) {
 	const Error error = job.written ? deluge::model::rebase_to_preset(*currentSong, *job.written) : Error::NONE;
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_PRESET_SAVED,
-	                             deluge::base::notify::Notice::Kind::Console);
+	deluge::outcome::raise(deluge::base::notify::OutcomeKind::Saved,
+	                       deluge::outcome::document(deluge::base::notify::Document::Instrument));
 	if (error != Error::NONE) {
-		deluge::base::notify::notice(error);
+		deluge::outcome::failed(error, deluge::base::notify::Where::PresetSave);
 	}
 }
 
@@ -68,8 +69,7 @@ bool serialize(DocumentJob& job) {
 	switch (job.kind) {
 	case DocumentKind::Pattern:
 		// The notes the clip view shows.
-		deluge::gui::shell_host::write_pattern(smSerializer, deluge::gui::shell_host::shown_clip_window(),
-		                                       job.selected_drum_only);
+		deluge::storage::load::pattern_io().write(smSerializer, job.selected_drum_only);
 		return true;
 	case DocumentKind::MidiDevice:
 		if (job.instrument == nullptr || job.instrument->type != OutputType::MIDI_OUT) {
@@ -124,8 +124,8 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 	    deluge::project::LaneWrite::Load}; // a save names the written file in its owner's record
 	switch (job.kind) {
 	case DocumentKind::Pattern:
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_PATTERN_SAVED,
-		                             deluge::base::notify::Notice::Kind::Console);
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::Saved,
+		                       deluge::outcome::document(deluge::base::notify::Document::Pattern));
 		return;
 	case DocumentKind::MidiDevice:
 		// The track takes the written file as its definition.
@@ -133,8 +133,8 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 			deluge::edits::trackSettingFor(*job.instrument, "deviceDefinitionFileName",
 			                               deluge::serialization::Value::make_text(std::string{request.filePath}));
 		}
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_SAVED,
-		                             deluge::base::notify::Notice::Kind::Console);
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::Saved,
+		                       deluge::outcome::document(deluge::base::notify::Document::MidiDevice));
 		return;
 	case DocumentKind::InstrumentPreset:
 		if (job.instrument != nullptr) {
@@ -182,4 +182,4 @@ const char* verify_tail(const DocumentJob& job) {
 	return nullptr;
 }
 
-} // namespace deluge::gui::save
+} // namespace deluge::storage::save

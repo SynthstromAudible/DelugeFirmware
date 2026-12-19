@@ -19,6 +19,8 @@ struct Services {
 	Service* mod_knobs = &null_service();
 	Service* global_controls = &null_service();
 	Service* midi_learn = &null_service();
+	Service* load_save = &null_service(); ///< presents loads, saves, imports and failures; not routed
+	Service* edits = &null_service();     ///< presents instrument, output and session-edit outcomes; not routed
 };
 
 /// @brief The shell's routing chain: the top scene, then the mod-knob bar, then the global

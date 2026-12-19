@@ -40,6 +40,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -503,6 +504,4 @@ describe param_schema("the param state in the clean format", ${
 });
 // clang-format on
 
-int param_schema_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(param_schema).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(param_schema_spec, param_schema)

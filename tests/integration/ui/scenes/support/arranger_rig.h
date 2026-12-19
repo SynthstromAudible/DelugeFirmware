@@ -73,7 +73,6 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/load/instrument_load.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -448,7 +447,7 @@ struct Rig {
 			deluge::modulation::commitBeforeJob(*f.song);
 		}
 		actionLogger.deleteAllLogs();
-		deluge::gui::session_model::restart_track_hues();
+		deluge::model::session_model::restart_track_hues();
 		Song* const previous = f.song;
 		// A new audio track's input as a boot with no audio track picks it (left), not the one the last case chose nor
 		// one read off the song being replaced, which is still the current song while this one is built.

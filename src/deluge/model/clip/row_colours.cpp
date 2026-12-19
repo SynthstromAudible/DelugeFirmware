@@ -3,7 +3,7 @@
 #include "io/midi/device_specific/specific_midi_device.h"
 import std.compat;
 
-namespace deluge::gui::ui {
+namespace deluge::model {
 
 namespace {
 uint32_t hook_count = 0;
@@ -18,4 +18,4 @@ uint32_t row_colour_hook_count() {
 	return hook_count;
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::model

@@ -2,10 +2,12 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/song_actions_port.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
@@ -19,7 +21,6 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
-#include "storage/load/song_actions.h"
 #include "util/c_string.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
@@ -38,7 +39,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 		const Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
 		    && (instrumentClipIs(drawing) || automation_is(drawing))) {
-			deluge::gui::ui::row_colours_changed();
+			deluge::model::row_colours_changed();
 		}
 	}
 	// The clip view peeks fill notes while fill is held.
@@ -155,7 +156,9 @@ void drain_notifications() {
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it, a knob
 	// turn's popup shows.
 	if (const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
-	    root != nullptr && getCurrentUI() == root && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0)) {
+	    root != nullptr && getCurrentUI() == root
+	    && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0
+	        || deluge::base::notify::outcomes().size() != 0)) {
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 }

@@ -3,6 +3,7 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/lane_change.h"
 #include "model/lane_owner.h"
@@ -13,6 +14,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
@@ -270,6 +272,25 @@ describe notify_target("a param notify through a lane target", ${
 			play(std::numeric_limits<int32_t>::max());
 			expect(deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES))
 			    .to_equal(before + 2, "silent before, sounding now: one re-patch");
+			spec::make_current(nullptr);
+		});
+
+		it("re-patches from the render without reading the model's cables or lanes", _ {
+			spec::SongFixture f = spec::make_synth_song();
+			spec::make_current(f.song);
+			make_clip_active(f);
+			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
+			ModelStackWithAutoParam* stack = patched_param(f, a, params::LOCAL_OSC_A_VOLUME);
+			deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), std::numeric_limits<int32_t>::max());
+			const uint32_t patches = deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES);
+			const uint32_t reads = deluge::modulation::renderModelReads;
+			{
+				const deluge::memory::RenderBlock block;
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), std::numeric_limits<int32_t>::min());
+			}
+			expect(deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES)).to_equal(patches + 1, "the crossing re-patches");
+			expect(deluge::modulation::renderModelReads - reads).to_equal(0u);
+			deluge::modulation::applyLaneRequests(); // the render's request lands, as at the next job
 			spec::make_current(nullptr);
 		});
 	});

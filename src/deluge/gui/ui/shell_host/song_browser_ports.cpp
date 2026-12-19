@@ -35,7 +35,13 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 
+using deluge::storage::load::recordLastOpened;
+using deluge::storage::load::songLoader;
+using deluge::storage::load::SongLoader;
 using deluge::ui::gfx::Color;
+
+using deluge::storage::save::SongSaveEvent;
+using deluge::storage::save::songSaver;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -84,7 +90,7 @@ public:
 class HostSongSave final : public deluge::ui::scenes::bind::SongSave {
 public:
 	[[nodiscard]] std::expected<void, SaveRefusal> save(const SaveRequest& request) override {
-		if (deluge::gui::save::anySaveInFlight()) {
+		if (deluge::storage::save::anySaveInFlight()) {
 			return std::unexpected(SaveRefusal::InFlight);
 		}
 		if (overdubs_pending()) {
@@ -143,8 +149,6 @@ void HostSongSave::heard(SongSaveEvent event, const deluge::storage::SaveRequest
 		self.outcome_ = SaveOutcome{.result = SaveResult::Saved};
 		return;
 	case SongSaveEvent::Exists:
-		// The browser asks to overwrite; the "Saving" animation the save raised goes first.
-		deluge::base::notify::notice_clear_working();
 		self.outcome_ = SaveOutcome{.result = SaveResult::Exists};
 		return;
 	case SongSaveEvent::Refused:

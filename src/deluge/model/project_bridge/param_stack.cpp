@@ -583,7 +583,7 @@ std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::P
 		// relocates its own.
 		if (project::DocParamManager* const tree = edits::tree_manager_at(song.project, address)) {
 			if (std::optional<project::DocParamSet>* const store = storeFor(*tree, params::Kind::Expression)) {
-				project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+				const project::EditGuard guard{project::ModelEdit::ParamStore};
 				store->reset();
 			}
 		}

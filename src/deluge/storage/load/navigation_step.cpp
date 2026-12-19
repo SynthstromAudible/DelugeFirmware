@@ -18,7 +18,7 @@
 #include "storage/load/navigation_step.h"
 import std.compat;
 
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 namespace {
 
@@ -92,4 +92,4 @@ NavigationDecision movePile(std::span<const NavigationItem> items, int32_t lande
 	return walkFrom(items, landed + offset, offset, skipInSong, wrapped);
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

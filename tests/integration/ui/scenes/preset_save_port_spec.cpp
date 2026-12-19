@@ -27,19 +27,18 @@
 
 #include "definitions_cxx.hpp"
 #include "serialization/value.h"
-#include "ui/scenes/bind/ports/preset_save.h"
-#include "ui/scenes/bind/ports/song_save.h"
 #include <expected>
-#include <string_view>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+using deluge::storage::save::documentSaver;
 
 namespace {
 
 namespace fx = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
-namespace seams = deluge::gui::save::seams;
+namespace seams = deluge::storage::save::seams;
 
 seams::DocumentSaveAnswer g_answer = seams::DocumentSaveAnswer::Saved;
 
@@ -55,7 +54,7 @@ struct Scope {
 		song.instrument->name = "BASS";
 		song.instrument->dirPath = "SYNTHS";
 		fx::make_current(song.song);
-		deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+		deluge::gui::shell_host::bind_preset_save({.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
 		                                           .output_type = OutputType::SYNTH,
 		                                           .instrument = song.instrument,
 		                                           .clip = song.clip});
@@ -143,7 +142,7 @@ describe preset_save_port("the host's preset saver", $ {
 			drum->set_path("SYNTHS/DRUMS");
 		}
 		NoteRow* const row = kit.clip->getNoteRowForDrum(drum);
-		deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::KitRow,
+		deluge::gui::shell_host::bind_preset_save({.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                           .output_type = OutputType::SYNTH,
 		                                           .drum = drum,
 		                                           .params = row != nullptr ? &row->paramManager : nullptr});

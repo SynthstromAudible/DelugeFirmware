@@ -29,6 +29,21 @@ enum class SyncType : uint8_t {
 	Dotted = 19,
 };
 
+/// @brief The sync type a stored number names: Triplet and Dotted by their numbers, Even for any other, as the
+///        device plays a number it does not name.
+/// @param number The stored number.
+/// @return Its sync type.
+[[nodiscard]] constexpr SyncType sync_type_from(int32_t number) {
+	switch (number) {
+	case std::to_underlying(SyncType::Triplet):
+		return SyncType::Triplet;
+	case std::to_underlying(SyncType::Dotted):
+		return SyncType::Dotted;
+	default:
+		return SyncType::Even;
+	}
+}
+
 /// @brief A synced rate as a note length. The names hold at the default resolution; the song's tick magnitude
 /// shifts the actual length. Saved as integers 0–9, converted relative to the magnitude by the song.
 enum class SyncLevel : uint8_t {

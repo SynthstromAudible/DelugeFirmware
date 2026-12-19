@@ -1,3 +1,4 @@
+#include "allocation_count.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/descriptor.h"
@@ -24,27 +25,10 @@
 #include <utility>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
-namespace {
-/// Every plain allocation in this binary, counted.
-std::size_t g_allocations = 0;
-} // namespace
-
-void* operator new(std::size_t bytes) {
-	++g_allocations;
-	if (void* p = std::malloc(bytes == 0 ? 1 : bytes)) {
-		return p;
-	}
-	throw std::bad_alloc{};
-}
-void operator delete(void* p) noexcept {
-	std::free(p);
-}
-void operator delete(void* p, std::size_t /*bytes*/) noexcept {
-	std::free(p);
-}
-
+using deluge::serialization::test::allocations;
 using namespace deluge::serialization;
 using namespace deluge::serialization::schema;
 using namespace deluge::serialization::schema::test;
@@ -110,19 +94,19 @@ Value track_document(std::size_t count) {
 
 /// The allocations decoding @p document makes.
 std::size_t allocations_to_decode(const Value& document) {
-	const std::size_t before = g_allocations;
+	const std::size_t before = allocations();
 	const auto back = decode(kTrackSchema, document);
-	return back.has_value() ? g_allocations - before : 0;
+	return back.has_value() ? allocations() - before : 0;
 }
 
 /// The allocations a vector of @p count positions makes, appended one at a time as the walk appends them.
 std::size_t allocations_of_positions(std::size_t count) {
-	const std::size_t before = g_allocations;
+	const std::size_t before = allocations();
 	std::vector<Position> positions;
 	for (std::size_t i = 0; i < count; ++i) {
 		positions.emplace_back();
 	}
-	return g_allocations - before;
+	return allocations() - before;
 }
 
 /// Every record descriptor the test schemas hold.
@@ -297,28 +281,28 @@ describe walk("the generic walk", ${
 
 	it("makes no room for a path until the walk steps into one", _ {
 		const int caller = 1;
-		std::size_t before = g_allocations;
+		std::size_t before = allocations();
 		{
 			const WalkContext walk;
 			const WalkContext with_caller{caller};
 		}
-		expect(g_allocations - before).to_equal(std::size_t{0});
+		expect(allocations() - before).to_equal(std::size_t{0});
 		WalkContext walk;
-		before = g_allocations;
+		before = allocations();
 		walk.enter("outer");
 		walk.enter(std::size_t{2});
 		walk.leave();
 		walk.leave();
-		expect(g_allocations - before).to_equal(std::size_t{1});
+		expect(allocations() - before).to_equal(std::size_t{1});
 		expect(walk.path()).to_equal(std::string{});
 	});
 
 	it("reads a scalar node with no room made for frames", _ {
 		const Value node = Value::make_integer(3);
-		const std::size_t before = g_allocations;
+		const std::size_t before = allocations();
 		ValueReader in{node};
 		const std::optional<int64_t> read = in.integer();
-		const std::size_t made = g_allocations - before;
+		const std::size_t made = allocations() - before;
 		expect(read).to_equal(std::optional<int64_t>{3});
 		expect(made).to_equal(std::size_t{0});
 	});
@@ -345,6 +329,4 @@ describe walk("the generic walk", ${
 });
 // clang-format on
 
-int walk_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(walk).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(walk_spec, walk)

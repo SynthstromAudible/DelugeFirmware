@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -66,6 +67,4 @@ describe arrangement_schema("the arrangement's schema", ${
 });
 // clang-format on
 
-int arrangement_schema_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(arrangement_schema).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(arrangement_schema_spec, arrangement_schema)

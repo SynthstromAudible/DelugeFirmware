@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -193,6 +194,4 @@ describe mapping_schema("the mapping table's schema", ${
 });
 // clang-format on
 
-int mapping_schema_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(mapping_schema).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(mapping_schema_spec, mapping_schema)

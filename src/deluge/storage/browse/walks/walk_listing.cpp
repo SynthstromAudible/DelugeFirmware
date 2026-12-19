@@ -1,13 +1,13 @@
 #include "storage/browse/walks/walk_listing.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/lister.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
+#include "storage/browse/walks/listing_ids.h"
 #include "ui/scenes/bind/ports/lister.h"
 import std.compat;
 
-namespace deluge::gui::shell_host {
+namespace deluge::storage::browse {
 
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListingSpec;
@@ -58,4 +58,4 @@ WalkHit hit_of(const FolderListing& listing, std::size_t index) {
 	               .inSong = entry->in_song};
 }
 
-} // namespace deluge::gui::shell_host
+} // namespace deluge::storage::browse

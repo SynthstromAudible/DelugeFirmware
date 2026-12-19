@@ -114,7 +114,7 @@ std::expected<Inverse, Error> RestoreParamSet::apply(Context& ctx) {
 	const project::DocParamManager before = *lanes;
 	{
 		// The whole set is replaced: lists the render scans are reshaped and may reallocate
-		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		const project::EditGuard guard{project::ModelEdit::ParamStore};
 		*lanes = lanes_;
 	}
 	follow_param_set(ctx.song, set_, before);
@@ -166,7 +166,7 @@ std::expected<Inverse, Error> ResetParamValues::apply(Context& ctx) {
 	bool reset = false;
 	{
 		// It drops the cables and CCs that play nothing from lists the render scans
-		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		const project::EditGuard guard{project::ModelEdit::ParamStore};
 		reset = project::reset_offsets(*lanes, ctx.model.baselines, project::baseline_owner_of(ctx.model, set_),
 		                               bridge::depthOfCableWord);
 	}

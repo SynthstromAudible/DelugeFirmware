@@ -56,6 +56,7 @@
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
 #include "board_layout.hpp"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/file_io.h"
@@ -116,8 +117,6 @@
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
-#include "ui/scenes/bind/ports/session_edits.h"
-#include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include <algorithm>
 #include <array>
@@ -322,7 +321,7 @@ public:
 
 	/// Drives the host's REAL preset-navigation gesture on the boot song's session InstrumentClip,
 	/// rather than calling the navigation walk (PresetNavigation) directly --
-	/// that helper isn't what shell_host::navigate_presets_for_clip() calls for MIDI/CV, so a probe
+	/// that helper isn't what deluge::model::output_swaps::navigate_presets_for_clip() calls for MIDI/CV, so a probe
 	/// built on it would prove nothing about the gesture's own synchronous/dispatch split.
 	static void navigateThroughPresetsForInstrumentClip(InstrumentClip* clip, int32_t offset) {
 		// Unlike changeOutputType(), this gesture gates on currentUIMode (UI_MODE_NONE or
@@ -332,13 +331,14 @@ public:
 		// Forcing it to NONE here reproduces the precondition a real gesture would already have,
 		// rather than either skipping the check or leaving this probe at the mercy of stage order.
 		currentUIMode = UI_MODE_NONE;
-		deluge::gui::shell_host::navigate_presets_for_clip(offset, *clip, true);
+		deluge::model::output_swaps::navigate_presets_for_clip(offset, *clip, deluge::gui::shell_host::swap_context(),
+		                                                       true);
 	}
 	/// Drives the host's REAL output-type gesture on `clip`. See navigateThroughPresetsForInstrumentClip()
 	/// above for why this goes through the gesture rather than InstrumentClip::changeOutputType directly.
 	static bool changeOutputType(InstrumentClip* clip, OutputType newOutputType) {
-		return deluge::gui::shell_host::change_output_type(newOutputType, *clip, true,
-		                                                   deluge::storage::PresetConsumer::ViewChangeTypeMinder);
+		return deluge::model::output_swaps::change_output_type(newOutputType, *clip, true,
+		                                                       deluge::storage::PresetConsumer::ViewChangeTypeMinder);
 	}
 
 	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the walk
@@ -1519,18 +1519,18 @@ constexpr const char* kAcqTopLevelName = "PRESET00";
 // display name collides with one already seen, so reusing the top-level names here would make
 // AcquireStep::Nested's find silently skip the very entries recursion is supposed to prove reachable.
 constexpr const char* kAcqNestedFirstName = "NESTED00";
-// Read from the production counter (deluge::gui::PresetAcquirer::acquisitionsRun()): it counts ops
+// Read from the production counter (deluge::storage::load::PresetAcquirer::acquisitionsRun()): it counts ops
 // that actually RUN, not dispatch attempts.
 int32_t acqDispatches() {
-	return deluge::gui::PresetAcquirer::acquisitionsRun();
+	return deluge::storage::load::PresetAcquirer::acquisitionsRun();
 }
 int32_t g_acqLoads = 0;          // acquisition gestures that actually ran
 std::string g_acqReferenceName;  // the instrument the reference gesture settled on
 int32_t g_acqCoalesceBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before Coalesce's 3 gestures
 int32_t g_acqNonAudioBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before NonAudio's CV switch
 
-// The boot song's session InstrumentClip -- shell_host::change_output_type() and
-// shell_host::navigate_presets_for_clip() act on a Clip, not an Output row,
+// The boot song's session InstrumentClip -- deluge::model::output_swaps::change_output_type() and
+// deluge::model::output_swaps::navigate_presets_for_clip() act on a Clip, not an Output row,
 // so the arranger's rows above cannot drive them at all. setupBlankSong() (deluge.cpp)
 // calls Song::ensureAtLeastOneSessionClip() before this scenario ever runs, so a session Clip -- with
 // a real SYNTH Instrument, dirPath "SYNTHS" -- already exists by the time AcquireStep::ViewNavigate
@@ -1625,7 +1625,7 @@ void releaseAcquiredInstrument() {
 }
 
 void runAcquireTick() {
-	if (readsAcquisitionOutcome(g_acquireStep) && deluge::gui::presetAcquirer.inFlight()) {
+	if (readsAcquisitionOutcome(g_acquireStep) && deluge::storage::load::presetAcquirer.inFlight()) {
 		return; // the gesture's acquisition has not ended yet
 	}
 	switch (g_acquireStep) {
@@ -1718,7 +1718,7 @@ void runAcquireTick() {
 		// single-flight, so the second and third `request()`s land while the first op is still
 		// in-flight and only update its latest-wins slot rather than dispatching a NEW op --
 		// coalescing them onto (at most) one actual run. "loads" is read from the production
-		// counter (deluge::gui::PresetAcquirer::acquisitionsRun()) on CoalesceCheck, one tick after
+		// counter (deluge::storage::load::PresetAcquirer::acquisitionsRun()) on CoalesceCheck, one tick after
 		// this dispatches all three -- reading it here, in the same tick, would always see a delta of
 		// 0 (none of the three has run yet regardless of whether coalescing happened), which would
 		// make this check pass vacuously rather than for the reason it names.
@@ -1840,8 +1840,8 @@ void runAcquireTick() {
 	case AcquireStep::ViewChangeTypeSynth: {
 		// The Synth/Kit dispatch arm again, this time via changeOutputType() (CV -> SYNTH) rather than
 		// navigate -- proves PresetConsumer::ViewChangeTypeMinder's switch arm (preset_acquirer.cpp)
-		// is actually WIRED to shell_host::complete_change_output_type_for(), asserted by the REAL outcome below
-		// (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
+		// is actually WIRED to deluge::model::output_swaps::complete_change_output_type_for(), asserted by the REAL
+		// outcome below (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
 		// check would pass identically with the switch arm still an empty `break;`.
 		//
 		// Targets SYNTH, not KIT: SYNTH reuses the SYNTHS fixture the steps above already proved
@@ -1850,9 +1850,8 @@ void runAcquireTick() {
 		// from SoundInstrument's, and writeBlankSynthPresetFile()'s doc above already records ONE
 		// real crash this stage found from getting that shape subtly wrong for Synth) -- building and
 		// proving a second one correct adds risk without adding proof. SYNTH and KIT share the exact
-		// same code path here (shell_host::change_output_type() branches only on MIDI/CV vs everything else),
-		// so this is not a narrower proof, just a safer one. Recorded here rather than silently
-		// substituted.
+		// same code path here (deluge::model::output_swaps::change_output_type() branches only on MIDI/CV vs everything
+		// else), so this is not a narrower proof, just a safer one. Recorded here rather than silently substituted.
 		g_acqViewBefore = acqDispatches();
 		SongPreviewAcquireProbe::changeOutputType(g_viewClip, OutputType::SYNTH);
 		g_acquireStep = AcquireStep::ViewChangeTypeSynthCheck;
@@ -2219,7 +2218,7 @@ constexpr uint32_t kStallHoldMs = 30000;
 /// The margin a stall case waits past the bound it proves before calling the give-up missing.
 constexpr uint64_t kStallMarginUs = 2'000'000;
 /// How long the DX stall case waits for the cartridge load to give up: its bound and a margin.
-constexpr uint64_t kDxStallWindowUs = deluge::gui::ui::DxCartridgeRead::kStallUs + kStallMarginUs;
+constexpr uint64_t kDxStallWindowUs = deluge::storage::browse::DxCartridgeRead::kStallUs + kStallMarginUs;
 /// How long the preview stall case waits for the preview to give up: its bound and a margin.
 constexpr uint64_t kPreviewStallWindowUs = deluge::gui::shell_host::kSongPreviewStallUs + kStallMarginUs;
 static_assert(uint64_t{kStallHoldMs} * 1000 > kDxStallWindowUs && uint64_t{kStallHoldMs} * 1000 > kPreviewStallWindowUs,
@@ -2368,7 +2367,7 @@ void runDxTick() {
 		g_dxLoadWait.restart();
 		g_dxLandWait.restart();
 		deluge::harness::guestSelect();
-		if (!deluge::gui::ui::dxCartridgeRead().busy()) {
+		if (!deluge::storage::browse::dxCartridgeRead().busy()) {
 			g_report.fail("DX Select on the listed bank started no load");
 			finishDxStage();
 			return;
@@ -2379,7 +2378,7 @@ void runDxTick() {
 	case DxStep::LoadWait: {
 		// The collect runs in the guest's tick.
 		guestTick();
-		switch (g_dxLoadWait.poll(!deluge::gui::ui::dxCartridgeRead().busy())) {
+		switch (g_dxLoadWait.poll(!deluge::storage::browse::dxCartridgeRead().busy())) {
 		case WaitState::Pending:
 			return;
 		case WaitState::Expired:
@@ -2398,7 +2397,7 @@ void runDxTick() {
 		case WaitState::Met:
 			break;
 		}
-		DX7Cartridge* pd = deluge::gui::dxCartridgeBank();
+		DX7Cartridge* pd = deluge::storage::browse::dxCartridgeBank();
 		const int32_t patches = pd != nullptr ? pd->numPatches() : 0;
 		char first[11] = "-";
 		if (pd != nullptr) {
@@ -2429,9 +2428,9 @@ void runDxTick() {
 		deluge_file_prefix_set_latency_ms(kStallHoldMs);
 		g_dxTicks = 0;
 		g_stallStartUs = deluge::runtime::nowUs();
-		g_dxGiveUpsBefore = deluge::gui::ui::dxCartridgeRead().give_ups();
+		g_dxGiveUpsBefore = deluge::storage::browse::dxCartridgeRead().give_ups();
 		deluge::harness::guestSelect();
-		if (!deluge::gui::ui::dxCartridgeRead().busy()) {
+		if (!deluge::storage::browse::dxCartridgeRead().busy()) {
 			g_report.fail("DX-STALL Select on the listed bank started no load");
 			finishDxStage();
 			return;
@@ -2441,7 +2440,7 @@ void runDxTick() {
 
 	case DxStep::StallWait: {
 		guestTick();
-		if (deluge::gui::ui::dxCartridgeRead().busy()) {
+		if (deluge::storage::browse::dxCartridgeRead().busy()) {
 			++g_dxTicks;
 			if (stallWindowPassed(kDxStallWindowUs)) {
 				g_report.fail("DX-STALL still waiting after %d ticks -- it never gave up", g_dxTicks);
@@ -2449,7 +2448,7 @@ void runDxTick() {
 			}
 			return;
 		}
-		const int32_t giveUps = deluge::gui::ui::dxCartridgeRead().give_ups() - g_dxGiveUpsBefore;
+		const int32_t giveUps = deluge::storage::browse::dxCartridgeRead().give_ups() - g_dxGiveUpsBefore;
 		const bool open = browserOnTop();
 		printf("SP-DX-STALL giveUps=%d inFlight=0 open=%d ticks=%d\n", giveUps, open ? 1 : 0, g_dxTicks);
 		if (giveUps != 1 || !open) {

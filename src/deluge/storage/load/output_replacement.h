@@ -17,11 +17,11 @@
 
 #pragma once
 
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 /// @brief Whether a load that can replace a clip's output, or a sound's sample, is in flight: an instrument, pattern,
 ///        song, drum-randomizer, sample-claim, folder-import or reversion load. A recording does not start then: what
 ///        it would attach to could be swapped out from under it.
 [[nodiscard]] bool anOutputMayBeReplaced();
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

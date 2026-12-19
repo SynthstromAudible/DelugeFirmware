@@ -20,6 +20,7 @@
 #include "memory/heaps.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_tree.h"
+#include "modulation/params/lane_publication.h"
 #include "plugin/types/param_kind.h"
 #include "project/param_automation.h"
 #include "project/song.h"
@@ -32,13 +33,15 @@ project::DocParamManager* ParamStoreHandle::manager() const {
 	if (model == nullptr) {
 		return nullptr;
 	}
+	if (memory::onRenderTier()) {
+		// The render reads the stores' lanes from what is published to it: a lookup here is a fault, and finds nothing
+		modulation::noteRenderModelRead();
+		return nullptr;
+	}
 	if (std::holds_alternative<SongMaster>(owner)) {
 		return &model->master_params;
 	}
 	const ParamOwnerKey& key = std::get<ParamOwnerKey>(owner);
-	if (memory::onRenderTier()) { // the interaction tier alone keeps what it found, so the render looks it up
-		return find_tree_slot(*model, key);
-	}
 	const uint32_t stamp = std::holds_alternative<project::ClipId>(key) ? model->clip_params.by_id.stamp()
 	                                                                    : model->backed_params.by_owner.stamp();
 	if (found.held && found.stamp == stamp) {

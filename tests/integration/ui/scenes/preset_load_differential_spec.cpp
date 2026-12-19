@@ -21,6 +21,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/preset_load_answers.h"
@@ -401,7 +402,7 @@ public:
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
-		deluge::gui::instrumentLoad.cancelBrowserLoads();
+		deluge::storage::load::instrumentLoad.cancelBrowserLoads();
 		settle_loads();
 		nullifyUIs();
 	}
@@ -539,27 +540,29 @@ private:
 	/// @brief Run the instrument load's job, ticking the shell between passes, until nothing is out.
 	void settle(uint32_t now) {
 		for (int32_t i = 0; i < 2000; ++i) {
-			const bool loading = deluge::gui::instrumentLoad.inFlight();
+			const bool loading = deluge::storage::load::instrumentLoad.inFlight();
 			if (loading) {
-				deluge::gui::instrumentLoad.routine();
+				deluge::storage::load::instrumentLoad.routine();
 			}
 			shell_.tick(now);
 			drain_notices();
 			lift_popup();
-			if (!loading && !deluge::gui::instrumentLoad.inFlight()) {
+			if (!loading && !deluge::storage::load::instrumentLoad.inFlight()) {
 				return;
 			}
 		}
 	}
 	static void settle_loads() {
-		for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
-			deluge::gui::instrumentLoad.routine();
+		for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+			deluge::storage::load::instrumentLoad.routine();
 		}
 	}
 
 	/// @brief Take the notices before the shell shows them: popups are compared on their own (`PopupCapture`), and a
 	///        frame's panel leaves them out.
 	static void drain_notices() {
+		// The engines' outcomes first, as the shell's tick presents them before it drains the notices.
+		uitest::present_outcomes();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 	}

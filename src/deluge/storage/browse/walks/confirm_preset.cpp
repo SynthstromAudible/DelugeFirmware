@@ -24,12 +24,8 @@
 #include "util/functions.h" // getInstrumentFolder
 import std.compat;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
-using deluge::gui::shell_host::drop_unavailable;
-using deluge::gui::shell_host::hit_of;
-using deluge::gui::shell_host::walk_spec;
-using deluge::gui::shell_host::WalkHit;
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListerPoll;
 
@@ -98,4 +94,4 @@ bool ConfirmPreset::tick() {
 	return tick(); // on into the walk, whose first listing may land at once
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

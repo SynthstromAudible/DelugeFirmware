@@ -35,6 +35,7 @@
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host_ui.h"
@@ -76,7 +77,9 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/edit_presenter.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/load_save_presenter.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -97,6 +100,8 @@
 import std.compat;
 import deluge.midi.device_id;
 
+using deluge::storage::load::songLoader;
+
 namespace deluge::gui::ui {
 namespace {
 
@@ -111,6 +116,8 @@ struct GuestServices {
 	deluge::ui::scenes::services::MidiLearn learn;
 	deluge::ui::scenes::services::ModKnobs knobs;
 	deluge::ui::scenes::services::GlobalControls controls;
+	deluge::ui::scenes::services::LoadSavePresenter loadSave;
+	deluge::ui::scenes::services::EditPresenter edits;
 
 	explicit GuestServices(deluge::ui::shell::Shell& shell)
 	    : learn(shell.stack()),
@@ -657,8 +664,13 @@ void wireShellGuestServices() {
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a
 	// second call neither double-ticks nor strands a slot (`ui/shell/shell.h`'s `set_services`).
-	deluge::gui::ui::shellRuntime().shell().set_services(
-	    {.mod_knobs = &services.knobs, .global_controls = &services.controls, .midi_learn = &services.learn});
+	deluge::gui::ui::shellRuntime().shell().set_services({.mod_knobs = &services.knobs,
+	                                                      .global_controls = &services.controls,
+	                                                      .midi_learn = &services.learn,
+	                                                      .load_save = &services.loadSave,
+	                                                      .edits = &services.edits});
+	// The engines' outcomes: the synchronous half here, the presenters above at tick.
+	deluge::gui::shell_host::installEngineHost();
 }
 
 void wireShellClipCloneViews() {

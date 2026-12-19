@@ -41,8 +41,8 @@ using deluge::ui::scenes::spec::PopupCapture;
 
 /// @brief Run the pattern read until nothing is in flight.
 void run_out() {
-	for (int32_t i = 0; i < 20000 && deluge::gui::patternLoader.inFlight(); ++i) {
-		deluge::gui::patternLoader.routine();
+	for (int32_t i = 0; i < 20000 && deluge::storage::load::patternLoader.inFlight(); ++i) {
+		deluge::storage::load::patternLoader.routine();
 	}
 }
 

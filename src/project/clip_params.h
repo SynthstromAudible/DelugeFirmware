@@ -51,7 +51,7 @@ struct ClipParams {
 		if (auto it = by_id.find(id); it != by_id.end()) {
 			return it->second;
 		}
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		return by_id[id];
 	}
 
@@ -59,7 +59,7 @@ struct ClipParams {
 	/// @param id The clip's stable `Clip::id`.
 	void remove(uint32_t id) {
 		decltype(by_id)::node_type dropped; // its lanes are freed after the section
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		dropped = by_id.extract(id);
 	}
 };

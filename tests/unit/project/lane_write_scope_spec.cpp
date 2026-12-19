@@ -121,6 +121,26 @@ describe lane_write_scope_spec_body("the one write path for a lane's nodes", ${
 		expect(std::pair{alone, nested}).to_equal(std::pair{std::optional{LaneWrite::Fresh}, std::optional{LaneWrite::Unrecorded}});
 	});
 
+	it("keeps the render's scopes apart from the interaction tier's", _ {
+		const LaneWriteScope edit{LaneWrite::Edit};
+		g_on_render = true;
+		std::optional<LaneWrite> interaction;
+		std::optional<LaneWrite> render;
+		{
+			// The render opens its own scope while the interaction tier's is open: each tier reads its own
+			const LaneWriteScope take{LaneWrite::RecordingCommit};
+			render = current_lane_write();
+			g_on_render = false;
+			interaction = current_lane_write();
+			g_on_render = true;
+		}
+		const std::optional<LaneWrite> renderAfter = current_lane_write();
+		g_on_render = false;
+		expect(std::pair{interaction, render}).to_equal(std::pair{std::optional{LaneWrite::Edit}, std::optional{LaneWrite::RecordingCommit}});
+		expect(renderAfter).to_equal(std::optional<LaneWrite>{});
+		expect(current_lane_write()).to_equal(std::optional{LaneWrite::Edit});
+	});
+
 	it("leaves a write the render makes to its own copy uncounted", _ {
 		g_on_render = true;
 		DocAutoParam copy;

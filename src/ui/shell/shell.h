@@ -257,6 +257,9 @@ public:
 	/// @brief Whether `tick` drains the notice queue: the host gives it to whichever consumer shows notices now, so
 	///        one consumer pops each notice, as `main`'s one `display` does. True unless the host says otherwise.
 	void set_owns_notices(bool owns) { owns_notices_ = owns; }
+	/// @brief Pop every queued engine outcome and hand it to each service in `service_list_`, in raise order. `tick`
+	///        and `tick_notices` call it just before they drain the notices, so a presenter's notices show that tick.
+	void drain_outcomes();
 	/// @brief `set_owns_notices`'s value.
 	bool owns_notices() const { return owns_notices_; }
 	/// @brief Show the notices while nothing else may run: drain the queue, time the notice scenes, and redraw only
@@ -716,11 +719,11 @@ private:
 	/// scene, so `table_[Screensaver]` is left exactly as `registry.find()` reported it.
 	Screensaver screensaver_;
 	Notices notices_;
-	/// `mod_knobs`, `global_controls`, `midi_learn`, `Notices` and `Screensaver`, each listed
+	/// `mod_knobs`, `global_controls`, `midi_learn`, `load_save`, `edits`, `Notices` and `Screensaver`, each listed
 	/// once. Built by `rebuild_service_list()` -- from the constructor, and again from every
 	/// `set_services()` call -- rather than once per tick, since the slots change only when an
 	/// application says so.
-	base::FixedVector<Service*, 5> service_list_;
+	base::FixedVector<Service*, 7> service_list_;
 	/// The hooks `song_loading(false)` and a bare `Dirty::SongSwapped` ask for the application's
 	/// song root through; unset (`root_for_song == nullptr`) until `set_song_hooks` is called.
 	SongHooks song_hooks_;

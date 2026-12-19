@@ -9,7 +9,9 @@
 #include "project/schema/clip_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/sequence_direction.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
+#include "serialization/parse_xml.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
@@ -28,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -105,6 +108,20 @@ describe clip_schema("the clips' schema", ${
 		expect(audio.find("voicePriority")->str()).to_equal(std::string{"high"});
 	});
 
+	it("round-trips a legacy audio clip whose priority lies past High, reading it as High", _ {
+		const auto root = deluge::serialization::parse_xml(
+		    R"(<song><instruments><audioTrack id="3" name="VOX" mode="Looper/FX" inputChannel="left"/></instruments>)"
+		    R"(<sessionClips><audioClip id="9" length="96" trackName="VOX" priority="5"/></sessionClips></song>)");
+		const SongDocument song = *decode_song(*root, SongSource::MainXml, test::test_plugins());
+		expect(song.audio_clips.at(9).voice_priority).to_equal(deluge::plugin::VoicePriority::High);
+		const auto back = sch::decode(kClipsOnly, *parse_json(write_json(sch::encode(kClipsOnly, song, clean()))), clean());
+		expect(back).to_have_value();
+		if (!back) {
+			return;
+		}
+		expect(back->value.audio_clips).to_equal(song.audio_clips);
+	});
+
 	it("refuses two clips with one id", _ {
 		const auto back = sch::decode(kClipsOnly, *parse_json(
 		    R"({"clips": [{"kind": "instrument", "id": 3}, {"kind": "audio", "id": 3}]})"), clean());
@@ -126,6 +143,4 @@ describe clip_schema("the clips' schema", ${
 });
 // clang-format on
 
-int clip_schema_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(clip_schema).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(clip_schema_spec, clip_schema)

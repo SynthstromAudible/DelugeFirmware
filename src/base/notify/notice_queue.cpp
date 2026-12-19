@@ -1,4 +1,6 @@
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
+
 import std.compat;
 
 namespace deluge::base::notify {
@@ -195,7 +197,7 @@ void notice_kind(Notice::Kind k, uint8_t popup_type) {
 }
 
 bool working_up() {
-	return g_notices.working_up();
+	return g_notices.working_up() || outcomes().working_up();
 }
 
 } // namespace deluge::base::notify

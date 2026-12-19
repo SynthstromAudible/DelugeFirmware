@@ -116,6 +116,8 @@ import std.compat;
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
 
+using deluge::storage::load::songLoader;
+
 namespace encoders = deluge::hid::encoders;
 
 Song* currentSong = nullptr;
@@ -387,7 +389,7 @@ void setupBlankSong() {
 
 	setUIForNewSong(currentSong);
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-	deluge::gui::instrumentLoad.songMadeCurrent();
+	deluge::storage::load::instrumentLoad.songMadeCurrent();
 }
 
 // Which conditional task fires once the SD card is ready. Normally the settings prelude, which
@@ -487,39 +489,39 @@ void registerJobs() {
 	// song load above, it parks between steps and needs something to bring it back -- and returning to
 	// the run loop is the only reason the storage driver can make progress at all.
 	// It runs when a save starts, when the channel answers, and at the stall bound's deadline of the wait it is on --
-	// see deluge::gui::save::saveJob.
-	deluge::gui::save::saveJob =
-	    appLoop.add("document save", [] { deluge::gui::save::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
+	// see deluge::storage::save::saveJob.
+	deluge::storage::save::saveJob =
+	    appLoop.add("document save", [] { deluge::storage::save::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The sample browser's claim is a phase machine on this tier, and like the save above it waits between steps and
 	// needs something to bring it back, whichever UI is on top. It runs when a claim is asked for, when a storage
 	// channel answers, and at the time its wait asks for -- see SampleClaim::armNextRun.
-	deluge::gui::sampleClaim.jobId =
-	    appLoop.add("sample claim", [] { deluge::gui::sampleClaim.routine(); }, kNever, DELUGE_WAKE_STORAGE);
+	deluge::storage::browse::sampleClaim.jobId = appLoop.add(
+	    "sample claim", [] { deluge::storage::browse::sampleClaim.routine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The browser's folder import is the same kind of machine, and its context menu is on top while it runs, so it has
 	// no graphics routine of its own to be ticked from either. It runs when an import is asked for, when a storage
 	// channel answers, and at the time its wait asks for -- see FolderImport::armNextRun.
-	deluge::gui::folderImport.jobId =
-	    appLoop.add("folder import", [] { deluge::gui::folderImport.routine(); }, kNever, DELUGE_WAKE_STORAGE);
+	deluge::storage::browse::folderImport.jobId = appLoop.add(
+	    "folder import", [] { deluge::storage::browse::folderImport.routine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The preset browser's own loads are the same kind of machine; the clone menu can be on top while one is out.
 	// Undo and redo are the same kind of machine: the reversion's samples are loaded here before it runs. It runs when
 	// a reversion is asked for, when a storage channel answers, and at its pre-load's next tick -- see
 	// Reversion::routine.
-	deluge::gui::reversion.jobId =
-	    appLoop.add("reversion", [] { deluge::gui::reversion.routine(); }, kNever, DELUGE_WAKE_STORAGE);
+	deluge::model::reversion.jobId =
+	    appLoop.add("reversion", [] { deluge::model::reversion.routine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The pattern browser's reads are the same kind of machine, and a load from Enter lands after the browser has
 	// closed. They share this job: one job per UI surface. It runs when either is asked for a load, when a storage
 	// channel answers, and at the time their waits ask for -- see InstrumentLoad::armNextRun and
 	// PatternLoader::routine.
-	deluge::gui::instrumentLoad.jobId = appLoop.add(
+	deluge::storage::load::instrumentLoad.jobId = appLoop.add(
 	    "instrument load",
 	    [] {
-		    deluge::gui::instrumentLoad.routine();
-		    deluge::gui::patternLoader.routine();
+		    deluge::storage::load::instrumentLoad.routine();
+		    deluge::storage::load::patternLoader.routine();
 	    },
 	    kNever, DELUGE_WAKE_STORAGE);
-	deluge::gui::patternLoader.jobId = deluge::gui::instrumentLoad.jobId;
+	deluge::storage::load::patternLoader.jobId = deluge::storage::load::instrumentLoad.jobId;
 	// The boot song is built before the job exists, and a blank one asks for its first preset from the job's run.
-	deluge::gui::instrumentLoad.songMadeCurrent();
+	deluge::storage::load::instrumentLoad.songMadeCurrent();
 	// Drives whatever a settings read or write handed to the byte channel: a request/collect state machine whose
 	// caller returned long ago, with no UI tick of its own to resume from. It runs when a submission asks for it, when
 	// the channel answers, and at its stall bound's deadline -- see deluge::storage::bytes::serviceJob.

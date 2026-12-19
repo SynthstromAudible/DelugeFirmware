@@ -571,7 +571,7 @@ std::pair<std::optional<int64_t>, std::vector<int64_t>> layers_of(const project:
 
 /// @brief The editor lane's clip value set to @p value with no undo, its nodes keeping their offsets.
 void put_clip_value(const project::ParamAddress& address, int64_t value) {
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	if (project::DocAutoParam* const doc = currentSong->project.resolveParam(address)) {
 		project::set_clip_value(*doc, project::baseline_for(currentSong->project, address), value);
 	}

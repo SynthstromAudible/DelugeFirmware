@@ -8,6 +8,8 @@
 #include "serialization/schema/extras.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/plugin_node.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 #include "serialization/tree.h"
@@ -81,22 +83,23 @@ inline void write_test_plugin(const void* member, Writer& out, const WalkContext
 	entries.set("v", Value::make_integer(*static_cast<const int32_t*>(member)));
 	write_plugin_node(out, 1, 0, entries);
 }
-inline PluginRead read_test_plugin(void* member, const Value& node, WalkContext& /*context*/) {
+inline std::expected<PluginOutcome, LoadError> read_test_plugin(void* member, Reader& in, WalkContext& context) {
 	auto& state = *static_cast<int32_t*>(member);
+	Value node = in.value();
 	if (is_null(node)) {
 		state = 0;
-		return PluginRead::Decoded;
+		return PluginDecoded{};
 	}
 	const std::optional<PluginNode> parsed = read_plugin_node(node);
 	if (!parsed) {
-		return PluginRead::Bad;
+		return std::unexpected(context.error(LoadError::Kind::BadPluginState));
 	}
 	const std::optional<int32_t> v = int_of(parsed->entries->find("v"));
 	if (!v) {
-		return PluginRead::Keep;
+		return PluginKept{std::move(node)};
 	}
 	state = *v;
-	return PluginRead::Decoded;
+	return PluginDecoded{};
 }
 /// The test plugin holds a state of its own when its number is not 0.
 inline bool test_plugin_has_state(const void* member) {

@@ -28,9 +28,9 @@
 namespace {
 
 namespace fx = deluge::ui::scenes::spec;
-using deluge::gui::InstrumentLoadDecision;
-using deluge::gui::InstrumentLoadRequest;
-using deluge::gui::presetLoadSession;
+using deluge::storage::load::InstrumentLoadDecision;
+using deluge::storage::load::InstrumentLoadRequest;
+using deluge::storage::load::presetLoadSession;
 
 /// @brief The names a fake listing holds, for a clone's name search.
 constexpr std::array kListed{std::string_view{"BASS"}, std::string_view{"BASS_2"}, std::string_view{"BASS_3.XML"},
@@ -78,11 +78,11 @@ struct Scope {
 describe preset_load_session("the preset browse session", $ {
 	it("lands on the instrument's own preset for its own type, and in the type's default folder for another", _ {
 		Scope scope;
-		const deluge::gui::PresetOpening own = presetLoadSession.opening(OutputType::SYNTH);
+		const deluge::storage::load::PresetOpening own = presetLoadSession.opening(OutputType::SYNTH);
 		expect(own.dir).to_equal(std::string{"SYNTHS"});
 		expect(own.search_name).to_equal(std::string{"SYNT000.XML"});
 		expect(own.entered).to_equal(std::string{});
-		const deluge::gui::PresetOpening kit = presetLoadSession.opening(OutputType::KIT);
+		const deluge::storage::load::PresetOpening kit = presetLoadSession.opening(OutputType::KIT);
 		expect(kit.dir).to_equal(std::string{"KITS"});
 		expect(kit.search_name).to_equal(std::string{});
 	});
@@ -91,7 +91,7 @@ describe preset_load_session("the preset browse session", $ {
 		Scope scope;
 		scope.song.clip->backedUpInstrumentName[static_cast<size_t>(OutputType::KIT)] = "KIT001";
 		scope.song.clip->backedUpInstrumentDirPath[static_cast<size_t>(OutputType::KIT)] = "KITS";
-		const deluge::gui::PresetOpening kit = presetLoadSession.opening(OutputType::KIT);
+		const deluge::storage::load::PresetOpening kit = presetLoadSession.opening(OutputType::KIT);
 		expect(kit.dir).to_equal(std::string{"KITS"});
 		expect(kit.search_name).to_equal(std::string{"KIT001.XML"});
 		expect(kit.entered).to_equal(std::string{"KIT001"});
@@ -172,7 +172,7 @@ describe preset_load_session("the preset browse session", $ {
 		Scope scope;
 		presetLoadSession.revert();
 		expect(scope.song.clip->output).to_equal(static_cast<Output*>(scope.song.instrument));
-		expect(deluge::gui::instrumentLoad.inFlight()).to_be_false();
+		expect(deluge::storage::load::instrumentLoad.inFlight()).to_be_false();
 	});
 });
 // clang-format on

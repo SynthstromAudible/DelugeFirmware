@@ -109,8 +109,8 @@ void InstrumentClipMinder::drawMIDIControlNumber(int32_t controlNumber, bool aut
 #pragma GCC pop
 // Ask InstrumentLoad for new-instrument creation: naming a free preset slot reads the card, which
 // InstrumentLoad's walk does before createNewInstrument() below runs with the name it found. The
-// clip-not-empty guard runs HERE, before any card access, matching shell_host::change_output_type()'s identical guard
-// (InstrumentClip::changeOutputType(), that leaf's equivalent, carries no copy of it either).
+// clip-not-empty guard runs HERE, before any card access, matching deluge::model::output_swaps::change_output_type()'s
+// identical guard (InstrumentClip::changeOutputType(), that leaf's equivalent, carries no copy of it either).
 bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputType, bool is_dx,
                                                          deluge::storage::PresetConsumer consumer) {
 	OutputType oldOutputType = getCurrentOutputType();
@@ -137,8 +137,8 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	};
 	// The acquisition may still fail once it runs (no unused slot, OOM, etc); the gesture itself was
 	// accepted here, so report success and let the completion surface any error, exactly as
-	// shell_host::change_output_type() does.
-	return deluge::gui::presetAcquirer.dispatch(request);
+	// deluge::model::output_swaps::change_output_type() does.
+	return deluge::storage::load::presetAcquirer.dispatch(request);
 }
 
 // The MinderNewInstrument completion. No extra tail: createNewInstrument()'s bool is deliberately
@@ -251,7 +251,7 @@ gotError:
 		}
 	}
 
-	deluge::gui::shell_host::instrument_changed(modelStack, newInstrument);
+	deluge::model::output_swaps::instrument_changed(modelStack, newInstrument);
 
 	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E060", "H060");
 
@@ -413,10 +413,10 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 
 bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::storage::PresetConsumer consumer) {
 	// setLedStates() is not run here: for Synth/Kit this bool means "dispatched", not "swapped", so it
-	// would read the OLD output type. It runs from shell_host::complete_change_output_type_for()'s
+	// would read the OLD output type. It runs from deluge::model::output_swaps::complete_change_output_type_for()'s
 	// consumer arm instead, once the swap (if any) has actually happened.
-	return deluge::gui::shell_host::change_output_type(newOutputType, *getCurrentInstrumentClip(), /*do_blink=*/false,
-	                                                   consumer);
+	return deluge::model::output_swaps::change_output_type(newOutputType, *getCurrentInstrumentClip(),
+	                                                       /*do_blink=*/false, consumer);
 }
 
 deluge::base::notify::PopupToken InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {

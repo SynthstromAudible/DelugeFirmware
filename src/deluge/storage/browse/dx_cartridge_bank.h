@@ -5,7 +5,7 @@ import std.compat;
 class DX7Cartridge;
 class Sound;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 /// @brief The DX7 bank last read from a `.syx` file: what the cartridge page lists and loads programs from. Null until
 ///        the first read; a read allocates it once and reuses it after.
@@ -27,4 +27,4 @@ bool loadDxCartridgeBytes(std::span<std::byte> bytes);
 /// @param program   The program index, below `cartridge.numPatches()`.
 void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program);
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

@@ -34,8 +34,7 @@
 #include <optional>
 #include <string>
 
-#include "definitions_cxx.hpp"
-#include "storage/load/song_actions.h"
+#include "gui/ui/shell_host/song_actions_port.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include <span>
 

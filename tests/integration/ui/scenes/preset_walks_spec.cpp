@@ -8,13 +8,13 @@
 
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
-#include "storage/browse/default_name.h"
 #include "storage/browse/walks/confirm_preset.h"
 #include "storage/browse/walks/preset_navigation.h"
 #include "storage/browse/walks/preset_walk.h"
 #include "storage/browse/walks/slot_name_scan.h"
 #include "storage/browse/walks/walk_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/browser/naming.h"
 
 #include "fakes.h"
 
@@ -32,9 +32,9 @@
 namespace {
 
 namespace fx = deluge::ui::scenes::spec;
-using deluge::gui::shell_host::drop_unavailable;
-using deluge::gui::shell_host::hit_of;
-using deluge::gui::shell_host::WalkHit;
+using deluge::storage::browse::drop_unavailable;
+using deluge::storage::browse::hit_of;
+using deluge::storage::browse::WalkHit;
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::SongInstruments;
 using deluge::ui::scenes::bind::test::FakeEntry;
@@ -72,8 +72,8 @@ std::string file_of(const R& r) {
 }
 
 /// @return A change-type to @p name in SYNTHS, under @p availability, armed on @p lister.
-deluge::gui::ConfirmPreset confirm_on(FakeLister& lister, std::string name, Availability availability) {
-	deluge::gui::ConfirmPreset c;
+deluge::storage::browse::ConfirmPreset confirm_on(FakeLister& lister, std::string name, Availability availability) {
+	deluge::storage::browse::ConfirmPreset c;
 	c.arm(lister, {.walk = deluge::storage::AcquireWalk::Confirm,
 	               .outputType = OutputType::SYNTH,
 	               .availability = availability,
@@ -83,10 +83,10 @@ deluge::gui::ConfirmPreset confirm_on(FakeLister& lister, std::string name, Avai
 }
 
 /// @return A turn from @p name in SYNTHS by @p offset, armed on @p lister; @p old is the instrument turned from.
-deluge::gui::PresetNavigation turn_on(FakeLister& lister, std::string name, int32_t offset, Instrument* old,
-                                      Availability availability = Availability::ANY,
-                                      std::optional<deluge::storage::NavigationPile> pile = std::nullopt) {
-	deluge::gui::PresetNavigation n;
+deluge::storage::browse::PresetNavigation turn_on(FakeLister& lister, std::string name, int32_t offset, Instrument* old,
+                                                  Availability availability = Availability::ANY,
+                                                  std::optional<deluge::storage::NavigationPile> pile = std::nullopt) {
+	deluge::storage::browse::PresetNavigation n;
 	n.arm(lister, {.walk = deluge::storage::AcquireWalk::Navigate,
 	               .outputType = OutputType::SYNTH,
 	               .availability = availability,
@@ -170,7 +170,7 @@ describe preset_walks("the preset walks", $ {
 	context("PresetWalk", _ {
 		it("lists the start folder with its folders and the song's synths, and lands on its first usable file", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::INSTRUMENT_UNUSED);
 			expect(walk.tick()).to_be_true();
 			expect(lister.requested.back().path).to_equal(std::string{"SYNTHS"});
@@ -186,7 +186,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("lists the card alone when the song's instruments are not wanted", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", false, OutputType::SYNTH, Availability::ANY);
 			expect(static_cast<int>(lister.requested.back().song_instruments))
 			    .to_equal(static_cast<int>(SongInstruments::NONE));
@@ -194,7 +194,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("goes into the first subfolder when the folder has no usable file, and lists the parent again on return", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
 			(void)walk.tick();
 			lister.land_entries("SYNTHS", {{"EMPTY", true}, {"FULL", true}});
@@ -216,7 +216,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("leaves a level with no subfolder after the one it left without listing it again", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
 			(void)walk.tick();
 			lister.land_entries("SYNTHS", {{"ONLY", true}});
@@ -230,7 +230,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("lands on a hibernating instrument under INSTRUMENT_UNUSED: it is not in the song", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::INSTRUMENT_UNUSED);
 			(void)walk.tick();
 			lister.land_entries("SYNTHS", {{"A.XML", false, false, kLive}, {"B.XML"}});
@@ -241,7 +241,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("fails NO_FURTHER_FILES_THIS_DIRECTION when nothing anywhere is usable", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::INSTRUMENT_UNUSED);
 			(void)walk.tick();
 			lister.land_entries("SYNTHS", {{"A.XML", false, true, kLive}});
@@ -254,7 +254,7 @@ describe preset_walks("the preset walks", $ {
 			lister.answers = {{"SYNTHS", {{"EMPTY", true}, {"FULL", true}}},
 			                  {"SYNTHS/EMPTY", {}},
 			                  {"SYNTHS/FULL", {{"P.XML"}}}};
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
 			expect(walk.tick()).to_be_false();
 			expect(dir_of(walk.result())).to_equal(std::string{"SYNTHS/FULL"});
@@ -263,7 +263,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("waits while the lister waits, and fails with the lister's error", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "SYNTHS", true, OutputType::SYNTH, Availability::ANY);
 			expect(walk.tick()).to_be_true();
 			expect(walk.running()).to_be_true();
@@ -274,10 +274,10 @@ describe preset_walks("the preset walks", $ {
 
 		it("counts a subfolder past kMaxDepth as a give-up and carries on past it", _ {
 			FakeLister lister;
-			deluge::gui::PresetWalk walk;
+			deluge::storage::browse::PresetWalk walk;
 			walk.arm(lister, "S", true, OutputType::SYNTH, Availability::ANY);
 			std::string dir = "S";
-			for (int level = 1; level < deluge::gui::PresetWalk::kMaxDepth; ++level) {
+			for (int level = 1; level < deluge::storage::browse::PresetWalk::kMaxDepth; ++level) {
 				(void)walk.tick();
 				lister.land_entries(dir, {{"D", true}});
 				dir += "/D";
@@ -286,7 +286,7 @@ describe preset_walks("the preset walks", $ {
 			lister.land_entries(dir, {{"D", true}}); // the deepest level: its subfolder is not entered
 			expect(walk.tick()).to_be_false();
 			expect(walk.depthGiveUps()).to_equal(1);
-			expect(walk.maxDepthReached()).to_equal(deluge::gui::PresetWalk::kMaxDepth);
+			expect(walk.maxDepthReached()).to_equal(deluge::storage::browse::PresetWalk::kMaxDepth);
 			expect(error_of(walk.result())).to_equal(static_cast<int>(Error::NO_FURTHER_FILES_THIS_DIRECTION));
 		});
 	});
@@ -348,7 +348,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("walks the whole type from its root when the folder does not exist", _ {
 			FakeLister lister;
-			deluge::gui::ConfirmPreset c;
+			deluge::storage::browse::ConfirmPreset c;
 			c.arm(lister, {.walk = deluge::storage::AcquireWalk::Confirm,
 			               .outputType = OutputType::KIT,
 			               .availability = Availability::ANY,
@@ -530,7 +530,7 @@ describe preset_walks("the preset walks", $ {
 	context("SlotNameScan", _ {
 		it("lists the folder's files and the song's synths, no folders, and names the slot after the highest", _ {
 			FakeLister lister;
-			deluge::gui::SlotNameScan scan;
+			deluge::storage::browse::SlotNameScan scan;
 			scan.arm(lister, "SYNTHS", OutputType::SYNTH);
 			expect(scan.tick()).to_be_true();
 			expect(lister.requested.size()).to_equal(std::size_t{1});
@@ -545,7 +545,7 @@ describe preset_walks("the preset walks", $ {
 
 		it("names a kit's slot from the kits", _ {
 			FakeLister lister;
-			deluge::gui::SlotNameScan scan;
+			deluge::storage::browse::SlotNameScan scan;
 			scan.arm(lister, "KITS", OutputType::KIT);
 			lister.land_entries("KITS", {{"KIT007.XML"}, {"KIT012.XML"}});
 			expect(scan.tick()).to_be_false();
@@ -554,16 +554,16 @@ describe preset_walks("the preset walks", $ {
 
 		it("names the first slot in a folder with nothing before the numbered names", _ {
 			FakeLister lister;
-			deluge::gui::SlotNameScan scan;
+			deluge::storage::browse::SlotNameScan scan;
 			scan.arm(lister, "SYNTHS", OutputType::SYNTH);
 			lister.land_entries("SYNTHS", {{"ZED.XML"}});
 			expect(scan.tick()).to_be_false();
-			expect(scan.result().value_or("")).to_equal(deluge::gui::browser::nextSlotName({}, "SYNT"));
+			expect(scan.result().value_or("")).to_equal(deluge::ui::scenes::browser::next_slot_name({}, "SYNT"));
 		});
 
 		it("keeps waiting while the lister waits, and fails with the lister's error", _ {
 			FakeLister lister;
-			deluge::gui::SlotNameScan scan;
+			deluge::storage::browse::SlotNameScan scan;
 			scan.arm(lister, "SYNTHS", OutputType::SYNTH);
 			expect(scan.tick()).to_be_true();
 			expect(scan.tick()).to_be_true();

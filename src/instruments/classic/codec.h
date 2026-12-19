@@ -28,6 +28,10 @@ import std.compat;
 
 namespace deluge::instruments::classic {
 
+// Transitional, removed by B: this element codec reads and writes a sound element, which the song file and the clean
+// format's version-1 instrument nodes hold; a version-2 node is the sound's schema
+// (instruments/classic/schema/sound.h).
+
 /// @brief The most unison voices, the widest unison detune (cents) and the widest stereo spread a sound takes; a file's
 /// values are clamped to them.
 inline constexpr int32_t kMaxUnisonVoices = 8;

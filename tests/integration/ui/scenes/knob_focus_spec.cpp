@@ -90,18 +90,10 @@
 
 #include "base/notify/dirty_set.h"
 
-#include "board_layout.hpp"
-#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/shell_host/track_audition.h"
 #include "plugin/types/param.h"
-#include "project/clip_address.h"
-#include "project/controller_mapping.h"
-#include "project/fx_chain.h"
-#include "project/instrument_slot.h"
-#include "project/kit_row_address.h"
 #include "project/mapping_table.h"
-#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
 #include "project/setting_group.h"
@@ -123,6 +115,7 @@
 
 import deluge.ui.gfx.color;
 
+using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;
 
 using namespace deluge;

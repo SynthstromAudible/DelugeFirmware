@@ -38,6 +38,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import corpus_gate as cg
 import harness_registry as hr
+import llvm_root
+import reach
 import scenario_gate as sg
 import test_builds as tb
 import test_selection as ts
@@ -810,6 +812,30 @@ runtime_s = 1
         )
         self.assertEqual(problems, [])
 
+    def test_a_nested_build_file_reaches_its_directorys_gates_not_every_gate(self):
+        root = Path(__file__).resolve().parents[2]
+        every_gate = hr.load_areas(root).every_gate
+        self.assertIsNone(ts.any_match(every_gate, "src/ui/CMakeLists.txt"))
+        for wiring in (
+            "CMakeLists.txt",
+            "src/CMakeLists.txt",
+            "src/deluge/CMakeLists.txt",
+        ):
+            self.assertEqual(ts.any_match(every_gate, wiring), wiring)
+
+    def test_the_reach_record_names_recordable_gates(self):
+        root = Path(__file__).resolve().parents[2]
+        record = reach.load(root)
+        if record is None:
+            self.skipTest("no tests/reach.toml")
+        entries = hr.load_registry(root)
+        self.assertEqual(reach.problems(record, entries), [])
+        if missing := reach.unrecorded(record, entries):
+            print(
+                f"\nreach: no record, selected by their areas: {', '.join(missing)}",
+                file=sys.stderr,
+            )
+
     def test_the_registrys_areas_are_consistent(self):
         root = Path(__file__).resolve().parents[2]
         entries = hr.load_registry(root)
@@ -1158,13 +1184,14 @@ class BuildsTest(unittest.TestCase):
                     ["-mcpu=cortex-a9", "-mfpu=neon", "-mfloat-abi=hard"],
                 )
 
-    TEST_TREES = ("host-app", "host-app-asan", "host-app-arm")
+    TEST_TREES = ("host-app", "host-app-asan", "host-app-arm", "host-app-cov")
 
     def _configured_tree(self, root, tree, extra=""):
         (root / tree).mkdir(parents=True)
         (root / tree / "CMakeCache.txt").write_text(
             f"CMAKE_HOME_DIRECTORY:INTERNAL={root / 'src/platform/host'}\n"
-            "CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n" + extra
+            # The compiler the products configure with here: DELUGE_LLVM_ROOT's when that is set.
+            f"CMAKE_CXX_COMPILER:FILEPATH={llvm_root.host_compilers()['CXX']}\n" + extra
         )
 
     def test_test_trees_pass_no_version_define(self):
@@ -1177,6 +1204,28 @@ class BuildsTest(unittest.TestCase):
             self.assertFalse(
                 any("DELUGE_VERSION_FROM_GIT" in arg for arg in configure.argv), name
             )
+
+    def test_the_coverage_products_build_their_own_trees_with_continuous_profiles(self):
+        root = Path(tempfile.mkdtemp())
+        known = tb.products(root)
+        configure = known["host-app-cov"].steps(root)[0]
+        self.assertIn(f"-DCMAKE_CXX_FLAGS={tb.COV_FLAGS}", configure.argv)
+        self.assertIn(f"-DCMAKE_C_FLAGS={tb.COV_FLAGS}", configure.argv)
+        # The harness ends with a bare exit_group: only continuous mode leaves the counters written.
+        self.assertIn("-fprofile-continuous", tb.COV_FLAGS)
+        self.assertIn(str(root / tb.COVERAGE_TREE), configure.argv)
+        render = known["golden-vt-render-cov"]
+        self.assertEqual(render.deps, ["host-app-cov"])
+        self.assertEqual(
+            render.test_env["CARGO_TARGET_DIR"], str(root / tb.COVERAGE_TARGET)
+        )
+        self.assertEqual(render.test_env["BUILD_DIR"], str(root / tb.COVERAGE_TREE))
+        self.assertEqual(
+            render.outputs(root),
+            [root / tb.COVERAGE_TARGET / tb.HARNESS_PROFILE / "golden_vt_render"],
+        )
+        (build,) = render.steps(root)
+        self.assertIn("coverage", build.argv)
 
     def test_a_configured_tree_does_not_reconfigure(self):
         root = Path(tempfile.mkdtemp())

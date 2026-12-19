@@ -99,6 +99,54 @@ class BlockTests(unittest.TestCase):
         self.assertEqual(placement.blocks([p])["asserts"], "")
 
 
+DEFINED = """
+[[placement]]
+path = "src/serialization"
+memory = "sdram"
+reason = "the documents' load and save"
+match = "defined"
+"""
+
+
+class DefinedMatchTests(unittest.TestCase):
+    """An entry with match = "defined" takes the symbols its namespace defines, not every symbol naming it."""
+
+    def setUp(self):
+        self.blocks = placement.blocks(load(DEFINED))
+
+    def test_text_takes_the_namespace_s_functions_and_their_local_entities(self):
+        for prefix in ("_ZN", "_ZNK", "_ZZN", "_ZZNK"):
+            self.assertIn(
+                f".text.*{prefix}6deluge13serialization*", self.blocks["text"]
+            )
+
+    def test_data_takes_its_objects_and_its_classes_vtables(self):
+        for prefix in ("_ZN", "_ZTVN", "_ZTIN", "_ZTSN"):
+            self.assertIn(
+                f".rodata.*{prefix}6deluge13serialization*", self.blocks["data"]
+            )
+            self.assertIn(
+                f".data.*{prefix}6deluge13serialization*", self.blocks["data"]
+            )
+
+    def test_bss_takes_its_objects_and_their_guards(self):
+        for prefix in ("_ZN", "_ZZN", "_ZGVN", "_ZGVZN"):
+            self.assertIn(f".bss.*{prefix}6deluge13serialization*", self.blocks["bss"])
+
+    def test_a_symbol_that_only_names_the_namespace_stays(self):
+        # A std:: instantiation over one of its types, or a legacy method taking one, names the namespace but is not
+        # defined in it: the plain substring pattern that would take it is absent.
+        self.assertNotIn("*(.text.*6deluge13serialization*)", self.blocks["text"])
+        self.assertNotIn(".rodata.*6deluge13serialization*", self.blocks["data"])
+        self.assertNotIn("*(.bss.*6deluge13serialization*)", self.blocks["bss"])
+
+    def test_refuses_an_unknown_match(self):
+        with self.assertRaises(placement.PlacementError):
+            load(
+                '[[placement]]\npath = "src/ui"\nmemory = "sdram"\nreason = "x"\nmatch = "loose"\n'
+            )
+
+
 class RenderTests(unittest.TestCase):
     def test_replaces_only_between_markers_and_keeps_indentation(self):
         out = placement.render(FRAGMENT, placement.blocks(load(TOML)))

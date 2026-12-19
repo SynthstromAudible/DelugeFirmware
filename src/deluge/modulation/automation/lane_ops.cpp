@@ -741,9 +741,9 @@ void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, int32_t 
 	// The lane's node store.
 	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 
-	// The trim, the snapshot swap and the node at 0 are one section: the render never sees the nodes stolen but not
-	// replaced, or a node at 0 not yet placed.
-	deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+	// The trim, the snapshot swap and the node at 0 are one compound edit: the nodes are never stolen but not replaced,
+	// or left without the node at 0.
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 
 	// To ensure that the effective value at pos 0 remains the same even after earlier nodes deleted, we might need to
 	// add a new, non-interpolating node there.
@@ -793,8 +793,8 @@ void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 	const int32_t restoredValue = state->value; // the value the undo (or redo) puts back
 	state->value = oldValueHere;
 	{
-		// One edit: the render never plays the lane's nodes at the other's clip offset
-		const project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
+		// One compound edit: the lane's nodes and its clip offset change hands together
+		const project::EditGuard guard{project::ModelEdit::NodeKernel};
 		std::swap(doc.clip_offset, state->clip_offset);
 		// The versions change hands: the lane takes the one held, its id with it, and the state holds the lane's
 		project::LaneVersion held = doc.version();
@@ -837,9 +837,9 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 		return;
 	}
 	{
-		// The region is cleared, edged and filled at indexes worked out along the way: one section, so the render never
-		// sees a node half placed.
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		// The region is cleared, edged and filled at indexes worked out along the way: one compound edit, so no index
+		// outlives an op that moved the nodes.
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 
 		// Save the current value at the start and end of the region w'ere pasting in to, before we start messing with
 		// it.

@@ -12,9 +12,7 @@
 
 import std.compat;
 
-class Instrument;
-
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 class PresetAcquirer {
 public:
@@ -72,4 +70,4 @@ private:
 
 extern PresetAcquirer presetAcquirer;
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

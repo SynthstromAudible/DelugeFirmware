@@ -237,7 +237,7 @@ void expect_layout(auto& self, Sound& sound, Song* song, const std::function<voi
 	}
 }
 
-/// @brief A synth fixture's layout, its preset written as `deluge::gui::save::serialize` writes an
+/// @brief A synth fixture's layout, its preset written as `deluge::storage::save::serialize` writes an
 ///        InstrumentPreset job.
 void expect_synth_layout(auto& self, spec::SongFixture& f, const Layout& want) {
 	expect_layout(

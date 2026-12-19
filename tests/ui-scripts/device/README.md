@@ -3,8 +3,8 @@
 Level-3 UI scripts for the real Deluge on the probe rig, run with `tools/ui_flows.py`'s device backend on a
 `rig-harness` image (`tools/bench_image.py --no-bench --features rig-harness`). They also run in delugemu, so the device
 can be compared with the emulator running the same image (`compare --a-backend device --b-backend emu`). `d01` is
-compared (`./dbt test ui-device`); `d02` only runs on the rig (`ui-device-record`), since its measurement is the
-device's. A flow with a `midi` step runs on the rig alone (`run --backend device`).
+compared (`./dbt test ui-device`); `d02` and `d04` only run on the rig (`ui-device-record`), since their measurement is
+the device's: `d02` times playhead moves, `d04` the model edits of automation recorded, turned, undone and redone. A flow with a `midi` step runs on the rig alone (`run --backend device`).
 
 The rig's SD card must hold the card the flows' headers name first; the emulator side images that card.
 

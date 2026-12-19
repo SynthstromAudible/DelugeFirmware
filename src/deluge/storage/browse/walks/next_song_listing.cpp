@@ -2,7 +2,7 @@
 #include "ui/scenes/bind/ports/lister.h"
 import std.compat;
 
-namespace deluge::gui::shell_host {
+namespace deluge::storage::browse {
 
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListerPoll;
@@ -59,4 +59,4 @@ void NextSongListing::drop() {
 	running_ = false;
 }
 
-} // namespace deluge::gui::shell_host
+} // namespace deluge::storage::browse

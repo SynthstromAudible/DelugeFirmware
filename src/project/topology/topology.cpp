@@ -62,12 +62,12 @@ void Topology::restore_track(TrackId id, Shared<Track> version) {
 			found->restore(std::move(version));
 		}
 		else {
-			const EditGuard guard{ModelEdit::PARAM_STORE};
+			const EditGuard guard{ModelEdit::Records};
 			tracks_.erase(found);
 		}
 	}
 	else if (version) {
-		const EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::Records};
 		tracks_.emplace_back(std::move(version));
 	}
 }

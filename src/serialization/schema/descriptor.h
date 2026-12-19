@@ -100,12 +100,30 @@ struct VariantDesc {
 	void* (*emplace)(void* member, std::size_t index) = nullptr;
 };
 
-/// @brief What a plugin made of its node.
+/// @brief A plugin read that put the node's state in its member.
+struct PluginDecoded {
+	bool operator==(const PluginDecoded&) const = default;
+};
+
+/// @brief A plugin read that left its member as it was: no registered plugin reads the node. The walk keeps the node
+/// in the owning record's extras, and writes it back while the member holds no state of its own.
+struct PluginKept {
+	Value node; ///< the node, whole, as the document has it
+	/// What the walk notes it as: no registered plugin reads it, or (PluginVersionDiffers) its version is not the one
+	/// its plugin writes.
+	LoadNote::Kind why = LoadNote::Kind::PluginStateKept;
+	bool operator==(const PluginKept&) const = default;
+};
+
+/// @brief What a plugin read made of its node. A node it refuses is the read's LoadError instead.
+using PluginOutcome = std::variant<PluginDecoded, PluginKept>;
+
+/// @brief What a plugin read through a Value (plugin_ops_of's Value form) made of its node.
+/// @note Transitional, removed by C: the param and baseline nodes read through a Value until they read in stream.
 enum class PluginRead : uint8_t {
 	Decoded, ///< the member holds the node's state
-	Keep,    ///< no registered plugin reads it: the walk keeps the node in the owning record's extras, and writes it
-	         ///< back while the member holds no state of its own
-	Bad,     ///< the node is not a plugin node
+	Keep,    ///< no registered plugin reads it: the node is kept, as PluginKept
+	Bad,     ///< the node is not a plugin node: BadPluginState
 };
 
 /// @brief How a plugin's state member is written and read, as a node (plugin_node.h).
@@ -115,7 +133,11 @@ struct PluginOps {
 	/// Whether the member holds a state of its own; while it does not, a node kept from the file is written instead.
 	bool (*has_state)(const void* member) = nullptr;
 	void (*write)(const void* member, Writer& out, const WalkContext& context) = nullptr;
-	PluginRead (*read)(void* member, const Value& node, WalkContext& context) = nullptr;
+	/// Reads the node @p in is on into the member: consumes it whole, whatever it returns.
+	std::expected<PluginOutcome, LoadError> (*read)(void* member, Reader& in, WalkContext& context) = nullptr;
+	/// Whether the member can read its node yet: one that is not is read after the owning record's other keys (an
+	/// instrument slot's plugin, before the slot's plugin id). Null: always ready.
+	bool (*ready)(const void* member) = nullptr;
 	bool takes_caller{false}; ///< whether it writes and reads through the walk's caller context
 };
 

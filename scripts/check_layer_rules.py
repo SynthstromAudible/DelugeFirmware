@@ -324,7 +324,41 @@ CC_SET_WRITES_RX = (
     r"|(?:->|\.)setBendRange\s*\("
 )
 
+# The engines: the loaders, savers, browse walks and session model, which raise outcomes instead of driving the UI.
+ENGINES = "src/deluge/{storage/load,storage/save,storage/browse,model/session}/**"
+
+ENGINE_UI_RE = (
+    r"\b(uiNeedsRendering\(|renderUIsForOled\(|renderingNeededRegardlessOfUI\(|display->|currentUIMode|"
+    r"isUIModeActive\(|enterUIMode\(|exitUIMode\(|indicator_leds::|PadLEDs::|uiTimerManager\.|nullifyUIs\(|"
+    r"uiStackEmpty\(|setUIForLoadedSong\(|setUIForNewSong\(|setupBlankSong\(|rootUIIsClipMinderScreen\(|"
+    r"toClipMinder\(|" + "|".join(rf"{name}\(" for name in UI_STACK_CALLS) + r")"
+)
+NOTICE_RAISE_RE = r"\bnotify::notice(?:_\w+)?\("
+
 RULES = [
+    (
+        # Lane (c): the engines hold no presentation and read no UI state; they raise outcomes.
+        "engines-no-ui",
+        ENGINES,
+        "symbol",
+        ENGINE_UI_RE,
+        "2026-12-16-gui-lane-c-engines-design.md",
+    ),
+    (
+        "engines-raise-outcomes",
+        ENGINES,
+        "symbol",
+        NOTICE_RAISE_RE,
+        "2026-12-16-gui-lane-c-engines-design.md",
+    ),
+    (
+        # Notices raised in src/deluge outside the UI and the engines: new code raises outcomes.
+        "notices-outside-ui",
+        ("src/deluge/**", "src/deluge/gui/**", ENGINES),
+        "symbol",
+        NOTICE_RAISE_RE,
+        "2026-12-16-gui-lane-c-engines-design.md",
+    ),
     (
         # The symbol half of `legacy-includes-port`, for exactly the reason `scenes-no-root-ui` is
         # a symbol row rather than an include row: the source routinely names a symbol through a
@@ -1040,13 +1074,6 @@ RULES = [
         # file and may only fall, to none once the scene drives the screen.
         "host-drives-clip-root",
         ("src/deluge/gui/ui/shell_host/**",),
-        "symbol",
-        r"\binstrumentClip[A-Z]\w*\(",
-        "2026-12-13-instrument-clip-port.md",
-    ),
-    (
-        "host-drives-clip-root",
-        ("src/deluge/storage/load/song_actions.cpp",),
         "symbol",
         r"\binstrumentClip[A-Z]\w*\(",
         "2026-12-13-instrument-clip-port.md",

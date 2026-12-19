@@ -80,7 +80,7 @@ namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
 namespace ip = deluge::instruments::classic::param;
 namespace params = deluge::modulation::params;
-namespace save = deluge::gui::save;
+namespace save = deluge::storage::save;
 using namespace deluge::ui::scenes::spec::layered;
 
 namespace {

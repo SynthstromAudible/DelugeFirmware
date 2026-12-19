@@ -98,6 +98,11 @@
 #include <utility>
 #include <vector>
 
+using deluge::storage::load::songLoader;
+
+using deluge::storage::save::documentSaver;
+using deluge::storage::save::songSaver;
+
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.
 #ifdef printf
@@ -1909,7 +1914,7 @@ bool runPendingFixture() {
 /// that landed would be working on an Instrument about to be replaced, which no user can do.
 WaitState pollBoot() {
 	return g_bootWait.poll(currentSong == nullptr
-	                       || !(currentSong->blankPresetPending || deluge::gui::instrumentLoad.inFlight()));
+	                       || !(currentSong->blankPresetPending || deluge::storage::load::instrumentLoad.inFlight()));
 }
 
 void runTick() {

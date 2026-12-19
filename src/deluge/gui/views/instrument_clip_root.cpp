@@ -148,7 +148,7 @@ void InstrumentClipRootHooks::opening() {
 }
 
 void InstrumentClipRootHooks::focus_regained() {
-	deluge::gui::randomizeDrums.cancelWalk();
+	deluge::storage::load::randomizeDrums.cancelWalk();
 	deluge::gui::ui::note_edit::set_silent(false);
 	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 	PadLEDs::clearTickSquares(false);
@@ -164,7 +164,7 @@ void InstrumentClipRootHooks::focus_regained() {
 
 bool InstrumentClipRootHooks::pad_taken(int32_t /*x*/, int32_t /*y*/, int32_t /*velocity*/) {
 	return isUIModeActive(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES)
-	       && (getCurrentUI() == &instrumentClipRootView() || deluge::gui::randomizeDrums.inFlight());
+	       && (getCurrentUI() == &instrumentClipRootView() || deluge::storage::load::randomizeDrums.inFlight());
 }
 
 void InstrumentClipRootHooks::playback_changed() {
@@ -177,7 +177,7 @@ bool InstrumentClipRootHooks::affect_entire() {
 }
 
 void InstrumentClipRootHooks::graphics_routine() {
-	deluge::gui::randomizeDrums.routine();
+	deluge::storage::load::randomizeDrums.routine();
 }
 
 ActionResult InstrumentClipRootHooks::tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed) {
@@ -288,7 +288,8 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 
 bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
                                             const deluge::storage::AcquireResult* acquired) {
-	const bool success = deluge::gui::shell_host::complete_change_output_type(newOutputType, *clip, doBlink, acquired);
+	const bool success =
+	    deluge::model::output_swaps::complete_change_output_type(newOutputType, *clip, doBlink, acquired);
 	if (success) {
 		g_minder.InstrumentClipMinder::setLedStates();
 		redraw_scene();

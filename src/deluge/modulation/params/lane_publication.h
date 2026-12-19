@@ -51,6 +51,9 @@ extern uint32_t staleLanes;
 extern uint32_t publishFailures;
 /// Writes the render made to a model lane: must stay 0.
 extern uint32_t renderModelWrites;
+/// Reads the render made of a lane or a param store in the model (ModelStackWithAutoParam::doc(), a param store
+/// handle's lookup): a fault, which must stay 0.
+extern uint32_t renderModelReads;
 /// The render's lane requests that found the queue full and were dropped: must stay 0.
 extern uint32_t laneRequestOverflows;
 /// Param collections the render made: must stay 0.
@@ -59,6 +62,9 @@ extern uint32_t renderMadeCollections;
 
 /// @brief [render] or [interaction] Count a read the render made with no published snapshot, if on the render.
 void noteRenderUnpublishedRead();
+/// @brief [render] Count a read the render made of a lane or param store in the model: a fault. An
+///        ALPHA_OR_BETA_VERSION device image freezes on it.
+void noteRenderModelRead();
 
 /// @brief [render] or [interaction] Count a write to a model lane, if made on the render.
 void noteRenderLaneWrite();

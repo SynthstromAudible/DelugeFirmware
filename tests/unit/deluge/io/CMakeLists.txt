@@ -21,6 +21,8 @@ deluge_specs_driver(io_specs TREES host
     ${_app}/model/sample/recorder_finalize_policy.cpp
     ${_app}/model/sample/recorder_create_policy.cpp
     ${_app}/processing/stem_export/stem_search_policy.cpp
+    # runtime::nowUs, StallBound's default clock (stall_bound_spec), over mock_hal.cpp's BSP clock.
+    ${_app}/runtime/app_loop.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
   INCLUDES

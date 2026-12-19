@@ -204,6 +204,8 @@
 #include <utility>
 #include <vector>
 
+using deluge::storage::load::songLoader;
+
 // The app's printf.h aliases printf to an implementation that writes through putchar_, which the Rust BSP builds do not
 // define; this harness links the Rust BSP, so the alias would leave every line below an undefined symbol.
 #ifdef printf
@@ -1168,26 +1170,33 @@ void checkRepeatPlayed(ParamManager& mine, ParamManager& theirs, int32_t oldLeng
 		if (sourceCollection == nullptr || collection == nullptr) {
 			break;
 		}
-		sourceCollection->forEachLane([&](int32_t paramId, const deluge::project::DocAutoParam& lane) {
+		// What the source plays, as the render reads it: its published lanes
+		const deluge::modulation::LaneSnapshot* sources = sourceCollection->published();
+		if (sources == nullptr) {
+			continue; // not published yet, which RS-SNAPSHOT counts
+		}
+		for (const deluge::modulation::LaneSnapshot::Entry& entry : sources->entries()) {
+			const int32_t paramId = entry.key;
 			const std::optional<deluge::project::LaneView> played = playedLane(*collection, paramId);
 			if (!played) {
-				return; // not published yet: the render reads the model, which RS-SNAPSHOT counts
+				continue; // not published yet: the render plays nothing there, which RS-SNAPSHOT counts
 			}
+			const deluge::project::LaneView source = entry.lane->view(deluge::project::LaneFrame{});
 			int32_t checked = 0;
 			int32_t mismatched = 0;
-			for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
-				const uint32_t pos = static_cast<uint32_t>(oldLength + node.pos);
+			for (int32_t n = 0; n < source.size(); n++) {
+				const uint32_t pos = static_cast<uint32_t>(oldLength + source[n].pos);
 				const int32_t got =
 				    played->empty() ? played->base : deluge::project::getValueAtPos(*played, pos, newLength);
 				checked++;
-				mismatched += got != node.value ? 1 : 0;
+				mismatched += got != source.value(n) ? 1 : 0;
 			}
 			g_playedChecked += checked;
 			g_playedMismatched += mismatched;
 			printf("RS-TAKE-PLAYED clip=%d repeat=%d row=%d kind=%d lane=%d checked=%d mismatched=%d\n", clip, repeat,
 			       row, static_cast<int>(collection->getParamKind()), laneNumber(collection->getParamKind(), paramId),
 			       checked, mismatched);
-		});
+		}
 	}
 }
 

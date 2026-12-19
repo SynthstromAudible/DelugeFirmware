@@ -94,8 +94,8 @@ public:
 	/// @brief The lane holds @p version, its nodes and id. For undo records only.
 	void restore(LaneVersion version) {
 		{
-			// The render may be reading the version let go of, which is freed here when nothing else holds it
-			const EditGuard guard{ModelEdit::NODES};
+			// The version let go of is freed here when nothing else holds it: the render plays published copies
+			const EditGuard guard{ModelEdit::LaneNodes};
 			version_.swap(version);
 			version = LaneVersion{};
 		}
@@ -106,7 +106,7 @@ private:
 	[[nodiscard]] LaneNodes& own_version() {
 		if (!version_.unique()) {
 			LaneVersion copy = LaneVersion::make(version_->nodes, version_->id);
-			const EditGuard guard{ModelEdit::NODES};
+			const EditGuard guard{ModelEdit::LaneNodes};
 			version_.swap(copy);
 		}
 		return version_.mutate();

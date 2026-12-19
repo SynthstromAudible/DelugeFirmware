@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -72,6 +73,4 @@ describe values_schema("clip values and sound routing", ${
 });
 // clang-format on
 
-int values_schema_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(values_schema).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(values_schema_spec, values_schema)

@@ -186,7 +186,7 @@ std::expected<PresetRebase, RebaseRefusal> prepare_preset_rebase(const Song& son
 }
 
 void apply_preset_rebase(Song& song, PresetRebase rebase) {
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::Records};
 	for (OwnerMove& move : rebase.moves) {
 		for (auto& [key, set] : move.sets) {
 			if (key.owner.kind == OwnerId::Kind::CLIP) {

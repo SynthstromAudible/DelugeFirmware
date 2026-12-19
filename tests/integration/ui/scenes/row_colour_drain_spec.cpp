@@ -42,7 +42,7 @@ namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
 namespace notify = deluge::base::notify;
-using deluge::gui::ui::row_colour_hook_count;
+using deluge::model::row_colour_hook_count;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 

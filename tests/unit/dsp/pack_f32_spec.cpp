@@ -326,6 +326,21 @@ describe pack_f32_spec_body("Pack<f32, N>", ${
 		volatile f32 tiny = 1e-30f;
 		expect(bits(tiny * 1e-10f)).to_equal(bits(0.f));
 	});
+	it("keeps a denormal's bits through min and max, as the device's compare and select do", _ {
+		volatile f32 stored = -1e-40f;
+		const f32 tiny = stored;
+		const f32 zero = 0.f;
+		expect(bits(max(tiny, zero))).to_equal(bits(tiny));
+		expect(bits(min(tiny, zero))).to_equal(bits(tiny));
+		for (std::size_t i = 0; i < 4; ++i) {
+			expect(bits(max(Pack<f32, 4>{tiny}, Pack<f32, 4>{zero}).get(i))).to_equal(bits(tiny));
+			expect(bits(min(Pack<f32, 4>{tiny}, Pack<f32, 4>{zero}).get(i))).to_equal(bits(tiny));
+		}
+		for (std::size_t i = 0; i < 2; ++i) {
+			expect(bits(max(Pack<f32, 2>{tiny}, Pack<f32, 2>{zero}).get(i))).to_equal(bits(tiny));
+			expect(bits(min(Pack<f32, 2>{tiny}, Pack<f32, 2>{zero}).get(i))).to_equal(bits(tiny));
+		}
+	});
 	it("fuses mul_add exactly when kFusedMulAdd", _ {
 		const f32 b = 1.0f + 0x1p-23f;
 		const f32 a = -(1.0f + 0x1p-22f);
