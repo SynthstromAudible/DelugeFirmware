@@ -25,8 +25,6 @@
 44020  button Back up
 45000  button Back down
 45020  button Back up
-46000  button Back down
-46020  button Back up
 47000  snapshot clip-linked
 55000  button Shift down
 55100  pad 6 0 down

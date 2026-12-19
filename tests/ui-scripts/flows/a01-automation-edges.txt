@@ -17,8 +17,6 @@
 4040   snapshot learned
 4340   button Back down
 4460   button Back up
-4660   button Back down
-4780   button Back up
 5680   snapshot menu_closed
 5980   button Clip down
 6000   button Clip up
