@@ -30,6 +30,7 @@
 #include "model/output.h"
 #include "model/project_bridge/param_build.h"
 #include "model/song/song.h"
+#include "model/song/track_reconciler.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "project/topology/ids.h"
@@ -122,14 +123,12 @@ Topology read_topology(::Song& song, Topology& ids) {
 }
 
 namespace {
-/// [interaction] Re-reads @p song's records from its runtime lists; the lanes are not rebased.
-void refresh_topology_records(::Song& song) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Load}; // the records re-read from the runtime: no history holds the read
-	Topology& records = song.project.topology;
-	Topology read = read_topology(song, records);
-	// The clip lists are the records' own. A clip's track is still read from its output, since device replace moves a
-	// clip to another output without an Edit (the arranger's audio drag is `SetClipTrack`).
+
+/// @brief Takes @p read's clips into @p records' clip lists: the lists are the records' own, a clip's track is read
+/// from
+///        its output (device replace moves a clip to another output without an Edit; the arranger's audio drag is
+///        `SetClipTrack`).
+void keep_clip_lists(const Topology& records, Topology& read) {
 	read.session_clips = records.session_clips;
 	read.arrangement_only_clips = records.arrangement_only_clips;
 	decltype(read.clips) clips;
@@ -138,11 +137,49 @@ void refresh_topology_records(::Song& song) {
 		clips.emplace(id, at != read.clips.end() ? at->second : held);
 	}
 	read.clips = std::move(clips);
+}
+
+/// [interaction] Refreshes @p song's records from its runtime: devices and clips, the tracks and their order kept.
+void refresh_topology_records(::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records re-read from the runtime: no history holds the read
+	Topology& records = song.project.topology;
+	Topology listed = read_topology(song, records);
+	Topology read;
+	for (const Track& track : records.tracks()) {
+		const Track* now = listed.track(track.id);
+		(void)read.add_track(now != nullptr ? *now : track); // a track whose output is off the list keeps its record
+	}
+	read_clips(song.live.clips.session_clips, read.session_clips, read);
+	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
+	keep_clip_lists(records, read);
 	// The render reads an output's instance records when the table does not hold it: they are replaced with it held off
 	AudioExcludedSection section;
 	records.assign_lists(std::move(read));
 }
+
 } // namespace
+
+void seed_tracks_from_list(::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a read's tracks: no history holds them
+	Topology& records = song.project.topology;
+	Topology read = read_topology(song, records);
+	keep_clip_lists(records, read);
+	{
+		AudioExcludedSection section;
+		records.assign_lists(std::move(read));
+	}
+	model::note_list_built(song);
+}
+
+Track track_of(::Output& output) {
+	Track track{.id = TrackId{output.id().value_or(0)}, .device = device_of(output), .instances = {}};
+	if (output.type == OutputType::KIT) {
+		track.device.kit = static_cast<const ::Kit&>(output).own_rows();
+	}
+	return track;
+}
 
 void refresh_topology(::Song& song) {
 	refresh_topology_records(song);

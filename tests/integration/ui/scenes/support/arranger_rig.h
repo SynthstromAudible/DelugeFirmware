@@ -348,6 +348,7 @@ inline void order_tracks(Song& song, std::span<Output* const> outputs) {
 		outputs[i]->setColour(static_cast<int16_t>(1 + 23 * i));
 	}
 	song.live.media.first_output = outputs.front();
+	deluge::bridge::seed_tracks_from_list(song); // the records' order is the list's
 }
 
 /// @brief The arranged song (`SongKind::ARRANGED`) built into @p f, current, its arrangement filed with no undo step.

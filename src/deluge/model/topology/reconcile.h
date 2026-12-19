@@ -21,9 +21,9 @@ class Song;
 
 namespace deluge::model {
 
-/// @brief [interaction] Makes the runtime follow @p song's records, one stage per container in order: its clips, then
-///        its kits' drums. Runs at the outermost end of each record write (a RecordOperation), so an Edit's apply, an
-///        undo or redo and a load all end with it.
+/// @brief [interaction] Makes the runtime follow @p song's records, one stage per container in order: its tracks'
+///        outputs, its clips, then its kits' drums; an output whose track went is parked last. Runs at the outermost
+///        end of each record write (a RecordOperation), so an Edit's apply, an undo or redo and a load all end with it.
 /// @param song The song whose records the runtime follows.
 void reconcile(::Song& song);
 

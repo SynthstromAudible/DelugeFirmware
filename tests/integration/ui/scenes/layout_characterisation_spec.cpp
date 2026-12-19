@@ -52,6 +52,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
+#include "model/song/track_reconciler.h"
 #include "modulation/knob_target.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param.h"
@@ -530,8 +531,8 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 			// The record stays in the project while the song's output list no longer holds the sound, so the
 			// SetControls Edit finds no owner to apply to and refuses.
-			Output* const outputs = f.song->live.media.first_output;
-			f.song->live.media.first_output = nullptr;
+			deluge::model::TrackListHold hold{*f.song}; // the list as this spec leaves it, until the spec puts it back
+			const int32_t place = hold.take_out(*f.instrument);
 			const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			const bool changed = deluge::bridge::writeKnobPairs(
 			    sound, *f.song, [](const deluge::instruments::classic::KnobPairs& knobs) {
@@ -540,7 +541,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 				              .upper = deluge::instruments::classic::param::kModulator1Volume};
 				    return out;
 			    });
-			f.song->live.media.first_output = outputs;
+			hold.put_in(*f.instrument, place);
 			expect(changed).to_be_true();
 			const auto* record = f.song->project.controls(*deluge::bridge::controlsAddressOf(sound));
 			expect(record).not_().to_be_null("the sound's controls record");

@@ -76,11 +76,17 @@ public:
 
 	/// @brief Parks @p output, newest first: it has no active clip, and is no longer in a valid state.
 	void park(::Song& song, Output& output);
-	/// @brief Takes @p output off the chain, handing it back to the caller.
-	/// @return @p output, or nullptr when it is not parked.
+	/// @brief Takes @p output off the chain, or out of the hand-in, handing it back to the caller.
+	/// @return @p output, or nullptr when the pool holds it neither way.
 	[[nodiscard]] Output* unpark(::Song& song, Output& output);
-	/// @return The parked output with the track id @p id, or nullptr.
+	/// @return The output with the track id @p id the pool holds, parked or handed in, or nullptr.
 	[[nodiscard]] Output* find(project::TrackId id) const;
+	/// @brief Holds @p output, off every list, without parking it: one the song is about to list (a new or woken
+	///        output), or one the list just let go of (its track gone) for its caller to take. The render never sees
+	///        it here, and nothing about the output changes.
+	void hand_in(Output& output);
+	/// @brief Parks every output still handed in: an operation's end, a track gone with no caller taking its output.
+	void park_handed_in(::Song& song);
 	/// @return Whether @p output is parked.
 	[[nodiscard]] bool is_parked(const Output& output) const;
 	/// @return Every parked output, newest first.
@@ -125,6 +131,7 @@ private:
 	void unlink(::Song& song, Output& output);
 
 	Output* first_{nullptr};
+	std::vector<Output*> handed_in_; ///< Outputs off every list the pool holds without parking them (hand_in()).
 	MIDIInstrument* spare_midi_{nullptr};
 	std::vector<std::pair<project::TrackId, int32_t>> holds_; ///< Each track undo steps hold, and how many hold it.
 };

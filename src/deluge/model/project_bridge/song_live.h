@@ -8,6 +8,7 @@
 #include "model/project_bridge/clips.h"
 #include "model/project_bridge/media_pool.h"
 #include "model/song/output_pool.h"
+#include "model/song/track_reconciler.h"
 #include "modulation/params/param.h"
 
 import std.compat;
@@ -19,6 +20,8 @@ struct SongLive {
 	deluge::bridge::MediaPool media; ///< the output list
 	/// Every output off the list: edited instruments the browser can wake, and outputs undo steps hold.
 	deluge::model::OutputPool parked;
+	/// What the track reconciler keeps of the list between its runs.
+	deluge::model::TrackListState track_list;
 	/// Clip whose loop length scales external input ticks (the sync master).
 	Clip* sync_scaling_clip{nullptr};
 	/// The stutter playing on one of the song's owners, if any, and its tape. Declared before the master channel, so it

@@ -21,10 +21,12 @@
 
 import std;
 
+class Output;
 class Song;
 
 namespace deluge::project {
 class Topology;
+struct Track;
 } // namespace deluge::project
 
 namespace deluge::bridge {
@@ -37,12 +39,22 @@ namespace deluge::bridge {
 /// @return The topology.
 [[nodiscard]] project::Topology read_topology(::Song& song, project::Topology& ids);
 
-/// @brief Rewrites @p song's topology records from its runtime lists: the output list's order (hibernating instruments
-///        are not tracks), each kit's rows (the record's, else the kit's own), the track of each clip the records hold
-///        (its output's), and each output's clip instances. The clip lists themselves are the records' and stay. An
-///        instance keeps the id its runtime instance carries; one without is given a new one, written back onto it.
-/// @param song The song whose runtime is read and whose records are rewritten.
+/// @brief Refreshes @p song's topology records from its runtime: each listed track's device (its kind, and a kit's
+/// rows:
+///        the record's, else the kit's own), the track of each clip the records hold (its output's), and each
+///        instance's id. Which tracks exist, and their order, are the records' own (the output list follows them,
+///        model::reconcile_tracks): nothing here adds, drops or moves a track. The clip lists are the records' and
+///        stay.
+/// @param song The song whose runtime is read and whose records are refreshed.
 void refresh_topology(::Song& song);
+
+/// @brief [interaction] A song's read built its output list from its file: its records' tracks are taken from that
+///        list once, in its order, unnoted (no history holds a read), and the list noted as the one they name.
+/// @param song The song read.
+void seed_tracks_from_list(::Song& song);
+
+/// @return The track @p output starts with when it joins @p song's records: its id and device, a kit's rows its own.
+[[nodiscard]] project::Track track_of(::Output& output);
 
 /// @brief [task] [audio] Notes that a list the topology mirrors has changed. Safe from either tier.
 inline void mark_topology_dirty(std::source_location where = std::source_location::current()) noexcept {

@@ -482,7 +482,9 @@ bool move_track(project::TrackId track, int8_t direction) {
 	if (output == nullptr || (direction != 1 && direction != -1)) {
 		return false;
 	}
-	if (direction > 0 ? output->next == nullptr : currentSong->live.media.first_output == output) {
+	// The bounds are the records' order, which the list follows
+	const auto tracks = currentSong->project.topology.tracks();
+	if (tracks.empty() || (direction > 0 ? tracks.back().id == track : tracks.front().id == track)) {
 		return false;
 	}
 	actionLogger.deleteAllLogs();

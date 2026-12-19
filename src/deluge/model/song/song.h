@@ -501,6 +501,14 @@ public:
 	void getNoteLengthName(etl::istring& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const;
 	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput);
+	/// @brief The engine half of @p output leaving the list: no auditioning (unless @p stopAuditioning is false: a read
+	///        dropping invalid data), and a kit's rows its own.
+	void releaseFromList(Output& output, bool stopAuditioning);
+	/// @brief Sets up @p output, woken from the pool onto the list, with no active clip, its synced LFOs resynced.
+	void setupWokenOutput(Output& output);
+	/// @brief The records follow a replacement the list holds already: @p replacement's track goes to @p place,
+	///        @p old's goes. Nothing while the song is read (its records are seeded from its list at its end).
+	void followReplacement(Output& old, Output& replacement, int32_t place);
 	/// @param undoable A gesture's delete: one undo step (a RemoveClip) when the clip has no arrangement instances and
 	///                 its track keeps another clip; otherwise, and for a delete the song makes itself, no undo.
 	void removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically = false,

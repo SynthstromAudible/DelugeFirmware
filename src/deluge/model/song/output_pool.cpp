@@ -83,6 +83,10 @@ void OutputPool::unlink(::Song& song, Output& output) {
 }
 
 Output* OutputPool::unpark(::Song& song, Output& output) {
+	if (const auto at = std::ranges::find(handed_in_, &output); at != handed_in_.end()) {
+		handed_in_.erase(at);
+		return &output;
+	}
 	if (!is_parked(output)) {
 		return nullptr;
 	}
@@ -91,12 +95,32 @@ Output* OutputPool::unpark(::Song& song, Output& output) {
 }
 
 Output* OutputPool::find(project::TrackId id) const {
+	for (Output* output : handed_in_) {
+		if (track_id(*output) == id) {
+			return output;
+		}
+	}
 	for (Output* output : parked()) {
 		if (track_id(*output) == id) {
 			return output;
 		}
 	}
 	return nullptr;
+}
+
+void OutputPool::hand_in(Output& output) {
+	if (!std::ranges::contains(handed_in_, &output)) {
+		handed_in_.push_back(&output);
+	}
+}
+
+void OutputPool::park_handed_in(::Song& song) {
+	while (!handed_in_.empty()) {
+		Output& output = *handed_in_.back();
+		handed_in_.pop_back();
+		song.clearRecordingFromReferencesTo(&output); // off the list: no audio track records from it
+		park(song, output);
+	}
 }
 
 bool OutputPool::is_parked(const Output& output) const {
@@ -186,6 +210,10 @@ void OutputPool::let_go_named(::Song& song, OutputType type, const char* name) {
 }
 
 void OutputPool::let_go_all(::Song& song) {
+	for (Output* output : std::exchange(handed_in_, {})) {
+		song.clearRecordingFromReferencesTo(output);
+		destroy(*output);
+	}
 	while (first_ != nullptr) {
 		AudioEngine::logAction("s6");
 		Output& output = *first_;

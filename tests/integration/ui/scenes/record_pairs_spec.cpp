@@ -46,7 +46,6 @@
 #include "project/parts.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
-#include "project/topology/topology.h"
 #include "project/version_capture.h"
 
 #include <cstddef>
@@ -763,28 +762,6 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(f.song->project.output_structure.held(id)).to_equal(false);
 		expect(f.song->project.slot_held({.kind = deluge::project::SlotAddress::Kind::OUTPUT, .id = id}))
 		    .to_equal(true);
-	});
-
-	it("an instance added to an output with no track record yet goes with the undo", _ {
-		namespace project = deluge::project;
-		spec::SongFixture f = spec::make_synth_song();
-		const ViewUp view;
-		actionLogger.deleteAllLogs();
-		const project::TrackId track{*f.instrument->id()};
-		{
-			const LaneWriteScope seed{LaneWrite::Load}; // an output added since the last refresh: no track yet
-			f.song->project.topology.restore_track(track, {});
-		}
-		expect(f.song->project.topology.track(track)).to_be_null();
-		deluge::edits::AddInstance add{track, {.clip = std::nullopt, .pos = 0, .length = 96}};
-		expect(in_new_step(*f.song, add)).to_equal(Error::NONE);
-		const auto instances = [&] {
-			const project::Track* record = f.song->project.topology.track(track);
-			return record != nullptr ? record->instances.size() : 0UZ;
-		};
-		expect(instances()).to_equal(1UZ);
-		expect(undo()).to_equal(true);
-		expect(instances()).to_equal(0UZ);
 	});
 
 	it("the budget counts the changed parts only", _ {

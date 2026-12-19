@@ -74,7 +74,7 @@ Song* publish_song() {
 			output->next = made->live.media.first_output;
 			made->live.media.first_output = output;
 		}
-		deluge::bridge::refresh_topology(*made);
+		deluge::bridge::seed_tracks_from_list(*made); // the list built here, its records' tracks
 		return made;
 	}();
 	return song;
