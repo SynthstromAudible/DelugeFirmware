@@ -867,8 +867,8 @@ def number_twins(
       place does not tell the copies apart; it shows as removed and added, and its referrers as changed.
     A disassembly's name is placed by its address (less its `+0x…` offset); an `adr`'s by Align(pc, 4) + its
     immediate, pc being the instruction's address + 4 in Thumb and + 8 in ARM, as the `$a`/`$t` mapping symbols in
-    @p mapping (`nm --special-syms`) or @p nm_text mark the code. An `adr` that lands in no copy of the twin it names is
-    an error."""
+    @p mapping (`nm --special-syms`) or @p nm_text mark the code. An `adr` that lands in no copy of the twin it names names the
+    nearest zero-size copy below its target, as objdump does; one with no such copy is an error."""
     places = twin_places(nm_text, sections)
     copies = uniquified(nm_text)
     if not places and not copies:
@@ -888,7 +888,7 @@ def number_twins(
     for address, size, name in nm_symbols(nm_text):
         plain = stem(name, copies)
         if plain in places:
-            extents.setdefault(plain, []).append((address & ~1, max(size, 1)))
+            extents.setdefault(plain, []).append((address & ~1, size))
 
     def numbered(name: str, address: int) -> str:
         plain = stem(name, copies)
@@ -905,7 +905,16 @@ def number_twins(
         pc = int(m.group(2), 16)
         mode = next((kind for start, kind in reversed(modes) if start <= pc), "t")
         target = ((pc + (8 if mode == "a" else 4)) & ~3) + int(m.group(3), 0)
-        start = next((a for a, size in extents[plain] if a <= target < a + size), None)
+        start = next(
+            (a for a, size in extents[plain] if a <= target < a + max(size, 1)), None
+        )
+        if start is None:
+            # objdump names an address by the nearest symbol before it, so past a zero-size label (an except table's,
+            # or table bytes objdump decoded as an adr) the copy is the nearest zero-size one at or below the target.
+            start = max(
+                (a for a, size in extents[plain] if size == 0 and a <= target),
+                default=None,
+            )
         if start is None:
             raise ValueError(
                 f"adr lands in no copy of {m.group(4)}: {m.group(0).strip()}"
