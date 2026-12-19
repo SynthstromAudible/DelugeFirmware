@@ -104,13 +104,14 @@ renderer: they're in the next table.
 | `sid_saw_f8580` | 25.0 | 27.9 |
 | `sid_saw_f6581` | 46.0 | 48.9 |
 | `sid_saw_pulse_f6581` (both oscillators) | 52.5 | 64.2 |
-| `sid_saw_f8580_cfg` (set up every block) | 29.8 | 32.7 |
-| `sid_saw_f6581_cfg` (set up every block) | 50.2 | 53.0 |
+| `sid_saw_f8580_cfg` (set up every block) | 27.8 | 30.7 |
+| `sid_saw_f6581_cfg` (set up every block) | 49.0 | 51.8 |
 
-Setting the filter up (`configure()`) costs 500 instructions a call on the 6581 and 610 on the 8580. A voice's filter
-is set up again in each block where one of its settings has changed (`FilterSet::setConfig` skips it otherwise): with
-an envelope, LFO or knob moving the cutoff, every block. Then it costs more the shorter the blocks: about 4–5
-instructions a sample at the 128-sample blocks here, and twice that at 64. With the filter's settings still, nothing.
+Setting the filter up (`configure()`) costs 318 instructions a call on the 6581 and 306 on the 8580 (it was 500 and 610
+with the library's log2, tan and pow, and a search along the 8580's curve). A voice's filter is set up again in each
+block where one of its settings has changed (`FilterSet::setConfig` skips it otherwise): with an envelope, LFO or knob
+moving the cutoff, every block. Then it costs more the shorter the blocks: about 2.5 instructions a sample at the
+128-sample blocks here, and twice that at 64. With the filter's settings still, nothing.
 
 **A whole reSIDfp chip**
 

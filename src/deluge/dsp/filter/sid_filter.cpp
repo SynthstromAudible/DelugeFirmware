@@ -18,6 +18,7 @@
 #include "dsp/filter/sid_filter.h"
 #include "definitions_cxx.hpp"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <numbers>
 #include <span>
@@ -132,8 +133,9 @@ float interpolate(std::span<const CurvePoint> points, float x) {
 	return py(points.size() - 1);
 }
 
-/// The LPF frequency param's final value at the knob's middle (25): its neutral value, 2,000,000, through getExp()
-constexpr float kMiddleFrequency = 4000000.f;
+/// log2 of the LPF frequency param's final value at the knob's middle (25): its neutral value, 2,000,000, through
+/// getExp(), is 4,000,000
+constexpr float kLog2MiddleFrequency = 21.931568569324174f;
 /// The octaves the knob's 0 to 50 spans: its preset value (±2^31) times the param's range (1.4 · 2^29), over 2^32, in
 /// 2^26ths (an octave in getExp())
 constexpr float kKnobOctaves = 2.f * 0.175f * 32.f;
@@ -153,22 +155,51 @@ constexpr std::array<SidFilter::Mix, 7> kMixes{{
 /// level as the other filters
 constexpr float kOutputGain = 1.5f;
 
+/// log2(@p x) for x > 0, to within 3e-6 (an octave's): the float's exponent, plus its mantissa's log2 by a polynomial.
+/// Cheaper than the library's: configure() runs for every voice every block
+float fastLog2(float x) {
+	const auto bits = std::bit_cast<uint32_t>(x);
+	const auto exponent = static_cast<float>(static_cast<int32_t>(bits >> 23) - 127);
+	const float m = std::bit_cast<float>((bits & 0x007FFFFFu) | 0x3F800000u) - 1.f; // 0 to 1
+	// log2(1 + m) on 0 to 1, by Horner's rule
+	float p = -0.0258411f;
+	p = (p * m) + 0.1217970f;
+	p = (p * m) - 0.2779042f;
+	p = (p * m) + 0.4575485f;
+	p = (p * m) - 0.7181452f;
+	p = (p * m) + 1.4425449f;
+	return exponent + (p * m);
+}
+
+/// tan(@p x) for 0 <= x <= 0.45π, to within 3e-5 of it: its [5/4] Padé approximant, for the same reason
+float fastTan(float x) {
+	const float x2 = x * x;
+	return x * (945.f + x2 * (-105.f + x2)) / (945.f + x2 * (-420.f + 15.f * x2));
+}
+
 } // namespace
 
 float SidFilter::cutoffRegister(q31_t frequency) {
 	if (frequency <= 0) {
 		return 0.f;
 	}
-	const float octaves = std::log2(static_cast<float>(frequency) / kMiddleFrequency);
+	const float octaves = fastLog2(static_cast<float>(frequency)) - kLog2MiddleFrequency;
 	return std::clamp(((octaves / kKnobOctaves) + 0.5f) * 2047.f, 0.f, 2047.f);
 }
 
+/// interpolate() on the 8580's points, which sit every 128 FC (its ends repeated): the stretch found directly
+float interpolate8580(float x) {
+	x = std::clamp(x, 0.f, 2047.f);
+	const auto i = std::min<size_t>(static_cast<size_t>(x * (1.f / 128.f)), 15);
+	return interpolate(std::span<const CurvePoint>{k8580Points}.subspan(i, 4), x);
+}
+
 float SidFilter::cutoffHz(Chip chip, float fc) {
-	return chip == Chip::MOS8580 ? interpolate(k8580Points, fc) : straight(k6581Points, fc);
+	return chip == Chip::MOS8580 ? interpolate8580(fc) : straight(k6581Points, fc);
 }
 
 SidFilter::Resistor SidFilter::resistorAt(float hz) {
-	const float v = kV * std::pow(std::max(hz, 1.f) / 1000.f, -0.25f);
+	const float v = kV / std::sqrt(std::sqrt(std::max(hz, 1.f) / 1000.f));
 	return {.halfInverseV = 0.5f / v, .inverseLimit = 1.f / (kSoft * v)};
 }
 
@@ -195,7 +226,7 @@ q31_t SidFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode lpfMode,
 	const Chip chip = lpfMode == FilterMode::SID_8580 ? Chip::MOS8580 : Chip::MOS6581;
 	const float hz = cutoffHz(chip, cutoffRegister(frequency));
 	// Prewarped, and short of Nyquist (the 6581 reaches 18 kHz, near it at 44.1 kHz)
-	const float g = std::tan(std::numbers::pi_v<float> * std::min(hz, 0.45f * kSampleRate) / kSampleRate);
+	const float g = fastTan(std::numbers::pi_v<float> * std::min(hz, 0.45f * kSampleRate) / kSampleRate);
 	// The resonance param runs 0 to about 2^29 (as SVFilter takes it): the chip's res 0 to 15
 	const float damping = 1.f / resonanceQ(chip, static_cast<float>(resonance) * 0x1p-29f);
 	const Mix mix = mixAt(static_cast<float>(lpfMorph) * 0x1p-31f);
@@ -221,7 +252,7 @@ q31_t SidFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode lpfMode,
 	      .low = mix.low * outputGain,
 	      .band = -mix.band * outputGain,
 	      .high = mix.high * outputGain,
-	      .resistor = resistorAt(hz)};
+	      .resistor = distorts ? resistorAt(hz) : Resistor{}};
 	return filterGain;
 }
 
