@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """deluge_jlink.py -- load, run, and capture RTT from the Deluge via SEGGER J-Link.
 
-A backend-for-backend mirror of deluge_run.py (which wraps `probe-rs run`): same arguments, same exit
-codes, same JSON shape, so the two are interchangeable in scripts and CI. Use this one when probe-rs is
-suspect -- notably to A/B the boot-hang rate and the apparent slowness while a debugger is attached,
-since the two backends differ in how they reset the core and how hard they poll RTT.
+The capture link for scripts and CI: it stops on --until / --fail-on patterns and reports a JSON result. An image
+that writes the device's event stream (its ELF has the build-id note) is read through tools/deluge-events, which
+decodes the binary frames back to the text lines the patterns and the parsers read; --save-stream keeps the raw
+bytes too. deluge_run.py only loads and launches.
 
 The load goes through the app-loader's menu (tools/probe_load.py). The probe asks the next boot to hold,
 resets the board, waits for the loader's answer, writes the ELF's segments through the uncached mirror (SRAM
@@ -25,7 +25,7 @@ Two traps this deliberately avoids, both learned the hard way:
     the uncached SRAM mirror (0x602Exxxx) because the D-cache covers SRAM and a cached block reads stale
     over the MEM-AP; that address is outside the ranges J-Link scans by default.
 
-Exit codes (identical to deluge_run.py):
+Exit codes:
     0  --until matched, or the run completed within the timeout with no --until given
     1  --fail-on matched
     2  timed out before any --until matched
@@ -53,6 +53,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import deluge_events
 import probe_load
 import rig_lock
 from deluge_trace.elf import Elf
@@ -302,6 +303,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="the local port the GDB server serves RTT on (default: $DELUGE_RTT_PORT, else 19021)",
+    )
+    ap.add_argument(
+        "--save-stream",
+        default=None,
+        metavar="PATH",
+        help="also write the event stream, as the decoder reads it, to this file (tools/deluge-events decodes it)",
     )
     ap.add_argument(
         "--paint",
@@ -575,6 +582,13 @@ def run(args: argparse.Namespace) -> int:
             )
         return code
 
+    # The decoder is built before the probe is touched, so a build that fails leaves nothing running.
+    try:
+        if deluge_events.streams_events(args.elf, DEFAULT_NM):
+            deluge_events.binary()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return finish(4, "usage", f"cannot build the event decoder: {exc}")
+
     try:
         target = start_target(args, res, started)
     except TargetError as exc:
@@ -585,8 +599,19 @@ def run(args: argparse.Namespace) -> int:
     fails = [re.compile(p) for p in args.fail_on]
     outcome: tuple[int, str] | None = None
 
+    def connect():
+        return socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
+
+    save = None
+    rtt = None
     try:
-        rtt = socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
+        save = open(args.save_stream, "wb") if args.save_stream else None  # noqa: SIM115 - closed below
+        # An image that writes the event stream is read through its decoder, as the text lines it parses.
+        rtt = deluge_events.open_link(connect(), args.elf, DEFAULT_NM, save=save)
+        if save and not isinstance(rtt, deluge_events.DecodingLink):
+            res.probe_log.append(
+                "deluge_jlink: --save-stream: the image writes text, not an event stream"
+            )
         buf = ""
         while time.time() < deadline and len(res.rtt) < args.max_lines:
             try:
@@ -595,51 +620,59 @@ def run(args: argparse.Namespace) -> int:
                 continue
             if not chunk:
                 # The server drops the connection until the control block is discoverable. Reconnect
-                # instead of treating it as end-of-stream, or a slow boot looks like a dead target.
-                rtt.close()
+                # instead of treating it as end-of-stream, or a slow boot looks like a dead target. A
+                # decoding link keeps its decoder, and with it the stream's state, across the reconnect.
+                decoding = isinstance(rtt, deluge_events.DecodingLink)
+                if not decoding:
+                    rtt.close()
                 time.sleep(0.5)
                 if time.time() >= deadline:
                     break
                 try:
-                    rtt = socket.create_connection(
-                        ("127.0.0.1", target.rtt_port), timeout=1.0
-                    )
+                    sock = connect()
                 except OSError:
                     break
+                if decoding:
+                    rtt.reattach(sock)
+                else:
+                    rtt = sock
                 continue
-            if True:
-                buf += chunk.decode("utf-8", "replace")
-                while "\n" in buf:
-                    line, buf = buf.split("\n", 1)
-                    line = line.rstrip("\r")
-                    if not line:
-                        continue
-                    if RTT_NOISE.match(line):
-                        res.probe_log.append(line)
-                        continue
-                    res.rtt.append(line)
-                    if not args.quiet:
-                        print(line, file=sys.stderr, flush=True)
-                    for pat in fails:
+            buf += chunk.decode("utf-8", "replace")
+            while "\n" in buf:
+                line, buf = buf.split("\n", 1)
+                line = line.rstrip("\r")
+                if not line:
+                    continue
+                if RTT_NOISE.match(line):
+                    res.probe_log.append(line)
+                    continue
+                res.rtt.append(line)
+                if not args.quiet:
+                    print(line, file=sys.stderr, flush=True)
+                for pat in fails:
+                    if pat.search(line):
+                        res.matched, res.matched_line = pat.pattern, line
+                        outcome = (1, "fail")
+                        break
+                if outcome is None:
+                    for pat in untils:
                         if pat.search(line):
                             res.matched, res.matched_line = pat.pattern, line
-                            outcome = (1, "fail")
+                            outcome = (0, "pattern")
                             break
-                    if outcome is None:
-                        for pat in untils:
-                            if pat.search(line):
-                                res.matched, res.matched_line = pat.pattern, line
-                                outcome = (0, "pattern")
-                                break
-                    if outcome:
-                        break
                 if outcome:
                     break
-    except OSError as exc:
+            if outcome:
+                break
+    except (OSError, subprocess.SubprocessError) as exc:
         outcome = (3, "probe-error")
         res.error = str(exc)
-
-    target.close()
+    finally:
+        if rtt is not None:
+            rtt.close()
+        if save:
+            save.close()
+        target.close()
 
     if outcome:
         return finish(outcome[0], outcome[1], res.error)

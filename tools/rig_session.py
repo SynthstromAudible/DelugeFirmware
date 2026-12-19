@@ -26,6 +26,8 @@ import zlib
 from pathlib import Path
 from typing import Self
 
+import deluge_events
+
 REPO = Path(__file__).resolve().parent.parent
 
 # A detent is four quadrature edges, as the firmware's encoder lowering counts them.
@@ -344,14 +346,30 @@ class DeviceSession:
         target = deluge_jlink.start_target(
             args, deluge_jlink.Result(elf=str(elf), chip=args.device), time.time()
         )
+        link = None
+
+        def reconnect():
+            sock = target.connect_rtt(time.time() + boot_s)
+            if isinstance(link, deluge_events.DecodingLink):
+                link.reattach(sock)
+                return link
+            return sock
+
         try:
+            # The image writes the event stream: its decoder gives back the text lines (the `@` wire among them), and a
+            # reconnect keeps the decoder.
+            link = deluge_events.open_link(
+                target.connect_rtt(time.time() + boot_s), elf, deluge_jlink.DEFAULT_NM
+            )
             session = cls(
-                target.connect_rtt(time.time() + boot_s),
+                link,
                 attach_timeout=boot_s,
                 ready_log="going into main loop",
-                reconnect=lambda: target.connect_rtt(time.time() + boot_s),
+                reconnect=reconnect,
             )
         except BaseException:
+            if isinstance(link, deluge_events.DecodingLink):
+                link.close()
             target.close()
             raise
         session._target = target
@@ -383,6 +401,10 @@ class DeviceSession:
 
         try:
             Path(self._out / "device.log").write_text("\n".join(self.log) + "\n")
+            # A session that never attached has no link.
+            link = getattr(self, "link", None)
+            if isinstance(link, deluge_events.DecodingLink):
+                link.close()
             self._target.close()
             self._target = None
             if self.park_on_close if park is None else park:

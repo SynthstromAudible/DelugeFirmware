@@ -140,6 +140,7 @@ mod sim_panel;
 use deluge_platform_build_identity as _;
 pub mod tier;
 pub mod tier_meter;
+pub mod trace;
 pub mod work_cycles;
 
 pub mod audio;

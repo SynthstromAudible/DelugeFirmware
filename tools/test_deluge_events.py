@@ -1,0 +1,198 @@
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""deluge_events: the decoding link and the ELF check: `python3 -m unittest test_deluge_events` (from tools/).
+
+Gate deluge-events-link:
+    an image whose ELF carries the build-id note is read through its decoder and any other as raw text; the link gives
+    back the decoder's output, times out as a quiet socket does, forwards sends to the socket, and keeps its decoder
+    when a dropped connection is reattached
+"""
+
+import contextlib
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+import deluge_events
+
+# A stand-in decoder: upper-cases whatever arrives, at once.
+UPPER = [
+    sys.executable,
+    "-u",
+    "-c",
+    (
+        "import sys\nfor b in iter(lambda: sys.stdin.buffer.read1(4096), b''):\n"
+        "    sys.stdout.buffer.write(b.upper()); sys.stdout.buffer.flush()"
+    ),
+]
+
+
+class FakeSocket:
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+        self.sent = []
+        self.closed = False
+
+    def recv(self, _n):
+        if not self.chunks:
+            raise TimeoutError
+        return self.chunks.pop(0)
+
+    def sendall(self, data):
+        self.sent.append(data)
+
+    def settimeout(self, _t):
+        pass
+
+    def close(self):
+        self.closed = True
+
+
+def recv_within(link, seconds=10.0):
+    """link.recv, retried on TimeoutError as the tools retry a quiet socket, until @p seconds pass."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return link.recv(4096)
+        except TimeoutError:
+            if time.monotonic() > deadline:
+                raise
+
+
+class DecodingLinkTest(unittest.TestCase):
+    def link(self, chunks):
+        link = deluge_events.DecodingLink(FakeSocket(chunks), "x.elf", argv=UPPER)
+        self.addCleanup(link.close)
+        return link
+
+    def test_recv_gives_the_decoders_output(self):
+        link = self.link([b"bench\n"])
+        self.assertEqual(recv_within(link), b"BENCH\n")
+
+    def test_a_quiet_socket_times_out(self):
+        with self.assertRaises(TimeoutError):
+            self.link([]).recv(4096)
+
+    def test_a_closed_socket_reads_empty(self):
+        self.assertEqual(self.link([b""]).recv(4096), b"")
+
+    def test_sendall_and_other_calls_go_to_the_socket(self):
+        sock = FakeSocket([])
+        link = deluge_events.DecodingLink(sock, "x.elf", argv=UPPER)
+        self.addCleanup(link.close)
+        link.sendall(b"S\n")
+        link.settimeout(1.0)
+        self.assertEqual(sock.sent, [b"S\n"])
+
+    def test_reattach_keeps_the_decoder(self):
+        link = self.link([])
+        link.reattach(FakeSocket([b"more\n"]))
+        self.assertEqual(recv_within(link), b"MORE\n")
+
+    def test_the_banner_of_each_connection_never_reaches_the_decoder(self):
+        link = self.link([BANNER[:20], BANNER[20:] + b"one\n"])
+        self.assertEqual(recv_within(link), b"ONE\n")
+        link.reattach(FakeSocket([BANNER + b"two\n"]))
+        self.assertEqual(recv_within(link), b"TWO\n")
+
+    def test_a_decoder_that_exits_is_a_connection_error(self):
+        link = deluge_events.DecodingLink(
+            FakeSocket([b"x" * 65536] * 8), "x.elf", argv=[sys.executable, "-c", "pass"]
+        )
+        self.addCleanup(link.close)
+        link.proc.wait()
+        with self.assertRaises(ConnectionError):
+            for _ in range(8):
+                with contextlib.suppress(TimeoutError):
+                    link.recv(65536)
+
+    def test_the_decoders_last_output_comes_before_the_end(self):
+        link = self.link([b"last\n", b""])
+        self.assertEqual(recv_within(link), b"LAST\n")
+        self.assertEqual(link.recv(4096), b"")
+
+    def test_save_writes_the_stream_without_the_banners(self):
+        with tempfile.TemporaryFile() as save:
+            link = deluge_events.DecodingLink(
+                FakeSocket([BANNER + b"one\n"]), "x.elf", argv=UPPER, save=save
+            )
+            self.addCleanup(link.close)
+            recv_within(link)
+            link.reattach(FakeSocket([BANNER, b"two\n"]))
+            recv_within(link)
+            save.seek(0)
+            self.assertEqual(save.read(), b"one\ntwo\n")
+
+
+# What J-Link's GDB server sends first on each connection to its RTT port.
+BANNER = (
+    b"SEGGER J-Link V10.10 - Real time terminal output\r\n"
+    b"SEGGER J-Trace Pro V3.0, SN=933001354\r\n"
+    b"Process: JLinkGDBServerCLExe\r\n"
+)
+
+
+class StripBannerTest(unittest.TestCase):
+    def read(self, chunks):
+        sock = deluge_events.StripBanner(FakeSocket(chunks))
+        out = []
+        while True:
+            try:
+                data = sock.recv(4096)
+            except TimeoutError:
+                return b"".join(out)
+            if not data:
+                return b"".join(out)
+            out.append(data)
+
+    def test_the_banner_is_dropped_however_it_is_split(self):
+        stream = b"\x2c\x00\x93frame"
+        whole = BANNER + stream
+        for cut in range(1, len(whole)):
+            with self.subTest(cut=cut):
+                self.assertEqual(self.read([whole[:cut], whole[cut:]]), stream)
+
+    def test_a_first_frame_whose_length_is_a_banner_letter_is_kept(self):
+        for first in (b"S\x10\x00", b"P\x14\x01", b"SE\x00"):
+            with self.subTest(first=first):
+                self.assertEqual(self.read([first, b"rest"]), first + b"rest")
+
+    def test_a_stream_with_no_banner_is_untouched(self):
+        self.assertEqual(self.read([b"S", b"tream\n"]), b"Stream\n")
+
+    def test_a_banner_line_after_the_stream_has_begun_is_data(self):
+        self.assertEqual(self.read([b"\x05x", BANNER]), b"\x05x" + BANNER)
+
+    def test_a_connection_closed_inside_the_banner_reads_empty(self):
+        self.assertEqual(self.read([BANNER[:10], b""]), b"")
+
+
+class StreamsEventsTest(unittest.TestCase):
+    def nm(self, text):
+        return mock.patch.object(
+            deluge_events.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, text, ""),
+        )
+
+    def test_an_image_with_the_build_id_note_streams_events(self):
+        with self.nm("20030000 r __deluge_build_id_note\n20000000 T main\n"):
+            self.assertTrue(deluge_events.streams_events("a.elf"))
+
+    def test_an_image_without_it_writes_text(self):
+        with self.nm("20000000 T main\n"):
+            self.assertFalse(deluge_events.streams_events("a.elf"))
+
+    def test_open_link_wraps_only_event_images(self):
+        sock = FakeSocket([])
+        with mock.patch.object(deluge_events, "streams_events", return_value=False):
+            self.assertIs(deluge_events.open_link(sock, "a.elf", "nm"), sock)
+
+
+if __name__ == "__main__":
+    unittest.main()

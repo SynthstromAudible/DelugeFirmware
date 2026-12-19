@@ -1,0 +1,27 @@
+# deluge-events: decodes the device's event stream (RTT up channel 0, or a saved capture) against the ELF that wrote it,
+# as text or JSON.
+[package]
+name = "deluge-events"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "deluge_events"
+
+[[bin]]
+name = "deluge-events"
+path = "src/main.rs"
+
+[features]
+# Exposes the ELF builders to the integration tests.
+testing = []
+
+[dependencies]
+deluge_base_events = { path = "../../src/base/events" }
+clap = { version = "4", features = ["derive"] }
+
+# The integration tests build ELFs with the `testing` builders.
+[dev-dependencies]
+deluge-events = { path = ".", features = ["testing"] }

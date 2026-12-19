@@ -371,6 +371,8 @@ set(DELUGE_ANALYZER_SOURCE_DIRS "memory;util/container"
 
 # The device image's platform implements libdeluge/trace.h; deluge_base_log carries no host sink there.
 set(DELUGE_LOG_HOST_SINK OFF CACHE BOOL "" FORCE)
+# The device image's call sites write their records into .deluge.sites (linker/sites.x).
+set(DELUGE_SITE_RECORDS device CACHE STRING "" FORCE)
 
 # Deluge sources
 add_subdirectory(src)

@@ -483,16 +483,6 @@ class RunPathTests(unittest.TestCase):
         self.assertEqual(doc["meta"]["probe"], "jlink")
         self.assertEqual(len(doc["records"]), 12)
 
-    def test_probe_rs_uses_deluge_run(self):
-        rtt = COMPLETE.read_text().splitlines()
-        with mock.patch.object(
-            dsp_bench.subprocess, "run", return_value=self.completed(rtt)
-        ) as run:
-            run_main("--probe", "probe-rs", "--out", str(self.out))
-        self.assertTrue(run.call_args.args[0][1].endswith("deluge_run.py"))
-        self.assertEqual(run.call_args.args[0][2], "build/RelWithDebInfo/deluge.elf")
-        self.assertEqual(run.call_args.args[0][-1], "120")
-
     def test_probe_error_code_is_passed_through(self):
         proc = subprocess.CompletedProcess(
             args=[], returncode=3, stdout="", stderr="no probe"

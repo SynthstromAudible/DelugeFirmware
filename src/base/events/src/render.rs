@@ -64,7 +64,8 @@ pub fn field<'a>(site: &Site, bytes: &'a [u8], name: &str) -> Option<Value<'a>> 
     values.into_iter().nth(index)
 }
 
-fn json_string(out: &mut String, s: &str) {
+/// Appends @p s to @p out as a JSON string literal.
+pub fn json_string(out: &mut String, s: &str) {
     out.push('"');
     for c in s.chars() {
         match c {

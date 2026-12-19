@@ -3,6 +3,7 @@
 
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -89,12 +90,6 @@ class DelugeRunTests(unittest.TestCase):
         self.assertTrue(deluge_run.held("444c484c\n"))
         self.assertFalse(deluge_run.held("0x6000f000: 0x444c4850\n"))
         self.assertFalse(deluge_run.held(""))
-
-    def test_rtt_comes_from_attach_not_run(self):
-        cmd = deluge_run.attach_command(args())
-        self.assertEqual(cmd[1], "attach")
-        self.assertEqual(cmd[-1], "x.elf")
-        self.assertNotIn("run", cmd)
 
     def test_a_good_board_loads_hold_first_launch_last(self):
         run = Script(answers())
@@ -197,17 +192,36 @@ class DelugeRunTests(unittest.TestCase):
 
 
 class OutputTests(unittest.TestCase):
+    def main_json(self, error):
+        out = io.StringIO()
+        with (
+            mock.patch("sys.argv", ["deluge_run.py", "x.elf", "--json"]),
+            mock.patch("deluge_run.os.path.isfile", lambda path: True),
+            mock.patch("deluge_run.load_through_loader", lambda *a: error),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            code = deluge_run.main()
+        return code, json.loads(out.getvalue())
+
+    def test_a_launch_is_the_result_with_no_rtt(self):
+        code, res = self.main_json(None)
+        self.assertEqual(code, 0)
+        self.assertEqual(res["exit"], "launched")
+        self.assertTrue(res["flashed"])
+        self.assertEqual(res["rtt"], [])
+
+    def test_a_refused_load_is_a_probe_error(self):
+        code, res = self.main_json("CODE 31")
+        self.assertEqual(code, 3)
+        self.assertEqual((res["exit"], res["error"]), ("probe-error", "CODE 31"))
+
     def test_a_load_error_reaches_stderr_under_quiet(self):
         res = deluge_run.Result(exit="probe-error", error="CODE 31")
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             deluge_run.emit(res, args(quiet=True))
         self.assertIn("CODE 31", err.getvalue())
-
-    def test_no_flash_is_still_taken_for_no_load(self):
-        a = deluge_run.build_parser().parse_args(["x.elf", "--no-flash"])
-        self.assertTrue(a.no_load)
-        self.assertNotIn("--no-flash", deluge_run.build_parser().format_help())
 
 
 if __name__ == "__main__":

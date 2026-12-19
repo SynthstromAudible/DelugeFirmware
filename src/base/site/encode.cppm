@@ -1,11 +1,27 @@
 /// @file
-/// @brief Argument types and their wire encoding: each at its exact width, little-endian; `bool` one byte; a string a
-///        `u8` length and at most 64 bytes.
+/// @brief Site kinds and levels, argument types and their wire encoding: each at its exact width, little-endian;
+///        `bool` one byte; a string a `u8` length and at most 64 bytes.
+
+module;
+#include "deluge_base_events.h"
 
 export module deluge.base.site:encode;
 import std;
 
 export namespace deluge::site {
+
+/// @brief What a site emits.
+enum class Kind : std::uint8_t { Log = DELUGE_EVENTS_KIND_LOG };
+
+/// @brief Event levels, lowest first; `Off` is only a threshold.
+enum class Level : std::uint8_t {
+	Trace = DELUGE_EVENTS_TRACE,
+	Debug = DELUGE_EVENTS_DEBUG,
+	Info = DELUGE_EVENTS_INFO,
+	Warn = DELUGE_EVENTS_WARN,
+	Error = DELUGE_EVENTS_ERROR,
+	Off = DELUGE_EVENTS_OFF,
+};
 
 /// @brief An argument's type, by the code a signature carries (`deluge_base_events.h`'s DELUGE_EVENTS_*).
 enum class ArgType : std::uint8_t { U8 = 1, U16, U32, U64, I8, I16, I32, I64, Bool, F32, F64, Str };

@@ -161,19 +161,14 @@ pub extern "C" fn deluge_in_audio_context() -> bool {
     false
 }
 
-/// Writes debug text, with no implicit newline, to the RTT channel. Best effort. `[task]` `[isr]`
+/// Writes debug text, no implicit newline, to the event stream as text frames. Best effort. `[task]` `[isr]`
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_log(text: *const core::ffi::c_char) {
     if text.is_null() {
         return;
     }
-    // SAFETY: caller passes a NUL-terminated C string.
-    let cstr = unsafe { core::ffi::CStr::from_ptr(text) };
-    if let Ok(s) = cstr.to_str() {
-        #[cfg(feature = "rtt")]
-        rtt_target::rprint!("{}", s);
-        let _ = s;
-    }
+    // SAFETY: the caller passes a NUL-terminated C string.
+    crate::trace::text(unsafe { core::ffi::CStr::from_ptr(text) }.to_bytes());
 }
 
 // ── clock.h ─────────────────────────────────────────────────────────────────
@@ -216,17 +211,24 @@ pub extern "C" fn deluge_cycle_count() -> u32 {
     0
 }
 
-/// Discards an event frame: the device's event ring arrives with the trace transport. A host build's C++ sink
-/// (deluge.base.log) defines it there. `[task]` `[audio]` `[isr]`
+/// Writes one event frame into the device's ring (`crate::trace`). A host build's C++ sink (deluge.base.log) defines
+/// it there. `[task]` `[audio]` `[isr]`
 #[cfg(target_os = "none")]
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_trace_emit(_body: *const u8, _length: usize) {}
+pub extern "C" fn deluge_trace_emit(body: *const u8, length: usize) {
+    if body.is_null() {
+        return;
+    }
+    // SAFETY: the caller passes `length` readable bytes.
+    crate::trace::emit(unsafe { core::slice::from_raw_parts(body, length) });
+}
 
-/// The event stream's clock: the cycle counter, widened. `[task]` `[audio]` `[isr]`
+/// The event stream's clock: embassy-time's monotonic tick count (OSTM, 1 MHz), which runs while the core sleeps.
+/// `[task]` `[audio]` `[isr]`
 #[cfg(target_os = "none")]
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_trace_now() -> u64 {
-    u64::from(deluge_cycle_count())
+    crate::trace::now()
 }
 
 /// The CPU cycles spent on the caller's work: [`deluge_cycle_count`] less the USB interrupt's time; 0

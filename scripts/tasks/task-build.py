@@ -392,15 +392,19 @@ def check_tree_is_clang(build_dir: str) -> int:
     return 1
 
 
-def device_feature_args(cargo_extra: list[str]) -> list[str]:
-    """The device build's features: `rtt`, without the host binary's default `host-runtime`.
+def device_feature_args(cargo_extra: list[str], build_type: str) -> list[str]:
+    """The device build's features: `rtt`, without the host binary's default `host-runtime`; Release adds `log-off`,
+    which compiles Rust's `log` calls out as DELUGE_LOG_FLOOR does C++'s.
 
-    A caller that passes `--no-default-features` itself is choosing the feature set, so `rtt` is left
-    to it.
+    A caller that passes `--no-default-features` itself is choosing the feature set, so it is left to it.
     """
     if "--no-default-features" in cargo_extra:
         return []
-    return ["--no-default-features", "--features", "rtt"]
+    return [
+        "--no-default-features",
+        "--features",
+        "rtt,log-off" if build_type == "Release" else "rtt",
+    ]
 
 
 def sdk_config_args(root: Path) -> list[str]:
@@ -503,7 +507,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cargo_args += ["--release"]
     if args.verbose:
         cargo_args += ["--verbose"]
-    cargo_args += device_feature_args(cargo_extra)
+    cargo_args += device_feature_args(cargo_extra, config)
     cargo_args += cargo_extra
     cargo_args += sdk_config_args(root)
     if args.clippy:
