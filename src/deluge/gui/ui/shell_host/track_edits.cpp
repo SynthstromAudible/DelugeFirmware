@@ -6,6 +6,7 @@
 
 #include "gui/ui/shell_host/track_edits.h"
 #include "base/error.h"
+#include "base/notify/outcome.h"
 #include "definitions.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
@@ -15,6 +16,7 @@
 #include "model/topology/topology_snapshot.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
+#include "util/outcome.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
@@ -48,7 +50,6 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
-#include "util/notify.h"
 
 #include "base/error.h"
 #include "definitions.h"
@@ -284,7 +285,8 @@ std::expected<void, EditRefusal> create_track(int32_t place) {
 
 void complete_new_track(const storage::PresetRequest& request, const storage::AcquireResult& acquired) {
 	if (acquired.error != Error::NONE) {
-		deluge::base::notify::notice(acquired.error);
+		// No scene called this completion: the error is an outcome, which the load and save presenter shows.
+		deluge::outcome::failed(acquired.error, deluge::base::notify::Where::SessionEdit);
 		return;
 	}
 	Instrument* const instrument = acquired.instrument;

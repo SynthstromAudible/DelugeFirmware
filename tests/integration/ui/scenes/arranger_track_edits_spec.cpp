@@ -29,6 +29,7 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "storage/load/instrument_load.h"
+#include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
@@ -36,6 +37,8 @@
 #include "ui/scenes/bind/ports/track_edits.h"
 
 #include "support/arranger_rig.h"
+#include "support/outcome_capture.h"
+#include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
@@ -293,6 +296,20 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(first.order()).to_equal(std::string{kNewAtStart});
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(7)))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
+	});
+
+	it("shows the error a new track's preset ran into, and adds no track", _ {
+		// `ArrangerView::createNewInstrument`'s error arm: the error's popup, and the song as it was.
+		FourTracks song;
+		uitest::present_outcomes(); // what the examples before left
+		deluge::ui::scenes::spec::PopupCapture popups;
+		deluge::gui::shell_host::complete_new_track(
+		    deluge::storage::PresetRequest{.track_place = 2},
+		    deluge::storage::AcquireResult{.error = Error::FILE_CORRUPTED});
+		uitest::present_outcomes();
+		expect(popups.seen_text())
+		    .to_equal("error: " + std::to_string(static_cast<int16_t>(Error::FILE_CORRUPTED)) + "\n");
+		expect(song.order()).to_equal(std::string{kFour});
 	});
 
 	it("changes and steps a track scrolled off the arranger's screen", _ {
