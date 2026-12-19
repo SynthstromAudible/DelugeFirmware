@@ -45,10 +45,6 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
-
 namespace deluge::synth {
 
 /// @brief One voice of a synth sound: its sources in each unison part, envelopes, local LFOs, modulation and filters,

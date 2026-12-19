@@ -65,9 +65,6 @@ import std.compat;
 #include <cstddef>
 
 struct CableGroup;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 namespace deluge::bridge {
 struct LaneTarget;
@@ -100,6 +97,7 @@ class ModelStackWithThreeMainThings;
 class ModelStackWithSoundFlags;
 class ModelStackWithModControllable;
 
+#include "dsp/core/stereo_sample.h"
 #include "effects/fx_section.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"

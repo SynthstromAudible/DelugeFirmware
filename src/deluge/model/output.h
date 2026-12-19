@@ -23,6 +23,7 @@
 #include "processing/players/sound_player.h"
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/stereo_sample.h"
 #include "hid/button.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
@@ -41,9 +42,6 @@ class Clip;
 class ParamManagerForTimeline;
 class Kit;
 class Sound;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class TimelineCounter;
 class ModelStack;

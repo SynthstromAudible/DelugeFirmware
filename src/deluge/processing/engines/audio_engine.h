@@ -32,12 +32,10 @@
 #include "util/audio_owned_list.h"
 #include "util/containers.h"
 import std.compat;
+#include "dsp/core/stereo_sample.h"
 #include <clap/plugin.h>
 
 class Song;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class Instrument;
 class Sound;

@@ -17,12 +17,11 @@
 
 #pragma once
 
+#include "dsp/core/stereo_sample.h"
+
 import std.compat;
 
 class Song;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class InstrumentClip;
 class ArrangementRow;

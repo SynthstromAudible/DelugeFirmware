@@ -26,6 +26,7 @@
 #include "util/name_compare.h" // IWYU pragma: export — strcmpspecial and the other name comparisons, which the legacy tree reaches here
 #include "util/synth_noise.h"
 
+#include "dsp/core/stereo_sample.h"
 #include <etl/string.h>
 
 import std.compat;
@@ -135,9 +136,6 @@ char const* getFileNameFromEndOfPath(char const* filePathChars);
 int32_t getLookupIndexFromValue(int32_t value, const int32_t* table, int32_t maxIndex);
 
 class Sound;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 
 char const* getSourceDisplayName(PatchSource s);

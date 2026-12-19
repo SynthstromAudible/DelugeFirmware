@@ -18,6 +18,7 @@
 #pragma once
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/stereo_sample.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
@@ -46,9 +47,6 @@ struct AcquireResult;
 struct AcquireWalkSpec;
 } // namespace deluge::storage
 class Drum;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class ParamManagerForTimeline;
 class Sound;

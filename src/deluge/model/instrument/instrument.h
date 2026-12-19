@@ -24,13 +24,11 @@
 #include "processing/players/player_block.h"
 #include "storage/flash_storage.h"
 
+#include "dsp/core/stereo_sample.h"
 #include <strings.h>
 
 import std.compat;
 
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class InstrumentClip;
 class ParamManagerForTimeline;
