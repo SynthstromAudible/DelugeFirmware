@@ -7,7 +7,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/phasor.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"

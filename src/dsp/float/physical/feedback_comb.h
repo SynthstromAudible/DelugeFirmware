@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"

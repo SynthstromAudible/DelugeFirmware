@@ -19,7 +19,7 @@
 // double, and each lane equal to the scalar run.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/filter/halfband.h"
 
 #include <array>

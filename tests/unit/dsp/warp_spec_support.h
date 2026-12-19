@@ -18,7 +18,7 @@
 
 // Spectral helpers the warp specs share, in double.
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 #include <algorithm>
 #include <cmath>

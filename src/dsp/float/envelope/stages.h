@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/curve.h"
 
 /// @file

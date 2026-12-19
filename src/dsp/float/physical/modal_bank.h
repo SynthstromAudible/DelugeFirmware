@@ -18,8 +18,8 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo_of.h"
+#include "dsp/core/types.h"
 #include "dsp/core/vectorize.h"
 #include "dsp/float/filter/svf.h"
 

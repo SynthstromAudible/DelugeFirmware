@@ -20,7 +20,7 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"

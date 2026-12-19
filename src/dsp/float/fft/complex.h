@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 import std;
 

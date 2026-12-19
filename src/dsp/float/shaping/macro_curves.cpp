@@ -18,7 +18,7 @@
 #include "dsp/float/shaping/macro_curves.h"
 
 #include "board_config.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;

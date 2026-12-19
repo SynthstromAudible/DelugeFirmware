@@ -19,7 +19,7 @@
 
 #include "dsp/core/pack.h"
 #include "dsp/core/recip_estimate.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>

@@ -18,7 +18,7 @@
 // reproducibility from a seed, the independence of differently seeded voices, and its stream pinned by digest.
 
 #include "dsp/core/flush_to_zero.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/mod/drift.h"
 
 #include "float_kernel_records.h"

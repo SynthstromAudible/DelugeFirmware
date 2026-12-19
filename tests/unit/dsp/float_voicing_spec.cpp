@@ -19,7 +19,7 @@
 // MI's own, and MI's resonator curves over fp::ModalBank's settings: the 0.49 ceiling and active count, Q against
 // brightness, the stereo spread, the lane deinterleave, and frequencies in Hz at either sample rate.
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/physical/modal_bank.h"
 #include "dsp/float/physical/string.h"
 #include "dsp/float/physical/voicing.h"

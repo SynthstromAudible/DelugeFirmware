@@ -25,7 +25,7 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
 

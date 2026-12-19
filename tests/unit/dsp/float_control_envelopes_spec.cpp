@@ -21,7 +21,7 @@
 
 #include "dsp/core/control.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/decay.h"
 #include "dsp/float/envelope/grain_envelope.h"
 

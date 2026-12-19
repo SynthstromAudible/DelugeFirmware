@@ -20,7 +20,7 @@
 // over V so a lane's result is the scalar's bit for bit.
 
 #include "dsp/core/pack.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "synth/pool/stage.h"
 

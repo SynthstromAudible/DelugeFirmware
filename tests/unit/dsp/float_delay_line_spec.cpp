@@ -21,7 +21,7 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
 
 #include <algorithm>

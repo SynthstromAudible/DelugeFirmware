@@ -103,7 +103,7 @@ struct Freeverb {
 	static constexpr std::size_t kMemoryWords = kLayout.words;
 
 	/// @brief The send's DC blocker: a one-pole high-pass at shift 11, y += (x − y) >> 11 and x − y out.
-	using DcBlocker = Pinned<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>;
+	using DcBlocker = WithMode<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>;
 
 	/// @brief What the owner sets: the knobs, each 0 to 1.
 	struct Settings {

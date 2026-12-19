@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include <type_traits>
 #pragma once
 

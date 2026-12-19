@@ -2,7 +2,7 @@
 // stopband from 0.3, the same output whatever the block sizes, and each lane equal to the scalar run.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/filter/allpass_halfband.h"
 
 #include <algorithm>

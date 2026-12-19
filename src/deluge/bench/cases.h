@@ -906,7 +906,7 @@ void fill_delay_input();
 [[nodiscard]] FrameSpans<StereoSample> stereo_frame_spans(std::size_t n);
 
 /// @brief The delay's high-pass, as its feedback chain pins it: the shift tracker taking its memory out.
-using DelayHighPass = dsp::Pinned<ShiftTrackerCase::Tracker, ShiftTrackerCase::Tracker::Mode::REMOVE>;
+using DelayHighPass = dsp::WithMode<ShiftTrackerCase::Tracker, ShiftTrackerCase::Tracker::Mode::REMOVE>;
 /// @brief The delay's feedback chain, as the delay processor builds it: shaped, then high-passed.
 using DelayFeedbackChain = dsp::Chain<dsp::fixed::FeedbackShaper, DelayHighPass>;
 
@@ -1049,7 +1049,7 @@ private:
 };
 
 /// @brief The chain3 cases' low-pass, pinned: the one-pole at the granular moveability.
-using Chain3LowPass = dsp::Pinned<dsp::fixed::OnePole, dsp::fixed::OnePole::Mode::LOW_PASS>;
+using Chain3LowPass = dsp::WithMode<dsp::fixed::OnePole, dsp::fixed::OnePole::Mode::LOW_PASS>;
 /// @brief Three stages as one kernel: tanh at drive 3, the low-pass, then the delay's high-pass.
 using Chain3 = dsp::Chain<Tanh3Case::Kernel, Chain3LowPass, DelayHighPass>;
 

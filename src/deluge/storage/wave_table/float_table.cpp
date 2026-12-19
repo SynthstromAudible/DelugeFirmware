@@ -18,7 +18,7 @@
 #include "storage/wave_table/float_table.h"
 #include "base/error.h"
 #include "base/int_limits.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/fixed/wavetable/band_builder.h" // kCycleHeadroomBits
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/osc/saw_bands.h"

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/state.h"

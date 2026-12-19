@@ -16,9 +16,9 @@
  */
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
 import std;
 
@@ -35,7 +35,7 @@ namespace deluge::dsp {
 /// @param interleaved The interleaved samples, left first.
 /// @return A span of `size() / 2` frames over the same storage.
 template <std::ranges::contiguous_range R>
-requires std::same_as<std::remove_cvref_t<std::ranges::range_reference_t<R>>, q31> && std::ranges::sized_range<R>
+requires std::same_as<std::remove_cvref_t<std::ranges::range_reference_t<R>>, Q<31>> && std::ranges::sized_range<R>
          && (std::is_lvalue_reference_v<R> || std::ranges::borrowed_range<R>)
 [[nodiscard]] auto as_frames(R&& interleaved) {
 	using StereoFrame = std::conditional_t<std::is_const_v<std::remove_reference_t<std::ranges::range_reference_t<R>>>,

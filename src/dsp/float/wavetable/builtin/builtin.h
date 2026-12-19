@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"

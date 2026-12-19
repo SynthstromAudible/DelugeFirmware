@@ -21,7 +21,6 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
@@ -62,18 +61,18 @@ using FastTracker = fixed::ShiftTracker<1>;
 
 /// A processor kernel without modes or prepare: a Q31 gain (Q1.31, scaled ×2 to reach unity).
 struct Gain {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 gain; ///< Q1.31.
+		Q<31> gain; ///< Q1.31.
 	};
 	struct Coefficients {
-		q31 gain; ///< Q1.31.
+		Q<31> gain; ///< Q1.31.
 	};
 	struct State {};
 	static Coefficients coefficients(const Settings& s) { return {.gain = s.gain}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& c, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
-		return mul_as_wrap<q31>(x, c.gain);
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& /*s*/, Q<31> x) {
+		return mul_as_wrap<Q<31>>(x, c.gain);
 	}
 };
 
@@ -82,14 +81,15 @@ SeededNoise shared_noise{0x5eed};
 
 /// A processor kernel adding one draw of the shared noise stream to each sample.
 struct NoisyAdd {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
-		return add_wrap(x, q31::from_raw(shared_noise.render()));
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
+		return add_wrap(x, Q<31>::from_raw(shared_noise.render()));
 	}
 };
 
@@ -98,8 +98,8 @@ int prepare_sequence = 0;
 
 /// A pass-through kernel whose prepare counts its calls per lane and records when, in the global sequence, it last ran.
 struct CountingPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
@@ -112,7 +112,8 @@ struct CountingPrepare {
 		s.last = ++prepare_sequence;
 		return {};
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
@@ -121,21 +122,21 @@ struct CountingPrepare {
 /// every step of the block adds to its output, and each step moves the sum by half the input. A lane stepped with
 /// another lane's Block gives another lane's offset.
 struct StateBiased {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 acc; ///< The running sum of half the input.
+		Q<31> acc; ///< The running sum of half the input.
 	};
 	struct Block {
-		q31 bias; ///< A sixteenth of the sum at the start of the block.
+		Q<31> bias; ///< A sixteenth of the sum at the start of the block.
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static Block prepare(const Coefficients& /*c*/, State& s, std::size_t /*n*/) {
 		return {.bias = scale_shr_floor<4>(s.acc)};
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& b, State& s, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& b, State& s, Q<31> x) {
 		s.acc = add_wrap(s.acc, scale_shr_floor<1>(x));
 		return add_wrap(s.acc, b.bias);
 	}
@@ -143,19 +144,19 @@ struct StateBiased {
 
 /// A generator kernel: counts up from 1 by its step, per lane.
 struct Counter {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 by; ///< The increment per sample.
+		Q<31> by; ///< The increment per sample.
 	};
 	struct Coefficients {
-		q31 by; ///< The increment per sample.
+		Q<31> by; ///< The increment per sample.
 	};
 	struct State {
-		q31 n; ///< The last value.
+		Q<31> n; ///< The last value.
 	};
 	static Coefficients coefficients(const Settings& s) { return {.by = s.by}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
 		s.n = add_wrap(s.n, c.by);
 		return s.n;
 	}
@@ -163,15 +164,16 @@ struct Counter {
 
 /// A mixer kernel: the running sum of a − b, per lane.
 struct RunningDifference {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 acc; ///< The sum so far.
+		Q<31> acc; ///< The sum so far.
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, q31 a, q31 b) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, Q<31> a,
+	                                         Q<31> b) {
 		s.acc = add_wrap(s.acc, sub_wrap(a, b));
 		return s.acc;
 	}
@@ -179,13 +181,13 @@ struct RunningDifference {
 
 /// A block-staged kernel: a copy. Linked has no loop for it.
 struct Staged {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<q31> in, Buffer<q31> out) {
+	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<Q<31>> in, Buffer<Q<31>> out) {
 		for (std::size_t i = 0; i < out.size(); ++i) {
 			out[i] = in[i];
 		}
@@ -194,16 +196,16 @@ struct Staged {
 
 /// A control kernel: a level falling by one per sample. Linked has no loop for it.
 struct BlockFall {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 level; ///< Q1.31.
+		Q<31> level; ///< Q1.31.
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static q31 advance(const Coefficients& /*c*/, State& s, std::size_t n) {
-		s.level = sub_wrap(s.level, q31::from_raw(static_cast<int32_t>(n)));
+	static Q<31> advance(const Coefficients& /*c*/, State& s, std::size_t n) {
+		s.level = sub_wrap(s.level, Q<31>::from_raw(static_cast<int32_t>(n)));
 		return s.level;
 	}
 };
@@ -270,7 +272,7 @@ template <typename T>
 }
 
 /// @p n frames of seeded noise, every lane its own stream, distinct per @p seed.
-template <std::size_t N, typename T = q31>
+template <std::size_t N, typename T = Q<31>>
 std::vector<Frame<T, N>> noise_frames(std::size_t n, uint32_t seed) {
 	std::vector<Frame<T, N>> v(n);
 	for (std::size_t lane = 0; lane < N; ++lane) {
@@ -474,19 +476,19 @@ struct LaneByLane : K {
 
 /// A generator kernel without modes, written over its value type: counts up from 1 by its step, per lane.
 struct PackedCounter {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 by; ///< The increment per sample.
+		Q<31> by; ///< The increment per sample.
 	};
 	struct Coefficients {
-		q31 by; ///< The increment per sample.
+		Q<31> by; ///< The increment per sample.
 	};
 	template <class V>
 	struct StateT {
 		V n{}; ///< The last value.
 	};
-	using State = StateT<q31>;
+	using State = StateT<Q<31>>;
 	static constexpr bool kLanePackable = true;
 	static Coefficients coefficients(const Settings& s) { return {.by = s.by}; }
 	template <class V>
@@ -522,10 +524,10 @@ SplitLanesRun run_split_lanes(std::size_t n, bool in_place) {
 		if (block == 2) {
 			lanes.configure({.mode = loop_state_test::Mode::XOR});
 		}
-		lanes.template on<&K::set_level>(q31::from_raw(static_cast<int32_t>((block * 1000) + 7)));
-		const std::vector<q31> l = loop_state_test::input(n, block);
-		const std::vector<q31> r = loop_state_test::input(n, block + 10);
-		std::vector<Frame<q31, 2>> buf(n);
+		lanes.template on<&K::set_level>(Q<31>::from_raw(static_cast<int32_t>((block * 1000) + 7)));
+		const std::vector<Q<31>> l = loop_state_test::input(n, block);
+		const std::vector<Q<31>> r = loop_state_test::input(n, block + 10);
+		std::vector<Frame<Q<31>, 2>> buf(n);
 		for (std::size_t i = 0; i < n; ++i) {
 			buf[i].lane[0] = l[i];
 			buf[i].lane[1] = r[i];
@@ -534,11 +536,11 @@ SplitLanesRun run_split_lanes(std::size_t n, bool in_place) {
 			lanes.render_block(buf, buf);
 		}
 		else {
-			std::vector<Frame<q31, 2>> dst(n);
+			std::vector<Frame<Q<31>, 2>> dst(n);
 			lanes.render_block(buf, dst);
 			buf = dst;
 		}
-		for (const Frame<q31, 2>& f : buf) {
+		for (const Frame<Q<31>, 2>& f : buf) {
 			run.out.push_back(f.lane[0].raw());
 			run.out.push_back(f.lane[1].raw());
 		}
@@ -558,16 +560,16 @@ SplitLanesRun run_split_lane1(std::size_t n, bool in_place) {
 		if (block == 2) {
 			lanes.configure({.mode = loop_state_test::Mode::XOR});
 		}
-		std::vector<q31> buf = loop_state_test::input(n, block);
+		std::vector<Q<31>> buf = loop_state_test::input(n, block);
 		if (in_place) {
 			lanes.template render_lane<1>(buf, buf);
 		}
 		else {
-			std::vector<q31> dst(n);
+			std::vector<Q<31>> dst(n);
 			lanes.template render_lane<1>(buf, dst);
 			buf = dst;
 		}
-		for (const q31 x : buf) {
+		for (const Q<31> x : buf) {
 			run.out.push_back(x.raw());
 		}
 	}
@@ -578,15 +580,15 @@ SplitLanesRun run_split_lane1(std::size_t n, bool in_place) {
 
 /// A mixer kernel without modes, written over its value type: the running sum of a − b, per lane.
 struct PackedDifference {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	template <class V>
 	struct StateT {
 		V acc{}; ///< The sum so far.
 	};
-	using State = StateT<q31>;
+	using State = StateT<Q<31>>;
 	static constexpr bool kLanePackable = true;
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	template <class V>
@@ -628,7 +630,7 @@ struct OverAlignedCounter : PackedCounter {
 		V n{};     ///< The last value.
 		V spare{}; ///< Unused.
 	};
-	using State = StateT<q31>;
+	using State = StateT<Q<31>>;
 	template <class V>
 	[[gnu::always_inline]] static V step(const Coefficients& c, const EmptyBlock& /*b*/, StateT<V>& s) {
 		s.n = add_wrap(s.n, c.by);
@@ -640,13 +642,13 @@ static_assert(!lane_packable<OverAlignedCounter>, "an over-aligned packed state 
 
 /// A pass-through written over its value type with no memory: an empty State is no whole q31 word.
 struct EmptyPackedPass {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	template <class V>
 	struct StateT {};
-	using State = StateT<q31>;
+	using State = StateT<Q<31>>;
 	static constexpr bool kLanePackable = true;
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	template <class V>
@@ -686,7 +688,7 @@ constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
 
 /// @p n frames for the wrap cases: in each lane INT32_MIN, INT32_MAX and full-scale noise in turn, the pattern shifted
 /// by one frame per lane, so x − z, x − y and the outputs leave q31 within a few frames in every lane.
-template <std::size_t N, typename T = q31>
+template <std::size_t N, typename T = Q<31>>
 std::vector<Frame<T, N>> extreme_frames(std::size_t n, uint32_t seed) {
 	std::vector<Frame<T, N>> v = noise_frames<N, T>(n, seed);
 	for (std::size_t i = 0; i < n; ++i) {
@@ -786,54 +788,54 @@ std::int32_t event_counter = 0;
 
 /// A generator kernel stepped lane by lane, with events that write the counter into a lane's State.
 struct StampLane {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 offset; ///< Added to a stamp by `stamp_c`.
+		Q<31> offset; ///< Added to a stamp by `stamp_c`.
 	};
 	struct Coefficients {
-		q31 offset; ///< Added to a stamp by `stamp_c`.
+		Q<31> offset; ///< Added to a stamp by `stamp_c`.
 	};
 	struct State {
-		q31 n{};    ///< The last stamp.
-		q31 keep{}; ///< Written by `set_keep`, never by `stamp`.
+		Q<31> n{};    ///< The last stamp.
+		Q<31> keep{}; ///< Written by `set_keep`, never by `stamp`.
 	};
 	static Coefficients coefficients(const Settings& s) { return {.offset = s.offset}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
-		s.n = add_wrap(s.n, q31::from_raw(1));
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
+		s.n = add_wrap(s.n, Q<31>::from_raw(1));
 		return s.n;
 	}
-	static void stamp(State& s) { s.n = q31::from_raw(event_counter++); }
-	static void stamp_c(const Coefficients& c, State& s) { s.n = add_wrap(c.offset, q31::from_raw(event_counter++)); }
-	static void set_keep(State& s, q31 base) { s.keep = add_wrap(base, q31::from_raw(event_counter++)); }
+	static void stamp(State& s) { s.n = Q<31>::from_raw(event_counter++); }
+	static void stamp_c(const Coefficients& c, State& s) { s.n = add_wrap(c.offset, Q<31>::from_raw(event_counter++)); }
+	static void set_keep(State& s, Q<31> base) { s.keep = add_wrap(base, Q<31>::from_raw(event_counter++)); }
 };
 
 /// The same events on a kernel written over its value type, stepped op-major; the events are scalar.
 struct StampPacked {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 offset; ///< Added to a stamp by `stamp_c`.
+		Q<31> offset; ///< Added to a stamp by `stamp_c`.
 	};
 	struct Coefficients {
-		q31 offset; ///< Added to a stamp by `stamp_c`.
+		Q<31> offset; ///< Added to a stamp by `stamp_c`.
 	};
 	template <class V>
 	struct StateT {
 		V n{};    ///< The last stamp.
 		V keep{}; ///< Written by `set_keep`, never by `stamp`.
 	};
-	using State = StateT<q31>;
+	using State = StateT<Q<31>>;
 	static constexpr bool kLanePackable = true;
 	static Coefficients coefficients(const Settings& s) { return {.offset = s.offset}; }
 	template <class V>
 	[[gnu::always_inline]] static V step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, StateT<V>& s) {
-		s.n = add_wrap(s.n, q31::from_raw(1));
+		s.n = add_wrap(s.n, Q<31>::from_raw(1));
 		return s.n;
 	}
-	static void stamp(State& s) { s.n = q31::from_raw(event_counter++); }
-	static void stamp_c(const Coefficients& c, State& s) { s.n = add_wrap(c.offset, q31::from_raw(event_counter++)); }
-	static void set_keep(State& s, q31 base) { s.keep = add_wrap(base, q31::from_raw(event_counter++)); }
+	static void stamp(State& s) { s.n = Q<31>::from_raw(event_counter++); }
+	static void stamp_c(const Coefficients& c, State& s) { s.n = add_wrap(c.offset, Q<31>::from_raw(event_counter++)); }
+	static void set_keep(State& s, Q<31> base) { s.keep = add_wrap(base, Q<31>::from_raw(event_counter++)); }
 };
 
 /// StampPacked as a processor, for Stereo: the input passes through.
@@ -854,10 +856,10 @@ static_assert(generator_kernel<StampPacked> && lane_packable<StampPacked>);
 template <typename K, std::size_t N>
 std::size_t event_mismatches() {
 	std::size_t wrong = 0;
-	Linked<K, N> lanes{{.offset = q31::from_raw(1000)}};
+	Linked<K, N> lanes{{.offset = Q<31>::from_raw(1000)}};
 
 	event_counter = 0;
-	lanes.template on<&K::set_keep>(q31::from_raw(100));
+	lanes.template on<&K::set_keep>(Q<31>::from_raw(100));
 	for (std::size_t i = 0; i < N; ++i) {
 		wrong += (lanes.state(i).keep.raw() != static_cast<int32_t>(100 + i)) ? 1 : 0;
 	}
@@ -887,7 +889,7 @@ std::size_t event_mismatches_at_every_width() {
 // clang-format off
 describe linked_spec_body("Linked<K, N>", ${
 	it("equals N Monos of a gain, bit for bit", _ {
-		const Mismatches m = at_every_width<Gain>({.gain = q31::from_raw(0x30000000)}, {.gain = q31::from_raw(0x7fffffff)});
+		const Mismatches m = at_every_width<Gain>({.gain = Q<31>::from_raw(0x30000000)}, {.gain = Q<31>::from_raw(0x7fffffff)});
 		expect(m.samples).to_equal(std::size_t{0});
 		expect(m.states).to_equal(std::size_t{0});
 		expect(m.compared).to_equal(kComparedAllWidths);
@@ -949,7 +951,7 @@ describe linked_spec_body("Linked<K, N>", ${
 			Linked<CountingPrepare, N> lanes;
 			for (int block = 1; block <= 3; ++block) {
 				const int before = prepare_sequence;
-				std::vector<Frame<q31, N>> frames(static_cast<std::size_t>(block) * 4);
+				std::vector<Frame<Q<31>, N>> frames(static_cast<std::size_t>(block) * 4);
 				lanes.render_block(frames, frames);
 				expect(prepare_sequence - before).to_equal(static_cast<int>(N));
 				for (std::size_t lane = 0; lane < N; ++lane) {
@@ -957,7 +959,7 @@ describe linked_spec_body("Linked<K, N>", ${
 					expect(lanes.state(lane).last).to_equal(before + static_cast<int>(lane) + 1);
 				}
 			}
-			std::ignore = lanes.render(Frame<q31, N>{});
+			std::ignore = lanes.render(Frame<Q<31>, N>{});
 			for (std::size_t lane = 0; lane < N; ++lane) {
 				expect(lanes.state(lane).prepares).to_equal(4);
 			}
@@ -984,9 +986,9 @@ describe linked_spec_body("Linked<K, N>", ${
 				SeededNoise expected{shared_noise.state()};
 				Linked<NoisyAdd, N> lanes;
 				for (std::size_t n = 1; n <= kMaxLength; ++n) {
-					std::vector<q31> block(n);
+					std::vector<Q<31>> block(n);
 					lanes.template render_lane<Lane>(block, block);
-					for (const q31 sample : block) {
+					for (const Q<31> sample : block) {
 						expect(sample.raw()).to_equal(expected.render());
 					}
 				}
@@ -1000,15 +1002,15 @@ describe linked_spec_body("Linked<K, N>", ${
 			SeededNoise expected{shared_noise.state()};
 			Linked<NoisyAdd, N> lanes;
 			for (std::size_t n = 1; n <= kMaxLength; ++n) {
-				std::vector<Frame<q31, N>> frames(n);
+				std::vector<Frame<Q<31>, N>> frames(n);
 				lanes.render_block(frames, frames);
-				for (const Frame<q31, N>& frame : frames) {
+				for (const Frame<Q<31>, N>& frame : frames) {
 					for (std::size_t lane = 0; lane < N; ++lane) {
 						expect(frame[lane].raw()).to_equal(expected.render());
 					}
 				}
 			}
-			const Frame<q31, N> one = lanes.render(Frame<q31, N>{});
+			const Frame<Q<31>, N> one = lanes.render(Frame<Q<31>, N>{});
 			for (std::size_t lane = 0; lane < N; ++lane) {
 				expect(one[lane].raw()).to_equal(expected.render());
 			}
@@ -1017,7 +1019,7 @@ describe linked_spec_body("Linked<K, N>", ${
 
 	it("renders in place exactly as out of place", _ {
 		AllWidths::each([&]<std::size_t N>() {
-			expect(in_place_mismatches<Gain, N>({.gain = q31::from_raw(0x40000000)})).to_equal(std::size_t{0});
+			expect(in_place_mismatches<Gain, N>({.gain = Q<31>::from_raw(0x40000000)})).to_equal(std::size_t{0});
 			expect(in_place_mismatches<OnePole, N>({.moveability = Q<31>::from_raw(0x12345678), .mode = OnePole::Mode::ALL_PASS}))
 			    .to_equal(std::size_t{0});
 			expect(in_place_mismatches<Tracker, N>({.mode = Tracker::Mode::REMOVE})).to_equal(std::size_t{0});
@@ -1028,15 +1030,15 @@ describe linked_spec_body("Linked<K, N>", ${
 	it("renders every frame of a block and nothing past it", _ {
 		AllWidths::each([&]<std::size_t N>() {
 			for (std::size_t n = 1; n <= kMaxLength; ++n) {
-				const std::vector<Frame<q31, N>> in = noise_frames<N>(n + 1, 0x777u);
-				Frame<q31, N> sentinel{};
+				const std::vector<Frame<Q<31>, N>> in = noise_frames<N>(n + 1, 0x777u);
+				Frame<Q<31>, N> sentinel{};
 				for (std::size_t lane = 0; lane < N; ++lane) {
-					sentinel[lane] = q31::from_raw(77 + static_cast<int32_t>(lane));
+					sentinel[lane] = Q<31>::from_raw(77 + static_cast<int32_t>(lane));
 				}
-				std::vector<Frame<q31, N>> out(n + 1, sentinel);
-				Linked<Gain, N> lanes{{.gain = q31::from_raw(0x30000000)}};
+				std::vector<Frame<Q<31>, N>> out(n + 1, sentinel);
+				Linked<Gain, N> lanes{{.gain = Q<31>::from_raw(0x30000000)}};
 				lanes.render_block(std::span{in}.first(n), std::span{out}.first(n));
-				const Gain::Coefficients c = Gain::coefficients({.gain = q31::from_raw(0x30000000)});
+				const Gain::Coefficients c = Gain::coefficients({.gain = Q<31>::from_raw(0x30000000)});
 				Gain::State s{};
 				for (std::size_t i = 0; i < n; ++i) {
 					for (std::size_t lane = 0; lane < N; ++lane) {
@@ -1052,12 +1054,12 @@ describe linked_spec_body("Linked<K, N>", ${
 
 	it("generates N streams, each its own Mono", _ {
 		AllWidths::each([&]<std::size_t N>() {
-			Linked<Counter, N> lanes{{.by = q31::from_raw(0x01010101)}};
-			Mono<Counter> mono{{.by = q31::from_raw(0x01010101)}};
+			Linked<Counter, N> lanes{{.by = Q<31>::from_raw(0x01010101)}};
+			Mono<Counter> mono{{.by = Q<31>::from_raw(0x01010101)}};
 			for (std::size_t n = 1; n <= kMaxLength; ++n) {
-				std::vector<Frame<q31, N>> out(n);
+				std::vector<Frame<Q<31>, N>> out(n);
 				lanes.render_block(out);
-				std::vector<q31> expected(n);
+				std::vector<Q<31>> expected(n);
 				mono.render_block(expected);
 				for (std::size_t i = 0; i < n; ++i) {
 					for (std::size_t lane = 0; lane < N; ++lane) {
@@ -1065,8 +1067,8 @@ describe linked_spec_body("Linked<K, N>", ${
 					}
 				}
 			}
-			const Frame<q31, N> one = lanes.render();
-			const q31 expected_one = mono.render();
+			const Frame<Q<31>, N> one = lanes.render();
+			const Q<31> expected_one = mono.render();
 			for (std::size_t lane = 0; lane < N; ++lane) {
 				expect(one[lane].raw()).to_equal(expected_one.raw());
 				expect(lanes.state(lane).n.raw()).to_equal(mono.state().n.raw());
@@ -1081,22 +1083,22 @@ describe linked_spec_body("Linked<K, N>", ${
 	it("mixes two frame blocks lane by lane, either of them in place", _ {
 		AllWidths::each([&]<std::size_t N>() {
 			for (std::size_t n = 1; n <= kMaxLength; ++n) {
-				const std::vector<Frame<q31, N>> a = noise_frames<N>(n, 0xa000u);
-				const std::vector<Frame<q31, N>> b = noise_frames<N>(n, 0xb000u);
+				const std::vector<Frame<Q<31>, N>> a = noise_frames<N>(n, 0xa000u);
+				const std::vector<Frame<Q<31>, N>> b = noise_frames<N>(n, 0xb000u);
 				Linked<RunningDifference, N> lanes;
 				Linked<RunningDifference, N> over_a;
 				Linked<RunningDifference, N> over_b;
 				std::array<Mono<RunningDifference>, N> monos;
-				std::vector<Frame<q31, N>> out(n);
-				std::vector<Frame<q31, N>> in_a = a;
-				std::vector<Frame<q31, N>> in_b = b;
+				std::vector<Frame<Q<31>, N>> out(n);
+				std::vector<Frame<Q<31>, N>> in_a = a;
+				std::vector<Frame<Q<31>, N>> in_b = b;
 				lanes.render_block(a, b, out);
 				over_a.render_block(in_a, b, in_a);
 				over_b.render_block(a, in_b, in_b);
 				for (std::size_t lane = 0; lane < N; ++lane) {
-					const std::vector<q31> mono_a = lane_of(a, lane);
-					const std::vector<q31> mono_b = lane_of(b, lane);
-					std::vector<q31> mono_out(n);
+					const std::vector<Q<31>> mono_a = lane_of(a, lane);
+					const std::vector<Q<31>> mono_b = lane_of(b, lane);
+					std::vector<Q<31>> mono_out(n);
 					monos[lane].render_block(mono_a, mono_b, mono_out);
 					for (std::size_t i = 0; i < n; ++i) {
 						expect(out[i][lane].raw()).to_equal(mono_out[i].raw());
@@ -1105,7 +1107,7 @@ describe linked_spec_body("Linked<K, N>", ${
 					}
 					expect(lanes.state(lane).acc.raw()).to_equal(monos[lane].state().acc.raw());
 				}
-				const Frame<q31, N> one = lanes.render(a[0], b[0]);
+				const Frame<Q<31>, N> one = lanes.render(a[0], b[0]);
 				for (std::size_t lane = 0; lane < N; ++lane) {
 					expect(one[lane].raw()).to_equal(monos[lane].render(a[0][lane], b[0][lane]).raw());
 				}
@@ -1194,19 +1196,19 @@ describe linked_spec_body("Linked<K, N>", ${
 	it("generates and mixes op-major exactly as lane by lane", _ {
 		AllWidths::each([&]<std::size_t N>() {
 			for (std::size_t n = 1; n <= kMaxLength; ++n) {
-				Linked<PackedCounter, N> counter{{.by = q31::from_raw(0x7f010203)}};
-				Linked<LaneByLane<PackedCounter>, N> counter_by_lane{{.by = q31::from_raw(0x7f010203)}};
+				Linked<PackedCounter, N> counter{{.by = Q<31>::from_raw(0x7f010203)}};
+				Linked<LaneByLane<PackedCounter>, N> counter_by_lane{{.by = Q<31>::from_raw(0x7f010203)}};
 				Linked<PackedDifference, N> difference;
 				Linked<LaneByLane<PackedDifference>, N> difference_by_lane;
 				for (uint32_t block = 0; block < 2; ++block) {
-					std::vector<Frame<q31, N>> generated(n);
-					std::vector<Frame<q31, N>> generated_by_lane(n);
+					std::vector<Frame<Q<31>, N>> generated(n);
+					std::vector<Frame<Q<31>, N>> generated_by_lane(n);
 					counter.render_block(generated);
 					counter_by_lane.render_block(generated_by_lane);
-					const std::vector<Frame<q31, N>> a = extreme_frames<N>(n, 0xa0u + block);
-					const std::vector<Frame<q31, N>> b = noise_frames<N>(n, 0xb0u + block);
-					std::vector<Frame<q31, N>> mixed(n);
-					std::vector<Frame<q31, N>> mixed_by_lane(n);
+					const std::vector<Frame<Q<31>, N>> a = extreme_frames<N>(n, 0xa0u + block);
+					const std::vector<Frame<Q<31>, N>> b = noise_frames<N>(n, 0xb0u + block);
+					std::vector<Frame<Q<31>, N>> mixed(n);
+					std::vector<Frame<Q<31>, N>> mixed_by_lane(n);
 					difference.render_block(a, b, mixed);
 					difference_by_lane.render_block(a, b, mixed_by_lane);
 					for (std::size_t i = 0; i < n; ++i) {
@@ -1221,7 +1223,7 @@ describe linked_spec_body("Linked<K, N>", ${
 					expect(difference.state(lane).acc.raw()).to_equal(difference_by_lane.state(lane).acc.raw());
 				}
 			}
-			const Frame<q31, N> one = Linked<PackedCounter, N>{{.by = q31::from_raw(5)}}.render();
+			const Frame<Q<31>, N> one = Linked<PackedCounter, N>{{.by = Q<31>::from_raw(5)}}.render();
 			for (std::size_t lane = 0; lane < N; ++lane) {
 				expect(one[lane].raw()).to_equal(5);
 			}
@@ -1351,11 +1353,11 @@ describe linked_spec_body("Linked<K, N>", ${
 
 	it("steps a lane-packable kernel declaring kStateInPlace lane by lane, to its op-major output", _ {
 		for (std::size_t n = 1; n <= 9; ++n) {
-			Linked<PackedCounter, 2> packed{{.by = q31::from_raw(0x01234567)}};
-			Linked<PackedCounterInPlace, 2> in_place{{.by = q31::from_raw(0x01234567)}};
+			Linked<PackedCounter, 2> packed{{.by = Q<31>::from_raw(0x01234567)}};
+			Linked<PackedCounterInPlace, 2> in_place{{.by = Q<31>::from_raw(0x01234567)}};
 			for (int block = 0; block < 3; ++block) {
-				std::vector<Frame<q31, 2>> want(n);
-				std::vector<Frame<q31, 2>> got(n);
+				std::vector<Frame<Q<31>, 2>> want(n);
+				std::vector<Frame<Q<31>, 2>> got(n);
 				packed.render_block(want);
 				in_place.render_block(got);
 				for (std::size_t i = 0; i < n; ++i) {
@@ -1381,17 +1383,17 @@ describe lanes_events("Linked::on", ${
 	});
 
 	it("keeps rendering from the changed states", _ {
-		Linked<StampPacked, 4> lanes{{.offset = q31::from_raw(0)}};
+		Linked<StampPacked, 4> lanes{{.offset = Q<31>::from_raw(0)}};
 		event_counter = 10;
 		lanes.on<&StampPacked::stamp>();
-		const Frame<q31, 4> frame = lanes.render();
+		const Frame<Q<31>, 4> frame = lanes.render();
 		for (std::size_t i = 0; i < 4; ++i) {
 			expect(frame[i].raw()).to_equal(static_cast<int32_t>(11 + i));
 		}
 	});
 
 	it("gives a stereo component the same events, left first", _ {
-		Stereo<StampPackedPass> stereo{{.offset = q31::from_raw(0)}};
+		Stereo<StampPackedPass> stereo{{.offset = Q<31>::from_raw(0)}};
 		event_counter = 7;
 		stereo.on<&StampPackedPass::stamp>();
 		expect(stereo.left().n.raw()).to_equal(7);

@@ -18,7 +18,7 @@
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>
@@ -51,7 +51,7 @@ concept poly_kernel =
     && detail::declares_fields<typename K::template CoefficientsT<f32>>
     && detail::declares_fields<typename K::template CoefficientsT<Pack<f32, 4>>>
     && detail::declares_fields<typename K::template StateT<f32>>
-    && detail::declares_fields<typename K::template StateT<Pack<f32, 4>>> && !detail::declares_context<K>
+    && detail::declares_fields<typename K::template StateT<Pack<f32, 4>>> && !has_context<K>
     && !detail::declares_loop_state<K>;
 
 namespace detail {

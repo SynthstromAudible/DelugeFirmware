@@ -19,7 +19,7 @@
 // within a cent; the loop stays bounded at full feedback.
 
 #include "dsp/core/flush_to_zero.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/physical/fir_string.h"
 
 #include <algorithm>

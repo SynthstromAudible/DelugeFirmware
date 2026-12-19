@@ -46,7 +46,7 @@
  */
 
 #include "dsp/float/fft/real_fft.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/radix.h"
 #include "dsp/float/fft/twiddles.h"

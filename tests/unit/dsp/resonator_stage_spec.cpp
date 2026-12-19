@@ -19,7 +19,7 @@
 // string damps and ends once quiet, and a held one never ends for a silent block.
 
 #include "dsp/core/flush_to_zero.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/resonator_stage.h"
 

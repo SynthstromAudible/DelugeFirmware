@@ -22,7 +22,6 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/pack.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
 

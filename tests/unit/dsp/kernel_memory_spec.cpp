@@ -35,7 +35,6 @@
 #include <vector>
 
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/types.h"
 
 #include "support/spec_main.h"

@@ -18,7 +18,7 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/math/clamp.h"
 #include "dsp/float/math/exp2_fast.h"
 

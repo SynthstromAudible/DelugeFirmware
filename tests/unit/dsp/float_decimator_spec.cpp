@@ -19,7 +19,7 @@
 // rejects above the new Nyquist as it does; the 2× average halves; each lane of a pack equals the scalar.
 
 // The spec's arithmetic and the reference's round in their written order under every twin.
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include <algorithm>
 #include <array>
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)

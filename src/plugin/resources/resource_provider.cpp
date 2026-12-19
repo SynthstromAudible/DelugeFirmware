@@ -16,7 +16,7 @@
  */
 #include "plugin/resources/resource_provider.h"
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/build_transforms.h"

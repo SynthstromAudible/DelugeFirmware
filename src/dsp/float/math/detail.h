@@ -21,7 +21,7 @@
 /// target computes the same bits (a library exp or tan may differ between libms).
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>

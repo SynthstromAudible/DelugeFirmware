@@ -24,7 +24,7 @@
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/math/detail.h"
 

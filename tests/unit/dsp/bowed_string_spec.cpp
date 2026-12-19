@@ -19,7 +19,7 @@
 // the scalar loop does, reads a dirty line as silence, glides, clamps its pitch and its settings, and stays bounded.
 
 #include "dsp/core/flush_to_zero.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/physical/bowed_string.h"
 
 #include <algorithm>

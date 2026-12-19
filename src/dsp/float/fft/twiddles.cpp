@@ -70,7 +70,7 @@
  */
 
 #include "dsp/float/fft/twiddles.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 
 #include <cassert>

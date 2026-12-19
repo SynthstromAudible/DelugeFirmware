@@ -18,7 +18,7 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 /// @file
 /// @brief sine_unit and sine_unit_nowrap: sin(2π·phase) over V (f32 or Pack<f32, N>), an odd polynomial on a quarter

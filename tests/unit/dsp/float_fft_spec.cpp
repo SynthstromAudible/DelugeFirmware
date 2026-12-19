@@ -18,7 +18,7 @@
 // The float FFT against a double-precision DFT: its factors (the fixed transform's), its complex half-length stages,
 // and their round trip.
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/fixed/fft/twiddles.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/radix.h"

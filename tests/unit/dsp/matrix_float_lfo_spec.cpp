@@ -19,7 +19,7 @@
 // warbler's smooth curve; a digest pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "synth/matrix_float/lfo.h"
 
 #include <array>

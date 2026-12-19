@@ -23,7 +23,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/shaping/bit_crush.h"
 #include "dsp/float/shaping/clip_drive.h"
 #include "dsp/float/shaping/folder.h"

@@ -25,7 +25,7 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/float/filter/dc_blocker.h"
 #include "dsp/float/filter/one_pole.h"

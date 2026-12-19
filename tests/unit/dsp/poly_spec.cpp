@@ -10,7 +10,6 @@
 #include "dsp/core/pack.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/types.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/one_pole.h"

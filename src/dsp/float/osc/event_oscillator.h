@@ -20,7 +20,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/events.h"
 #include "dsp/float/math/param_ramp.h"

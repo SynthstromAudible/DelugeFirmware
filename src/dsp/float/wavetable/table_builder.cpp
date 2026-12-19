@@ -17,7 +17,7 @@
 
 #include "dsp/float/wavetable/table_builder.h"
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_dft.h"
 #include "dsp/float/fft/real_fft.h"

@@ -18,8 +18,8 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo_of.h"
+#include "dsp/core/types.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/param_ramp.h"
 

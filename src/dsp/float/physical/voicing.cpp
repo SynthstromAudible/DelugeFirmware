@@ -17,7 +17,7 @@
 
 #include "dsp/float/physical/voicing.h"
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;

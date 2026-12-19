@@ -19,7 +19,7 @@
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 

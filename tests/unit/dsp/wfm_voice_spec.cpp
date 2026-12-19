@@ -20,7 +20,7 @@
 
 #include "dsp/core/pack.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/warp/warp_osc.h"
 #include "synth/pool/wfm_topology.h"

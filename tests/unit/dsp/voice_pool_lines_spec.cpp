@@ -18,7 +18,7 @@
 // is the part's alone, starts silent in a reused slot, and a parked lane touches none.
 
 #include "dsp/core/flush_to_zero.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"

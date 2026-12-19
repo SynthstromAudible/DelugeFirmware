@@ -24,7 +24,6 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/types.h"
 #include "dsp/float/osc/quadrature_sine.h"
 

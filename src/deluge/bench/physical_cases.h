@@ -21,7 +21,7 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/physical/fir_string.h"
 #include "dsp/float/physical/modal_bank.h"

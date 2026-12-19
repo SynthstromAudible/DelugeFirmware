@@ -19,8 +19,8 @@
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo_of.h"
+#include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;

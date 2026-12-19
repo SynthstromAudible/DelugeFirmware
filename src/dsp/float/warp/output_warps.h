@@ -18,7 +18,7 @@
 
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 /// @file
 /// @brief The warps that process an oscillator's rendered samples: ring, AM, fold, drive, and the dry/wet mix.

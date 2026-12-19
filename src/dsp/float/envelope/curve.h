@@ -17,7 +17,7 @@
 #pragma once
 
 #include "dsp/core/pack.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;

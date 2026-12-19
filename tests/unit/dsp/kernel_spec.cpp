@@ -18,7 +18,6 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
@@ -43,25 +42,25 @@ namespace {
 
 /// A processor kernel without modes or prepare: a q31 gain (Q1.31, scaled ×2 to reach unity).
 struct Gain {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 gain; ///< Q1.31.
+		Q<31> gain; ///< Q1.31.
 	};
 	struct Coefficients {
-		q31 gain; ///< Q1.31.
+		Q<31> gain; ///< Q1.31.
 	};
 	struct State {};
 	static Coefficients coefficients(const Settings& s) { return {.gain = s.gain}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& c, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
-		return mul_as_wrap<q31>(x, c.gain);
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& /*s*/, Q<31> x) {
+		return mul_as_wrap<Q<31>>(x, c.gain);
 	}
 };
 
 /// A moded processor kernel: halves or doubles.
 struct Shaped {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { HALF, DOUBLE };
 	using Modes = ModeList<Mode::HALF, Mode::DOUBLE>;
 	struct Settings {
@@ -73,7 +72,8 @@ struct Shaped {
 	struct State {};
 	static Coefficients coefficients(const Settings& s) { return {.mode = s.mode}; }
 	template <Mode M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		if constexpr (M == Mode::HALF) {
 			return scale_shr_floor<1>(x);
 		}
@@ -85,56 +85,56 @@ struct Shaped {
 
 /// A generator kernel: counts up from its state.
 struct Counter {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 n;
+		Q<31> n;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
-		s.n = add_wrap(s.n, q31::from_raw(1));
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
+		s.n = add_wrap(s.n, Q<31>::from_raw(1));
 		return s.n;
 	}
 };
 
 /// A mixer kernel: sums its two inputs.
 struct Add {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 a,
-	                                       q31 b2) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, Q<31> a,
+	                                         Q<31> b2) {
 		return add_wrap(a, b2);
 	}
 };
 
 /// A processor kernel with a prepare: the block's offset comes from State.
 struct Prepared {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 offset;
+		Q<31> offset;
 	};
 	struct Block {
-		q31 offset;
+		Q<31> offset;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static Block prepare(const Coefficients& /*c*/, State& s, std::size_t /*n*/) { return {.offset = s.offset}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& b, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& b, State& /*s*/, Q<31> x) {
 		return add_wrap(x, b.offset);
 	}
 };
 
 /// A vector processor kernel whose ramp persists across blocks, so its partial last vector advances by the count.
 struct Ramp {
-	using value_type = q31;
+	using value_type = Q<31>;
 	using step_type = QVec<31>;
 	static constexpr bool kPartialStepAdvancesByCount = true;
 	struct Settings {};
@@ -149,7 +149,7 @@ struct Ramp {
 	[[gnu::always_inline]] static QVec<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s,
 	                                            QVec<31> x, ActiveLanes active) {
 		const QVec<31> out = add_wrap(x, s.value);
-		s.value = add_wrap(s.value, QVec<31>::splat(q31::from_raw(static_cast<int32_t>(active.n))));
+		s.value = add_wrap(s.value, QVec<31>::splat(Q<31>::from_raw(static_cast<int32_t>(active.n))));
 		return out;
 	}
 };
@@ -157,17 +157,17 @@ struct Ramp {
 /// A block-staged kernel: reverses its block. It reads each mirrored pair before writing either, so it gives the
 /// same result in place as out of place.
 struct Staged {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<q31> in, Buffer<q31> out) {
+	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<Q<31>> in, Buffer<Q<31>> out) {
 		const std::size_t n = in.size();
 		for (std::size_t i = 0; i < (n + 1) / 2; ++i) {
-			const q31 front = in[i];
-			const q31 back = in[n - 1 - i];
+			const Q<31> front = in[i];
+			const Q<31> back = in[n - 1 - i];
 			out[i] = back;
 			out[n - 1 - i] = front;
 		}
@@ -176,14 +176,14 @@ struct Staged {
 
 /// A block-staged kernel declaring a prepare, which process has no Block to receive.
 struct StagedPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static EmptyBlock prepare(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return {}; }
-	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<q31> in, Buffer<q31> out) {
+	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<Q<31>> in, Buffer<Q<31>> out) {
 		for (std::size_t i = 0; i < in.size(); ++i) {
 			out[i] = in[i];
 		}
@@ -192,7 +192,7 @@ struct StagedPrepare {
 
 /// A processor stepping stereo vectors over mono q31 blocks: no loop runs that pair.
 struct StereoVectorOverQ31 {
-	using value_type = q31;
+	using value_type = Q<31>;
 	using step_type = StereoVector;
 	struct Settings {};
 	struct Coefficients {};
@@ -221,8 +221,8 @@ struct VectorOverFrames {
 /// A moded kernel whose default Coefficients name a mode it does not list: a default-constructed component would
 /// dispatch on an unlisted mode.
 struct UnlistedDefaultMode {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { OFF, ON };
 	using Modes = ModeList<Mode::ON>;
 	struct Settings {};
@@ -232,15 +232,16 @@ struct UnlistedDefaultMode {
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {.mode = Mode::ON}; }
 	template <Mode M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// UnlistedDefaultMode with a default member initialiser naming its one listed mode.
 struct ListedDefaultMode {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { OFF, ON };
 	using Modes = ModeList<Mode::ON>;
 	struct Settings {};
@@ -250,18 +251,19 @@ struct ListedDefaultMode {
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	template <Mode M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A component written with its own verbs instead of a kernel's.
 struct CustomVerbs {
-	using value_type = q31;
-	q31 gain{};
-	void configure(q31 g) { gain = g; }
-	void render_mono(Buffer<q31> out) {
-		for (q31& v : out) {
+	using value_type = Q<31>;
+	Q<31> gain{};
+	void configure(Q<31> g) { gain = g; }
+	void render_mono(Buffer<Q<31>> out) {
+		for (Q<31>& v : out) {
 			v = gain;
 		}
 	}
@@ -269,39 +271,41 @@ struct CustomVerbs {
 
 /// A kernel that provides both a processor and a mixer step.
 struct TwoArities {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 a,
-	                                       q31 b2) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, Q<31> a,
+	                                         Q<31> b2) {
 		return add_wrap(a, b2);
 	}
 };
 
 /// A kernel whose prepare has the wrong signature.
 struct BadPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static int prepare(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return 0; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A kernel whose State is not a plain value struct: copying it runs code.
 struct NotPlain {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
@@ -309,15 +313,16 @@ struct NotPlain {
 		State(const State& /*other*/) {}
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A moded kernel whose prepare is a template on the mode: not callable as prepare(c, s, n).
 struct TemplatePrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { A, B };
 	using Modes = ModeList<Mode::A, Mode::B>;
 	struct Settings {};
@@ -326,7 +331,7 @@ struct TemplatePrepare {
 	};
 	struct State {};
 	struct Block {
-		q31 offset;
+		Q<31> offset;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	template <Mode M>
@@ -334,63 +339,64 @@ struct TemplatePrepare {
 		return {};
 	}
 	template <Mode M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, Q<31> x) {
 		return x;
 	}
 };
 
 /// A kernel whose prepare overloads include no prepare(c, s, n).
 struct OverloadedPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	struct Block {
-		q31 offset;
+		Q<31> offset;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static Block prepare(const Coefficients& /*c*/, State& /*s*/) { return {}; }
 	static Block prepare(const Coefficients& /*c*/, const State& /*s*/, int* /*n*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, Q<31> x) {
 		return x;
 	}
 };
 
 /// A kernel without a Block whose prepare overloads include no prepare(c, s, n).
 struct OverloadedPrepareNoBlock {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static EmptyBlock prepare(const Coefficients& /*c*/, State& /*s*/) { return {}; }
 	static EmptyBlock prepare(const Coefficients& /*c*/, const State& /*s*/, int* /*n*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A kernel declaring a Block but no prepare to make one.
 struct BlockNoPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	struct Block {
-		q31 offset;
+		Q<31> offset;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, Q<31> x) {
 		return x;
 	}
 };
 
 /// A vector generator whose phase persists across blocks: the counted step is at the generator arity.
 struct VecPhase {
-	using value_type = q31;
+	using value_type = Q<31>;
 	using step_type = QVec<31>;
 	static constexpr bool kPartialStepAdvancesByCount = true;
 	struct Settings {};
@@ -405,7 +411,7 @@ struct VecPhase {
 	[[gnu::always_inline]] static QVec<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s,
 	                                            ActiveLanes active) {
 		const QVec<31> out = s.phase;
-		s.phase = add_wrap(s.phase, QVec<31>::splat(q31::from_raw(static_cast<int32_t>(active.n))));
+		s.phase = add_wrap(s.phase, QVec<31>::splat(Q<31>::from_raw(static_cast<int32_t>(active.n))));
 		return out;
 	}
 };
@@ -413,26 +419,27 @@ struct VecPhase {
 /// A scalar processor declaring the counted partial step, which only a vector loop has. Its counted overload's tag
 /// keeps it from reading as a mixer step.
 struct ScalarCount {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	static constexpr bool kPartialStepAdvancesByCount = true;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x,
-	                                       ActiveLanes /*active*/) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, Q<31> x,
+	                                         ActiveLanes /*active*/) {
 		return x;
 	}
 };
 
 /// A moded block-staged kernel: process is a template on the mode, like step.
 struct ModedStaged {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { COPY, NEGATE };
 	using Modes = ModeList<Mode::COPY, Mode::NEGATE>;
 	struct Settings {
@@ -444,7 +451,7 @@ struct ModedStaged {
 	struct State {};
 	static Coefficients coefficients(const Settings& s) { return {.mode = s.mode}; }
 	template <Mode M>
-	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<q31> in, Buffer<q31> out) {
+	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<Q<31>> in, Buffer<Q<31>> out) {
 		for (std::size_t i = 0; i < in.size(); ++i) {
 			out[i] = M == Mode::COPY ? in[i] : neg_wrap(in[i]);
 		}
@@ -453,7 +460,7 @@ struct ModedStaged {
 
 /// A vector kernel declaring the counted partial step without providing it.
 struct VecNoCount {
-	using value_type = q31;
+	using value_type = Q<31>;
 	using step_type = QVec<31>;
 	static constexpr bool kPartialStepAdvancesByCount = true;
 	struct Settings {};
@@ -468,7 +475,7 @@ struct VecNoCount {
 
 /// A vector generator declaring the counted partial step without providing it.
 struct VecGeneratorNoCount {
-	using value_type = q31;
+	using value_type = Q<31>;
 	using step_type = QVec<31>;
 	static constexpr bool kPartialStepAdvancesByCount = true;
 	struct Settings {};
@@ -476,14 +483,14 @@ struct VecGeneratorNoCount {
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	[[gnu::always_inline]] static QVec<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/) {
-		return QVec<31>::splat(q31::from_raw(0));
+		return QVec<31>::splat(Q<31>::from_raw(0));
 	}
 };
 
 /// A kernel whose Block is not a plain value struct.
 struct NotPlainBlock {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
@@ -493,72 +500,73 @@ struct NotPlainBlock {
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static Block prepare(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, Q<31> x) {
 		return x;
 	}
 };
 
 /// A kernel whose prepare is a non-static member.
 struct MemberPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	struct Block {
-		q31 offset;
+		Q<31> offset;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	[[nodiscard]] Block prepare(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) const { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& /*b*/, State& /*s*/, Q<31> x) {
 		return x;
 	}
 };
 
 /// A kernel whose step returns something other than its step_type.
 struct WrongStepReturn {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	[[gnu::always_inline]] static int64_t step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
-	                                           q31 x) {
+	                                           Q<31> x) {
 		return x.raw();
 	}
 };
 
 /// A kernel whose coefficients() returns something other than its Coefficients.
 struct WrongCoefficientsReturn {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static int coefficients(const Settings& /*s*/) { return 0; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A kernel whose step is a non-static member.
 struct MemberStep {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) const {
+	[[gnu::always_inline]] Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, Q<31> x) const {
 		return x;
 	}
 };
 
 /// A moded kernel whose Coefficients::mode is of another enumeration than its Modes.
 struct ModeMismatch {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { A };
 	enum class Other : uint8_t { X };
 	using Modes = ModeList<Mode::A>;
@@ -569,87 +577,88 @@ struct ModeMismatch {
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	template <Mode M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A generator whose reset quirk has the stated shape: static void reset(State&).
 struct ResetQuirk {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 n;
+		Q<31> n;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static void reset(State& s) { s.n = q31::from_raw(100); }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
-		s.n = add_wrap(s.n, q31::from_raw(1));
+	static void reset(State& s) { s.n = Q<31>::from_raw(100); }
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
+		s.n = add_wrap(s.n, Q<31>::from_raw(1));
 		return s.n;
 	}
 };
 
 /// A generator whose reset is a non-static member.
 struct MemberReset {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 n;
+		Q<31> n;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	void reset(State& s) const { s.n = q31::from_raw(100); }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
-		s.n = add_wrap(s.n, q31::from_raw(1));
+	void reset(State& s) const { s.n = Q<31>::from_raw(100); }
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
+		s.n = add_wrap(s.n, Q<31>::from_raw(1));
 		return s.n;
 	}
 };
 
 /// A generator whose reset returns the reset State instead of setting one.
 struct ValueReset {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 n;
+		Q<31> n;
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static State reset() { return {.n = q31::from_raw(100)}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
-		s.n = add_wrap(s.n, q31::from_raw(1));
+	static State reset() { return {.n = Q<31>::from_raw(100)}; }
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s) {
+		s.n = add_wrap(s.n, Q<31>::from_raw(1));
 		return s.n;
 	}
 };
 
 /// A control kernel: a block-rate level falling by its rate per sample, saturating at 0.
 struct Fall {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 rate; ///< Fall per sample, Q1.31.
+		Q<31> rate; ///< Fall per sample, Q1.31.
 	};
 	struct Coefficients {
-		q31 rate; ///< Fall per sample, Q1.31.
+		Q<31> rate; ///< Fall per sample, Q1.31.
 	};
 	struct State {
-		q31 level = q31::from_raw(kOneQ31); ///< Q1.31.
+		Q<31> level = Q<31>::from_raw(kOneQ31); ///< Q1.31.
 	};
 	static Coefficients coefficients(const Settings& s) { return {.rate = s.rate}; }
-	static q31 advance(const Coefficients& c, State& s, std::size_t n) {
+	static Q<31> advance(const Coefficients& c, State& s, std::size_t n) {
 		const int64_t next = int64_t{s.level.raw()} - (int64_t{c.rate.raw()} * static_cast<int64_t>(n));
-		s.level = q31::from_raw(next < 0 ? 0 : static_cast<int32_t>(next));
+		s.level = Q<31>::from_raw(next < 0 ? 0 : static_cast<int32_t>(next));
 		return s.level;
 	}
 };
 
 /// A moded control kernel: holds or clears its level, with `advance` a template on the mode.
 struct ModedFall {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { HOLD, CLEAR };
 	using Modes = ModeList<Mode::HOLD, Mode::CLEAR>;
 	struct Settings {
@@ -659,13 +668,13 @@ struct ModedFall {
 		Mode mode;
 	};
 	struct State {
-		q31 level;
+		Q<31> level;
 	};
 	static Coefficients coefficients(const Settings& s) { return {.mode = s.mode}; }
 	template <Mode M>
-	static q31 advance(const Coefficients& /*c*/, State& s, std::size_t /*n*/) {
+	static Q<31> advance(const Coefficients& /*c*/, State& s, std::size_t /*n*/) {
 		if constexpr (M == Mode::CLEAR) {
-			s.level = q31::from_raw(0);
+			s.level = Q<31>::from_raw(0);
 		}
 		return s.level;
 	}
@@ -673,94 +682,94 @@ struct ModedFall {
 
 /// A class with both a control kernel's `advance` and a generator `step`: two forms.
 struct AdvanceAndStep {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return q31::from_raw(0); }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/) {
-		return q31::from_raw(0);
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return Q<31>::from_raw(0); }
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/) {
+		return Q<31>::from_raw(0);
 	}
 };
 
 /// A control kernel declaring a well-formed prepare, which a control kernel has no use for: its block is its step.
 struct AdvancePrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static EmptyBlock prepare(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return {}; }
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return q31::from_raw(0); }
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return Q<31>::from_raw(0); }
 };
 
 /// A control kernel declaring the counted partial step, which a block-rate kernel has no vector to need.
 struct AdvancePartialCount {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	static constexpr bool kPartialStepAdvancesByCount = true;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return q31::from_raw(0); }
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return Q<31>::from_raw(0); }
 };
 
 /// A control kernel whose step type is a vector over its q31 value type.
 struct AdvanceVectorStep {
-	using value_type = q31;
+	using value_type = Q<31>;
 	using step_type = QVec<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return q31::from_raw(0); }
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) { return Q<31>::from_raw(0); }
 };
 
 /// A control kernel whose advance takes its count as an int rather than a std::size_t.
 struct AdvanceIntCount {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, int /*n*/) { return q31::from_raw(0); }
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, int /*n*/) { return Q<31>::from_raw(0); }
 };
 
 /// A control kernel whose advance takes its count as a uint32_t, which is std::size_t on a 32-bit Linux target.
 struct AdvanceU32Count {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, uint32_t /*n*/) { return q31::from_raw(0); }
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, uint32_t /*n*/) { return Q<31>::from_raw(0); }
 };
 
 /// A control kernel whose advance is a template on its count's type: its address converts to the exact signature,
 /// with the count deduced as std::size_t.
 struct AdvanceDeducedCount {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	template <typename N>
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, N /*n*/) {
-		return q31::from_raw(0);
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, N /*n*/) {
+		return Q<31>::from_raw(0);
 	}
 };
 
 /// A control kernel whose advance returns something other than its value_type.
 struct AdvanceWrongReturn {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
@@ -770,8 +779,8 @@ struct AdvanceWrongReturn {
 
 /// A moded control kernel whose advance exists at its first mode only.
 struct AdvanceFirstModeOnly {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { A, B };
 	using Modes = ModeList<Mode::A, Mode::B>;
 	struct Settings {};
@@ -782,15 +791,15 @@ struct AdvanceFirstModeOnly {
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	template <Mode M>
 	requires(M == Mode::A)
-	static q31 advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) {
-		return q31::from_raw(0);
+	static Q<31> advance(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) {
+		return Q<31>::from_raw(0);
 	}
 };
 
 /// A moded processor kernel whose mode is a structural class: a scale and a sign, compared member by member.
 struct Voiced {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Scale : uint8_t { HALF, DOUBLE };
 	/// @brief The mode: a scale and a sign.
 	struct Mode {
@@ -808,8 +817,9 @@ struct Voiced {
 	struct State {};
 	static constexpr Coefficients coefficients(const Settings& s) { return {.mode = s.mode}; }
 	template <Mode M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
-		const q31 scaled = M.scale == Scale::HALF ? scale_shr_floor<1>(x) : scale_shl_wrap<1>(x);
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
+		const Q<31> scaled = M.scale == Scale::HALF ? scale_shr_floor<1>(x) : scale_shl_wrap<1>(x);
 		return M.negate ? neg_wrap(scaled) : scaled;
 	}
 };
@@ -965,17 +975,17 @@ struct MutableLoopState : lst::SplitLoop {
 
 /// A staged kernel declaring kLoopState: it has no step to give the loop state to.
 struct StagedWithLoopState {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 kept;    ///< Outside the loop.
-		q31 carried; ///< Named as the loop's part.
+		Q<31> kept;    ///< Outside the loop.
+		Q<31> carried; ///< Named as the loop's part.
 	};
 	static constexpr auto kLoopState = &State::carried;
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<q31> in, Buffer<q31> out) {
+	static void process(const Coefficients& /*c*/, State& /*s*/, Signal<Q<31>> in, Buffer<Q<31>> out) {
 		for (std::size_t i = 0; i < out.size(); ++i) {
 			out[i] = in[i];
 		}
@@ -1003,36 +1013,36 @@ describe kernel_concepts("kernel concepts", ${
 
 		Gain::State gain_state{};
 		const Gain::Coefficients half = Gain::coefficients({.gain = q<31>(0.5)});
-		expect(Gain::step(half, none, gain_state, q31::from_raw(1000)).raw()).to_equal(500);
+		expect(Gain::step(half, none, gain_state, Q<31>::from_raw(1000)).raw()).to_equal(500);
 
 		Shaped::State shaped_state{};
 		const Shaped::Coefficients shaped = Shaped::coefficients({.mode = Shaped::Mode::DOUBLE});
 		expect(shaped.mode).to_equal(Shaped::Mode::DOUBLE);
-		expect(Shaped::step<Shaped::Mode::HALF>(shaped, none, shaped_state, q31::from_raw(100)).raw()).to_equal(50);
-		expect(Shaped::step<Shaped::Mode::DOUBLE>(shaped, none, shaped_state, q31::from_raw(100)).raw()).to_equal(200);
+		expect(Shaped::step<Shaped::Mode::HALF>(shaped, none, shaped_state, Q<31>::from_raw(100)).raw()).to_equal(50);
+		expect(Shaped::step<Shaped::Mode::DOUBLE>(shaped, none, shaped_state, Q<31>::from_raw(100)).raw()).to_equal(200);
 
 		Counter::State counter_state{};
 		std::ignore = Counter::step({}, none, counter_state);
 		expect(Counter::step({}, none, counter_state).raw()).to_equal(2);
 
 		Add::State add_state{};
-		expect(Add::step({}, none, add_state, q31::from_raw(3), q31::from_raw(4)).raw()).to_equal(7);
+		expect(Add::step({}, none, add_state, Q<31>::from_raw(3), Q<31>::from_raw(4)).raw()).to_equal(7);
 
-		Prepared::State prepared_state{.offset = q31::from_raw(10)};
+		Prepared::State prepared_state{.offset = Q<31>::from_raw(10)};
 		const Prepared::Block block = Prepared::prepare({}, prepared_state, 4);
-		expect(Prepared::step({}, block, prepared_state, q31::from_raw(5)).raw()).to_equal(15);
+		expect(Prepared::step({}, block, prepared_state, Q<31>::from_raw(5)).raw()).to_equal(15);
 
-		Ramp::State ramp_state{.value = QVec<31>::splat(q31::from_raw(0))};
-		std::ignore = Ramp::step({}, none, ramp_state, QVec<31>::splat(q31::from_raw(100)));
-		std::ignore = Ramp::step({}, none, ramp_state, QVec<31>::splat(q31::from_raw(100)), ActiveLanes{.n = 3});
-		std::array<q31, 4> lanes{};
+		Ramp::State ramp_state{.value = QVec<31>::splat(Q<31>::from_raw(0))};
+		std::ignore = Ramp::step({}, none, ramp_state, QVec<31>::splat(Q<31>::from_raw(100)));
+		std::ignore = Ramp::step({}, none, ramp_state, QVec<31>::splat(Q<31>::from_raw(100)), ActiveLanes{.n = 3});
+		std::array<Q<31>, 4> lanes{};
 		ramp_state.value.store(lanes.data());
 		expect(lanes[0].raw()).to_equal(7);
 		expect(lanes[3].raw()).to_equal(7);
 
 		Staged::State staged_state{};
-		const std::array<q31, 3> in{q31::from_raw(1), q31::from_raw(2), q31::from_raw(3)};
-		std::array<q31, 3> out{};
+		const std::array<Q<31>, 3> in{Q<31>::from_raw(1), Q<31>::from_raw(2), Q<31>::from_raw(3)};
+		std::array<Q<31>, 3> out{};
 		Staged::process({}, staged_state, in, out);
 		expect(out[0].raw()).to_equal(3);
 		expect(out[2].raw()).to_equal(1);
@@ -1042,17 +1052,17 @@ describe kernel_concepts("kernel concepts", ${
 		expect(out[0].raw()).to_equal(-1);
 		expect(out[2].raw()).to_equal(-3);
 
-		VecPhase::State phase_state{.phase = QVec<31>::splat(q31::from_raw(0))};
+		VecPhase::State phase_state{.phase = QVec<31>::splat(Q<31>::from_raw(0))};
 		std::ignore = VecPhase::step({}, none, phase_state);
 		std::ignore = VecPhase::step({}, none, phase_state, ActiveLanes{.n = 2});
 		phase_state.phase.store(lanes.data());
 		expect(lanes[0].raw()).to_equal(6);
 
 		Fall::State fall_state{};
-		expect(Fall::advance({.rate = q31::from_raw(10)}, fall_state, 3).raw()).to_equal(kOneQ31 - 30);
-		expect(Fall::advance({.rate = q31::from_raw(kOneQ31)}, fall_state, 2).raw()).to_equal(0);
+		expect(Fall::advance({.rate = Q<31>::from_raw(10)}, fall_state, 3).raw()).to_equal(kOneQ31 - 30);
+		expect(Fall::advance({.rate = Q<31>::from_raw(kOneQ31)}, fall_state, 2).raw()).to_equal(0);
 
-		ModedFall::State moded_fall_state{.level = q31::from_raw(5)};
+		ModedFall::State moded_fall_state{.level = Q<31>::from_raw(5)};
 		expect(ModedFall::advance<ModedFall::Mode::HOLD>({}, moded_fall_state, 4).raw()).to_equal(5);
 		expect(ModedFall::advance<ModedFall::Mode::CLEAR>({}, moded_fall_state, 4).raw()).to_equal(0);
 	});
@@ -1064,9 +1074,9 @@ describe kernel_concepts("kernel concepts", ${
 		for (std::size_t i = 0; i < modes.size(); ++i) {
 			const Voiced::Coefficients c = Voiced::coefficients({.mode = modes[i]});
 			Voiced::State s{};
-			q31 got{};
+			Q<31> got{};
 			kernel_ops::dispatch_mode<Voiced>(c, [&]<auto M>() {
-				got = kernel_ops::step_at<Voiced, M>(c, EmptyBlock{}, s, q31::from_raw(100));
+				got = kernel_ops::step_at<Voiced, M>(c, EmptyBlock{}, s, Q<31>::from_raw(100));
 			});
 			expect(got.raw()).to_equal(want[i]);
 		}
@@ -1074,15 +1084,15 @@ describe kernel_concepts("kernel concepts", ${
 
 	it("advances a control kernel and processes a staged kernel through kernel_ops at a mode", _ {
 		Fall::State fall_state{};
-		expect(kernel_ops::advance_at<Fall, kernel_ops::NoMode::NONE>({.rate = q31::from_raw(10)}, fall_state, 3).raw())
+		expect(kernel_ops::advance_at<Fall, kernel_ops::NoMode::NONE>({.rate = Q<31>::from_raw(10)}, fall_state, 3).raw())
 		    .to_equal(kOneQ31 - 30);
 
-		ModedFall::State moded_fall_state{.level = q31::from_raw(5)};
+		ModedFall::State moded_fall_state{.level = Q<31>::from_raw(5)};
 		expect(kernel_ops::advance_at<ModedFall, ModedFall::Mode::HOLD>({}, moded_fall_state, 4).raw()).to_equal(5);
 		expect(kernel_ops::advance_at<ModedFall, ModedFall::Mode::CLEAR>({}, moded_fall_state, 4).raw()).to_equal(0);
 
-		const std::array<q31, 3> in{q31::from_raw(1), q31::from_raw(2), q31::from_raw(3)};
-		std::array<q31, 3> out{};
+		const std::array<Q<31>, 3> in{Q<31>::from_raw(1), Q<31>::from_raw(2), Q<31>::from_raw(3)};
+		std::array<Q<31>, 3> out{};
 		Staged::State staged_state{};
 		kernel_ops::process_at<Staged, kernel_ops::NoMode::NONE>({}, staged_state, in, out);
 		expect(out[0].raw()).to_equal(3);
@@ -1103,8 +1113,8 @@ describe kernel_concepts("kernel concepts", ${
 		const auto bw = kernel_ops::prepare_block<lst::SplitWhole>(c, whole, 4);
 		const auto bs = kernel_ops::prepare_block<lst::SplitLoop>(c, split, 4);
 		for (const int32_t raw : {1, -7, 1 << 30, 12345}) {
-			const q31 x = q31::from_raw(raw);
-			const q31 want = kernel_ops::step_at<lst::SplitWhole, lst::Mode::XOR>(
+			const Q<31> x = Q<31>::from_raw(raw);
+			const Q<31> want = kernel_ops::step_at<lst::SplitWhole, lst::Mode::XOR>(
 			    c, bw, kernel_ops::loop_state<lst::SplitWhole>(whole), x);
 			expect(kernel_ops::step_at<lst::SplitLoop, lst::Mode::XOR>(c, bs, kernel_ops::loop_state<lst::SplitLoop>(split),
 			                                                           x)

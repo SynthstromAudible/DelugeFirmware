@@ -16,7 +16,6 @@
  */
 #include "dsp/core/concepts.h"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/sample.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -31,14 +30,16 @@ namespace {
 
 /// A block-rate control signal.
 struct Ramp {
-	using value_type = q31;
-	q31 value = q31::from_raw(0);
-	[[nodiscard]] q31 advance(std::size_t n) { return value = add_wrap(value, q31::from_raw(static_cast<int32_t>(n))); }
+	using value_type = Q<31>;
+	Q<31> value = Q<31>::from_raw(0);
+	[[nodiscard]] Q<31> advance(std::size_t n) {
+		return value = add_wrap(value, Q<31>::from_raw(static_cast<int32_t>(n)));
+	}
 };
 /// Custom verbs, as the transcribed classes have: must satisfy no concept.
 struct CustomVerbs {
-	using value_type = q31;
-	void render_mono(std::span<q31>) {}
+	using value_type = Q<31>;
+	void render_mono(std::span<Q<31>>) {}
 };
 
 static_assert(control_generator<Ramp>);

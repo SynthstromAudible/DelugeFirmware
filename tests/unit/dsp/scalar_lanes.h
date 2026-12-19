@@ -17,7 +17,6 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/types.h"
 
 #include <array>

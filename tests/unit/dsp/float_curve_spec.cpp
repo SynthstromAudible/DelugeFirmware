@@ -20,7 +20,7 @@
 // eighth of an octave, its ends, its inverse, and the exponential a lane of a Pack and a float compute alike.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/curve.h"
 
 #include <algorithm>

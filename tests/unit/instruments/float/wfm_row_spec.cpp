@@ -19,7 +19,7 @@
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
 #include "dsp/core/pack.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/wavetable/table.h"
 #include "filter_amp_matchers.h"
 #include "instruments/float/engine_row.h"

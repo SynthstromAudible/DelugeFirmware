@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 
 import std.compat;
@@ -44,17 +44,17 @@ struct Frame {
 	[[nodiscard]] [[gnu::always_inline]] constexpr const T& operator[](std::size_t i) const { return lane[i]; }
 };
 
-static_assert(sizeof(Frame<q31, 2>) == sizeof(StereoSample) && alignof(Frame<q31, 2>) == alignof(StereoSample)
-                  && std::is_trivially_copyable_v<Frame<q31, 2>>,
+static_assert(sizeof(Frame<Q<31>, 2>) == sizeof(StereoSample) && alignof(Frame<Q<31>, 2>) == alignof(StereoSample)
+                  && std::is_trivially_copyable_v<Frame<Q<31>, 2>>,
               "a two-lane frame of Q31 has a stereo frame's layout, so the two convert by bit cast");
 
 /// @brief A stereo frame as two lanes: left in lane 0, right in lane 1, Q31 unchanged.
-[[nodiscard]] [[gnu::always_inline]] constexpr Frame<q31, 2> to_frame(StereoSample s) {
-	return __builtin_bit_cast(Frame<q31, 2>, s);
+[[nodiscard]] [[gnu::always_inline]] constexpr Frame<Q<31>, 2> to_frame(StereoSample s) {
+	return __builtin_bit_cast(Frame<Q<31>, 2>, s);
 }
 
 /// @brief Two lanes as a stereo frame: lane 0 to left, lane 1 to right, Q31 unchanged.
-[[nodiscard]] [[gnu::always_inline]] constexpr StereoSample to_stereo(Frame<q31, 2> f) {
+[[nodiscard]] [[gnu::always_inline]] constexpr StereoSample to_stereo(Frame<Q<31>, 2> f) {
 	return __builtin_bit_cast(StereoSample, f);
 }
 

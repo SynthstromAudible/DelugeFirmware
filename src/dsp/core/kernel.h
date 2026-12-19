@@ -19,7 +19,6 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/stereo_of.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/stereo_vector.h"
@@ -141,14 +140,22 @@ concept default_mode_listed = requires {
 template <typename T>
 concept plain_value = std::default_initializable<T> && std::is_trivially_copyable_v<T>;
 
-/// @brief Whether K declares a per-block `Context` that is a plain value.
-template <typename K>
-concept declares_context = requires { typename K::Context; } && plain_value<typename K::Context>;
+} // namespace detail
 
-/// @brief Whether K declares `Memory`: a plain-value view (pointers and lengths) of storage its owner holds, which
-/// its step takes last, by const reference. A kernel declaring it declares no Context.
+/// @brief K declares a per-block context: a plain value its owner passes to each block, which every step of every
+/// lane draws on in turn (see the **Context** paragraph above).
 template <typename K>
-concept declares_memory = requires { typename K::Memory; } && plain_value<typename K::Memory>;
+concept has_context = requires { typename K::Context; } && detail::plain_value<typename K::Context>;
+
+/// @brief K declares `Memory`: a plain-value view of storage its owner holds and hands over with the wrapper's
+/// `set_memory`, outside the render. The step takes it as its last argument, by const reference; the wrapper never
+/// reads, writes or frees what it points at. A kernel declaring it declares no Context. Under Poly one Memory serves
+/// every lane and the kernel defines the layout (a region per lane, or interleaved), locating its lane's share with
+/// @ref lane_index.
+template <typename K>
+concept has_memory = requires { typename K::Memory; } && detail::plain_value<typename K::Memory>;
+
+namespace detail {
 
 /// @brief What a wrapper passes its loops for a kernel that declares no Context: never handed to the kernel.
 struct NoContext {};
@@ -161,7 +168,7 @@ struct context_of {
 
 /// @brief K's Context when it declares one, else @ref NoContext: the type a wrapper's context-taking members name.
 template <typename K>
-requires declares_context<K>
+requires has_context<K>
 struct context_of<K> {
 	using type = typename K::Context; ///< K's Context.
 };
@@ -348,17 +355,16 @@ concept steps_with = moded_steps_with<K, X...> || unmoded_steps_with<K, X...>;
 /// @brief Whether K's `step` takes @p X, then its Context when K declares one: what @ref steps_with checks for every
 /// step form, so that a kernel with a Context provides each form with the context appended.
 template <typename K, typename... X>
-concept steps_with_context =
-    (!declares_context<K> && !declares_memory<K> && steps_with<K, X...>)
-    || (declares_context<K> && !declares_memory<K> && steps_with<K, X..., typename K::Context&>)
-    || (declares_memory<K> && !declares_context<K> && steps_with<K, X..., const typename K::Memory&>);
+concept steps_with_context = (!has_context<K> && !has_memory<K> && steps_with<K, X...>)
+                             || (has_context<K> && !has_memory<K> && steps_with<K, X..., typename K::Context&>)
+                             || (has_memory<K> && !has_context<K> && steps_with<K, X..., const typename K::Memory&>);
 
 /// @brief @ref steps_stereo_with with K's Context or Memory appended, as @ref steps_with_context appends them.
 template <typename K, typename... X>
 concept steps_stereo_with_context =
-    (!declares_context<K> && !declares_memory<K> && steps_stereo_with<K, X...>)
-    || (declares_context<K> && !declares_memory<K> && steps_stereo_with<K, X..., typename K::Context&>)
-    || (declares_memory<K> && !declares_context<K> && steps_stereo_with<K, X..., const typename K::Memory&>);
+    (!has_context<K> && !has_memory<K> && steps_stereo_with<K, X...>)
+    || (has_context<K> && !has_memory<K> && steps_stereo_with<K, X..., typename K::Context&>)
+    || (has_memory<K> && !has_context<K> && steps_stereo_with<K, X..., const typename K::Memory&>);
 
 /// @brief Whether K provides the generator step: step(c, b, s), with K's Context appended when it declares one.
 template <typename K>
@@ -542,18 +548,6 @@ struct kernel_block_over<K, V> {
 template <typename K, typename V>
 using kernel_block_over_t = kernel_block_over<K, V>::type;
 
-/// @brief K declares a per-block context: a plain value its owner passes to each block, which every step of every
-/// lane draws on in turn (see the **Context** paragraph above).
-template <typename K>
-concept has_context = detail::declares_context<K>;
-
-/// @brief K declares `Memory`: a plain-value view of storage its owner holds and hands over with the wrapper's
-/// `set_memory`, outside the render. The step takes it as its last argument, by const reference; the wrapper never
-/// reads, writes or frees what it points at. Under Poly one Memory serves every lane and the kernel defines the layout
-/// (a region per lane, or interleaved), locating its lane's share with @ref lane_index.
-template <typename K>
-concept has_memory = detail::declares_memory<K>;
-
 /// @brief K's Memory reports whether it points at storage: `bool valid() const`. While it does not, Mono and Poly
 /// render silence and leave the state as it is, so a kernel rendered before its owner hands the memory over is quiet
 /// rather than reading through a null pointer.
@@ -728,7 +722,7 @@ concept mixer_kernel = kernel_base<K> && detail::kernel_form_count_v<K> == 1
 template <typename K>
 concept staged_kernel = kernel_base<K> && detail::kernel_form_count_v<K> == 1 && detail::processes_blocks<K>
                         && !partial_step_advances_by_count_v<K> && !detail::declares_prepare<K>
-                        && !detail::declares_runs<K> && !detail::declares_loop_state<K> && !detail::declares_context<K>;
+                        && !detail::declares_runs<K> && !detail::declares_loop_state<K> && !has_context<K>;
 
 /// @brief A block-rate kernel: `advance(c, s, n) -> value_type` moves a control signal on by a whole block of @c n
 /// samples, and no other form.
@@ -747,10 +741,9 @@ concept staged_kernel = kernel_base<K> && detail::kernel_form_count_v<K> == 1 &&
 /// - declares no kPartialStepAdvancesByCount, having no vector to end partially;
 /// - declares no `kLoopState`: it has no step.
 template <typename K>
-concept control_kernel =
-    kernel_base<K> && detail::kernel_form_count_v<K> == 1 && detail::advances_blocks<K> && detail::scalar_step_kernel<K>
-    && !detail::declares_prepare<K> && !detail::declares_runs<K> && !partial_step_advances_by_count_v<K>
-    && !detail::declares_loop_state<K> && !detail::declares_context<K>;
+concept control_kernel = kernel_base<K> && detail::kernel_form_count_v<K> == 1 && detail::advances_blocks<K>
+                         && detail::scalar_step_kernel<K> && !detail::declares_prepare<K> && !detail::declares_runs<K>
+                         && !partial_step_advances_by_count_v<K> && !detail::declares_loop_state<K> && !has_context<K>;
 
 /// @brief A kernel of any form; a class satisfies at most one of the five form concepts.
 template <typename K>
@@ -837,10 +830,10 @@ concept steps_packed =
 /// step would draw for every lane at once.
 template <typename K>
 concept lane_packable =
-    (generator_kernel<K> || processor_kernel<K> || mixer_kernel<K>) && detail::q_sample<typename K::value_type>
-    && std::same_as<typename K::step_type, typename K::value_type> && detail::declares_lane_packable<K>
-    && !detail::declares_prepare<K> && !detail::declares_runs<K> && !detail::declares_reset<K>
-    && !detail::declares_loop_state<K> && !detail::state_in_place_v<K> && !detail::declares_context<K>
+    (generator_kernel<K> || processor_kernel<K> || mixer_kernel<K>)
+    && detail::q_sample<typename K::value_type> && std::same_as<typename K::step_type, typename K::value_type>
+    && detail::declares_lane_packable<K> && !detail::declares_prepare<K> && !detail::declares_runs<K>
+    && !detail::declares_reset<K> && !detail::declares_loop_state<K> && !detail::state_in_place_v<K> && !has_context<K>
     && detail::state_written_over_value<K, detail::ProbePack<K>> && detail::steps_packed<K, detail::ProbePack<K>>;
 
 namespace detail {

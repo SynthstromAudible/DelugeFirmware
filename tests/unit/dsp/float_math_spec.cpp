@@ -18,7 +18,7 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/countdown.h"
 #include "dsp/float/math/detail.h"

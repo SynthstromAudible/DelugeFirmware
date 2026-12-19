@@ -31,7 +31,7 @@
 #include <limits>
 #include <random>
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"

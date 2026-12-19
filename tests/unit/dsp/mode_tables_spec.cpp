@@ -20,7 +20,7 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/physical/exciters.h"
 #include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/modal_voice.h"

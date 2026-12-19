@@ -19,7 +19,7 @@
 // MI's setters compute; the FM drum's morph maps; and the same knobs at 44.1 kHz give the same seconds and Hz.
 
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
 

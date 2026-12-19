@@ -17,7 +17,7 @@
 
 #include "dsp/float/physical/layered_drum_voicing.h"
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/chamberlin_svf.h"
 #include "dsp/float/math/clamp.h"

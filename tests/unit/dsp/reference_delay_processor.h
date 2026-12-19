@@ -53,10 +53,10 @@
 namespace delay_reference {
 
 using deluge::dsp::Chain;
-using deluge::dsp::Pinned;
 using deluge::dsp::Q;
 using deluge::dsp::Stereo;
 using deluge::dsp::StereoSample;
+using deluge::dsp::WithMode;
 using deluge::dsp::fixed::DelayBlock;
 using deluge::dsp::fixed::DelayBlockResult;
 using deluge::dsp::fixed::DelayTape;
@@ -110,7 +110,7 @@ public:
 	static constexpr size_t kMaxBlockFrames = 128;
 
 	/// @brief The feedback's stages, Q31: shaped by the amount and saturated, then high-passed.
-	using FeedbackChain = Chain<FeedbackShaper, Pinned<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>>;
+	using FeedbackChain = Chain<FeedbackShaper, WithMode<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>>;
 
 	/// @brief The high-pass's memories to 0 in both channels; the impulse response's history is kept.
 	void reset_high_pass() { feedback_.on<&FeedbackChain::reset_part<1>>(); }

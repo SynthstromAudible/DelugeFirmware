@@ -23,7 +23,6 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
 
-#include "dsp/core/sample.h"
 #include "dsp/core/types.h"
 
 #include <algorithm>

@@ -1287,7 +1287,6 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/dsp/core/poly_kernel.h" = "all"
 "src/dsp/core/ramp.h" = { except = ["corpus-guard"] }
 "src/dsp/core/recip_estimate.h" = "all"
-"src/dsp/core/sample.h" = "all"
 "src/dsp/core/sample_lanes.h" = { except = ["corpus-guard"] }
 "src/dsp/core/stereo.h" = "all"
 "src/dsp/core/stereo_of.h" = "all"

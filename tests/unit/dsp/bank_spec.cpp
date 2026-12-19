@@ -9,7 +9,6 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/one_pole.h"

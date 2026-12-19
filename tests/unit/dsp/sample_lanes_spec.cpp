@@ -21,7 +21,6 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/sample_lanes.h"
 #include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"

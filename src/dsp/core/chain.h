@@ -19,13 +19,13 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 import std.compat;
 
 /// @file
-/// @brief Chain<K1, …, Kn>: a kernel made of kernels, every part stepped inline in one pass; and Pinned<K, M>: a moded
-/// kernel with its mode fixed at compile time.
+/// @brief Chain<K1, …, Kn>: a kernel made of kernels, every part stepped inline in one pass; and WithMode<K, M>: a
+/// moded kernel with its mode fixed at compile time.
 namespace deluge::dsp {
 
 template <typename... Ts>
@@ -547,7 +547,7 @@ private:
 /// `mono.on<&Chain<…>::reset_part<I>>()`.
 ///
 /// **Modes.** A chain's mode is its moded parts' modes together: `Mode` holds one per moded part (one with `Modes`;
-/// a @ref Pinned part has none), in part order, member @c J at `get<J>(mode)`. It is a structural aggregate with a
+/// a @ref WithMode part has none), in part order, member @c J at `get<J>(mode)`. It is a structural aggregate with a
 /// defaulted `==`, so it is a template argument as an enumerator is, and with_mode dispatches on it once per block,
 /// matching every member, with no index to keep in step with the list. `Modes` is the product of the moded parts'
 /// ModeLists, row-major in part order: part 0's mode changes slowest. Its first entry, which `Coefficients{}` and
@@ -805,13 +805,13 @@ inline constexpr PartEvent<I, Event> part_event{};
 
 namespace detail {
 
-/// @brief A pinned kernel's `prepare` and `Block`, present only when K declares a `prepare`.
+/// @brief A WithMode kernel's `prepare` and `Block`, present only when K declares a `prepare`.
 template <bool Declares, typename K>
-struct PinnedPrepare {};
+struct WithModePrepare {};
 
-/// @brief A pinned kernel's `prepare` and `Block`: K's.
+/// @brief A WithMode kernel's `prepare` and `Block`: K's.
 template <typename K>
-struct PinnedPrepare<true, K> {
+struct WithModePrepare<true, K> {
 	using Block = kernel_block_t<K>; ///< K's per-block values.
 
 	/// @brief K's `prepare`.
@@ -821,13 +821,13 @@ struct PinnedPrepare<true, K> {
 	}
 };
 
-/// @brief A pinned kernel's runs, present only when K declares them.
+/// @brief A WithMode kernel's runs, present only when K declares them.
 template <bool Declares, typename K>
-struct PinnedRuns {};
+struct WithModeRuns {};
 
-/// @brief A pinned kernel's runs: K's.
+/// @brief A WithMode kernel's runs: K's.
 template <typename K>
-struct PinnedRuns<true, K> {
+struct WithModeRuns<true, K> {
 	/// @brief K's `run_length`.
 	[[nodiscard]] [[gnu::always_inline]] static std::size_t run_length(const K::Coefficients& c, const K::State& s,
 	                                                                   std::size_t n) {
@@ -839,23 +839,23 @@ struct PinnedRuns<true, K> {
 	}
 };
 
-/// @brief A pinned kernel's `kLoopState`, present only when K declares one.
+/// @brief A WithMode kernel's `kLoopState`, present only when K declares one.
 template <bool Declares, typename K>
-struct PinnedLoopState {};
+struct WithModeLoopState {};
 
-/// @brief A pinned kernel's `kLoopState`: K's, a member of the State Pinned shares with K.
+/// @brief A WithMode kernel's `kLoopState`: K's, a member of the State WithMode shares with K.
 template <typename K>
-struct PinnedLoopState<true, K> {
+struct WithModeLoopState<true, K> {
 	static constexpr auto kLoopState = K::kLoopState; ///< K's loop state.
 };
 
-/// @brief A pinned kernel's `reset`, present only when K has a reset quirk.
+/// @brief A WithMode kernel's `reset`, present only when K has a reset quirk.
 template <bool Declares, typename K>
-struct PinnedReset {};
+struct WithModeReset {};
 
-/// @brief A pinned kernel's `reset`: K's quirk.
+/// @brief A WithMode kernel's `reset`: K's quirk.
 template <typename K>
-struct PinnedReset<true, K> {
+struct WithModeReset<true, K> {
 	/// @brief K's reset quirk.
 	[[gnu::always_inline]] static void reset(typename K::State& s) { K::reset(s); }
 };
@@ -868,17 +868,17 @@ struct PinnedReset<true, K> {
 /// @tparam M One of K's listed modes.
 /// @details Its Settings, Coefficients, State and Block are K's, and its `coefficients`, `prepare`, runs, `reset`
 /// and `kLoopState` are K's, declared exactly when K declares them. The Coefficients keep K's `mode` member, which
-/// `coefficients` sets to @p M and the step never reads: it is fixed at @p M. Pinned declares no `Modes`, so it is no
+/// `coefficients` sets to @p M and the step never reads: it is fixed at @p M. WithMode declares no `Modes`, so it is no
 /// moded kernel, and a chain dispatches on nothing for it. It declares no `kLanePackable`, so `Linked` steps it lane by
 /// lane. Its step forwards whatever K's takes, the counted partial step included, and it declares K's
 /// kPartialStepAdvancesByCount and kStateInPlace.
 template <kernel K, auto M>
 requires detail::has_modes<K> && std::same_as<decltype(M), std::remove_cv_t<decltype(K::Coefficients::mode)>>
              && (detail::lists_mode(typename K::Modes{}, M))
-struct Pinned : detail::PinnedPrepare<detail::declares_prepare<K>, K>,
-                detail::PinnedRuns<runs_kernel<K>, K>,
-                detail::PinnedReset<detail::declares_reset<K>, K>,
-                detail::PinnedLoopState<detail::declares_loop_state<K>, K> {
+struct WithMode : detail::WithModePrepare<detail::declares_prepare<K>, K>,
+                  detail::WithModeRuns<runs_kernel<K>, K>,
+                  detail::WithModeReset<detail::declares_reset<K>, K>,
+                  detail::WithModeLoopState<detail::declares_loop_state<K>, K> {
 	using value_type = typename K::value_type;     ///< K's value type.
 	using step_type = typename K::step_type;       ///< K's step type.
 	using Settings = typename K::Settings;         ///< K's settings.

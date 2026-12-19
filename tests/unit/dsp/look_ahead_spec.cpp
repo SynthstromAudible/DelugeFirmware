@@ -28,8 +28,8 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/core/sample_lanes.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "synth/pool/blep_voice.h"

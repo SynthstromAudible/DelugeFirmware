@@ -19,7 +19,7 @@
 // character checks read (spectrum.h): the helper finds a sine where it is, and the reference's variable-shape saw
 // is band-limited, so the checks built on the two measure what they claim. Host only.
 
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "reference_mi_macro.h"
 #include "spectrum.h"
 

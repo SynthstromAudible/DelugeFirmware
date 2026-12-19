@@ -19,7 +19,7 @@
 
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/output_warps.h"
 #include "dsp/float/warp/phase_warps.h"

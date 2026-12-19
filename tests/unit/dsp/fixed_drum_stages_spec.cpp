@@ -20,7 +20,7 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/fixed/filter/leaky_integrator.h"
 #include "dsp/fixed/mix/dry_wet.h"
 #include "dsp/fixed/shaping/clip.h"
