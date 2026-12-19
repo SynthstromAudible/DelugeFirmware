@@ -1,4 +1,10 @@
-"""Tests for std_module_source: the std module sources copied from the toolchain, guarded where libstdc++ 15 isn't."""
+"""Tests for std_module_source: the std module sources copied from the toolchain, guarded where libstdc++ 15 isn't.
+
+Gate std-module-selftest:
+    the std module sources carry GCC 16's guards on libstdc++ 15 (this file), the prelude imports std and empties later
+    standard includes (test_std_prelude), and the import gate finds and rewrites textual standard headers
+    (test_check_std_imports)
+"""
 
 from __future__ import annotations
 

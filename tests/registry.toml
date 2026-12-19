@@ -2473,9 +2473,9 @@ requires = ["clang"]
 name = "std-module-selftest"
 template = "unittest"
 path = "scripts"
-gates = "the scripts behind import std: the module sources, the std prelude, the import gate, and std built for a hand-written compile"
+gates = "the scripts behind import std: the module sources, the std prelude and the import gate"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_std_module_flags", "test_std_module_source", "test_std_prelude", "test_check_std_imports"]
+run = ["python3", "-m", "unittest", "test_std_module_source", "test_std_prelude", "test_check_std_imports"]
 requires = ["clang"]
 
 [[harness]]
@@ -2631,6 +2631,14 @@ path = "scripts"
 gates = "a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions under src/a/b/, implementation units at src/a/b.cpp or under src/a/b/"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_module_layout"]
+
+[[harness]]
+name = "build-paths-selftest"
+template = "unittest"
+path = "scripts"
+gates = "a build script that compiles C++ with cc::Build and a script that runs a C++ compiler on our sources are refused: only CMake compiles our C++"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_build_paths"]
 
 [[harness]]
 name = "link-closure-selftest"

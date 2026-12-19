@@ -121,6 +121,13 @@ repos:
         language: system
         pass_filenames: false
         files: ^src/.*\.(cpp|cppm)$
+      - id: build-paths
+        name: build paths
+        description: only CMake compiles our C++ (no cc::Build C++ in a build.rs, no compiler run on our sources by a script)
+        entry: python3 scripts/check_build_paths.py
+        language: system
+        pass_filenames: false
+        files: (build\.rs|\.(sh|py|bash))$
       - id: std-imports
         name: std imports
         description: C++ under src/ includes no C++ standard header textually (scripts/check_std_imports.py --fix rewrites)

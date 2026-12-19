@@ -51,7 +51,6 @@ members = [
     "src/platform/device",
     "src/platform/device/build_identity",
     "src/platform/host/link",
-    "src/platform/std_module",
     "tests/trees/host/rust",
     "tests/harness/golden_vt_render",
     "tests/component/differential/*",
