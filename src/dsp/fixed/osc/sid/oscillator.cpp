@@ -181,6 +181,17 @@ Integral integrate_high(const CombinedWaves& waves, Position at, uint32_t pulse_
 	return integrate_wave<W>(waves, at, ring);
 }
 
+/// @p W's integral over a whole cycle into @p out: [0] unringed, then [1] ringed if @p both. Out of line, so that
+/// the call it's skipped in doesn't change how the other waves' loops are compiled
+template <Wave W>
+[[gnu::noinline]] void integrate_whole_cycle(const CombinedWaves& waves, uint32_t pulse_width, bool both,
+                                             Integral* out) {
+	for (int r = 0; r < (both ? 2 : 1); r++) {
+		out[r] = integrate_high<W>(waves, {4096, 0.f}, pulse_width, r != 0)
+		         - integrate_high<W>(waves, {0, 0.f}, pulse_width, r != 0);
+	}
+}
+
 /// One oscillator's block into @p samples: [0] is the sample held from the last block, then the block's, all less
 /// the DC and in the 12 bits' units. Its own phases into @p phases_out, if wanted
 template <Wave W>
@@ -207,12 +218,17 @@ void render_one(const OscillatorSetup& setup, const Master* sync, const Master* 
 	auto integral_at = [&](uint32_t at_phase, bool ringed) {
 		return integrate_high<W>(table, Position::of(at_phase), pulse_width, ringed);
 	};
-	// The integral over a whole cycle, for a stretch across the wrap: as the ring flips the triangle or not
+	// The integral over a whole cycle, for a stretch across the wrap: as the ring flips the triangle or not. On its
+	// own ramp, an oscillator's stretches cross the wrap only if its phase wraps in this call, and never ringed: most
+	// of the Deluge's calls are short, and a low note's cycle spans many of them
 	Integral whole_cycle[2]{};
-	if (average) {
-		for (int r = 0; r < 2; r++) {
-			whole_cycle[r] = integrate_high<W>(table, {4096, 0.f}, pulse_width, r != 0)
-			                 - integrate_high<W>(table, {0, 0.f}, pulse_width, r != 0);
+	if constexpr (is_combined(W)) {
+		const bool own_ramp = sync == nullptr && ring == nullptr;
+		const bool wraps =
+		    static_cast<uint64_t>(state.phase) + (static_cast<uint64_t>(increment) * static_cast<uint32_t>(n))
+		    > 0xFFFFFFFFull;
+		if (average && (wraps || !own_ramp)) {
+			integrate_whole_cycle<W>(table, pulse_width, !own_ramp, whole_cycle);
 		}
 	}
 	Integral carried{};

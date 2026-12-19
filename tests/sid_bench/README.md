@@ -70,11 +70,11 @@ renderer: they're in the next table.
 
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
-| `sid_noise` | 32.1 | 57.8 |
-| `sid_st_6581` | 85.0 | 85.2 |
-| `sid_pt_8580` | 151.8 | 152.0 |
-| `sid_ps_8580` | 99.5 | 99.7 |
-| `sid_pst_8580` | 99.5 | 99.7 |
+| `sid_noise` | 33.1 | 60.0 |
+| `sid_st_6581` | 79.0 | 79.2 |
+| `sid_pt_8580` | 151.6 | 152.8 |
+| `sid_ps_8580` | 98.1 | 98.9 |
+| `sid_pst_8580` | 98.0 | 98.9 |
 
 **reSID parts for one Deluge voice**
 
@@ -131,7 +131,7 @@ Of the 6581's 168 cycles, its two divides took 23. A reciprocal estimate (NEON) 
 | `sid_saw_b13` | 37.0 | 39.9 |
 | `sid_saw_pulse_b16` | 45.9 | 57.9 |
 | `sid_saw_pulse_b13` | 64.6 | 76.7 |
-| `sid_pt_8580_b13` | 205.8 | 206.0 |
+| `sid_pt_8580_b13` | 182.0 | 189.1 |
 | `sid_saw_f6581_b13` | 80.9 | 83.9 |
 | `sid_saw_f8580_b13` | 59.4 | 62.3 |
 
@@ -149,7 +149,8 @@ An oscillator costs about 310 instructions a call in either engine, in the VA dr
 for a plain wave's own work: in the 12 to 16-sample calls the Deluge makes with a few voices playing, most of it. A
 call whose length isn't a multiple of 4 costs the SID engine more than the VA engine (`sid_saw_b13` against
 `va_saw_b13`): it renders into its scratch and copies over, where the VA engine writes past the call's end. The
-filter's own cost a call is small (`sid_saw_f6581` against `sid_saw`).
+filter's own cost a call is small (`sid_saw_f6581` against `sid_saw`). A combined wave sums its whole cycle only in a
+call its phase wraps in, unless it's synced or ringed: most short calls at a low note don't.
 
 **A whole reSIDfp chip**
 
