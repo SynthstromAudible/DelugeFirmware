@@ -789,6 +789,33 @@ std::vector<LedgerCase> cases() {
 	                             kit_moved(true, 4, 6, "last=1/384/0", "last=2/384/0")});
 	fix("qa9_track_deleted_below", {kit_moved(false, 7, 10, "last=2/384/0", "last=1/384/0"),
 	                                kit_moved(true, 7, 10, "last=2/384/0", "last=1/384/0")});
+	// A new track is an undo step of its own (TRACK_EDIT, 33) from the frame it lands in, where legacy's history had
+	// none: one step more than legacy's after it, until a track delete (still legacy's) breaks the history. P5-5 2b.
+	const auto track_step = [&](std::string_view name,
+	                            std::vector<std::tuple<size_t, size_t, std::string, std::string>> spans) {
+		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+		if (c == out.end()) {
+			ar::fixture_failure(std::format("no case {} to fix", name));
+		}
+		for (const auto& [from, until, legacy, now] : spans) {
+			const size_t to = until != 0 ? until : c->c.steps.size() + 1; // 0: to the last frame
+			for (const bool playing : {false, true}) {
+				c->fixes.push_back(
+				    Fix{.q = "P5-5 2b", .playing = playing, .from = from, .to = to, .was = legacy, .now = now});
+			}
+		}
+	};
+	const std::string none = "undo=0 last=-";
+	const std::string made = "undo=1 last=33";
+	track_step("new_track_above", {{1, 0, none, made}});
+	track_step("new_track_below", {{2, 0, none, made}});
+	track_step("new_track_let_go", {{2, 0, none, made}});
+	track_step("new_track_let_go_other_row", {{3, 0, none, made}});
+	track_step("new_track_convert_delete", {{1, 2, none, made}});
+	track_step("qa9_track_made_below", {{4, 6, "undo=1 last=16", "undo=2 last=33"},
+	                                    {6, 8, "undo=2 last=16", "undo=3 last=16"},
+	                                    {8, 10, "undo=3 last=16", "undo=4 last=16"}});
+	track_step("qa9_track_deleted_below", {{2, 4, none, made}, {4, 7, "undo=1 last=16", "undo=2 last=16"}});
 	return out;
 }
 

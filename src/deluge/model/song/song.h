@@ -496,7 +496,9 @@ public:
 	/// @return The new Instrument, or nullptr when the acquisition failed (its error shown).
 	Instrument* applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired);
 	AudioOutput* getFirstAudioOutput();
-	AudioOutput* createNewAudioOutput(Output* replaceOutput = nullptr);
+	/// @brief A new audio output named after the song's highest AUDIOn, listed in @p replaceOutput's place, or first;
+	///        unlisted when @p list is false (a new track's, which a CreateTrack lists).
+	AudioOutput* createNewAudioOutput(Output* replaceOutput = nullptr, bool list = true);
 	/// buffer must have at least 5 characters on 7seg, or 30 for OLED
 	void getNoteLengthName(etl::istring& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const;

@@ -5408,7 +5408,7 @@ AudioOutput* Song::getFirstAudioOutput() {
 
 AudioInputChannel defaultAudioOutputInputChannel = AudioInputChannel::UNSET;
 
-AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
+AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records follow a new audio output
 	int32_t highestNumber = 0;
@@ -5474,6 +5474,9 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
 
 	deluge::bridge::hold_params(*newOutput, nullptr, &newParamManager, true);
 
+	if (!list) {
+		return newOutput; // a new track's: a CreateTrack lists it
+	}
 	// The render reads the output on the list, with its id, when the add ends
 	deluge::model::RecordOperation operation{*this};
 	if (replaceOutput) {

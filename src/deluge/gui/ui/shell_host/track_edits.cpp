@@ -12,6 +12,8 @@
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/track_audition.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
@@ -301,15 +303,14 @@ void complete_new_track(const storage::PresetRequest& request, const storage::Ac
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	instrument->setupWithoutActiveClip(setupModelStackWithSong(memory, currentSong));
 
-	// A place between two tracks moves every track from it on up one; first or last, only the new track joins. The
-	// first place scrolls the arrangement a row, so the tracks already there stay still.
-	const int32_t place = request.track_place;
-	const int32_t count = currentSong->getNumOutputs();
-	const bool between = place > 0 && place < count;
+	// The new track goes at its place, one undo step; the first place scrolls the arrangement a row, so the tracks
+	// already there stay still.
 	if (!acquired.alreadyInSong) {
-		currentSong->addOutput(instrument, place <= 0);
-		for (int32_t at = count; between && at > place; --at) {
-			currentSong->moveOutput(instrument, -1);
+		const int32_t place = request.track_place;
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::CreateTrack create{edits::park_new_output(*currentSong, *instrument), place};
+		if (edits::apply(ctx, create, edits::kTrackStep) == Error::NONE && place <= 0) {
+			currentSong->persistentView.arrangementYScroll++;
 		}
 	}
 	raise_tracks_changed();

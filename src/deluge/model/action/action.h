@@ -51,7 +51,7 @@ struct LaneTarget;
 
 // enum class ActionType moved to modulation/action/action_type.h (included above).
 
-extern EnumStringMap<ActionType, 33> actionTypeMap;
+extern EnumStringMap<ActionType, 34> actionTypeMap;
 
 class Action {
 public:

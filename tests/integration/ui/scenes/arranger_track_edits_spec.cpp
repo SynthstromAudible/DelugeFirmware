@@ -14,6 +14,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -70,6 +71,15 @@ using deluge::project::TrackKind;
 using deluge::ui::scenes::bind::EditRefusal;
 
 namespace {
+
+/// @return The type of each step the undo log holds, newest first: a new track is one TRACK_EDIT step.
+std::vector<ActionType> step_types() {
+	std::vector<ActionType> types;
+	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
+		types.push_back(a->type);
+	}
+	return types;
+}
 
 /// @brief A song of four tracks, in its order (bottom of the arranger up): a MIDI track on channel 5 with no clip, a
 ///        MIDI track on channel 0, a kit with a note, and an empty synth; each clip active on its track, the
@@ -281,6 +291,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(song.order()).to_equal(std::string{kFour});
 		run_out();
 		expect(song.order()).to_equal(std::string{kNewAtTwo});
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
 		FourTracks last;
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(4)))
 		    .to_equal(static_cast<int>(EditRefusal::Pending));
@@ -361,6 +372,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		scroll_to(song, 2);
 		run_out();
 		expect(song.order()).to_equal(std::string{kNewAtEnd});
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
 		FourTracks first;
 		scroll_to(first, -1);
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(0)))

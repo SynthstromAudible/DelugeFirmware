@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/clip_edits.h"
+#include "model/project_bridge/param_tree.h"
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -97,6 +98,9 @@ std::expected<ClipId, Error> hand_in_with(Context& ctx, ::Clip& made, model::Cli
 		ctx.song.live.unlisted_clips.let_go(ctx.song, id);
 		return std::unexpected(error);
 	}
+	// Listed, it reads its lanes from the model under its owner's key, as clip_writes::adopt binds one: a clip made on
+	// a new track was made before its output had the id the key names
+	bridge::bind_clip_to_tree(ctx.song.project, made);
 	return id;
 }
 
