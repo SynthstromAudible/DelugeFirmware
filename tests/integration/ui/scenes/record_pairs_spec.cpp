@@ -25,7 +25,9 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
+#include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
@@ -46,7 +48,9 @@
 #include "project/parts.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
+#include "storage/storage_manager.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -61,6 +65,7 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
@@ -113,6 +118,19 @@ public:
 	}
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 };
+
+/// @return A synth named @p name in SYNTHS, edited by the user (it stays parked when no step holds it), its params
+///         held, on no list.
+SoundInstrument* make_edited_synth(const char* name) {
+	ParamManagerForTimeline params;
+	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
+	synth->dirPath = "SYNTHS";
+	synth->name = name;
+	synth->setupAsDefaultSynth(&params);
+	synth->editedByUser = true;
+	deluge::bridge::hold_params(synth, nullptr, &params, true);
+	return synth;
+}
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
@@ -762,6 +780,65 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(f.song->project.output_structure.held(id)).to_equal(false);
 		expect(f.song->project.slot_held({.kind = deluge::project::SlotAddress::Kind::OUTPUT, .id = id}))
 		    .to_equal(true);
+	});
+
+	it("holds the output of a track its pairs erase, and its bytes count in the step's", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		SoundInstrument* extra = make_edited_synth("SYNT009");
+		f.song->addOutput(extra, false);
+		const project::TrackId id{*extra->id()};
+		Touch touch;
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, touch, &step)).to_equal(Error::NONE);
+		const std::size_t held = actionLogger.undo_memory_bytes();
+		Run erase{[&](deluge::edits::Context& ctx) {
+			deluge::model::RecordOperation operation{ctx.song}; // the list follows at its end
+			ctx.model.topology.remove_track(id);
+		}};
+		expect(in_step(*f.song, erase, step)).to_equal(Error::NONE);
+		expect(f.song->live.parked.find(id)).to_equal(static_cast<Output*>(extra));
+		expect(f.song->live.parked.held(*extra)).to_be_true();
+		to_be_at_least(expect(actionLogger.undo_memory_bytes() - held), f.song->live.parked.memory_bytes(id));
+		expect(undo()).to_equal(true);
+		expect(f.song->outputForId(*extra->id())).to_equal(static_cast<Output*>(extra));
+	});
+
+	it("refuses a step whose track's output is neither listed nor parked", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const project::TrackId gone{999};
+		project::CapturedVersions versions;
+		versions.of<project::TrackRecords>().push_back(
+		    {.key = gone,
+		     .before = project::Shared<project::Track>::make(project::Track{.id = gone, .device = {}, .instances = {}}),
+		     .after = {}});
+		deluge::edits::RecordPairs pairs{std::move(versions)};
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(pairs.refusal(ctx)).not_().to_equal(Error::NONE);
+		expect(f.song->project.topology.track(gone)).to_be_null();
+	});
+
+	it("keeps an output's record when an undo would erase it while the output is parked", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		SoundInstrument* extra = make_edited_synth("SYNT010");
+		f.song->addOutput(extra, false);
+		const uint32_t id = *extra->id();
+		f.song->moveInstrumentToHibernationList(extra);
+		project::CapturedVersions versions;
+		versions.of<project::OutputRecords>().push_back(
+		    {.key = id, .before = {}, .after = f.song->project.output_structure.version(id)});
+		deluge::edits::RecordPairs pairs{std::move(versions)};
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(pairs.refusal(ctx)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Undo}; // as a step's revert writes
+			expect(pairs.apply(ctx).has_value()).to_equal(true);
+		}
+		expect(f.song->project.output_structure.find(id)).not_().to_be_null();
 	});
 
 	it("the budget counts the changed parts only", _ {

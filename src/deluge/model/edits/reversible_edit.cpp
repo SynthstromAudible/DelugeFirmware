@@ -121,6 +121,7 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 	if (newest == nullptr) {
 		actionLogger.deleteLog(AFTER);                  // a redo would find the records changed behind it
 		song.live.drum_hibernation.let_go_unheld(song); // no step holds what it replaced
+		song.live.parked.let_go_unheld_unparkable(song);
 		return;
 	}
 	actionLogger.deleteLog(AFTER);
@@ -213,6 +214,7 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::op
 		if (edit.versioned()) {
 			// No step holds what it replaced: a row it took away can come back no more
 			ctx.song.live.drum_hibernation.let_go_unheld(ctx.song);
+			ctx.song.live.parked.let_go_unheld_unparkable(ctx.song); // nor a track it took away
 		}
 		return Error::NONE;
 	}
