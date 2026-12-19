@@ -784,6 +784,36 @@ describe physical(
 	        });
 
 	    it(
+	        "pulls a stiff string sharp as smoothly as a plain one, however its blocks are cut", _ {
+		        // Its stretch from the energy its loop holds: a stiff string's dispersion reshapes its period, and its
+		        // peak with it, but not that. Once it's past its strike, block by block, the stretch only falls
+		        constexpr std::array<int, 9> kCut{121, 1, 9, 125, 128, 37, 3, 61, 122};
+		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
+			        for (const double hz : {55., 110., 220.}) {
+				        for (const float shape : {0.f, 0.6f, 1.f}) {
+					        Voice voice{exciter, Resonator::STRING, hz, 0.12f, shape};
+					        voice.setup.exciter_params.colour = 0.3f;
+					        float last = 1.f;
+					        double worst_rise = 0.;
+					        int done = 0;
+					        for (int b = 0; done < static_cast<int>(kSampleRate * 0.5); b++) {
+						        const int n = kCut[b % kCut.size()];
+						        voice.render(n, n, kTypicalGain);
+						        done += n;
+						        const float now = voice.state.resonator.stretch;
+						        if (done > static_cast<int>(kSampleRate * 0.02)) {
+							        worst_rise = std::max(worst_rise, static_cast<double>(now - last));
+						        }
+						        last = now;
+					        }
+					        // In cents
+					        expect(worst_rise * 1731.2).to_be_less_than(0.02);
+				        }
+			        }
+		        }
+	        });
+
+	    it(
 	        "rings a very stiff string stably, and dies away as its damping asks", _ {
 		        for (const double hz :
 		             {kSampleRate / engine::kMaxStringPeriod, 55., 220., 1760., kSampleRate / 6.5, kSampleRate / 7.}) {
