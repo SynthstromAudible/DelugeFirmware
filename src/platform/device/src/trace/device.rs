@@ -2,6 +2,7 @@
 //! another context's.
 
 use core::cell::UnsafeCell;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use super::writer::{Writer, heartbeat_body};
 
@@ -39,11 +40,21 @@ impl Drop for Masked {
     }
 }
 
-fn with_ring<R>(f: impl FnOnce(&mut Ring, u32) -> R) -> R {
+/// Set while a context is inside `with_ring`. Interrupts are masked there, so the one way in while it is set is a
+/// panic raised inside, whose report must not take the ring a second time.
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Runs @p f on the ring with interrupts masked; None, without running it, when the ring is already held.
+fn with_ring<R>(f: impl FnOnce(&mut Ring, u32) -> R) -> Option<R> {
     let _masked = Masked::new();
+    if BUSY.swap(true, Ordering::Relaxed) {
+        return None;
+    }
     let cycles = crate::services::deluge_cycle_count();
-    // SAFETY: interrupts are masked, so nothing else holds the ring.
-    f(unsafe { &mut *RING.0.get() }, cycles)
+    // SAFETY: interrupts are masked and BUSY was clear, so nothing else holds the ring.
+    let r = f(unsafe { &mut *RING.0.get() }, cycles);
+    BUSY.store(false, Ordering::Relaxed);
+    Some(r)
 }
 
 fn write(ring: &mut Ring, cycles: u32, body: &[u8]) {
@@ -55,31 +66,34 @@ fn write(ring: &mut Ring, cycles: u32, body: &[u8]) {
     });
 }
 
-/// Takes the ring's channel. Called first thing at boot, MMU off: it only stores the handle.
-pub fn init(channel: rtt_target::UpChannel) {
-    with_ring(|ring, _| ring.channel = Some(channel));
+/// Takes the ring's channel. Called first thing at boot, MMU off: it only stores the handle. The channel skips a
+/// write that does not fit whole, which `write` counts on: a frame is written whole or not at all.
+pub fn init(mut channel: rtt_target::UpChannel) {
+    channel.set_mode(rtt_target::ChannelMode::NoBlockSkip);
+    let _ = with_ring(|ring, _| ring.channel = Some(channel));
 }
 
 /// The MMU is on and the cycle counter runs: from now on frames are written. Starts the stream with a heartbeat.
 pub fn ready() {
-    with_ring(|ring, _| ring.writer.set_ready());
+    let _ = with_ring(|ring, _| ring.writer.set_ready());
     heartbeat();
 }
 
-/// Writes one event frame, @p body being `[site LEB128][payload]`.
+/// Writes one event frame, @p body being `[site LEB128][payload]`. A panic raised while the ring is held loses its
+/// frame.
 pub fn emit(body: &[u8]) {
-    with_ring(|ring, cycles| write(ring, cycles, body));
+    let _ = with_ring(|ring, cycles| write(ring, cycles, body));
 }
 
-/// The stream's 64-bit tick count.
+/// The stream's 64-bit tick count; 0 from a panic raised while the ring is held.
 pub fn now() -> u64 {
-    with_ring(|ring, cycles| ring.writer.now(cycles))
+    with_ring(|ring, cycles| ring.writer.now(cycles)).unwrap_or(0)
 }
 
 /// Writes the heartbeat: build id, tick rate, the 64-bit tick count and the drop total. Its reader re-anchors its
 /// clock on it and checks it has the right ELF.
 pub fn heartbeat() {
-    with_ring(|ring, cycles| {
+    let _ = with_ring(|ring, cycles| {
         let ticks = ring.writer.now(cycles);
         let mut body = [0u8; 64];
         let n = heartbeat_body(

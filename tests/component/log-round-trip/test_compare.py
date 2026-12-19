@@ -5,8 +5,9 @@
 """compare.py's reading: projection, line matching, locations.
 
 Gate log-round-trip-selftest:
-    the round trip's comparison keeps a decoded stream's log events only, and reports a record whose channel, level,
-    text or fields differ from the host's, or that is located anywhere but its fixture call's line
+    the round trip's comparison keeps a decoded stream's log events only, and reports no records, a count unlike the
+    fixture's calls, or a record whose channel, level, text or fields differ from the host's, or that is located
+    anywhere but its fixture call's line
 """
 
 import unittest
@@ -36,6 +37,16 @@ class Compare(unittest.TestCase):
             '{"t":0,"kind":"log","site":16,"file":"/r/fixture.cpp","line":13,"channel":"fixture","level":"info","text":"n=1","fields":{}}'
         ]
         self.assertIn("line 13", compare.differences(host, device, [12])[0])
+
+    def test_nothing_on_both_sides_is_a_difference(self):
+        self.assertTrue(compare.differences([], [], [12]))
+
+    def test_fewer_records_than_fixture_calls_is_a_difference(self):
+        host = ['{"channel":"fixture","level":"info","text":"n=1","fields":{}}']
+        device = [
+            '{"t":0,"kind":"log","site":16,"file":"/r/fixture.cpp","line":12,"channel":"fixture","level":"info","text":"n=1","fields":{}}'
+        ]
+        self.assertTrue(compare.differences(host, device, [12, 13]))
 
     def test_call_lines_are_the_fixture_calls(self):
         lines = compare.call_lines("x\n\tfixture::info(1);\ny\n\tfixture::warn(2);\n")

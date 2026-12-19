@@ -72,8 +72,7 @@ impl Context {
                     hex(build_id)
                 )
             }
-            Event::Unknown { id, .. } => format!("{seconds:.6} <unknown reserved site {id}>"),
-            Event::Heartbeat { .. } | Event::Drop { .. } => return None,
+            Event::Heartbeat { .. } | Event::Drop { .. } | Event::Resync { .. } => return None,
         })
     }
 
@@ -142,8 +141,8 @@ impl Context {
                     hex(build_id)
                 );
             }
-            Event::Unknown { id, .. } => {
-                let _ = write!(o, ",\"kind\":\"unknown\",\"site\":{id}");
+            Event::Resync { bytes, .. } => {
+                let _ = write!(o, ",\"kind\":\"resync\",\"bytes\":{bytes}");
             }
         }
         o.push('}');
@@ -178,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn text_mode_keeps_todays_lines() {
+    fn text_mode_prints_the_tools_line_forms() {
         let c = context();
         assert_eq!(
             c.text(

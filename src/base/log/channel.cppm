@@ -19,8 +19,8 @@ using site::literals::operator""_f;
 /// @brief The lowest level any channel compiles in (`DELUGE_LOG_FLOOR`; `Off` in Release).
 inline constexpr Level kCompileFloor = static_cast<Level>(DELUGE_LOG_FLOOR);
 
-/// @brief The most argument bytes one call may carry: a 128-byte frame less its length byte, a 5-byte time delta and a
-///        3-byte device site id.
+/// @brief The most argument bytes one call may carry, so a call's frame stays within 128 bytes (a C++ call's budget,
+///        under the stream's 256-byte frame cap): 128 less the length byte, a 5-byte time delta and a 3-byte site id.
 inline constexpr std::size_t kArgsCapacity = 119;
 
 /// @brief Register a channel's runtime level with the host sink, so `DELUGE_LOG` and `set_level_from` reach it. Where

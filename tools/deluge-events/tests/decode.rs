@@ -1,15 +1,20 @@
 use deluge_events::elf::{build_elf, build_id_note};
 use deluge_events::{Args, run};
 
-fn stream() -> Vec<u8> {
-    let mut s = Vec::new();
-    // Heartbeat: version 1, id [1,2,3,4], 1000 Hz, ticks 0, drops 0.
-    let mut hb = vec![0u8, 0, 1, 4, 1, 2, 3, 4];
+/// A heartbeat frame naming build id @p id: 1000 Hz, ticks 0, drops 0.
+fn heartbeat(id: [u8; 4]) -> Vec<u8> {
+    let mut hb = vec![0u8, 0, 1, 4];
+    hb.extend_from_slice(&id);
     hb.extend_from_slice(&1000u32.to_le_bytes());
     hb.extend_from_slice(&0u64.to_le_bytes());
     hb.extend_from_slice(&0u32.to_le_bytes());
-    s.push(hb.len() as u8);
-    s.extend_from_slice(&hb);
+    let mut f = vec![hb.len() as u8];
+    f.extend_from_slice(&hb);
+    f
+}
+
+fn stream() -> Vec<u8> {
+    let mut s = heartbeat([1, 2, 3, 4]);
     // Site 16 at Δt 500, argument u32 5.
     s.extend_from_slice(&[7, 16, 0xf4, 0x03, 5, 0, 0, 0]);
     // Text "ok\n" at Δt 0.
@@ -36,12 +41,54 @@ fn elf_file(dir: &std::path::Path) -> std::path::PathBuf {
 }
 
 fn decoded(args: &Args) -> (String, String) {
+    decoded_from(args, &stream()[..])
+}
+
+fn decoded_from(args: &Args, input: impl std::io::Read) -> (String, String) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    assert_eq!(run(args, &stream()[..], &mut out, &mut err), 0);
+    assert_eq!(run(args, input, &mut out, &mut err), 0);
     (
         String::from_utf8(out).unwrap(),
         String::from_utf8(err).unwrap(),
     )
+}
+
+/// A scratch directory holding the test ELF, removed when dropped.
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("deluge-events-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn args(&self) -> Args {
+        Args {
+            elf: Some(elf_file(&self.0)),
+            ..Args::default()
+        }
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A reader that gives one byte per read.
+struct Trickle<'a>(&'a [u8]);
+
+impl std::io::Read for Trickle<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let Some((&b, rest)) = self.0.split_first() else {
+            return Ok(0);
+        };
+        buf[0] = b;
+        self.0 = rest;
+        Ok(1)
+    }
 }
 
 #[test]
@@ -61,4 +108,70 @@ fn a_stream_decodes_against_its_elf() {
     });
     assert_eq!(out, "0.500000 INFO  [audio] n=5\nok\n");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_stream_from_another_image_is_named_each_time_it_changes() {
+    let scratch = Scratch::new("other");
+    // Another image, the ELF's, then another again.
+    let mut bytes = heartbeat([9, 9, 9, 9]);
+    bytes.extend(stream());
+    bytes.extend(heartbeat([9, 9, 9, 9]));
+    let (_, err) = decoded_from(&scratch.args(), &bytes[..]);
+    let warning = "deluge-events: the stream's build id 09090909 is not the ELF's 01020304\n";
+    assert_eq!(err, warning.repeat(2));
+}
+
+#[test]
+fn drops_and_garbage_are_reported_and_the_stream_read_on() {
+    let scratch = Scratch::new("drops");
+    let mut bytes = b"SEGGER".to_vec();
+    bytes.extend(stream());
+    // Two dropped, no text among them.
+    bytes.extend_from_slice(&[7, 1, 0, 2, 0, 0, 0, 0]);
+    for _ in 0..60 {
+        bytes.extend_from_slice(&[6, 4, 0, 3, b'o', b'k', b'\n']);
+    }
+    let (out, err) = decoded_from(&scratch.args(), &bytes[..]);
+    assert!(
+        err.contains("bytes passed over to find the next whole frame"),
+        "{err}"
+    );
+    assert!(err.contains("2 frames dropped"), "{err}");
+    assert!(out.ends_with("ok\nok\n"), "{out}");
+}
+
+#[test]
+fn a_stream_read_a_byte_at_a_time_decodes_the_same() {
+    let scratch = Scratch::new("trickle");
+    let bytes = stream();
+    assert_eq!(
+        decoded_from(&scratch.args(), Trickle(&bytes)),
+        decoded_from(&scratch.args(), &bytes[..])
+    );
+}
+
+#[test]
+fn text_needs_no_elf_and_prints_before_the_first_heartbeat() {
+    let mut bytes = vec![6, 4, 0, 3, b'h', b'i', b'\n'];
+    bytes.extend(heartbeat([7, 7, 7, 7]));
+    let (out, err) = decoded_from(&Args::default(), &bytes[..]);
+    assert_eq!(out, "hi\n");
+    assert_eq!(err, "deluge-events: no ELF with build id 07070707 found\n");
+}
+
+#[test]
+fn a_closed_output_ends_the_run() {
+    struct Closed;
+    impl std::io::Write for Closed {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+    }
+    let scratch = Scratch::new("closed");
+    let mut err = Vec::new();
+    assert_eq!(run(&scratch.args(), &stream()[..], Closed, &mut err), 0);
 }

@@ -81,9 +81,15 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
         dirs.push(archive.into());
     }
     let mut decoder = Decoder::new();
-    // Events before the ELF is known (no --elf, no heartbeat yet) wait for it.
+    if let Some(c) = &ctx {
+        decoder.set_records(c.sites.keys().copied());
+    }
+    // Log events before the ELF is known (no --elf, no heartbeat yet) wait for it, and what follows them waits too,
+    // to keep the order.
     let mut waiting: Vec<Event> = Vec::new();
-    let mut checked = false;
+    // The build id the stream last named: a heartbeat naming another means another image is running.
+    let mut stream_id: Option<Vec<u8>> = None;
+    let no_elf = Context::default();
     let mut buf = [0u8; 4096];
     loop {
         let n = match input.read(&mut buf) {
@@ -96,69 +102,102 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
             }
         };
         for event in decoder.feed(&buf[..n]) {
-            if let Event::Heartbeat { build_id, .. } = &event {
-                if !checked {
-                    checked = true;
-                    match &ctx {
-                        Some(c) => {
-                            let elf_id = c.elf.as_ref().and_then(Elf::build_id);
-                            if elf_id.as_deref() != Some(build_id) {
-                                let _ = writeln!(
-                                    err,
-                                    "deluge-events: the stream's build id {} is not the ELF's {}",
-                                    hex(build_id),
-                                    elf_id.map_or("(none)".into(), |i| hex(&i))
-                                );
-                            }
-                        }
-                        None => {
-                            ctx = Some(match find_by_build_id(&dirs, build_id).map(|p| load(&p)) {
-                                Some(Ok(c)) => c,
-                                _ => {
-                                    let _ = writeln!(
-                                        err,
-                                        "deluge-events: no ELF with build id {} found",
-                                        hex(build_id)
-                                    );
-                                    Context::default()
-                                }
-                            });
-                        }
+            if let Event::Heartbeat { build_id, .. } = &event
+                && stream_id.as_deref() != Some(build_id)
+            {
+                stream_id = Some(build_id.clone());
+                if args.elf.is_some() {
+                    let elf_id = ctx
+                        .as_ref()
+                        .and_then(|c| c.elf.as_ref())
+                        .and_then(Elf::build_id);
+                    if elf_id.as_deref() != Some(build_id) {
+                        let _ = writeln!(
+                            err,
+                            "deluge-events: the stream's build id {} is not the ELF's {}",
+                            hex(build_id),
+                            elf_id.map_or("(none)".into(), |i| hex(&i))
+                        );
                     }
+                } else {
+                    // The first image, or one flashed while the stream ran: its ELF from the archive.
+                    ctx = Some(match find_by_build_id(&dirs, build_id).map(|p| load(&p)) {
+                        Some(Ok(c)) => {
+                            decoder.set_records(c.sites.keys().copied());
+                            c
+                        }
+                        _ => {
+                            let _ = writeln!(
+                                err,
+                                "deluge-events: no ELF with build id {} found",
+                                hex(build_id)
+                            );
+                            Context::default()
+                        }
+                    });
                 }
             }
-            if ctx.is_none() {
+            let ready =
+                ctx.is_some() || (waiting.is_empty() && !matches!(event, Event::Log { .. }));
+            if !ready {
                 waiting.push(event);
                 continue;
             }
-            let c = ctx.as_ref().expect("set above");
+            let c = ctx.as_ref().unwrap_or(&no_elf);
             for e in waiting.drain(..).chain(std::iter::once(event)) {
-                let seconds = decoder.seconds(match &e {
-                    Event::Log { ticks, .. }
-                    | Event::Text { ticks, .. }
-                    | Event::RustLog { ticks, .. }
-                    | Event::Panic { ticks, .. }
-                    | Event::Drop { ticks, .. }
-                    | Event::Heartbeat { ticks, .. }
-                    | Event::Unknown { ticks, .. } => *ticks,
-                });
-                if args.json {
-                    let _ = writeln!(out, "{}", c.json(&e, seconds));
-                } else if let Some(line) = c.text(&e, seconds, args.meta) {
-                    let _ = writeln!(out, "{line}");
-                } else if let Event::Drop { count, .. } = e {
-                    let _ = writeln!(err, "deluge-events: {count} frames dropped");
+                if let Err(e) = print(args, c, &decoder, &e, &mut out, &mut err) {
+                    // A reader that has gone (a closed pipe) ends the run.
+                    return if e.kind() == std::io::ErrorKind::BrokenPipe {
+                        0
+                    } else {
+                        1
+                    };
                 }
             }
         }
-        let _ = out.flush();
+        if out.flush().is_err() {
+            return 0;
+        }
     }
     // A stream that ended before naming its ELF still prints what it had, without records.
-    let c = Context::default();
     for e in waiting {
-        if let Some(line) = c.text(&e, 0.0, args.meta) {
-            let _ = writeln!(out, "{line}");
+        if print(args, &no_elf, &decoder, &e, &mut out, &mut err).is_err() {
+            break;
         }
     }
     0
+}
+
+/// Writes @p e as @p args asks: JSON, a text line, or (a drop in text mode) a note on @p err.
+fn print(
+    args: &Args,
+    c: &Context,
+    decoder: &Decoder,
+    e: &Event,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> std::io::Result<()> {
+    let seconds = decoder.seconds(match e {
+        Event::Log { ticks, .. }
+        | Event::Text { ticks, .. }
+        | Event::RustLog { ticks, .. }
+        | Event::Panic { ticks, .. }
+        | Event::Drop { ticks, .. }
+        | Event::Heartbeat { ticks, .. }
+        | Event::Resync { ticks, .. } => *ticks,
+    });
+    if args.json {
+        writeln!(out, "{}", c.json(e, seconds))
+    } else if let Some(line) = c.text(e, seconds, args.meta) {
+        writeln!(out, "{line}")
+    } else if let Event::Drop { count, .. } = e {
+        writeln!(err, "deluge-events: {count} frames dropped")
+    } else if let Event::Resync { bytes, .. } = e {
+        writeln!(
+            err,
+            "deluge-events: {bytes} bytes passed over to find the next whole frame"
+        )
+    } else {
+        Ok(())
+    }
 }

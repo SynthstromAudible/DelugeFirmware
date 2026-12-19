@@ -582,6 +582,13 @@ def run(args: argparse.Namespace) -> int:
             )
         return code
 
+    # The decoder is built before the probe is touched, so a build that fails leaves nothing running.
+    try:
+        if deluge_events.streams_events(args.elf, DEFAULT_NM):
+            deluge_events.binary()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return finish(4, "usage", f"cannot build the event decoder: {exc}")
+
     try:
         target = start_target(args, res, started)
     except TargetError as exc:
@@ -592,13 +599,13 @@ def run(args: argparse.Namespace) -> int:
     fails = [re.compile(p) for p in args.fail_on]
     outcome: tuple[int, str] | None = None
 
-    save = open(args.save_stream, "wb") if args.save_stream else None  # noqa: SIM115 - closed below
-
     def connect():
         return socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
 
+    save = None
     rtt = None
     try:
+        save = open(args.save_stream, "wb") if args.save_stream else None  # noqa: SIM115 - closed below
         # An image that writes the event stream is read through its decoder, as the text lines it parses.
         rtt = deluge_events.open_link(connect(), args.elf, DEFAULT_NM, save=save)
         if save and not isinstance(rtt, deluge_events.DecodingLink):
@@ -630,43 +637,42 @@ def run(args: argparse.Namespace) -> int:
                 else:
                     rtt = sock
                 continue
-            if True:
-                buf += chunk.decode("utf-8", "replace")
-                while "\n" in buf:
-                    line, buf = buf.split("\n", 1)
-                    line = line.rstrip("\r")
-                    if not line:
-                        continue
-                    if RTT_NOISE.match(line):
-                        res.probe_log.append(line)
-                        continue
-                    res.rtt.append(line)
-                    if not args.quiet:
-                        print(line, file=sys.stderr, flush=True)
-                    for pat in fails:
+            buf += chunk.decode("utf-8", "replace")
+            while "\n" in buf:
+                line, buf = buf.split("\n", 1)
+                line = line.rstrip("\r")
+                if not line:
+                    continue
+                if RTT_NOISE.match(line):
+                    res.probe_log.append(line)
+                    continue
+                res.rtt.append(line)
+                if not args.quiet:
+                    print(line, file=sys.stderr, flush=True)
+                for pat in fails:
+                    if pat.search(line):
+                        res.matched, res.matched_line = pat.pattern, line
+                        outcome = (1, "fail")
+                        break
+                if outcome is None:
+                    for pat in untils:
                         if pat.search(line):
                             res.matched, res.matched_line = pat.pattern, line
-                            outcome = (1, "fail")
+                            outcome = (0, "pattern")
                             break
-                    if outcome is None:
-                        for pat in untils:
-                            if pat.search(line):
-                                res.matched, res.matched_line = pat.pattern, line
-                                outcome = (0, "pattern")
-                                break
-                    if outcome:
-                        break
                 if outcome:
                     break
-    except OSError as exc:
+            if outcome:
+                break
+    except (OSError, subprocess.SubprocessError) as exc:
         outcome = (3, "probe-error")
         res.error = str(exc)
-
-    if rtt is not None:
-        rtt.close()
-    if save:
-        save.close()
-    target.close()
+    finally:
+        if rtt is not None:
+            rtt.close()
+        if save:
+            save.close()
+        target.close()
 
     if outcome:
         return finish(outcome[0], outcome[1], res.error)

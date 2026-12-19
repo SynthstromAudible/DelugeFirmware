@@ -10,6 +10,7 @@ The decoder is $DELUGE_EVENTS when set; otherwise cargo builds it into build/car
 
 from __future__ import annotations
 
+import contextlib
 import os
 import queue
 import subprocess
@@ -103,14 +104,14 @@ class DecodingLink:
             argv or [str(binary()), "--elf", str(elf)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            bufsize=0,
         )
         self.out: queue.Queue[bytes] = queue.Queue()
         self.pump = threading.Thread(target=self._pump, daemon=True)
         self.pump.start()
 
     def _pump(self) -> None:
-        while chunk := self.proc.stdout.read(65536):
+        # read1: whatever the decoder has written, without waiting for a full buffer.
+        while chunk := self.proc.stdout.read1(65536):
             self.out.put(chunk)
 
     def _take(self, wait: float = 0.0) -> bytes:
@@ -130,12 +131,18 @@ class DecodingLink:
             return decoded
         raw = self.sock.recv(n)
         if not raw:
-            return b""
+            # The socket's end: what the decoder still had to say comes first.
+            return self._take(DECODE_WAIT_S)
         if self.save:
             self.save.write(raw)
             self.save.flush()
-        self.proc.stdin.write(raw)
-        self.proc.stdin.flush()
+        try:
+            self.proc.stdin.write(raw)
+            self.proc.stdin.flush()
+        except BrokenPipeError as exc:
+            raise ConnectionError(
+                f"deluge-events exited ({self.proc.poll()}): the stream is not decoded"
+            ) from exc
         decoded = self._take(DECODE_WAIT_S)
         if decoded:
             return decoded
@@ -157,7 +164,8 @@ class DecodingLink:
             self.sock.close()
         except OSError:
             pass
-        if self.proc.stdin:
+        # A decoder that has exited leaves its stdin unflushable.
+        with contextlib.suppress(OSError):
             self.proc.stdin.close()
         try:
             self.proc.wait(timeout=5)

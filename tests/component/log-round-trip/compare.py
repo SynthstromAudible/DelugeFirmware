@@ -50,6 +50,10 @@ def differences(host: list[str], device: list[str], lines: list[int]) -> list[st
         if d.get("kind") == "log"
     ]
     found = []
+    if not host_records:
+        found.append("no host records: the host half wrote nothing")
+    if len(host_records) != len(lines):
+        found.append(f"{len(host_records)} host records, {len(lines)} fixture calls")
     if len(host_records) != len(device_records):
         found.append(f"{len(host_records)} host records, {len(device_records)} decoded")
     for i, (h, d) in enumerate(zip(host_records, device_records)):

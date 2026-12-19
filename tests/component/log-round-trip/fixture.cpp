@@ -1,5 +1,6 @@
 // The round trip's fixture: one call per argument type, hint and named-field form, on one channel. compare.py
-// finds each call's line by its `fixture::` prefix, so keep one call per line.
+// finds each call's line by its `fixture::` prefix, so start each call on a line of its own; a wrapped call is found
+// by its first line.
 #include "fixture.h"
 
 import std;

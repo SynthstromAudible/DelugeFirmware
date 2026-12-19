@@ -30,14 +30,112 @@ pub fn text(bytes: &[u8]) {
     }
 }
 
+/// The body of a panic frame: `[PANIC][message: len + ≤MESSAGE_MAX bytes]`. Its length.
+pub fn panic_body(
+    out: &mut [u8; 2 + writer::MESSAGE_MAX],
+    message: &dyn core::fmt::Display,
+) -> usize {
+    use core::fmt::Write;
+    out[0] = writer::site::PANIC;
+    let mut t = truncate::Truncating::new(&mut out[2..]);
+    let _ = write!(t, "{message}");
+    let n = t.finish();
+    out[1] = n as u8;
+    2 + n
+}
+
 /// Writes a panic's message (at most MESSAGE_MAX bytes) as a panic frame.
 pub fn panic(info: &core::panic::PanicInfo) {
-    use core::fmt::Write;
     let mut body = [0u8; 2 + writer::MESSAGE_MAX];
-    body[0] = writer::site::PANIC;
-    let mut t = truncate::Truncating::new(&mut body[2..]);
-    let _ = write!(t, "{info}");
-    let n = t.finish();
-    body[1] = n as u8;
-    emit(&body[..2 + n]);
+    let n = panic_body(&mut body, info);
+    emit(&body[..n]);
+}
+
+#[cfg(test)]
+mod tests {
+    use deluge_base_events::stream::{Decoder, Event};
+
+    use super::log_backend::{BODY_MAX, rust_log_body};
+    use super::writer::{MESSAGE_MAX, TEXT_CHUNK, Writer, heartbeat_body, text_body};
+
+    /// Runs @p emit's frames through a writer into bytes; frames @p refuse names (by order) are not taken.
+    fn stream(refuse: &[usize], emit: impl FnOnce(&mut dyn FnMut(u32, &[u8]))) -> Vec<u8> {
+        let mut w = Writer::new();
+        w.set_ready();
+        let mut out = Vec::new();
+        let mut n = 0;
+        emit(&mut |cycles, body| {
+            w.emit(cycles, body, &mut |frame: &[u8]| {
+                let take = !refuse.contains(&n);
+                n += 1;
+                if take {
+                    out.extend_from_slice(frame);
+                }
+                take
+            });
+        });
+        out
+    }
+
+    #[test]
+    fn the_decoder_reads_what_the_writer_writes() {
+        let bytes = stream(&[3], |emit| {
+            let mut hb = [0u8; 64];
+            let n = heartbeat_body(&mut hb, &[0xab, 0xcd], 1000, 0, 0);
+            emit(0, &hb[..n]);
+            let mut text = [0u8; 2 + TEXT_CHUNK];
+            let n = text_body(&mut text, b"hello\n");
+            // 300 ticks on: a two-byte Δt.
+            emit(300, &text[..n]);
+            let mut log = [0u8; BODY_MAX];
+            let n = rust_log_body(&mut log, 2, "a::b", None, 7, &format_args!("n={}", 3));
+            emit(400, &log[..n]);
+            let mut panic = [0u8; 2 + MESSAGE_MAX];
+            // Refused: the next frame written reports it.
+            let n = super::panic_body(&mut panic, &"lost");
+            emit(500, &panic[..n]);
+            let n = super::panic_body(&mut panic, &"boom");
+            emit(u32::MAX, &panic[..n]);
+            // Past the counter's wrap: time runs on.
+            let n = text_body(&mut text, b"z\n");
+            emit(9, &text[..n]);
+        });
+        let events = Decoder::new().feed(&bytes);
+        assert_eq!(
+            events,
+            vec![
+                Event::Heartbeat {
+                    ticks: 0,
+                    build_id: vec![0xab, 0xcd],
+                    tick_hz: 1000,
+                    drops: 0
+                },
+                Event::Text {
+                    ticks: 300,
+                    line: "hello".into()
+                },
+                Event::RustLog {
+                    ticks: 400,
+                    level: 2,
+                    target: "a::b".into(),
+                    file: 0,
+                    file_len: 0,
+                    line: 7,
+                    message: "n=3".into()
+                },
+                Event::Drop {
+                    ticks: u64::from(u32::MAX),
+                    count: 1
+                },
+                Event::Panic {
+                    ticks: u64::from(u32::MAX),
+                    message: "boom".into()
+                },
+                Event::Text {
+                    ticks: (1 << 32) + 9,
+                    line: "z".into()
+                },
+            ]
+        );
+    }
 }

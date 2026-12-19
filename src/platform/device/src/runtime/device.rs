@@ -31,6 +31,10 @@ const FAULT_RUST_PANIC: u32 = 0xD;
 /// Set by the first panic, so a panic raised while reporting one doesn't draw over it.
 static PANICKED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
+/// Set while a panic's message is written: a panic raised by writing it (a message whose formatting panics) is not
+/// written, or the handler would recurse until the stack ran out.
+static REPORTING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
     // Where the panic machinery was entered from, and the stack to walk for the rest of the chain.
@@ -43,7 +47,10 @@ fn panic(_info: &PanicInfo) -> ! {
     }
     // Never unwind across the `extern "C"` boundary. Write the message as a panic frame: before the MMU is on it is
     // dropped and counted.
-    crate::trace::panic(_info);
+    if !REPORTING.swap(true, core::sync::atomic::Ordering::Relaxed) {
+        crate::trace::panic(_info);
+        REPORTING.store(false, core::sync::atomic::Ordering::Relaxed);
+    }
     // And on the pads, like a C++ freeze or a CPU fault, so a panic is legible with no probe
     // attached. Drawn by polling, so it works from any context, the render's included.
     if !PANICKED.swap(true, core::sync::atomic::Ordering::Relaxed) {
@@ -318,9 +325,11 @@ pub fn start() -> ! {
         // SAFETY: the audio executor it drives has started.
         unsafe { typelevel::SGI8::enable() };
 
-        STREAM_EXEC
-            .start(STREAM_SGI)
-            .spawn(stream_bootstrap().unwrap());
+        let stream = STREAM_EXEC.start(STREAM_SGI);
+        stream.spawn(stream_bootstrap().unwrap());
+        // The heartbeat runs above thread mode, so a thread-mode spin cannot hold it past the cycle counter's wrap.
+        #[cfg(feature = "rtt")]
+        stream.spawn(heartbeat_task().unwrap());
         // SAFETY: the stream executor it drives has started.
         unsafe { typelevel::SGI9::enable() };
     }
@@ -341,8 +350,9 @@ pub fn start() -> ! {
         // Applies the host's script gestures on the rig.
         #[cfg(feature = "rig-harness")]
         spawner.spawn(crate::peripherals::rig_harness::input_task().unwrap());
-        // The event stream's heartbeat.
-        #[cfg(feature = "rtt")]
+        // The event stream's heartbeat, in thread mode where the stream executor is not started: a bench image's
+        // thread mode only runs the bench and parks.
+        #[cfg(all(feature = "rtt", dsp_bench))]
         spawner.spawn(heartbeat_task().unwrap());
         // A bench image never starts the app (the bench always runs in one): this task blanks the
         // panel and the pads, then parks. It owns the panel, so `oled_render` is not spawned, and

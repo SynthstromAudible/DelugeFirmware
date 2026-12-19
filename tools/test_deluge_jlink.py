@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import socket
+import subprocess
 import tempfile
 import time
 import unittest
@@ -320,6 +321,41 @@ class RunDecodesTests(unittest.TestCase):
         ):
             code = deluge_jlink.run(args)
         return code, json.loads(out.getvalue()), made
+
+    def test_a_decoder_that_fails_to_build_never_touches_the_probe(self):
+        args = deluge_jlink.build_parser().parse_args(["x.elf", "--json", "--quiet"])
+        failed = subprocess.CalledProcessError(101, ["cargo", "build"])
+        with (
+            mock.patch.object(deluge_events, "streams_events", lambda *a: True),
+            mock.patch.object(deluge_events, "binary", mock.Mock(side_effect=failed)),
+            mock.patch.object(deluge_jlink, "start_target") as start,
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            code = deluge_jlink.run(args)
+        self.assertEqual(code, 4)
+        start.assert_not_called()
+        self.assertIn("event decoder", json.loads(out.getvalue())["error"])
+
+    def test_a_decoder_that_fails_after_the_load_still_closes_the_target(self):
+        closed = []
+        target = SimpleNamespace(
+            rtt_port=1, deadline=time.time() + 10, close=lambda: closed.append(True)
+        )
+        args = deluge_jlink.build_parser().parse_args(["x.elf", "--json", "--quiet"])
+        broken = mock.Mock(
+            side_effect=subprocess.CalledProcessError(1, ["deluge-events"])
+        )
+        with (
+            mock.patch.object(deluge_jlink, "start_target", lambda *a: target),
+            mock.patch.object(
+                deluge_jlink.socket, "create_connection", lambda *a, **k: FakeSocket([])
+            ),
+            mock.patch.object(deluge_events, "open_link", broken),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = deluge_jlink.run(args)
+        self.assertEqual(code, 3)
+        self.assertEqual(closed, [True])
 
     def test_the_lines_come_through_the_decoder(self):
         code, res, made = self.run_with([FakeSocket([b"boot\nparked\n"])])

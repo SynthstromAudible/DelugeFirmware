@@ -10,6 +10,7 @@ Gate deluge-events-link:
     when a dropped connection is reattached
 """
 
+import contextlib
 import subprocess
 import sys
 import tempfile
@@ -99,6 +100,22 @@ class DecodingLinkTest(unittest.TestCase):
         link.reattach(FakeSocket([BANNER + b"two\n"]))
         self.assertEqual(recv_within(link), b"TWO\n")
 
+    def test_a_decoder_that_exits_is_a_connection_error(self):
+        link = deluge_events.DecodingLink(
+            FakeSocket([b"x" * 65536] * 8), "x.elf", argv=[sys.executable, "-c", "pass"]
+        )
+        self.addCleanup(link.close)
+        link.proc.wait()
+        with self.assertRaises(ConnectionError):
+            for _ in range(8):
+                with contextlib.suppress(TimeoutError):
+                    link.recv(65536)
+
+    def test_the_decoders_last_output_comes_before_the_end(self):
+        link = self.link([b"last\n", b""])
+        self.assertEqual(recv_within(link), b"LAST\n")
+        self.assertEqual(link.recv(4096), b"")
+
     def test_save_writes_the_stream_without_the_banners(self):
         with tempfile.TemporaryFile() as save:
             link = deluge_events.DecodingLink(
@@ -139,6 +156,11 @@ class StripBannerTest(unittest.TestCase):
         for cut in range(1, len(whole)):
             with self.subTest(cut=cut):
                 self.assertEqual(self.read([whole[:cut], whole[cut:]]), stream)
+
+    def test_a_first_frame_whose_length_is_a_banner_letter_is_kept(self):
+        for first in (b"S\x10\x00", b"P\x14\x01", b"SE\x00"):
+            with self.subTest(first=first):
+                self.assertEqual(self.read([first, b"rest"]), first + b"rest")
 
     def test_a_stream_with_no_banner_is_untouched(self):
         self.assertEqual(self.read([b"S", b"tream\n"]), b"Stream\n")

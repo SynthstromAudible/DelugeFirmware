@@ -346,11 +346,7 @@ class DeviceSession:
         target = deluge_jlink.start_target(
             args, deluge_jlink.Result(elf=str(elf), chip=args.device), time.time()
         )
-        # The image writes the event stream: its decoder gives back the text lines (the `@` wire among them), and a
-        # reconnect keeps the decoder.
-        link = deluge_events.open_link(
-            target.connect_rtt(time.time() + boot_s), elf, deluge_jlink.DEFAULT_NM
-        )
+        link = None
 
         def reconnect():
             sock = target.connect_rtt(time.time() + boot_s)
@@ -360,6 +356,11 @@ class DeviceSession:
             return sock
 
         try:
+            # The image writes the event stream: its decoder gives back the text lines (the `@` wire among them), and a
+            # reconnect keeps the decoder.
+            link = deluge_events.open_link(
+                target.connect_rtt(time.time() + boot_s), elf, deluge_jlink.DEFAULT_NM
+            )
             session = cls(
                 link,
                 attach_timeout=boot_s,
@@ -400,8 +401,10 @@ class DeviceSession:
 
         try:
             Path(self._out / "device.log").write_text("\n".join(self.log) + "\n")
-            if isinstance(self.link, deluge_events.DecodingLink):
-                self.link.close()
+            # A session that never attached has no link.
+            link = getattr(self, "link", None)
+            if isinstance(link, deluge_events.DecodingLink):
+                link.close()
             self._target.close()
             self._target = None
             if self.park_on_close if park is None else park:

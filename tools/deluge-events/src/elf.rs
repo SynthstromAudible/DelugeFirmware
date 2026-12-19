@@ -66,8 +66,9 @@ impl Elf {
         if s.kind == SHT_NOBITS {
             return None;
         }
+        // In usize: a malformed header's offset and size can overflow u32.
         self.data
-            .get(s.offset as usize..(s.offset + s.size) as usize)
+            .get(s.offset as usize..s.offset as usize + s.size as usize)
     }
 
     /// The contents of the section named @p name.

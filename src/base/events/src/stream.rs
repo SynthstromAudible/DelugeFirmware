@@ -13,7 +13,7 @@ pub const PANIC: u64 = 3;
 pub const TEXT: u64 = 4;
 /// The first record's offset in `.deluge.sites`: ids below it are the reserved sites.
 pub const FIRST_RECORD: usize = 16;
-/// The cycle counter's rate until a heartbeat gives it: the Deluge's 13.2256 MHz crystal × 30.
+/// The cycle counter's rate until a heartbeat gives it: the Deluge's 13.225625 MHz crystal × 30.
 pub const DEFAULT_TICK_HZ: u32 = 396_768_750;
 
 /// A LEB128 value at the start of @p bytes, and its length.
@@ -121,10 +121,10 @@ pub enum Event {
         tick_hz: u32,
         drops: u32,
     },
-    /// A reserved id this decoder does not know.
-    Unknown {
+    /// The stream was out of step (bytes lost or garbled): @p bytes were passed over to find the next whole frame.
+    Resync {
         ticks: u64,
-        id: u64,
+        bytes: u64,
     },
 }
 
@@ -133,6 +133,12 @@ pub struct Decoder {
     pending: Vec<u8>,
     ticks: u64,
     text: Vec<u8>,
+    /// The text up to the next line end is the tail of a line that lost a piece, and is not shown.
+    broken_line: bool,
+    /// Bytes passed over since the stream was last in step.
+    skipped: u64,
+    /// The image's record ids, once known: a frame naming another is out of step.
+    records: Option<std::collections::BTreeSet<u64>>,
     /// The tick rate: DEFAULT_TICK_HZ until a heartbeat gives it.
     pub tick_hz: u32,
 }
@@ -162,11 +168,23 @@ impl Decoder {
             pending: Vec::new(),
             ticks: 0,
             text: Vec::new(),
+            broken_line: false,
+            skipped: 0,
+            records: None,
             tick_hz: DEFAULT_TICK_HZ,
         }
     }
 
+    /// The image's record ids (its `.deluge.sites` keys): from now on a frame naming another is out of step.
+    pub fn set_records(&mut self, ids: impl IntoIterator<Item = u64>) {
+        self.records = Some(ids.into_iter().collect());
+    }
+
     /// The events whose frames complete with @p bytes.
+    ///
+    /// A frame carries no marker, so a lost or garbled byte puts the reader out of step: its length byte is wrong and
+    /// what it frames is malformed. Such a frame is passed over a byte at a time until one reads whole, and the bytes
+    /// passed over are reported in a resync event. A garbled frame that happens to read whole is taken as it reads.
     pub fn feed(&mut self, bytes: &[u8]) -> Vec<Event> {
         self.pending.extend_from_slice(bytes);
         let mut events = Vec::new();
@@ -177,8 +195,24 @@ impl Decoder {
                 break;
             }
             let frame = self.pending[at + 1..end].to_vec();
+            let Some(found) = self.frame(&frame) else {
+                if self.skipped == 0 {
+                    // The line in progress lost its next piece.
+                    self.break_line();
+                }
+                self.skipped += 1;
+                at += 1;
+                continue;
+            };
+            if self.skipped > 0 {
+                events.push(Event::Resync {
+                    ticks: self.ticks,
+                    bytes: self.skipped,
+                });
+                self.skipped = 0;
+            }
+            events.extend(found);
             at = end;
-            self.frame(&frame, &mut events);
         }
         self.pending.drain(..at);
         events
@@ -189,47 +223,59 @@ impl Decoder {
         ticks as f64 / f64::from(self.tick_hz)
     }
 
-    fn frame(&mut self, frame: &[u8], events: &mut Vec<Event>) {
-        let Some((id, a)) = read_leb(frame) else {
-            return;
-        };
-        let Some((delta, b)) = read_leb(&frame[a..]) else {
-            return;
-        };
-        self.ticks += delta;
-        let ticks = self.ticks;
+    /// The text in progress lost a piece: it, and what follows up to the next line end, are not a whole line.
+    fn break_line(&mut self) {
+        self.text.clear();
+        self.broken_line = true;
+    }
+
+    /// The events of one frame (`[site][Δt][payload]`); None, the decoder unchanged, when it is malformed.
+    fn frame(&mut self, frame: &[u8]) -> Option<Vec<Event>> {
+        let (id, a) = read_leb(frame)?;
+        let (delta, b) = read_leb(&frame[a..])?;
+        // The reserved sites are TEXT and below; records sit at 4-byte steps in a section under 64 KiB
+        // (`linker/sites.x`), and are the image's own once it is known.
+        let record = id >= FIRST_RECORD as u64;
+        if (!record && id > TEXT)
+            || (record && (id % 4 != 0 || id >= 1 << 16))
+            || (record && self.records.as_ref().is_some_and(|r| !r.contains(&id)))
+        {
+            return None;
+        }
+        let ticks = self.ticks.wrapping_add(delta);
         let payload = &frame[a + b..];
+        let mut events = Vec::new();
         match id {
+            // It re-anchors the clock itself.
             HEARTBEAT => {
-                if let Some(e) = self.heartbeat(payload) {
-                    events.push(e);
-                }
+                events.push(self.heartbeat(payload)?);
+                return Some(events);
             }
             DROP => {
-                if let Some((count, _)) = take_u32(payload) {
-                    // A dropped text frame may have broken the line in progress.
-                    self.text.clear();
-                    events.push(Event::Drop { ticks, count });
+                // `[count u32][text u8]`: text is 1 when a text frame was among those dropped.
+                let (count, rest) = take_u32(payload)?;
+                let (&text, rest) = rest.split_first()?;
+                rest.is_empty().then_some(())?;
+                if text != 0 {
+                    self.break_line();
                 }
+                events.push(Event::Drop { ticks, count });
             }
-            RUST_LOG => {
-                if let Some(e) = rust_log(ticks, payload) {
-                    events.push(e);
-                }
-            }
+            RUST_LOG => events.push(rust_log(ticks, payload)?),
             PANIC => {
-                if let Some((message, _)) = take_str(payload) {
-                    events.push(Event::Panic { ticks, message });
-                }
+                let (message, rest) = take_str(payload)?;
+                rest.is_empty().then_some(())?;
+                events.push(Event::Panic { ticks, message });
             }
             TEXT => {
-                let Some(n) = payload.first().map(|&n| usize::from(n)) else {
-                    return;
-                };
-                self.text
-                    .extend_from_slice(payload.get(1..1 + n).unwrap_or(&[]));
+                let (&n, rest) = payload.split_first()?;
+                (rest.len() == usize::from(n)).then_some(())?;
+                self.text.extend_from_slice(rest);
                 while let Some(nl) = self.text.iter().position(|&c| c == b'\n') {
                     let mut line: Vec<u8> = self.text.drain(..=nl).collect();
+                    if std::mem::take(&mut self.broken_line) {
+                        continue;
+                    }
                     line.pop();
                     if line.last() == Some(&b'\r') {
                         line.pop();
@@ -240,33 +286,34 @@ impl Decoder {
                     });
                 }
             }
-            id if id >= FIRST_RECORD as u64 => events.push(Event::Log {
+            id => events.push(Event::Log {
                 ticks,
                 id,
                 args: payload.to_vec(),
             }),
-            id => events.push(Event::Unknown { ticks, id }),
         }
+        self.ticks = ticks;
+        Some(events)
     }
 
+    /// A heartbeat: it carries the clock, so the frame's own Δt is not used.
     fn heartbeat(&mut self, payload: &[u8]) -> Option<Event> {
         let (&version, rest) = payload.split_first()?;
-        if version != 1 {
-            return None;
-        }
+        (version == 1).then_some(())?;
         let (&id_len, rest) = rest.split_first()?;
         let build_id = rest.get(..usize::from(id_len))?.to_vec();
         let rest = &rest[usize::from(id_len)..];
         let (tick_hz, rest) = take_u32(rest)?;
-        let ticks = u64::from_le_bytes(rest.get(..8)?.try_into().ok()?);
-        let (drops, _) = take_u32(&rest[8..])?;
-        // The device's own count re-anchors the clock: a late reader's time starts right.
-        self.ticks = ticks;
+        let device_ticks = u64::from_le_bytes(rest.get(..8)?.try_into().ok()?);
+        let (drops, rest) = take_u32(&rest[8..])?;
+        rest.is_empty().then_some(())?;
+        // The device's own count re-anchors the clock, whatever the frame's Δt says: a late reader's time starts right.
+        self.ticks = device_ticks;
         if tick_hz != 0 {
             self.tick_hz = tick_hz;
         }
         Some(Event::Heartbeat {
-            ticks,
+            ticks: device_ticks,
             build_id,
             tick_hz,
             drops,
@@ -280,7 +327,8 @@ fn rust_log(ticks: u64, payload: &[u8]) -> Option<Event> {
     let (file, rest) = take_u32(rest)?;
     let file_len = u16::from_le_bytes(rest.get(..2)?.try_into().ok()?);
     let (line, rest) = take_u32(&rest[2..])?;
-    let (message, _) = take_str(rest)?;
+    let (message, rest) = take_str(rest)?;
+    rest.is_empty().then_some(())?;
     Some(Event::RustLog {
         ticks,
         level,
@@ -327,8 +375,11 @@ mod tests {
         let mut d = Decoder::new();
         let mut bytes = frame(4, 1, &[3, b'a', b'b', b'c']);
         bytes.extend(frame(4, 1, &[4, b'd', b'\r', b'\n', b'e']));
-        bytes.extend(frame(1, 1, &[2, 0, 0, 0]));
+        // Two dropped, a text frame among them.
+        bytes.extend(frame(1, 1, &[2, 0, 0, 0, 1]));
+        // The tail of the broken line, up to its end, is not a line; the next one is.
         bytes.extend(frame(4, 1, &[2, b'f', b'\n']));
+        bytes.extend(frame(4, 1, &[2, b'g', b'\n']));
         assert_eq!(
             d.feed(&bytes),
             vec![
@@ -338,11 +389,84 @@ mod tests {
                 },
                 Event::Drop { ticks: 3, count: 2 },
                 Event::Text {
-                    ticks: 4,
+                    ticks: 5,
+                    line: "g".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_drop_without_text_keeps_the_next_line() {
+        let mut d = Decoder::new();
+        let mut bytes = frame(1, 1, &[1, 0, 0, 0, 0]);
+        bytes.extend(frame(4, 1, &[2, b'f', b'\n']));
+        assert_eq!(
+            d.feed(&bytes),
+            vec![
+                Event::Drop { ticks: 1, count: 1 },
+                Event::Text {
+                    ticks: 2,
                     line: "f".into()
                 },
             ]
         );
+    }
+
+    #[test]
+    fn garbage_is_passed_over_to_the_next_whole_frame() {
+        let mut d = Decoder::new();
+        // The CLI knows the image's records; garbage rarely names one.
+        d.set_records([16]);
+        // A banner's worth of text where frames should be, then frames.
+        let mut bytes = b"SEGGER J-Link\r\n".to_vec();
+        // A garbage length byte frames up to 255 bytes, so it is judged once that many have come.
+        for _ in 0..64 {
+            bytes.extend(frame(4, 0, &[3, b'o', b'k', b'\n']));
+        }
+        let events = d.feed(&bytes);
+        let Some(Event::Resync { bytes: skipped, .. }) = events.first() else {
+            panic!("no resync first: {events:?}");
+        };
+        assert!(*skipped > 0);
+        // In step again: the lines that follow are whole (the first may be the broken one's end).
+        assert!(events.len() > 60, "{events:?}");
+        assert!(
+            events[2..]
+                .iter()
+                .all(|e| matches!(e, Event::Text { line, .. } if line == "ok"))
+        );
+    }
+
+    #[test]
+    fn a_frame_naming_no_record_or_short_of_its_text_is_malformed() {
+        // Site 18 is between two records; a text frame that claims 9 bytes carries 1.
+        for bad in [frame(18, 1, &[]), frame(4, 1, &[9, b'x'])] {
+            let mut d = Decoder::new();
+            let mut bytes = bad;
+            for _ in 0..64 {
+                bytes.extend(frame(4, 0, &[2, b'y', b'\n']));
+            }
+            let events = d.feed(&bytes);
+            assert!(
+                matches!(events.first(), Some(Event::Resync { .. })),
+                "{events:?}"
+            );
+            assert!(events.len() > 60, "{events:?}");
+        }
+    }
+
+    #[test]
+    fn a_huge_time_delta_wraps_without_panicking() {
+        let mut d = Decoder::new();
+        let mut bytes = vec![12, 4];
+        bytes.extend_from_slice(&[0xff; 9]);
+        bytes.extend_from_slice(&[0x01, 0]);
+        d.feed(&bytes);
+        bytes = vec![12, 4];
+        bytes.extend_from_slice(&[0xff; 9]);
+        bytes.extend_from_slice(&[0x01, 0]);
+        d.feed(&bytes);
     }
 
     #[test]
