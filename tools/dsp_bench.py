@@ -3,11 +3,10 @@
 
 Usage:
     tools/dsp_bench.py [--elf build/RelWithDebInfo/deluge.elf] [--timeout 120]
-                       [--out .superpowers/estate/bench] [--from-capture FILE]
-                       [--probe jlink|probe-rs]
+                       [--out .superpowers/estate/bench] [--from-capture FILE] [--select SEL]
 
 The ELF is built with `./dbt configure -DDELUGE_DSP_BENCH=ON`. By default the script runs
-deluge_jlink.py (or deluge_run.py for --probe probe-rs) until the device's `bench: parked` line,
+deluge_jlink.py, which decodes the device's event stream, until the device's `bench: parked` line,
 failing on a panic or a `BENCH-ERROR` line, and reads the captured RTT lines from its --json result.
 --from-capture parses a saved capture (one RTT line per line) instead, for re-tabulating.
 
@@ -66,7 +65,7 @@ sys.path.insert(0, str(TOOLS))
 import rig_lock
 
 REPO = TOOLS.parent
-PROBES = {"jlink": "deluge_jlink.py", "probe-rs": "deluge_run.py"}
+PROBE_SCRIPT = "deluge_jlink.py"
 EVENTS = ("l1d_refill", "inst", "dc_stall", "issue_empty", "neon")
 FIELDS = ("case", "n", "k", "cycles", "cps", *EVENTS)
 INT_FIELDS = ("n", "k", "cycles", *EVENTS)
@@ -296,7 +295,7 @@ def run_probe(args: argparse.Namespace) -> tuple[int, list[str]]:
     """Run the probe script; return its exit code and the RTT lines it captured."""
     cmd = [
         sys.executable,
-        str(TOOLS / PROBES[args.probe]),
+        str(TOOLS / PROBE_SCRIPT),
         args.elf,
         "--until",
         PARKED,
@@ -342,7 +341,6 @@ def main(argv: list[str] | None = None) -> int:
         metavar="FILE",
         help="parse a saved capture instead of running",
     )
-    ap.add_argument("--probe", choices=sorted(PROBES), default="jlink")
     ap.add_argument(
         "--select",
         default=None,
@@ -368,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
             return rig_lock.EXIT_BUSY
         if code not in (0, 1, 2):
             return code
-        probe = args.probe
+        probe = "jlink"
 
     cap = parse_capture(rtt)
     found = problems(cap)

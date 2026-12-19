@@ -2,7 +2,8 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""The device's event stream for the tools: the `deluge-events` decoder (tools/deluge-events), built on first use.
+"""The device's event stream for the tools: the `deluge-events` decoder (tools/deluge-events), built on first use, and
+a socket-like link that turns an RTT event stream into the text lines the tools parse.
 
 The decoder is $DELUGE_EVENTS when set; otherwise cargo builds it into build/cargo-harness (a no-op when fresh).
 """
@@ -10,11 +11,15 @@ The decoder is $DELUGE_EVENTS when set; otherwise cargo builds it into build/car
 from __future__ import annotations
 
 import os
+import queue
 import subprocess
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET_DIR = ROOT / "build" / "cargo-harness"
+# How long recv waits for the decoder's output after feeding it bytes.
+DECODE_WAIT_S = 0.05
 
 
 def binary() -> Path:
@@ -37,3 +42,94 @@ def binary() -> Path:
         check=True,
     )
     return TARGET_DIR / "release" / "deluge-events"
+
+
+def streams_events(elf, nm: str = "llvm-nm") -> bool:
+    """Whether @p elf writes an event stream: it carries the build-id note the heartbeat sends."""
+    # An nm that cannot read the file lists nothing, and the image is read as text.
+    out = subprocess.run(
+        [nm, str(elf)], capture_output=True, text=True, check=False
+    ).stdout
+    return any(
+        line.split()[-1:] == ["__deluge_build_id_note"] for line in out.splitlines()
+    )
+
+
+class DecodingLink:
+    """A socket-like link whose recv gives the decoded text of the event stream the socket carries."""
+
+    def __init__(self, sock, elf, argv: list[str] | None = None):
+        self.sock = sock
+        self.proc = subprocess.Popen(
+            argv or [str(binary()), "--elf", str(elf)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            bufsize=0,
+        )
+        self.out: queue.Queue[bytes] = queue.Queue()
+        self.pump = threading.Thread(target=self._pump, daemon=True)
+        self.pump.start()
+
+    def _pump(self) -> None:
+        while chunk := self.proc.stdout.read(65536):
+            self.out.put(chunk)
+
+    def _take(self, wait: float = 0.0) -> bytes:
+        parts = []
+        try:
+            parts.append(self.out.get(timeout=wait) if wait else self.out.get_nowait())
+            while True:
+                parts.append(self.out.get_nowait())
+        except queue.Empty:
+            pass
+        return b"".join(parts)
+
+    def recv(self, n: int) -> bytes:
+        """Decoded text; b"" when the socket closed; TimeoutError when no whole event has arrived yet."""
+        decoded = self._take()
+        if decoded:
+            return decoded
+        raw = self.sock.recv(n)
+        if not raw:
+            return b""
+        self.proc.stdin.write(raw)
+        self.proc.stdin.flush()
+        decoded = self._take(DECODE_WAIT_S)
+        if decoded:
+            return decoded
+        raise TimeoutError("no whole event yet")
+
+    def sendall(self, data: bytes) -> None:
+        self.sock.sendall(data)
+
+    def reattach(self, sock) -> None:
+        """Read from @p sock from now on: the stream, and the decoder's state, carry on."""
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+        self.sock = sock
+
+    def close(self) -> None:
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+        if self.proc.stdin:
+            self.proc.stdin.close()
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        # The pump ends at the decoder's end of output.
+        self.pump.join(timeout=5)
+        self.proc.stdout.close()
+
+    def __getattr__(self, name):
+        return getattr(self.sock, name)
+
+
+def open_link(sock, elf, nm: str = "llvm-nm"):
+    """@p sock decoded when @p elf writes an event stream, else as it is."""
+    return DecodingLink(sock, elf) if streams_events(elf, nm) else sock

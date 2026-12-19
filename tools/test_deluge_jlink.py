@@ -10,13 +10,20 @@ Gate deluge-jlink:
     whenever one is on PATH
 """
 
+import contextlib
+import io
+import json
 import os
 import shutil
 import socket
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
+import deluge_events
 import deluge_jlink
 import probe_load
 from deluge_trace.coresight import ICEREG_JTTRCSEL, TRCMUX_SEL
@@ -244,6 +251,89 @@ class RttPortTests(unittest.TestCase):
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         deluge_jlink.require_free_rtt_port(port)
+
+
+class FakeSocket:
+    """A socket that gives its chunks in turn, then b"" (a dropped connection)."""
+
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+        self.closed = False
+
+    def recv(self, _n):
+        return self.chunks.pop(0) if self.chunks else b""
+
+    def close(self):
+        self.closed = True
+
+
+class FakeDecodingLink(deluge_events.DecodingLink):
+    """A DecodingLink without the decoder: it gives its socket's bytes back upper-cased, and records reattaches."""
+
+    def __init__(self, sock, elf):
+        self.sock, self.elf, self.reattached, self.closed = sock, elf, [], False
+
+    def recv(self, n):
+        return self.sock.recv(n).upper()
+
+    def reattach(self, sock):
+        self.reattached.append(sock)
+        self.sock = sock
+
+    def close(self):
+        self.closed = True
+
+
+class RunDecodesTests(unittest.TestCase):
+    def run_with(self, sockets, *extra):
+        target = SimpleNamespace(
+            rtt_port=1, deadline=time.time() + 10, close=lambda: None
+        )
+        made = []
+
+        def open_link(sock, elf, nm):
+            made.append(FakeDecodingLink(sock, elf))
+            return made[-1]
+
+        args = deluge_jlink.build_parser().parse_args(
+            ["x.elf", "--until", "^PARKED", "--json", "--quiet", *extra]
+        )
+        out = io.StringIO()
+        with (
+            mock.patch.object(deluge_jlink, "start_target", lambda *a: target),
+            mock.patch.object(
+                deluge_jlink.socket, "create_connection", lambda *a, **k: sockets.pop(0)
+            ),
+            mock.patch.object(deluge_events, "open_link", open_link),
+            mock.patch.object(deluge_jlink.time, "sleep", lambda s: None),
+            contextlib.redirect_stdout(out),
+        ):
+            code = deluge_jlink.run(args)
+        return code, json.loads(out.getvalue()), made
+
+    def test_the_lines_come_through_the_decoder(self):
+        code, res, made = self.run_with([FakeSocket([b"boot\nparked\n"])])
+        self.assertEqual(code, 0)
+        self.assertEqual(res["rtt"], ["BOOT", "PARKED"])
+        self.assertTrue(made[0].closed)
+
+    def test_a_dropped_connection_reattaches_the_same_decoder(self):
+        second = FakeSocket([b"parked\n"])
+        code, res, made = self.run_with([FakeSocket([b"boot\n"]), second])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(made), 1)
+        self.assertEqual(made[0].reattached, [second])
+        self.assertEqual(res["rtt"], ["BOOT", "PARKED"])
+
+    def test_save_stream_keeps_the_raw_bytes_across_a_reconnect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stream.bin"
+            self.run_with(
+                [FakeSocket([b"boot\n"]), FakeSocket([b"parked\n"])],
+                "--save-stream",
+                str(path),
+            )
+            self.assertEqual(path.read_bytes(), b"boot\nparked\n")
 
 
 if __name__ == "__main__":

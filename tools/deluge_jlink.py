@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """deluge_jlink.py -- load, run, and capture RTT from the Deluge via SEGGER J-Link.
 
-A backend-for-backend mirror of deluge_run.py (which wraps `probe-rs run`): same arguments, same exit
-codes, same JSON shape, so the two are interchangeable in scripts and CI. Use this one when probe-rs is
-suspect -- notably to A/B the boot-hang rate and the apparent slowness while a debugger is attached,
-since the two backends differ in how they reset the core and how hard they poll RTT.
+The capture link for scripts and CI: it stops on --until / --fail-on patterns and reports a JSON result. An image
+that writes the device's event stream (its ELF has the build-id note) is read through tools/deluge-events, which
+decodes the binary frames back to the text lines the patterns and the parsers read; --save-stream keeps the raw
+bytes too. deluge_run.py only loads and launches.
 
 The load goes through the app-loader's menu (tools/probe_load.py). The probe asks the next boot to hold,
 resets the board, waits for the loader's answer, writes the ELF's segments through the uncached mirror (SRAM
@@ -25,7 +25,7 @@ Two traps this deliberately avoids, both learned the hard way:
     the uncached SRAM mirror (0x602Exxxx) because the D-cache covers SRAM and a cached block reads stale
     over the MEM-AP; that address is outside the ranges J-Link scans by default.
 
-Exit codes (identical to deluge_run.py):
+Exit codes:
     0  --until matched, or the run completed within the timeout with no --until given
     1  --fail-on matched
     2  timed out before any --until matched
@@ -53,6 +53,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import deluge_events
 import probe_load
 import rig_lock
 from deluge_trace.elf import Elf
@@ -302,6 +303,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="the local port the GDB server serves RTT on (default: $DELUGE_RTT_PORT, else 19021)",
+    )
+    ap.add_argument(
+        "--save-stream",
+        default=None,
+        metavar="PATH",
+        help="also write the raw RTT bytes (an event stream: tools/deluge-events decodes it) to this file",
     )
     ap.add_argument(
         "--paint",
@@ -556,6 +563,22 @@ def main() -> int:
     )
 
 
+class _Tee:
+    """A socket whose received bytes are also written to a file."""
+
+    def __init__(self, sock, file):
+        self.sock, self.file = sock, file
+
+    def recv(self, n):
+        data = self.sock.recv(n)
+        self.file.write(data)
+        self.file.flush()
+        return data
+
+    def __getattr__(self, name):
+        return getattr(self.sock, name)
+
+
 def run(args: argparse.Namespace) -> int:
     res = Result(elf=args.elf, chip=args.device)
     started = time.time()
@@ -585,8 +608,16 @@ def run(args: argparse.Namespace) -> int:
     fails = [re.compile(p) for p in args.fail_on]
     outcome: tuple[int, str] | None = None
 
+    save = open(args.save_stream, "wb") if args.save_stream else None  # noqa: SIM115 - closed below
+
+    def connect():
+        sock = socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
+        return _Tee(sock, save) if save else sock
+
+    rtt = None
     try:
-        rtt = socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
+        # An image that writes the event stream is read through its decoder, as the text lines it parses.
+        rtt = deluge_events.open_link(connect(), args.elf, DEFAULT_NM)
         buf = ""
         while time.time() < deadline and len(res.rtt) < args.max_lines:
             try:
@@ -595,17 +626,22 @@ def run(args: argparse.Namespace) -> int:
                 continue
             if not chunk:
                 # The server drops the connection until the control block is discoverable. Reconnect
-                # instead of treating it as end-of-stream, or a slow boot looks like a dead target.
-                rtt.close()
+                # instead of treating it as end-of-stream, or a slow boot looks like a dead target. A
+                # decoding link keeps its decoder, and with it the stream's state, across the reconnect.
+                decoding = isinstance(rtt, deluge_events.DecodingLink)
+                if not decoding:
+                    rtt.close()
                 time.sleep(0.5)
                 if time.time() >= deadline:
                     break
                 try:
-                    rtt = socket.create_connection(
-                        ("127.0.0.1", target.rtt_port), timeout=1.0
-                    )
+                    sock = connect()
                 except OSError:
                     break
+                if decoding:
+                    rtt.reattach(sock)
+                else:
+                    rtt = sock
                 continue
             if True:
                 buf += chunk.decode("utf-8", "replace")
@@ -639,6 +675,10 @@ def run(args: argparse.Namespace) -> int:
         outcome = (3, "probe-error")
         res.error = str(exc)
 
+    if rtt is not None:
+        rtt.close()
+    if save:
+        save.close()
     target.close()
 
     if outcome:

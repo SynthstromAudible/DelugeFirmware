@@ -541,6 +541,14 @@ job = "unit"
 runtime_s = 60
 
 [[harness]]
+name = "deluge-events-link"
+template = "unittest"
+path = "tools"
+gates = "the capture links read a device that writes the event stream through its decoder, keeping the decoder across a reconnect"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_deluge_events"]
+
+[[harness]]
 name = "log-round-trip-selftest"
 template = "unittest"
 path = "tests/component/log-round-trip"
