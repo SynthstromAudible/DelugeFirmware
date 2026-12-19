@@ -24,7 +24,7 @@
 #include <utility>
 
 /// @file
-/// @brief Prints the sample browser's preview and scroll requests in a failed CppSpec comparison, alone or as
+/// @brief Prints the sample browser's preview requests in a failed CppSpec comparison, alone or as
 ///        container elements.
 ///
 /// CppSpec prints a value through `operator<<` when argument-dependent lookup finds one, and a type it cannot stream
@@ -40,16 +40,6 @@ namespace deluge::ui::scenes::browser {
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const PreviewRequest& r) {
 	return os << std::format("{{id {}, path \"{}\", direction {}}}", +std::to_underlying(r.id), r.path, r.direction);
-}
-
-/// @brief Prints a scroll request as its direction and its two flags, 1 for set, e.g.
-///        `{direction -1, to_root 0, into_nothing 1}`.
-/// @param os The stream to print to.
-/// @param r The request.
-/// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const ScrollRequest& r) {
-	return os << std::format("{{direction {}, to_root {:d}, into_nothing {:d}}}", r.direction, r.to_root,
-	                         r.into_nothing);
 }
 
 } // namespace deluge::ui::scenes::browser

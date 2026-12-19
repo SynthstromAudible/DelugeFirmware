@@ -14,6 +14,7 @@
 /// The reads and the undo actions are `bind::PatternLoad`'s; the loader shows a read's error itself.
 /// `bind::PatternRow` is the table's index.
 
+#include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -91,9 +92,12 @@ public:
 
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();
-	/// @brief The card removed @p path: it leaves the list, the neighbour is selected and the loader told the selection
+	/// @brief The card ended the deletion of @p path as @p outcome says: the open browser says so, and a removed file
+	/// leaves the list, the neighbour is selected and the loader told the selection
 	///        moved. Ignored while closed.
-	void file_deleted(std::string_view path);
+	/// @param path The deleted file's full path.
+	/// @param outcome How the deletion ended.
+	void file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome);
 	/// @return Whether the browser is up.
 	[[nodiscard]] bool is_open() const { return ctx_.ports.pattern_load != nullptr; }
 

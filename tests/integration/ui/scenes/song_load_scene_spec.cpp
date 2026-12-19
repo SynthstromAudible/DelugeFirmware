@@ -12,6 +12,7 @@
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
+#include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -199,7 +200,7 @@ describe song_load_scene("the song browser", $ {
 			return;
 		}
 		expect(o.cards.removed[0]).to_equal(std::string{"SONGS/SONG001.XML"});
-		sl::song_load_scene().file_deleted(o.cards.removed[0]);
+		sl::song_load_scene().file_delete_done(o.cards.removed[0], deluge::ui::scenes::bind::FileDeleteOutcome::Removed);
 		expect(std::string{sl::song_load_scene().entered_text()}).to_equal(std::string{"SONG002"});
 	});
 

@@ -59,6 +59,8 @@
 #include "base/error.h"
 #include "base/int_limits.h"
 #include "ui/gfx/oled/icon.h"
+#include "ui/scenes/bind/ports/card_actions.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -84,6 +86,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/grid/slides.h"
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
@@ -271,19 +274,6 @@ struct PreviewRequest {
 	/// The direction the selection moved, for the scroll-in: -1, 0 or 1.
 	int8_t direction = 0;
 	bool operator==(const PreviewRequest&) const = default;
-};
-
-/// @brief What the sample browser asks the host to scroll onto the main pads, where `SampleBrowser` calls
-///        `PadLEDs::horizontal::setupScroll`: legacy's own animation runs it, from the host.
-struct ScrollRequest {
-	/// The selection's move: -1 or 1.
-	int8_t direction = 0;
-	/// Scroll the root view in (the no-preview arm of `SampleBrowser::previewIfPossible` in
-	/// `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`); otherwise the browser's own main pads.
-	bool to_root = false;
-	/// Scroll what is shown out into nothing (`currentFileChanged`, while the next preview loads).
-	bool into_nothing = false;
-	bool operator==(const ScrollRequest&) const = default;
 };
 
 /// @brief What the browser asks its host to do with an item (`BrowserHost::perform`): a file it could not load
@@ -553,6 +543,10 @@ public:
 	///        ignored unless such a load is out.
 	/// @param success Whether the load succeeded.
 	void deferred_load_done(bool success);
+	/// @brief The MIDI device definition's load ended (`LoadMidiDeviceDefinitionUI::definitionLoaded`): "MIDI DEVICE
+	///        LOADED" on the console and the browser closes, or the error it ran into and the browser stays up.
+	/// @param error The load's error, or none when it loaded.
+	void midi_definition_loaded(std::optional<bind::ErrorCode> error);
 	/// @brief Whether a `DeferAndWait` accept's load is out: the host has not yet answered `deferred_load_done`.
 	[[nodiscard]] bool awaiting_deferred_load() const { return awaiting_deferred_; }
 	/// @brief The host's answer to an `Op::Slice`, once it has loaded the file and opened `SlicerScene` on it (or
@@ -561,23 +555,22 @@ public:
 	///        is out.
 	/// @param opened Whether `slicing::slicer_scene()` holds the file now.
 	void slice_ready(bool opened);
-	/// @brief The host deleted @p path from the card: if it is still the selected file it leaves the list, the
+	/// @brief The host ended the deletion of @p path as @p outcome says: the open browser says how; if the
+	///        file is gone and is still the selected file it leaves the list, the
 	///        selection moving on as `Browser::currentFileDeleted` moves it, and the new selection is previewed.
 	/// @param path The deleted file's full path.
-	void file_deleted(std::string_view path);
+	/// @param outcome How the deletion ended.
+	void file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome);
 
 	/// @brief The host's answer to the request in hand: its load ended, with a sample in the preview drum or not, or
 	/// the
 	///        preview was stopped.
 	/// @param has_sample Whether the preview drum holds a sample to draw.
 	void preview_settled(bool has_sample);
-	/// @brief Take the scroll the browser last asked for, for `deluge::gui::ui::pollShellBrowserHost`, which takes it
-	///        after the preview. A scroll of the browser's own pads is handed over only once they hold what scrolls in.
-	/// @return The request, or `std::nullopt` when none is ready.
-	std::optional<ScrollRequest> take_scroll();
-	/// @brief Whether a scroll is asked for and not yet taken: the host keeps the main columns from then, so the
-	///        pads the scroll brings in are not first sent whole.
-	[[nodiscard]] bool scroll_pending() const { return pad_scroll_.has_value() || waveform_scroll_ != 0; }
+	/// @brief Whether the main pads slide sideways (`UI_MODE_HORIZONTAL_SCROLL`), or a slide is asked for.
+	[[nodiscard]] bool sliding() const { return slides_.running(); }
+	/// @brief The slide asked for or running ends at once, as its last step would.
+	void finish_slide() { slides_.finish(); }
 	/// @brief Whether a preview was asked for and the host has not yet answered; `next_timer()` polls meanwhile, so the
 	///        host's poll keeps ticking the load.
 	[[nodiscard]] bool preview_outstanding() const { return preview_outstanding_; }
@@ -648,10 +641,13 @@ private:
 	/// @brief Is a listing out, or landed and not yet applied?
 	/// @return True when nothing outside `after_render` may touch the listing or ask for another.
 	bool seam_busy() const { return browse_.busy(); }
-	/// @brief Whether a legacy UI mode is up: Select held for a long press, X_ENC held, or a backspace pad held
-	///        (`UI_MODE_HOLDING_BACKSPACE`). The buttons that legacy gates on `currentUIMode` (BACK, Select's press,
-	///        RECORD, Shift+SAVE, X_ENC) do nothing meanwhile.
-	bool mode_up() const {
+	/// @brief Whether a legacy UI mode is up: Select held for a long press, X_ENC held, a backspace pad held
+	///        (`UI_MODE_HOLDING_BACKSPACE`) or the main pads sliding (`UI_MODE_HORIZONTAL_SCROLL`). The buttons that
+	///        legacy gates on `currentUIMode` (BACK, Select's press, RECORD, Shift+SAVE, X_ENC) do nothing meanwhile.
+	[[nodiscard]] bool mode_up() const { return hold_up() || slides_.running(); }
+	/// @brief `mode_up` without the sideways slide: `SampleBrowser::selectEncoderAction` turns through
+	///        `UI_MODE_HORIZONTAL_SCROLL`, though no other UI mode.
+	[[nodiscard]] bool hold_up() const {
 		return holding_ || xenc_held_ || backspace_due_ms_.has_value()
 		       || (ctx_.ports.ui != nullptr && ctx_.ports.ui->auditioning());
 	}
@@ -677,9 +673,13 @@ private:
 	/// stay one** -- see `core/file_browse.h`.
 	FileBrowse browse_;
 
-	std::optional<ScrollRequest> pad_scroll_{};
-	/// A waveform to scroll in once drawn: the move's direction, or 0. `after_render` files it after a grid pass
-	/// that drew the waveform.
+	/// The main pads' sideways slides, `SampleBrowser`'s `PadLEDs::horizontal::setupScroll`: the root view in, the
+	/// pads out into nothing, or a landed waveform in, one column every `kScrollStepMs`.
+	deluge::ui::widgets::grid::Slides slides_;
+	/// The slide asked for goes to black (`currentFileChanged`'s scroll out, while the next preview loads).
+	bool slide_into_nothing_ = false;
+	/// A waveform to slide in on the next grid pass: the move's direction, or 0. Dropped if the pads leave the
+	/// waveform before it.
 	int8_t waveform_scroll_ = 0;
 	bool preview_outstanding_ = false;
 	/// What the main pads show. Legacy's flags beside it, which the image does not always follow

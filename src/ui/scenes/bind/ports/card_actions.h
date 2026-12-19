@@ -7,6 +7,13 @@ import std;
 
 namespace deluge::ui::scenes::bind {
 
+/// @brief How a file deletion ended, as `DeleteFile::applyOutcome` reads the card's answer.
+enum class FileDeleteOutcome : uint8_t {
+	Removed, ///< The card removed the file.
+	Missing, ///< The file was not on the card.
+	Failed,  ///< The card refused it, or the channel stalled.
+};
+
 /// @brief The card's file actions, which the host performs as the legacy browser does.
 class CardActions {
 public:
@@ -15,8 +22,8 @@ public:
 	///        sample browser's Shift+SAVE, before it offers to delete the file.
 	/// @return False when the song uses the file, which may then not be deleted.
 	[[nodiscard]] virtual bool release_sample_file(std::string_view path) = 0;
-	/// @brief Delete the file @p path from the card, as the delete menu's OK does: the host shows `main`'s popup and,
-	///        once the card has removed it, tells the browser that asked (`file_deleted`).
+	/// @brief Delete the file @p path from the card, as the delete menu's OK does; the host tells the browsers how it
+	///        ended (`file_delete_done`), and the open one says so.
 	virtual void remove_file(std::string_view path) = 0;
 };
 

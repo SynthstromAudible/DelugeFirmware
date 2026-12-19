@@ -403,9 +403,7 @@ asked; `ShellHostUI::closeGuest` and `ShellHostUI::uisTakenDown` deliver what th
 preview drops an older preview's held answer, which would otherwise end the new one's wait. Any other answer (an
 asynchronous load ending, the `.syx` read, the preview's load) is delivered when it arrives.
 
-Two more outboxes stay beside `take_action()`. `BrowserScene::take_scroll()` parks the scroll-in the host runs
-from the image store (see the file browser below); `gui::ui::pollShellBrowserHost` takes it as its last step, after
-the held answers, so a scroll an answer asks for starts before the next render. The automation view's is `MenuScene::take_transition()`: it parks one
+One more outbox stays beside `take_action()`, the automation view's `MenuScene::take_transition()`: it parks one
 change of the value node per tick with its cause (a select release, BACK, a column button, a pad's jump;
 `menu/transition.h`), and `gui::ui::dispatchMenuTransitions` (`gui/ui/shell_automation_glue.{h,cpp}`) does to
 `automationView` what `main`'s sound editor does for that change. The buttons and encoders the view takes from under
@@ -568,10 +566,10 @@ menu tree reaches: `BrowserId::Sample`, `BrowserId::MidiDeviceDefinition` and `B
   open (the drum creator's door has none), surviving the open's own preview; stopped by a later preview, a move off a
   shown preview and a pad's or turn's keyboard reveal; re-armed at 400 ms when a preview clears. It flashes over
   whatever the pads show.
-* **The scroll-in.** Where `SampleBrowser` calls `PadLEDs::horizontal::setupScroll`, the scene files a
-  `ScrollRequest` in `take_scroll()`; the host runs legacy's own animation from the image store (the root view, or
-  the guest grid's main columns once the waveform is drawn there), leaving the guest's main columns to it until
-  `ShellHostUI::scrollFinished`.
+* **The scroll-in.** Where `SampleBrowser` calls `PadLEDs::horizontal::setupScroll`, the scene slides its main pads
+  itself (`widgets::grid::Slides`): the root view the shell drew beneath it, black, or a landed waveform as it is
+  first drawn, one column every `kScrollStepMs`. While they slide the buttons and pads wait, as they wait in
+  `UI_MODE_HORIZONTAL_SCROLL`; Select's turns do not.
 * **The buttons.** LOAD's release toggles auto-load (not for an audio clip): each landed preview is claimed with
   `BrowserChoice::keep_open`, which neither closes the browser nor re-roots the menu. RECORD opens the recorder in
   the browser's place when no UI mode is up (a held audition pad is one), and the host answers it `DEALT_WITH` so the global RECORD stays out. Shift+SAVE on a file asks

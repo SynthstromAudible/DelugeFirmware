@@ -25,6 +25,7 @@
 ///       may not. Same rule `menu_scene_spec.cpp` and `context_menu_scene_spec.cpp` run under.
 
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
@@ -37,8 +38,11 @@
 #include "project/lane_write_scope.h"
 #include "support/browser_host_fake.h"
 #include "support/peak_seed.h"
+#include "support/popup_capture.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/card_actions.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/view_actions.h"
@@ -151,7 +155,6 @@ using deluge::ui::scenes::browser::BrowserScene;
 using deluge::ui::scenes::browser::kBrowserSceneKind;
 using deluge::ui::scenes::browser::kListingPollMs;
 using deluge::ui::scenes::browser::PreviewRequest;
-using deluge::ui::scenes::browser::ScrollRequest;
 using deluge::ui::scenes::context_menu::context_menu_scene;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::spec::fake_browser_host;
@@ -3116,96 +3119,167 @@ describe browser_keyboard("scenes::browser::BrowserScene the keyboard on demand,
 		expect(r.fake.pbm(0)).to_equal(moved);
 	});
 });
-describe browser_scroll("scenes::browser::BrowserScene asking for the horizontal scroll-in", $ {
-	it("files a scroll toward the waveform once a moved-to preview lands and the waveform is drawn", _ {
-		// Main's `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) with a
-		// move: the waveform, rendered into the image store, scrolls in.
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::SongFixture f = spec::make_synth_song();
-		PreviewHeld held(make_overview_sample());
-		Rig r;
-		r.open_and_land(sound_context(f), BrowserId::Sample);
-		browser_scene().preview_settled(false); // the file it opened on: nothing to show
-		r.turn(1, r.clock + 10);
-		r.step();
-		expect(browser_scene().take_scroll().has_value()).to_be_false(); // nothing showed: no scroll out
-		browser_scene().preview_settled(true);
-		expect(browser_scene().scroll_pending()).to_be_true();
-		const Result oled_only = browser_scene().after_render(); // a tick that drew no pads
-		expect(browser_scene().take_scroll().has_value()).to_be_false(); // the waveform is not on the grid yet
-		expect(find_action(oled_only, ShellAction::Kind::RepaintAll)).not_().to_be_null();
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain); // the repaint that after_render asked for
-		run_until(r, r.clock + 30);
-		expect(browser_scene().take_scroll()).to_equal(ScrollRequest{.direction = 1});
-		expect(browser_scene().scroll_pending()).to_be_false();
-	});
+/// @brief Tick @p r a millisecond at a time until the browser's main pads start to slide, at most @p ms.
+/// @return Whether they did.
+bool tick_until_sliding(Rig& r, uint32_t ms = 50) {
+	for (uint32_t i = 0; i < ms && !browser_scene().sliding(); i++) {
+		r.tick(r.clock + 1);
+	}
+	return browser_scene().sliding();
+}
 
-	it("files a scroll out at once when the selection moves off a waveform, and not off the keyboard alone", _ {
-		// `finishSelectEncoderAction` hides the keyboard before `currentFileChanged` asks whether a preview or the
-		// keyboard shows, so only a waveform scrolls out while the next preview loads.
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::SongFixture f = spec::make_synth_song();
-		PreviewHeld held(make_overview_sample());
-		Rig r;
-		r.open_and_land(sound_context(f), BrowserId::Sample);
-		browser_scene().preview_settled(false);
-		r.pad(9, 7, 64, r.clock + 10);
-		r.step();
-		r.turn(1, r.clock + 10);
-		r.step();
-		expect(browser_scene().take_scroll().has_value()).to_be_false();
-		browser_scene().preview_settled(true);
-		run_until(r, r.clock + 30);
-		(void)browser_scene().take_scroll();
-		r.turn(-1, r.clock + 10);
-		r.step();
-		expect(browser_scene().take_scroll()).to_equal(ScrollRequest{.direction = -1, .into_nothing = true});
-	});
+/// @brief Tick @p r a millisecond at a time until the slide has ended, at most @p ms.
+/// @return How many milliseconds it ran on.
+uint32_t tick_until_still(Rig& r, uint32_t ms = 400) {
+	uint32_t ran = 0;
+	for (; ran < ms && browser_scene().sliding(); ran++) {
+		r.tick(r.clock + 1);
+	}
+	return ran;
+}
 
-	it("hides the keyboard on entering a folder unless it is always visible", _ {
-		// `Browser::arrivedInNewFolder`.
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		Rig r;
-		r.open_and_land(context_of(f), BrowserId::Sample);
-		select_folder(r, true);
-		r.pad(9, 7, 64, r.clock + 10);
-		r.step();
-		const uint32_t down = press_select(r);
-		release_select(r, down + 20);
-		r.land();
-		browser_scene().preview_settled(false);
-		expect(browser_scene().pads()).to_equal(BrowserPads::Root);
-	});
-
-	it("files a scroll to the root view when a move lands on nothing to show", _ {
-		// `clearPreviewDisplay` with a move.
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::SongFixture f = spec::make_synth_song();
-		PreviewHeld held(make_overview_sample());
-		Rig r;
-		r.open_and_land(sound_context(f), BrowserId::Sample);
-		browser_scene().preview_settled(true);
-		run_until(r, r.clock + 30);
-		(void)browser_scene().take_scroll();
-		select_folder(r, true);
-		(void)browser_scene().take_scroll(); // the scroll out
-		browser_scene().preview_settled(false);
-		const std::optional<ScrollRequest> scroll = browser_scene().take_scroll();
-		expect(scroll.has_value()).to_be_true();
-		if (scroll.has_value()) {
-			expect(scroll->to_root).to_be_true();
-			expect(scroll->into_nothing).to_be_false();
+/// @brief How many main pads of @p g are lit.
+int32_t lit_main(const deluge::ui::gfx::grid::PadGrid& g) {
+	int32_t lit = 0;
+	for (uint8_t y = 0; y < kDisplayHeight; y++) {
+		for (uint8_t x = 0; x < kDisplayWidth; x++) {
+			lit += g.at(x, y) == RGB{} ? 0 : 1;
 		}
-		expect(browser_scene().pads()).to_equal(BrowserPads::Root);
+	}
+	return lit;
+}
+
+/// @brief Whether column @p a of @p g shows what column @p b of @p h does, in every row.
+bool same_column(const deluge::ui::gfx::grid::PadGrid& g, uint8_t a, const deluge::ui::gfx::grid::PadGrid& h,
+                 uint8_t b) {
+	for (uint8_t y = 0; y < kDisplayHeight; y++) {
+		if (!(g.at(a, y) == h.at(b, y))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/// @brief Whether column @p a of @p g is dark in every row.
+bool dark_column(const deluge::ui::gfx::grid::PadGrid& g, uint8_t a) {
+	for (uint8_t y = 0; y < kDisplayHeight; y++) {
+		if (!(g.at(a, y) == RGB{})) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/// @brief Open the sample browser on a sound with nothing previewed, then turn onto the next file and land its preview's
+///        waveform, sliding in to the end.
+/// @return The waveform's pads, whole.
+deluge::ui::gfx::grid::PadGrid land_waveform(Rig& r) {
+	browser_scene().preview_settled(false); // the file it opened on: nothing to show
+	r.turn(1, r.clock + 10);
+	r.step();
+	browser_scene().preview_settled(true);
+	(void)tick_until_sliding(r);
+	(void)tick_until_still(r);
+	r.step();
+	return r.fake.grid().grid();
+}
+
+describe browser_scroll("scenes::browser::BrowserScene sliding its main pads sideways", $ {
+	it("slides a moved-to preview's waveform in from the right, a column every 7 ms, then shows it whole", _ {
+		// Main's `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) with a
+		// move: the waveform scrolls in (`PadLEDs::horizontal::setupScroll`), one column a refresh.
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		PreviewHeld held(make_overview_sample());
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		browser_scene().preview_settled(false);
+		r.turn(1, r.clock + 10);
+		r.step();
+		expect(browser_scene().sliding()).to_be_false(); // nothing showed: nothing slides out
+		const deluge::ui::gfx::grid::PadGrid before = r.fake.grid().grid();
+		browser_scene().preview_settled(true);
+		expect(tick_until_sliding(r)).to_be_true();
+		const deluge::ui::gfx::grid::PadGrid first = r.fake.grid().grid();
+		const uint32_t ran = tick_until_still(r);
+		r.step();
+		const deluge::ui::gfx::grid::PadGrid whole = r.fake.grid().grid();
+		expect(lit_main(whole)).to_be_greater_than(0);
+		// The first step: the pads one column left, the waveform's first column at the right edge.
+		for (uint8_t x = 0; x + 1 < kDisplayWidth; x++) {
+			expect(same_column(first, x, before, x + 1)).to_be_true(std::format("column {}", x));
+		}
+		expect(same_column(first, kDisplayWidth - 1, whole, 0)).to_be_true("the waveform's first column");
+		// Fifteen more steps, 7 ms apart, the last the whole view.
+		expect(ran).to_be_between(uint32_t{14 * 7}, uint32_t{15 * 7 + 1});
 	});
 
-	it("drops a waveform scroll the keyboard overtook before it was drawn", _ {
-		// Otherwise the scroll stays owed, and the host keeps the main columns from the browser for good.
+	it("slides a waveform out into nothing at once when the selection moves off it", _ {
+		// `finishSelectEncoderAction` then `currentFileChanged`: the pads scroll out to black while the next preview
+		// loads.
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		PreviewHeld held(make_overview_sample());
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		const deluge::ui::gfx::grid::PadGrid whole = land_waveform(r);
+		r.turn(-1, r.clock + 10);
+		expect(tick_until_sliding(r)).to_be_true();
+		const deluge::ui::gfx::grid::PadGrid first = r.fake.grid().grid();
+		// Moving left: the pads one column right, black at the left edge.
+		expect(dark_column(first, 0)).to_be_true();
+		for (uint8_t x = 1; x < kDisplayWidth; x++) {
+			expect(same_column(first, x, whole, x - 1)).to_be_true(std::format("column {}", x));
+		}
+	});
+
+	it("slides the root view in when a move lands on nothing to show", _ {
+		// `clearPreviewDisplay` with a move: the root view scrolls in, and the pads are the root's after.
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		PreviewHeld held(make_overview_sample());
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		(void)land_waveform(r);
+		select_folder(r, true);
+		browser_scene().preview_settled(false);
+		expect(browser_scene().pads()).to_equal(BrowserPads::Root);
+		expect(tick_until_sliding(r)).to_be_true();
+		(void)tick_until_still(r);
+		r.step();
+		// Nothing is beneath the browser in this rig: the root view is dark.
+		expect(lit_main(r.fake.grid().grid())).to_equal(0);
+	});
+
+	it("refuses BACK while the pads slide, and still turns", _ {
+		// `SampleBrowser::buttonAction` acts only with no UI mode set, and `UI_MODE_HORIZONTAL_SCROLL` is one;
+		// `SampleBrowser::selectEncoderAction` lets that mode through.
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		PreviewHeld held(make_overview_sample());
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		(void)land_waveform(r);
+		r.turn(1, r.clock + 10);
+		expect(tick_until_sliding(r)).to_be_true();
+		r.button(kBackX, kBackY, true, r.clock + 1);
+		r.tick(r.clock + 1);
+		r.button(kBackX, kBackY, false, r.clock + 1);
+		r.tick(r.clock + 1);
+		expect(browser_scene().sliding()).to_be_true();
+		expect(on_stack(r, deluge::ui::scenes::browser::kBrowserSceneKind)).not_().to_be_null();
+		expect(browser_scene().listing_in_flight()).to_be_false();
+		const std::string before{browser_scene().entered_text()};
+		r.turn(1, r.clock + 1);
+		r.tick(r.clock + 1);
+		expect(std::string{browser_scene().entered_text()}).not_().to_equal(before);
+	});
+
+	it("drops a waveform slide the keyboard overtook before it was drawn", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3216,17 +3290,14 @@ describe browser_scroll("scenes::browser::BrowserScene asking for the horizontal
 		r.turn(1, r.clock + 10);
 		r.step();
 		browser_scene().preview_settled(true);
-		expect(browser_scene().scroll_pending()).to_be_true();
 		DirectCtx d;
 		(void)browser_scene().handle(UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Keyboard},
 		                             d.ctx);
-		expect(browser_scene().scroll_pending()).to_be_false();
-		run_until(r, r.clock + 30);
-		expect(browser_scene().take_scroll().has_value()).to_be_false();
+		expect(tick_until_sliding(r)).to_be_false();
 	});
 
-	it("drops a waveform scroll the root view overtook before it was drawn", _ {
-		// A preview stopped with no move (the file deleted) returns the pads to the root view, leaving nothing to scroll.
+	it("drops a waveform slide the root view overtook before it was drawn", _ {
+		// A preview stopped with no move (the file deleted) returns the pads to the root view, leaving nothing to slide.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -3239,16 +3310,14 @@ describe browser_scroll("scenes::browser::BrowserScene asking for the horizontal
 		r.turn(1, r.clock + 10);
 		r.step();
 		browser_scene().preview_settled(true);
-		expect(browser_scene().scroll_pending()).to_be_true();
-		browser_scene().file_deleted(std::string{"SAMPLES/"} + std::string{browser_scene().entered_text()} + ".WAV");
+		browser_scene().file_delete_done(std::string{"SAMPLES/"} + std::string{browser_scene().entered_text()} + ".WAV",
+		                                 deluge::ui::scenes::bind::FileDeleteOutcome::Removed);
 		browser_scene().preview_settled(false);
 		expect(browser_scene().pads()).to_equal(BrowserPads::Root);
-		run_until(r, r.clock + 30);
-		expect(browser_scene().scroll_pending()).to_be_false();
-		expect(browser_scene().take_scroll().has_value()).to_be_false();
+		expect(tick_until_sliding(r)).to_be_false();
 	});
 
-	it("files none with the keyboard always visible, nor on open", _ {
+	it("slides nothing with the keyboard always visible, nor on open", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3256,15 +3325,55 @@ describe browser_scroll("scenes::browser::BrowserScene asking for the horizontal
 		Rig r;
 		r.open_and_land(sound_context(f), BrowserId::Sample);
 		browser_scene().preview_settled(true);
-		run_until(r, r.clock + 30);
-		expect(browser_scene().take_scroll().has_value()).to_be_false();
+		expect(tick_until_sliding(r)).to_be_false();
 		r.click(kKeyboardX, kKeyboardY);
 		r.turn(1, r.clock + 10);
 		r.step();
 		browser_scene().preview_settled(true);
-		run_until(r, r.clock + 30);
-		expect(browser_scene().take_scroll().has_value()).to_be_false();
-		expect(browser_scene().scroll_pending()).to_be_false();
+		expect(tick_until_sliding(r)).to_be_false();
+	});
+});
+describe browser_answers_said("scenes::browser::BrowserScene saying how the host's work ended", $ {
+	it("says how a deletion ended, and says nothing for a file that was not on the card", _ {
+		// `DeleteFile::acceptCurrentOption`'s popups: "FILE DELETED", or "ERROR DELETING FILE".
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		const std::string path = std::string{"SAMPLES/"} + std::string{browser_scene().entered_text()} + ".WAV";
+		browser_scene().file_delete_done(path, deluge::ui::scenes::bind::FileDeleteOutcome::Failed);
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE)});
+		const std::size_t said = popups.events().size();
+		browser_scene().file_delete_done(path, deluge::ui::scenes::bind::FileDeleteOutcome::Missing);
+		expect(popups.events().size()).to_equal(said);
+		browser_scene().file_delete_done(path, deluge::ui::scenes::bind::FileDeleteOutcome::Removed);
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+	});
+
+	it("says a MIDI device definition loaded on the console, or the error its load ran into", _ {
+		// `LoadMidiDeviceDefinitionUI::definitionLoaded`.
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_synth_song();
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		browser_scene().midi_definition_loaded(deluge::ui::scenes::bind::ErrorCode{static_cast<int16_t>(Error::SD_CARD)});
+		expect(popups.events().empty() ? 0 : static_cast<int>(popups.events().back().kind))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE));
+		browser_scene().midi_definition_loaded(std::nullopt);
+		expect(popups.events().empty() ? 0 : static_cast<int>(popups.events().back().kind))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::spec::PopupEvent::Kind::CONSOLE));
+		expect(popups.events().empty() ? std::string{} : popups.events().back().text)
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_LOADED)});
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
 	});
 });
 describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+SAVE", $ {
@@ -3706,9 +3815,9 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		Rig r;
 		r.open_and_land(context_of(f), BrowserId::Sample);
 		(void)fake_browser_host().take_preview();
-		browser_scene().file_deleted("SAMPLES/SNARE.WAV"); // not the selection: nothing
+		browser_scene().file_delete_done("SAMPLES/SNARE.WAV", deluge::ui::scenes::bind::FileDeleteOutcome::Removed); // not the selection: nothing
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"CLAP"});
-		browser_scene().file_deleted("SAMPLES/CLAP.WAV");
+		browser_scene().file_delete_done("SAMPLES/CLAP.WAV", deluge::ui::scenes::bind::FileDeleteOutcome::Removed);
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"CLIPS"});
 		expect(catalogue_order()).not_().to_contain("CLAP.WAV");
 		expect(fake_browser_host().take_preview()).to_equal(PreviewRequest{.path = "", .direction = 0});
@@ -3939,5 +4048,5 @@ describe browser_scene_reference_rows("browser_scene: the reference rows", $ {
     DELUGE_SPEC(browser_scene_spec, browser_descriptors, browser_composition, browser_open, browser_in_flight,
 	            browser_navigation, browser_typing, browser_accept, browser_main_pixels, browser_goldens,
 	            browser_long_press, browser_slicer_doors, browser_preview, browser_pads, browser_keyboard,
-	            browser_scroll, browser_record_delete, browser_favourites, browser_present,
+	            browser_scroll, browser_answers_said, browser_record_delete, browser_favourites, browser_present,
 	            browser_scene_reference_rows)

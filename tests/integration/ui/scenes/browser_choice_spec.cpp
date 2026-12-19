@@ -87,7 +87,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/sound_target.h"
 #include "model/note/note_row.h"
@@ -1453,10 +1452,10 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(CancelSpy::cancels).to_equal(2);
 	});
 
-	it("starts legacy's horizontal scroll with the waveform in the image store, the main columns left to it", _ {
+	it("slides the waveform in on the guest's own pads, the main columns never held from the browser", _ {
 		// Main's `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) with a
-		// move: `PadLEDs::horizontal::setupScroll` from the image store, in `UI_MODE_HORIZONTAL_SCROLL`; the guest
-		// sends no main column until `scrollFinished`.
+		// move: the waveform scrolls in (`PadLEDs::horizontal::setupScroll`). The browser scene draws each step into
+		// the guest's grid, which sends it as it sends any frame.
 		CleanBrowser clean;
 		ClaimSpy spy;
 		ScratchCard card;
@@ -1481,26 +1480,24 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		sample->addReason();
 		preview->sampleHolder.audioFile = sample;
 		browser::browser_scene().preview_settled(true);
-		for (int32_t i = 0; i < 4 && currentUIMode != UI_MODE_HORIZONTAL_SCROLL; i++) {
+		for (int32_t i = 0; i < 4 && !browser::browser_scene().sliding(); i++) {
 			(void)shellHostUI.timerCallback();
 		}
-		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_HORIZONTAL_SCROLL));
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_true();
+		expect(browser::browser_scene().sliding()).to_be_true();
+		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
+		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
+		browser::browser_scene().finish_slide();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		(void)shellHostUI.timerCallback();
 		const deluge::ui::gfx::grid::PadGrid& grid = shellHostUI.surfaces().grid().grid();
-		int32_t differ = 0;
 		int32_t lit = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
-				const RGB c = grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-				differ += PadLEDs::imageStore[y][x] == c ? 0 : 1;
-				lit += c == RGB{} ? 0 : 1;
+				lit += grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == RGB{} ? 0 : 1;
 			}
 		}
-		expect(lit).to_be_greater_than(0);
-		expect(differ).to_equal(0);
-		shellHostUI.scrollFinished();
+		expect(lit).to_be_greater_than(0); // the waveform, whole
 		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
-		expect(currentUIMode).not_().to_equal(UI_MODE_HORIZONTAL_SCROLL);
 		preview->sampleHolder.audioFile = nullptr;
 		currentUIMode = UI_MODE_NONE;
 	});
@@ -1518,23 +1515,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		const auto back = static_cast<size_t>(deluge::ui::shell::ButtonId::Back);
 		expect(r.fake.leds().desired_declared[save]).to_be_false();
 		expect(r.fake.leds().desired_declared[back]).to_be_true(); // the browser's own blink
-	});
-
-	it("hands the main columns back when nothing scrolls or is about to", _ {
-		// The browser left between asking for a scroll and drawing it: no `scrollFinished` will come.
-		CleanBrowser clean;
-		ClaimSpy spy;
-		ScratchCard card;
-		currentUIMode = UI_MODE_NONE;
-		shellHostUI.surfaces().hold_main_columns(true);
-		deluge::gui::ui::pollShellBrowserHost();
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
-		currentUIMode = UI_MODE_HORIZONTAL_SCROLL; // legacy's scroll still running keeps them
-		shellHostUI.surfaces().hold_main_columns(true);
-		deluge::gui::ui::pollShellBrowserHost();
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		shellHostUI.surfaces().hold_main_columns(false);
 	});
 
 	it("deletes the file the delete menu accepts, and drops it from the list once the card has", _ {

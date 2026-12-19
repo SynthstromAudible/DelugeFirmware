@@ -1,4 +1,6 @@
 #include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/bind/ports/card_actions.h"
+#include "ui/scenes/services/card_notices.h"
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
@@ -488,8 +490,12 @@ void SaveScene::delete_selected() {
 	ctx_.ports.card_actions->remove_file(browse_.selected_path());
 }
 
-void SaveScene::file_deleted(std::string_view path) {
+void SaveScene::file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome) {
 	if (!is_open()) {
+		return;
+	}
+	services::show_file_delete(outcome);
+	if (outcome != bind::FileDeleteOutcome::Removed) {
 		return;
 	}
 	(void)browse_.selected_file_deleted(path);

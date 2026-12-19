@@ -13,6 +13,7 @@
 /// The work is `bind::SongSave`'s: the scene hands it a folder, a name and two flags, and reads back how the save
 /// ended. `SaveTarget` is the table's index, so the preset, kit-row and pattern saves become rows rather than scenes.
 
+#include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -141,8 +142,11 @@ public:
 	[[nodiscard]] std::size_t options_now(std::span<uint8_t> out) const;
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();
-	/// @brief The card removed @p path: it leaves the list, and the neighbour is selected. Ignored while closed.
-	void file_deleted(std::string_view path);
+	/// @brief The card ended the deletion of @p path as @p outcome says: the open browser says so, and a removed file
+	/// leaves the list, and the neighbour is selected. Ignored while closed.
+	/// @param path The deleted file's full path.
+	/// @param outcome How the deletion ended.
+	void file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome);
 	/// @return Whether the browser is up.
 	[[nodiscard]] bool is_open() const { return ctx_.ports.song_save != nullptr || ctx_.ports.preset_save != nullptr; }
 
