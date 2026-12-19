@@ -46,6 +46,15 @@ add_compile_definitions(_GLIBCXX_ASSERTIONS)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/specs.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/libs.cmake)
 
+# The C++ the Cargo tests link (their build.rs, DELUGE_CPP_TREE): the sample-convert shim the sample crates call and
+# what it reaches, as link_closure/sample_convert/<config>.txt.
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_link_closure.cmake)
+deluge_link_closure(sample_convert ROOTS deluge_storage_sample_convert_cc)
+# The region-fill differential's C++ reference slice, its Cargo test's region_fill closure.
+add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/differential/region_fill_differential
+                 ${CMAKE_BINARY_DIR}/region_fill_differential EXCLUDE_FROM_ALL)
+deluge_link_closure(region_fill ROOTS region_fill_differential_cc)
+
 # The allocator, resource and sample crates, members of the root Cargo workspace.
 set(RUST_ALLOC ${CMAKE_CURRENT_LIST_DIR}/../../../src/base/alloc)
 set(RUST_RESOURCE ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/resource)

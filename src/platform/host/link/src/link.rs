@@ -70,6 +70,45 @@ pub fn read_closure(build_dir: &Path, name: &str, config: Option<&str>) -> Vec<P
     archives
 }
 
+/// For the build script of a crate whose Cargo tests call C++: links closure `name` of the configured and built CMake
+/// test tree `DELUGE_CPP_TREE` names (`DELUGE_CPP_CONFIG`'s list in a multi-config tree, Debug by default), with the
+/// C++ runtime. Without `DELUGE_CPP_TREE`, or for a bare-metal target, it links nothing: a final link (the device
+/// image, the host app) takes that C++ from its own tree's closure.
+///
+/// The archives go out as libraries, not link arguments: cargo gives a build script's link arguments to its own
+/// crate's targets only, and the tests of every crate above this one link them too. Unbundled, each final link takes
+/// them where they are.
+pub fn link_test_closure(name: &str) {
+    println!("cargo:rerun-if-env-changed=DELUGE_CPP_TREE");
+    println!("cargo:rerun-if-env-changed=DELUGE_CPP_CONFIG");
+    let Ok(tree) = std::env::var("DELUGE_CPP_TREE") else {
+        return;
+    };
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("none") {
+        return;
+    }
+    let tree = PathBuf::from(tree);
+    let config = std::env::var("DELUGE_CPP_CONFIG").unwrap_or_else(|_| "Debug".into());
+    let multi_config = tree
+        .join("link_closure")
+        .join(name)
+        .join(format!("{config}.txt"))
+        .is_file();
+    for archive in read_closure(&tree, name, multi_config.then_some(config.as_str())) {
+        let library = archive
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_prefix("lib"))
+            .and_then(|n| n.strip_suffix(".a"))
+            .unwrap_or_else(|| panic!("{} is not a lib<name>.a archive", archive.display()));
+        let directory = archive.parent().expect("an archive has a directory");
+        println!("cargo:rustc-link-search=native={}", directory.display());
+        println!("cargo:rustc-link-lib=static:-bundle={library}");
+    }
+    println!("cargo:rustc-link-lib=dylib=stdc++");
+    println!("cargo:rustc-link-lib=dylib=m");
+}
+
 /// Emits `-Wl,-u,SYM` for each symbol, forcing it as a link root. Each symbol is listed on its own,
 /// not one per object, because `--gc-sections` prunes unreached function sections individually.
 pub fn force_link_roots(syms: &[&str]) {

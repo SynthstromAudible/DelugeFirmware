@@ -180,7 +180,7 @@ builds only `golden-vt-render`.
 | crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, the resource manager, the sample crates and the build identity | platform, storage, model | pr | unit | ~20s |
 | peaks-loom | unit | cargo | property | gate | the peak index's fold-then-publish protocol under loom: a full mask implies every child's value is folded | storage | nightly | unit | ~30s |
 | bsp-host | unit | cargo | unit | gate | the Rust BSP's host tests and in-crate #[test]s | platform | pr | unit | ~30s |
-| sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ its build.rs compiles | storage | pr | storage | ~1m |
+| sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ the host test tree builds | storage | pr | storage | ~1m |
 | param-projection | integration | scenario | unit | gate | the param/automation DOM leaf must agree with the engine it replaces | platform, host-app, storage, model, synth, effects | pr | model | ~1s |
 | param-table-check | integration | scenario | unit | gate | the engines' param tables agree with the runtime | platform, host-app, storage, model, synth, effects | pr | model | ~1s |
 | param-target-check | integration | scenario | unit | gate | the host names params by target | platform, host-app, storage, model, synth, effects | pr | model | ~1s |

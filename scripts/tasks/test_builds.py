@@ -262,6 +262,54 @@ class HostAppCov(Product):
         return steps
 
 
+TEST_HOST_TREE = Path("build") / "test-host"
+# The closures of the host test tree that Cargo tests link (DELUGE_CPP_TREE, the sample-convert crate's build.rs).
+TEST_HOST_CLOSURES = ["sample_convert", "region_fill"]
+
+
+class TestHost(Product):
+    """The host test tree's libraries that Cargo tests link, configured as the unit gate configures the tree."""
+
+    def steps(self, root: Path) -> list[Step]:
+        tree = root / TEST_HOST_TREE
+        steps = []
+        cc = llvm_root.host_compilers()
+        if needs_configure(tree, root / "tests/trees/host", cc["CXX"]):
+            steps.append(
+                Step(
+                    "configure",
+                    [
+                        "cmake",
+                        "-S",
+                        "tests/trees/host",
+                        "-B",
+                        str(tree),
+                        "-G",
+                        "Ninja Multi-Config",
+                        f"-DCMAKE_C_COMPILER={cc['CC']}",
+                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
+                    ],
+                    root,
+                )
+            )
+        steps.append(
+            Step(
+                "build",
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("build_closure.py")),
+                    str(tree),
+                    "--config",
+                    "Debug",
+                    "--closures",
+                    *TEST_HOST_CLOSURES,
+                ],
+                root,
+            )
+        )
+        return steps
+
+
 class HostAppArm(Product):
     """The host app cross-built for arm-linux (Cortex-A9, NEON) with clang, for the ARM golden_vt_render."""
 
@@ -431,6 +479,15 @@ def products(root: Path) -> dict[str, Product]:
     }
     return {
         "host-app": HostApp("host-app", [], ["cmake", "clang"], host_app_env),
+        "test-host": TestHost(
+            "test-host",
+            [],
+            ["cmake", "clang"],
+            {
+                "DELUGE_CPP_TREE": str(root / TEST_HOST_TREE),
+                "DELUGE_CPP_CONFIG": "Debug",
+            },
+        ),
         "host-app-arm": HostAppArm(
             "host-app-arm", [], ["cmake", "clang", "arm-linux-gnueabihf-gcc"], {}
         ),

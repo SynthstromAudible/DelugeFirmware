@@ -243,6 +243,7 @@ add_subdirectory(${REPO_ROOT}/third_party/printf ${CMAKE_BINARY_DIR}/printf)    
 add_subdirectory(${REPO_ROOT}/src/synth      ${CMAKE_BINARY_DIR}/synth)      # deluge_synth
 add_subdirectory(${REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/instruments-float) # deluge_instruments_float
 add_subdirectory(${REPO_ROOT}/src/deluge     ${CMAKE_BINARY_DIR}/app)        # deluge_app + generators
+add_subdirectory(${REPO_ROOT}/src/storage/sample/convert ${CMAKE_BINARY_DIR}/storage-sample-convert) # the sample-convert crate's C++ shim
 add_subdirectory(${REPO_ROOT}/tests/harness/level3 ${CMAKE_BINARY_DIR}/level3) # deluge_ui_level3: the UI script runner
 add_subdirectory(${REPO_ROOT}/tests/integration/scenarios ${CMAKE_BINARY_DIR}/scenarios) # deluge_scenarios: host only
 add_subdirectory(${REPO_ROOT}/tests/integration/ui/scenes ${CMAKE_BINARY_DIR}/scenes_spec) # deluge_ui_scenes_spec
@@ -250,7 +251,7 @@ add_subdirectory(${REPO_ROOT}/tests/integration/ui/scenes ${CMAKE_BINARY_DIR}/sc
 # The static archives the host app's link takes (link_closure/app/closure.txt), which src/platform/host/link's
 # host_app.rs links and scripts/tasks/test_builds.py builds.
 include(${REPO_ROOT}/cmake/deluge_link_closure.cmake)
-deluge_link_closure(app ROOTS deluge_app deluge_scenarios)
+deluge_link_closure(app ROOTS deluge_app deluge_scenarios deluge_storage_sample_convert_cc)
 
 # The UI's level-3 scripts, the menu dump and the scenes' specs run as golden_vt_render scenarios (the ui-scripts,
 # ui-menu-dump and ui-scenes-spec gates); the UI layers' BSP-free specs run with the unit specs.

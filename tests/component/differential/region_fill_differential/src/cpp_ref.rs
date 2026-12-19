@@ -1,4 +1,4 @@
-//! Safe wrapper over `cpp/harness_shim.cpp`'s `region_fill_diff_finish_fill_over_buffers`, the C++
+//! Safe wrapper over `harness_shim.cpp`'s `region_fill_diff_finish_fill_over_buffers`, the C++
 //! side of the fill differential.
 //!
 //! The shim is an independent C++ implementation of the convert+stitch orchestration over plain

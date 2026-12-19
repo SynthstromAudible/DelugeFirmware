@@ -3,7 +3,7 @@
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
 """Builds the targets behind a configured tree's link closures (link_closure.targets), plus any targets named, as wide
-as CMAKE_BUILD_PARALLEL_LEVEL says. A build step a test product plans before its tree is configured runs this, so the
+as CMAKE_BUILD_PARALLEL_LEVEL says, holding the tree's build lock as every build of a test tree does. A build step a test product plans before its tree is configured runs this, so the
 closure is read once it exists.
 
 Usage: build_closure.py <tree> [--config C] [--closures NAME...] [--targets T...]
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -45,9 +46,29 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if not args.closures and not args.targets:
         parser.error("name a closure or a target")
-    return subprocess.run(
-        command(args.tree, args.closures, args.targets, args.config), check=False
-    ).returncode
+    lock = ["flock", str(args.tree / ".build.lock")] if shutil.which("flock") else []
+    # A closure the tree's last configure did not write (one added since): configure it again, from its cache.
+    if any(
+        not (args.tree / "link_closure" / name / "targets.txt").is_file()
+        for name in args.closures
+    ):
+        result = subprocess.run(
+            [*lock, "cmake", str(args.tree)], check=False
+        ).returncode
+        if result != 0:
+            return result
+    built: list[str] = []
+    while True:
+        argv = command(args.tree, args.closures, args.targets, args.config)
+        targets = argv[argv.index("--target") + 1 :]
+        if targets == built:
+            return 0
+        # The lock task-test.py's builds of a test tree hold (none where there is no flock: macOS).
+        result = subprocess.run([*lock, *argv], check=False).returncode
+        if result != 0:
+            return result
+        # A build that reconfigured the tree may have changed its closures: build again until they name nothing new.
+        built = targets
 
 
 if __name__ == "__main__":
