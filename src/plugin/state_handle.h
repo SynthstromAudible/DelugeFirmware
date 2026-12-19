@@ -74,6 +74,9 @@ public:
 
 	/// @brief Whether the handle holds a state.
 	[[nodiscard]] bool has_value() const { return ops_ != nullptr; }
+	/// @return The bytes the state's allocation holds (what a copy of the handle allocates): the state, and the heap
+	///         it names where its type declares heap_bytes(); none for an empty handle.
+	[[nodiscard]] std::size_t heap_bytes() const { return ops_ != nullptr ? ops_->bytes(state_) : 0; }
 	/// @brief The id of the plugin whose state this is; empty for an empty handle.
 	[[nodiscard]] PluginId plugin() const { return ops_ != nullptr ? ops_->id : PluginId{}; }
 
@@ -123,6 +126,7 @@ private:
 		void* (*clone)(const void*);
 		void (*destroy)(void*);
 		bool (*equal)(const void*, const void*);
+		std::size_t (*bytes)(const void*);
 		serialization::Value (*encode)(const void*, const CodecContext&);
 		std::expected<void, StateError> (*decode)(void*, const serialization::Value&, const CodecContext&);
 	};
@@ -138,6 +142,15 @@ private:
 	        [](const void* a, const void* b) {
 		        return *static_cast<const typename E::State*>(a) == *static_cast<const typename E::State*>(b);
 	        },
+	    .bytes = [](const void* s) -> std::size_t {
+		    const auto& state = *static_cast<const E::State*>(s);
+		    if constexpr (requires { state.heap_bytes(); }) {
+			    return sizeof(state) + state.heap_bytes();
+		    }
+		    else {
+			    return sizeof(state);
+		    }
+	    },
 	    .encode =
 	        [](const void* s, const CodecContext& context) {
 		        return E::encode(*static_cast<const typename E::State*>(s), context);

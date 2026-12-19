@@ -7,8 +7,10 @@
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "model/action/action.h"
@@ -16,6 +18,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/set_setting.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
@@ -30,11 +33,13 @@
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 
 #include <cstddef>
@@ -69,8 +74,7 @@ public:
 	UIType getUIType() override { return UIType::NONE; }
 };
 
-/// A view as the root UI for the leg's life, and with @p menu a menu up over it: a setting write records a step only
-/// with a menu up.
+/// A view as the root UI for the leg's life, and with @p menu a menu up over it, as a menu's write is made.
 struct ViewUp {
 	explicit ViewUp(bool menu = true) {
 		changeRootUI(&sessionView);
@@ -313,13 +317,111 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		spec::make_current(saved);
 	});
 
-	it("records no step for a setting write with no menu up, as a knob's push makes", _ {
+	it("records a step for a setting write with no menu up, as a knob's push makes", _ {
 		const ViewUp view{false};
 		SynthRig r;
+		const DelayType before = sound_effects(*r.f.song, r.slot).delay.type;
 		const std::size_t steps_before = steps();
 		expect(delay_type(r.where, "digital")).to_be_true();
 		expect(sound_effects(*r.f.song, r.slot).delay.type).to_equal(DelayType::Digital);
+		expect(steps() - steps_before).to_equal(std::size_t{1});
+		expect(undo()).to_be_true();
+		expect(sound_effects(*r.f.song, r.slot).delay.type).to_equal(before);
+	});
+
+	it("undoes a knob's push on the master chain, then the menu's step before it", _ {
+		const ViewUp view{false};
+		SynthRig r;
+		const bind::Addresses master{.chain = ChainAddress{ChainAddress::Kind::SONG, 0}};
+		const DelayType before = master_effects(*r.f.song).delay.type;
+		{
+			MenuStub menu;
+			expect(openUI(&menu)).to_be_true();
+			expect(delay_type(master, "analog")).to_be_true();
+			closeUI(&menu);
+			deluge::gui::shell_host::host_ports().writes->end_run(); // as the menu's exit ends its run
+		}
+		expect(delay_type(master, "digital")).to_be_true(); // the knob's push, at the root
+		expect(undo()).to_be_true();
+		expect(master_effects(*r.f.song).delay.type).to_equal(DelayType::Analog);
+		expect(undo()).to_be_true();
+		expect(master_effects(*r.f.song).delay.type).to_equal(before);
+	});
+
+	it("folds a menu's first range, a setup write, into the newest step", _ {
+		const ViewUp view;
+		SynthRig r;
+		auto& sound = *static_cast<SoundInstrument*>(r.f.instrument);
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
+		(void)sound.getOrCreateFirstRange(0);
+		deluge::edits::recordRanges(sound, 0);
+		actionLogger.deleteAllLogs();
+		const DelayType before = sound_effects(*r.f.song, r.slot).delay.type;
+		const std::vector<deluge::synth::SourceRange> ranges_before = spec::first_ranges(r.slot);
+		expect(delay_type(r.where, "digital")).to_be_true();
+		const std::size_t steps_before = steps();
+		std::vector<deluge::synth::SourceRange> ranges = ranges_before;
+		ranges[0].zone.end += 1000;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_ranges(
+		           r.slot, 0, ranges, {.kind = bind::RangesCause::Kind::Setup}))
+		    .to_be_true();
 		expect(steps()).to_equal(steps_before);
+		expect(undo()).to_be_true();
+		expect(sound_effects(*r.f.song, r.slot).delay.type).to_equal(before);
+		expect(spec::first_ranges(r.slot)[0].zone.end).to_equal(ranges_before[0].zone.end);
+	});
+
+	it("records an added range as a step of its own", _ {
+		const ViewUp view;
+		SynthRig r;
+		auto& sound = *static_cast<SoundInstrument*>(r.f.instrument);
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
+		(void)sound.getOrCreateFirstRange(0);
+		deluge::edits::recordRanges(sound, 0);
+		actionLogger.deleteAllLogs();
+		expect(delay_type(r.where, "digital")).to_be_true();
+		const std::size_t ranges_before = spec::first_ranges(r.slot).size();
+		expect(deluge::gui::shell_host::host_ports().sound_writes->insert_range(r.slot, 0, 0, 60, std::nullopt))
+		    .to_be_true();
+		expect(spec::first_ranges(r.slot).size()).to_equal(ranges_before + 1);
+		expect(undo()).to_be_true();
+		expect(spec::first_ranges(r.slot).size()).to_equal(ranges_before);
+		expect(sound_effects(*r.f.song, r.slot).delay.type).to_equal(DelayType::Digital);
+	});
+
+	it("keeps what there is to redo when a setting no step holds is written", _ {
+		const ViewUp view;
+		SynthRig r;
+		expect(delay_type(r.where, "digital")).to_be_true();
+		expect(undo()).to_be_true();
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		const deluge::project::SettingAddress song{};
+		const std::optional<deluge::serialization::Value> swing =
+		    deluge::project::read_setting(r.f.song->project, song, "swingInterval");
+		const int64_t interval = swing && swing->as_integer() == 4 ? 5 : 4;
+		deluge::edits::SetSetting edit{song, "swingInterval", deluge::serialization::Value::make_integer(interval)};
+		expect(deluge::gui::shell_host::setting_applied(edit, deluge::gui::shell_host::setting_run(std::string{"swing"})))
+		    .to_be_true();
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		expect(steps()).to_equal(std::size_t{0});
+	});
+
+	it("names a kit row as a setup write, with no step of its own", _ {
+		const ViewUp view;
+		spec::SongFixture f = spec::make_kit_song();
+		Song* const saved = currentSong;
+		spec::make_current(f.song);
+		auto* drum = spec::add_drum<SoundDrum>(f);
+		actionLogger.deleteAllLogs();
+		const bind::Target name{
+		    .kind = bind::Target::Kind::MODEL, .path = "name", .group = deluge::project::SettingGroupId::LANE};
+		const bind::Addresses where{.lane = deluge::project::LaneAddress{.kit_id = *f.instrument->id(),
+		                                                                 .drum_id = *drum->id()}};
+		expect(deluge::gui::shell_host::host_ports().writes->write_text(name, where, "REC1", bind::WriteCause::Setup))
+		    .to_be_true();
+		expect(steps()).to_equal(std::size_t{0});
+		actionLogger.deleteAllLogs();
+		spec::make_current(saved);
 	});
 
 	it("counts a setting step by the part it changed", _ {
@@ -328,8 +430,10 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const std::size_t held = actionLogger.undo_memory_bytes();
 		expect(delay_type(r.where, "digital")).to_be_true();
 		const std::size_t step_bytes = actionLogger.undo_memory_bytes() - held;
-		expect(step_bytes).to_be_greater_than(std::size_t{0});
-		expect(step_bytes).to_be_less_than(sizeof(Action) + kSlotPartBytes + 512);
+		// The instrument part's state is a copy of its own, which the step holds and counts
+		expect(step_bytes).to_be_greater_than(sizeof(deluge::instruments::classic::SoundState));
+		expect(step_bytes).to_be_less_than(sizeof(Action) + kSlotPartBytes
+		                                   + sizeof(deluge::instruments::classic::SoundState) + 512);
 	});
 });
 // clang-format on

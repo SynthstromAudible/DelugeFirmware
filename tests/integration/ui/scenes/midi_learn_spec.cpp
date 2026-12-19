@@ -1588,6 +1588,43 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		deluge::test::make_current(saved);
 	});
 
+	it("records no step for a bare press and release on a thing with nothing learned", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		deluge::test::make_current(fixture.song);
+		actionLogger.deleteAllLogs();
+
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), true);
+		rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), false);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		deluge::test::make_current(saved);
+	});
+
+	it("records no step for learning again the note a thing has learned", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		deluge::test::make_current(fixture.song);
+
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		const auto learn = [&] {
+			rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), true);
+			rig.ml.note_on_received(deluge::midi::id_of(cables().b), 5, 61, 127);
+			rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), false);
+		};
+		learn();
+		actionLogger.deleteAllLogs();
+		learn();
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		deluge::test::make_current(saved);
+	});
+
 	it("redoes a learn", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);

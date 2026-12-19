@@ -37,6 +37,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/set_setting.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -427,7 +428,7 @@ bool HostEditSink::reset_param_values(const project::OwnerKey& set) {
 }
 
 bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, const Addresses& where,
-                              std::string_view text) {
+                              std::string_view text, deluge::ui::scenes::bind::WriteCause cause) {
 	if (currentSong == nullptr) {
 		return false;
 	}
@@ -441,7 +442,14 @@ bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, co
 		return false;
 	}
 	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
+	if (cause == deluge::ui::scenes::bind::WriteCause::Setup) {
+		return counted_apply(edit); // a scene's setup: no gesture's step, it folds into the newest
+	}
 	return counted_setting(edit, setting_run(std::pair{*address, std::string{target.path}}));
+}
+
+void HostEditSink::end_run() {
+	edits::end_setting_run();
 }
 
 void HostEditSink::set_default_audio_input_channel(int32_t channel) {

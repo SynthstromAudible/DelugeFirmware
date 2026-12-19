@@ -589,7 +589,8 @@ struct RecordingWrites final : WriteSink {
 	bool write(const WriteRequest& request) override;
 	bool delete_automation(const project::ParamAddress& address) override;
 	bool reset_param_values(const project::OwnerKey& set) override;
-	bool write_text(const Target& target, const Addresses& where, std::string_view text) override;
+	bool write_text(const Target& target, const Addresses& where, std::string_view text,
+	                WriteCause cause = WriteCause::Gesture) override;
 	void set_default_audio_input_channel(int32_t channel) override;
 	void set_song_threshold_recording(int32_t mode) override;
 	void set_reverb_sidechain_sync_type(plugin::SyncType type) override;

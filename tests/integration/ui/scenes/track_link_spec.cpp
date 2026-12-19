@@ -255,7 +255,7 @@ describe track_link("Track Link (the flag)", ${
 		nullifyUIs();
 	});
 
-	it("toggling changes no value and records no step, but ends the open one", _ {
+	it("toggling changes no value, ends the open step and records its own", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		changeRootUI(&sessionView);
 		actionLogger.deleteAllLogs();
@@ -271,7 +271,9 @@ describe track_link("Track Link (the flag)", ${
 		bindings::write(nodes::kTrackLink, menu_at(*f.song, f.clip), 1);
 		expect(f.song->project.baselines.param(OwnerId::instrument(*f.instrument->id()), ip::kLpfFrequency))
 		    .to_equal(lpf);
-		expect(actionLogger.firstAction[BEFORE]).to_equal(turned);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_equal(turned);
+		expect(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->nextAction : nullptr)
+		    .to_equal(turned);
 		expect(turned->openForAdditions).to_equal(false);
 		actionLogger.deleteAllLogs();
 		nullifyUIs();

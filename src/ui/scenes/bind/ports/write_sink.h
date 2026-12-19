@@ -32,6 +32,10 @@ struct WriteRequest {
 /// @brief Whose effect settings a write names: a sound's slot, or a chain.
 using ui::controls::EffectOwner;
 
+/// @brief Who made a write: the user's gesture, an undo step of its own; or a scene's setup (the recorder naming the
+/// row it records into), which folds into the newest step.
+enum class WriteCause : uint8_t { Gesture, Setup };
+
 /// @brief Takes a menu's writes. The app's sink applies each as the target's Edit; a spec's fake records them.
 class WriteSink {
 public:
@@ -49,8 +53,12 @@ public:
 	virtual bool reset_param_values(const project::OwnerKey& set) = 0;
 	/// @brief Write @p text to the TEXT row @p target names (a MODEL target: a clip's, track's or lane's name, a MIDI
 	/// track's device definition file) on the owner @p where names.
+	/// @param cause Who made it.
 	/// @return Whether it was taken.
-	virtual bool write_text(const Target& target, const Addresses& where, std::string_view text) = 0;
+	virtual bool write_text(const Target& target, const Addresses& where, std::string_view text,
+	                        WriteCause cause = WriteCause::Gesture) = 0;
+	/// @brief End the run of writes under way (a menu closed): the next write of the same setting is a step of its own.
+	virtual void end_run() {}
 	/// @brief Make @p channel (an index of the input channel words) the input a new audio track starts on: the song's
 	/// unsaved default, which the audio-source menu sets to whatever it last picked.
 	virtual void set_default_audio_input_channel(int32_t channel) = 0;

@@ -174,6 +174,12 @@ void record_inverse(Action& step, Inverse inverse);
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured,
                   std::optional<RunKey> run = std::nullopt);
 
+/// @brief Folds @p captured, the versions owner records held either side of an edit made with no step of its own (a
+///        write no gesture made: a menu's setup, a take's name, the render's queued table writes), into the newest
+///        step, so the history holds every edit of a captured record and no held step finds its record changed behind
+///        it. The redo history ends, as any edit's does. With no step, nothing holds the records.
+void fold_into_newest(::Song& song, project::CapturedVersions captured);
+
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {
 	ActionType type;         ///< The step's type.

@@ -393,9 +393,14 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		Rename rename{{{*f.output->id(), "renamed"}}};
 		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE); // the step holds the output's record
 		{
-			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // as the view's edit writes
-			deluge::model::setChainView(*owner, deluge::effects::ModFxParam::Feedback,
-			                            deluge::effects::FilterType::Hpf);
+			// As the view's edit writes, with no step of its own: its record folds into the newest step
+			deluge::project::VersionCapture frame{f.song->project};
+			{
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+				deluge::model::setChainView(*owner, deluge::effects::ModFxParam::Feedback,
+				                            deluge::effects::FilterType::Hpf);
+			}
+			deluge::edits::fold_into_newest(*f.song, frame.take());
 		}
 		const deluge::project::FxChain* live = owner->view->bound();
 		expect(live).not_().to_be_null();

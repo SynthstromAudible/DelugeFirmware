@@ -68,7 +68,18 @@ struct PairTuple<StoreList<S...>> {
 	return kind == LaneWrite::Edit || kind == LaneWrite::RecordingCommit;
 }
 
+/// @return How many capture frames are open, any store list's.
+[[nodiscard]] inline int& open_frames() {
+	static int open = 0;
+	return open;
+}
+
 } // namespace capture_detail
+
+/// @return Whether a capture frame is open: a write made now is noted by it (or shielded from an outer one).
+[[nodiscard]] inline bool capture_open() {
+	return capture_detail::open_frames() > 0;
+}
 
 /// @brief The records a step replaced, each as its pair of versions, store by store of @p List.
 template <class List>
@@ -110,6 +121,7 @@ public:
 	enum class Keeps : uint8_t { Versions, Nothing };
 
 	explicit BasicVersionCapture(Song& model, Keeps keeps = Keeps::Versions) : model_{model} {
+		++capture_detail::open_frames();
 		for_each_store(List{}, [&]<class S>(S /*store*/) {
 			std::get<capture_detail::IndexOf<S, List>::value>(outer_) =
 			    S::on_noted(model_, {.note = keeps == Keeps::Versions ? &note<S> : &ignore<S>, .context = this});
@@ -119,6 +131,7 @@ public:
 		for_each_store(List{}, [&]<class S>(S /*store*/) {
 			(void)S::on_noted(model_, std::get<capture_detail::IndexOf<S, List>::value>(outer_));
 		});
+		--capture_detail::open_frames();
 	}
 	BasicVersionCapture(const BasicVersionCapture&) = delete;
 	BasicVersionCapture& operator=(const BasicVersionCapture&) = delete;

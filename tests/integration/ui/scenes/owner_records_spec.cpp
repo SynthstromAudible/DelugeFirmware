@@ -65,7 +65,7 @@ describe owner_records("the engine's owner records", ${
 		spec::SongFixture b = spec::make_synth_song();
 		expect(a.instrument->id()).to_equal(b.instrument->id(), "the two songs' first outputs share an id");
 		{
-			const LaneWriteScope scope{LaneWrite::Edit};
+			const LaneWriteScope scope{LaneWrite::Fresh}; // the record's own write, no step's
 			a.instrument->writeDoc()->identity.write().name = "A";
 			b.instrument->writeDoc()->identity.write().name = "B";
 		}
@@ -85,7 +85,7 @@ describe owner_records("the engine's owner records", ${
 		const uint8_t before = drum->note();
 		const auto held = f.song->project.drum_structure.version(*drum->id());
 		{
-			const LaneWriteScope scope{LaneWrite::Edit};
+			const LaneWriteScope scope{LaneWrite::Fresh}; // the record's own write, no step's
 			drum->writeDoc()->identity.write().note = static_cast<uint8_t>(before + 1);
 		}
 		expect(std::pair{drum->note(), held->identity->note}).to_equal(std::pair{static_cast<uint8_t>(before + 1), before});
@@ -98,7 +98,7 @@ describe owner_records("the engine's owner records", ${
 		const uint8_t before = drum->channel();
 		const auto held = f.song->project.drum_structure.version(*drum->id());
 		{
-			const LaneWriteScope scope{LaneWrite::Edit};
+			const LaneWriteScope scope{LaneWrite::Fresh}; // the record's own write, no step's
 			drum->writeDoc()->identity.write().channel = static_cast<uint8_t>(before + 1);
 		}
 		expect(std::pair{drum->channel(), held->identity->channel}).to_equal(std::pair{static_cast<uint8_t>(before + 1), before});
@@ -203,7 +203,7 @@ describe owner_records("the engine's owner records", ${
 		MIDIDrum* current = spec::add_drum<MIDIDrum>(b);
 		expect(outgoing->id()).to_equal(current->id(), "the two songs' rows share an id");
 		{
-			const LaneWriteScope scope{LaneWrite::Edit};
+			const LaneWriteScope scope{LaneWrite::Fresh}; // the record's own write, no step's
 			current->writeDoc()->identity.write().name = "kept";
 		}
 		spec::make_current(b.song);
@@ -223,7 +223,7 @@ describe owner_records("the engine's owner records", ${
 		spec::SongFixture f = spec::make_synth_song();
 		const auto held = f.song->project.output_structure.version(*f.instrument->id());
 		{
-			const LaneWriteScope scope{LaneWrite::Edit};
+			const LaneWriteScope scope{LaneWrite::Fresh}; // the record's own write, no step's
 			f.instrument->writeDoc()->identity.write().name = "renamed";
 		}
 		const deluge::project::DocOutput& now = *f.instrument->doc();

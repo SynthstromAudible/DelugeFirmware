@@ -3,7 +3,7 @@
 #include "gui/ui/shell_host/ports.h"
 #include "model/action/action_logger.h"
 #include "model/edits/reversible_edit.h"
-#include "modulation/action/action_type.h"
+#include "model/edits/setting_step.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
@@ -71,10 +71,7 @@ void learns_changed() {
 	base::notify::raise(base::notify::Dirty::GridSidebar);
 }
 
-/// A learn's or unlearn's undo step: its own, never part of a run, wherever it was made (a pad's learn is the root
-/// view's).
-constexpr edits::StepOpening kLearnStep{
-    .type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED, .from_menu = true};
+using edits::kLearnStep;
 
 /// The learns, applied to the current song.
 class HostLearnSink final : public deluge::ui::scenes::bind::LearnSink {

@@ -10,6 +10,7 @@
 #include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
@@ -83,7 +84,8 @@ public:
 		}
 		if (std::optional<deluge::instruments::classic::DxPatchState> changed = sound->dx7Patch.state()) {
 			changed->params[155] ^= static_cast<uint8_t>(1 << op); // the op switches: one bit per op, as opSwitch reads
-			deluge::edits::dxPatchFor(*sound, *changed);
+			// The user's toggle: a step of its own
+			deluge::edits::dxPatchFor(*sound, *changed, deluge::edits::setting_step(deluge::edits::next_setting_run()));
 		}
 	}
 

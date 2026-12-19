@@ -33,32 +33,6 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 0> kOwed{};
 
 /// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
-    // A MIDI learn is an undo step here (P5-5 2a), its own; main recorded none, so the history holds one more from it
-    // on.
-    {.run = "learn_mute_and_audition (stopped)",
-	 .step = 5,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
-    {.run = "learn_mute_and_audition (playing)",
-	 .step = 5,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
-    {.run = "learn_held_audition_kit (stopped)",
-	 .step = 3,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
-    {.run = "learn_held_audition_kit (playing)",
-	 .step = 3,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
     // The guest's popup legacy raised again as the guest closed, handing it to its own display: the shell keeps it
     // over the root instead, as main's one display keeps it.
     {.run = "walk 1 (stopped)", .step = 50, .field = "popups", .legacy = "popup Select Note"},

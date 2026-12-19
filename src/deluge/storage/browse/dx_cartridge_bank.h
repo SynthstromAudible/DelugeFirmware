@@ -1,5 +1,7 @@
 #pragma once
 
+#include "model/edits/reversible_edit.h"
+
 import std.compat;
 
 class DX7Cartridge;
@@ -25,6 +27,7 @@ bool loadDxCartridgeBytes(std::span<std::byte> bytes);
 /// @param sound     The sound; nothing is loaded unless it is in DX7 mode.
 /// @param cartridge The bank.
 /// @param program   The program index, below `cartridge.numPatches()`.
-void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program);
+void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program,
+                   const std::optional<deluge::edits::StepOpening>& step = std::nullopt);
 
 } // namespace deluge::storage::browse

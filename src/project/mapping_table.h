@@ -95,6 +95,8 @@ public:
 	/// @param mapping The binding to learn.
 	/// @return The entry that now holds it.
 	Mapping& learn(Mapping mapping);
+	/// @return Whether learn(@p mapping) would change nothing: the table holds it already, as learn() would leave it.
+	[[nodiscard]] bool holds(const Mapping& mapping) const;
 	/// @brief Append @p mapping as it is, after the last: for a reader restoring a table it wrote, whose entries are
 	/// already what learning made them.
 	/// @param mapping The mapping.

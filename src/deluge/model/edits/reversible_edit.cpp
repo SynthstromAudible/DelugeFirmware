@@ -10,6 +10,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/instrument/kit_reconciler.h"
+#include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
@@ -110,6 +111,19 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 		static_cast<RecordPairs&>(*pairs).set_run(*run);
 	}
 	add_inverse(step, std::move(pairs));
+}
+
+void fold_into_newest(::Song& song, project::CapturedVersions captured) {
+	if (captured.empty()) {
+		return;
+	}
+	Action* const newest = actionLogger.firstAction[BEFORE];
+	if (newest == nullptr) {
+		song.live.drum_hibernation.let_go_unheld(song); // no step holds what it replaced
+		return;
+	}
+	actionLogger.deleteLog(AFTER);
+	record_pairs(*newest, song, std::move(captured));
 }
 
 void record_inverse(Action& step, Inverse inverse) {
@@ -272,8 +286,68 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 }
 
 Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
-	EditInStep in_step{edit};
-	return apply_opening(ctx, in_step, opening, step, opening.run);
+	if (opening.owner) {
+		EditInStep in_step{edit};
+		return apply_opening(ctx, in_step, opening, step, opening.run);
+	}
+	if (project::capture_open()) {
+		// Inside another edit's step (its frame is open): this edit is part of that one, which holds what it replaces
+		if (step != nullptr) {
+			*step = nullptr;
+		}
+		return apply(ctx, edit);
+	}
+	deluge::modulation::LaneOperation operation;
+	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
+	// The table writes the render queued are no gesture's: they land before the step's frame, folding into the newest
+	if (!project::capture_open()) {
+		project::VersionCapture frame{ctx.model};
+		{
+			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			(void)deluge::bridge::applyPendingMappingOps(ctx.song);
+		}
+		fold_into_newest(ctx.song, frame.take());
+	}
+	if (opening.require_step && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
+		if (step != nullptr) {
+			*step = nullptr;
+		}
+		return Error::UNSPECIFIED; // refused before anything changed, keeping what there is to redo
+	}
+	// The edit first, its records noted; the step opens after, and only for an edit that changed a record a step holds:
+	// one that changed nothing, or only what no step holds yet, leaves the history (and what there is to redo) alone
+	project::CapturedVersions captured;
+	Error error = Error::NONE;
+	{
+		project::VersionCapture frame{ctx.model};
+		{
+			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			error = edit.apply(ctx);
+		}
+		captured = frame.take();
+	}
+	Action* opened = nullptr;
+	if (!captured.empty()) {
+		const Action* const newest = actionLogger.firstAction[BEFORE];
+		if (opening.join_same_scope_only && newest != nullptr && newest->type == opening.type
+		    && !(opening.run && holds_run(*newest, *opening.run))) {
+			actionLogger.closeAction(opening.type); // another setting's run: a step of its own
+		}
+		opened = actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
+		if (opened != nullptr) {
+			record_pairs(*opened, ctx.song, std::move(captured), opening.run);
+		}
+		else {
+			fold_into_newest(ctx.song, std::move(captured)); // no step could open: the newest holds it
+		}
+	}
+	if (error == Error::NONE) {
+		edit.emitEvent(ctx);
+	}
+	if (step != nullptr) {
+		*step = error == Error::NONE ? opened : nullptr;
+	}
+	return error;
 }
 
 } // namespace deluge::edits

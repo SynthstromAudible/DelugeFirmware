@@ -1337,48 +1337,6 @@ void write_presets_once() {
 	}
 }
 
-/// @brief The differences from the frozen frames the runs show for a named reason.
-constexpr auto kNamed = std::to_array<diff::NamedDifference>({
-    // A MIDI learn is an undo step here (P5-5 2a), its own; main recorded none, so the history holds one more from it
-    // on.
-    {.run = "learn_hold_synth (stopped)",
-	 .step = 3,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
-    {.run = "learn_hold_synth (playing)",
-	 .step = 3,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
-    {.run = "learn_midi_cv (stopped)",
-	 .step = 3,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
-    {.run = "learn_midi_cv (stopped)",
-	 .step = 5,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=2",
-	 .steps_added = 1},
-    {.run = "learn_midi_cv (playing)",
-	 .step = 3,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=1",
-	 .steps_added = 1},
-    {.run = "learn_midi_cv (playing)",
-	 .step = 5,
-	 .field = "model",
-	 .legacy = "undo=0",
-	 .scene = "undo=2",
-	 .steps_added = 1},
-});
-
 } // namespace
 
 // clang-format off
@@ -1432,7 +1390,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 				}
 				diff::FrozenSide oracle{want};
 				ScreenLeftOut checked{scene, want, lc, playing};
-				expect(diff::report_named(compared, diff::run_named(compared, oracle, checked, kNamed))).to_equal(std::string{});
+				expect(diff::report(compared, diff::run(compared, oracle, checked))).to_equal(std::string{});
 			}
 		}
 	});

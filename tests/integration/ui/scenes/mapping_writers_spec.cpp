@@ -10,6 +10,7 @@
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
@@ -37,6 +38,7 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 #include "support/midi_live_group.h"
 #include "support/spec_device.h"
 
@@ -545,6 +547,31 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		expect(storeSaw(knob, source, 31)).to_be_false();
 		expect(f.song->project.mappings.find(knob)).to_be_null();
 		expect(indexedKnobs(*f.song, knob.owner, 1, 74).size()).to_equal(size_t{0}, "the knobs on CC 74");
+	});
+
+	it("undoes a menu's knob learn as a step of its own, then the learn before it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Song* const saved = currentSong;
+		deluge::test::make_current(f.song);
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		const OwnerParamTarget volume_knob{{ControlsAddress::Kind::OUTPUT, *f.instrument->id()},
+		                                   patched(params::LOCAL_VOLUME)};
+		const OwnerParamTarget pan_knob{{ControlsAddress::Kind::OUTPUT, *f.instrument->id()},
+		                                patched(params::LOCAL_PAN)};
+		actionLogger.deleteAllLogs();
+		expect(deluge::edits::learnKnobFor(&sound, deluge::modulation::knobParam(params::LOCAL_VOLUME),
+		                                   &MIDIDeviceManager::dinMIDIPorts, 74, 1))
+		    .to_be_true();
+		expect(deluge::edits::learnKnobFor(&sound, deluge::modulation::knobParam(params::LOCAL_PAN),
+		                                   &MIDIDeviceManager::dinMIDIPorts, 75, 1))
+		    .to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(f.song->project.mappings.find(pan_knob)).to_be_null();
+		expect(f.song->project.mappings.find(volume_knob)).not_().to_be_null();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(f.song->project.mappings.find(volume_knob)).to_be_null();
+		actionLogger.deleteAllLogs();
+		deluge::test::make_current(saved);
 	});
 
 	it("rebinds a menu's knob heard again from another device while inputs are not told apart", _ {

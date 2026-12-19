@@ -1,6 +1,5 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "base/error.h"
-#include "gui/ui/root_ui.h" // IWYU pragma: keep — host-app: comparison of distinct pointer types ('UI *' and 'RootUI *')
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
@@ -61,9 +60,6 @@
 #include "gui/ui/shell_host/view_actions.h"
 #include "gui/ui/shell_host/view_leds.h"
 #include "gui/ui/shell_host/waveforms.h"
-#include "gui/ui/ui.h"
-#include "model/action/action_logger.h"
-#include "modulation/action/action_type.h"
 
 #include "base/error.h"
 #include "board_config.h"
@@ -76,6 +72,7 @@
 #include "gui/views/arranger_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/song/song.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -209,21 +206,8 @@ bool applied(edits::Edit& edit, edits::StepOpening opening) {
 	return edits::apply(ctx, edit, opening) == Error::NONE;
 }
 
-uint64_t next_setting_run() {
-	static uint64_t next = 0;
-	return ++next;
-}
-
 Error setting_apply(edits::Context& ctx, edits::Edit& edit, uint64_t run) {
-	if (getCurrentUI() == getRootUI()) {
-		return edits::apply(ctx, edit); // no menu up: a knob's push or a root view's write, which records no step
-	}
-	return edits::apply(ctx, edit,
-	                    edits::StepOpening{.type = ActionType::SETTING_EDIT,
-	                                       .addition = ActionAddition::ALLOWED,
-	                                       .join_same_scope_only = true,
-	                                       .from_menu = true,
-	                                       .run = edits::RunKey{.key = edits::MergeKey::SETTING_RUN, .scope = run}});
+	return edits::apply(ctx, edit, edits::setting_step(run));
 }
 
 bool setting_applied(edits::Edit& edit, uint64_t run) {

@@ -96,16 +96,24 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Records by address.** An effects binding finds its chain's record at each read (`EffectsBinding::Source`), so
       no engine object holds a pointer into a record a restore replaces.
     - **Recorded where an Edit is applied.** `edits::apply(ctx, edit, StepOpening)` opens or joins the step, runs any
-      plain forward `Edit` in a capture frame under `LaneWrite::Edit`, and records the frame's pairs (`EditInStep`):
-      whether an edit is undoable is the caller's choice of opening, and no Edit class changes for it. A run
-      (`StepOpening::run`, a `RunKey`) joins only the newest step holding the same run, and a step it opened that
-      ends up empty is dropped.
-    - **Menu steps.** A setting, effect or source write made with a menu up (a UI over the root view) is a
-      `SETTING_EDIT` step: the writes of one setting in a row (`setting_run(id)`, by the setting's address and path)
-      are one step, so ten detents undo at once. The same write from the root view (a knob's push, the audio clip's
-      select encoder) records nothing, as on main, and a menu making the first range it edits is setup
-      (`RangesCause::Kind::Setup`). A MIDI learn or unlearn (the mapping table's) is a step of its own wherever it is
-      made. BACK at the view undoes the newest of these as of any other step.
+      plain forward `Edit` in a capture frame under `LaneWrite::Edit`, and records the frame's pairs: whether an edit
+      is undoable is the caller's choice of opening, and no Edit class changes for it. A plain `Edit`'s step opens
+      after it is applied, and only when it changed a record a step holds: a write that changed nothing, or only what
+      no step holds yet (a song, clip or note row setting), opens none and keeps what there is to redo. A run
+      (`StepOpening::run`, a `RunKey`) joins only the newest step holding the same run.
+    - **Every edit of a captured record is held.** A user's gesture opens its step (`model/edits/setting_step.h`:
+      `setting_step(run)`, `kLearnStep`). A write no gesture made (a menu making the first range it edits, the
+      recorder naming its row, a load naming its track, the render's queued table writes) is applied with no opening,
+      and `edits::apply(ctx, edit)` folds what it replaced into the newest step (`fold_into_newest`): no held step finds
+      its record changed behind it, which would make its undo refuse and strand every older step. An edit applied
+      inside another edit's step is part of that one. The scene specs fail a file whose edits of a captured record no
+      step or fold holds (`RECORD-EDIT-AUDIT`).
+    - **Setting steps.** A setting, effect or source write is a `SETTING_EDIT` step wherever it is made: a menu's turn,
+      a gold knob's push, the audio clip's select encoder. The writes of one setting in a row (`setting_run(id)`, by
+      the setting's address and path) are one step, so ten detents undo at once; a menu's exit ends the run. Adding,
+      deleting or recording into a range, a DX patch's turn, toggle or load, a CC's label and a knob's CC turn are
+      steps too. A MIDI learn or unlearn (a pad's or a knob's) is a step of its own wherever it is made, and one that
+      changes nothing records none. BACK at the view undoes the newest of these as of any other step.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the

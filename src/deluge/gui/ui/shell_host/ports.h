@@ -3,6 +3,7 @@
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/setting_step.h"
 
 import std.compat;
 
@@ -29,26 +30,11 @@ void install_scene_ports();
 /// @return Whether it applied.
 [[nodiscard]] bool applied(edits::Edit& edit, edits::StepOpening opening);
 
-/// @return A run serial no write has had before.
-[[nodiscard]] uint64_t next_setting_run();
+using edits::setting_run;
 
-/// @brief The run a setting write of @p id belongs to: the last write's, when it was of the same @p id, else a new one.
-/// A run of writes of one setting is one undo step; a write of another starts the next.
-/// @param id What the write is of (its owner and path), equality-comparable.
-template <class Id>
-[[nodiscard]] uint64_t setting_run(const Id& id) {
-	static std::optional<Id> last;
-	static uint64_t serial = 0;
-	if (!last || !(*last == id)) {
-		last = id;
-		serial = next_setting_run();
-	}
-	return serial;
-}
-
-/// @brief Applies @p edit, a setting write, in @p ctx: with a menu up (a UI over the root view) as an undo step, a run
-/// of writes of one setting (@p run, from setting_run()) joining the step the run's first opened; else unrecorded, as a
-/// knob's push or a root view's own write is.
+/// @brief Applies @p edit, a user's setting write (a menu's turn, a knob's push), in @p ctx as an undo step: a run of
+/// writes of one setting (@p run, from setting_run()) joins the step the run's first opened. A write that changes no
+/// record a step holds (a setting the history does not hold yet) opens none.
 /// @return The edit's error.
 [[nodiscard]] Error setting_apply(edits::Context& ctx, edits::Edit& edit, uint64_t run);
 

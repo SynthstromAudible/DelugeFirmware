@@ -25,7 +25,6 @@
 /// legacy, puts the song back, then plays it into the scene. The README beside this file says how a view's spec
 /// writes its two sides and its cases.
 
-#include "cctype"
 #include "support/popup_capture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -33,6 +32,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -602,7 +602,10 @@ private:
 			count = (count * 10) + static_cast<uint32_t>(frame.model[to] - '0');
 			++to;
 		}
-		frame.model.replace(from, to - from, std::to_string(count >= steps ? count - steps : 0));
+		if (count < steps) {
+			return frame; // fewer steps than the named ones added: left as it is, so it differs where it should
+		}
+		frame.model.replace(from, to - from, std::to_string(count - steps));
 		return frame;
 	}
 

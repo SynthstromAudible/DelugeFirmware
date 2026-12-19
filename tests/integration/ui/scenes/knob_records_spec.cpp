@@ -9,6 +9,7 @@
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/lane_target.h"
 
@@ -507,7 +508,7 @@ describe knob_records("the knob records, by Edit", ${
 		deluge::test::make_current(before);
 	});
 
-	it("a knob's move is refused where the menu changed its CC since", _ {
+	it("undoes a menu's CC change after a knob's move, then the move", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		const deluge::ui::scenes::spec::learned::RootView root; // the clip view's gesture: a step may open
 		Song* const before = currentSong;
@@ -517,17 +518,26 @@ describe knob_records("the knob records, by Edit", ${
 		expect(deluge::edits::modKnobCCFor(track, 0, ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 74}))
 		    .to_be_true();
 		actionLogger.deleteAllLogs();
-		expect(deluge::edits::moveModKnobCCFor(track, 0, 1).has_value()).to_be_true();
+		const std::optional<int32_t> moved = deluge::edits::moveModKnobCCFor(track, 0, 1);
+		expect(moved.has_value()).to_be_true();
 		const ModKnobCc thirty{.kind = ModKnobCc::Kind::NUMBER, .number = 30};
-		expect(deluge::edits::modKnobCCFor(track, 0, thirty)).to_be_true();
-		(void)actionLogger.undo();
-		expect(midi->doc()->mod_knob_ccs[0]).to_equal(thirty);
-		expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(30);
+		expect(deluge::edits::modKnobCCFor(track, 0, thirty,
+		                                   deluge::edits::setting_step(deluge::edits::next_setting_run())))
+		    .to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		if (moved) {
+			expect(midi->doc()->mod_knob_ccs[0])
+			    .to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = static_cast<uint8_t>(*moved)});
+			expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(*moved);
+		}
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(midi->doc()->mod_knob_ccs[0]).to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 74});
+		expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(74);
 		actionLogger.deleteAllLogs();
 		deluge::test::make_current(before);
 	});
 
-	it("a knob's move undoes past another knob's menu change", _ {
+	it("undoes another knob's menu change, then a knob's move before it", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		const deluge::ui::scenes::spec::learned::RootView root; // the clip view's gesture: a step may open
 		Song* const before = currentSong;
@@ -537,14 +547,19 @@ describe knob_records("the knob records, by Edit", ${
 		const ModKnobCc seventy_four{.kind = ModKnobCc::Kind::NUMBER, .number = 74};
 		expect(deluge::edits::modKnobCCFor(track, 0, seventy_four)).to_be_true();
 		actionLogger.deleteAllLogs();
+		const ModKnobCc knob_one = midi->doc()->mod_knob_ccs[1];
+		const int32_t knob_one_sends = midi->modKnobCCAssignments[1];
 		expect(deluge::edits::moveModKnobCCFor(track, 0, 1).has_value()).to_be_true();
 		const ModKnobCc thirty_one{.kind = ModKnobCc::Kind::NUMBER, .number = 31};
-		expect(deluge::edits::modKnobCCFor(track, 1, thirty_one)).to_be_true();
-		(void)actionLogger.undo();
+		expect(deluge::edits::modKnobCCFor(track, 1, thirty_one,
+		                                   deluge::edits::setting_step(deluge::edits::next_setting_run())))
+		    .to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(midi->doc()->mod_knob_ccs[1]).to_equal(knob_one);
+		expect(static_cast<int32_t>(midi->modKnobCCAssignments[1])).to_equal(knob_one_sends);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(midi->doc()->mod_knob_ccs[0]).to_equal(seventy_four);
 		expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(74);
-		expect(midi->doc()->mod_knob_ccs[1]).to_equal(thirty_one);
-		expect(static_cast<int32_t>(midi->modKnobCCAssignments[1])).to_equal(31);
 		actionLogger.deleteAllLogs();
 		deluge::test::make_current(before);
 	});

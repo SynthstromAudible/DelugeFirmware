@@ -150,6 +150,9 @@ private:
 		if (noted_.hook.note != nullptr) {
 			noted_.hook.note(std::monostate{}, record_.version(), noted_.hook.context);
 		}
+		else {
+			note_unheld_record_edit();
+		}
 	}
 
 	Record<T> record_;
@@ -309,6 +312,9 @@ private:
 	void note(const Key& key, const Shared<T>& before) const {
 		if (noted_.hook.note != nullptr) {
 			noted_.hook.note(key, before, noted_.hook.context);
+		}
+		else {
+			note_unheld_record_edit();
 		}
 	}
 	void tell(const Key& key) const {

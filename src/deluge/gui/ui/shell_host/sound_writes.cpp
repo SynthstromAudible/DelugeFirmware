@@ -16,6 +16,7 @@
 #include "model/edits/set_source_ranges.h"
 #include "model/edits/set_velocity_to_level.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/setting_apply.h"
@@ -106,7 +107,9 @@ public:
 		if (previous_top && at > 0) {
 			ranges[at - 1].top_note = *previous_top;
 		}
-		const Error error = edits::rangesFor(*sound, source, std::move(ranges));
+		// The user's add: a step of its own
+		const Error error =
+		    edits::rangesFor(*sound, source, std::move(ranges), edits::setting_step(edits::next_setting_run()));
 		if (error == Error::INSUFFICIENT_RAM) {
 			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		}
@@ -130,7 +133,9 @@ public:
 		if (lower_top && index > 0) {
 			ranges[index - 1].top_note = *lower_top;
 		}
-		return edits::rangesFor(*sound, source, std::move(ranges)) == Error::NONE;
+		// The user's delete: a step of its own
+		return edits::rangesFor(*sound, source, std::move(ranges), edits::setting_step(edits::next_setting_run()))
+		       == Error::NONE;
 	}
 
 	bool attach_recording(project::SlotAddress slot, uint8_t source, uint16_t range, std::string_view path) override {
@@ -138,7 +143,7 @@ public:
 			return false;
 		}
 		edits::AttachRecordedSample edit{slot, source, range, std::string{path}};
-		return applied(edit);
+		return applied(edit, edits::setting_step(edits::next_setting_run())); // the user's take: a step of its own
 	}
 
 	bool write_dx_patch(project::SlotAddress slot, const instruments::classic::DxPatchState& patch) override {
@@ -148,8 +153,14 @@ public:
 		}
 		// The `SetDxPatch` Edit legacy's DX7 pages write through (`DxParam::setValue`,
 		// `origin/main:src/deluge/gui/menu_item/dx/param.cpp`), as an undo step
+		// A run of turns on one of the patch's params is one step; a turn of another param, its own
+		const std::optional<instruments::classic::DxPatchState> held = sound->dx7Patch.state();
+		size_t param = 0;
+		while (held && param < patch.params.size() && held->params[param] == patch.params[param]) {
+			param++;
+		}
 		edits::SetDxPatch edit{slot, patch};
-		return setting_applied(edit, setting_run(std::pair{slot, std::string_view{"dx"}}));
+		return setting_applied(edit, setting_run(std::tuple{slot, std::string_view{"dx"}, param}));
 	}
 
 	bool load_dx_program(project::SlotAddress slot, int32_t program) override {
@@ -159,7 +170,7 @@ public:
 		    || program >= bank->numPatches()) {
 			return false;
 		}
-		loadDxProgram(*sound, *bank, program);
+		loadDxProgram(*sound, *bank, program, edits::setting_step(edits::next_setting_run())); // the user's load
 		return true;
 	}
 
