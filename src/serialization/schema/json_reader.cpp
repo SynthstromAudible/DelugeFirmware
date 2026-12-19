@@ -72,6 +72,12 @@ template <typename T>
 	return value;
 }
 
+/// The heap @p text owns beyond its object: its capacity and terminator, or nothing while it is inline.
+[[nodiscard]] std::size_t heap_of(const std::string& text) {
+	constexpr std::size_t kInline = std::string{}.capacity();
+	return text.capacity() > kInline ? text.capacity() + 1 : 0;
+}
+
 } // namespace
 
 JsonReader::JsonReader(Source& source) : source_{source} {
@@ -108,15 +114,25 @@ void JsonReader::advance() {
 }
 
 void JsonReader::skip_whitespace() {
-	while (true) {
-		switch (byte()) {
-		case ' ':
-		case '\t':
-		case '\n':
-		case '\r':
-			advance();
-			break;
-		default:
+	// The run of whitespace left in each chunk at once: a song file is mostly indentation.
+	while (byte() != kEnd) {
+		std::size_t end = at_;
+		while (end < chunk_.size()) {
+			const char c = chunk_[end];
+			if (c == '\n') {
+				++line_;
+				column_ = 1;
+			}
+			else if (c == ' ' || c == '\t' || c == '\r') {
+				++column_;
+			}
+			else {
+				break;
+			}
+			++end;
+		}
+		at_ = end;
+		if (at_ < chunk_.size()) {
 			return;
 		}
 	}
@@ -139,11 +155,24 @@ void JsonReader::fail() {
 }
 
 void JsonReader::note_held() {
-	std::size_t held = (frames_.capacity() * sizeof(Frame)) + token_.capacity();
-	for (const std::string& key : keys_) {
-		held += sizeof(std::string) + key.capacity();
-	}
+	const std::size_t held = (frames_.capacity() * sizeof(Frame)) + (keys_.capacity() * sizeof(keys_.front()))
+	                         + keys_held_ + heap_of(token_);
 	peak_ = std::max(peak_, held);
+}
+
+std::string& JsonReader::key_at(std::size_t depth) {
+	if (keys_.capacity() == 0) {
+		keys_.reserve(kDepth);
+	}
+	if (keys_.size() <= depth) {
+		keys_.resize(depth + 1);
+	}
+	auto& key = keys_[depth];
+	if (!key) {
+		key = std::make_unique<std::string>();
+		keys_held_ += sizeof(std::string);
+	}
+	return *key;
 }
 
 bool JsonReader::read_to_end() {
@@ -235,9 +264,6 @@ void JsonReader::open(bool list, Token wanted) {
 		skip();
 	}
 	frames_.push_back({.list = list, .over = !is_wanted});
-	while (keys_.size() < frames_.size()) {
-		keys_.emplace_back();
-	}
 	note_held();
 }
 
@@ -279,9 +305,12 @@ std::optional<std::string_view> JsonReader::next_key() {
 	if (!step('}')) {
 		return std::nullopt;
 	}
-	std::string& key = keys_[frames_.size() - 1];
+	std::string& key = key_at(frames_.size() - 1);
+	const std::size_t held_before = heap_of(key);
 	key.clear();
-	if (byte() != '"' || !read_string(key)) {
+	const bool read = byte() == '"' && read_string(key);
+	keys_held_ += heap_of(key) - held_before;
+	if (!read) {
 		if (!error_) {
 			fail();
 		}
@@ -500,10 +529,16 @@ bool JsonReader::read_keyword(std::string_view keyword) {
 }
 
 bool JsonReader::read_digits() {
+	// The run of digits left in each chunk at once.
 	bool any = false;
 	while (is_digit(byte())) {
-		token_ += static_cast<char>(byte());
-		advance();
+		std::size_t end = at_;
+		while (end < chunk_.size() && is_digit(static_cast<unsigned char>(chunk_[end]))) {
+			++end;
+		}
+		token_.append(chunk_.substr(at_, end - at_));
+		column_ += static_cast<uint32_t>(end - at_);
+		at_ = end;
 		any = true;
 	}
 	return any;

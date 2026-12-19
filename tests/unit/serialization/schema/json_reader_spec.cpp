@@ -132,6 +132,27 @@ std::string list_of(std::size_t count) {
 	}
 	return text + "]";
 }
+/// A source that hands out @p text, then fails: a card read that errors partway.
+class FailingSource final : public deluge::serialization::Source {
+public:
+	explicit FailingSource(std::string_view text) : text_{text} {}
+	[[nodiscard]] std::string_view next() override { return std::exchange(text_, std::string_view{}); }
+	[[nodiscard]] bool failed() const override { return text_.empty(); }
+
+private:
+	std::string_view text_;
+};
+
+/// Allocations a JsonReader makes reading @p depth nested lists around one integer.
+std::size_t nested_allocations(std::size_t depth) {
+	const std::string text = std::string(depth, '[') + "1" + std::string(depth, ']');
+	TextSource source{text};
+	const std::size_t before = allocations();
+	JsonReader in{source};
+	std::string out;
+	dump(in, out);
+	return allocations() - before;
+}
 } // namespace
 
 // clang-format off
@@ -294,6 +315,43 @@ describe json_reader("the streaming JSON reader", ${
 		};
 		expect(peak(list_of(1000))).to_equal(peak(list_of(10)));
 		expect(peak(list_of(10))).not_().to_equal(std::size_t{0});
+	});
+	it("reads \\u escapes and a surrogate pair in a key and a text split at every byte the same as whole", _ {
+		const std::string_view text = R"({"k\ud83d\ude00\u00e9": "a\ud83d\ude00\u00e9\u20ac"})";
+		const std::string whole = stream_dump(text, 4096);
+		expect(whole).to_equal(std::string{"{\"k\U0001F600\u00e9\":t\"a\U0001F600\u00e9\u20ac\",},"});
+		for (std::size_t chunk = 1; chunk <= 16; ++chunk) {
+			expect(stream_dump(text, chunk)).to_equal(whole);
+		}
+	});
+
+	it("keeps lines and columns across runs of whitespace and digits split at every byte", _ {
+		const std::string_view text = "{\n\t\"a\": 12345,\n\t\t\"b\": 67890\n\t\"c\"}";
+		for (std::size_t chunk = 1; chunk <= 16; ++chunk) {
+			TextSource source{text, chunk};
+			JsonReader in{source};
+			std::string out;
+			dump(in, out);
+			expect(in.error()).to_equal(std::optional<ParseError>{ParseError{4, 2}});
+		}
+	});
+
+	it("reports a source that fails as malformed text, at where it stopped", _ {
+		FailingSource cut{R"({"a": [1, 2)"};
+		JsonReader in{cut};
+		std::string out;
+		dump(in, out);
+		expect(in.done()).to_equal(false);
+		expect(in.error()).to_equal(std::optional<ParseError>{ParseError{1, 12}});
+
+		FailingSource after{R"({"a": 1})"};
+		JsonReader read{after};
+		(void)read.value();
+		expect(read.done()).to_equal(false);
+	});
+
+	it("reads 64 deep with at most four allocations more than 16 deep", _ {
+		expect(nested_allocations(64)).to_be_less_than(nested_allocations(16) + 5);
 	});
 });
 // clang-format on

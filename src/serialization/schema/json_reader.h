@@ -47,8 +47,8 @@ public:
 	/// done() does: for a walk that stopped early, which still learns whether the text was JSON.
 	[[nodiscard]] bool read_to_end();
 
-	/// @brief The most the reader has held at once, in bytes: its frames' and buffers' capacities. The source's chunk
-	/// is the source's, and a value() tree the caller's.
+	/// @brief The most the reader has held at once, in bytes: its frames, its key store and the heap its buffers own.
+	/// The source's chunk is the source's, and a value() tree the caller's.
 	[[nodiscard]] std::size_t peak_bytes() const { return peak_; }
 
 private:
@@ -59,7 +59,8 @@ private:
 		bool over{false};    ///< whether its close has been read, or it was never a container
 	};
 
-	/// A byte of the text, or kEnd past it.
+	/// A byte of the text, or kEnd past it. An int with a sentinel rather than an optional: the lexer calls it on every
+	/// byte, and kEnd sorts below every byte the lexer tests for (read_string's control-character check takes it too).
 	static constexpr int kEnd = -1;
 
 	[[nodiscard]] int byte();
@@ -67,8 +68,10 @@ private:
 	void skip_whitespace();
 	[[nodiscard]] bool expect(char wanted);
 	void fail();
-	/// Note what the reader holds now, for peak_bytes().
+	/// Note what the reader holds now, for peak_bytes(): constant time, from the running count of the keys' heap.
 	void note_held();
+	/// The key buffer of depth @p depth (from 0), made the first time a record at that depth reads a key.
+	[[nodiscard]] std::string& key_at(std::size_t depth);
 
 	/// Read the start of the value at the reading position: a container's bracket, or a scalar whole.
 	void position();
@@ -81,6 +84,8 @@ private:
 	/// Consume the value the reader is on as a scalar of @p wanted, or skip it.
 	[[nodiscard]] bool take(Token wanted);
 
+	// These append to a buffer the reader keeps (a depth's key, or the token), reusing its capacity from one key or
+	// value to the next, so they take it by reference rather than return a new string.
 	[[nodiscard]] bool read_string(std::string& out);
 	[[nodiscard]] bool read_escape(std::string& out);
 	[[nodiscard]] std::optional<uint32_t> read_hex4();
@@ -100,8 +105,11 @@ private:
 	Token pending_{Token::End};
 	std::string token_;
 	std::vector<Frame> frames_;
-	/// The key buffer of each depth; a deque, so that growing it moves no key a caller holds a view of.
-	std::deque<std::string> keys_;
+	/// The key buffer of each depth, each on the heap so that growing the store moves no key a caller holds a view of;
+	/// made on a depth's first key, so lists make none.
+	std::vector<std::unique_ptr<std::string>> keys_;
+	/// The heap the made key buffers hold: each string object, and its text where that is not inline.
+	std::size_t keys_held_{0};
 };
 
 } // namespace deluge::serialization::schema
