@@ -32,14 +32,13 @@ namespace deluge::dsp::fixed {
 /// @brief Tanh saturation, anti-aliased: each output is read from @ref kTanhTable between this sample's position on
 /// the curve and the previous sample's, so a jump between samples is smoothed rather than aliased.
 /// @details A sample x (Q31) at drive d sits at the position p = sat(x · 2^d) + @ref kTanhCentre, unsigned across the
-/// table's 32 bits, where sat saturates to the drive's width (below). A step reads the table at (p,
-/// p_prev), sets p_prev ← p, and shifts the result down by d + 1 (@ref kLevelShift): the output's level falls as the
-/// drive rises, and callers scale it back as their home needs.
+/// table's 32 bits, where sat saturates x to 32 − d bits, as `scale_shl_clamp_then_shift(x, d)` does. A step reads
+/// the table at (p, p_prev), sets p_prev ← p, and shifts the result down by d + 1 (@ref kLevelShift): the output's
+/// level falls as the drive rises, and callers scale it back as their home needs.
 ///
-/// **The drive's saturation.** sat saturates x to 32 − d bits before the shift for drives 1 to 20, and to 12 bits for
-/// drive 0 and for drives past 20, as the original firmware's curve did (the reference this is pinned against). So
-/// at drive 0 every position lies within 2^11 of the centre and the curve barely moves; past 20 the shift wraps. The
-/// callers' drives are 1 (the high-pass ladder), 3 (the compressor), and 3 to 20 (the saturation effect).
+/// **The drive's saturation.** At drive 0 the sample is its own position, unsaturated; at any other drive the
+/// saturation keeps the shifted sample in range, so the shift never wraps. The callers' drives are 1 (the high-pass
+/// ladder), 3 (the compressor), and 3 to 20 (the saturation effect).
 ///
 /// **A drive change** between steps changes only the coefficients: the position stays, so the next step
 /// interpolates from where the previous drive left it.
@@ -62,12 +61,12 @@ struct AntialiasedTanh {
 
 	/// @brief What a step reads: the drive, and the bounds its saturation clamps the input to before the shift.
 	/// @details The bounds are those of the drive's width, so a step clamps with two compares rather than dispatching
-	/// on the width per sample. The defaults are drive 0's: 12 bits. Build them with
-	/// coefficients(), which derives the bounds from the drive: setting the drive alone leaves drive 0's bounds.
+	/// on the width per sample. The defaults are drive 0's: the whole q31 range. Build them with coefficients(), which
+	/// derives the bounds from the drive: setting the drive alone leaves drive 0's bounds.
 	struct Coefficients {
-		uint32_t drive = 0;                    ///< The drive as a power of two. 0 to 30.
-		Q<31> floor = Q<31>::from_raw(-2048);  ///< The lowest input kept before the shift: −2^(width − 1).
-		Q<31> ceiling = Q<31>::from_raw(2047); ///< The highest input kept before the shift: 2^(width − 1) − 1.
+		uint32_t drive = 0;           ///< The drive as a power of two. 0 to 30.
+		Q<31> floor = Q<31>::min();   ///< The lowest input kept before the shift: −2^(width − 1).
+		Q<31> ceiling = Q<31>::max(); ///< The highest input kept before the shift: 2^(width − 1) − 1.
 	};
 
 	/// @brief The previous sample's position. State{} is silence: the centre.
@@ -75,10 +74,9 @@ struct AntialiasedTanh {
 		uint32_t position = kTanhCentre; ///< The last step's position on the curve, unsigned over 32 bits.
 	};
 
-	/// @brief The coefficients for @p s: the drive, and the bounds of its saturation width, 32 − drive bits for drives
-	/// 1 to 20 and 12 bits otherwise.
+	/// @brief The coefficients for @p s: the drive, and the bounds of its saturation width, 32 − drive bits.
 	[[nodiscard]] [[gnu::always_inline]] static constexpr Coefficients coefficients(const Settings& s) {
-		const int32_t width = (s.drive >= 1u && s.drive <= 20u) ? 32 - static_cast<int32_t>(s.drive) : 12;
+		const int32_t width = 32 - static_cast<int32_t>(s.drive);
 		const auto ceiling = static_cast<int32_t>((uint32_t{1} << (width - 1)) - 1u);
 		return {.drive = s.drive, .floor = Q<31>::from_raw(-ceiling - 1), .ceiling = Q<31>::from_raw(ceiling)};
 	}

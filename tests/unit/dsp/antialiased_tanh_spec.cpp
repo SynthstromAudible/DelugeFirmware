@@ -17,14 +17,16 @@
 
 // The anti-aliased tanh. The legacy class, as its verbatim copy (reference_filters.h), is pinned on exact reference
 // values on both backends. The AntialiasedTanh kernel is pinned against the class, sample by sample from equal
-// positions: at every drive the callers reach (0 to 20) and at two past them (25 and 30), on seeded noise at several
-// levels and on alternating full-scale extremes; across a drive change in the middle of a block, which keeps the
-// position as the class's setDrive does; and after seed and place, against a class constructed at the position those
-// events set, at the drive extremes and at full-scale samples. The Tanh<Drive> kernel is pinned against tanh<> per
-// sample at every drive 0 to 20. Both the kernel and the class are also pinned against a reference that reads
-// kTanhTable entry by entry and saturates by the documented rule, at every drive 0 to 30: at the bounds of every
-// saturation width ±64, each stepped from the previous input and from a random position, and on random inputs from
-// random positions; the kernel's outputs there, and the table's entries, are also pinned on recorded digests.
+// positions: at every drive the callers reach (1 to 20), on seeded noise at several levels and on alternating
+// full-scale extremes; across a drive change in the middle of a block, which keeps the position as the class's
+// setDrive does; and after seed and place, against a class constructed at the position those events set, at the drive
+// extremes and at full-scale samples. At drive 0 and past 20 the class saturated to 12 bits, where the kernel saturates
+// to 32 − drive bits as the run-time clamp-then-shift does, so the class is no reference there. The Tanh<Drive> kernel
+// is pinned against tanh<> per sample at every drive 0 to 20. The kernel is also pinned against a reference that reads
+// kTanhTable entry by entry and saturates by the documented rule, at every drive 0 to 30, and the class at drives 1 to
+// 20: at the bounds of every saturation width ±64, each stepped from the previous input and from a random position,
+// and on random inputs from random positions; the kernel's outputs there, and the table's entries, are also pinned on
+// recorded digests.
 
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
@@ -70,9 +72,11 @@ static_assert(AntialiasedTanh::coefficients({}).floor == AntialiasedTanh::Coeffi
 static_assert(AntialiasedTanh::coefficients({}).ceiling == AntialiasedTanh::Coefficients{}.ceiling);
 static_assert(AntialiasedTanh::coefficients({.drive = 1}).floor.raw() == -(1 << 30));
 static_assert(AntialiasedTanh::coefficients({.drive = 1}).ceiling.raw() == (1 << 30) - 1);
+static_assert(AntialiasedTanh::coefficients({}).floor.raw() == std::numeric_limits<int32_t>::min());
+static_assert(AntialiasedTanh::coefficients({}).ceiling.raw() == std::numeric_limits<int32_t>::max());
 static_assert(AntialiasedTanh::coefficients({.drive = 20}).ceiling.raw() == 2047);
-static_assert(AntialiasedTanh::coefficients({.drive = 21}).ceiling.raw() == 2047);
-static_assert(AntialiasedTanh::coefficients({.drive = 30}).floor.raw() == -2048);
+static_assert(AntialiasedTanh::coefficients({.drive = 21}).ceiling.raw() == 1023);
+static_assert(AntialiasedTanh::coefficients({.drive = 30}).floor.raw() == -2);
 static_assert(AntialiasedTanh::State{}.position == kTanhCentre);
 static_assert(kTanhCentre == 2147483648u);
 static_assert(LegacyTanh::kSilent == kTanhCentre);
@@ -95,8 +99,6 @@ constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
 /// The highest drive a caller reaches: the saturation effect's voice variant at amount 15, 5 + 15.
 constexpr uint32_t kMaxDrive = 20;
-/// Drives past the callers' range, up to the documented 30, where the 12-bit saturation's shift wraps.
-constexpr std::array<uint32_t, 2> kWrappingDrives{25, 30};
 /// The samples the long comparisons run.
 constexpr std::size_t kLongRun = 10'000;
 /// The seed of every noise input.
@@ -106,7 +108,7 @@ constexpr std::array<int32_t, 5> kEventSamples{0, kMin, kMax, 1 << 28, -(3 << 26
 /// The raw positions place is pinned at: the table's two ends, its centre, and two between.
 constexpr std::array<uint32_t, 5> kPlacePositions{0u, 0xFFFF'FFFFu, kTanhCentre, 0x1234'5678u, 0xC000'0001u};
 /// The drives the events are pinned at: the extremes, the compressor's and the high-pass ladder's.
-constexpr std::array<uint32_t, 5> kEventDrives{0, 1, 3, 8, kMaxDrive};
+constexpr std::array<uint32_t, 4> kEventDrives{1, 3, 8, kMaxDrive};
 
 /// 64 samples alternating between INT32_MIN and INT32_MAX, then seeded noise at full scale, then at 2^-8 and 2^-16
 /// of it, @p n samples each, so that every drive both saturates and stays in the curve's middle.
@@ -183,7 +185,7 @@ constexpr uint64_t kDigestBasis = 14695981039346656037ull;
 /// The entries of kTanhTable, row by row, digested.
 constexpr uint64_t kTanhTableDigest = 0x210975209ceed53bull;
 /// Every output of the kernel's sweeps at drives 0 to 30, in order, digested.
-constexpr uint64_t kSweepDigest = 0x2c5f42e65931dcc9ull;
+constexpr uint64_t kSweepDigest = 0xe2c416ee2bb68272ull;
 
 /// @p h, a 64-bit FNV-1a, extended by the 32-bit word @p w.
 uint64_t digest(uint64_t h, int32_t w) {
@@ -232,10 +234,10 @@ std::vector<int32_t> saturation_edges() {
 	return e;
 }
 
-/// The reference's position for @p x at @p drive, from the documented rule: x saturated to 32 − drive bits for drives
-/// 1 to 20 and to 12 bits otherwise, shifted up by the drive (wrapping), plus the centre.
+/// The reference's position for @p x at @p drive, from the documented rule: x saturated to 32 − drive bits, shifted up
+/// by the drive, plus the centre.
 uint32_t reference_position(uint32_t drive, int32_t x) {
-	const int bits = (drive >= 1 && drive <= 20) ? 32 - static_cast<int>(drive) : 12;
+	const int bits = 32 - static_cast<int>(drive);
 	const int64_t high = (int64_t{1} << (bits - 1)) - 1;
 	const int64_t clamped = x < -high - 1 ? -high - 1 : (x > high ? high : x);
 	return (static_cast<uint32_t>(clamped) << drive) + kTanhCentre;
@@ -363,18 +365,7 @@ describe legacy_antialiased_tanh("the legacy antialiased tanh, copied", ${
 describe antialiased_tanh_kernel("AntialiasedTanh", ${
 	it("steps as the class renders, at every drive, from silence", _ {
 		const std::vector<int32_t> input = test_input(kLongRun, kSeed);
-		for (uint32_t drive = 0; drive <= kMaxDrive; ++drive) {
-			AntialiasedTanh::State state{};
-			LegacyTanh curve{drive};
-			const Run kernel = run_kernel(drive, state, input);
-			const Run reference = run_legacy(curve, input);
-			expect(kernel.out).to_equal(reference.out);
-			expect(kernel.positions).to_equal(reference.positions);
-		}
-	});
-	it("steps as the class renders past the callers' drives, where the shift wraps", _ {
-		const std::vector<int32_t> input = test_input(kLongRun, kSeed);
-		for (const uint32_t drive : kWrappingDrives) {
+		for (uint32_t drive = 1; drive <= kMaxDrive; ++drive) {
 			AntialiasedTanh::State state{};
 			LegacyTanh curve{drive};
 			const Run kernel = run_kernel(drive, state, input);
@@ -389,7 +380,7 @@ describe antialiased_tanh_kernel("AntialiasedTanh", ${
 		const std::vector<int32_t> before(input.begin(), input.begin() + kChangeAt);
 		const std::vector<int32_t> after(input.begin() + kChangeAt, input.end());
 		for (const auto& [from, to] : std::array<std::pair<uint32_t, uint32_t>, 6>{
-		         {{3, 8}, {8, 3}, {0, kMaxDrive}, {kMaxDrive, 0}, {5, 6}, {1, 0}}}) {
+		         {{3, 8}, {8, 3}, {1, kMaxDrive}, {kMaxDrive, 1}, {5, 6}, {2, 1}}}) {
 			AntialiasedTanh::State state{};
 			LegacyTanh curve{from};
 			const Run kernel_before = run_kernel(from, state, before);
@@ -451,13 +442,16 @@ describe antialiased_tanh_kernel("AntialiasedTanh", ${
 			}
 		}
 	});
-	it("seeds within 12 bits of the centre at drive 0, where the drive's shift saturates at 12 bits", _ {
-		const AntialiasedTanh::Coefficients c = AntialiasedTanh::coefficients({.drive = 0});
+	it("seeds at the sample itself at drive 0, unsaturated, and saturates past 20 without wrapping", _ {
 		AntialiasedTanh::State state{};
-		AntialiasedTanh::seed(c, state, Q<31>::from_raw(kMax));
-		expect(state.position).to_equal(kTanhCentre + 2047u);
-		AntialiasedTanh::seed(c, state, Q<31>::from_raw(kMin));
-		expect(state.position).to_equal(kTanhCentre - 2048u);
+		AntialiasedTanh::seed(AntialiasedTanh::coefficients({.drive = 0}), state, Q<31>::from_raw(kMax));
+		expect(state.position).to_equal(kTanhCentre + 0x7FFF'FFFFu);
+		AntialiasedTanh::seed(AntialiasedTanh::coefficients({.drive = 0}), state, Q<31>::from_raw(kMin));
+		expect(state.position).to_equal(0u);
+		AntialiasedTanh::seed(AntialiasedTanh::coefficients({.drive = 25}), state, Q<31>::from_raw(kMax));
+		expect(state.position).to_equal(kTanhCentre + 0x7E00'0000u);
+		AntialiasedTanh::seed(AntialiasedTanh::coefficients({.drive = 25}), state, Q<31>::from_raw(kMin));
+		expect(state.position).to_equal(0u);
 	});
 	it("places a raw position as the class constructs one, at the table's ends and the high-pass ladder's bypass", _ {
 		const std::vector<int32_t> input = test_input(kLongRun / 10, kSeed + 4);
@@ -499,9 +493,9 @@ describe antialiased_tanh_reference("AntialiasedTanh against its definition", ${
 			expect(kernel.positions).to_equal(reference.positions);
 		}
 	});
-	it("renders as the reference in the class at every drive, at each saturation width's bounds", _ {
+	it("renders as the reference in the class at every drive the callers reach, at each saturation width's bounds", _ {
 		const std::vector<int32_t> edges = saturation_edges();
-		for (uint32_t drive = 0; drive <= kTopDrive; ++drive) {
+		for (uint32_t drive = 1; drive <= kMaxDrive; ++drive) {
 			const Run legacy = sweep<LegacyCurve>(drive, edges);
 			const Run reference = sweep<ReferenceCurve>(drive, edges);
 			expect(legacy.out).to_equal(reference.out);
