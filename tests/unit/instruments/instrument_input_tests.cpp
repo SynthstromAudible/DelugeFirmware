@@ -10,6 +10,7 @@
 #include "gui/menu_item/patch_cable_strength/fixed.h"
 #include "gui/menu_item/patch_cable_strength/regular.h"
 #include "gui/menu_item/source_selection/regular.h"
+#include "gui/menu_item/synth_mode.h"
 #include "gui/ui/browser/sample_browser.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"
@@ -2064,4 +2065,28 @@ TEST(InstrumentInputTests, TheSongsMenuOpensInTheSongViewWithNoClipEntered) {
 
 TEST(InstrumentInputTests, TheSongsMenuOpensInTheArrangerWithNoClipEntered) {
 	checkTheSongsMenuOpensWithNoClipEntered(arrangerView);
+}
+
+// The synth mode menu offers the physical mode once its community feature is on. A sound already in it (loaded from a
+// file) shows it with the feature off too, so it can be seen and switched out of
+TEST(InstrumentInputTests, ThePhysicalModeIsOfferedOnceItsFeatureIsOnOrTheSoundIsInIt) {
+	Instruments world;
+	soundEditor.currentSound = world.synth;
+	deluge::gui::menu_item::SynthModeSelection menu{l10n::String::STRING_FOR_SYNTH_MODE};
+	const uint32_t enabled = runtimeFeatureSettings.get(RuntimeFeatureSettingType::EnablePhysicalEngine);
+	const auto offered = [&] { return static_cast<int32_t>(menu.size()); };
+
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::EnablePhysicalEngine, RuntimeFeatureStateToggle::Off);
+	CHECK_EQUAL(kNumSynthModes - 1, offered());
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::EnablePhysicalEngine, RuntimeFeatureStateToggle::On);
+	CHECK_EQUAL(kNumSynthModes, offered());
+
+	world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::EnablePhysicalEngine, RuntimeFeatureStateToggle::Off);
+	CHECK_EQUAL(kNumSynthModes, offered());
+	world.synth->setSynthMode(SynthMode::SUBTRACTIVE, world.song);
+	CHECK_EQUAL(kNumSynthModes - 1, offered());
+
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::EnablePhysicalEngine, enabled);
+	soundEditor.currentSound = nullptr;
 }

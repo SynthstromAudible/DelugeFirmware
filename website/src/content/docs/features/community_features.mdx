@@ -4,7 +4,7 @@ sidebar:
   order: 1
 ---
 
-import { Badge } from "@astrojs/starlight/components"
+import { Aside, Badge } from "@astrojs/starlight/components"
 
 ## 1. Introduction
 
@@ -1462,6 +1462,20 @@ For a detailed description of this feature, please refer to the feature document
   - With `LOOP XFADE` on, each turnaround is crossfaded: the pass heading back starts from the loop boundary alongside
     the one arriving at it. Like the crossfade itself, that needs pitch and speed linked and `SPEED` at 0.
 
+### 4.5.19 - Physical Synth Mode <Badge text="c1.4" variant="tip" />
+
+<Aside type="caution">
+  Preview, out for feedback: the physical synth mode is likely to change and
+  sounds made with it now will probably sound different in later versions.
+</Aside>
+
+- For a detailed description of each exciter and resonator please refer to the
+  feature documentation: [Physical Synth Mode](/features/physical_synth)
+
+- Added a fifth synth mode, `PHYSICAL` (`PHYS` on 7SEG), available once the `PHYSICAL ENGINE` community setting is on.
+  Each voice is two pairs: an exciter (`OSCILLATOR 1 / 2 > TYPE`: `PLUCK`, `STRIKE` or `NOISE`) setting a resonator
+  ringing (`MODULATOR 1 / 2 > TYPE`: `OFF`, `STRING`, `BAR`, `BELL` or `DRUM`).
+
 ## 4.6 - Instrument Clip View - Kit Clip Features
 
 ### 4.6.1 - Keyboard View
@@ -1694,6 +1708,9 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
 - `Arp Freeze (FREZ)` <Badge text="c1.4" variant="tip" />
   - When On (default), `FREEZE` is on the arpeggiator `PATTERN` menu of synth, MIDI, CV and kit clips. See section
     4.4.4 - Freeze Arpeggiator.
+- `Physical Engine (PHYS)` <Badge text="c1.4" variant="tip" />
+  - When On, the `PHYSICAL` synth mode can be chosen (see [Physical Synth Mode](/features/physical_synth)). It's a
+    preview, out for feedback and likely to change. Sounds already in the mode play and can be edited with it Off.
 
 ## 6. Sysex Handling
 
