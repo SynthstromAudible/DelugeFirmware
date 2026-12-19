@@ -204,6 +204,11 @@ bool applied(edits::ReversibleEdit& edit, edits::StepOpening opening) {
 	return edits::apply(ctx, edit, opening) == Error::NONE;
 }
 
+bool applied(edits::Edit& edit, edits::StepOpening opening) {
+	edits::Context ctx{*currentSong, currentSong->project};
+	return edits::apply(ctx, edit, opening) == Error::NONE;
+}
+
 uint64_t next_setting_run() {
 	static uint64_t next = 0;
 	return ++next;

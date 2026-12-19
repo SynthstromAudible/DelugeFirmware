@@ -24,6 +24,11 @@ void install_scene_ports();
 /// @return Whether it applied.
 [[nodiscard]] bool applied(edits::ReversibleEdit& edit, edits::StepOpening opening);
 
+/// @brief Applies @p edit to the current song as the undo step @p opening opens or joins, its undo the versions of the
+/// records it writes.
+/// @return Whether it applied.
+[[nodiscard]] bool applied(edits::Edit& edit, edits::StepOpening opening);
+
 /// @return A run serial no write has had before.
 [[nodiscard]] uint64_t next_setting_run();
 

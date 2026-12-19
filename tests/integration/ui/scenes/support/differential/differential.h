@@ -528,7 +528,7 @@ public:
 		}
 		steps_added_ += n.steps_added;
 		if (n.steps_added != 0) {
-			added_last_ = std::string{token(scene, kLast)};
+			added_last_ = std::string{last_token(scene)};
 		}
 		return n.lasts ? Verdict::Ends : Verdict::Agrees;
 	}
@@ -556,9 +556,27 @@ private:
 	static constexpr std::string_view kUndo = "undo=";
 	static constexpr std::string_view kLast = "last=";
 
-	/// @brief The model's `<key>value` token in @p text, or empty.
-	[[nodiscard]] static std::string_view token(std::string_view text, std::string_view key) {
-		const size_t at = text.find(key);
+	/// @brief Where the token that starts with @p key begins in @p text, at or after @p from (a word's start, not
+	///        inside another key), or npos.
+	[[nodiscard]] static size_t key_at(std::string_view text, std::string_view key, size_t from = 0) {
+		for (size_t at = text.find(key, from); at != std::string_view::npos; at = text.find(key, at + 1)) {
+			if (at == 0 || text[at - 1] == ' ') {
+				return at;
+			}
+		}
+		return std::string_view::npos;
+	}
+
+	/// @brief Where the history's newest step type (`last=`, after its `undo=`; a model may name another) begins in
+	///        @p text, or npos.
+	[[nodiscard]] static size_t last_at(std::string_view text) {
+		const size_t undo = key_at(text, kUndo);
+		return undo == std::string_view::npos ? undo : key_at(text, kLast, undo);
+	}
+
+	/// @brief The history's `last=value` token in @p text, or empty.
+	[[nodiscard]] static std::string_view last_token(std::string_view text) {
+		const size_t at = last_at(text);
 		if (at == std::string_view::npos) {
 			return {};
 		}
@@ -570,15 +588,14 @@ private:
 	///        step's type @p legacy's while it is the added steps' (@p added_last).
 	[[nodiscard]] static Frame with_steps_removed(Frame frame, const Frame& legacy, uint32_t steps,
 	                                              std::string_view added_last) {
-		const size_t at = frame.model.find(kUndo);
-		if (steps == 0 || at == std::string::npos) {
+		if (steps == 0 || key_at(frame.model, kUndo) == std::string::npos) {
 			return frame;
 		}
-		if (const std::string_view last = token(frame.model, kLast); !last.empty() && last == added_last) {
-			const std::string legacy_last{token(legacy.model, kLast)};
-			frame.model.replace(frame.model.find(kLast), last.size(), legacy_last);
+		if (const std::string_view last = last_token(frame.model); !last.empty() && last == added_last) {
+			const std::string legacy_last{last_token(legacy.model)};
+			frame.model.replace(last_at(frame.model), last.size(), legacy_last);
 		}
-		const size_t from = frame.model.find(kUndo) + kUndo.size(); // found again: the type's text may have moved it
+		const size_t from = key_at(frame.model, kUndo) + kUndo.size(); // after the type's text, which may have moved it
 		size_t to = from;
 		uint32_t count = 0;
 		while (to < frame.model.size() && std::isdigit(static_cast<unsigned char>(frame.model[to])) != 0) {
