@@ -10,6 +10,11 @@ Usage:
     python3 scripts/tasks/transitional_marks.py
 
 Exit codes: 0 every part marked; 1 a part unmarked, marked with another phase, or a mark without a phase (each printed).
+
+Gate transitional-marks:
+    each file of TABLE (the design's item 14: Value's kept number text, the XML reader and tree helpers, the hand codecs
+    on Value, the tree backend on the device, the legacy Value callers in src/project) holds a one-line comment naming
+    the phase that removes it, and no transitional mark under src/ outside src/deluge leaves its phase out
 """
 
 from __future__ import annotations

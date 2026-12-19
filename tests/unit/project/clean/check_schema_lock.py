@@ -6,7 +6,8 @@ Builds and runs schema_lock in the host tree and compares its dump with tests/go
 
 Gate schema-lock:
     the clean format's schema, every record a song or a preset reaches, equals the recorded lock; a change needs a
-    schema revision bump and a re-recorded lock, and two records never share a name
+    schema revision bump and a re-recorded lock, and two records never share a name; a change to a record a plugin
+    node reaches (its `nodes` entry) needs that node's version bumped too
 """
 
 import fcntl
@@ -25,6 +26,7 @@ TREE = REPO / "build" / "test-host"
 TOOL = TREE / "unit" / "project" / "clean" / "Debug" / "schema_lock"
 REVISION = "kSchemaRevision in src/project/clean_codec.h"
 RERECORD = "./dbt test --update schema-lock"
+NODES = "src/project/schema/plugin_nodes.h"
 
 
 def dump() -> dict:
@@ -68,6 +70,91 @@ def write(schema: dict) -> None:
     )
 
 
+def version_constant(node: str) -> str:
+    """The constant that holds plugin node @p node's version: instrumentState's is kInstrumentStateVersion."""
+    return f"k{node[:1].upper()}{node[1:]}Version in {NODES}"
+
+
+def node_unbumped(now: dict, recorded: dict) -> str | None:
+    """Why a plugin node's records changed with its version left as recorded; None when none did.
+
+    A node's records are those it reaches now and those it reached when recorded. A node the lock does not record yet
+    has nothing to be tied to.
+    """
+    old = {record["name"]: record for record in recorded["records"]}
+    new = {record["name"]: record for record in now["records"]}
+    recorded_nodes = {node["name"]: node for node in recorded.get("nodes", [])}
+    for node in now.get("nodes", []):
+        before = recorded_nodes.get(node["name"])
+        if before is None or node["version"] != before["version"]:
+            continue
+        reach = node["records"] + [
+            name for name in before["records"] if name not in node["records"]
+        ]
+        for name in reach:
+            if new.get(name) != old.get(name):
+                return (
+                    f"schema-lock: {name} changed in node {node['name']} but its version is still "
+                    f"{node['version']}: bump {version_constant(node['name'])}"
+                )
+    return None
+
+
+def judge(now: dict, recorded: dict, update: bool) -> tuple[int, str, bool]:
+    """Judge schema dump @p now against the lock @p recorded.
+
+    Returns the exit code, the message (stdout when the code is 0, else stderr) and whether to write @p now as the lock.
+    """
+    unbumped = node_unbumped(now, recorded)
+    if unbumped:
+        return 1, unbumped, False
+    same_schema = now["records"] == recorded["records"]
+    same_revision = now["revision"] == recorded["revision"]
+    same_nodes = now.get("nodes") == recorded.get("nodes")
+    if same_schema and same_revision:
+        if same_nodes:
+            return 0, f"schema-lock: OK at revision {now['revision']}", False
+        if update:
+            return (
+                0,
+                f"schema-lock: recorded the plugin nodes at revision {now['revision']}",
+                True,
+            )
+        return (
+            1,
+            (
+                f"schema-lock: the plugin nodes (their versions or reach) differ from the lock, the records do not: "
+                f"re-record with {RERECORD}"
+            ),
+            False,
+        )
+    if same_schema:
+        return (
+            1,
+            f"schema-lock: the revision moved but the schema did not: put {REVISION} back to {recorded['revision']}",
+            False,
+        )
+    if same_revision:
+        return (
+            1,
+            (
+                f"schema-lock: the schema changed at {first_change(now, recorded)} but the revision is still "
+                f"{now['revision']}: bump {REVISION}, then re-record with {RERECORD}"
+            ),
+            False,
+        )
+    if update:
+        return 0, f"schema-lock: re-recorded at revision {now['revision']}", True
+    return (
+        1,
+        (
+            f"schema-lock: revision {now['revision']} (changed at {first_change(now, recorded)}) is not recorded: "
+            f"re-record with {RERECORD}"
+        ),
+        False,
+    )
+
+
 def main() -> int:
     if not (TREE / "build.ninja").exists():
         print(
@@ -95,36 +182,11 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    recorded = json.loads(LOCK.read_text())
-    same_schema = now["records"] == recorded["records"]
-    same_revision = now["revision"] == recorded["revision"]
-    if same_schema and same_revision:
-        print(f"schema-lock: OK at revision {now['revision']}")
-        return 0
-    if same_schema:
-        print(
-            f"schema-lock: the revision moved but the schema did not: put {REVISION} back to "
-            f"{recorded['revision']}",
-            file=sys.stderr,
-        )
-        return 1
-    if same_revision:
-        print(
-            f"schema-lock: the schema changed at {first_change(now, recorded)} but the revision is still "
-            f"{now['revision']}: bump {REVISION}, then re-record with {RERECORD}",
-            file=sys.stderr,
-        )
-        return 1
-    if update:
+    code, message, record = judge(now, json.loads(LOCK.read_text()), update)
+    if record:
         write(now)
-        print(f"schema-lock: re-recorded at revision {now['revision']}")
-        return 0
-    print(
-        f"schema-lock: revision {now['revision']} (changed at {first_change(now, recorded)}) is not recorded: "
-        f"re-record with {RERECORD}",
-        file=sys.stderr,
-    )
-    return 1
+    print(message, file=sys.stdout if code == 0 else sys.stderr)
+    return code
 
 
 if __name__ == "__main__":
