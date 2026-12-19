@@ -31,7 +31,7 @@ deluge_platform_build_identity = { path = "build_identity" }
 embassy-sync = "0.8.0"
 embassy-futures = "0.1.2"
 log = "0.4"
-rtt-target = { version = "0.6", features = ["log"], optional = true }
+rtt-target = { version = "0.6", optional = true }
 heapless = { version = "0.8", default-features = false }
 
 # The header decoder the audio loader walks headers through, and whose C ABI the app calls.
@@ -147,8 +147,11 @@ host-runtime = [
     "dep:env_logger",
 ]
 
-## RTT logging over a debug probe: selects the RTT linker script and layout and registers the logger.
+## The event stream over a debug probe: selects the RTT linker script and layout, and owns RTT up channel 0.
 rtt = ["dep:rtt-target", "deluge-bsp/rtt"]
+
+## Compiles every Rust `log` call out (the log crate's max_level_off): Release images, as DELUGE_LOG_FLOOR does C++'s.
+log-off = ["log/max_level_off"]
 
 ## The rig harness (`peripherals::rig_harness`): panel state out and script gestures in over RTT,
 ## for driving a device on the probe rig. Never in a shipping image.

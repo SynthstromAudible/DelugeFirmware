@@ -199,8 +199,7 @@ pub fn start() -> ! {
     // unaligned access faults, and formatting may read unaligned: built for size, LLVM lowers
     // `core::fmt`'s template reads to `__aeabi_uread4`, a plain `ldr`. With no logger set, the
     // `log` macros return before formatting, so the HAL's own pre-MMU lines are dropped, not run.
-    #[cfg(feature = "rtt")]
-    rtt_target::init_logger_with_level(log::LevelFilter::Debug);
+    crate::trace::log_backend::install();
     log::info!("deluge-rust: boot — Rust/Embassy BSP for RZ/A1L");
     log::info!("deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
 
@@ -342,6 +341,9 @@ pub fn start() -> ! {
         // Applies the host's script gestures on the rig.
         #[cfg(feature = "rig-harness")]
         spawner.spawn(crate::peripherals::rig_harness::input_task().unwrap());
+        // The event stream's heartbeat.
+        #[cfg(feature = "rtt")]
+        spawner.spawn(heartbeat_task().unwrap());
         // A bench image never starts the app (the bench always runs in one): this task blanks the
         // panel and the pads, then parks. It owns the panel, so `oled_render` is not spawned, and
         // no task that reaches the app is.
@@ -424,6 +426,17 @@ async fn app_task() {
     log::info!("deluge-rust: boot finished");
 
     core::future::pending::<()>().await
+}
+
+/// Every 4 s, a heartbeat: a late reader checks its ELF and re-anchors its clock, the 32-bit counter's wrap
+/// (10.8 s) is crossed with a frame each side, and a quiet stream still reports drops.
+#[cfg(feature = "rtt")]
+#[embassy_executor::task]
+async fn heartbeat_task() {
+    loop {
+        embassy_time::Timer::after_secs(4).await;
+        crate::trace::heartbeat();
+    }
 }
 
 /// Turns off everything a bench image would otherwise leave lit, then parks without starting the
