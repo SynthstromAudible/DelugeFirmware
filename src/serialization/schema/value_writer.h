@@ -8,6 +8,8 @@
 
 import std.compat;
 
+// Transitional, removed by C (on the device): the tree backend the firmware's songs save through until C.
+
 namespace deluge::serialization::schema {
 
 /// @brief A Writer that builds a Value tree: a record is a Map, a list an Array, a real a number in its shortest exact

@@ -235,8 +235,8 @@ template <typename Decode>
 auto decode_file(const std::filesystem::path& path, Decode decode, Io io) {
 	using Loaded = decltype(decode(std::declval<const Value&>())->value);
 	const std::optional<std::string> text = read_file(path);
-	const std::optional<Value> document = text ? deluge::serialization::parse_json(*text) : std::nullopt;
-	if (!document) {
+	const auto document = deluge::serialization::parse_json(text.value_or(""));
+	if (!text || !document) {
 		return std::optional<Loaded>{};
 	}
 	auto loaded = decode(*document);
@@ -298,7 +298,7 @@ deluge::project::MidiSettings load_folder(const std::filesystem::path& midi, Io 
 std::optional<std::array<deluge::project::LegacySlot, deluge::project::kGlobalCommandCount>>
 read_slots(const std::string& text, Io io) {
 	std::array<deluge::project::LegacySlot, deluge::project::kGlobalCommandCount> slots{};
-	const std::optional<Value> list = deluge::serialization::parse_json(text);
+	const auto list = deluge::serialization::parse_json(text);
 	if (!list || !list->is_array()) {
 		std::fprintf(io.err, "slots: not a JSON array\n");
 		return std::nullopt;

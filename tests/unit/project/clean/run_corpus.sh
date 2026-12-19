@@ -7,7 +7,9 @@
 # Gate clean-roundtrip-corpus:
 #     the model read back from each corpus song's clean save equals the model the legacy decoder read from the file,
 #     but for the fields the clean load clamped (printed); a second clean save reads back the same; and every output
-#     of the song, taken out as a preset, does the same (the committed synthetic songs run in the host and ARM trees)
+#     of the song, taken out as a preset, does the same (the committed synthetic songs run in the host and ARM trees);
+#     and the streaming backend writes the song's and each preset's clean save byte for byte as the tree does, and
+#     reads it back, at chunks of 4096 and of 3 bytes, to the tree's record and report (each song's peak printed)
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 tree="$repo/build/test-host"

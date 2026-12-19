@@ -34,6 +34,7 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${CMAKE_CURRENT_LIST_DIR}/va_shape_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/fft_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/float_instrument_cases_host.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/serialization_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/heaps_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/aeabi_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/chain_cases_host.cpp

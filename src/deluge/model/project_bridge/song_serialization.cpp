@@ -51,6 +51,8 @@
 import std.compat;
 import deluge.music.core;
 
+// Transitional, removed by B: the song's legacy load and save go through Value trees until B.
+
 namespace deluge::bridge {
 
 using namespace deluge::project;

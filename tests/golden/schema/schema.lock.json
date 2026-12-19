@@ -3883,5 +3883,52 @@
     }
    ]
   }
+ ],
+ "nodes": [
+  {
+   "name": "instrumentState",
+   "version": 2,
+   "records": [
+    "unison",
+    "voicing",
+    "pitch",
+    "va",
+    "zone",
+    "range",
+    "wavetable",
+    "playback",
+    "sample",
+    "input",
+    "dual",
+    "subtractive",
+    "ringmod",
+    "fm",
+    "dxPatch",
+    "dx7",
+    "lfo",
+    "envelope",
+    "delay",
+    "sidechain",
+    "audioCompressor",
+    "stutter",
+    "effects",
+    "composed",
+    "slotMemory",
+    "recall",
+    "sound"
+   ]
+  },
+  {
+   "name": "chainState",
+   "version": 2,
+   "records": [
+    "delay",
+    "sidechain",
+    "audioCompressor",
+    "stutter",
+    "effects",
+    "chainNode"
+   ]
+  }
  ]
 }

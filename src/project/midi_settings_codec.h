@@ -61,4 +61,26 @@ decode_midi_mappings(const serialization::Value& root);
 [[nodiscard]] std::expected<serialization::schema::Loaded<MidiFollowSettings>, serialization::schema::LoadError>
 decode_midi_follow(const serialization::Value& root);
 
+/// @brief A device's settings as a clean document's JSON text, written through a JsonWriter.
+[[nodiscard]] std::string encode_midi_device_json(const MidiDeviceSettings& settings, std::string_view firmware);
+
+/// @brief A device's settings from a clean document's JSON text, read through a JsonReader.
+/// @return The settings and their report; or why the text could not be read (Malformed where it is not JSON).
+[[nodiscard]] std::expected<serialization::schema::Loaded<MidiDeviceSettings>, serialization::schema::LoadError>
+decode_midi_device_json(std::string_view text);
+
+/// @brief A mappings file as a clean document's JSON text.
+[[nodiscard]] std::string encode_midi_mappings_json(const MidiMappings& mappings, std::string_view firmware);
+
+/// @brief A mappings file from a clean document's JSON text.
+[[nodiscard]] std::expected<serialization::schema::Loaded<MidiMappings>, serialization::schema::LoadError>
+decode_midi_mappings_json(std::string_view text);
+
+/// @brief MIDI follow's settings as a clean document's JSON text.
+[[nodiscard]] std::string encode_midi_follow_json(const MidiFollowSettings& follow, std::string_view firmware);
+
+/// @brief MIDI follow's settings from a clean document's JSON text.
+[[nodiscard]] std::expected<serialization::schema::Loaded<MidiFollowSettings>, serialization::schema::LoadError>
+decode_midi_follow_json(std::string_view text);
+
 } // namespace deluge::project

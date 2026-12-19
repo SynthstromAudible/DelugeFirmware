@@ -13,6 +13,8 @@
 
 import std.compat;
 
+// Transitional, removed by B: an arp element's codec on Value, for today's legacy load and save.
+
 namespace deluge::project {
 
 /// @brief @p record's settings as an arp element's attributes, in the order the firmware writes them.

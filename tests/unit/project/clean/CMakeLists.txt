@@ -6,7 +6,7 @@ set(clean_mocks ${DELUGE_REPO_ROOT}/tests/support/mocks/model_hooks_for_tests.cp
 set(clean_libraries deluge_project deluge_instruments_classic deluge_host_chains deluge_effects)
 add_executable(clean_roundtrip clean_roundtrip.cpp clean_check.cpp ${clean_mocks})
 target_link_libraries(clean_roundtrip PRIVATE ${clean_libraries})
-target_include_directories(clean_roundtrip PRIVATE ${CMAKE_CURRENT_LIST_DIR}/.. ${DELUGE_REPO_ROOT}/tests/support/mocks)
+target_include_directories(clean_roundtrip PRIVATE ${CMAKE_CURRENT_LIST_DIR}/.. ${DELUGE_REPO_ROOT}/tests ${DELUGE_REPO_ROOT}/tests/support/mocks)
 add_test(NAME clean_roundtrip_synthetic
          COMMAND clean_roundtrip ${DELUGE_REPO_ROOT}/tests/golden/songs/synthetic
                  ${CMAKE_CURRENT_LIST_DIR}/../equality/model_records.XML)

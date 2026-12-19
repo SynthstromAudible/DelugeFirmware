@@ -53,6 +53,18 @@ describe clean_gate("the clean-roundtrip gate", ${
 		    CleanFaults{.on_decoded = [](SongDocument& song) { song.mod_knob_mode = 7; }});
 		expect(checked).not_().to_have_value();
 	});
+	it("catches a stream encode that differs from the tree's", _ {
+		const auto checked = check_clean(read(DELUGE_MODEL_RECORDS), false,
+		    CleanFaults{.on_stream_written = [](std::string& text) { text[text.size() / 2] ^= 1; }});
+		expect(checked).not_().to_have_value();
+		expect(checked.has_value() ? std::string{} : checked.error()).to_contain(std::string{"stream"});
+	});
+
+	it("reports the stream reader's peak memory", _ {
+		const auto checked = check_clean(read(DELUGE_MODEL_RECORDS), false);
+		expect(checked).to_have_value();
+		expect(checked.has_value() ? checked->peak_bytes : std::size_t{0}).not_().to_equal(std::size_t{0});
+	});
 });
 // clang-format on
 

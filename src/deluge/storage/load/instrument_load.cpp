@@ -40,6 +40,8 @@
 #include "util/outcome.h"
 
 import std.compat;
+
+// Transitional, removed by B: an instrument's preset reads from its Value tree, as the legacy load does, until B.
 using deluge::storage::load::PresetAcquirer;
 using deluge::storage::load::presetAcquirer;
 

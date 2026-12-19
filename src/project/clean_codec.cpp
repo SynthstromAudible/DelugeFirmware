@@ -17,7 +17,11 @@
 #include "project/schema/song_schema.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/value_reader.h"
+#include "serialization/schema/value_writer.h"
+#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
 import std.compat;
@@ -37,18 +41,26 @@ struct Overloaded : Fs... {
 };
 
 template <typename R>
-Value document(std::string_view kind, sch::Schema<R> schema, const R& record, std::string_view firmware,
-               const schema::CleanContext& context) {
-	return make_clean_document(kind, firmware, sch::encode(schema, record, context));
+void document(sch::Writer& out, std::string_view kind, sch::Schema<R> schema, const R& record,
+              std::string_view firmware, const schema::CleanContext& context) {
+	write_clean_document(out, kind, firmware, [&](sch::Writer& body) { sch::encode(schema, record, body, context); });
 }
 
 template <typename R>
-std::expected<sch::Loaded<R>, sch::LoadError> read_document(const Value& root, std::string_view kind,
+std::expected<sch::Loaded<R>, sch::LoadError> read_document(sch::Reader& in, std::string_view kind,
                                                             sch::Schema<R> schema, const CodecPlugins& plugins) {
 	// A decode takes each plugin node's own tick magnitude; the context's is for writing.
-	const schema::CleanContext context{&plugins, 0};
+	const schema::CleanContext context{.plugins = &plugins, .tick_magnitude = 0};
 	const DefaultWriteScope scope{LaneWrite::Load};
-	return read_clean_document(root, kind, schema, sch::WalkContext{context});
+	return read_clean_document(in, kind, schema, sch::WalkContext{context});
+}
+
+/// The tree @p write writes.
+template <typename Write>
+Value tree_of(Write write) {
+	sch::ValueWriter out;
+	write(out);
+	return std::move(out).take();
 }
 
 } // namespace
@@ -57,13 +69,17 @@ bool is_clean_document(const Value& root) {
 	return root.is_map() && root.find(kCleanHeaderKey) != nullptr;
 }
 
-Value encode_clean(const SongDocument& song, std::string_view firmware, const CodecPlugins& plugins) {
-	const schema::CleanContext context{&plugins, song.transport.input_tick_magnitude()};
-	return document(kSongKind, schema::kSongSchema, song, firmware, context);
+void encode_clean(sch::Writer& out, const SongDocument& song, std::string_view firmware, const CodecPlugins& plugins) {
+	const schema::CleanContext context{.plugins = &plugins, .tick_magnitude = song.transport.input_tick_magnitude()};
+	document(out, kSongKind, schema::kSongSchema, song, firmware, context);
 }
 
-std::expected<sch::Loaded<SongDocument>, sch::LoadError> decode_clean(const Value& root, const CodecPlugins& plugins) {
-	auto loaded = read_document(root, kSongKind, schema::kSongSchema, plugins);
+Value encode_clean(const SongDocument& song, std::string_view firmware, const CodecPlugins& plugins) {
+	return tree_of([&](sch::Writer& out) { encode_clean(out, song, firmware, plugins); });
+}
+
+std::expected<sch::Loaded<SongDocument>, sch::LoadError> decode_clean(sch::Reader& in, const CodecPlugins& plugins) {
+	auto loaded = read_document(in, kSongKind, schema::kSongSchema, plugins);
 	if (loaded) {
 		// The song's params are saved at their values; a load takes its baselines from them, as from any file
 		const DefaultWriteScope scope{LaneWrite::Load};
@@ -76,6 +92,11 @@ std::expected<sch::Loaded<SongDocument>, sch::LoadError> decode_clean(const Valu
 		}
 	}
 	return loaded;
+}
+
+std::expected<sch::Loaded<SongDocument>, sch::LoadError> decode_clean(const Value& root, const CodecPlugins& plugins) {
+	sch::ValueReader in{root};
+	return decode_clean(static_cast<sch::Reader&>(in), plugins);
 }
 
 PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {
@@ -128,15 +149,26 @@ PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {
 	return preset;
 }
 
+void encode_preset_clean(sch::Writer& out, const PresetDocument& preset, int32_t tick_magnitude,
+                         std::string_view firmware, const CodecPlugins& plugins) {
+	const schema::CleanContext context{.plugins = &plugins, .tick_magnitude = tick_magnitude};
+	document(out, kPresetKind, schema::kPresetSchema, preset, firmware, context);
+}
+
 Value encode_preset_clean(const PresetDocument& preset, int32_t tick_magnitude, std::string_view firmware,
                           const CodecPlugins& plugins) {
-	const schema::CleanContext context{&plugins, tick_magnitude};
-	return document(kPresetKind, schema::kPresetSchema, preset, firmware, context);
+	return tree_of([&](sch::Writer& out) { encode_preset_clean(out, preset, tick_magnitude, firmware, plugins); });
+}
+
+std::expected<sch::Loaded<PresetDocument>, sch::LoadError> decode_preset_clean(sch::Reader& in,
+                                                                               const CodecPlugins& plugins) {
+	return read_document(in, kPresetKind, schema::kPresetSchema, plugins);
 }
 
 std::expected<sch::Loaded<PresetDocument>, sch::LoadError> decode_preset_clean(const Value& root,
                                                                                const CodecPlugins& plugins) {
-	return read_document(root, kPresetKind, schema::kPresetSchema, plugins);
+	sch::ValueReader in{root};
+	return decode_preset_clean(static_cast<sch::Reader&>(in), plugins);
 }
 
 } // namespace deluge::project

@@ -57,6 +57,8 @@
 import std.compat;
 #include <string.h>
 
+// Transitional, removed by B: the legacy load and save hand documents over as Value trees until B.
+
 extern "C" {}
 
 FirmwareVersion song_firmware_version = current_firmware_version();

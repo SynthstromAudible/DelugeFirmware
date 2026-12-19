@@ -637,6 +637,10 @@ const std::vector<std::string_view> kResonatorCaseNames{
     "fp_pool_resonator_body_glide_4",
 };
 
+const std::vector<std::string_view> kSerializationCaseNames{
+    "calibration_loop", "midi_mappings_tree", "midi_mappings_stream", "midi_device_tree", "midi_device_stream",
+};
+
 /// The pool stages list's names, in order: the warp voice on today's chain, then on the tone chain per tone.
 const std::vector<std::string_view> kFloatPoolStagesCaseNames{
     "calibration_loop",
@@ -1637,7 +1641,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
 		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
 		                                     std::pair{CaseList::WFM, kWfmCaseNames},
-		                                     std::pair{CaseList::RESONATOR, kResonatorCaseNames}}) {
+		                                     std::pair{CaseList::RESONATOR, kResonatorCaseNames},
+		                                     std::pair{CaseList::SERIALIZATION, kSerializationCaseNames}}) {
 				std::vector<std::string_view> names;
 				for (const Case& c : cases(list)) {
 					names.push_back(c.name);
@@ -1758,7 +1763,8 @@ describe bench_runner("The DSP benchmark runner", ${
 		                                     std::pair{CaseList::LAYERED_DRUM, kLayeredDrumCaseNames},
 		                                     std::pair{CaseList::ANALOG_DRUM, kAnalogDrumCaseNames},
 		                                     std::pair{CaseList::WFM, kWfmCaseNames},
-		                                     std::pair{CaseList::RESONATOR, kResonatorCaseNames}}) {
+		                                     std::pair{CaseList::RESONATOR, kResonatorCaseNames},
+		                                     std::pair{CaseList::SERIALIZATION, kSerializationCaseNames}}) {
 				lines.clear();
 				counters.reset();
 				const RunConfig config{.block_sizes = kBlockSizes};

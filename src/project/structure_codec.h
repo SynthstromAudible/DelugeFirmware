@@ -28,6 +28,8 @@
 
 import std.compat;
 
+// Transitional, removed by B: the structure records' codecs on Value elements, for today's legacy load and save.
+
 namespace deluge::project {
 
 // The structure records: the model's keys within the element that carries them (a clip, a note row, an output, a

@@ -75,8 +75,9 @@ std::optional<Value> throughJsonText(ValueSerializer::Writes writes, Write write
 		write(static_cast<Serializer&>(json));
 	}
 	json.write(items ? "]" : "}");
-	return deluge::serialization::parse_json(
+	auto tree = deluge::serialization::parse_json(
 	    std::string_view(json.getBufferPtr(), static_cast<size_t>(json.bytesWritten())));
+	return tree ? std::optional<Value>{std::move(*tree)} : std::nullopt;
 }
 
 /// What @p write writes, as ValueSerializer builds it.
