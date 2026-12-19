@@ -641,22 +641,6 @@ void render_piece(const std::array<const OscillatorSetup*, 2>& oscillators, bool
 	}
 }
 
-/// render_piece() into @p out, which has room for exactly @p n: the driver writes its last vector whole, past n, so a
-/// piece whose length isn't a multiple of 4 is rendered into the scratch, with room, and copied over
-void render_piece_exactly(const std::array<const OscillatorSetup*, 2>& oscillators, bool sync, int32_t* out, int32_t n,
-                          Output output, Scratch& scratch) {
-	if ((n & 3) == 0) {
-		render_piece(oscillators, sync, out, n, output, scratch);
-		return;
-	}
-	int32_t* const padded = scratch.padded.data();
-	if (output == Output::ADD) {
-		std::copy_n(out, n, padded);
-	}
-	render_piece(oscillators, sync, padded, n, output, scratch);
-	std::copy_n(padded, n, out);
-}
-
 } // namespace
 
 void render_pair(const std::array<const OscillatorSetup*, 2>& oscillators, bool sync, std::span<int32_t> out,
@@ -666,7 +650,7 @@ void render_pair(const std::array<const OscillatorSetup*, 2>& oscillators, bool 
 	for (int32_t done = 0; done < total;) {
 		const int32_t n = std::min<int32_t>(static_cast<int32_t>(kMaxBlock), total - done);
 		if (n == total) {
-			render_piece_exactly(oscillators, sync, out.data(), n, output, scratch);
+			render_piece(oscillators, sync, out.data(), n, output, scratch);
 			return;
 		}
 		std::array<OscillatorSetup, 2> pieces{};
@@ -682,7 +666,7 @@ void render_pair(const std::array<const OscillatorSetup*, 2>& oscillators, bool 
 				pointers[s] = &pieces[s];
 			}
 		}
-		render_piece_exactly(pointers, sync, out.data() + done, n, output, scratch);
+		render_piece(pointers, sync, out.data() + done, n, output, scratch);
 		done += n;
 	}
 }

@@ -99,7 +99,9 @@ void Voice::renderSid(const Sound& sound, int32_t* oscBuffer, int32_t numSamples
 	const std::array<bool, kNumSources> alwaysBandLimit{ringed[0], ringed[1] || sync};
 
 	// Mono, each part goes straight into oscBuffer: added to it, but for the first if it's to be overwritten. With
-	// stereo unison each part goes to a spare row (oscBuffer has rows 0 and 1), then is panned in
+	// stereo unison each part goes to a spare row (oscBuffer has rows 0 and 1), then is panned in. Either has room for
+	// the block rounded up to 4, which render_pair() may write
+	static_assert(SSI_TX_BUFFER_NUM_SAMPLES % 4 == 0);
 	int32_t* const partRow = stereoUnison ? spareRenderingBuffer[2] : oscBuffer;
 	const std::span<int32_t> out{partRow, static_cast<size_t>(numSamples)};
 	using deluge::dsp::fixed::sid::Output;

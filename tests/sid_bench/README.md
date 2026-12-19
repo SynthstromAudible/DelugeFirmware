@@ -59,10 +59,10 @@ renderer: they're in the next table.
 
 | Render | 110 Hz before | 110 Hz after | 1760 Hz before | 1760 Hz after |
 |---|---:|---:|---:|---:|
-| `sid_saw` | 37.1 | 5.8 | 38.0 | 8.7 |
+| `sid_saw` | 37.1 | 5.8 | 38.0 | 8.6 |
 | `sid_pulse` | 37.6 | 6.0 | 39.3 | 11.8 |
 | `sid_triangle` | 24.1 | 5.3 | 24.1 | 5.3 |
-| `sid_saw_pulse` (both heard) | 75.6 | 12.2 | 79.0 | 23.9 |
+| `sid_saw_pulse` (both heard) | 75.6 | 12.1 | 79.0 | 23.9 |
 | `sid_saw_sync` | 74.3 | 7.8 | 76.1 | 14.7 |
 | `sid_triangle_ring` | 83.7 | 9.1 | 85.5 | 11.4 |
 
@@ -70,11 +70,11 @@ renderer: they're in the next table.
 
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
-| `sid_noise` | 34.0 | 59.8 |
+| `sid_noise` | 34.0 | 59.7 |
 | `sid_st_6581` | 77.0 | 77.3 |
-| `sid_pt_8580` | 106.8 | 107.6 |
+| `sid_pt_8580` | 106.7 | 107.6 |
 | `sid_ps_8580` | 98.1 | 99.0 |
-| `sid_pst_8580` | 99.1 | 100.0 |
+| `sid_pst_8580` | 99.1 | 99.9 |
 
 **reSID parts for one Deluge voice**
 
@@ -103,10 +103,10 @@ renderer: they're in the next table.
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
 | `sid_saw_f8580` | 25.1 | 28.0 |
-| `sid_saw_f6581` | 46.2 | 49.0 |
-| `sid_saw_pulse_f6581` (both oscillators) | 52.5 | 64.3 |
+| `sid_saw_f6581` | 46.1 | 49.0 |
+| `sid_saw_pulse_f6581` (both oscillators) | 52.5 | 64.2 |
 | `sid_saw_f8580_cfg` (set up every block) | 27.9 | 30.8 |
-| `sid_saw_f6581_cfg` (set up every block) | 49.1 | 52.0 |
+| `sid_saw_f6581_cfg` (set up every block) | 49.1 | 51.9 |
 
 Setting the filter up (`configure()`) costs 316 instructions a call on the 6581 and 303 on the 8580 (it was 500 and 610
 with the library's log2, tan and pow, and a search along the 8580's curve). A voice's filter is set up again in each
@@ -127,13 +127,13 @@ Of the 6581's 168 cycles, its two divides took 23. A reciprocal estimate (NEON) 
 | `va_saw_b16` | 25.8 | 28.7 |
 | `va_saw_b13` | 32.0 | 34.9 |
 | `va_saw_square_b13` | 61.9 | 74.0 |
-| `sid_saw_b16` | 23.5 | 26.4 |
-| `sid_saw_b13` | 36.9 | 39.8 |
-| `sid_saw_pulse_b16` | 45.7 | 57.7 |
-| `sid_saw_pulse_b13` | 64.5 | 76.5 |
-| `sid_pt_8580_b13` | 137.6 | 143.2 |
-| `sid_saw_f6581_b13` | 80.9 | 83.8 |
-| `sid_saw_f8580_b13` | 59.3 | 62.3 |
+| `sid_saw_b16` | 23.3 | 26.2 |
+| `sid_saw_b13` | 28.9 | 31.9 |
+| `sid_saw_pulse_b16` | 45.5 | 57.6 |
+| `sid_saw_pulse_b13` | 56.5 | 68.5 |
+| `sid_pt_8580_b13` | 129.6 | 135.2 |
+| `sid_saw_f6581_b13` | 72.9 | 75.8 |
+| `sid_saw_f8580_b13` | 51.4 | 54.3 |
 
 Each render's cost a call and a sample, from the same render in 128- and 16-sample calls at 110 Hz:
 
@@ -141,16 +141,16 @@ Each render's cost a call and a sample, from the same render in 128- and 16-samp
 |---|---:|---:|
 | `va_saw` | 309 | 6.4 |
 | `va_saw_square` | 591 | 13.0 |
-| `sid_saw` | 322 | 3.3 |
-| `sid_saw_pulse` | 613 | 7.4 |
-| `sid_saw_f6581` | 374 | 43.3 |
+| `sid_saw` | 319 | 3.3 |
+| `sid_saw_pulse` | 610 | 7.4 |
+| `sid_saw_f6581` | 371 | 43.3 |
 
 An oscillator costs about 310 instructions a call in either engine, in the VA driver they share, against a few a sample
-for a plain wave's own work: in the 12 to 16-sample calls the Deluge makes with a few voices playing, most of it. A
-call whose length isn't a multiple of 4 costs the SID engine more than the VA engine (`sid_saw_b13` against
-`va_saw_b13`): it renders into its scratch and copies over, where the VA engine writes past the call's end. The
-filter's own cost a call is small (`sid_saw_f6581` against `sid_saw`). A combined wave sums its whole cycle only in a
-call its phase wraps in, unless it's synced or ringed: most short calls at a low note don't.
+for a plain wave's own work: in the 12 to 16-sample calls the Deluge makes with a few voices playing, most of it. Both
+engines write a call's last vector whole, past its end, so a call whose length isn't a multiple of 4 costs nothing extra
+(`sid_saw_b13` against `va_saw_b13`). The filter's own cost a call is small (`sid_saw_f6581` against `sid_saw`). A
+combined wave sums its whole cycle only in a call its phase wraps in, unless it's synced or ringed: most short calls at
+a low note don't.
 
 **A whole reSIDfp chip**
 

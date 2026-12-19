@@ -93,13 +93,13 @@ struct Scratch {
 	std::array<uint32_t, kMaxBlock> phases[2]; ///< Each oscillator's phases, for the other's sync or ring
 	/// A ringed core's ±1 for each output sample, and the one after the block (oscillator.cpp's RingFlips)
 	alignas(16) std::array<float, kMaxBlock + 8> multipliers;
-	/// A block whose length isn't a multiple of 4, rendered here with room for the driver's last vector
-	alignas(16) std::array<int32_t, kMaxBlock + 4> padded;
 };
 
 /// Render one unison part's block: both oscillators at their gains into @p out (Q31)
 /// @param oscillators Each oscillator, null if it isn't there at all
 /// @param sync Whether oscillator 1 is hard synced to oscillator 0
+/// @param out Its storage must have room for its length rounded up to 4: a plain wave's last vector is written whole
+/// (past the block with whatever's there), as the VA engine's render_part() writes it
 void render_pair(const std::array<const OscillatorSetup*, 2>& oscillators, bool sync, std::span<int32_t> out,
                  Output output, Scratch& scratch);
 
