@@ -21,6 +21,8 @@
 
 #include "va_bench.h"
 
+#include <algorithm>
+
 #include "dsp/fixed/osc/analog/part.h"
 #include <array>
 #include <cstdint>
@@ -39,7 +41,7 @@ analog::Scratch scratch;
 
 } // namespace
 
-Run render_va(const VaJob& job, float hz) {
+Run render_va(const VaJob& job, float hz, int block_length) {
 	const auto increment = static_cast<uint32_t>(hz / kSampleRate * 0x1p32f);
 	analog::UnitState states[4] = {analog::UnitState::starting_at(0), analog::UnitState::starting_at(0),
 	                               analog::UnitState::starting_at(0), analog::UnitState::starting_at(0)};
@@ -76,7 +78,15 @@ Run render_va(const VaJob& job, float hz) {
 	uint32_t instructions = 0;
 	for (int b = 0; b < kTimedBlocks; b++) {
 		const uint32_t start = counter();
-		analog::render_part(oscillators, warpers, out, analog::Output::REPLACE, scratch);
+		if (block_length == kBlock) {
+			analog::render_part(oscillators, warpers, out, analog::Output::REPLACE, scratch);
+		}
+		else {
+			for (int done = 0; done < kBlock; done += block_length) {
+				const int n = std::min(block_length, kBlock - done);
+				analog::render_part(oscillators, warpers, out.subspan(done, n), analog::Output::REPLACE, scratch);
+			}
+		}
 		instructions += counter() - start;
 		for (int i = 0; i < kBlock; i++) {
 			audio[b * kBlock + i] = static_cast<int16_t>(block[i] >> 16);

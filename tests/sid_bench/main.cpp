@@ -264,6 +264,59 @@ constexpr FilteredSidJob kFilteredSidJobs[] = {
      true},
 };
 
+constexpr float kPitches[2] = {110.f, 1760.f};
+
+/// Renders in short calls, as the Deluge makes them: 16 samples, and 13 (not a multiple of 4, as a call cut short at a
+/// song tick isn't)
+struct ShortJob {
+	FilteredSidJob job;
+	int block_length;
+};
+constexpr SidJob kSawPulse{.name = "sid_saw_pulse_b16",
+                           .wave = Wave::SAW,
+                           .chip = Chip::MOS6581,
+                           .second_heard = true,
+                           .sync = false,
+                           .ring = false};
+constexpr ShortJob kShortJobs[] = {
+    {{{.name = "sid_saw_b16", .wave = Wave::SAW, .chip = Chip::MOS6581}, SidFilterMode::NONE}, 16},
+    {{{.name = "sid_saw_b13", .wave = Wave::SAW, .chip = Chip::MOS6581}, SidFilterMode::NONE}, 13},
+    {{kSawPulse, SidFilterMode::NONE}, 16},
+    {{{.name = "sid_saw_pulse_b13", .wave = Wave::SAW, .chip = Chip::MOS6581, .second_heard = true},
+      SidFilterMode::NONE},
+     13},
+    {{{.name = "sid_pt_8580_b13", .wave = Wave::PULSE_TRIANGLE, .chip = Chip::MOS8580}, SidFilterMode::NONE}, 13},
+    {{{.name = "sid_saw_f6581_b13", .wave = Wave::SAW, .chip = Chip::MOS6581}, SidFilterMode::MOS6581}, 13},
+    {{{.name = "sid_saw_f8580_b13", .wave = Wave::SAW, .chip = Chip::MOS8580}, SidFilterMode::MOS8580}, 13},
+};
+
+/// The VA engine's oscillators in short calls, the same way
+struct ShortVaJob {
+	VaJob job;
+	int block_length;
+};
+constexpr ShortVaJob kShortVaJobs[] = {
+    {{.name = "va_saw_b16", .two_oscillators = false, .sync = false}, 16},
+    {{.name = "va_saw_b13", .two_oscillators = false, .sync = false}, 13},
+    {{.name = "va_saw_square_b13", .two_oscillators = true, .sync = false}, 13},
+};
+
+/// A render's fixed cost a call and its cost a sample, in instructions, from the same render in kBlock and 16-sample
+/// calls: cost = per call · calls + per sample · samples
+void report_fixed(const char* name, const Run& whole, const Run& short_calls) {
+	delete[] whole.audio;
+	delete[] short_calls.audio;
+	constexpr int kWholeCalls = kTimedBlocks;
+	constexpr int kShortCalls = kTimedBlocks * (kBlock / 16);
+	const auto per_call = static_cast<int32_t>((static_cast<int64_t>(short_calls.instructions) - whole.instructions)
+	                                           / (kShortCalls - kWholeCalls));
+	const int64_t per_sample_tenths =
+	    ((static_cast<int64_t>(whole.instructions) - (static_cast<int64_t>(per_call) * kWholeCalls)) * 10)
+	    / kTimedSamples;
+	std::printf("  %-32s %7ld a call, %4ld.%ld a sample\n", name, static_cast<long>(per_call),
+	            static_cast<long>(per_sample_tenths / 10), static_cast<long>(per_sample_tenths % 10));
+}
+
 constexpr FpChipJob kFpChipJobs[] = {
     {.name = "fp6581_dec_1v", .mos8580 = false, .sampling = FpSampling::DECIMATE, .voices = 1, .filter = false},
     {.name = "fp6581_dec_1v_filter", .mos8580 = false, .sampling = FpSampling::DECIMATE, .voices = 1, .filter = true},
@@ -273,8 +326,6 @@ constexpr FpChipJob kFpChipJobs[] = {
     {.name = "fp8580_dec_3v_filter", .mos8580 = true, .sampling = FpSampling::DECIMATE, .voices = 3, .filter = true},
     {.name = "fp8580_res_3v_filter", .mos8580 = true, .sampling = FpSampling::RESAMPLE, .voices = 3, .filter = true},
 };
-
-constexpr float kPitches[2] = {110.f, 1760.f};
 
 } // namespace
 
@@ -301,6 +352,13 @@ int main() {
 		for (const FilteredSidJob& job : kFilteredSidJobs) {
 			report(job.job.name, pitch, hz, render_sid(job.job, hz, job.filter, job.configure_each_block));
 		}
+		for (const ShortVaJob& job : kShortVaJobs) {
+			report(job.job.name, pitch, hz, render_va(job.job, hz, job.block_length));
+		}
+		for (const ShortJob& job : kShortJobs) {
+			report(job.job.job.name, pitch, hz,
+			       render_sid(job.job.job, hz, job.job.filter, job.job.configure_each_block, job.block_length));
+		}
 		for (const FpChipJob& job : kFpChipJobs) {
 			report(job.name, pitch, hz, render_fp_chip(job, hz));
 		}
@@ -323,6 +381,15 @@ int main() {
 	            static_cast<unsigned long>(sid_filter_configure_instructions(SidFilterMode::MOS6581)));
 	std::printf("  configure(), 8580                  %7lu instructions a call\n",
 	            static_cast<unsigned long>(sid_filter_configure_instructions(SidFilterMode::MOS8580)));
+	std::printf("  fixed cost, 110 Hz, from %d- and 16-sample calls\n", kBlock);
+	const float low = kPitches[0];
+	report_fixed("va_saw", render_va(kVaJobs[0], low), render_va(kVaJobs[0], low, 16));
+	report_fixed("va_saw_square", render_va(kVaJobs[1], low), render_va(kVaJobs[1], low, 16));
+	report_fixed("sid_saw", render_sid(kSidJobs[0], low), render_sid(kSidJobs[0], low, SidFilterMode::NONE, false, 16));
+	report_fixed("sid_saw_pulse", render_sid(kSawPulse, low),
+	             render_sid(kSawPulse, low, SidFilterMode::NONE, false, 16));
+	report_fixed("sid_saw_f6581 (filter included)", render_sid(kSidJobs[0], low, SidFilterMode::MOS6581),
+	             render_sid(kSidJobs[0], low, SidFilterMode::MOS6581, false, 16));
 	std::printf("reSIDfp\n");
 	std::printf("  sizeof(SID)                        %7d bytes\n", fp.sid_object_bytes);
 	std::printf("  first chip, with the shared tables %7d bytes\n", fp.first_heap_bytes);

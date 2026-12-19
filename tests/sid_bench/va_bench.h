@@ -28,6 +28,7 @@ struct VaJob {
 	bool sync;
 };
 
-Run render_va(const VaJob& job, float hz);
+/// @param block_length The samples in each call, as render_sid()'s
+Run render_va(const VaJob& job, float hz, int block_length = kBlock);
 
 } // namespace sid_bench

@@ -38,8 +38,10 @@ enum class SidFilterMode { NONE, MOS6581, MOS8580 };
 /// @param configure_each_block Set the filter up again every block, its cutoff moving, as a voice's is while an
 /// envelope, LFO or knob moves its cutoff (FilterSet::setConfig sets it up again only when a setting has changed).
 /// Otherwise once, before the render
+/// @param block_length The samples in each call: kBlock, the most a call renders, or fewer, as the Deluge's audio
+/// routine calls a voice with whatever's due (often 10 to 20 samples), so a call's fixed cost counts
 Run render_sid(const SidJob& job, float hz, SidFilterMode filter = SidFilterMode::NONE,
-               bool configure_each_block = false);
+               bool configure_each_block = false, int block_length = kBlock);
 
 /// What one call to the SID filter's configure() costs, in instructions: the average over cutoffs, resonances and
 /// morphs across their ranges

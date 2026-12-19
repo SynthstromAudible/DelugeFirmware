@@ -52,7 +52,7 @@ FilterMode mode_of(SidFilterMode filter) {
 
 } // namespace
 
-Run render_sid(const SidJob& job, float hz, SidFilterMode filter, bool configure_each_block) {
+Run render_sid(const SidJob& job, float hz, SidFilterMode filter, bool configure_each_block, int block_length) {
 	const auto increment = static_cast<uint32_t>(hz / kSampleRate * 0x1p32f);
 	// Through the filter, the level a full-level oscillator reaches it at in a voice (its peak about 0.0162 of full
 	// scale), which is what the 6581's distortion goes by; without, full scale as before
@@ -100,16 +100,36 @@ Run render_sid(const SidJob& job, float hz, SidFilterMode filter, bool configure
 	sid::render_pair(oscillators, job.sync, out, sid::Output::REPLACE, scratch); // note-on block, untimed
 
 	uint32_t instructions = 0;
+	int calls = 0;
 	for (int b = 0; b < kTimedBlocks; b++) {
 		const uint32_t start = counter();
-		sid::render_pair(oscillators, job.sync, out, sid::Output::REPLACE, scratch);
-		if (filtered) {
-			if (configure_each_block) {
-				// FC 400 to 1196 and back down, a step a block
-				sidFilter.configure(frequency_at(400.f + (static_cast<float>(b % 200) * 4.f)), kResonance,
-				                    mode_of(filter), 0, 0);
+		if (block_length == kBlock) {
+			// One call, as the 128-sample rows have always been timed
+			sid::render_pair(oscillators, job.sync, out, sid::Output::REPLACE, scratch);
+			if (filtered) {
+				if (configure_each_block) {
+					// FC 400 to 1196 and back down, a step a call
+					sidFilter.configure(frequency_at(400.f + (static_cast<float>(calls % 200) * 4.f)), kResonance,
+					                    mode_of(filter), 0, 0);
+				}
+				sidFilter.filterMono(block, block + kBlock);
 			}
-			sidFilter.filterMono(block, block + kBlock);
+			calls++;
+		}
+		// Otherwise each kBlock in calls of block_length (the last of them shorter), as the Deluge renders whatever's
+		// due
+		for (int done = 0; block_length != kBlock && done < kBlock; done += block_length) {
+			const int n = std::min(block_length, kBlock - done);
+			sid::render_pair(oscillators, job.sync, out.subspan(done, n), sid::Output::REPLACE, scratch);
+			if (filtered) {
+				if (configure_each_block) {
+					// FC 400 to 1196 and back down, a step a call
+					sidFilter.configure(frequency_at(400.f + (static_cast<float>(calls % 200) * 4.f)), kResonance,
+					                    mode_of(filter), 0, 0);
+				}
+				sidFilter.filterMono(block + done, block + done + n);
+			}
+			calls++;
 		}
 		instructions += counter() - start;
 		// Filtered, the level's 16 times lower: brought back up for the .wav
