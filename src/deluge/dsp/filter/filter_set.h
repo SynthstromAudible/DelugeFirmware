@@ -21,6 +21,7 @@
 #include "dsp/filter/hpladder.h"
 #include "dsp/filter/lpg.h"
 #include "dsp/filter/lpladder.h"
+#include "dsp/filter/sid_filter.h"
 #include "dsp/filter/svf.h"
 #include "model/mod_controllable/filters/filter_config.h"
 #include "util/fixedpoint.h"
@@ -33,6 +34,7 @@ namespace deluge::dsp::filter {
 union LowPass {
 	LpLadderFilter ladder;
 	LpgFilter lpg;
+	SidFilter sid;
 	SVFilter svf;
 	LowPass() {}
 };

@@ -808,6 +808,9 @@ char const* synthModeToString(SynthMode synthMode) {
 
 	case SynthMode::VIRTUAL_ANALOG:
 		return "va";
+
+	case SynthMode::SID:
+		return "sid";
 	}
 	__builtin_unreachable();
 }
@@ -821,6 +824,9 @@ SynthMode stringToSynthMode(char const* string) {
 	}
 	else if (!strcmp(string, "va")) {
 		return SynthMode::VIRTUAL_ANALOG;
+	}
+	else if (!strcmp(string, "sid")) {
+		return SynthMode::SID;
 	}
 	else {
 		return SynthMode::SUBTRACTIVE;

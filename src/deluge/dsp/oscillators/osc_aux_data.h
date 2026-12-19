@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/fixed/osc/analog/state.h"
+#include "dsp/fixed/osc/sid/oscillator.h"
 #include "dsp/fixed/osc/supersaw.h"
 
 namespace deluge::dsp {
@@ -31,5 +32,6 @@ struct AnalogUnits {
 union OscAuxData {
 	fixed::Supersaw::SidePhases supersawPhases; /// the side saws' phases
 	AnalogUnits analog;                         /// in SynthMode::VIRTUAL_ANALOG, whatever the osc type
+	fixed::sid::OscillatorState sid;            /// in SynthMode::SID, whatever the osc type
 };
 } // namespace deluge::dsp

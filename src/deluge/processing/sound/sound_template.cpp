@@ -32,12 +32,59 @@ namespace params = deluge::modulation::params;
 namespace deluge {
 
 std::array<CableDefault, 2> defaultExpressionCables(SynthMode synthMode) {
-	return {{
-	    {.source = PatchSource::AFTERTOUCH, .param = params::LOCAL_VOLUME, .userAmount = 33},
-	    synth_mode::hasModulators(synthMode)
-	        ? CableDefault{.source = PatchSource::Y, .param = params::LOCAL_MODULATOR_0_VOLUME, .userAmount = 15}
-	        : CableDefault{.source = PatchSource::Y, .param = params::LOCAL_LPF_FREQ, .userAmount = 20},
-	}};
+	CableDefault y{.source = PatchSource::Y, .param = params::LOCAL_LPF_FREQ, .userAmount = 20};
+	if (synth_mode::hasModulators(synthMode)) {
+		y = {.source = PatchSource::Y, .param = params::LOCAL_MODULATOR_0_VOLUME, .userAmount = 15};
+	}
+	else if (synth_mode::usesSidOscillators(synthMode)) {
+		y = {.source = PatchSource::Y, .param = params::LOCAL_OSC_A_PHASE_WIDTH, .userAmount = 15};
+	}
+	return {{{.source = PatchSource::AFTERTOUCH, .param = params::LOCAL_VOLUME, .userAmount = 33}, y}};
+}
+
+std::span<const SoundTemplate> templatesFor(SynthMode synthMode) {
+	using enum SoundTemplate;
+	// Sample and DX7 set up the subtractive mode's oscillators, so only it offers them. The SID mode's own replace ADSR
+	// (Chip) and Drum
+	static constexpr std::array kSubtractive{ADSR, DRUM, MPE, SAMPLE, DX7};
+	static constexpr std::array kOther{ADSR, DRUM, MPE};
+	static constexpr std::array kSid{SID_CHIP, SID_ARP, SID_BASS, SID_LEAD, SID_PWM, SID_SYNC, SID_RING, SID_DRUM, MPE};
+	switch (synthMode) {
+	case SynthMode::SUBTRACTIVE:
+		return kSubtractive;
+	case SynthMode::FM:
+	case SynthMode::RINGMOD:
+	case SynthMode::VIRTUAL_ANALOG:
+		return kOther;
+	case SynthMode::SID:
+		return kSid;
+	}
+	return kOther;
+}
+
+std::span<const SidTemplateRoute> sidTemplateRoutes(SoundTemplate soundTemplate) {
+	using enum SoundTemplate;
+	// Strengths as the route menu shows them, in hundredths (its 50.00 is 5000)
+	static constexpr std::array kLead{
+	    SidTemplateRoute{PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST, 550, Polarity::BIPOLAR}};
+	static constexpr std::array kPwm{
+	    SidTemplateRoute{PatchSource::LFO_GLOBAL_1, params::LOCAL_OSC_A_PHASE_WIDTH, 600, Polarity::BIPOLAR}};
+	static constexpr std::array kSync{
+	    SidTemplateRoute{PatchSource::ENVELOPE_1, params::LOCAL_OSC_B_PITCH_ADJUST, 3200, Polarity::UNIPOLAR}};
+	static constexpr std::array kDrum{
+	    SidTemplateRoute{PatchSource::ENVELOPE_1, params::LOCAL_OSC_B_PITCH_ADJUST, 2500, Polarity::UNIPOLAR}};
+	switch (soundTemplate) {
+	case SID_LEAD:
+		return kLead;
+	case SID_PWM:
+		return kPwm;
+	case SID_SYNC:
+		return kSync;
+	case SID_DRUM:
+		return kDrum;
+	default:
+		return {};
+	}
 }
 
 PLACE_SDRAM_TEXT bool mpeTemplateDropsCable(const PatchCable& cable, PatchCableSet& cables) {
@@ -58,10 +105,19 @@ PLACE_SDRAM_TEXT bool mpeTemplateDropsCable(const PatchCable& cable, PatchCableS
 PLACE_SDRAM_TEXT Error soundTemplateFits(SoundTemplate soundTemplate, SynthMode synthMode,
                                          ModelStackWithThreeMainThings const* modelStack,
                                          PatchingReservation& reservation) {
-	// The DX7 and sample templates delete the edited clip's cables first, and leave the sound subtractive.
-	bool empties = soundTemplate == SoundTemplate::DX7 || soundTemplate == SoundTemplate::SAMPLE;
+	// The DX7 and sample templates delete the edited clip's cables first, and leave the sound subtractive. The SID
+	// mode's delete them too, and leave it in the SID mode.
+	bool empties =
+	    soundTemplate == SoundTemplate::DX7 || soundTemplate == SoundTemplate::SAMPLE || isSidTemplate(soundTemplate);
+	SynthMode modeAfter = synthMode;
+	if (soundTemplate == SoundTemplate::DX7 || soundTemplate == SoundTemplate::SAMPLE) {
+		modeAfter = SynthMode::SUBTRACTIVE;
+	}
+	else if (isSidTemplate(soundTemplate)) {
+		modeAfter = SynthMode::SID;
+	}
 	PatchCableSet* cables = modelStack->paramManager->getPatchCableSet();
-	std::array<int32_t, 2> ids{};
+	std::array<int32_t, 4> ids{};
 	size_t count = 0;
 	auto add = [&](PatchSource s, int32_t p) {
 		ParamDescriptor destination;
@@ -77,8 +133,25 @@ PLACE_SDRAM_TEXT Error soundTemplateFits(SoundTemplate soundTemplate, SynthMode 
 	case SoundTemplate::ADSR:
 	case SoundTemplate::DRUM:
 	case SoundTemplate::DX7:
-		for (auto [source, p, userAmount] : defaultExpressionCables(empties ? SynthMode::SUBTRACTIVE : synthMode)) {
+		for (auto [source, p, userAmount] : defaultExpressionCables(modeAfter)) {
 			add(source, p);
+		}
+		break;
+	case SoundTemplate::SID_CHIP:
+	case SoundTemplate::SID_ARP:
+	case SoundTemplate::SID_BASS:
+	case SoundTemplate::SID_LEAD:
+	case SoundTemplate::SID_PWM:
+	case SoundTemplate::SID_SYNC:
+	case SoundTemplate::SID_RING:
+	case SoundTemplate::SID_DRUM:
+		// The cables a new synth has, and the template's own
+		add(PatchSource::VELOCITY, params::LOCAL_VOLUME);
+		for (auto [source, p, userAmount] : defaultExpressionCables(modeAfter)) {
+			add(source, p);
+		}
+		for (const SidTemplateRoute& route : sidTemplateRoutes(soundTemplate)) {
+			add(route.source, route.param);
 		}
 		break;
 	case SoundTemplate::SAMPLE:
@@ -99,9 +172,9 @@ PLACE_SDRAM_TEXT Error soundTemplateFits(SoundTemplate soundTemplate, SynthMode 
 	if ((empties || count != 0 || drops) && !reservation.add(cables)) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	// The DX7 and sample templates change the sound's oscillators and filters, which every clip sharing it rebuilds its
-	// patching for (setupPatchingForAllParamManagers()), with Track Link or without: each clip's is reserved, so the
-	// rebuild can't clear one clip's patching for memory after the template has changed the sound.
+	// The DX7, sample and SID templates change the sound's oscillators and filters, which every clip sharing it
+	// rebuilds its patching for (setupPatchingForAllParamManagers()), with Track Link or without: each clip's is
+	// reserved, so the rebuild can't clear one clip's patching for memory after the template has changed the sound.
 	TimelineCounter* timeline = modelStack->getTimelineCounterAllowNull();
 	if (empties && timeline != nullptr && timeline != modelStack->song) {
 		Error error =

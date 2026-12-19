@@ -427,8 +427,9 @@ enum class SynthMode : uint8_t {
 	FM,
 	RINGMOD,
 	VIRTUAL_ANALOG, ///< Two oscillators, each with a warper (src/dsp/fixed/osc/analog)
+	SID,            ///< Two of the SID chip's oscillators, with its sync and ring mod (src/dsp/fixed/osc/sid)
 };
-constexpr int kNumSynthModes = util::to_underlying(::SynthMode::VIRTUAL_ANALOG) + 1;
+constexpr int kNumSynthModes = util::to_underlying(::SynthMode::SID) + 1;
 
 constexpr int32_t SAMPLE_MAX_TRANSPOSE = 24;
 constexpr int32_t SAMPLE_MIN_TRANSPOSE = (-96);

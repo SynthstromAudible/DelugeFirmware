@@ -1425,6 +1425,10 @@ char const* ModControllableAudio::getLPFModeDisplayName() {
 		return l10n::get(STRING_FOR_DRIVE);
 	case FilterMode::LPG:
 		return l10n::get(STRING_FOR_LPG);
+	case FilterMode::SID_6581:
+		return l10n::get(STRING_FOR_SID_6581);
+	case FilterMode::SID_8580:
+		return l10n::get(STRING_FOR_SID_8580);
 	case FilterMode::SVF_BAND:
 		return l10n::get(STRING_FOR_SVF_BAND);
 	case FilterMode::SVF_NOTCH:

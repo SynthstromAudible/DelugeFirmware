@@ -171,6 +171,12 @@ private:
 	                                           const int32_t* amplitudes, const int32_t* amplitudesAtEnd,
 	                                           const bool* modulatorsActive, bool firstRender);
 
+	/// SynthMode::SID: render every unison part's two SID oscillators into @p oscBuffer as renderVirtualAnalog() does
+	/// its, osc 2 hard synced to osc 1 if @p sync. In voice_sid.cpp, and out of line for the same reason
+	[[gnu::noinline]] void renderSid(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
+	                                 bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
+	                                 const int32_t* amplitudesAtEnd, bool sync);
+
 	void renderSineWaveWithFeedback(int32_t* thisSample, int32_t numSamples, uint32_t* phase, int32_t amplitude,
 	                                uint32_t phaseIncrement, int32_t feedbackAmount, int32_t* lastFeedbackValue,
 	                                bool add, int32_t amplitudeIncrement);

@@ -33,6 +33,7 @@ constexpr bool hasModulators(SynthMode mode) {
 	switch (mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
+	case SynthMode::SID:
 		return false;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -48,6 +49,7 @@ constexpr bool allowsModulatorRouting(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return false;
 	case SynthMode::FM:
 		return true;
@@ -60,6 +62,7 @@ constexpr bool hasCarrierFeedback(SynthMode mode) {
 	switch (mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
+	case SynthMode::SID:
 		return false;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -75,6 +78,7 @@ constexpr bool oscTypeApplies(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -91,6 +95,7 @@ constexpr bool mayHaveResourceOscillators(SynthMode mode) {
 		return true;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return false;
 	}
 	return true; // not a SynthMode: answer as the compare this replaced did
@@ -105,6 +110,7 @@ constexpr bool allowsSampleOscillators(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return false;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -118,6 +124,7 @@ constexpr bool limitsToRingmoddableOscTypes(SynthMode mode) {
 		return false;
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -130,6 +137,7 @@ constexpr bool sourceVolumeApplies(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return true;
 	case SynthMode::RINGMOD:
 		return false;
@@ -143,6 +151,7 @@ constexpr bool requiresBothSources(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return false;
 	case SynthMode::RINGMOD:
 		return true;
@@ -156,6 +165,7 @@ constexpr bool hasNoise(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -168,6 +178,7 @@ constexpr bool allowsOscSync(SynthMode mode) {
 	switch (mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
+	case SynthMode::SID:
 		return true;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
@@ -183,6 +194,7 @@ constexpr bool appliesOverallAmplitudeAfterFilter(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -196,6 +208,7 @@ constexpr bool allowsFilterCycling(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::SID:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -210,11 +223,35 @@ constexpr bool usesAnalogOscillators(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
+	case SynthMode::SID:
 		return false;
 	case SynthMode::VIRTUAL_ANALOG:
 		return true;
 	}
 	return false;
+}
+
+/// The sources are the SID engine's oscillators (src/dsp/fixed/osc/sid): each source's wave, ring mod and chip are the
+/// sound's sidWaves, sidRing and sidChips, its osc type isn't read, and its state is the sid member of each unison
+/// part's OscAuxData.
+constexpr bool usesSidOscillators(SynthMode mode) {
+	switch (mode) {
+	case SynthMode::SUBTRACTIVE:
+	case SynthMode::FM:
+	case SynthMode::RINGMOD:
+	case SynthMode::VIRTUAL_ANALOG:
+		return false;
+	case SynthMode::SID:
+		return true;
+	}
+	return false;
+}
+
+/// The sources are one of the oscillator engines' (usesAnalogOscillators(), usesSidOscillators()): their state is in
+/// each unison part's OscAuxData, so code for other osc types (the supersaw's side phases) must leave that union
+/// alone, and the engine renders its parts straight into the voice's buffer.
+constexpr bool usesOscillatorEngine(SynthMode mode) {
+	return usesAnalogOscillators(mode) || usesSidOscillators(mode);
 }
 
 // Pin every answer, so a change to one is deliberate.
@@ -223,26 +260,36 @@ constexpr SynthMode S = SynthMode::SUBTRACTIVE;
 constexpr SynthMode F = SynthMode::FM;
 constexpr SynthMode R = SynthMode::RINGMOD;
 constexpr SynthMode V = SynthMode::VIRTUAL_ANALOG;
-static_assert(!hasModulators(S) && hasModulators(F) && !hasModulators(R) && hasModulators(V));
+constexpr SynthMode D = SynthMode::SID;
+static_assert(!hasModulators(S) && hasModulators(F) && !hasModulators(R) && hasModulators(V) && !hasModulators(D));
 static_assert(!allowsModulatorRouting(S) && allowsModulatorRouting(F) && !allowsModulatorRouting(R)
-              && !allowsModulatorRouting(V));
-static_assert(!hasCarrierFeedback(S) && hasCarrierFeedback(F) && !hasCarrierFeedback(R) && hasCarrierFeedback(V));
-static_assert(oscTypeApplies(S) && !oscTypeApplies(F) && oscTypeApplies(R) && oscTypeApplies(V));
+              && !allowsModulatorRouting(V) && !allowsModulatorRouting(D));
+static_assert(!hasCarrierFeedback(S) && hasCarrierFeedback(F) && !hasCarrierFeedback(R) && hasCarrierFeedback(V)
+              && !hasCarrierFeedback(D));
+static_assert(oscTypeApplies(S) && !oscTypeApplies(F) && oscTypeApplies(R) && oscTypeApplies(V) && oscTypeApplies(D));
 static_assert(mayHaveResourceOscillators(S) && !mayHaveResourceOscillators(F) && mayHaveResourceOscillators(R)
-              && !mayHaveResourceOscillators(V));
+              && !mayHaveResourceOscillators(V) && !mayHaveResourceOscillators(D));
 static_assert(allowsSampleOscillators(S) && !allowsSampleOscillators(F) && !allowsSampleOscillators(R)
-              && !allowsSampleOscillators(V));
+              && !allowsSampleOscillators(V) && !allowsSampleOscillators(D));
 static_assert(!limitsToRingmoddableOscTypes(S) && !limitsToRingmoddableOscTypes(F) && limitsToRingmoddableOscTypes(R)
-              && limitsToRingmoddableOscTypes(V));
-static_assert(sourceVolumeApplies(S) && sourceVolumeApplies(F) && !sourceVolumeApplies(R) && sourceVolumeApplies(V));
-static_assert(!requiresBothSources(S) && !requiresBothSources(F) && requiresBothSources(R) && !requiresBothSources(V));
-static_assert(hasNoise(S) && !hasNoise(F) && hasNoise(R) && hasNoise(V));
-static_assert(allowsOscSync(S) && !allowsOscSync(F) && allowsOscSync(R) && !allowsOscSync(V));
+              && limitsToRingmoddableOscTypes(V) && limitsToRingmoddableOscTypes(D));
+static_assert(sourceVolumeApplies(S) && sourceVolumeApplies(F) && !sourceVolumeApplies(R) && sourceVolumeApplies(V)
+              && sourceVolumeApplies(D));
+static_assert(!requiresBothSources(S) && !requiresBothSources(F) && requiresBothSources(R) && !requiresBothSources(V)
+              && !requiresBothSources(D));
+static_assert(hasNoise(S) && !hasNoise(F) && hasNoise(R) && hasNoise(V) && hasNoise(D));
+static_assert(allowsOscSync(S) && !allowsOscSync(F) && allowsOscSync(R) && !allowsOscSync(V) && allowsOscSync(D));
 static_assert(appliesOverallAmplitudeAfterFilter(S) && !appliesOverallAmplitudeAfterFilter(F)
-              && appliesOverallAmplitudeAfterFilter(R) && appliesOverallAmplitudeAfterFilter(V));
-static_assert(allowsFilterCycling(S) && !allowsFilterCycling(F) && allowsFilterCycling(R) && allowsFilterCycling(V));
+              && appliesOverallAmplitudeAfterFilter(R) && appliesOverallAmplitudeAfterFilter(V)
+              && appliesOverallAmplitudeAfterFilter(D));
+static_assert(allowsFilterCycling(S) && !allowsFilterCycling(F) && allowsFilterCycling(R) && allowsFilterCycling(V)
+              && allowsFilterCycling(D));
 static_assert(!usesAnalogOscillators(S) && !usesAnalogOscillators(F) && !usesAnalogOscillators(R)
-              && usesAnalogOscillators(V));
+              && usesAnalogOscillators(V) && !usesAnalogOscillators(D));
+static_assert(!usesSidOscillators(S) && !usesSidOscillators(F) && !usesSidOscillators(R) && !usesSidOscillators(V)
+              && usesSidOscillators(D));
+static_assert(!usesOscillatorEngine(S) && !usesOscillatorEngine(F) && !usesOscillatorEngine(R)
+              && usesOscillatorEngine(V) && usesOscillatorEngine(D));
 } // namespace pinned
 
 } // namespace synth_mode

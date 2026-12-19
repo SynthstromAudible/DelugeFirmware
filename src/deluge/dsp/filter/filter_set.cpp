@@ -50,6 +50,9 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 		if ((lpfMode_ == FilterMode::SVF_BAND) || (lpfMode_ == FilterMode::SVF_NOTCH)) {
 			lpfilter.svf.filterMono(startSample, endSample, sampleIncrement);
 		}
+		else if ((lpfMode_ == FilterMode::SID_6581) || (lpfMode_ == FilterMode::SID_8580)) {
+			lpfilter.sid.filterMono(startSample, endSample, sampleIncrement);
+		}
 		else {
 			lpfilter.ladder.filterMono(startSample, endSample, sampleIncrement);
 		}
@@ -61,6 +64,9 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 		if ((lpfMode_ == FilterMode::SVF_BAND) || (lpfMode_ == FilterMode::SVF_NOTCH)) {
 
 			lpfilter.svf.filterStereo(startSample, endSample);
+		}
+		else if ((lpfMode_ == FilterMode::SID_6581) || (lpfMode_ == FilterMode::SID_8580)) {
+			lpfilter.sid.filterStereo(startSample, endSample);
 		}
 		else {
 
@@ -177,6 +183,12 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 				lpfilter.svf.reset(lastLPFMode_ == FilterMode::OFF);
 			}
 			filterGain = lpfilter.svf.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain);
+		}
+		else if ((lpfMode_ == FilterMode::SID_6581) || (lpfMode_ == FilterMode::SID_8580)) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::SID) {
+				lpfilter.sid.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.sid.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain);
 		}
 		else if (lpfMode_ == FilterMode::LPG) {
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::LPG) {

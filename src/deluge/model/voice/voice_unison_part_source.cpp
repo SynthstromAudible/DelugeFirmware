@@ -88,8 +88,8 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 	else {
 		if (oscRetriggerPhase != 0xFFFFFFFF) {
 			oscPos = getOscInitialPhaseForZero(source->oscType) + oscRetriggerPhase;
-			// (A virtual analog voice's units are in oscAux whatever the osc type: Voice::noteOn starts them)
-			if (source->oscType == OscType::SUPERSAW && !synth_mode::usesAnalogOscillators(synthMode)) {
+			// (An oscillator engine's state is in oscAux whatever the osc type: Voice::noteOn starts it)
+			if (source->oscType == OscType::SUPERSAW && !synth_mode::usesOscillatorEngine(synthMode)) {
 				oscAux.supersawPhases = deluge::dsp::fixed::Supersaw::side_phases_from(oscPos);
 			}
 		}

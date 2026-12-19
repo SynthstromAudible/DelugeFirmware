@@ -33,6 +33,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_template.h"
 #include <array>
+#include <span>
 
 namespace deluge::gui {
 
@@ -45,17 +46,20 @@ using deluge::gui::dxMenu;
 namespace deluge::gui::menu_item {
 
 /// Sets a sound up for a style of playing (see SoundTemplate). Turning the encoder only picks a template; SELECT
-/// applies it, and for Sample then opens the sample browser; BACK leaves without applying. It doesn't look at how the
-/// sound is set up: it starts on ADSR and shows the last template chosen while the menu stays open on it.
+/// applies it, and for Sample then opens the sample browser; BACK leaves without applying. It lists the templates for
+/// the sound's synth mode (templatesFor()), and otherwise doesn't look at how the sound is set up: it starts on the
+/// list's first and shows the last template chosen while the menu stays open on it.
 class SoundTemplateSelection final : public Selection {
 public:
 	using Selection::Selection;
 
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
-		using enum l10n::String;
-		return {l10n::getView(STRING_FOR_ADSR), l10n::getView(STRING_FOR_TEMPLATE_DRUM), l10n::getView(STRING_FOR_MPE),
-		        l10n::getView(STRING_FOR_SAMPLE), l10n::getView(STRING_FOR_DX7)};
+		deluge::vector<std::string_view> options;
+		for (SoundTemplate t : templates()) {
+			options.push_back(l10n::getView(name(t)));
+		}
+		return options;
 	}
 
 	void getColumnLabel(StringBuf& label) override {
@@ -66,7 +70,7 @@ public:
 	// the focus or the menu closes
 	void readCurrentValue() override {
 		if (!isFocused()) {
-			setValue(SoundTemplate::ADSR);
+			setValue(0);
 		}
 	}
 
@@ -78,7 +82,7 @@ public:
 	bool columnButtonActsAsSelect() override { return false; }
 
 	MenuItem* selectButtonPress() override {
-		auto chosen = getValue<SoundTemplate>();
+		SoundTemplate chosen = this->chosen();
 		if (!apply(chosen)) {
 			// Nothing changed, so there's no sample or patch to pick. NO_NAVIGATION is the menus' marker value.
 			return NO_NAVIGATION; // NOLINT(cppcoreguidelines-pro-type-cstyle-cast)
@@ -98,12 +102,55 @@ public:
 	}
 
 	void beginSession(MenuItem* navigatedBackwardFrom) override {
-		setValue(SoundTemplate::ADSR);
+		setValue(0);
 		Selection::beginSession(navigatedBackwardFrom);
 	}
-	void parentMenuClosed() override { setValue(SoundTemplate::ADSR); }
+	void parentMenuClosed() override { setValue(0); }
 
 private:
+	// The sound's synth mode's templates. With AFFECT ENTIRE held the drums can be in other modes; the list is the one
+	// for the drum being edited, and templateFits() refuses nothing a drum's mode would
+	static std::span<const SoundTemplate> templates() {
+		return soundEditor.currentSound != nullptr ? templatesFor(soundEditor.currentSound->synthMode)
+		                                           : templatesFor(SynthMode::SUBTRACTIVE);
+	}
+	[[nodiscard]] SoundTemplate chosen() {
+		auto list = templates();
+		auto index = static_cast<size_t>(getValue());
+		return index < list.size() ? list[index] : list.front();
+	}
+	static l10n::String name(SoundTemplate t) {
+		using enum l10n::String;
+		switch (t) {
+		case SoundTemplate::ADSR:
+			return STRING_FOR_ADSR;
+		case SoundTemplate::DRUM:
+		case SoundTemplate::SID_DRUM:
+			return STRING_FOR_TEMPLATE_DRUM;
+		case SoundTemplate::MPE:
+			return STRING_FOR_MPE;
+		case SoundTemplate::SAMPLE:
+			return STRING_FOR_SAMPLE;
+		case SoundTemplate::DX7:
+			return STRING_FOR_DX7;
+		case SoundTemplate::SID_CHIP:
+			return STRING_FOR_TEMPLATE_CHIP;
+		case SoundTemplate::SID_ARP:
+			return STRING_FOR_TEMPLATE_ARP;
+		case SoundTemplate::SID_BASS:
+			return STRING_FOR_TEMPLATE_BASS;
+		case SoundTemplate::SID_LEAD:
+			return STRING_FOR_TEMPLATE_LEAD;
+		case SoundTemplate::SID_PWM:
+			return STRING_FOR_TEMPLATE_PWM;
+		case SoundTemplate::SID_SYNC:
+			return STRING_FOR_TEMPLATE_SYNC;
+		case SoundTemplate::SID_RING:
+			return STRING_FOR_TEMPLATE_RING;
+		}
+		return STRING_FOR_ADSR;
+	}
+
 	[[nodiscard]] bool isFocused() const {
 		return parent != nullptr ? parent->getCurrentItem() == this : soundEditor.getCurrentMenuItem() == this;
 	}

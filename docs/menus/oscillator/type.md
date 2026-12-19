@@ -35,3 +35,12 @@ their own controls (see the [complex synth mode documentation](https://delugecom
    and <string-for name="STRING_FOR_SHAPE">SHAPE</string-for>.
 
 An oscillator set to any other type before the sound was switched to this mode plays as a saw.
+
+In <string-for name="STRING_FOR_SID">SID</string-for> synth mode the SID chip's waves are offered instead (see the
+[SID synth mode documentation](https://delugecommunity.com/features/sid_synth/)):
+ - <string-for name="STRING_FOR_TRIANGLE">TRIANGLE</string-for>, <string-for name="STRING_FOR_SAW">SAW</string-for> and <string-for name="STRING_FOR_PULSE">PULSE</string-for>. The pulse's width is the
+   [pulse width menu](./pulse_width.md).
+ - <string-for name="STRING_FOR_NOISE">NOISE</string-for>. The chip's noise, pitched by the note: higher notes are brighter.
+ - <string-for name="STRING_FOR_SAW_TRIANGLE">SAW+TRIANGLE</string-for>, <string-for name="STRING_FOR_PULSE_TRIANGLE">PULSE+TRIANGLE</string-for>, <string-for name="STRING_FOR_PULSE_SAW">PULSE+SAW</string-for> and
+   <string-for name="STRING_FOR_PULSE_SAW_TRIANGLE">PULSE+SAW+TRI</string-for>. The chip's combined waves, which come out of it as quieter, odder waves
+   of their own. Which chip's they are is the [chip menu](./chip.md).

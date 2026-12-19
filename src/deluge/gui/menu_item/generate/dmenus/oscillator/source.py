@@ -10,7 +10,7 @@ sync = Menu(
     ["{name}"],
     "oscillator/sync.md",
     name="STRING_FOR_OSCILLATOR_SYNC",
-    available_when="Voice is in subtractive or ring-mod mode and oscillator 1 is in a synthesis mode.",
+    available_when="Voice is in subtractive, ring-mod or SID mode and oscillator 1 is in a synthesis mode.",
 )
 
 noise = Menu(
@@ -67,6 +67,24 @@ for i in range(2):
             name="STRING_FOR_PULSE_WIDTH",
             title="STRING_FOR_OSC_P_WIDTH_MENU_TITLE",
             available_when="Voice is in subtractive or ring-mod mode and oscillator is not in a sample or input monitoring mode",
+        ),
+        Menu(
+            "osc::Ring",
+            f"osc{i}RingMenu",
+            ["{name}", "{title}", f"{i}"],
+            "oscillator/ring_mod.md",
+            name="STRING_FOR_RING_MOD",
+            title="STRING_FOR_OSC_RING_MOD_MENU_TITLE",
+            available_when='Voice is in <string-for name="STRING_FOR_SID">SID</string-for> mode and the oscillator\'s wave has the triangle in it',
+        ),
+        Menu(
+            "osc::Chip",
+            f"osc{i}ChipMenu",
+            ["{name}", "{title}", f"{i}"],
+            "oscillator/chip.md",
+            name="STRING_FOR_CHIP",
+            title="STRING_FOR_OSC_CHIP_MENU_TITLE",
+            available_when='Voice is in <string-for name="STRING_FOR_SID">SID</string-for> mode and the oscillator plays one of the combined waves',
         ),
         Menu(
             "osc::source::Feedback",

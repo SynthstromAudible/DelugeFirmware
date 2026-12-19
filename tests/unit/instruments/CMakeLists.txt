@@ -14,6 +14,7 @@ add_executable(InstrumentTests
   note_recording_tests.cpp
   oled_popup_tests.cpp
   song_files.cpp
+  sid_template_tests.cpp
   song_round_trip_tests.cpp
   odd_meter_grid_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)

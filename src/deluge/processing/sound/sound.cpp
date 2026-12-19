@@ -2245,7 +2245,9 @@ bool Sound::isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramMan
 bool Sound::isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
 	return (!synth_mode::sourceVolumeApplies(synthMode)
 	        || paramEverAboveMinimum(params::LOCAL_OSC_A_VOLUME + s, paramManager)
-	        || renderingOscillatorSyncEver(paramManager));
+	        || renderingOscillatorSyncEver(paramManager)
+	        // A SID oscillator's ring modulator runs for it, heard or not
+	        || (sidRingsFrom(s) && paramEverAboveMinimum(params::LOCAL_OSC_A_VOLUME + (1 - s), paramManager)));
 }
 
 bool Sound::isSourceActiveEver(int32_t s, ParamManager* paramManager) {
@@ -2676,7 +2678,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		q31_t hpfMorph = getSmoothedPatchedParamValue(params::LOCAL_HPF_MORPH, *paramManager);
 		q31_t hpfFreq = getSmoothedPatchedParamValue(params::LOCAL_HPF_FREQ, *paramManager);
 		bool doLPF = thisHasFilters
-		             && (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE
+		             && (lpfRunsFullyOpen(lpfMode)
 		                 || lpfMode == FilterMode::LPG // the voice's VCA, and its cell is lit by the envelope
 		                 || paramManager->getPatchCableSet()->doesParamHaveSomethingPatchedToIt(params::LOCAL_LPF_FREQ)
 		                 || (lpfFreq < 0x7FFFFFD2) || (lpfMorph > std::numeric_limits<q31_t>::min()));
@@ -3391,8 +3393,212 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		setupPatchingForAllParamManagers(modelStack->song);
 		break;
 	}
+
+	case SoundTemplate::SID_CHIP:
+	case SoundTemplate::SID_ARP:
+	case SoundTemplate::SID_BASS:
+	case SoundTemplate::SID_LEAD:
+	case SoundTemplate::SID_PWM:
+	case SoundTemplate::SID_SYNC:
+	case SoundTemplate::SID_RING:
+	case SoundTemplate::SID_DRUM: {
+		auto setUnpatchedParam = [&](int32_t p, int32_t userValue) {
+			ModelStackWithAutoParam* modelStackWithParam = modelStack->getUnpatchedAutoParamFromId(p);
+			if (modelStackWithParam->autoParam != nullptr) {
+				modelStackWithParam->paramCollection->setValueFromControl(
+				    getParamFromUserValue(params::UNPATCHED_START + p, static_cast<int8_t>(userValue)),
+				    modelStackWithParam);
+			}
+		};
+		// A route at its strength as the menu shows it, and its polarity, which routes a linked edit creates in other
+		// clips take too
+		auto addRoute = [&](const deluge::SidTemplateRoute& route) {
+			Output::CreatedRoutePolarity polarity{route.polarity};
+			ParamDescriptor cable;
+			cable.setToHaveParamAndSource(route.param, route.source);
+			const auto amount = static_cast<int32_t>(int64_t{route.hundredths} * (1 << 30) / kMaxMenuPatchCableValue);
+			ModelStackWithParamId* model_stack_with_id =
+			    cablesModelStack()->addParamId(static_cast<int32_t>(cable.data));
+			if (Output::linkedEditCreatesRoute(model_stack_with_id, false)) {
+				patchCableSet->setValueFromControl(amount, model_stack_with_id);
+			}
+			else {
+				ModelStackWithAutoParam* model_stack_with_param =
+				    patchCableSet->getAutoParamFromId(model_stack_with_id, true);
+				if (model_stack_with_param->autoParam != nullptr) {
+					patchCableSet->setValueFromControl(amount, model_stack_with_param);
+				}
+			}
+			const uint8_t c = cableIndex(route.source, route.param);
+			if (c != 255) {
+				patchCableSet->patchCables[c].polarity = route.polarity;
+			}
+		};
+		applySidTemplate(soundTemplate, modelStack, setParam, setRawParam, setUnpatchedParam);
+		setModes(soundTemplate == SoundTemplate::SID_DRUM ? EnvelopeMode::AHD : EnvelopeMode::ADSR);
+
+		// The cables a new synth has, then the template's own
+		deleteCablesIf([](const PatchCable&) { return true; });
+		addCable(PatchSource::VELOCITY, params::LOCAL_VOLUME, kNewSynthVelocityCable);
+		addExpressionCables();
+		for (const deluge::SidTemplateRoute& route : deluge::sidTemplateRoutes(soundTemplate)) {
+			addRoute(route);
+		}
+
+		// The filter mode decides which cables are allowed
+		setupPatchingForAllParamManagers(modelStack->song);
+		break;
+	}
 	}
 	return true;
+}
+
+// The SID templates' settings, all but the envelopes' modes and the cables (applyTemplate()). Each sets the whole
+// voice, so applying one after another leaves nothing of the first: the filters, the waves, ring, sync and chip, the
+// tuning, the levels and pulse widths, the envelopes, the polyphony and portamento, LFO 1 and the arpeggiator.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+void Sound::applySidTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack,
+                             const std::function<void(int32_t, int32_t)>& setParam,
+                             const std::function<void(int32_t, int32_t)>& setRawParam,
+                             const std::function<void(int32_t, int32_t)>& setUnpatchedParam) {
+	using deluge::SoundTemplate;
+	using SidWave = deluge::dsp::fixed::sid::Wave;
+	using SidChip = deluge::dsp::fixed::sid::Chip;
+	constexpr int32_t kFull = std::numeric_limits<int32_t>::max();
+	constexpr int32_t kSilent = std::numeric_limits<int32_t>::min();
+
+	if (synthMode != SynthMode::SID) {
+		setSynthMode(SynthMode::SID, modelStack->song);
+	}
+	// The SID's own filter, all the way open (the 6581's 18 kHz), and the HP ladder all the way down: next to no
+	// filtering, but both there for their knobs to bring in
+	lpfMode = FilterMode::SID_6581;
+	hpfMode = FilterMode::HPLADDER;
+	setParam(params::LOCAL_LPF_FREQ, 50);
+	setParam(params::LOCAL_LPF_RESONANCE, 0);
+	setParam(params::LOCAL_LPF_MORPH, 0);
+	setParam(params::LOCAL_HPF_FREQ, 0);
+	setParam(params::LOCAL_HPF_RESONANCE, 0);
+	setParam(params::LOCAL_HPF_MORPH, 0);
+	oscillatorSync = false;
+	sidRing = {false, false};
+	sidChips = {SidChip::MOS6581, SidChip::MOS6581};
+	for (Source& source : sources) {
+		source.transpose = 0;
+		source.setCents(0);
+	}
+	polyphonic = PolyphonyMode::POLY;
+	setUnpatchedParam(params::UNPATCHED_PORTAMENTO, 0);
+
+	// Osc 1 alone, a pulse; envelope 1 an organ's (full while held, a short release); envelope 2 a new synth's
+	sidWaves = {SidWave::PULSE, SidWave::PULSE};
+	setRawParam(params::LOCAL_OSC_A_VOLUME, kFull);
+	setRawParam(params::LOCAL_OSC_B_VOLUME, kSilent);
+	setParam(params::LOCAL_OSC_A_PHASE_WIDTH, 25); // a 25% pulse
+	setParam(params::LOCAL_OSC_B_PHASE_WIDTH, 25);
+	setParam(params::LOCAL_ENV_0_ATTACK, 0);
+	setParam(params::LOCAL_ENV_0_DECAY, 20);
+	setParam(params::LOCAL_ENV_0_SUSTAIN, 50);
+	setParam(params::LOCAL_ENV_0_RELEASE, 2);
+	for (auto [p, value] : kDefaultSynthEnvelopes) {
+		if (p == params::LOCAL_ENV_1_ATTACK || p == params::LOCAL_ENV_1_DECAY || p == params::LOCAL_ENV_1_SUSTAIN
+		    || p == params::LOCAL_ENV_1_RELEASE) {
+			setRawParam(p, value);
+		}
+	}
+	lfoConfig[LFO1_ID] = LFOConfig(LFOType::TRIANGLE);
+	setParam(params::GLOBAL_LFO_FREQ_1, 30);
+
+	// The arpeggiator off, but for the templates which play it
+	TimelineCounter* timeline = modelStack->getTimelineCounterAllowNull();
+	InstrumentClip* clip =
+	    (timeline != nullptr && timeline != modelStack->song) ? static_cast<InstrumentClip*>(timeline) : nullptr;
+	ArpeggiatorSettings* arp = getArpSettings(clip);
+	auto arpeggiate = [&](int32_t octaves, SyncLevel sync, int32_t gate) {
+		if (arp == nullptr) {
+			return;
+		}
+		arp->preset = ArpPreset::UP;
+		arp->updateSettingsFromCurrentPreset();
+		arp->numOctaves = octaves;
+		arp->syncLevel = sync;
+		setUnpatchedParam(params::UNPATCHED_ARP_GATE, gate);
+	};
+	if (arp != nullptr) {
+		arp->preset = ArpPreset::OFF;
+		arp->updateSettingsFromCurrentPreset();
+	}
+
+	switch (soundTemplate) {
+	case SoundTemplate::SID_ARP:
+		// A chord played as one voice, 20 ms a note (the arpeggiator's rate at 35)
+		setParam(params::LOCAL_OSC_A_PHASE_WIDTH, 20);
+		arpeggiate(1, SYNC_LEVEL_NONE, 50);
+		setParam(params::GLOBAL_ARP_RATE, 35);
+		break;
+
+	case SoundTemplate::SID_BASS:
+		// The note and its octave in 16ths: hold the root
+		setParam(params::LOCAL_OSC_A_PHASE_WIDTH, 30);
+		polyphonic = PolyphonyMode::MONO;
+		arpeggiate(2, SYNC_LEVEL_16TH, 35);
+		break;
+
+	case SoundTemplate::SID_LEAD:
+		// Vibrato at about 6 Hz, ±0.4 semitones (the route's), and slides between held notes
+		polyphonic = PolyphonyMode::LEGATO;
+		setUnpatchedParam(params::UNPATCHED_PORTAMENTO, 10);
+		lfoConfig[LFO1_ID] = LFOConfig(LFOType::SINE);
+		setParam(params::GLOBAL_LFO_FREQ_1, 32);
+		break;
+
+	case SoundTemplate::SID_PWM:
+		// From 20% swinging between 14% and 26% (the route's), every 2 seconds
+		setParam(params::LOCAL_OSC_A_PHASE_WIDTH, 30);
+		setParam(params::GLOBAL_LFO_FREQ_1, 21);
+		break;
+
+	case SoundTemplate::SID_SYNC:
+		// Osc 2 heard, a saw a fifth up synced to the silent osc 1, swept down from 20 semitones higher by envelope 2
+		sidWaves = {SidWave::SAW, SidWave::SAW};
+		oscillatorSync = true;
+		setRawParam(params::LOCAL_OSC_A_VOLUME, kSilent);
+		setRawParam(params::LOCAL_OSC_B_VOLUME, kFull);
+		sources[1].transpose = 7;
+		setParam(params::LOCAL_ENV_1_ATTACK, 0);
+		setParam(params::LOCAL_ENV_1_DECAY, 10);
+		setParam(params::LOCAL_ENV_1_SUSTAIN, 0);
+		setParam(params::LOCAL_ENV_1_RELEASE, 3);
+		break;
+
+	case SoundTemplate::SID_RING:
+		// Osc 1's triangle ring modulated by the silent osc 2, 1.4 times its pitch: a bell, decaying
+		sidWaves = {SidWave::TRIANGLE, SidWave::TRIANGLE};
+		sidRing = {true, false};
+		sources[1].transpose = 6;
+		sources[1].setCents(-17);
+		setParam(params::LOCAL_ENV_0_DECAY, 18);
+		setParam(params::LOCAL_ENV_0_SUSTAIN, 0);
+		setParam(params::LOCAL_ENV_0_RELEASE, 14);
+		break;
+
+	case SoundTemplate::SID_DRUM:
+		// Noise over a triangle two octaves down, its pitch falling an octave (the route's): play high for a snare,
+		// or make osc 1 a triangle for a kick. One-shot (AHD): in AHD the decay param is the hold, the release the
+		// decay
+		sidWaves = {SidWave::NOISE, SidWave::TRIANGLE};
+		setParam(params::LOCAL_OSC_B_VOLUME, 40);
+		sources[1].transpose = -24;
+		setParam(params::LOCAL_ENV_0_DECAY, 0);
+		setParam(params::LOCAL_ENV_0_RELEASE, 6);
+		setParam(params::LOCAL_ENV_1_ATTACK, 0);
+		setParam(params::LOCAL_ENV_1_DECAY, 0);
+		setParam(params::LOCAL_ENV_1_RELEASE, 2);
+		break;
+
+	default:
+		break;
+	}
 }
 
 // May change mod knob functions. You must update mod knob levels after calling this
@@ -3425,6 +3631,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
 		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
+		case SynthMode::SID:
 			break;
 		}
 
@@ -3460,6 +3667,13 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			analogWarpRatios.fill(100); // 1.00
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
+			break;
+		case SynthMode::SID:
+			// Its oscillators don't read their osc type, but nothing that's kept for one (a wavetable's file) should
+			// stay behind: the same saw as the waves the SID's default to. The filters stay as they are
+			for (Source& source : sources) {
+				source.setOscType(OscType::SAW);
+			}
 			break;
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
@@ -3819,6 +4033,18 @@ Error Sound::readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerFor
 			int32_t value = reader.readTagOrAttributeValueInt();
 			oscillatorSync = (value != 0);
 			reader.exitTag("oscillatorSync");
+		}
+		else if (!strcmp(tagName, "sidWave")) {
+			sidWaves[s] = stringToSidWave(reader.readTagOrAttributeValue());
+			reader.exitTag("sidWave");
+		}
+		else if (!strcmp(tagName, "sidRing")) {
+			sidRing[s] = reader.readTagOrAttributeValueInt() != 0;
+			reader.exitTag("sidRing");
+		}
+		else if (!strcmp(tagName, "sidChip")) {
+			sidChips[s] = stringToSidChip(reader.readTagOrAttributeValue());
+			reader.exitTag("sidChip");
 		}
 		else if (!strcmp(tagName, "reversed")) {
 			source->sampleControls.reversed = reader.readTagOrAttributeValueInt();
@@ -4288,6 +4514,11 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 		writer.writeAttribute("cents", source->cents);
 		if (s == 1 && oscillatorSync) {
 			writer.writeAttribute("oscillatorSync", oscillatorSync);
+		}
+		if (synth_mode::usesSidOscillators(synthMode)) {
+			writer.writeAttribute("sidWave", sidWaveToString(sidWaves[s]));
+			writer.writeAttribute("sidRing", sidRing[s]);
+			writer.writeAttribute("sidChip", sidChipToString(sidChips[s]));
 		}
 		writer.writeAttribute("retrigPhase", oscRetriggerPhase[s]);
 

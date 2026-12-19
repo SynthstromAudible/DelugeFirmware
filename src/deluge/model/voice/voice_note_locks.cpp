@@ -81,6 +81,10 @@ bool VoiceNoteLocks::sourceEverActiveLocked(ModelStackWithSoundFlags* modelStack
 	if (sound.oscillatorSync && synth_mode::allowsOscSync(sound.synthMode)) {
 		on = on || lockedOn(*this, params::LOCAL_OSC_B_VOLUME).value_or(false);
 	}
+	// A SID oscillator's ring modulator runs for it (Sound::isSourceActiveEverDisregardingMissingSample)
+	if (sound.sidRingsFrom(s)) {
+		on = on || lockedOn(*this, params::LOCAL_OSC_A_VOLUME + (1 - s)).value_or(false);
+	}
 	return on && sourceHasSampleIfNeeded(sound, s);
 }
 
