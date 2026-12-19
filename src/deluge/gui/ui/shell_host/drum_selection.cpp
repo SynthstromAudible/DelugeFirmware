@@ -20,6 +20,7 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
 #include "util/note_editor_open.h"
@@ -104,15 +105,30 @@ void apply_midi_drum_selections() {
 	}
 }
 
-void show_drum_name(Drum* drum) {
-	readout().own(deluge::base::notify::notice_popup(drum != nullptr ? drum->getDrumName().c_str() : "NONE", 0, true));
-	// A MIDI or gate drum blinks its LED once
-	if (drum != nullptr && drum->type == DrumType::MIDI) {
+namespace {
+
+/// @brief A MIDI or gate drum blinks its LED once.
+void blink_drum_led(const Drum& drum) {
+	if (drum.type == DrumType::MIDI) {
 		indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);
 	}
-	else if (drum != nullptr && drum->type == DrumType::GATE) {
+	else if (drum.type == DrumType::GATE) {
 		indicator_leds::blinkLed(IndicatorLED::CV, 1, 1);
 	}
+}
+
+} // namespace
+
+void show_drum_name(Drum* drum) {
+	readout().own(deluge::base::notify::notice_popup(drum != nullptr ? drum->getDrumName().c_str() : "NONE", 0, true));
+	if (drum != nullptr) {
+		blink_drum_led(*drum);
+	}
+}
+
+deluge::ui::scenes::bind::DrumShown drum_shown(Drum& drum) {
+	blink_drum_led(drum);
+	return {.name = drum.getDrumName(), .type = drum.type};
 }
 
 } // namespace deluge::gui::shell_host

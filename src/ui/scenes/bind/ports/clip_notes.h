@@ -31,13 +31,21 @@ enum class NoteOnCause : uint8_t {
 	SolePress, ///< a new press that is the only note held, not one a chord generated
 };
 
+/// @brief What a pad's note did.
+struct NoteOnResult {
+	bool sounded = false;       ///< the note sounds: its release ends it
+	bool alert_session = false; ///< SESSION's alert: the clip could not be made its instrument's active clip
+	bool operator==(const NoteOnResult&) const = default;
+};
+
 /// @brief Plays a scene's notes. The app sounds and records them; a spec logs them.
 class ClipNotes {
 public:
 	virtual ~ClipNotes() = default;
 	/// @brief Start @p note at @p velocity with @p mpe, recording it while the song records.
-	/// @return False if it did not sound (its row is playing its sequence), so its release ends nothing.
-	virtual bool note_on(PadNote note, uint8_t velocity, std::array<int16_t, 3> mpe, NoteOnCause cause) = 0;
+	/// @return Whether it sounded (not while its row plays its sequence, so its release ends nothing), and whether
+	///         SESSION alerts: another clip of the instrument plays, so the press could not make this one active.
+	virtual NoteOnResult note_on(PadNote note, uint8_t velocity, std::array<int16_t, 3> mpe, NoteOnCause cause) = 0;
 	/// @brief End @p note, recording its end as its start was recorded.
 	virtual void note_off(PadNote note) = 0;
 	/// @brief Make @p note's kit row the selected drum, as a fresh press on velocity drums does (the gold knobs and

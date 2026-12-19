@@ -7,10 +7,27 @@
 /// lengths are the clip's ticks.
 
 #include "project/clip_address.h"
+#include "project/drum_type.h"
 
 import std.compat;
 
 namespace deluge::ui::scenes::bind {
+
+/// @brief A kit row's drum as the clip views name it: its name ("NONE" for no drum) and its kind.
+struct DrumShown {
+	std::string name;
+	project::DrumType type = project::DrumType::SOUND;
+	bool operator==(const DrumShown&) const = default;
+};
+/// @brief A pitched row's note, as the audition popup names it.
+struct NoteShown {
+	int16_t note_code = 0;
+	bool sharps = true; ///< the song spells accidentals as sharps
+	bool operator==(const NoteShown&) const = default;
+};
+/// @brief What an audition shows: a note, a drum, or nothing (a chord keyboard names its own chord; a kit with no
+///        drum selected; no clip screen current).
+using ShownNote = std::optional<std::variant<NoteShown, DrumShown>>;
 
 /// @brief What an audition reads of its clip and of the controls.
 struct AuditionFacts {
@@ -70,12 +87,10 @@ public:
 	/// @brief After a press: the menus follow another melodic row (@p row_changed), RECORD held starts recording the
 	///        output, a kit selects the row's drum.
 	virtual void pressed(project::ClipAddress clip, uint8_t y, bool row_changed) = 0;
-	/// @brief Row @p y's note code, or its drum's name, on the screen.
-	virtual void show(project::ClipAddress clip, uint8_t y) = 0;
-	/// @brief A release: the popup a row edit put up taken down.
-	virtual void cancel_popup() = 0;
-	/// @brief The last audition let go: the auditioning mode left and, unless the automation view's notes are held,
-	///        the popup removed.
+	/// @return What row @p y's audition names: its note, or its kit's selected drum. A MIDI or gate drum's LED blinks
+	///         once as it is read.
+	virtual ShownNote shown(project::ClipAddress clip, uint8_t y) = 0;
+	/// @brief The last audition let go: the auditioning mode left.
 	virtual void auditions_ended() = 0;
 	/// @brief A release: the row's euclidean and rotate steps closed.
 	virtual void close_row_edits() = 0;
@@ -83,8 +98,6 @@ public:
 	virtual void auditions_cancelled() = 0;
 	/// @brief The sidebar pads of rows @p rows (bit `y`) drawn again, whichever view shows them.
 	virtual void render_sidebar(uint32_t rows) = 0;
-	/// @brief SESSION's LED alerted: another clip of the instrument plays.
-	virtual void alert_session() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

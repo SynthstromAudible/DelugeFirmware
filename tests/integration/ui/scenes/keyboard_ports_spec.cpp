@@ -128,7 +128,7 @@ describe keyboard_ports("the host's keyboard ports", $ {
 		spec::SongFixture f = fresh();
 		auto& m = *static_cast<MelodicInstrument*>(f.instrument);
 		const PadNote note{.clip = address(f), .note = 60};
-		expect(host::clip_notes().note_on(note, 100, {}, NoteOnCause::SolePress)).to_equal(true);
+		expect(host::clip_notes().note_on(note, 100, {}, NoteOnCause::SolePress).sounded).to_be_true();
 		expect(m.notesAuditioned.contains(60)).to_equal(true);
 		host::clip_notes().note_off(note);
 		expect(m.notesAuditioned.contains(60)).to_equal(false);
@@ -140,7 +140,8 @@ describe keyboard_ports("the host's keyboard ports", $ {
 		f.clip->getOrCreateNoteRowForYNote(60, setupModelStackWithTimelineCounter(memory, f.song, f.clip))
 		    ->getNoteRow()
 		    ->sequenced = true;
-		expect(host::clip_notes().note_on({.clip = address(f), .note = 60}, 100, {}, NoteOnCause::Press)).to_equal(false);
+		expect(host::clip_notes().note_on({.clip = address(f), .note = 60}, 100, {}, NoteOnCause::Press).sounded)
+		    .to_be_false();
 		expect(static_cast<MelodicInstrument*>(f.instrument)->notesAuditioned.contains(60)).to_equal(false);
 	});
 

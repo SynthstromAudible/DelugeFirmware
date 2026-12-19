@@ -37,6 +37,7 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/row_edit_notices.h"
@@ -408,8 +409,8 @@ void InstrumentClipScene::silent_audition(project::ClipAddress clip, uint8_t y, 
 	// `main` takes the row up at velocity 1, silently
 	const services::AuditionOutcome done = auditions.press(
 	    {.clip = clip, .y = y, .on = on, .velocity = on ? std::optional<uint8_t>{1} : std::nullopt, .silent = true});
-	if (done.alert_session) {
-		ports_->audition_voices->alert_session();
+	if (done.alert_session && controls_ != nullptr) {
+		controls_->alert_session(now_ms_);
 	}
 	if (ports_->clip_notes != nullptr) {
 		ports_->clip_notes->set_auditioning(s->auditioning());

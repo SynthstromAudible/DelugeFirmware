@@ -220,8 +220,9 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 		return it != made_rows.end() ? std::optional{it->second} : std::nullopt;
 	}
 	void mute_pad(project::RowAddress row) override { calls.push_back("mute_pad " + describe(row)); }
-	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
+	bind::ShownNote scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		calls.push_back(std::format("scroll_rows {} {:+}", clip.clip_id, rows));
+		return std::nullopt;
 	}
 	void shift_colour(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("shift_colour {} {:+}", describe(row), offset));
@@ -292,13 +293,14 @@ struct RecordingAuditionVoices final : bind::AuditionVoices {
 	void preview(bool /*allowed*/) override {}
 	void enter_auditioning() override {}
 	void pressed(project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*row_changed*/) override {}
-	void show(project::ClipAddress /*clip*/, uint8_t y) override { calls.push_back(std::format("show y{}", y)); }
-	void cancel_popup() override {}
+	bind::ShownNote shown(project::ClipAddress /*clip*/, uint8_t y) override {
+		calls.push_back(std::format("show y{}", y));
+		return std::nullopt;
+	}
 	void auditions_ended() override { calls.push_back("ended"); }
 	void close_row_edits() override {}
 	void auditions_cancelled() override { calls.push_back("cancelled"); }
 	void render_sidebar(uint32_t /*rows*/) override {}
-	void alert_session() override { calls.push_back("alert"); }
 };
 
 /// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.

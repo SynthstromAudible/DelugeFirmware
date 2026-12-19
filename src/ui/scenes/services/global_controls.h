@@ -337,6 +337,13 @@ public:
 	void alert_play(uint32_t now_ms) { play_alert_until_ms_ = now_ms + kAlertMs; }
 	/// @brief PLAY's alert ends early: the view it blinked over gave way to one that sets PLAY's LED.
 	void end_play_alert() { play_alert_until_ms_.reset(); }
+	/// @brief SESSION's alert blink: an audition of an instrument whose clip is not the one playing. See `kAlertMs`.
+	/// @param now_ms The clock the alert starts at.
+	void alert_session(uint32_t now_ms) { session_alert_until_ms_ = now_ms + kAlertMs; }
+	/// @return Whether SESSION's alert blinks now.
+	[[nodiscard]] bool session_alerting() const {
+		return session_alert_until_ms_.has_value() && static_cast<int32_t>(now_ms_ - *session_alert_until_ms_) < 0;
+	}
 
 	/// @brief Run the flash: its next step is set if none is, so scrolling and redrawing never postpone one.
 	/// @param now_ms The tick's wall clock to measure the step from.
@@ -570,6 +577,8 @@ private:
 	std::optional<uint32_t> clip_view_alert_until_ms_;
 	/// PLAY's, likewise (`alert_play`).
 	std::optional<uint32_t> play_alert_until_ms_;
+	/// SESSION's, likewise (`alert_session`).
+	std::optional<uint32_t> session_alert_until_ms_;
 
 	/// The last clock `tick()` saw, for `leds()` and `next_timer()`, neither of which is given one.
 	uint32_t now_ms_ = 0;

@@ -1276,6 +1276,25 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.press(ButtonId::SyncScaling, false, 27'500);
 	});
 
+	it("blinks SESSION fast for the alert's length when an audition could not make its clip active", _ {
+		GcRig rig;
+		rig.gc.tick(40'000, 0);
+		rig.gc.alert_session(40'000);
+		expect(rig.gc.session_alerting()).to_be_true();
+		expect(rig.gc.next_timer()).to_equal(std::optional<uint32_t>{GlobalControls::kAlertMs});
+		deluge::ui::widgets::core::LedFrame f;
+		rig.gc.leds(f);
+		expect(led_is(f, ButtonId::Session, deluge::ui::widgets::core::LedState::Kind::Shared)).to_be_true();
+		expect(led_state(f, ButtonId::Session).transform([](const auto& led) { return led.rate; }))
+		    .to_equal(std::optional{deluge::ui::widgets::core::BlinkRate::Fast});
+
+		rig.gc.tick(40'000 + GlobalControls::kAlertMs, GlobalControls::kAlertMs);
+		deluge::ui::widgets::core::LedFrame f2;
+		rig.gc.leds(f2);
+		expect(led_state(f2, ButtonId::Session).has_value()).to_be_false();
+		expect(rig.gc.session_alerting()).to_be_false();
+	});
+
 	it("time: flips the clip-arm phase on a QUIET tick, with no input at all", _ {
 		// The clip-arm flash, not a Play-LED flash: the phase armed clips blink at on the pads. Nothing below touches
 		// a button, and no clip is armed, so the flash runs only as far as the phase coming back off.

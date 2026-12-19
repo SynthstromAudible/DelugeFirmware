@@ -40,6 +40,7 @@
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -331,7 +332,7 @@ bool InstrumentClipScene::kit_row_select(int8_t offset, const UiContext& ctx) {
 	// The row's new drum named, as an audition names its row's
 	if (const std::optional<uint8_t> y = creator->flip_auditioned(clip, offset);
 	    y.has_value() && ports_->audition_voices != nullptr) {
-		ports_->audition_voices->show(clip, *y);
+		services::show_shown(session()->readout(), ports_->audition_voices->shown(clip, *y));
 	}
 	return true;
 }
@@ -418,7 +419,10 @@ bool InstrumentClipScene::scroll_vertical(int8_t offset, const UiContext& ctx) {
 		return true;
 	}
 	if (ports_->note_row_edits != nullptr) {
-		ports_->note_row_edits->scroll_rows(clip, offset);
+		const bind::ShownNote shown = ports_->note_row_edits->scroll_rows(clip, offset);
+		if (services::NoteEditSession* named = session(); named != nullptr) {
+			services::show_shown(named->readout(), shown);
+		}
 		follow_scroll_auditions(clip);
 	}
 	return true;

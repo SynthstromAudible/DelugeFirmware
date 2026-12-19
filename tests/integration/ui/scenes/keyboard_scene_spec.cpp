@@ -77,9 +77,9 @@ struct TickFacts final : bind::KeyboardFacts {
 /// @brief Note play that records each start and end.
 struct RecordingNotes final : bind::ClipNotes {
 	std::string log;
-	bool note_on(bind::PadNote note, uint8_t, std::array<int16_t, 3>, bind::NoteOnCause) override {
+	bind::NoteOnResult note_on(bind::PadNote note, uint8_t, std::array<int16_t, 3>, bind::NoteOnCause) override {
 		log += "on " + std::to_string(note.note) + ";";
-		return true;
+		return {.sounded = true};
 	}
 	void note_off(bind::PadNote note) override { log += "off " + std::to_string(note.note) + ";"; }
 	void select_drum(bind::PadNote) override {}

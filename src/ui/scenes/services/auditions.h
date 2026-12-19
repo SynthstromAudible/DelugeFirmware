@@ -39,8 +39,8 @@ public:
 	Auditions(NoteEditSession& session, bind::AuditionVoices& voices) : session_{&session}, voices_{&voices} {}
 	/// @brief Row @p press.y's audition pad pressed or released.
 	AuditionOutcome press(const bind::AuditionPress& press);
-	/// @brief After the caller's reaction to @p done: the notices it queued shown where a drum changed, the note code
-	///        drawn again with @p again, SESSION alerted.
+	/// @brief After the caller's reaction to @p done: the note code drawn again with @p again. The caller alerts
+	///        SESSION for `done.alert_session`, after the drum's selection, which resets the LEDs.
 	void show(const bind::AuditionPress& press, const AuditionOutcome& done, bool again);
 	/// @brief The velocity row @p y sounds at: the instrument's default while its audition is held and not silent,
 	///        averaged with the velocities of the edit pads held on it while nothing plays. None for none.
@@ -57,6 +57,8 @@ public:
 	void cut_to_one(project::ClipAddress clip);
 
 private:
+	/// @brief What row @p y's audition names, shown and owned by the session's readout.
+	void name(project::ClipAddress clip, uint8_t y);
 	void start(const bind::AuditionPress& press, const bind::AuditionFacts& facts, const bind::AuditionTarget& target,
 	           AuditionOutcome& out);
 	void finish(const bind::AuditionPress& press, const bind::AuditionTarget& target);

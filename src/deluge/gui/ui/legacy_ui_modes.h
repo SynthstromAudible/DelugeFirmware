@@ -21,5 +21,8 @@ void set_ui_mode(uint32_t mode);
 void end_save_load_hold();
 /// @brief A held SAVE used up: no mode left on, and SAVE's LED off.
 void end_save_hold();
+/// @return Whether the current UI is a clip screen (`getCurrentUI()->toClipMinder()`): an audition names its note
+///         only over one.
+[[nodiscard]] bool clip_minder_current();
 
 } // namespace deluge::gui::ui

@@ -272,12 +272,14 @@ void auditions_off(bool recording) {
 
 /// @brief After a scroll, each held audition sounded again on the row now under its pad (recorded, a row made for it
 ///        if need be, when the song records); a kit's pad row with no row lets its audition go. The first still held
-///        shows its note, and selects a kit's drum, unless a note-row editor shows them already.
-void auditions_on(::InstrumentClip& clip, bool recording) {
+///        selects a kit's drum, unless a note-row editor shows it already.
+/// @return The pad row of the first held audition, whose note or drum the scroll names; none for none, or under the
+///         automation view's note editor.
+std::optional<uint8_t> auditions_on(::InstrumentClip& clip, bool recording) {
 	const bool kit = clip.output->type == OutputType::KIT;
 	const bool in_row_editor = deluge::gui::ui::noteRowEditorOpen();
 	const bool in_automation_editor = automation_notes_root();
-	bool shown = false;
+	std::optional<uint8_t> shown;
 	bool any_ended = false;
 	for (uint8_t y = 0; y < kDisplayHeight; y++) {
 		const std::optional<uint8_t> velocity = note_edit::row_velocity(y);
@@ -305,9 +307,8 @@ void auditions_on(::InstrumentClip& clip, bool recording) {
 		if (shown || !note_edit::row_auditioned(y)) {
 			continue;
 		}
-		shown = true;
 		if (!in_automation_editor) {
-			show_note_code(y);
+			shown = y;
 		}
 		if (kit && !in_row_editor && !in_automation_editor) {
 			const ::NoteRow* row = clip.getNoteRowOnScreen(y, currentSong);
@@ -321,23 +322,26 @@ void auditions_on(::InstrumentClip& clip, bool recording) {
 	if (any_ended) {
 		auditions().some_ended(current_audition_clip(), true);
 	}
+	return shown;
 }
 
 /// @brief The current instrument clip's rows scrolled by @p rows, as the vertical encoder scrolls them: the held
 ///        auditions moved to the rows now under their pads and the held notes riding along, the selection named
 ///        again from what its pad row shows.
-void scroll_shown_rows(int32_t rows) {
+/// @return What the first held audition names on its new row.
+bind::ShownNote scroll_shown_rows(int32_t rows) {
 	::InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip == nullptr || !rows_may_scroll(*clip, rows)) {
-		return;
+		return std::nullopt;
 	}
+	std::optional<uint8_t> shown;
 	const bool recording = playbackHandler.shouldRecordNotesNow() && currentSong->isClipActive(clip);
 	auditions_off(recording);
 	const auto scroll = [&] {
 		clip->yScroll += rows;
 		reselect_shown_row();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-		auditions_on(*clip, recording);
+		shown = auditions_on(*clip, recording);
 	};
 	// Held notes ride the scroll onto the rows then under their pads; the automation view's rows never move
 	if (note_edit::count() > 0 && !automation_is_root()) {
@@ -348,6 +352,8 @@ void scroll_shown_rows(int32_t rows) {
 	}
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	// Named after the kit's drum is selected for the row.
+	return shown ? shown_note(*shown) : std::nullopt;
 }
 
 /// @brief @p target's length by @p offset squares, the screen scrolled to the row's end first; @p y is the pad row it
@@ -683,13 +689,13 @@ public:
 		}
 	}
 
-	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
+	bind::ShownNote scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		// every row edit acts on the instrument clip the view shows
 		const ::Clip* current = current_clip_at(clip);
 		if (current == nullptr || current->type != ClipType::INSTRUMENT) {
-			return;
+			return std::nullopt;
 		}
-		scroll_shown_rows(rows);
+		return scroll_shown_rows(rows);
 	}
 
 	// The scene repaints its own pads; the colour the clip view caches for the row is recalculated with it.

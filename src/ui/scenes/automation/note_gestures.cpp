@@ -31,6 +31,8 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/quantize_gesture.h"
@@ -224,6 +226,10 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		quantize_.release(*context_.clip, s != nullptr && s->auditioning(), *ports_->clip_commands);
 	}
 	auditions.show(press, done, /*again=*/true);
+	// After the drum's selection, which resets the LEDs.
+	if (done.alert_session && controls_ != nullptr) {
+		controls_->alert_session(ctx.now_ms);
+	}
 	follow_model();
 	return repainted();
 }
@@ -242,7 +248,7 @@ Result AutomationScene::enter_note_editor() {
 		if (const std::optional<services::SelectedRow> selected = selected_row()) {
 			if (const std::optional<int32_t> scroll =
 			        ports_->velocity_facts->scroll_to_selected_drum(*context_.clip, selected->y)) {
-				ports_->note_row_edits->scroll_rows(*context_.clip, *scroll);
+				services::show_shown(s->readout(), ports_->note_row_edits->scroll_rows(*context_.clip, *scroll));
 			}
 		}
 	}

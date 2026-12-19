@@ -7,6 +7,7 @@
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
@@ -52,7 +53,8 @@ public:
 	/// @brief The row's mute pad pressed (a kit row selects its drum unless the note editor holds it).
 	virtual void mute_pad(project::RowAddress row) = 0;
 	/// @brief The clip's rows scrolled by @p rows, the selected row following its drum.
-	virtual void scroll_rows(project::ClipAddress clip, int32_t rows) = 0;
+	/// @return What the first held audition names on the row now under its pad.
+	virtual ShownNote scroll_rows(project::ClipAddress clip, int32_t rows) = 0;
 	/// @brief The row's own colour moved by @p offset hue steps, wrapping at 72, and its pads' colours recomputed, as
 	///        SHIFT + a vertical turn moves a kit's auditioned row. Files no undo step.
 	virtual void shift_colour(project::RowAddress row, int32_t offset) = 0;

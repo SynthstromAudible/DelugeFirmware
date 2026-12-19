@@ -10,8 +10,6 @@ src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/arrangement_edits.cpp	adapters-no-presentation	2
 src/deluge/gui/ui/shell_host/arrangement_edits.cpp	interaction-model-stacks	2
 src/deluge/gui/ui/shell_host/arrangement_scroll.cpp	adapters-no-presentation	1
-src/deluge/gui/ui/shell_host/audition_voices.cpp	adapters-no-presentation	4
-src/deluge/gui/ui/shell_host/audition_voices.cpp	adapters-no-ui-stack	3
 src/deluge/gui/ui/shell_host/audition_voices.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/audition_voices.cpp	interaction-model-stacks	8
 src/deluge/gui/ui/shell_host/automation_facts.cpp	adapters-no-presentation	7
@@ -25,7 +23,6 @@ src/deluge/gui/ui/shell_host/clip_edits.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/clip_edits.cpp	interaction-model-stacks	6
 src/deluge/gui/ui/shell_host/clip_facts.cpp	adapters-no-ui-stack	3
 src/deluge/gui/ui/shell_host/clip_frames.cpp	adapters-no-presentation	2
-src/deluge/gui/ui/shell_host/clip_notes.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/clip_notes.cpp	interaction-model-stacks	4
 src/deluge/gui/ui/shell_host/clip_writes.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/clip_writes.cpp	adapters-no-ui-stack	1

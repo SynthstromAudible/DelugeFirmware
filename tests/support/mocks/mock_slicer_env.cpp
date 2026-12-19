@@ -320,13 +320,13 @@ public:
 	void preview(bool /*allowed*/) override {}
 	void enter_auditioning() override {}
 	void pressed(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*row_changed*/) override {}
-	void show(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
-	void cancel_popup() override {}
+	deluge::ui::scenes::bind::ShownNote shown(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {
+		return std::nullopt;
+	}
 	void auditions_ended() override {}
 	void close_row_edits() override {}
 	void auditions_cancelled() override {}
 	void render_sidebar(uint32_t /*rows*/) override {}
-	void alert_session() override {}
 };
 
 } // namespace

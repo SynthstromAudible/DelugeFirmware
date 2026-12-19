@@ -39,4 +39,8 @@ void end_save_hold() {
 	indicator_leds::setLedState(IndicatorLED::SAVE, false);
 }
 
+bool clip_minder_current() {
+	return getCurrentUI()->toClipMinder() != nullptr;
+}
+
 } // namespace deluge::gui::ui

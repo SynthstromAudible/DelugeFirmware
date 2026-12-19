@@ -15,6 +15,7 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -346,7 +347,11 @@ void KeyboardScene::play_changes() {
 		else if (notes_.count == 1 && !n.generated) {
 			cause = bind::NoteOnCause::SolePress;
 		}
-		if (!port->note_on(pad_note(n.note), n.velocity, n.mpe, cause)) {
+		const bind::NoteOnResult played = port->note_on(pad_note(n.note), n.velocity, n.mpe, cause);
+		if (played.alert_session && global_controls_ != nullptr) {
+			global_controls_->alert_session(ctx_.now_ms);
+		}
+		if (!played.sounded) {
 			continue; // its row is playing its sequence
 		}
 		if (cause != bind::NoteOnCause::Retrigger) {

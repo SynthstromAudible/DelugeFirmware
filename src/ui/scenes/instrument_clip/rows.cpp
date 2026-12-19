@@ -198,6 +198,10 @@ Result InstrumentClipScene::audition(project::ClipAddress clip, uint8_t y, uint8
 		ports_->clip_notes->set_auditioning(s->auditioning());
 	}
 	auditions.show(press, done, /*again=*/false);
+	// After the drum's selection, which resets the LEDs.
+	if (done.alert_session && controls_ != nullptr) {
+		controls_->alert_session(ctx.now_ms);
+	}
 	return repainted();
 }
 
