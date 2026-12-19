@@ -34,6 +34,8 @@ left out of the count.
 | `va_saw`, `va_saw_square`, `va_saw_sync` | The VA engine's oscillators only, band limited: `render_part()` as a voice's unison part calls it |
 | `parts_voice…` | One Deluge voice's share of reSID: one `Voice` (oscillator and envelope) clocked once per sample. Optionally its own `Filter`, and a second `Voice` as a sync master |
 | `chip_…` | A whole `SID`, using `SID::clock(delta_t, buf, n)` in each of reSID's four sampling methods |
+| `sid_saw_f6581`, `sid_saw_f8580`, `sid_saw_pulse_f6581` | One SID synth voice whole: its oscillators, then the SID filter (`dsp/filter/sid_filter.h`) at FC 512 and res 8, at the level a voice reaches the filter |
+| `fp…` | A whole chip in [reSIDfp](https://github.com/libsidplayfp/libresidfp) (libresidfp, December 2026), `SID::clock(buf, n)`, decimating (`dec`) or resampling (`res`) |
 
 ## Results
 
@@ -85,6 +87,26 @@ largest difference between them is 96 dB below the signal.
 | `chip_resamp_int_3v_filter` | 34,394 | 34,416 |
 | `chip_resamp_fast_3v_filter` | 20,511 | 20,533 |
 
+**One SID synth voice, oscillators and filter** (the 6581 filter with its distortion, fitted to reSIDfp)
+
+| Render | 110 Hz | 1760 Hz |
+|---|---:|---:|
+| `sid_saw_f8580` | 25.0 | 27.9 |
+| `sid_saw_f6581` | 46.0 | 48.9 |
+| `sid_saw_pulse_f6581` (both oscillators) | 52.5 | 64.2 |
+
+**A whole reSIDfp chip**
+
+| Render | 110 Hz | 1760 Hz |
+|---|---:|---:|
+| `fp6581_dec_1v` | 14,463 | 14,497 |
+| `fp6581_dec_1v_filter` | 14,262 | 14,296 |
+| `fp6581_dec_3v_filter` | 14,811 | 14,962 |
+| `fp6581_res_1v_filter` | 18,609 | 18,643 |
+| `fp6581_res_3v_filter` | 19,158 | 19,309 |
+| `fp8580_dec_3v_filter` | 12,844 | 12,996 |
+| `fp8580_res_3v_filter` | 17,192 | 17,343 |
+
 For scale: the Deluge has about 9,070 cycles per sample (400 MHz / 44.1 kHz). That is about 6,250 instructions at
 delugemu's measured CPI of 1.45, and it must cover everything: every voice, every effect, and the UI.
 
@@ -98,6 +120,12 @@ delugemu's measured CPI of 1.45, and it must cover everything: every voice, ever
 | Chip heap, FAST / INTERPOLATE | 16,904 (the object itself) |
 | Chip heap, RESAMPLE_INTERPOLATE | 171,128 |
 | Chip heap, RESAMPLE_FAST | 22,782,488 |
+| reSIDfp: `sizeof(SID)` | 18,008 |
+| reSIDfp: the first chip, with the tables all chips share | 22,105,512 |
+| reSIDfp: each chip after | 99,088 |
+
+Setting up reSIDfp's first chip (building the shared tables) takes 2.06 billion instructions: about 7 seconds on the
+Deluge, before the first note.
 
 **Aliasing**
 
@@ -131,9 +159,42 @@ The measure was checked on synthetic saws at 1760 Hz: a naive saw gives -12.9 dB
 - **Sync costs about 140 more instructions a sample.** reSID clocks to each of the master's MSB toggles, and each one
   is an integer divide, which the A9 does in software.
 
+- **reSIDfp is further out of reach than reSID.** Its whole chip costs 12,800–19,300 instructions a sample, two to
+  three times the Deluge's whole budget, in either output method: it clocks every part every chip cycle, about 22 a
+  sample, and its filter's circuit model looks up its large tables every cycle. Its setup takes 22 MB and about 7
+  seconds. One SID synth voice, oscillators and filter, costs 25–64 instructions a sample, a few hundredths of one
+  reSIDfp chip.
+
+reSIDfp builds bare metal with two changes, which `run.sh` makes: its table-building threads run one after another
+(`bare_threads.h`; the toolchain has no threads), and `ZeroOrderResampler::input()` takes `int32_t`, as the method it
+overrides does (as `int`, it doesn't override where `int32_t` is `long`, as here). Its background noise seeds itself
+from `_getentropy`, which `main.cpp` supplies.
+
 The route the numbers point to is a SID-flavoured engine, not reSID as-is:
 
 - Take reSID's per-voice parts: the waveform logic, the combined-waveform tables, the noise generator, the envelope and
   the filter model.
 - Make the envelope's stepping arithmetic, and share the filter's tables between voices.
 - Band limit the edges with the VA engine's polyBLEP rather than clocking at 1 MHz.
+
+## Voices at the Deluge's speed (December 2026)
+
+How many voices the SID engine plays before the firmware starts culling, measured in delugemu with its Deluge-speed
+timing (`dzcache` plugin, `lean=1,timectl=1,cachesim=0,cpi=1.45`, calibrated against a Deluge). A measuring build
+counted the voices every render and the culls, in 2-second windows; each song is 8 tracks of one synth, each holding
+16 notes for 4 bars (128 voices offered), retriggering together every 4 bars. Averages are over 24 seconds of play,
+after the first 6.
+
+| Patch | Voices (average) | Most | Culls per 5 s |
+|---|---:|---:|---:|
+| SID, one pulse oscillator, no filter | 128 (all offered) | 128 | 0 |
+| ...the same over 16 tracks, 256 offered | 119 | 171 | 80 soft, 3.5 hard |
+| SID, pulse + saw, no filter | 113 | 128 | 7.5 soft, 1 hard |
+| SID, pulse + saw, SID 8580 filter | 75 | 93 | 33 soft |
+| SID, pulse + saw, SID 6581 filter | 56 | 68 | 45 soft |
+| Subtractive, saw + saw, no filter | 74 | 103 | 38 soft, 1.5 hard |
+| Subtractive, saw + saw, 24 dB ladder | 36 | 44 | 58 soft |
+
+The "most" is the moment every 4 bars when the new notes start while the last ones release. On hardware expect fewer:
+the emulator keeps 15–30% more voices than a Deluge at the same load (delugemu's `tools/perf/README.md`). The songs and
+the measuring build's code aren't in the repository.

@@ -19,8 +19,11 @@
 
 #include "sid_engine_bench.h"
 
+#include "dsp/filter/sid_filter.h"
 #include "dsp/fixed/osc/sid/oscillator.h"
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <span>
 
@@ -34,8 +37,23 @@ sid::Scratch scratch;
 
 } // namespace
 
-Run render_sid(const SidJob& job, float hz) {
+Run render_sid(const SidJob& job, float hz, SidFilterMode filter) {
 	const auto increment = static_cast<uint32_t>(hz / kSampleRate * 0x1p32f);
+	// Through the filter, the level a full-level oscillator reaches it at in a voice (its peak about 0.0162 of full
+	// scale), which is what the 6581's distortion goes by; without, full scale as before
+	const bool filtered = filter != SidFilterMode::NONE;
+	const float gain = filtered ? 0.0162f * 0x1p31f : 0x1p29f;
+	deluge::dsp::filter::SidFilter sidFilter;
+	if (filtered) {
+		sidFilter.reset(false);
+		sidFilter.dryFade = 0.f;
+		// FC 512 and res 8, as the reSID renders: the knob for FC 512 is 512 / 2047 of 50, and the frequency param
+		// there 4,000,000 · 2^((knob − 25) / 50 · 11.2)
+		const float knob = 512.f / 2047.f * 50.f;
+		const auto frequency = static_cast<q31_t>(4000000.f * std::exp2((knob - 25.f) / 50.f * 11.2f));
+		sidFilter.configure(frequency, static_cast<q31_t>(8.f / 15.f * 0x1p29f),
+		                    filter == SidFilterMode::MOS8580 ? FilterMode::SID_8580 : FilterMode::SID_6581, 0, 0);
+	}
 	std::array<sid::OscillatorState, 2> states{sid::OscillatorState::starting_at(0),
 	                                           sid::OscillatorState::starting_at(0)};
 	// Oscillator 1 is the one heard (sync restarts oscillator 1); oscillator 0 is the second, or the master
@@ -47,8 +65,8 @@ Run render_sid(const SidJob& job, float hz) {
 	    .pulse_width = 1024,
 	    .ring = job.ring,
 	    .band_limit = true,
-	    .gain_start = 0x1p29f,
-	    .gain_end = 0x1p29f,
+	    .gain_start = gain,
+	    .gain_end = gain,
 	    .state = &states[1],
 	};
 	const sid::OscillatorSetup other{
@@ -58,8 +76,8 @@ Run render_sid(const SidJob& job, float hz) {
 	    .pulse_width = 2048,
 	    .ring = false,
 	    .band_limit = true,
-	    .gain_start = modulated ? 0.f : 0x1p29f,
-	    .gain_end = modulated ? 0.f : 0x1p29f,
+	    .gain_start = modulated ? 0.f : gain,
+	    .gain_end = modulated ? 0.f : gain,
 	    .state = &states[0],
 	};
 	const std::array<const sid::OscillatorSetup*, 2> oscillators{(modulated || job.second_heard) ? &other : nullptr,
@@ -73,9 +91,14 @@ Run render_sid(const SidJob& job, float hz) {
 	for (int b = 0; b < kTimedBlocks; b++) {
 		const uint32_t start = counter();
 		sid::render_pair(oscillators, job.sync, out, sid::Output::REPLACE, scratch);
+		if (filtered) {
+			sidFilter.filterMono(block, block + kBlock);
+		}
 		instructions += counter() - start;
+		// Filtered, the level's 16 times lower: brought back up for the .wav
+		const int shift = filtered ? 12 : 16;
 		for (int i = 0; i < kBlock; i++) {
-			audio[b * kBlock + i] = static_cast<int16_t>(block[i] >> 16);
+			audio[b * kBlock + i] = static_cast<int16_t>(std::clamp<int32_t>(block[i] >> shift, -32768, 32767));
 		}
 	}
 	return {.instructions = instructions, .audio = audio};

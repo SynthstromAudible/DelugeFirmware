@@ -32,6 +32,9 @@ struct SidJob {
 	bool ring;         ///< The heard oscillator ring modulated by a silent one 2.3 times lower
 };
 
-Run render_sid(const SidJob& job, float hz);
+/// The SID filter (dsp/filter/sid_filter.h) on the render, or none
+enum class SidFilterMode { NONE, MOS6581, MOS8580 };
+
+Run render_sid(const SidJob& job, float hz, SidFilterMode filter = SidFilterMode::NONE);
 
 } // namespace sid_bench

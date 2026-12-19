@@ -21,6 +21,7 @@
 
 #include "bench_common.h"
 #include "resid_bench.h"
+#include "residfp_bench.h"
 #include "sid_engine_bench.h"
 #include "va_bench.h"
 
@@ -30,8 +31,8 @@
 #include <cstdio>
 
 /// The heap: the semihosting startup's own one is unusable under QEMU (newlib's first allocation fails), so the
-/// C library's sbrk takes from here. Big enough for SAMPLE_RESAMPLE_FAST's table (about 13 MB)
-alignas(16) static unsigned char arena[32 << 20];
+/// C library's sbrk takes from here. Big enough for SAMPLE_RESAMPLE_FAST's table (about 13 MB) and reSIDfp's tables
+alignas(16) static unsigned char arena[96 << 20];
 static size_t arena_used = 0;
 
 extern "C" void* _sbrk(ptrdiff_t bytes) {
@@ -42,6 +43,16 @@ extern "C" void* _sbrk(ptrdiff_t bytes) {
 	void* start = arena + arena_used;
 	arena_used += bytes;
 	return start;
+}
+
+/// Entropy, which reSIDfp's background noise seeds itself from (std::random_device): bare metal has none, so a fixed
+/// pattern. The noise is only its faint hiss; nothing measured depends on it
+extern "C" int _getentropy(void* buffer, size_t length) {
+	auto* bytes = static_cast<unsigned char*>(buffer);
+	for (size_t i = 0; i < length; i++) {
+		bytes[i] = static_cast<unsigned char>((i * 151u) + 17u);
+	}
+	return 0;
 }
 
 namespace {
@@ -189,12 +200,53 @@ constexpr ChipJob kChipJobs[] = {
      .sync = false},
 };
 
+/// The SID engine with the SID filter on it: what one Deluge voice costs, oscillators and filter
+struct FilteredSidJob {
+	SidJob job;
+	SidFilterMode filter;
+};
+constexpr FilteredSidJob kFilteredSidJobs[] = {
+    {{.name = "sid_saw_f6581",
+      .wave = Wave::SAW,
+      .chip = Chip::MOS6581,
+      .second_heard = false,
+      .sync = false,
+      .ring = false},
+     SidFilterMode::MOS6581},
+    {{.name = "sid_saw_f8580",
+      .wave = Wave::SAW,
+      .chip = Chip::MOS8580,
+      .second_heard = false,
+      .sync = false,
+      .ring = false},
+     SidFilterMode::MOS8580},
+    {{.name = "sid_saw_pulse_f6581",
+      .wave = Wave::SAW,
+      .chip = Chip::MOS6581,
+      .second_heard = true,
+      .sync = false,
+      .ring = false},
+     SidFilterMode::MOS6581},
+};
+
+constexpr FpChipJob kFpChipJobs[] = {
+    {.name = "fp6581_dec_1v", .mos8580 = false, .sampling = FpSampling::DECIMATE, .voices = 1, .filter = false},
+    {.name = "fp6581_dec_1v_filter", .mos8580 = false, .sampling = FpSampling::DECIMATE, .voices = 1, .filter = true},
+    {.name = "fp6581_dec_3v_filter", .mos8580 = false, .sampling = FpSampling::DECIMATE, .voices = 3, .filter = true},
+    {.name = "fp6581_res_1v_filter", .mos8580 = false, .sampling = FpSampling::RESAMPLE, .voices = 1, .filter = true},
+    {.name = "fp6581_res_3v_filter", .mos8580 = false, .sampling = FpSampling::RESAMPLE, .voices = 3, .filter = true},
+    {.name = "fp8580_dec_3v_filter", .mos8580 = true, .sampling = FpSampling::DECIMATE, .voices = 3, .filter = true},
+    {.name = "fp8580_res_3v_filter", .mos8580 = true, .sampling = FpSampling::RESAMPLE, .voices = 3, .filter = true},
+};
+
 constexpr float kPitches[2] = {110.f, 1760.f};
 
 } // namespace
 
 int main() {
 	counter_on();
+	// First, before anything else builds reSIDfp's shared tables
+	const FpSetup fp = fp_setup();
 	std::printf("instructions per sample, over %d samples after a note-on block\n\n", kTimedSamples);
 	std::printf("%-28s %8s %9s %9s %6s\n", "render", "note", "per smp", "vs va_saw", "peak");
 	for (int pitch = 0; pitch < 2; pitch++) {
@@ -211,6 +263,12 @@ int main() {
 		for (const ChipJob& job : kChipJobs) {
 			report(job.name, pitch, hz, render_chip(job, hz));
 		}
+		for (const FilteredSidJob& job : kFilteredSidJobs) {
+			report(job.job.name, pitch, hz, render_sid(job.job, hz, job.filter));
+		}
+		for (const FpChipJob& job : kFpChipJobs) {
+			report(job.name, pitch, hz, render_fp_chip(job, hz));
+		}
 		std::printf("\n");
 	}
 
@@ -225,5 +283,11 @@ int main() {
 	for (int i = 0; i < 4; i++) {
 		std::printf("  chip heap, %-22s  %7d bytes\n", names[i], chip_heap_bytes(samplings[i]));
 	}
+	std::printf("reSIDfp\n");
+	std::printf("  sizeof(SID)                        %7d bytes\n", fp.sid_object_bytes);
+	std::printf("  first chip, with the shared tables %7d bytes\n", fp.first_heap_bytes);
+	std::printf("  each chip after                    %7d bytes\n", fp.each_heap_bytes);
+	std::printf("  first chip's setup                 %7lu instructions\n",
+	            static_cast<unsigned long>(fp.first_instructions));
 	return 0;
 }
