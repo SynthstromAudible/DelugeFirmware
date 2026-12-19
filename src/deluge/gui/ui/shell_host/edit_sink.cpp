@@ -312,6 +312,14 @@ bool HostEditSink::counted_apply(edits::Edit& edit) {
 	return true;
 }
 
+bool HostEditSink::counted_setting(edits::Edit& edit, uint64_t run) {
+	if (!setting_applied(edit, run)) {
+		refusals_++;
+		return false;
+	}
+	return true;
+}
+
 bool HostEditSink::write_param(const project::ParamAddress& address, int32_t value, int32_t pos, int32_t length,
                                deluge::ui::controls::Resolution resolution) {
 	if (currentSong == nullptr) {
@@ -433,7 +441,7 @@ bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, co
 		return false;
 	}
 	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
-	return counted_apply(edit);
+	return counted_setting(edit, setting_run(std::pair{*address, std::string{target.path}}));
 }
 
 void HostEditSink::set_default_audio_input_channel(int32_t channel) {
@@ -491,6 +499,8 @@ void HostEditSink::apply(const WriteRequest& request) {
 		          request.target.path.data(), static_cast<int>(request.menu_value));
 		return;
 	}
+	// A run of writes of this setting, here: one undo step
+	const uint64_t run = setting_run(std::tuple{request.target.kind, std::string{request.target.path}, request.where});
 	const std::string_view partner = plugin::mapping_of(*row).partner_path();
 	const plugin::SettingInfo* partner_row = partner.empty() ? nullptr : plugin::find_setting(table, partner);
 
@@ -505,7 +515,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 				return;
 			}
 			auto edit = edit_for(std::string(on.path), *file);
-			if (edits::apply(ctx, edit) != Error::NONE) {
+			if (setting_apply(ctx, edit, run) != Error::NONE) {
 				refusals_++;
 				D_PRINTLN("menu write refused: %.*s = %d", static_cast<int>(on.path.size()), on.path.data(),
 				          static_cast<int>(value));
@@ -642,7 +652,7 @@ bool HostEditSink::chain_view(project::ChainAddress chain, std::string_view key,
 		return false;
 	}
 	edits::SetChainView edit{chain, std::string{key}, serialization::Value::make_text(std::string{word})};
-	return counted_apply(edit);
+	return counted_setting(edit, setting_run(std::pair{chain, std::string{key}}));
 }
 
 bool HostEditSink::write_controls(project::ControlsAddress owner, std::vector<project::ControllerMapping> controls) {
@@ -670,10 +680,10 @@ bool HostEditSink::write_effect(const deluge::ui::scenes::bind::EffectOwner& own
 	}
 	if (const auto* slot = std::get_if<project::SlotAddress>(&owner)) {
 		edits::SetEngineSetting edit{*slot, std::string{path}, value};
-		return counted_apply(edit);
+		return counted_setting(edit, setting_run(std::pair{owner, std::string{path}}));
 	}
 	edits::SetEffectSetting edit{std::get<project::ChainAddress>(owner), std::string{path}, value};
-	return counted_apply(edit);
+	return counted_setting(edit, setting_run(std::pair{owner, std::string{path}}));
 }
 
 bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32_t knob, bool on) {

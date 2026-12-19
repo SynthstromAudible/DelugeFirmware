@@ -88,7 +88,7 @@ void add_inverse(Action& step, Inverse inverse) {
 
 } // namespace
 
-void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured) {
+void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run) {
 	if (captured.empty()) {
 		return;
 	}
@@ -105,7 +105,11 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 			return;
 		}
 	}
-	add_inverse(step, make_inverse<RecordPairs>(std::move(captured), &song));
+	Inverse pairs = make_inverse<RecordPairs>(std::move(captured), &song);
+	if (pairs && run) {
+		static_cast<RecordPairs&>(*pairs).set_run(*run);
+	}
+	add_inverse(step, std::move(pairs));
 }
 
 void record_inverse(Action& step, Inverse inverse) {
@@ -122,8 +126,39 @@ void record_inverse(Action& step, Inverse inverse) {
 
 namespace {
 
+/// @return Whether @p step holds the pairs of run @p run.
+bool holds_run(const Action& step, const RunKey& run) {
+	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {
+		if (consequence->type == Consequence::CONSEQUENCE_EDIT) {
+			const ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(consequence)->inverse();
+			if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS
+			    && static_cast<const RecordPairs*>(inverse)->run() == run) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/// @brief A plain Edit as a versioned one: its undo is the versions of the records it replaced.
+class EditInStep final : public ReversibleEdit {
+public:
+	explicit EditInStep(Edit& edit) : edit_{edit} {}
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override {
+		if (const Error error = edits::apply(ctx, edit_); error != Error::NONE) {
+			return std::unexpected{error};
+		}
+		return Inverse{};
+	}
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	Edit& edit_;
+};
+
 /// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
-Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
+Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run = std::nullopt) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
@@ -164,7 +199,7 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 				add_inverse(*step, std::move(*inverse));
 			}
 		}
-		record_pairs(*step, ctx.song, std::move(captured));
+		record_pairs(*step, ctx.song, std::move(captured), run);
 		return Error::NONE;
 	}
 	if (ReversibleEdit* target = merge_target(*step, edit)) {
@@ -186,7 +221,12 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
 	return apply_and_record(ctx, edit, step);
 }
 
-Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step) {
+namespace {
+
+/// apply(Context&, ReversibleEdit&, StepOpening, Action**), for @p edit of the run @p run (none for a ReversibleEdit,
+/// which keeps its own merge key).
+Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& opening, Action** step,
+                    std::optional<RunKey> run) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
 	if (opening.require_step && !opening.owner && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
@@ -198,7 +238,8 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 	const Action* const newest = actionLogger.firstAction[BEFORE];
 	if (!opening.owner && opening.join_same_scope_only && newest != nullptr && newest->type == opening.type) {
 		const std::optional<MergeKey> key = edit.merge_key();
-		if (!key || merge_target(*newest, *key, edit.merge_scope()) == nullptr) {
+		const bool joins = run ? holds_run(*newest, *run) : key && merge_target(*newest, *key, edit.merge_scope());
+		if (!joins) {
 			actionLogger.closeAction(opening.type); // another row's or clip's run: a step of its own
 		}
 	}
@@ -210,8 +251,9 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 		}
 		return Error::UNSPECIFIED; // refused: nothing changed
 	}
-	const Error error = apply_and_record(ctx, edit, opened);
-	if (error != Error::NONE && opened != nullptr && opened != newest && opened == actionLogger.firstAction[BEFORE]) {
+	const Error error = apply_and_record(ctx, edit, opened, run);
+	if ((error != Error::NONE || run) && opened != nullptr && opened != newest
+	    && opened == actionLogger.firstAction[BEFORE]) {
 		actionLogger.drop_newest_step_if_empty(); // the step opened for an edit that changed nothing
 	}
 	if (error == Error::NONE && opened == nullptr && opening.break_history_without_step) {
@@ -221,6 +263,17 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 		*step = error == Error::NONE ? opened : nullptr;
 	}
 	return error;
+}
+
+} // namespace
+
+Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step) {
+	return apply_opening(ctx, edit, opening, step, std::nullopt);
+}
+
+Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
+	EditInStep in_step{edit};
+	return apply_opening(ctx, in_step, opening, step, opening.run);
 }
 
 } // namespace deluge::edits

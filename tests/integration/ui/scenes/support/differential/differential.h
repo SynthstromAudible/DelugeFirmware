@@ -25,6 +25,7 @@
 /// legacy, puts the song back, then plays it into the scene. The README beside this file says how a view's spec
 /// writes its two sides and its cases.
 
+#include "cctype"
 #include "support/popup_capture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -465,6 +466,11 @@ struct NamedDifference {
 	std::string_view scene;  ///< text the scene's value of @p field contains there
 	bool lingers = false;    ///< it shows until @p field agrees again (a timed popup up on one side only)
 	bool lasts = false;      ///< the sides part there for good (a value edited on one side only), so the run stops
+	/// Non-zero: the scene's undo history holds this many more steps from here on (a menu's setting write, which main
+	/// recorded no step for): the later models' `undo=` counts are compared this far apart, and while the scene's
+	/// newest step is still of the added step's type (its `last=` here) the newest's type is legacy's; the rest as they
+	/// are.
+	uint8_t steps_added = 0;
 };
 
 /// @brief Whether @p named, for run @p run, is the difference @p field makes at @p step between @p legacy and
@@ -520,6 +526,10 @@ public:
 		if (n.lingers) {
 			lingering_ = std::string{field};
 		}
+		steps_added_ += n.steps_added;
+		if (n.steps_added != 0) {
+			added_last_ = std::string{token(scene, kLast)};
+		}
 		return n.lasts ? Verdict::Ends : Verdict::Agrees;
 	}
 
@@ -528,8 +538,9 @@ public:
 
 	/// @brief `first_difference`, the field a lingering difference left differing passed over: the other fields are
 	///        still compared, and it lingers until that field agrees.
-	std::string_view first_difference(const Frame& legacy, const Frame& scene, const Mask& mask,
+	std::string_view first_difference(const Frame& legacy, const Frame& scene_frame, const Mask& mask,
 	                                  const Frame* legacy_before) {
+		const Frame scene = with_steps_removed(scene_frame, legacy, steps_added_, added_last_);
 		if (lingering_.empty()) {
 			return differential::first_difference(legacy, scene, mask, legacy_before);
 		}
@@ -542,6 +553,42 @@ public:
 	}
 
 private:
+	static constexpr std::string_view kUndo = "undo=";
+	static constexpr std::string_view kLast = "last=";
+
+	/// @brief The model's `<key>value` token in @p text, or empty.
+	[[nodiscard]] static std::string_view token(std::string_view text, std::string_view key) {
+		const size_t at = text.find(key);
+		if (at == std::string_view::npos) {
+			return {};
+		}
+		const size_t end = text.find(' ', at);
+		return text.substr(at, end == std::string_view::npos ? std::string_view::npos : end - at);
+	}
+
+	/// @brief @p frame with its model's `undo=` count less @p steps, the steps named differences added, and its newest
+	///        step's type @p legacy's while it is the added steps' (@p added_last).
+	[[nodiscard]] static Frame with_steps_removed(Frame frame, const Frame& legacy, uint32_t steps,
+	                                              std::string_view added_last) {
+		const size_t at = frame.model.find(kUndo);
+		if (steps == 0 || at == std::string::npos) {
+			return frame;
+		}
+		if (const std::string_view last = token(frame.model, kLast); !last.empty() && last == added_last) {
+			const std::string legacy_last{token(legacy.model, kLast)};
+			frame.model.replace(frame.model.find(kLast), last.size(), legacy_last);
+		}
+		const size_t from = frame.model.find(kUndo) + kUndo.size(); // found again: the type's text may have moved it
+		size_t to = from;
+		uint32_t count = 0;
+		while (to < frame.model.size() && std::isdigit(static_cast<unsigned char>(frame.model[to])) != 0) {
+			count = (count * 10) + static_cast<uint32_t>(frame.model[to] - '0');
+			++to;
+		}
+		frame.model.replace(from, to - from, std::to_string(count >= steps ? count - steps : 0));
+		return frame;
+	}
+
 	/// @brief @p frame with its @p field taken from @p from.
 	[[nodiscard]] static Frame with_field(Frame frame, const Frame& from, std::string_view field) {
 		if (field == "oled") {
@@ -562,6 +609,8 @@ private:
 	std::string_view run_;
 	std::vector<NamedDifference> unmet_;
 	std::string lingering_;
+	uint32_t steps_added_ = 0;
+	std::string added_last_;
 };
 
 /// @brief What `run` found: the first difference not named, and the named ones it did not meet.

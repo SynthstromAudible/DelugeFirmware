@@ -78,6 +78,8 @@ private:
 	/// @brief Apply @p edit to the current song, counting a refusal.
 	/// @return Whether it applied.
 	bool counted_apply(edits::Edit& edit);
+	/// @brief As counted_apply(), as a menu's setting write of run @p run: an undo step (setting_applied()).
+	bool counted_setting(edits::Edit& edit, uint64_t run);
 
 	uint32_t refusals_{0}; ///< the writes refused since start-up
 };

@@ -203,7 +203,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		ranges[0].zone.start = 100;
 		synth.instrument->editedByUser = false;
 		expect(deluge::gui::shell_host::host_ports().sound_writes->write_ranges(slot, 0, ranges,
-		                                            {.kind = bind::RangesCause::Kind::MARKER,
+		                                            {.kind = bind::RangesCause::Kind::Marker,
 		                                             .marker = deluge::project::SampleMarker::START}))
 		    .to_be_true();
 		expect(synth.instrument->editedByUser).to_be_true();

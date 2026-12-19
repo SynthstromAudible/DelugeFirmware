@@ -72,7 +72,7 @@ public:
 		bridge::withVoiceReseated(*static_cast<::AudioClip*>(found), *currentSong, [&] {
 			edits::SetSetting edit{project::SettingAddress{.group = project::SettingGroupId::AUDIO_CLIP, .owner = clip},
 			                       std::string{path}, serialization::Value::make_integer(value)};
-			taken = applied(edit);
+			taken = setting_applied(edit, setting_run(std::pair{clip, std::string{path}}));
 		});
 		return taken;
 	}

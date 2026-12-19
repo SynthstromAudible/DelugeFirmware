@@ -53,6 +53,15 @@ enum class MergeKey : uint8_t {
 	                   ///< record, the newest first (scoped by the lane).
 	RECORD_PAIRS,      ///< Owner records' versions either side of a step's edits (RecordPairs): the step's newest pairs
 	                   ///< take in the next edit's, keeping each record's oldest version.
+	SETTING_RUN, ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
+	             ///< run).
+};
+
+/// @brief A run a plain Edit's writes belong to: a step joins the newest one only while it holds the same run.
+struct RunKey {
+	MergeKey key;   ///< What kind of run.
+	uint64_t scope; ///< Which run of that kind.
+	bool operator==(const RunKey&) const = default;
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -162,7 +171,8 @@ void record_inverse(Action& step, Inverse inverse);
 /// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
 ///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, else
 ///        added, holding the kit rows they name in @p song. No room breaks the history.
-void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured);
+void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured,
+                  std::optional<RunKey> run = std::nullopt);
 
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {
@@ -183,6 +193,8 @@ struct StepOpening {
 	/// What the step belongs to: with it, the step is the owner's (ActionLogger::step_for()), and @ref addition and
 	/// @ref join_same_scope_only do not apply.
 	std::optional<StepOwner> owner;
+	/// A plain Edit's run: with @ref join_same_scope_only, the edit joins the newest step only when it holds this run.
+	std::optional<RunKey> run;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.
@@ -190,5 +202,13 @@ struct StepOpening {
 /// @param step    Set to the step the edit recorded into (null when none opened), for a gesture's later edits.
 /// @return The edit's error, with nothing changed; or Error::NONE.
 [[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step = nullptr);
+
+/// @brief Applies @p edit, a forward write, in the step @p opening opens or joins, holding as its undo the versions of
+/// every captured record it replaced. With no step it applies unrecorded, as apply(ctx, edit) does. A step opened
+/// for it that it left empty (it changed nothing) is dropped.
+/// @param opening The step to open, or join; its @ref StepOpening::run names the run the edit belongs to.
+/// @param step    Set to the step the edit recorded into (null when none opened).
+/// @return The edit's error, with nothing changed; or Error::NONE.
+[[nodiscard]] Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step = nullptr);
 
 } // namespace deluge::edits
