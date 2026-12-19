@@ -41,10 +41,9 @@ fn panic(_info: &PanicInfo) -> ! {
         core::arch::asm!("mov {}, lr", out(reg) lr, options(nomem, nostack, preserves_flags));
         core::arch::asm!("mov {}, sp", out(reg) sp, options(nomem, nostack, preserves_flags));
     }
-    // Never unwind across the `extern "C"` boundary. Print straight to RTT, not through `log`:
-    // release builds compile `log`'s levels out, which made every device panic silent.
-    #[cfg(feature = "rtt")]
-    rtt_target::rprintln!("PANIC: {}", _info);
+    // Never unwind across the `extern "C"` boundary. Write the message as a panic frame: before the MMU is on it is
+    // dropped and counted.
+    crate::trace::panic(_info);
     // And on the pads, like a C++ freeze or a CPU fault, so a panic is legible with no probe
     // attached. Drawn by polling, so it works from any context, the render's included.
     if !PANICKED.swap(true, core::sync::atomic::Ordering::Relaxed) {
@@ -156,16 +155,15 @@ async fn stream_bootstrap() {
 /// Called from the binary's `main`, which the HAL reset handler enters with the caches and MMU
 /// off and the stacks set up.
 pub fn start() -> ! {
-    // The RTT channel first, so the fault reporter can write to the probe from the first
-    // instruction. The ring buffer + control block live in uncached SRAM (.rtt_buffer /
-    // rza1-rt's link_rtt.x).
+    // The event ring's channel first: its writer drops frames until `trace::ready()`. The ring buffer + control block
+    // live in uncached SRAM (.rtt_buffer / rza1-rt's link_rtt.x).
     #[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
     {
         let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 16384, name: "Terminal", section: ".rtt_buffer" } }
+            up: { 0: { size: 16384, name: "deluge-events", section: ".rtt_buffer" } }
             section_cb: ".rtt_buffer"
         };
-        rtt_target::set_print_channel(channels.up.0);
+        crate::trace::init(channels.up.0);
     }
     // The rig harness also takes the host's script gestures, on down channel 0. Its up channel is
     // 1 KB and a cache line smaller than the default's, so both channels fit the RTT region sized to
@@ -173,11 +171,11 @@ pub fn start() -> ! {
     #[cfg(feature = "rig-harness")]
     {
         let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 15296, name: "Terminal", section: ".rtt_buffer" } }
+            up: { 0: { size: 15296, name: "deluge-events", section: ".rtt_buffer" } }
             down: { 0: { size: 1024, name: "Terminal", section: ".rtt_buffer" } }
             section_cb: ".rtt_buffer"
         };
-        rtt_target::set_print_channel(channels.up.0);
+        crate::trace::init(channels.up.0);
         crate::peripherals::rig_harness::set_input_channel(channels.down.0);
     }
 
@@ -193,6 +191,9 @@ pub fn start() -> ! {
     unsafe { crate::peripherals::flash::seal_xip_window() };
     // The cycle counter the app measures its render with, before anything reads it.
     crate::services::enable_cycle_counter();
+    // The event ring writes from now on: the MMU is on (until then an unaligned copy faults) and the counter runs.
+    #[cfg(feature = "rtt")]
+    crate::trace::ready();
 
     // The logger only now, with the MMU on. Until then all memory is strongly ordered and an
     // unaligned access faults, and formatting may read unaligned: built for size, LLVM lowers
@@ -468,10 +469,8 @@ async fn bench_park() {
     oled::send_frame(&fb).await;
     oled_display_off().await;
 
-    // Raw, like the bench's own lines: `log` prefixes a level and module path, and the host tools
-    // match this line from its start.
-    #[cfg(feature = "rtt")]
-    rtt_target::rprintln!("bench: parked, pads/LEDs/OLED off");
+    // As text: the host tools match this line from its start.
+    crate::trace::text(b"bench: parked, pads/LEDs/OLED off\n");
     core::future::pending::<()>().await
 }
 
