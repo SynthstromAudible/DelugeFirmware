@@ -406,7 +406,11 @@ bool SaveScene::start_save(bool may_overwrite, bool collect_media) {
 	                                .may_overwrite = may_overwrite,
 	                                .collect_media = collect_media});
 	if (!started.has_value()) {
-		return false; // the port showed why
+		if (started.error() == bind::SaveRefusal::OverdubsPending) {
+			(void)base::notify::notice_popup(
+			    static_cast<uint16_t>(std::to_underlying(l10n::String::STRING_FOR_OVERDUBS_PENDING)), 0, false);
+		}
+		return false;
 	}
 	collect_media_ = collect_media;
 	state_ = State::Saving;

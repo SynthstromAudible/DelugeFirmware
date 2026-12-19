@@ -57,7 +57,7 @@ struct CancelCountingLaunch final : bind::LaunchActions {
 	bool arming_view_press(ClipAddress) override { return false; }
 	void arm_section(uint8_t) override {}
 	void start_section(uint8_t, bool) override {}
-	void cycle_clip_section(ClipAddress) override {}
+	bool cycle_clip_section(ClipAddress) override { return true; }
 	void set_section_repeats(uint8_t, int32_t) override {}
 	void next_section_command(int8_t) override {}
 	void cancel_arming() override { ++cancels; }

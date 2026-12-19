@@ -30,7 +30,6 @@
 #include "project/launch_style.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
-#include "util/notify.h"
 
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
@@ -44,13 +43,9 @@ namespace deluge::gui::shell_host {
 
 namespace {
 
-/// @brief Whether the song records to the arrangement, which refuses a section change (legacy's popup).
+/// @brief Whether the song records to the arrangement, which refuses a section change.
 bool refused_while_recording_arrangement() {
-	if (playbackHandler.recording != RecordingMode::ARRANGEMENT) {
-		return false;
-	}
-	(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0, false);
-	return true;
+	return playbackHandler.recording == RecordingMode::ARRANGEMENT;
 }
 
 using playback::LaunchCommand;
@@ -132,10 +127,13 @@ public:
 		session.launchSchedulingMightNeedCancelling();
 	}
 
-	void cycle_clip_section(project::ClipAddress address) override {
+	bool cycle_clip_section(project::ClipAddress address) override {
 		::Clip* clip = clip_at(address);
-		if (clip == nullptr || refused_while_recording_arrangement()) {
-			return;
+		if (clip == nullptr) {
+			return true; // nothing to move: no refusal to say
+		}
+		if (refused_while_recording_arrangement()) {
+			return false;
 		}
 		// The sections in use (this clip's own aside), and the first unused one, are where the clip may go next.
 		std::array<bool, kMaxNumSections> used{};
@@ -157,6 +155,7 @@ public:
 		                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
 		                                      .addition = ActionAddition::ALLOWED,
 		                                      .join_same_scope_only = true});
+		return true;
 	}
 
 	void set_section_repeats(uint8_t section, int32_t repeats) override {

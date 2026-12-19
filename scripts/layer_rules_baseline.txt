@@ -7,7 +7,6 @@ src/deluge/gui/l10n/param_names.h	no-param-kind-outside-runtime	5
 src/deluge/gui/ui/browser_host.cpp	adapters-no-presentation	9
 src/deluge/gui/ui/browser_host.cpp	adapters-no-ui-stack	2
 src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1
-src/deluge/gui/ui/shell_host/arrangement_edits.cpp	adapters-no-presentation	2
 src/deluge/gui/ui/shell_host/arrangement_edits.cpp	interaction-model-stacks	2
 src/deluge/gui/ui/shell_host/arrangement_scroll.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/audition_voices.cpp	host-drives-clip-root	1
@@ -36,7 +35,6 @@ src/deluge/gui/ui/shell_host/keyboard_facts.cpp	adapters-no-ui-stack	4
 src/deluge/gui/ui/shell_host/keyboard_frame.cpp	adapters-no-presentation	6
 src/deluge/gui/ui/shell_host/knob_focus.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/knob_focus.cpp	adapters-no-ui-stack	1
-src/deluge/gui/ui/shell_host/launch_actions.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/learn_sink.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/mpe_capture.cpp	interaction-model-stacks	10
 src/deluge/gui/ui/shell_host/note_clipboard.cpp	host-drives-clip-root	1
@@ -55,7 +53,6 @@ src/deluge/gui/ui/shell_host/root_views.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/session_facts.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/song_actions_port.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/song_actions_port.cpp	host-drives-clip-root	2
-src/deluge/gui/ui/shell_host/song_browser_ports.cpp	adapters-no-presentation	2
 src/deluge/gui/ui/shell_host/song_clip_timeline.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/sound_writes.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/status_pad.cpp	adapters-no-ui-stack	1

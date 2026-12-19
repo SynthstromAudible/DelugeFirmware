@@ -7,6 +7,7 @@
 #include "ui/shell/profile.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/l10n/strings.h"
 #include "ui/shell/scene.h"
 
 import std.compat;
@@ -111,7 +112,11 @@ bool ClipLaunch::section_pad(uint8_t section, project::ClipAddress clip, bool on
 			return false;
 		}
 		if (ctx.shift) {
-			launch->cycle_clip_section(clip);
+			if (!launch->cycle_clip_section(clip)) {
+				(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(
+				                                     deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)),
+				                                 0, false);
+			}
 			return true;
 		}
 		held_section_ = HeldSection{.section = section, .since_ms = ctx.now_ms};

@@ -3,10 +3,12 @@
 ///        that it waits for the loader once the load has begun, and BACK dropping a load still staging. On
 ///        `tests/fixtures/card-song-browsers.card`, through the app's own catalogue.
 
+#include "base/error.h"
 #include "libdeluge/control_surface.h"
 #include "support/board_buttons.h"
 #include "support/fake_song_ports.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/popup_capture.h"
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
@@ -210,6 +212,14 @@ describe song_load_scene("the song browser", $ {
 		o.run(500);
 		expect(sl::song_load_scene().sliding()).to_be_false();
 		expect(sl::song_load_scene().next_timer().has_value()).to_be_false();
+	});
+
+	it("shows the error a preview's read ran into", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		Opened o;
+		o.preview.answer = std::unexpected(static_cast<int16_t>(deluge::Error::FILE_NOT_FOUND));
+		o.run(100);
+		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
 	});
 
 	it("goes into a folder and back out with the preview drawn in place, not slid", _ {

@@ -471,11 +471,15 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 	if (start > kMaxSequenceLength - length) {
 		return refuse(EditRefusal::BreachesMaxLength);
 	}
-	// The instance goes in whole (the host shows an error); the insert files no undo step, the history wiped after it
-	const std::expected<project::InstanceId, EditRefusal> placed = arrangement.add_instance(
-	    {.track = project::TrackId{output.id().value_or(0)}, .pos = start}, project::ClipId{clip.id()}, length);
+	// The instance goes in whole (an error it met is reported); the insert files no undo step, the history wiped after
+	const std::expected<project::InstanceId, ::deluge::ui::scenes::bind::InstanceRefusal> placed =
+	    arrangement.add_instance({.track = project::TrackId{output.id().value_or(0)}, .pos = start},
+		                         project::ClipId{clip.id()}, length);
 	if (!placed) {
-		return std::unexpected{placed.error()};
+		if (placed.error().error.has_value()) {
+			outcome::failed(static_cast<Error>(placed.error().error->code), Where::SessionEdit);
+		}
+		return std::unexpected{placed.error().why};
 	}
 	actionLogger.deleteAllLogs();
 	return ArrangementPlacement{

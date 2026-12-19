@@ -673,14 +673,15 @@ struct RecordingArrangementScroll final : bind::ArrangementScroll {
 struct RecordingArrangementEdits final : bind::ArrangementEdits {
 	std::vector<std::string> calls;
 	std::optional<bind::EditRefusal> refusal;
+	std::optional<bind::ErrorCode> error; ///< when set, the error an add, clone, new clip or move to the session meets
 	project::InstanceId next_instance{1};
 	project::ClipId next_clip{1};
 
-	std::expected<project::InstanceId, bind::EditRefusal>
+	std::expected<project::InstanceId, bind::InstanceRefusal>
 	add_instance(bind::InstancePlace at, std::optional<project::ClipId> clip, int32_t length) override {
 		calls.push_back(
 		    std::format("add_instance {}@{} {} +{}", std::to_underlying(at.track), at.pos, id_text(clip), length));
-		return answer(next_instance);
+		return instance_answer(next_instance);
 	}
 	std::expected<void, bind::EditRefusal> remove_instance(project::TrackId track, project::InstanceId id) override {
 		calls.push_back(std::format("remove_instance {}.{}", std::to_underlying(track), std::to_underlying(id)));
@@ -704,21 +705,21 @@ struct RecordingArrangementEdits final : bind::ArrangementEdits {
 		                            id_text(clip)));
 		return answer();
 	}
-	std::expected<project::ClipId, bind::EditRefusal> clone_to_white(project::TrackId track,
-	                                                                 project::InstanceId id) override {
+	std::expected<project::ClipId, bind::InstanceRefusal> clone_to_white(project::TrackId track,
+	                                                                     project::InstanceId id) override {
 		calls.push_back(std::format("clone_to_white {}.{}", std::to_underlying(track), std::to_underlying(id)));
-		return answer(next_clip);
+		return instance_answer(next_clip);
 	}
-	std::expected<project::ClipId, bind::EditRefusal> give_clip(project::TrackId track,
-	                                                            project::InstanceId id) override {
+	std::expected<project::ClipId, bind::InstanceRefusal> give_clip(project::TrackId track,
+	                                                                project::InstanceId id) override {
 		calls.push_back(std::format("give_clip {}.{}", std::to_underlying(track), std::to_underlying(id)));
-		return answer(next_clip);
+		return instance_answer(next_clip);
 	}
-	std::expected<project::ClipAddress, bind::EditRefusal>
+	std::expected<project::ClipAddress, bind::InstanceRefusal>
 	move_to_session(project::TrackId track, project::InstanceId id, uint8_t row) override {
 		calls.push_back(
 		    std::format("move_to_session {}.{} row {}", std::to_underlying(track), std::to_underlying(id), row));
-		return answer(project::ClipAddress{.clip_id = static_cast<uint32_t>(next_clip)});
+		return instance_answer(project::ClipAddress{.clip_id = static_cast<uint32_t>(next_clip)});
 	}
 	std::expected<void, bind::EditRefusal> shift_time(int32_t from, int32_t amount) override {
 		calls.push_back(std::format("shift_time {} {:+}", from, amount));
@@ -740,6 +741,13 @@ private:
 			return std::unexpected{*refusal};
 		}
 		return value;
+	}
+	template <typename T>
+	[[nodiscard]] std::expected<T, bind::InstanceRefusal> instance_answer(T value) const {
+		if (error.has_value()) {
+			return std::unexpected{bind::InstanceRefusal{bind::EditRefusal::NothingThere, error}};
+		}
+		return answer(std::move(value));
 	}
 	[[nodiscard]] std::expected<void, bind::EditRefusal> answer() const {
 		if (refusal) {

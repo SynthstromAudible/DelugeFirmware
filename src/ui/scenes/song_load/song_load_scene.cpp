@@ -428,6 +428,9 @@ Result SongLoadScene::after_render() {
 
 	// The preview the selection asked for: shown, or slid in the way the selection went.
 	if (const auto read = ctx_.ports.song_preview->take(); read.has_value()) {
+		if (!read->has_value()) {
+			base::notify::notice_error_code(read->error()); // the preview's file would not read
+		}
 		preview_ = read->has_value() ? grid_of(**read) : gfx::grid::PadGrid{gfx::grid::kDelugeGrid};
 		if (vertical_.active && vertical_.to.has_value() && state_ == State::Opening) {
 			*vertical_.to = preview_; // the opening slide brings it in

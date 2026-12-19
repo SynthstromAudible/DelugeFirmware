@@ -6,6 +6,7 @@
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
 import std.compat;
@@ -61,6 +62,25 @@ inline void show_track_refusal(bind::EditRefusal why, TrackRefusalFrom from) {
 	}
 	if (const std::optional<l10n::String> text = detail::track_refusal_text(why, from)) {
 		(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(*text)), 0, false);
+	}
+}
+
+/// @brief @p done's refusal, if it has one, said as the arranger says it: the error it ran into, or that an empty
+///        instance may not move to the session; any other refusal is taken silently.
+template <typename T>
+void show_instance_refusal(const std::expected<T, bind::InstanceRefusal>& done) {
+	if (done) {
+		return;
+	}
+	if (done.error().error.has_value()) {
+		base::notify::notice_error_code(done.error().error->code);
+		return;
+	}
+	if (done.error().why == bind::EditRefusal::EmptyInstance) {
+		(void)base::notify::notice_popup(
+		    static_cast<uint16_t>(
+		        std::to_underlying(l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION)),
+		    0, false);
 	}
 }
 

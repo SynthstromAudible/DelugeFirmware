@@ -13,6 +13,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -324,8 +325,10 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			}
 			else if (held_instance_ && edits() != nullptr) {
 				const HeldInstance held = *held_instance_;
-				if (const std::expected<project::ClipAddress, bind::EditRefusal> clip =
-				        edits()->move_to_session(held.track, held.instance, held.y)) {
+				const std::expected<project::ClipAddress, bind::InstanceRefusal> clip =
+				    edits()->move_to_session(held.track, held.instance, held.y);
+				services::show_instance_refusal(clip);
+				if (clip) {
 					ports_->root_views->to_session_holding(*clip, held.x, held.y_pressed);
 				}
 			}

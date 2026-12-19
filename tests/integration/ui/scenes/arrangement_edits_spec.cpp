@@ -2,7 +2,10 @@
 /// @brief The host's `ArrangementEdits` on the arranged song: what each edit makes of the arrangement, its undo step,
 ///        and each refusal.
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
 #include "project/param_layers.h"
@@ -12,6 +15,9 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "support/arranger_rig.h"
+#include "support/popup_capture.h"
+#include "ui/scenes/bind/ports/error_code.h"
+#include "ui/scenes/services/track_notices.h"
 
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/ui/shell_host/transport_actions.h"
@@ -82,6 +88,12 @@ struct ArrangerRig {
 template <typename T>
 int refusal_of(const std::expected<T, EditRefusal>& r) {
 	return r ? -1 : static_cast<int>(r.error());
+}
+
+/// @return @p r's refusal as a number; -1 for none.
+template <typename T>
+int refusal_of(const std::expected<T, deluge::ui::scenes::bind::InstanceRefusal>& r) {
+	return r ? -1 : static_cast<int>(r.error().why);
 }
 
 /// @brief The song volume's lane, its automated flag raised as a write raises it; none where the song has none.
@@ -291,7 +303,32 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		expect(currentSong->live.clips.session_clips.getIndexForClip(only.clip)).not_().to_equal(-1);
 		const auto empty = ar::instances(0)[2];
 		expect(refusal_of(edits.move_to_session(ar::track(0), empty.id, 0)))
-		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
+		    .to_equal(static_cast<int>(EditRefusal::EmptyInstance));
+	});
+
+	it("says an instance edit's error, and that an empty instance may not move to the session; nothing else", _ {
+		using deluge::ui::scenes::bind::InstanceRefusal;
+		using deluge::ui::scenes::spec::PopupEvent;
+		const auto said = [](InstanceRefusal refusal) {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			deluge::ui::scenes::services::show_instance_refusal(std::expected<void, InstanceRefusal>{
+			    std::unexpect, refusal});
+			return popups.events();
+		};
+		const std::vector<PopupEvent> failed = said(
+		    {EditRefusal::InsufficientRam,
+		     deluge::ui::scenes::bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)}});
+		expect(failed.size()).to_equal(size_t{1});
+		if (failed.size() == 1) {
+			expect(static_cast<int>(failed[0].kind)).to_equal(static_cast<int>(PopupEvent::Kind::ERROR_CODE));
+		}
+		const std::vector<PopupEvent> empty = said(EditRefusal::EmptyInstance);
+		expect(empty.size()).to_equal(size_t{1});
+		if (empty.size() == 1) {
+			expect(empty[0].text).to_equal(std::string{
+			    deluge::l10n::get(deluge::l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION)});
+		}
+		expect(said(EditRefusal::Overlaps).size()).to_equal(size_t{0});
 	});
 
 	it("inserts time after a position on every track, as one undo step", _ {

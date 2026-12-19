@@ -6,6 +6,7 @@
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "base/error.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/shell_host/instance_lookup.h"
@@ -42,7 +43,6 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
-#include "util/notify.h"
 
 #include "base/error.h"
 #include "memory/heaps.h"
@@ -66,10 +66,11 @@ using model::InstanceView;
 constexpr edits::StepOpening kHeldInstanceStep{.type = ActionType::CLIP_INSTANCE_EDIT,
                                                .addition = ActionAddition::ALLOWED};
 
-/// @return The refusal for an edit that failed with @p error, after its error is shown.
-[[nodiscard]] std::unexpected<EditRefusal> refuse_error(Error error) {
-	deluge::base::notify::notice(error);
-	return std::unexpected{error == Error::INSUFFICIENT_RAM ? EditRefusal::InsufficientRam : EditRefusal::NothingThere};
+/// @return The refusal for an edit that failed with @p error, carrying it.
+[[nodiscard]] std::unexpected<bind::InstanceRefusal> refuse_error(Error error) {
+	return std::unexpected{bind::InstanceRefusal{error == Error::INSUFFICIENT_RAM ? EditRefusal::InsufficientRam
+	                                                                              : EditRefusal::NothingThere,
+	                                             error_code(error)}};
 }
 
 /// @return The instance after @p id on @p output, or nullopt for the last.
@@ -139,7 +140,7 @@ void shift_instances(int32_t from, int32_t amount, Action* action) {
 
 class HostArrangementEdits final : public bind::ArrangementEdits {
 public:
-	std::expected<project::InstanceId, EditRefusal>
+	std::expected<project::InstanceId, bind::InstanceRefusal>
 	add_instance(bind::InstancePlace at, std::optional<project::ClipId> clip, int32_t length) override {
 		::Output* const output = output_for(at.track);
 		::Clip* const played = clip ? currentSong->clipForId(static_cast<uint32_t>(*clip)) : nullptr;
@@ -329,8 +330,8 @@ public:
 		return {};
 	}
 
-	std::expected<project::ClipId, EditRefusal> clone_to_white(project::TrackId track,
-	                                                           project::InstanceId id) override {
+	std::expected<project::ClipId, bind::InstanceRefusal> clone_to_white(project::TrackId track,
+	                                                                     project::InstanceId id) override {
 		::Output* const output = output_for(track);
 		const std::optional<InstanceView> instance =
 		    output != nullptr ? model::instance_view(*currentSong, *output, id) : std::nullopt;
@@ -355,7 +356,8 @@ public:
 		return project::ClipId{cloned->clip->id()};
 	}
 
-	std::expected<project::ClipId, EditRefusal> give_clip(project::TrackId track, project::InstanceId id) override {
+	std::expected<project::ClipId, bind::InstanceRefusal> give_clip(project::TrackId track,
+	                                                                project::InstanceId id) override {
 		::Output* const output = output_for(track);
 		const std::optional<InstanceView> instance =
 		    output != nullptr ? model::instance_view(*currentSong, *output, id) : std::nullopt;
@@ -414,8 +416,8 @@ public:
 		return *handed;
 	}
 
-	std::expected<project::ClipAddress, EditRefusal> move_to_session(project::TrackId track, project::InstanceId id,
-	                                                                 uint8_t row) override {
+	std::expected<project::ClipAddress, bind::InstanceRefusal>
+	move_to_session(project::TrackId track, project::InstanceId id, uint8_t row) override {
 		::Output* const output = output_for(track);
 		const std::optional<InstanceView> instance =
 		    output != nullptr ? model::instance_view(*currentSong, *output, id) : std::nullopt;
@@ -424,9 +426,7 @@ public:
 		}
 		::Clip* const clip = instance->clip;
 		if (clip == nullptr) {
-			(void)deluge::base::notify::notice_popup(
-			    l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION, 0, false);
-			return std::unexpected{EditRefusal::NothingThere};
+			return std::unexpected{EditRefusal::EmptyInstance};
 		}
 		auto& view = currentSong->persistentView;
 		const auto& session_clips = currentSong->live.clips.session_clips;
