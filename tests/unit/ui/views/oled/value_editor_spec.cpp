@@ -12,7 +12,6 @@
 /// `PopupStyle::Permanent` is checked against it byte for byte in `tests/unit/ui/widgets/popup_spec.cpp`; the screen is
 /// checked against that port here.
 
-#include "ui/gfx/oled/canvas.h"
 #include "ui/views/oled/value_editor.h"
 #include "ui/widgets/oled/popup.h"
 #include "unit/ui/views/oled/support/fixtures.h"
@@ -26,6 +25,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;
@@ -42,20 +43,20 @@ constexpr int32_t kTextSpacingY = 9;
 /// `renderAutomationOverviewDisplayOLED`'s overview arm.
 void overview(Canvas& canvas, int32_t height, int32_t topmost, const char* overviewText) {
 	const int32_t yPos = height == 64 ? topmost + 24 : topmost + 15;
-	canvas.draw_string_centred(overviewText, yPos, kTextSpacingX, kTextSpacingY);
+	canvas.draw_string_centred(overviewText, yPos, deluge::ui::gfx::oled::FontId::Apple7Padded);
 }
 
 /// The value line both editors draw: `knobPosRight` set draws the range.
 void value(Canvas& canvas, int32_t yPos, int32_t knobPosLeft, std::optional<int32_t> knobPosRight) {
 	if (knobPosRight.has_value()) {
 		const std::string bufferLeft = "L: " + std::to_string(knobPosLeft);
-		canvas.draw_string(bufferLeft, 0, yPos, kTextSpacingX, kTextSpacingY);
+		canvas.draw_string(bufferLeft, 0, yPos, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		const std::string bufferRight = "R: " + std::to_string(*knobPosRight);
-		canvas.draw_string_align_right(bufferRight.c_str(), yPos, kTextSpacingX, kTextSpacingY);
+		canvas.draw_string_align_right(bufferRight.c_str(), yPos, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	}
 	else {
 		const std::string buffer = std::to_string(knobPosLeft);
-		canvas.draw_string_centred(buffer.c_str(), yPos, kTextSpacingX, kTextSpacingY);
+		canvas.draw_string_centred(buffer.c_str(), yPos, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	}
 }
 
@@ -64,9 +65,9 @@ void value(Canvas& canvas, int32_t yPos, int32_t knobPosLeft, std::optional<int3
 void editor(Canvas& canvas, int32_t height, int32_t topmost, const char* parameterName, const char* second,
             int32_t knobPosLeft, std::optional<int32_t> knobPosRight) {
 	int32_t yPos = height == 64 ? topmost + 12 : topmost + 3;
-	canvas.draw_string_centred_shrink_if_necessary(parameterName, yPos, kTextSpacingX, kTextSpacingY);
+	canvas.draw_string_centred_shrink_if_necessary(parameterName, yPos, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	yPos = yPos + 12;
-	canvas.draw_string_centred(second, yPos, kTextSpacingX, kTextSpacingY);
+	canvas.draw_string_centred(second, yPos, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	yPos = yPos + 12;
 	value(canvas, yPos, knobPosLeft, knobPosRight);
 }

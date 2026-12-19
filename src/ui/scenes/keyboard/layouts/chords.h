@@ -5,12 +5,13 @@
 
 #include "gui/l10n/strings.h"
 #include "project/keyboard_state.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+
 import deluge.music.western;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -71,8 +72,8 @@ private:
 	}
 	[[nodiscard]] int32_t chord_at(int32_t y) const { return state().chord_library.chord_row_offset + y; }
 
-	std::array<RGB, music::kStepsPerOctave> colours_{};
-	std::array<RGB, kPages> page_colours_{};
+	std::array<gfx::Color, music::kStepsPerOctave> colours_{};
+	std::array<gfx::Color, kPages> page_colours_{};
 	/// @brief Whether the first visit has moved the roots onto the song's key (once a boot, as legacy).
 	bool rooted_ = false;
 };

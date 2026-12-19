@@ -1,8 +1,9 @@
 #pragma once
 #include "plugin/types/param.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 /// @file
 /// @brief The performance scene's plain state: the sixteen FX columns' layout (which song param each controls, the
@@ -29,8 +30,8 @@ struct SongParam {
 	deluge::plugin::ParamId param{};
 	int8_t x = 0; ///< the param editor's shortcut pad
 	int8_t y = 0;
-	RGB colour{};
-	RGB tail{};
+	gfx::Color colour{};
+	gfx::Color tail{};
 };
 
 /// @brief One column's layout: the song param it controls (none for an empty column), the shortcut it was picked from,
@@ -40,8 +41,8 @@ struct ColumnLayout {
 	std::optional<int8_t> shortcut_x;
 	std::optional<int8_t> shortcut_y;
 	std::array<int32_t, kRows> row_values{};
-	RGB colour{};
-	RGB tail{};
+	gfx::Color colour{};
+	gfx::Color tail{};
 	[[nodiscard]] bool operator==(const ColumnLayout&) const = default;
 };
 

@@ -3,8 +3,6 @@
 
 #include "ui/views/oled/menu_dx.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
@@ -12,6 +10,9 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::views::oled {
 
@@ -32,7 +33,7 @@ using widgets::oled::detail::int_to_string;
 void show(OledFrame& p, std::string_view text, int32_t row, int32_t column, bool inverted = false) {
 	const int32_t y = 7 + (2 + row) * (kTextSizeYUpdated + 2);
 	const int32_t x = 5 + column * kTextSpacingX;
-	p.glyphs(text, x, y, kTextSpacingX, kTextSizeYUpdated);
+	p.glyphs(text, x, y, gfx::oled::FontId::Apple7);
 	if (inverted) {
 		p.invert(Rect{x - 1, y - 1, kTextSpacingX * static_cast<int32_t>(text.size()) + 1, kTextSizeYUpdated + 2});
 	}
@@ -63,7 +64,7 @@ void draw_scaling(OledFrame& p, const MenuDxParam& m) {
 	const int32_t y = 7 + 2 * (kTextSizeYUpdated + 2) + ((kTextSizeYUpdated + 1) >> 1);
 	const int32_t x = 14 + 6 * kTextSpacingX;
 	std::array<char, 12> digits{};
-	p.glyphs(int_to_string(m.op[8], 2, digits), x, y, kTextSpacingX, kTextSizeYUpdated);
+	p.glyphs(int_to_string(m.op[8], 2, digits), x, y, gfx::oled::FontId::Apple7);
 	if (m.selected == 8) {
 		p.invert(Rect{x - 1, y - 1, kTextSpacingX * 2 + 1, kTextSizeYUpdated + 2});
 	}
@@ -114,12 +115,12 @@ void draw_algorithm(OledFrame& p, int32_t top, const MenuDxParam& m) {
 	const std::string_view digits = int_to_string(m.algorithm + 1, 2, std::span{badge}.subspan(1));
 	badge[1 + digits.size()] = '\0';
 	constexpr int32_t kBadgePadding = 2;
-	const int32_t width = p.canvas.get_string_width_in_pixels(badge.data(), kTextTitleSizeY);
+	const int32_t width = gfx::oled::string_width_px(badge.data(), gfx::oled::FontId::MetricBold9);
 	const int32_t panel_width = p.bounds().w;
 	const int32_t separator_y = 12 + top; // `kScreenTitleSeparatorY`
 	const int32_t x = panel_width - width - 2 * kBadgePadding;
-	p.glyphs(std::string_view{badge.data(), 1 + digits.size()}, x + kBadgePadding, top + 1, kTextTitleSpacingX,
-	         kTextTitleSizeY);
+	p.glyphs(std::string_view{badge.data(), 1 + digits.size()}, x + kBadgePadding, top + 1,
+	         gfx::oled::FontId::MetricBold9);
 	p.invert(Rect{x, top, panel_width - x, separator_y - 2 - top + 1});
 	if (!m.diagram.data.empty()) {
 		p.graphic(m.diagram.data.data(), m.diagram.x, m.diagram.y, m.diagram.width, m.diagram.height,
@@ -139,7 +140,7 @@ widgets::core::Response menu_dx_param(OledFrame& f, const MenuDxParam& m) {
 		break;
 	case MenuDxParam::Layout::Number: {
 		std::array<char, 12> digits{};
-		p.glyphs(int_to_string(m.number, m.number_digits, digits), 50, 20, kTextHugeSpacingX, kTextHugeSizeY);
+		p.glyphs(int_to_string(m.number, m.number_digits, digits), 50, 20, gfx::oled::FontId::MetricBold20);
 		break;
 	}
 	case MenuDxParam::Layout::Envelope:

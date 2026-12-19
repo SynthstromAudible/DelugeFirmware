@@ -14,7 +14,6 @@
 #include "support/oracle_table.h"
 
 #include "board_layout.hpp"
-#include "ui/gfx/grid/rgb.h"
 
 #include <array>
 #include <cstdint>
@@ -27,17 +26,19 @@
 #include <string>
 #include <string_view>
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::scenes::spec {
 
 /// @brief The main grid's pads, indexed `[y][x]` with y = 0 the bottom row.
-using OraclePads = std::array<std::array<RGB, kDisplayWidth>, kDisplayHeight>;
+using OraclePads = std::array<std::array<gfx::Color, kDisplayWidth>, kDisplayHeight>;
 
 /// @brief @p pads as a pad-image file holds it.
 inline std::string oracle_pads_text(const OraclePads& pads) {
 	std::string out;
 	for (int32_t y = kDisplayHeight - 1; y >= 0; y--) {
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			const RGB& c = pads[y][x];
+			const gfx::Color& c = pads[y][x];
 			out += (x == 0 ? "" : " ") + std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b);
 		}
 		out += "\n";
@@ -65,7 +66,8 @@ inline std::optional<OraclePads> oracle_pads_parse(std::string_view text) {
 			    || g < 0 || g > 255 || b < 0 || b > 255) {
 				return std::nullopt;
 			}
-			pads[y][x] = RGB{.r = static_cast<uint8_t>(r), .g = static_cast<uint8_t>(g), .b = static_cast<uint8_t>(b)};
+			pads[y][x] =
+			    gfx::Color{.r = static_cast<uint8_t>(r), .g = static_cast<uint8_t>(g), .b = static_cast<uint8_t>(b)};
 		}
 		std::string rest;
 		if (cells >> rest) {

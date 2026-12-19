@@ -29,10 +29,11 @@
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
 import deluge.music.key_change;
+import deluge.ui.gfx.color;
 
 struct DetachedRow;
 class Song;
@@ -78,7 +79,7 @@ public:
 	void halveNoteRowsWithIndependentLength(ModelStackWithTimelineCounter* modelStack);
 	void repeatOrChopToExactLength(ModelStackWithTimelineCounter* modelStack, int32_t newLength);
 	void processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t posIncrement) override;
-	RGB getMainColourFromY(int32_t yNote, int8_t);
+	deluge::ui::gfx::Color getMainColourFromY(int32_t yNote, int8_t);
 	void stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange = true);
 	void resumePlayback(ModelStackWithTimelineCounter* modelStack, bool mayMakeSound = true) override;
 	void setPos(ModelStackWithTimelineCounter* modelStack, int32_t newPos,

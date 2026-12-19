@@ -4,8 +4,6 @@
 
 #include "base/divide.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/waveform_paint.h"
@@ -19,6 +17,9 @@
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::scenes::slicing {
 
@@ -82,7 +83,7 @@ views::grid::Playhead SlicerScene::present_playhead(std::optional<int32_t> pos) 
 	    bind::port_of(ports_, &bind::Ports::device), deluge::project::device_path::kPlayCursor);
 	views::grid::Playhead d{.per_row = {},
 	                        .paint = cursor == deluge::project::FlashCursor::SLOW,
-	                        .muted = deluge::gui::colours::black,
+	                        .muted = deluge::ui::gfx::colors::black,
 	                        .flash = true,
 	                        .fast = cursor == deluge::project::FlashCursor::FAST};
 	if (pos.has_value() && *pos >= view_.scroll()) {

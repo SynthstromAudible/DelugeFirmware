@@ -70,11 +70,14 @@
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "synth/sources/sample/sample_stretcher.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/waveform/peaks.h"
 #include "util/misc.h"
 #include "util/notify.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 // The clip's peak cache has a column for each of the display's main columns.
 static_assert(deluge::ui::views::waveform::kColumns == kDisplayWidth);
@@ -1502,8 +1505,8 @@ Error AudioClip::setOutput(ModelStackWithTimelineCounter* modelStack, Output* ne
 	return Error::NONE;
 }
 
-RGB AudioClip::getColour() {
-	return RGB::fromHuePastel(colourOffset() * -8 / 3);
+Color AudioClip::getColour() {
+	return Color::from_hue_pastel(colourOffset() * -8 / 3);
 }
 
 void AudioClip::quantizeLengthForArrangementRecording(ModelStackWithTimelineCounter* modelStack,

@@ -3,10 +3,11 @@
 /// @brief A horizontal scroll sliding the main pads one column at a time from what they showed to the new view:
 ///        legacy's `UI_MODE_HORIZONTAL_SCROLL`, as `PadLEDs::horizontal::renderScroll` draws it.
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::widgets::grid {
 

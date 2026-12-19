@@ -23,8 +23,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -32,7 +30,10 @@
 #include "ui/widgets/core/input.h"
 
 import std.compat;
+
 import deluge.midi.device;
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 class UI;
 
@@ -267,7 +268,8 @@ public:
 	/// @brief Copy the shell's grid into @p image for columns @p x0 to @p x1 and the rows @p whichRows selects.
 	/// @param whichRows Bit `y` selects row `y`. @param image Legacy's pad image; null copies nothing.
 	/// @param x0 First column. @param x1 One past the last.
-	void copyGrid(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1);
+	void copyGrid(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth], int32_t x0,
+	              int32_t x1);
 	/// @brief Copy the shell's main OLED page into @p canvas, when the two are the same shape.
 	/// @param canvas Legacy's main canvas.
 	/// @param only The rectangle to copy, in panel coordinates, leaving the rest of @p canvas as it is; the whole page

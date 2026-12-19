@@ -1,6 +1,5 @@
 #include "ui/views/oled/editing.h"
 
-#include "ui/gfx/oled/geometry.h"
 #include "ui/views/oled/detail/layout.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/columns.h"
@@ -11,6 +10,8 @@
 #include "ui/widgets/oled/waveform.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::views::oled {
 

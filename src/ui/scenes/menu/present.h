@@ -3,7 +3,6 @@
 /// @file
 /// @brief How the menu spells and lays out what it shows: node text, horizontal columns, notifications, row icons.
 
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
@@ -11,6 +10,8 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::scenes::menu {
 

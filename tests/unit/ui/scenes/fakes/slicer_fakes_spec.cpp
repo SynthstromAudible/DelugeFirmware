@@ -8,7 +8,6 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "project/device_settings.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
@@ -38,6 +37,11 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 using deluge::project::device_path;
 using deluge::project::FlashCursor;
@@ -118,7 +122,7 @@ int32_t lit_main_pads(GridRig& rig) {
 	int32_t lit = 0;
 	for (uint8_t x = 0; x < 16; x++) {
 		for (uint8_t y = 0; y < 8; y++) {
-			lit += rig.grid.at(x, y) == RGB{} ? 0 : 1;
+			lit += rig.grid.at(x, y) == Color{} ? 0 : 1;
 		}
 	}
 	return lit;
@@ -172,7 +176,7 @@ describe slicer_fakes("slicing::SlicerScene over the ports' fakes", ${
 		GridRig none;
 		h.set_cursor(FlashCursor::OFF);
 		ops.next_play_position.reset();
-		const RGB unplayed = render(none, scene, 0).grid.at(5, 7);
+		const Color unplayed = render(none, scene, 0).grid.at(5, 7);
 
 		GridRig off;
 		ops.next_play_position = 5500;
@@ -310,7 +314,7 @@ describe slicer_fakes("slicing::SlicerScene over the ports' fakes", ${
 		expect(idle.paint).to_be_true();
 		expect(idle.fast).to_be_false();
 		expect(idle.flash).to_be_true();
-		expect(idle.muted).to_equal(deluge::gui::colours::black);
+		expect(idle.muted).to_equal(deluge::ui::gfx::colors::black);
 		expect(idle.per_row[7].col).to_equal(deluge::ui::widgets::grid::kNoTickSquare);
 		const deluge::ui::views::grid::Playhead slow = scene.present_playhead(5500);
 		expect(int32_t{slow.per_row[7].col}).to_equal(5);
@@ -371,7 +375,7 @@ describe slicer_fakes("slicing::SlicerScene over the ports' fakes", ${
 		ops.next_play_position = 5;
 		GridRig played;
 		render(played, scene, 10);
-		expect(played.grid.at(5, 7)).not_().to_equal(RGB{});
+		expect(played.grid.at(5, 7)).not_().to_equal(Color{});
 		expect(int32_t{played.flashes.count}).to_equal(0);
 	});
 

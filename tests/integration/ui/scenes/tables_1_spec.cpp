@@ -44,7 +44,6 @@
 #include "support/tables_1_fixtures.h"
 #include "support/tables_2_fixtures.h"
 #include "synth/sources/source_state.h"
-#include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
@@ -82,6 +81,8 @@
 import deluge.music.core;
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.oled.metrics;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

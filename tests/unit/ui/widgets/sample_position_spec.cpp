@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
@@ -12,6 +9,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -25,7 +26,8 @@ namespace uitest = deluge::ui::test;
 namespace {
 
 constexpr int32_t kSpacingX = deluge::ui::gfx::oled::kTextSpacingX; // legacy's smallTextSpacingX
-constexpr int32_t kSpacingY = deluge::ui::gfx::oled::kTextSpacingY; // legacy's smallTextSizeY
+constexpr deluge::ui::gfx::oled::FontId kFont =
+    deluge::ui::gfx::oled::FontId::Apple7Padded; // legacy's smallTextSizeY, 9
 
 // `intToString(number, buffer, minNumDigits)` (base/string_format.c), for the reference
 // render only.
@@ -72,19 +74,19 @@ void legacy_render_body(Canvas& canvas, int32_t y_first, uint32_t markerPosSampl
 
 			char buffer[12];
 			int_to_string(hours, buffer, 1);
-			canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_string(buffer, xPixel, yPixel, kFont);
 			xPixel += static_cast<int32_t>(strlen(buffer)) * kSpacingX;
 
-			canvas.draw_char('h', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_char('h', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kFont, kSpacingX);
 			xPixel += kSpacingX * 2;
 		}
 
 		char buffer[12];
 		int_to_string(minutes, buffer, 1);
-		canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+		canvas.draw_string(buffer, xPixel, yPixel, kFont);
 		xPixel += static_cast<int32_t>(strlen(buffer)) * kSpacingX;
 
-		canvas.draw_char('m', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kSpacingX, kSpacingY);
+		canvas.draw_char('m', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kFont, kSpacingX);
 		xPixel += kSpacingX * 2;
 
 		printSeconds = hundredmilliseconds != 0;
@@ -107,30 +109,30 @@ void legacy_render_body(Canvas& canvas, int32_t y_first, uint32_t markerPosSampl
 		        static_cast<size_t>(numDecimalPlaces) + 1);
 		buffer[length - numDecimalPlaces] = '.';
 
-		canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+		canvas.draw_string(buffer, xPixel, yPixel, kFont);
 		xPixel += (length + 1) * kSpacingX;
 
 		if (hours != 0 || minutes != 0) {
-			canvas.draw_char('s', xPixel, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_char('s', xPixel, yPixel, kFont, kSpacingX);
 		}
 		else {
 			xPixel += kSpacingX;
-			canvas.draw_string(numDecimalPlaces == 2 ? "msec" : "sec", xPixel, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_string(numDecimalPlaces == 2 ? "msec" : "sec", xPixel, yPixel, kFont);
 		}
 	}
 
 	yPixel += 11;
 	xPixel = 1;
 
-	canvas.draw_char('(', xPixel, yPixel, kSpacingX, kSpacingY);
+	canvas.draw_char('(', xPixel, yPixel, kFont, kSpacingX);
 	xPixel += kSpacingX;
 
 	char buffer[12];
 	int_to_string(markerPosSamples, buffer, 1);
-	canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+	canvas.draw_string(buffer, xPixel, yPixel, kFont);
 	xPixel += kSpacingX * (static_cast<int32_t>(strlen(buffer)) + 1);
 
-	canvas.draw_string("smpl)", xPixel, yPixel, kSpacingX, kSpacingY);
+	canvas.draw_string("smpl)", xPixel, yPixel, kFont);
 }
 
 // The frame's origin already accounts for `visible_top`, so a frame-local y of 17 is legacy's
@@ -249,12 +251,12 @@ describe sample_position_widget("ui::widgets::oled sample_position & title_badge
 	it("draws the lock badge at the panel's right edge with its ninth row filled", _ {
 		uitest::Rig48 r;
 		title(r.frame, "LOOP START");
-		title_badge(r.frame, deluge::ui::gfx::oled::icons::markerLock);
+		title_badge(r.frame, deluge::ui::gfx::oled::icons::marker_lock);
 
 		r.reference.draw_screen_title("LOOP START");
 		// `SampleMarkerEditor::renderOLED`'s lock icon (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`), with
 		// OLED_MAIN_TOPMOST_PIXEL = 5 on this geometry.
-		r.reference.draw_icon(deluge::ui::gfx::oled::icons::markerLock, 128 - 10, 5 + 1);
+		r.reference.draw_icon(deluge::ui::gfx::oled::icons::marker_lock, 128 - 10, 5 + 1);
 		r.reference.invert_area(128 - 10, 7, 5 + 9, 5 + 9);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
@@ -271,7 +273,7 @@ describe sample_position_widget("ui::widgets::oled sample_position & title_badge
 		// panels are 128 wide, so only a narrowed frame can tell the two apart.
 		uitest::Rig48 r;
 		r.frame.region(Rect{0, 0, 100, 48}, [](OledFrame& f) {
-			title_badge(f, deluge::ui::gfx::oled::icons::markerLock);
+			title_badge(f, deluge::ui::gfx::oled::icons::marker_lock);
 		});
 		expect(r.lit(100 - 10, 5 + 9)).to_be_true();
 		expect(r.lit(128 - 10, 5 + 9)).to_be_false();

@@ -24,14 +24,15 @@
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/effects.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::gui::ui {
 
@@ -318,9 +319,9 @@ public:
 	void displayOrLanguageChanged() override;
 	bool canSeeViewUnderneath() override;
 	bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) override;
-	bool renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+	bool renderMainPads(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
 	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) override;
-	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+	bool renderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
 	ActionResult exitUI() override;
 	/// @name MIDI learn offers, routed through the guest's chain; see `@par MIDI learn`.
@@ -354,8 +355,8 @@ private:
 	///         these rows up" (`UI::renderMainPads`). While it is false nothing is written: those pads are the UI
 	///         underneath's. `MenuScene` draws no region, so a menu alone answers false for both, as `SoundEditor` does
 	///         (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-	bool serveGrid(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1,
-	               deluge::ui::shell::PadRegions region);
+	bool serveGrid(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth], int32_t x0,
+	               int32_t x1, deluge::ui::shell::PadRegions region);
 
 	/// @brief Feed one already-detented encoder turn to the shell as A-pin edges.
 	///

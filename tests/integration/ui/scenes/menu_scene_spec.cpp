@@ -42,13 +42,11 @@
 #include "serialization/release_version.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
+#include "support/printers/color_printer.h"
 #include "support/printers/pad_flash_printer.h"
-#include "support/printers/rgb_printer.h"
 #include "support/shortcut_layout.h"
 #include "support/song_fixture.h"
 #include "ui/controls/sink.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
@@ -109,6 +107,11 @@ import deluge.serialization.display_version;
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.icons;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -492,9 +495,9 @@ struct Rig {
 		button(kSelectEncButtonX, kSelectEncButtonY, false, at_ms);
 	}
 	/// @brief What the grid holds at (\p x, \p y) after the last rendered tick.
-	RGB pad_colour(uint8_t x, uint8_t y) {
+	Color pad_colour(uint8_t x, uint8_t y) {
 		const auto& g = fake.grid().grid_storage;
-		return g.has_value() ? g->at(x, y) : RGB{};
+		return g.has_value() ? g->at(x, y) : Color{};
 	}
 	/// @brief `InputClaims::double_claim` for the tick that just ran.
 	///
@@ -538,7 +541,7 @@ describe menu_scene_row_icons("scenes::menu::row_icon", $ {
 		Rig r;
 		const MenuContext ctx = r.open(settings_root);
 		for (const Node* n : {&int_leaf, &decimal_leaf, &enum_leaf, &sync_leaf, &lpf_page}) {
-			expect(menu::row_icon(*n, ctx)).to_equal(&deluge::ui::gfx::oled::icons::submenuArrow);
+			expect(menu::row_icon(*n, ctx)).to_equal(&deluge::ui::gfx::oled::icons::submenu_arrow);
 		}
 	});
 
@@ -548,9 +551,9 @@ describe menu_scene_row_icons("scenes::menu::row_icon", $ {
 		const MenuContext ctx = r.open(settings_root);
 		constexpr Node toggle_enum = menu::with_selection_is_toggle(enum_leaf);
 		g_enum = 0;
-		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::uncheckedBox);
+		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::unchecked_box);
 		g_enum = 1;
-		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::checkedBox);
+		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::checked_box);
 	});
 
 	it("marks the arpeggiator's mode and kit-arp rows toggle-style, as their isToggle() does", _ {
@@ -702,7 +705,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		// Legacy: `MenuItem::renderOLED()` (title, then `drawPixelsForOled()`) ->
 		// `firmware::Version::drawPixelsForOled`'s `drawStringCentredShrinkIfNecessary(str, 22, 18, 20)`.
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_FIRMWARE_VER_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary(std::string{kTestFirmwareVersion.view()}.c_str(), 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary(std::string{kTestFirmwareVersion.view()}.c_str(), 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 
@@ -735,7 +738,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("68% (3700mV)", 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary("68% (3700mV)", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 
 		// Render 3 (t=5000, >= 2000 ms after the last check): +50 mV, well past the 5 mV threshold
@@ -746,7 +749,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 
@@ -798,7 +801,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame); // +50 mV, >= 2000 ms later -> CHG
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 
 		// Leave: focus something else entirely.
@@ -814,7 +817,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV)", 22, 18, 20); // no CHG
+		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV)", 22, deluge::ui::gfx::oled::FontId::MetricBold20); // no CHG
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 
@@ -2991,7 +2994,7 @@ describe menu_scene_grid("scenes::menu::MenuScene grid overlay", $ {
 			menu_scene().render_grid(grid.frame);
 			for (int32_t y = 0; y < grid.grid.dims().rows; y++) {
 				for (int32_t x = 0; x < grid.grid.dims().cols(); x++) {
-					const RGB& c = grid.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+					const Color& c = grid.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 					expect(c.r).to_equal(0);
 					expect(c.g).to_equal(0);
 					expect(c.b).to_equal(0);
@@ -3075,7 +3078,7 @@ describe menu_scene_grid("scenes::menu::MenuScene grid overlay", $ {
 				expect(grid.flashes.flashes().empty()).to_be_true();
 				for (int32_t y = 0; y < grid.grid.dims().rows; y++) {
 					for (int32_t x = 0; x < grid.grid.dims().cols(); x++) {
-						const RGB& c = grid.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+						const Color& c = grid.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 						expect(c.r).to_equal(0);
 						expect(c.g).to_equal(0);
 						expect(c.b).to_equal(0);
@@ -3163,7 +3166,7 @@ describe menu_scene_grid("scenes::menu::MenuScene grid overlay", $ {
 		r.shell.tick(anchor + menu::kBlinkCycleMs + menu::kSourceBlinkMs);
 		expect(param_flashes()).to_equal(size_t(2));
 		// No pad of the shell's grid was ever lit for it.
-		expect(r.pad_colour(kLpfFreqX, kLpfFreqY)).to_equal(RGB{0, 0, 0});
+		expect(r.pad_colour(kLpfFreqX, kLpfFreqY)).to_equal(Color{0, 0, 0});
 	});
 
 	it("the source-pad blink cadence never blits the OLED panels", _ {

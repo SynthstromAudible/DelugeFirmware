@@ -5,7 +5,6 @@
 #include "gui/l10n/language.h"
 #include "project/setting_group.h"
 #include "support/scale_presets.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/actions.h"
@@ -20,7 +19,6 @@
 #include "ui/scenes/profile.h"
 
 #include "project/track_kind.h"
-#include "ui/gfx/oled/icons.h"
 
 #include "fakes.h"
 #include "ui/shell/profile.h"
@@ -40,6 +38,8 @@
 #include "support/spec_main.h"
 
 import deluge.music.core;
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::MenuState;
@@ -113,8 +113,8 @@ describe menu_settings_presents("scenes::menu::nodes -- the last custom items' p
 		for (size_t i = 0; i < m.rows.size(); i++) {
 			expect(std::string{m.rows[i].label}).to_equal(std::string{deluge::test::preset_name(i)});
 			const deluge::ui::gfx::oled::Icon* want = nodes::kDefaultActiveScalesItem.is_disabled(ctx, i)
-			                                              ? &deluge::ui::gfx::oled::icons::uncheckedBox
-			                                              : &deluge::ui::gfx::oled::icons::checkedBox;
+			                                              ? &deluge::ui::gfx::oled::icons::unchecked_box
+			                                              : &deluge::ui::gfx::oled::icons::checked_box;
 			expect(m.rows[i].icon).to_equal(want);
 			expect(m.rows[i].selectable).to_be_true();
 		}

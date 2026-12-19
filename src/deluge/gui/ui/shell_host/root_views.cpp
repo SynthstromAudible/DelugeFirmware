@@ -34,7 +34,6 @@
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -48,11 +47,14 @@
 #include "definitions_cxx.hpp"
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/target.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -175,11 +177,11 @@ public:
 	Held held{};
 
 	void clip_shortcut_overview(deluge::ui::scenes::bind::OverviewPads& pads) override {
-		RGB colours[kDisplayHeight][kDisplayWidth]{};
+		Color colours[kDisplayHeight][kDisplayWidth]{};
 		deluge::gui::ui::clipShortcutsOverviewColours(colours);
 		for (size_t y = 0; y < pads.size(); ++y) {
 			for (size_t x = 0; x < pads[y].size(); ++x) {
-				const RGB c = colours[y][x];
+				const Color c = colours[y][x];
 				pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
 			}
 		}

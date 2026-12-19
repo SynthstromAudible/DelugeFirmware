@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief The master output as a picture: a triggered trace, and L against R as a figure. The caller triggers,

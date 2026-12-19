@@ -2730,9 +2730,8 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 	// reaches through two corrections rather than one literal (`nodes/midi_command.cpp`'s
 	// `command_row0_y`, and `ui/widgets/core/metrics.h`): the frame origin already carries the panel's own
 	// `visible_top`, which is 5 on the 48-row board and **0** on the 64-row one -- hence
-	// `kMidiCommandRowY48` = 15 and `kMidiCommandRowY64` = 20, a pair, not a constant -- and
-	// `kApple7Height7YAdjust` = -1 cancels the one-row drop `FontId::Apple7` (the height-9 Apple
-	// face) has against legacy's own height-7 call. A single 48-row-derived
+	// `kMidiCommandRowY48` = 15 and `kMidiCommandRowY64` = 20, a pair, not a constant -- drawn in
+	// `FontId::Apple7`, the Apple face in legacy's own 7-row line. A single 48-row-derived
 	// constant put the 64-row panel five rows high, and only a 64-row golden could see it, so the
 	// learned readout is recorded on both.
 	it("renders an unassigned MIDI command item", _ {

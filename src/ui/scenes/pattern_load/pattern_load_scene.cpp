@@ -3,8 +3,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -26,6 +24,9 @@
 
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.icons;
+
 namespace deluge::ui::scenes::pattern_load {
 
 using deluge::l10n::String;
@@ -43,16 +44,16 @@ namespace {
 constexpr std::array<PatternLoadDescriptor, std::to_underlying(bind::PatternRow::Count)> kDescriptors{{
     // `LoadPatternUI::opened`, by the clip: title and folder; the MIDI plug in two pieces (`setupForLoadingPattern`).
     {.title = "Load Pattern",
-	 .file_icon = &gfx::oled::icons::browserMidi,
-	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .file_icon = &gfx::oled::icons::browser_midi,
+	 .file_icon_edge = &gfx::oled::icons::browser_midi_edge,
 	 .default_dir = "PATTERNS/MELODIC"},
     {.title = "Load Kit Pattern",
-	 .file_icon = &gfx::oled::icons::browserMidi,
-	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .file_icon = &gfx::oled::icons::browser_midi,
+	 .file_icon_edge = &gfx::oled::icons::browser_midi_edge,
 	 .default_dir = "PATTERNS/RHYTHMIC/KIT"},
     {.title = "Load Drum Pattern",
-	 .file_icon = &gfx::oled::icons::browserMidi,
-	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .file_icon = &gfx::oled::icons::browser_midi,
+	 .file_icon_edge = &gfx::oled::icons::browser_midi_edge,
 	 .default_dir = "PATTERNS/RHYTHMIC/DRUM"},
 }};
 static_assert(kDescriptors.size() == std::to_underlying(bind::PatternRow::Count), "one descriptor per row");

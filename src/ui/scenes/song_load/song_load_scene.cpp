@@ -4,9 +4,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -32,6 +29,9 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::song_load {
 
@@ -86,7 +86,7 @@ gfx::grid::PadGrid grid_of(const bind::PreviewPads& pads) {
 	for (size_t y = 0; y < pads.size(); ++y) {
 		for (size_t x = 0; x < pads[y].size(); ++x) {
 			const bind::PreviewPad& p = pads[y][x];
-			g.set(static_cast<uint8_t>(x), static_cast<uint8_t>(y), RGB{p.r, p.g, p.b});
+			g.set(static_cast<uint8_t>(x), static_cast<uint8_t>(y), gfx::Color{.r = p.r, .g = p.g, .b = p.b});
 		}
 	}
 	return g;
@@ -540,7 +540,7 @@ void SongLoadScene::render_oled(SurfaceRole /*role*/, deluge::ui::widgets::oled:
 	    std::min(f.style.menu_rows < 1 ? 1 : f.style.menu_rows, static_cast<int32_t>(browser::kMaxBrowserRows)));
 	std::array<deluge::ui::views::oled::BrowserRow, browser::kMaxBrowserRows> rows{};
 	const deluge::ui::views::oled::BrowserList list =
-	    browse_.present_rows(f.style, f.bounds().w, rows, kTitle, &gfx::oled::icons::browserSong, nullptr);
+	    browse_.present_rows(f.style, f.bounds().w, rows, kTitle, &gfx::oled::icons::browser_song, nullptr);
 	for (const deluge::ui::views::oled::BrowserRow& row : list.rows) {
 		if (row.selected && !row.scrolls) {
 			row_scroll_ = {};

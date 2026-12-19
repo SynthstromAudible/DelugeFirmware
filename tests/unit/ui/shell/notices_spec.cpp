@@ -1,7 +1,4 @@
 #include "base/notify/notice_queue.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -11,7 +8,6 @@
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/text.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -23,12 +19,17 @@
 #include <string>
 #include <string_view>
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "support/printers/scene_printer.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.geometry;
+
+using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
 using deluge::base::notify::Notice;
 using deluge::base::notify::NoticeQueue;
@@ -439,13 +440,13 @@ describe shell_notices("shell::Notices", $ {
 			// Composites nothing, so dims nothing: legacy popups have no grid effect at all.
 			// None of them paints a pad: `render_grid` is the base `Scene`'s do-nothing default.
 			deluge::ui::gfx::grid::PadGrid grid{{16, 2, 8}};
-			grid.set(3, 3, RGB{9, 9, 9});
+			grid.set(3, 3, Color{9, 9, 9});
 			deluge::ui::widgets::core::InputSnapshot snap{};
 			deluge::ui::widgets::core::RepaintGate gate;
 			deluge::ui::widgets::core::FrameContext ctx{snap, gate};
 			deluge::ui::widgets::grid::GridFrame frame = deluge::ui::widgets::grid::root_grid_frame(grid, ctx);
 			scene->render_grid(frame);
-			expect(grid.at(3, 3)).to_equal(RGB{9, 9, 9});
+			expect(grid.at(3, 3)).to_equal(Color{9, 9, 9});
 		}
 	});
 
@@ -534,7 +535,7 @@ describe shell_notices("shell::Notices", $ {
 		// Top-pinned: legacy's band is `OLED_MAIN_TOPMOST_PIXEL` to `+ kTextSpacingY + 1`
 		// (`OLED::displayNotification` in `oled.cpp`), so nothing below that band is lit.
 		const int32_t top = banner.frame.origin.y;
-		const int32_t end_y = deluge::ui::widgets::oled::text_height_for(banner.frame.style.row_font) + 1;
+		const int32_t end_y = deluge::ui::gfx::oled::font(banner.frame.style.row_font).line_height + 1;
 		bool lit_below = false;
 		for (int32_t y = top + end_y + 1; y < top + banner.frame.bounds().h; y++) {
 			for (int32_t x = 0; x < banner.frame.bounds().w; x++) {
@@ -805,7 +806,7 @@ describe shell_notices("shell::Notices", $ {
 	it("renders the popup goldens at both geometries", _ {
 		using deluge::ui::gfx::oled::Size;
 
-		// "SAVED" is five monospaced Apple7 characters: 30px wide, one 9px line -- the same
+		// "SAVED" is five monospaced Apple7Padded characters: 30px wide, one 9px line -- the same
 		// content size tests/unit/ui/widgets/popup_spec.cpp pins its own border assertions against.
 		const Size content{30, 9};
 

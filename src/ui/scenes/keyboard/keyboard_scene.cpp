@@ -4,7 +4,6 @@
 #include "project/device_settings.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
@@ -28,7 +27,9 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
 import deluge.music.core;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -681,8 +682,8 @@ views::grid::Playhead KeyboardScene::present_playhead() const {
 	views::grid::Playhead d{
 	    .per_row = {},
 	    .paint = cursor == project::FlashCursor::SLOW && square.x != widgets::grid::kNoTickSquare,
-	    .muted = RGB{}, // the muted colour is never asked for: legacy hands the keyboard's squares 0 or 2
-	    .flash = true,  // legacy hands the squares over every frame; the latch flashes only a moved one
+	    .muted = gfx::Color{}, // the muted colour is never asked for: legacy hands the keyboard's squares 0 or 2
+	    .flash = true,         // legacy hands the squares over every frame; the latch flashes only a moved one
 	    .fast = cursor == project::FlashCursor::FAST,
 	};
 	d.per_row[kHeight - 1] = widgets::grid::TickSquare{

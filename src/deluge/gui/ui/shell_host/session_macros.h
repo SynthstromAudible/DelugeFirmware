@@ -3,8 +3,9 @@
 /// @file
 /// @brief The host's SessionMacros, built in `shell_host/session_macros.cpp`.
 
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 class Clip;
 class Output;
@@ -26,6 +27,6 @@ namespace deluge::gui::shell_host {
 /// @param y    The macro's slot, one per row.
 /// @param held Whether its pad is down.
 /// @return The pad's colour.
-[[nodiscard]] RGB session_macro_pad(uint8_t y, bool held);
+[[nodiscard]] deluge::ui::gfx::Color session_macro_pad(uint8_t y, bool held);
 
 } // namespace deluge::gui::shell_host

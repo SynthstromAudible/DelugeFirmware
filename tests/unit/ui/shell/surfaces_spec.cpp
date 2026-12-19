@@ -11,6 +11,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
 
 // clang-format off
@@ -70,13 +74,13 @@ describe shell_surfaces("shell::SurfaceSet", $ {
 	it("compares column pairs by value", _ {
 		ColumnPair a{}, b{};
 		expect(a).to_equal(b);
-		b.colours[7] = RGB{1, 2, 3};
+		b.colours[7] = Color{1, 2, 3};
 		expect(a).not_().to_equal(b);
 	});
 	it("records what the shell would flush", _ {
 		uitest::FakeSurfaceSet s(uitest::kBoard2, uitest::test_profile_two_oleds());
 		ColumnPair p{};
-		p.colours[3] = RGB{1, 2, 3};
+		p.colours[3] = Color{1, 2, 3};
 		s.send_columns(4, p);
 		s.set_led(7, true);
 		s.set_indicator(0, deluge::ui::widgets::core::KnobIndicator{{3, 3, 2, 0}});
@@ -118,8 +122,8 @@ describe shell_surfaces("shell::SurfaceSet", $ {
 	});
 	it("reports pads, LEDs and indicators in the snapshot format", _ {
 		uitest::FakeSurfaceSet s(uitest::kBoard2, uitest::test_profile_two_oleds());
-		s.grid().grid().set(4, 3, RGB{10, 20, 30});
-		s.grid().grid().set(0, 0, RGB{255, 0, 0});
+		s.grid().grid().set(4, 3, Color{10, 20, 30});
+		s.grid().grid().set(0, 0, Color{255, 0, 0});
 		s.set_led(7, true);
 		s.set_led(9, true);
 		s.set_led(9, false);

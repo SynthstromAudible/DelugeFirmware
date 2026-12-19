@@ -1,7 +1,5 @@
 #include "ui/widgets/oled/list.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
@@ -11,6 +9,9 @@
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -157,8 +158,7 @@ core::Response list(OledFrame& f, Rect rect, core::ListState& state, std::span<c
 			// label origin or leaves the label box with negative width.
 			const int32_t value_w = measure(row.value, font).w;
 			if (content_end > label_x) {
-				f.glyphs(row.value, std::max<int32_t>(label_x, content_end - value_w), y, spacing_x_for(font),
-				         text_height_for(font), 0, content_end);
+				f.glyphs(row.value, std::max<int32_t>(label_x, content_end - value_w), y, font, 0, content_end);
 			}
 			content_end = std::max<int32_t>(label_x, content_end - (value_w + kIconGapX));
 		}
@@ -202,8 +202,7 @@ core::Response list(OledFrame& f, Rect rect, core::ListState& state, std::span<c
 	for (int32_t o = 0; o < visible && start + o < n; o++) {
 		const ListRow& row = rows[start + o];
 		if (!row.below.empty()) {
-			f.glyphs(row.below, label_x, rect.y + (o + 2) * row_h, spacing_x_for(font), text_height_for(font), 0,
-			         rect.right());
+			f.glyphs(row.below, label_x, rect.y + (o + 2) * row_h, font, 0, rect.right());
 		}
 	}
 	return resp;

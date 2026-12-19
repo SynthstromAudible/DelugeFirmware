@@ -3,12 +3,13 @@
 ///        values kept 0-127 in the top byte so the steps between them stay exact.
 
 #include "project/keyboard_state.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/columns/columns.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -64,7 +65,8 @@ void VelocityColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 	for (int32_t y = 0; y < kHeight; ++y) {
 		const bool selected = row_selected(s.display, value, step, y, kHalfStep);
 		const uint8_t other = selected ? 0xf0 : 0;
-		image[y][x] = RGB{selected ? uint8_t{0xff} : static_cast<uint8_t>(brightness + 0x04), other, other};
+		image[y][x] =
+		    gfx::Color{.r = selected ? uint8_t{0xff} : static_cast<uint8_t>(brightness + 0x04), .g = other, .b = other};
 		value += step;
 		brightness += 10;
 	}
@@ -105,7 +107,8 @@ void ModColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 	for (int32_t y = 0; y < kHeight; ++y) {
 		const bool selected = row_selected(s.display, value, step, y, 0);
 		const uint8_t other = selected ? 0xf0 : 0;
-		image[y][x] = RGB{other, other, selected ? uint8_t{0xff} : static_cast<uint8_t>(brightness + 0x04)};
+		image[y][x] =
+		    gfx::Color{.r = other, .g = other, .b = selected ? uint8_t{0xff} : static_cast<uint8_t>(brightness + 0x04)};
 		value += step;
 		brightness += 10;
 	}

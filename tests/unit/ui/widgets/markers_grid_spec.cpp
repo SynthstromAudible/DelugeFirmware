@@ -1,11 +1,8 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h" // IWYU pragma: keep — declares namespace deluge::gui::colours, which the palette alias names
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/markers.h"
 #include "ui/widgets/grid/waveform.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,11 +13,16 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 using deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
 // The marker overlay, ported from `SampleMarkerEditor::renderMarkerInCol` and `SampleMarkerEditor::renderColumn`
 // (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`).
@@ -44,12 +46,12 @@ constexpr int32_t kNumMarkerTypes = 4;
 
 // Main's four marker colours, in MarkerType order (`SampleMarkerEditor::renderMarkerInCol`,
 // `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`). Spelled out here rather than reached through
-// `ui/gfx/grid/palette.h` so the spec pins the values as well as the arithmetic.
-const std::array<RGB, kNumMarkerTypes> kMarkerColours{
-    RGB{0, 255, 0},   // START -- colours::green
-    RGB{0, 255, 255}, // LOOP_START -- colours::cyan
-    RGB{255, 0, 255}, // LOOP_END -- colours::magenta
-    RGB{255, 0, 0},   // END -- colours::red
+// `deluge.ui.gfx.color`'s palette so the spec pins the values as well as the arithmetic.
+const std::array<Color, kNumMarkerTypes> kMarkerColours{
+    Color{0, 255, 0},   // START -- colours::green
+    Color{0, 255, 255}, // LOOP_START -- colours::cyan
+    Color{255, 0, 255}, // LOOP_END -- colours::magenta
+    Color{255, 0, 0},   // END -- colours::red
 };
 
 constexpr Rect kMainArea{0, 0, kDisplayWidth, kDisplayHeight};
@@ -61,7 +63,7 @@ void paint_underlay(uitest::GridRig& r) {
 	r.frame.region(kMainArea, [](GridFrame& main) {
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				main.pad(x, y, RGB::monochrome(static_cast<uint8_t>(8 * x + 4 * y)));
+				main.pad(x, y, Color::monochrome(static_cast<uint8_t>(8 * x + 4 * y)));
 			}
 		}
 	});
@@ -79,16 +81,16 @@ describe markers_grid("ui::widgets::grid::markers", $ {
 		paint_underlay(r);
 
 		r.frame.region(kMainArea, [](GridFrame& main) {
-			marker_tint(main, 5, 2, 6, RGB{0, 255, 0}, false);
+			marker_tint(main, 5, 2, 6, Color{0, 255, 0}, false);
 		});
 
 		// The exact value, derived by hand rather than by running the port: at (5, 3) the underlay
 		// is monochrome(8*5 + 4*3) = monochrome(52), so `value` is 52/4 = 13, and green's channels
 		// are (0, 255, 0) -> (13 + 0, 13 + 191, 13 + 0).
-		expect(r.grid.at(5, 3)).to_equal(RGB{13, 204, 13});
+		expect(r.grid.at(5, 3)).to_equal(Color{13, 204, 13});
 		// Untouched rows keep the underlay exactly.
-		expect(r.grid.at(5, 1)).to_equal(RGB::monochrome(44));
-		expect(r.grid.at(5, 6)).to_equal(RGB::monochrome(64));
+		expect(r.grid.at(5, 1)).to_equal(Color::monochrome(44));
+		expect(r.grid.at(5, 6)).to_equal(Color::monochrome(64));
 	});
 
 	it("dims by three bits before blending, not after", _ {
@@ -96,12 +98,12 @@ describe markers_grid("ui::widgets::grid::markers", $ {
 		paint_underlay(r);
 
 		r.frame.region(kMainArea, [](GridFrame& main) {
-			marker_tint(main, 5, 3, 4, RGB{0, 255, 0}, true);
+			marker_tint(main, 5, 3, 4, Color{0, 255, 0}, true);
 		});
 
 		// green.dim(3) is (0, 31, 0); the blend then adds 13 (the underlay's quarter) to
 		// (31 * 3) / 4 = 23. Dimming *after* the blend would give (204 >> 3) = 25 instead.
-		expect(r.grid.at(5, 3)).to_equal(RGB{13, 36, 13});
+		expect(r.grid.at(5, 3)).to_equal(Color{13, 36, 13});
 	});
 
 	it("reads the red channel alone, so a green-only underlay contributes nothing", _ {
@@ -109,10 +111,10 @@ describe markers_grid("ui::widgets::grid::markers", $ {
 		// difference between that and taking the pad's brightness.
 		uitest::GridRig r;
 		r.frame.region(kMainArea, [](GridFrame& main) {
-			main.pad(2, 4, RGB{0, 200, 0});
-			marker_tint(main, 2, 4, 5, RGB{255, 0, 0}, false);
+			main.pad(2, 4, Color{0, 200, 0});
+			marker_tint(main, 2, 4, 5, Color{255, 0, 0}, false);
 		});
-		expect(r.grid.at(2, 4)).to_equal(RGB{191, 0, 0});
+		expect(r.grid.at(2, 4)).to_equal(Color{191, 0, 0});
 	});
 
 	// --- marker_column ------------------------------------------------------------------------
@@ -127,10 +129,10 @@ describe markers_grid("ui::widgets::grid::markers", $ {
 		// Every row of column 4 is tinted -- the two halves meet in the middle.
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			// The underlay at (4, y) is monochrome(8*4 + 4*y); any tint at all changes it.
-			expect(r.grid.at(4, y)).not_().to_equal(RGB::monochrome(static_cast<uint8_t>(32 + 4 * y)));
+			expect(r.grid.at(4, y)).not_().to_equal(Color::monochrome(static_cast<uint8_t>(32 + 4 * y)));
 		}
 		// ...and no neighbouring column moved.
-		expect(r.grid.at(3, 4)).to_equal(RGB::monochrome(40));
+		expect(r.grid.at(3, 4)).to_equal(Color::monochrome(40));
 	});
 
 	it("stacks two markers two rows each, mirrored about the middle", _ {
@@ -205,8 +207,8 @@ describe markers_grid("ui::widgets::grid::markers", $ {
 		r.frame.region(kMainArea, [&](GridFrame& main) { marker_column(main, 7, stack, kMarkerColours); });
 
 		// Rows 2..5 (END's own, and their mirror) keep the underlay; rows 0,1,6,7 still get START.
-		expect(r.grid.at(7, 4)).to_equal(RGB::monochrome(72));
-		expect(r.grid.at(7, 3)).to_equal(RGB::monochrome(68));
+		expect(r.grid.at(7, 4)).to_equal(Color::monochrome(72));
+		expect(r.grid.at(7, 3)).to_equal(Color::monochrome(68));
 		expect(r.grid.at(7, 7).g).to_be_greater_than(0);
 	});
 
@@ -216,7 +218,7 @@ describe markers_grid("ui::widgets::grid::markers", $ {
 		MarkerStack stack{.active = 0, .suppress = 0, .selected = 0};
 		r.frame.region(kMainArea, [&](GridFrame& main) { marker_column(main, 11, stack, kMarkerColours); });
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			expect(r.grid.at(11, y)).to_equal(RGB::monochrome(static_cast<uint8_t>(88 + 4 * y)));
+			expect(r.grid.at(11, y)).to_equal(Color::monochrome(static_cast<uint8_t>(88 + 4 * y)));
 		}
 	});
 

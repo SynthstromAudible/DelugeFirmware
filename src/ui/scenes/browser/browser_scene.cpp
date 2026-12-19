@@ -31,9 +31,6 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -66,6 +63,9 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::browser {
 
@@ -301,7 +301,7 @@ const std::array<Descriptor, static_cast<size_t>(BrowserId::Count)> kDescriptors
         .title = "Audio files",
         .kinds = bind::FileKinds::AUDIO,
         .default_dir = "SAMPLES",
-        .file_icon = &ui::gfx::oled::icons::browserWave,
+        .file_icon = &ui::gfx::oled::icons::browser_wave,
         .file_icon_pt2 = nullptr,
         .interpret_note_names = true,
         .allow_folders_sharing_name_with_file = true,
@@ -319,8 +319,8 @@ const std::array<Descriptor, static_cast<size_t>(BrowserId::Count)> kDescriptors
         .title = "Load midi device",
         .kinds = bind::FileKinds::XML,
         .default_dir = kMidiDeviceDir,
-        .file_icon = &ui::gfx::oled::icons::browserMidi,
-        .file_icon_pt2 = &ui::gfx::oled::icons::browserMidiEdge,
+        .file_icon = &ui::gfx::oled::icons::browser_midi,
+        .file_icon_pt2 = &ui::gfx::oled::icons::browser_midi_edge,
         .interpret_note_names = false,
         .allow_folders_sharing_name_with_file = false,
         .can = midi_device_can,
@@ -334,7 +334,7 @@ const std::array<Descriptor, static_cast<size_t>(BrowserId::Count)> kDescriptors
         .title = "DX7 syx files",
         .kinds = bind::FileKinds::SYX,
         .default_dir = "DX7",
-        .file_icon = &ui::gfx::oled::icons::browserWave,
+        .file_icon = &ui::gfx::oled::icons::browser_wave,
         .file_icon_pt2 = nullptr,
         .interpret_note_names = false,
         .allow_folders_sharing_name_with_file = true,

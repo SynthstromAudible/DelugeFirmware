@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/page_drawing.h"
 
@@ -10,6 +9,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.geometry;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

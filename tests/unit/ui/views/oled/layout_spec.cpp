@@ -1,4 +1,3 @@
-#include "ui/gfx/oled/font.h"
 #include "ui/views/oled/detail/layout.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
@@ -9,6 +8,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.font;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;
@@ -49,7 +50,7 @@ describe text_rows_v("ui::views::oled::detail::text_rows", $ {
 		uitest::Rig48 a;
 		detail::name_centred(a.frame, 17, kLong);
 		uitest::Rig48 b;
-		b.frame.glyphs(kLong, 0, 17, gfx::oled::kTextTitleSpacingX, gfx::oled::kTextTitleSizeY);
+		b.frame.glyphs(kLong, 0, 17, deluge::ui::gfx::oled::FontId::MetricBold9);
 		expect(a.pbm()).to_equal(b.pbm());
 	});
 
@@ -58,7 +59,7 @@ describe text_rows_v("ui::views::oled::detail::text_rows", $ {
 		uitest::Rig48 a;
 		detail::text_centred(a.frame, 35, kLong);
 		uitest::Rig48 b;
-		b.frame.glyphs(kLong, 0, 35, kTextSpacingX, gfx::oled::kTextSpacingY);
+		b.frame.glyphs(kLong, 0, 35, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		expect(a.pbm()).to_equal(b.pbm());
 	});
 

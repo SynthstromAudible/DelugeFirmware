@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std;
+
+import deluge.ui.gfx.color;
 
 /// @file
 /// @brief The performance view's main pads: each of the sixteen FX columns' eight pads in the colour the scene's
@@ -12,7 +13,7 @@ namespace deluge::ui::views::grid {
 
 /// @brief Every main pad's colour, `[column][row]`, row 0 at the bottom.
 struct PerformancePads {
-	std::array<std::array<RGB, 8>, 16> colour{};
+	std::array<std::array<gfx::Color, 8>, 16> colour{};
 };
 
 /// @brief Paint the main pads as @p d gives them.

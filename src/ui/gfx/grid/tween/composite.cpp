@@ -1,24 +1,22 @@
-#include "ui/gfx/grid/composite.h"
-
-#include "ui/gfx/contract.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
+module deluge.ui.gfx.grid.tween;
 import std.compat;
+
+import deluge.base.contract;
 
 namespace deluge::ui::gfx::grid {
 
 namespace {
 
-constexpr bool is_black(RGB c) {
+constexpr bool is_black(Color c) {
 	return c.r == 0 && c.g == 0 && c.b == 0;
 }
 
 /// Ports the per-cell blend-mode dispatch of the SDK's `apply_layer` (`deluge-grid-toolkit::layer`; see
 /// `src/ui/gfx/README.md`). The SDK skips a cell
 /// entirely when the overlay's `Option<Color>` is `None`; here every overlay cell is a concrete
-/// `RGB`, so Replace uses `is_black(overlay)` as that same "nothing to draw" test (documented on
+/// `Color`, so Replace uses `is_black(overlay)` as that same "nothing to draw" test (documented on
 /// the enumerator in composite.h) while Overlay and Tint are the SDK's formulas verbatim.
-RGB blend_cell(RGB base, RGB overlay, BlendMode mode) {
+Color blend_cell(Color base, Color overlay, BlendMode mode) {
 	switch (mode) {
 	case BlendMode::Replace:
 		// Adapted: `None` (skip) becomes "overlay is black" (see composite.h).
@@ -29,10 +27,10 @@ RGB blend_cell(RGB base, RGB overlay, BlendMode mode) {
 	case BlendMode::Tint:
 		// Verbatim: `((dst.c as u16 * src.c as u16) / 255) as u8` per channel -- truncating
 		// integer division, not rounded.
-		return RGB{
-		    .r = static_cast<RGB::channel_type>((static_cast<uint16_t>(base.r) * overlay.r) / 255),
-		    .g = static_cast<RGB::channel_type>((static_cast<uint16_t>(base.g) * overlay.g) / 255),
-		    .b = static_cast<RGB::channel_type>((static_cast<uint16_t>(base.b) * overlay.b) / 255),
+		return Color{
+		    .r = static_cast<Color::channel_type>((static_cast<uint16_t>(base.r) * overlay.r) / 255),
+		    .g = static_cast<Color::channel_type>((static_cast<uint16_t>(base.g) * overlay.g) / 255),
+		    .b = static_cast<Color::channel_type>((static_cast<uint16_t>(base.b) * overlay.b) / 255),
 		};
 	}
 	__builtin_unreachable();
@@ -41,10 +39,10 @@ RGB blend_cell(RGB base, RGB overlay, BlendMode mode) {
 } // namespace
 
 void composite(const PadGrid& base, const PadGrid& overlay, BlendMode mode, PadGrid& out) {
-	// GridDimensions::operator== (ui/gfx/grid/pad_grid.h) is exactly "do these three grids share one
+	// GridDimensions::operator== is exactly "do these three grids share one
 	// shape" -- the precondition every cell access below relies on to stay in range.
-	DELUGE_GFX_CONTRACT(base.dims() == overlay.dims());
-	DELUGE_GFX_CONTRACT(base.dims() == out.dims());
+	deluge::base::expects(base.dims() == overlay.dims());
+	deluge::base::expects(base.dims() == out.dims());
 	const GridDimensions d = out.dims();
 	for (uint8_t y = 0; y < d.rows; y++) {
 		bool row_changed = false;
@@ -53,8 +51,8 @@ void composite(const PadGrid& base, const PadGrid& overlay, BlendMode mode, PadG
 			// cell) before writing, so aliasing `base` into `out` is safe regardless of scan order:
 			// every output cell depends only on the same-position base/overlay cells, never on a
 			// neighbour's already-written result.
-			const RGB result = blend_cell(base.at(x, y), overlay.at(x, y), mode);
-			RGB& cell = out.at(x, y);
+			const Color result = blend_cell(base.at(x, y), overlay.at(x, y), mode);
+			Color& cell = out.at(x, y);
 			if (!(cell == result)) {
 				cell = result;
 				row_changed = true;

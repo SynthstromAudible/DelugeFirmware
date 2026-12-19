@@ -1,9 +1,10 @@
 #include "ui/widgets/grid/effects.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/frame.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -28,9 +29,8 @@ void greyout(GridFrame& f, GreyoutMask mask, int32_t amount) {
 				continue;
 			}
 			// Read back what has already been painted and re-tint it, as prepareColour does on the
-			// way to the hardware. greyOut is non-const, hence the copy.
-			RGB current = f.peek(x, y);
-			f.pad(x, y, current.greyOut(amount));
+			// way to the hardware.
+			f.pad(x, y, f.peek(x, y).grey_out(amount));
 		}
 	}
 }

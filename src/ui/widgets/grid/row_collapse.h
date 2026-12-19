@@ -3,10 +3,11 @@
 /// @brief An instrument clip's rows sliding to their new pad rows as scale mode is entered or left: legacy's
 ///        `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`, as `PadLEDs::renderNoteRowExpandOrCollapse` draws it.
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -33,7 +34,7 @@ struct RowMove {
 struct RowCollapse {
 	bool active = false;
 	std::array<std::optional<RowMove>, kRowCollapseRows> moves{};
-	std::array<std::array<RGB, kRowCollapseCols>, kRowCollapseRows> rows{};
+	std::array<std::array<gfx::Color, kRowCollapseCols>, kRowCollapseRows> rows{};
 	std::bitset<16> grey;  ///< main-pad columns drawn grey on every row, under no moving row
 	uint32_t start_ms = 0; ///< when it began
 };

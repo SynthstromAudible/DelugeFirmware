@@ -1,9 +1,10 @@
 #include "ui/widgets/grid/rows.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -30,7 +31,7 @@ void accumulate(core::Response& out, const core::Response& pad, int32_t x) {
 /// start colour that happens to equal the blur or tail colour is left alone, exactly as legacy
 /// leaves it (`InstrumentClip::renderAsSingleRow` really does pass `blurColour == mainColour` when
 /// `allowBlur` is false).
-RGB recoloured(RGB pixel, const NoteCell& note, const ClipRowData& data) {
+gfx::Color recoloured(gfx::Color pixel, const NoteCell& note, const ClipRowData& data) {
 	if (pixel == data.blur_colour || pixel == data.tail_colour) {
 		return pixel;
 	}
@@ -53,7 +54,7 @@ RGB recoloured(RGB pixel, const NoteCell& note, const ClipRowData& data) {
 
 } // namespace
 
-core::Response row(GridFrame& f, int32_t y, std::span<const RGB> cells) {
+core::Response row(GridFrame& f, int32_t y, std::span<const gfx::Color> cells) {
 	const int32_t w = std::min({f.bounds().w, static_cast<int32_t>(cells.size()), static_cast<int32_t>(kMaxRowCells)});
 
 	core::Response out;
@@ -109,7 +110,7 @@ ClipRowCells clip_row_cells(const ClipRowData& data, int32_t width) {
 			// fits.
 			const auto numerator = static_cast<uint16_t>((65 + note.velocity + (note.velocity / 2)) << 8);
 			out.colours[x] =
-			    recoloured(data.colour.adjustFractional(numerator, static_cast<uint16_t>(255 << 8)), note, data);
+			    recoloured(data.colour.adjust_fractional(numerator, static_cast<uint16_t>(255 << 8)), note, data);
 		}
 		out.painted.set(x);
 	}

@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
@@ -12,6 +10,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -90,7 +90,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 		text_edit(r.frame, r.frame.bounds(), "HELLO", st);
 		expect(st.scroll).to_equal(int16_t(0));
 
-		r.reference.draw_string("HELLO", 0, r.frame.origin.y + 0, 6, 9, 0, 21 * 6);
+		r.reference.draw_string("HELLO", 0, r.frame.origin.y + 0, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, 21 * 6);
 		r.reference.invert_area(30, 6, r.frame.origin.y + 5, r.frame.origin.y + 7);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/text_edit_short_48.pbm", r.pbm());
@@ -101,7 +101,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 		TextEditState st{.cursor = 5, .scroll = 0};
 		text_edit(r.frame, r.frame.bounds(), "HELLO", st);
 
-		r.reference.draw_string("HELLO", 0, r.frame.origin.y + 0, 6, 9, 0, 21 * 6);
+		r.reference.draw_string("HELLO", 0, r.frame.origin.y + 0, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, 21 * 6);
 		r.reference.invert_area(30, 6, r.frame.origin.y + 5, r.frame.origin.y + 7);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/text_edit_short_64.pbm", r.pbm());
@@ -125,7 +125,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 		text_edit(r.frame, r.frame.bounds(), kLongString, st);
 		expect(st.scroll).to_equal(int16_t(12));
 
-		r.reference.draw_string(std::string_view{kLongString}.substr(12), 0, r.frame.origin.y + 0, 6, 9, 0, 21 * 6);
+		r.reference.draw_string(std::string_view{kLongString}.substr(12), 0, r.frame.origin.y + 0, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, 21 * 6);
 		r.reference.invert_area_rounded(107, 21, r.frame.origin.y + 0, r.frame.origin.y + 8, BorderRadius::Small,
 		                                 true);
 		expect(r.pbm()).to_equal(r.reference_pbm());
@@ -138,7 +138,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 		text_edit(r.frame, r.frame.bounds(), kLongString, st);
 		expect(st.scroll).to_equal(int16_t(12));
 
-		r.reference.draw_string(std::string_view{kLongString}.substr(12), 0, r.frame.origin.y + 0, 6, 9, 0, 21 * 6);
+		r.reference.draw_string(std::string_view{kLongString}.substr(12), 0, r.frame.origin.y + 0, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, 21 * 6);
 		r.reference.invert_area_rounded(107, 21, r.frame.origin.y + 0, r.frame.origin.y + 8, BorderRadius::Small,
 		                                 true);
 		expect(r.pbm()).to_equal(r.reference_pbm());
@@ -163,7 +163,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 		text_edit(f, Rect{20, 10, 60, 20}, "ABC", st);
 		expect(st.scroll).to_equal(int16_t(0));
 
-		r.reference.draw_string("ABC", 20, f.origin.y + 10, 6, 9, 0, 20 + 10 * 6);
+		r.reference.draw_string("ABC", 20, f.origin.y + 10, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, 20 + 10 * 6);
 		r.reference.draw_vertical_line(31, f.origin.y + 10, f.origin.y + 18);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
@@ -183,7 +183,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 		text_edit(f, Rect{20, 10, 60, 20}, "ABC", st);
 		expect(st.scroll).to_equal(int16_t(0));
 
-		r.reference.draw_string("ABC", 20, f.origin.y + 10, 6, 9, 0, 20 + 10 * 6);
+		r.reference.draw_string("ABC", 20, f.origin.y + 10, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, 20 + 10 * 6);
 		r.reference.draw_vertical_line(20, f.origin.y + 10, f.origin.y + 18); // rect.x, not rect.x - 1
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
@@ -202,7 +202,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 		text_edit(r.frame, Rect{20, 10, 60, 20}, "ABC", st);
 		expect(st.scroll).to_equal(int16_t(0));
 
-		r.reference.draw_string("ABC", 20, r.frame.origin.y + 10, 6, 9, 0, 20 + 10 * 6);
+		r.reference.draw_string("ABC", 20, r.frame.origin.y + 10, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, 20 + 10 * 6);
 		r.reference.invert_area_rounded(31, 49, r.frame.origin.y + 10, r.frame.origin.y + 18, BorderRadius::Small,
 		                                 true);
 		expect(r.pbm()).to_equal(r.reference_pbm());

@@ -13,7 +13,6 @@
 #include "support/instrument_clip_ledger.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 
 #include "gui/ui/shell_host/clip_frames.h"
@@ -48,6 +47,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;
 namespace cn = deluge::ui::test::clip_note;
@@ -74,8 +77,8 @@ project::ClipAddress address_of(InstrumentClip& clip) {
 	return {.clip_id = clip.id()};
 }
 
-RGB rgb(bind::PadColour c) {
-	return RGB{c.r, c.g, c.b};
+Color rgb(bind::PadColour c) {
+	return Color{c.r, c.g, c.b};
 }
 
 widgets::NoteFill fill_of(project::FillMode fill) {
@@ -111,7 +114,7 @@ std::string composite_text(std::string_view label, const deluge::ui::views::grid
 	std::string colours;
 	std::string occupied;
 	for (int32_t x = 0; x < kMainCols + 2; ++x) {
-		const RGB pad = x < kMainCols ? c.pads()[x] : RGB{};
+		const Color pad = x < kMainCols ? c.pads()[x] : Color{};
 		const uint8_t occupancy = x < kMainCols ? c.occupancy()[x] : uint8_t{0};
 		colours += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", pad.r, pad.g, pad.b);
 		occupied += std::format("{}{:02x}", x == 0 ? "" : " ", occupancy);
@@ -134,7 +137,7 @@ std::string composite_render_text(uint32_t zoom, uint32_t triplets_level) {
 		(void)row.attemptNoteAdd(pos, 12, 100, project::kProbabilityValueCount, project::Iterance{},
 		                         std::to_underlying(project::FillMode::OFF), with_row);
 	}
-	constexpr RGB kColour{200, 40, 120};
+	constexpr Color kColour{200, 40, 120};
 	const uint32_t length = static_cast<uint32_t>(clip.loopLength());
 	deluge::ui::scenes::timeline::TimelineState at{};
 	at.x_zoom = zoom;
@@ -143,7 +146,8 @@ std::string composite_render_text(uint32_t zoom, uint32_t triplets_level) {
 	const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(clip, row);
 	std::vector<widgets::NoteCell> cells = note_cells(*address, at.square_edges(), true);
 	deluge::ui::views::grid::RowComposite drawn;
-	drawn.add({.colour = kColour, .tail_colour = kColour.forTail(), .blur_colour = kColour.forBlur(), .notes = cells});
+	drawn.add(
+	    {.colour = kColour, .tail_colour = kColour.for_tail(), .blur_colour = kColour.for_blur(), .notes = cells});
 	deluge::ui::views::grid::RowComposite grey;
 	grey.grey(at.undefined_columns(length));
 	return std::format("length={} zoom={} triplets={}\n", length, zoom, triplets_level) + composite_text("row", drawn)
@@ -153,7 +157,7 @@ std::string composite_render_text(uint32_t zoom, uint32_t triplets_level) {
 /// @brief The transition stores, cleared.
 void clear_transition_stores() {
 	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
-		std::ranges::fill(PadLEDs::imageStore[y], RGB{});
+		std::ranges::fill(PadLEDs::imageStore[y], Color{});
 		std::ranges::fill(PadLEDs::occupancyMaskStore[y], uint8_t{0});
 	}
 }

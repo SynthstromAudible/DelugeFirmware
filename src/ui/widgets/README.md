@@ -53,7 +53,7 @@ against drift, not a proof.
 | `knob_indicator_levels`, `knob_indicator_blink` (a gold knob's 4-segment column) | `knob_indicator.h` |
 | `blink_lit`, `blink_next_flip_in` | `core/blink.h` |
 | `EncoderAcceleration`, `kGoldEncoderAcceleration`, `kHorizontalMenuAcceleration` (one acceleration curve shared with legacy's encoders) | `core/encoder_acceleration.h` |
-| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...), `text_height_of` | `metrics.h` |
+| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...) | `metrics.h` |
 | `RepaintGate` | `repaint_gate.h` |
 | `Response` | `response.h` |
 | `ListState`, `ColumnsState`, `ScrollText`, `Blink`, `Hold`, `Timer`, `WaveformState` | `core/state.h` |
@@ -66,7 +66,7 @@ against drift, not a proof.
 | widget / helper | file |
 |---|---|
 | `ClipScope`, `OledFrame`, `root_frame` | `oled/frame.h` |
-| `Align`, `TextStyle`, `text_height_for`, `spacing_x_for`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.h` |
+| `Align`, `TextStyle`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.h` |
 | `scroll_text` | `scroll_text.h` |
 | `TextEditState`, `text_edit` | `text_edit.h` |
 | `ListRow`, `menu_rect`, `list_visible_rows`, `list_window_start`, `list`, `scrollbar` | `list.h` |
@@ -249,7 +249,7 @@ CI.
 | # | quirk | where | pinned by | fix |
 |---|---|---|---|---|
 | 1 | Popups centre on the full 48-row panel, bezel-hidden rows included, so they sit visibly above the true visible centre (and would centre correctly, so inconsistently, on a 64-row panel) | `popup_rect_for` (`panel_of`) in `oled/popup.cpp` | `popup_spec.cpp` "centres the popup box on the panel, at both geometries"; `popup_*_48.pbm` | a `Style` flag (default on for parity) choosing `f.bounds()` instead |
-| 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect.y`/`rect.h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.h` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
+| 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect`'s `y` and `h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.h` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
 | 3 | `kHorizontalMenuBaseY` is `14` on every panel while the vertical menu's is 14/15, from a 64-row arm of `HorizontalMenu::renderMenuItems` that is dead in `main` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) | `kHorizontalMenuBaseY` in `core/metrics.h`; `columns` in `oled/columns.cpp` | `columns_spec.cpp` "puts the label row at the legacy base_y + box_height - label_height"; `columns_four_64.pbm` | a 64-row arm of `15`, keyed off the canvas height |
 | 4 | `GreyoutMask::cols` bits run right to left (bit 0 is the rightmost column, bit 17 is column 0), legacy `PadLEDs::prepareColour`'s numbering | `GreyoutMask` in `grid/effects.h` | `effects_spec.cpp` "greys the column a cols bit selects, counting from the right", "greys column 0 from the top cols bit" | natural order, mirrored once in the bridge that builds the mask from `greyoutCols` |
 | 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.h` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |

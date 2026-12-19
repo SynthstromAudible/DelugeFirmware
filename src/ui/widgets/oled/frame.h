@@ -1,10 +1,9 @@
 #pragma once
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/style.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::widgets::oled {
 
@@ -205,29 +204,40 @@ struct OledFrame : core::FrameInput {
 	///
 	/// @param s         the text to draw
 	/// @param x         local x of the string's start
-	/// @param y         local y of the string's baseline
-	/// @param spacing_x per-character advance
-	/// @param height    the font height to draw at
+	/// @param y         local y of the top of the string's line
+	/// @param font      the font, its glyphs at their own widths with its spacing and kerning
 	/// @param scroll_px see `Canvas::draw_string`
 	/// @param end_x     local x to stop drawing at; defaults to the frame's right edge
-	/// @param use_width see `Canvas::draw_string`
-	void glyphs(std::string_view s, int32_t x, int32_t y, int32_t spacing_x, int32_t height, int32_t scroll_px = 0,
-	            int32_t end_x = gfx::oled::kEdge, bool use_width = false);
+	void glyphs(std::string_view s, int32_t x, int32_t y, gfx::oled::FontId font, int32_t scroll_px = 0,
+	            int32_t end_x = gfx::oled::kEdge);
+
+	/// @brief Draw text with every character advancing exactly @p advance, as `glyphs` otherwise.
+	///
+	/// @param s         the text to draw
+	/// @param x         local x of the string's start
+	/// @param y         local y of the top of the string's line
+	/// @param font      the font
+	/// @param advance   each character's advance, its glyph centred in it
+	/// @param scroll_px see `Canvas::draw_string_fixed_advance`
+	/// @param end_x     local x to stop drawing at; defaults to the frame's right edge
+	void glyphs_fixed_advance(std::string_view s, int32_t x, int32_t y, gfx::oled::FontId font, int32_t advance,
+	                          int32_t scroll_px = 0, int32_t end_x = gfx::oled::kEdge);
 
 	/// @brief Draw a single character, straight through to `Canvas::draw_char`.
 	///
 	/// `glyphs` with a one-character view is pixel-identical for a monospaced face, but not for a
-	/// proportional one (it would pass the *measured* width where `draw_char` passes the caller's
-	/// `spacing_x`, and `draw_char` centres the glyph inside that width), so the character case
-	/// gets its own forwarder rather than a lookalike. Clipped exactly, as `glyphs`.
+	/// proportional one (it would centre the glyph in its *measured* width where `draw_char` centres it
+	/// in the caller's `box_width`), so the character case gets its own forwarder rather than a
+	/// lookalike. Clipped exactly, as `glyphs`.
 	///
 	/// @param c         the character to draw
-	/// @param x         local x
-	/// @param y         local y
-	/// @param spacing_x the advance width to centre the glyph within
-	/// @param height    the font height to draw at
+	/// @param x         local x of the box's left edge
+	/// @param y         local y of the top of the character's line
+	/// @param font      the font
+	/// @param box_width the width of the box the glyph is centred in
 	/// @param end_x     local x to stop drawing at; defaults to the frame's right edge
-	void glyph(char c, int32_t x, int32_t y, int32_t spacing_x, int32_t height, int32_t end_x = gfx::oled::kEdge);
+	void glyph(char c, int32_t x, int32_t y, gfx::oled::FontId font, int32_t box_width,
+	           int32_t end_x = gfx::oled::kEdge);
 
 	/// @brief Blit a column-major 1-bpp bitmap, clipped to the region column by column and row by
 	///        row.

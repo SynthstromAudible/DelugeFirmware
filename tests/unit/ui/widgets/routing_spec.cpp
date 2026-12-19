@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/routing.h"
@@ -19,6 +16,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -77,31 +77,31 @@ void legacy_diagram(Canvas& c, int32_t topmost, std::span<const std::string_view
 	int32_t y = extraY + topmost;
 	y += isJustAParam ? 4 : 1;
 
-	c.draw_string(stages[0], leftPadding, y, 6, 7); // kTextSpacingX, kTextSizeYUpdated
+	c.draw_string(stages[0], leftPadding, y, deluge::ui::gfx::oled::FontId::Apple7); // kTextSpacingX, kTextSizeYUpdated
 	y += ySpacing;
 
 	if (!isJustAParam) {
 		const int32_t horizontalLineY = y + (ySpacing << 1);
 		c.draw_vertical_line(leftPadding + 4, y + 1, horizontalLineY);
 		c.draw_horizontal_line(horizontalLineY, leftPadding + 4, leftPadding + 6 * 2 + 4);
-		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrowRight.data, leftPadding + 3 + 6,
+		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrow_right.data, leftPadding + 3 + 6,
 		                          horizontalLineY - 2, 3);
 		y += ySpacing - 1;
 
-		c.draw_string(stages[1], leftPadding + 6 * 2, y - 3, 6, 7);
+		c.draw_string(stages[1], leftPadding + 6 * 2, y - 3, deluge::ui::gfx::oled::FontId::Apple7);
 		y += ySpacing;
 
 		c.draw_vertical_line(leftPadding + 6 * 2 + 4, y - 2, y + 2);
-		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrowDown.data, leftPadding + 6 * 2 + 2, y, 5);
+		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrow_down.data, leftPadding + 6 * 2 + 2, y, 5);
 		y += ySpacing;
 	}
 	else {
 		c.draw_vertical_line(leftPadding + 3, y + 2, y + 5);
-		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrowDown.data, leftPadding + 1, y + 6, 5);
+		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrow_down.data, leftPadding + 1, y + 6, 5);
 		y += 16;
 	}
 
-	c.draw_string(stages.back(), leftPadding, y, 6, 7);
+	c.draw_string(stages.back(), leftPadding, y, deluge::ui::gfx::oled::FontId::Apple7);
 }
 
 /// @brief `PatchCableStrength::renderOLED`'s polarity switcher
@@ -125,14 +125,16 @@ void legacy_switch(Canvas& c, int32_t startY, bool bi_uni, bool unipolar) {
 	c.draw_pixel(endX + 1, startY - 1);
 
 	if (bi_uni) {
-		c.draw_string_centered("BI", startX, startY, 9, biSlotWidth);
-		c.draw_string_centered("UNI", startX + biSlotWidth + 1, startY, 9, uniSlotWidth);
+		c.draw_string_fitted("BI", startX, startY, deluge::ui::gfx::oled::FontId::Apple7Padded, biSlotWidth);
+		c.draw_string_fitted("UNI", startX + biSlotWidth + 1, startY, deluge::ui::gfx::oled::FontId::Apple7Padded,
+		                     uniSlotWidth);
 		const int32_t x = unipolar ? startX + biSlotWidth : startX;
 		const int32_t width = unipolar ? uniSlotWidth : biSlotWidth;
 		c.invert_area_rounded(x, width, startY, endY);
 	}
 	else {
-		c.draw_string_centered("BIPOLAR", startX, startY, 9, biSlotWidth + uniSlotWidth);
+		c.draw_string_fitted("BIPOLAR", startX, startY, deluge::ui::gfx::oled::FontId::Apple7Padded,
+		                     biSlotWidth + uniSlotWidth);
 	}
 }
 
@@ -184,7 +186,8 @@ void legacy_number(Canvas& c, int32_t topmost, int32_t value, int32_t edit_pos, 
 	const int32_t shown = value / divisor;
 	std::snprintf(buf, sizeof(buf), shown < 0 ? "-%0*d" : "%0*d", static_cast<int>(3 - hidden), std::abs(shown));
 	const int32_t textY = 1 + topmost + 4;
-	c.draw_string_align_right(buf, textY, 11, 13, 128 - 3); // kTextBigSpacingX, kTextBigSizeY
+	c.draw_string_align_right(buf, textY, deluge::ui::gfx::oled::FontId::MetricBold13,
+	                          128 - 3); // kTextBigSpacingX, kTextBigSizeY
 	if (const int32_t places = 2 - hidden; places > 0) {
 		const int32_t separatorX = 128 - places * 11 - 3;
 		c.draw_vertical_line(separatorX, textY + 13 + 1, textY + 13 + 3);

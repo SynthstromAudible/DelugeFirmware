@@ -11,7 +11,6 @@
 #include "hid/buttons.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/profile.h"
@@ -27,6 +26,9 @@
 #include <vector>
 
 import deluge.midi.device;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace AudioEngine {
 uint32_t audioSampleTimer = 0;
@@ -654,7 +656,7 @@ bool rootTakesAuditionPad() {
 
 // The same file's root-UI question for the marker's sidebar: the real one reads `getRootUI()` and
 // draws through `instrumentClipView`, neither of which this suite builds.
-bool renderClipViewSidebarUnderMarker(uint32_t, RGB[][kDisplayWidth + kSideBarWidth],
+bool renderClipViewSidebarUnderMarker(uint32_t, Color[][kDisplayWidth + kSideBarWidth],
                                       uint8_t[][kDisplayWidth + kSideBarWidth]) {
 	fakelegacyui::marker_sidebar_requests++;
 	return fakelegacyui::marker_sidebar_answer;

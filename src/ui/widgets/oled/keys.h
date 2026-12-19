@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief Keyboards for the OLED: one octave showing a scale, and the multisample zones across all 128 notes.

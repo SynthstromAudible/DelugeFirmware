@@ -58,7 +58,6 @@
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_kind.h"
 
@@ -97,7 +96,7 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "synth/modulation/cable.h" // CableTarget -- a cable's id in the automation view's numbering
 #include "util/sound_menu_open.h"
 
@@ -116,6 +115,10 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::gui::ui::PadForwardTarget;
@@ -1238,11 +1241,11 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(static_cast<int>(menu_scene().menu_context().range_index)).to_equal(2);
 		{
 			// `drawAuditionSquare`'s selecting-ranges arm: +30 on the audition squares whose notes are in the range.
-			RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			(void)instrumentClipRootView().renderSidebar(0xFF, image, occupancy);
-			expect(image[3][kDisplayWidth + 1]).to_equal(RGB{30, 30, 30}); // in range 2
-			expect(image[1][kDisplayWidth + 1]).to_equal(RGB{0, 0, 0});    // in range 1
+			expect(image[3][kDisplayWidth + 1]).to_equal(Color{30, 30, 30}); // in range 2
+			expect(image[1][kDisplayWidth + 1]).to_equal(Color{0, 0, 0});    // in range 1
 		}
 		expect(deluge::gui::ui::noteWithinCurrentRange(fx.clip->getYNoteFromYDisplay(6, fx.song))).to_be_true();
 		expect(deluge::gui::ui::noteWithinCurrentRange(fx.clip->getYNoteFromYDisplay(1, fx.song))).to_be_false();
@@ -1279,7 +1282,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		deluge::edits::recordRanges(*sound, 0);
 		fx.clip->onKeyboardScreen = true;
 		// The pads with no menu up: nothing highlighted, so every lit difference later is the +35.
-		RGB plain[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color plain[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		setRootUILowLevel(&keyboardScreen);
 		(void)keyboardScreen.opened(); // the scene opens with the view, as `changeRootUI` opens it
@@ -1305,7 +1308,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		to_be_at_least(expect(pressed), 0); // some pad's note fell in the other range, and moved the picker
 		const int32_t now = static_cast<int32_t>(menu_scene().menu_context().range_index);
 
-		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		keyboardTransitionPads(image, occupancy, false);
 		int32_t brighter = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {

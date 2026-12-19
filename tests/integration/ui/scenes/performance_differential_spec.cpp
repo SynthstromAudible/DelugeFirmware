@@ -26,8 +26,6 @@
 #include "support/performance_rig.h"
 #include "support/preset_card.h"
 #include "support/session_rig.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_root.h"
@@ -66,7 +64,6 @@
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "plugin/types/param.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/performance_root.h"
@@ -77,6 +74,11 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 namespace diff = deluge::ui::test::differential;
 namespace perf = deluge::ui::test::performance;
@@ -745,14 +747,14 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 12.0f;
 		// The meter for these levels: each sidebar column lit from the bottom to its level's row (the grid widget's).
-		RGB meter[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color meter[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		for (const auto& [x, level] : {std::pair{kDisplayWidth, AudioEngine::approxRMSLevel.l},
 		                               std::pair{kDisplayWidth + 1, AudioEngine::approxRMSLevel.r}}) {
 			const int32_t top = deluge::ui::widgets::grid::vu_max_row(level);
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				meter[y][x] = top != deluge::ui::widgets::grid::kVuSilent && y <= top
 				                   ? deluge::ui::widgets::grid::vu_row_colour(y)
-				                   : deluge::gui::colours::black;
+				                   : deluge::ui::gfx::colors::black;
 			}
 		}
 		performanceView.graphicsRoutine();
@@ -761,7 +763,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		const diff::Frame f = side.frame(ms);
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 16; x < 18; ++x) {
-				const RGB c = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), meter[y][x]);
+				const Color c = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), meter[y][x]);
 				expect(main_pads_of(f, x, y)).to_equal(std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b));
 			}
 		}

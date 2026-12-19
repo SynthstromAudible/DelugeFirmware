@@ -24,9 +24,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "hid/button.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::instrument_clip {
 class InstrumentClipScene;
@@ -180,7 +181,7 @@ void instrumentClipTransitionImage(const InstrumentClip& clip, TransitionParts p
 ///        @p occupancy), for a transition or a UI that draws them under itself (`renderSidebar`), whichever view is
 ///        the root.
 /// @return Whether they were drawn.
-bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+bool instrumentClipRenderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancy[][kDisplayWidth + kSideBarWidth]);
 /// @brief The clip screen's minder, whose `InstrumentClipMinder::` members the shared code calls on the view.
 [[nodiscard]] InstrumentClipMinder& instrumentClipMinder();

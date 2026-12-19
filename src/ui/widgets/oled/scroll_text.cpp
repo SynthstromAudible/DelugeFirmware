@@ -1,14 +1,14 @@
 #include "ui/widgets/oled/scroll_text.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -18,9 +18,7 @@ using gfx::oled::scroll_width_px;
 
 core::Response scroll_text(OledFrame& f, Rect rect, std::string_view s, FontId font, core::ScrollText& state,
                            bool allow_motion, bool highlight, int32_t clear_pad_x) {
-	const int32_t height = text_height_for(font);
-	const int32_t spacing = spacing_x_for(font);
-	const int32_t width = scroll_width_px(s, height);
+	const int32_t width = scroll_width_px(s, font);
 
 	// The label or its box changed since the last call (or this is the very first call a
 	// fresh ScrollText ever sees, since both *_last fields default to 0): treat it as a
@@ -88,7 +86,7 @@ core::Response scroll_text(OledFrame& f, Rect rect, std::string_view s, FontId f
 	Rect clear_rect = rect;
 	clear_rect.w += clear_pad_x;
 	f.clear(clear_rect);
-	f.glyphs(s, rect.x, rect.y, spacing, height, state.offset, rect.right(), false);
+	f.glyphs(s, rect.x, rect.y, font, state.offset, rect.right());
 	if (highlight) {
 		f.invert(rect);
 	}

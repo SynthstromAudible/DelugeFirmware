@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "ui/gfx/grid/rect.h"
-
 #include <format>
 #include <ostream>
+
+import deluge.ui.gfx.grid.pad_grid;
 
 /// @file
 /// @brief Prints a pad-grid rectangle in a failed CppSpec comparison, alone or as a container element.

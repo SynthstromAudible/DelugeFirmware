@@ -1,7 +1,8 @@
 #pragma once
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -66,12 +67,12 @@ enum class Hint : uint8_t {
 /// @note Ports legacy `Number::drawPercent`.
 void percent(OledFrame& f, gfx::oled::Rect slot, int32_t value);
 
-/// @brief Draws a knob: the `knobArc` bitmap centred across the slot at `slot.y - 1`, with a
+/// @brief Draws a knob: the `knob_arc` bitmap centred across the slot at `slot.y - 1`, with a
 ///        thick radial line from radius 3.5 to radius 9 at `165 deg + 210 deg * norm`, about a
 ///        centre at `(slot.x + slot.w / 2, slot.y + 10)`.
 ///
 /// Angles grow clockwise on screen (y downwards), so 165 deg starts just below the left of the
-/// arc's gap and 375 deg (= 15 deg) ends just below its right. `ui::gfx::oled::icons::knobArc` is the
+/// arc's gap and 375 deg (= 15 deg) ends just below its right. `ui::gfx::oled::icons::knob_arc` is the
 /// gfx registry's name for the arc bitmap, used because it's easier to keep pixel-perfect than a
 /// drawn arc.
 ///

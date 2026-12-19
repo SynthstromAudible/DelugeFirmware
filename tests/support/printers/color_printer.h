@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "ui/gfx/grid/rgb.h"
-
 #include <format>
 #include <ostream>
+
+import deluge.ui.gfx.color;
 
 /// @file
 /// @brief Prints a pad colour in a failed CppSpec comparison, alone or as a container element.
@@ -30,10 +30,14 @@
 /// spec that compares the type includes this header: whether a type streams is decided once per type in a binary, so
 /// a spec linked with others that print the same type must agree with them.
 
+namespace deluge::ui::gfx {
+
 /// @brief Prints a colour as its three channels, as numbers, e.g. `{r 255, g 0, b 64}`.
 /// @param os The stream to print to.
 /// @param c The colour.
 /// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const RGB& c) {
+inline std::ostream& operator<<(std::ostream& os, const Color& c) {
 	return os << std::format("{{r {}, g {}, b {}}}", c.r, c.g, c.b);
 }
+
+} // namespace deluge::ui::gfx

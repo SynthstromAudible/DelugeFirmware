@@ -39,7 +39,6 @@
 #include "model/song/song.h" // currentSong, getCurrentClip()
 #include "processing/engines/audio_engine.h"
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/settings.h" // nodes::firmware_version
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -47,6 +46,10 @@
 #include "ui/scenes/registry.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::ui {
 namespace {
@@ -259,7 +262,7 @@ void setPadForwardPerform(PadForwardPerform p) {
 	perform = (p != nullptr) ? p : &performForward;
 }
 
-bool renderClipViewSidebarUnderMarker(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+bool renderClipViewSidebarUnderMarker(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
                                       uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
 	if (getRootUI() != &keyboardScreen) {
 		return false;

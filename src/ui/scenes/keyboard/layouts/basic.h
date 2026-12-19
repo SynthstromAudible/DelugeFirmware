@@ -3,11 +3,12 @@
 /// @brief The keyboard's note grids: isomorphic, in-key, piano and norns.
 
 #include "gui/l10n/strings.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -29,7 +30,7 @@ private:
 	[[nodiscard]] int32_t note_at(int32_t x, int32_t y) const {
 		return state().isomorphic.scroll_offset + x + y * state().isomorphic.row_interval;
 	}
-	std::array<RGB, kHeight * kMaxRowInterval + kWidth> colours_{};
+	std::array<gfx::Color, kHeight * kMaxRowInterval + kWidth> colours_{};
 };
 
 /// @brief The scale's notes only, rows a number of scale steps apart.
@@ -53,7 +54,7 @@ private:
 	}
 	[[nodiscard]] int32_t note_from_pad_index(int32_t pad_index) const;
 	[[nodiscard]] int32_t pad_index_from_note(int32_t note) const;
-	std::array<RGB, kHeight * kMaxRowInterval + kWidth> colours_{};
+	std::array<gfx::Color, kHeight * kMaxRowInterval + kWidth> colours_{};
 };
 
 /// @brief Two rows to an octave, white keys below black, as a piano's.
@@ -76,7 +77,7 @@ private:
 	/// @brief The pad's interval in its octave, 1 to 12; 0 for a pad with no key (between E and F, B and C).
 	[[nodiscard]] int32_t interval_at(int32_t x, int32_t y) const;
 	[[nodiscard]] int32_t note_at(int32_t x, int32_t y) const;
-	std::array<RGB, kOctaves + 1> colours_{};
+	std::array<gfx::Color, kOctaves + 1> colours_{};
 };
 
 /// @brief A grid a norns script drives over MIDI: each pad a note, lit by the script.

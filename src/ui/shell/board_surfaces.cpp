@@ -3,8 +3,6 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/led_frame.h"
@@ -13,18 +11,20 @@
 #include <cstddef>
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
+
 namespace deluge::ui::shell {
 
 // send_columns hands the whole ColumnPair straight to libdeluge rather than copying colour by
 // colour, so the two colour types must be layout-identical -- same size, same alignment, same
 // channel order. A silent mismatch would swap red and blue on every pad.
-static_assert(std::is_standard_layout_v<RGB>);
+static_assert(std::is_standard_layout_v<gfx::Color>);
 static_assert(std::is_standard_layout_v<DelugeColour>);
-static_assert(sizeof(RGB) == sizeof(DelugeColour));
-static_assert(alignof(RGB) == alignof(DelugeColour));
-static_assert(offsetof(RGB, r) == offsetof(DelugeColour, r));
-static_assert(offsetof(RGB, g) == offsetof(DelugeColour, g));
-static_assert(offsetof(RGB, b) == offsetof(DelugeColour, b));
+static_assert(sizeof(gfx::Color) == sizeof(DelugeColour));
+static_assert(alignof(gfx::Color) == alignof(DelugeColour));
+static_assert(offsetof(gfx::Color, r) == offsetof(DelugeColour, r));
+static_assert(offsetof(gfx::Color, g) == offsetof(DelugeColour, g));
+static_assert(offsetof(gfx::Color, b) == offsetof(DelugeColour, b));
 static_assert(sizeof(ColumnPair) == kColumnPairLeds * sizeof(DelugeColour));
 
 BoardSurfaceSet::BoardSurfaceSet(const DelugeBoard& board, const BoardProfile& profile) {

@@ -10,7 +10,6 @@
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/widgets/grid/columns.h"
 
@@ -18,9 +17,12 @@
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -168,7 +170,7 @@ deluge::ui::scenes::bind::SessionMacros& session_macros() {
 	return host;
 }
 
-RGB session_macro_pad(uint8_t y, bool held) {
+Color session_macro_pad(uint8_t y, bool held) {
 	return deluge::ui::widgets::grid::macro_colour(
 	    deluge::ui::scenes::services::macro_cell(session_macros().macro(y), deluge::gui::ui::armFlashOn(), held), false,
 	    false);

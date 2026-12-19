@@ -8,7 +8,6 @@
 #include "definitions_cxx.hpp"
 #include "support/fake_song_ports.h"
 #include "support/preset_card.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/menu/context.h"
@@ -32,7 +31,6 @@
 #include <vector>
 
 #include "definitions_cxx.hpp"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -42,6 +40,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -311,7 +313,7 @@ describe preset_load_scene("the preset load browser", $ {
 		deluge::ui::test::GridRig rig;
 		pl::preset_load_scene().render_grid(rig.frame);
 		expect(static_cast<int>(pl::preset_load_scene().pad_regions())).to_equal(static_cast<int>(deluge::ui::shell::PadRegions::All));
-		const RGB c = rig.frame.peek(17, 3);
+		const Color c = rig.frame.peek(17, 3);
 		expect(static_cast<int>(c.g)).to_equal(20);
 	});
 

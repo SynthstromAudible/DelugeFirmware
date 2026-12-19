@@ -1,5 +1,3 @@
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/performance/performance_scene.h"
 
@@ -9,6 +7,9 @@
 #include "ui/views/oled/performance.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::scenes::performance {
 
@@ -36,7 +37,7 @@ std::string_view stutter_length(int32_t knob_pos) {
 }
 
 /// @brief The lit row's colour, as `PerformanceView::renderRow` paints it.
-constexpr RGB kLitRow{130, 120, 130};
+constexpr gfx::Color kLitRow{.r = 130, .g = 120, .b = 130};
 
 } // namespace
 
@@ -80,7 +81,7 @@ deluge::ui::views::grid::PerformancePads PerformanceScene::present_pads() const 
 			}
 			// `renderRow`: the column's colour while a latched press sets its value, its tail otherwise; the lit row
 			// grey-white outside param editing.
-			RGB pixel = press.current_knob_pos && !press.latched ? layout.colour : layout.tail;
+			gfx::Color pixel = press.current_knob_pos && !press.latched ? layout.colour : layout.tail;
 			if (state_.mode != EditingMode::Param && press.current_knob_pos
 			    && *press.current_knob_pos == layout.row_values[y] && press.row == static_cast<int8_t>(y)) {
 				pixel = kLitRow;
@@ -89,7 +90,7 @@ deluge::ui::views::grid::PerformancePads PerformanceScene::present_pads() const 
 				// The param editor: each shortcut pad lit while a column has its param, grey otherwise; the columns
 				// holding the picked param in their colour.
 				if (const SongParam* p = shortcut_at(static_cast<int32_t>(x), static_cast<int32_t>(y))) {
-					pixel = param_assigned(p->param) ? kLitRow : deluge::gui::colours::grey;
+					pixel = param_assigned(p->param) ? kLitRow : deluge::ui::gfx::colors::grey;
 				}
 				if (state_.first_press.active && layout.param == state_.first_press.param) {
 					pixel = layout.colour;

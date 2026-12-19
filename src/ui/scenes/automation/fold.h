@@ -7,11 +7,12 @@
 /// Velocities are MIDI velocities, 1..127 in a `uint8_t`; none is fixed point. Ticks are the clip's. A column's ramp
 /// and relative scale are `VelocityRamp` and `RelativeScale` (`ui/scenes/automation/velocity.h`), rounded exactly.
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::automation {
 
@@ -39,15 +40,15 @@ struct ColourSum {
 	uint32_t b = 0;
 	uint32_t count = 0;
 	/// @brief The per-channel truncated average; black for no colour.
-	[[nodiscard]] constexpr RGB average() const {
+	[[nodiscard]] constexpr gfx::Color average() const {
 		if (count == 0) {
-			return RGB{};
+			return gfx::Color{};
 		}
-		return RGB{.r = static_cast<uint8_t>(detail::floor_ratio(r, count)),
-		           .g = static_cast<uint8_t>(detail::floor_ratio(g, count)),
-		           .b = static_cast<uint8_t>(detail::floor_ratio(b, count))};
+		return gfx::Color{.r = static_cast<uint8_t>(detail::floor_ratio(r, count)),
+		                  .g = static_cast<uint8_t>(detail::floor_ratio(g, count)),
+		                  .b = static_cast<uint8_t>(detail::floor_ratio(b, count))};
 	}
-	constexpr void add(RGB c) {
+	constexpr void add(gfx::Color c) {
 		r += c.r;
 		g += c.g;
 		b += c.b;
@@ -60,7 +61,7 @@ struct ColourSum {
 /// A bar lights the pads from row 0 up to its velocity (`velocity_reaches`). Per pad the lowest bar reaching it wins;
 /// the colours of every bar at that same velocity are averaged. The first head or blurred bar in a column hides the
 /// tails drawn there before it, and a tail after it is skipped. A head draws in its row's colour, a blurred square in
-/// its `forBlur()`, a tail in its `forTail()`.
+/// its `for_blur()`, a tail in its `for_tail()`.
 class FoldColumn {
 public:
 	void add(const bind::FoldBar& bar);
@@ -68,7 +69,7 @@ public:
 	///         note starts there, where a press does nothing.
 	[[nodiscard]] std::optional<uint8_t> step_velocity() const;
 	/// @return Pad @p y's colour; none for a black pad. @pre `y < kRows`.
-	[[nodiscard]] std::optional<RGB> pad(uint8_t y) const;
+	[[nodiscard]] std::optional<gfx::Color> pad(uint8_t y) const;
 
 private:
 	struct Pad {

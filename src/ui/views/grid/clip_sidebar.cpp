@@ -1,17 +1,17 @@
 #include "ui/views/grid/clip_sidebar.h"
 
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/row_blink.h"
 #include "ui/widgets/grid/sidebar.h"
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
+
 namespace deluge::ui::views::grid {
 
 void clip_sidebar(widgets::grid::GridFrame& f, int32_t main_cols, const ClipSidebar& d) {
-	const std::array<RGB, gfx::grid::kDelugeGrid.rows> black{};
+	const std::array<gfx::Color, gfx::grid::kDelugeGrid.rows> black{};
 	widgets::grid::sidebar_columns(f, black, black);
 	if (d.rows) {
 		for (int32_t y = 0; y < gfx::grid::kDelugeGrid.rows; y++) {

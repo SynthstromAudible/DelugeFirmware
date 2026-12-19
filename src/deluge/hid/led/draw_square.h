@@ -17,9 +17,10 @@
 
 #pragma once
 
-#include "ui/gfx/grid/rgb.h"
 #include "util/const_functions.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 // The pad grid's compositing step, in its own header so the pad animations and their tests share it; util/functions.h
 // must not reach gui, because the synth core includes it.
@@ -27,8 +28,8 @@ import std.compat;
 /// Composite @p squareColour (at @p intensity, out of 65536) into a grid square already holding @p square, updating
 /// its @p occupancyMask (out of 64): the new colour marginalises the old, which is constrained to the remaining
 /// space. @return the blended square colour.
-[[nodiscard]] inline RGB drawSquare(const RGB& squareColour, int32_t intensity, const RGB& square,
-                                    uint8_t* occupancyMask) {
+[[nodiscard]] inline deluge::ui::gfx::Color drawSquare(const deluge::ui::gfx::Color& squareColour, int32_t intensity,
+                                                       const deluge::ui::gfx::Color& square, uint8_t* occupancyMask) {
 	int32_t modifiedIntensity = intensity;
 
 	// Make new colour being drawn into this square marginalise the colour already in the square
@@ -48,5 +49,5 @@ import std.compat;
 	    rshift_round(*occupancyMask * colourRemainingAmount, 16) + rshift_round(modifiedIntensity, 10);
 	*occupancyMask = std::min<int32_t>(64, newOccupancyMaskValue);
 
-	return RGB::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
+	return deluge::ui::gfx::Color::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
 }

@@ -21,7 +21,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "effects/master_chain.h"
-#include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/instrument/instrument.h"
@@ -43,6 +42,7 @@
 #include <etl/string.h>
 
 import std.compat;
+
 import deluge.music.key_change;
 
 class MidiCommand;

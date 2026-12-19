@@ -58,7 +58,6 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "libdeluge/board.h"
 #include "support/slicer_host_open.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -95,7 +94,7 @@
 // audio routine nothing here needs.
 
 #include "support/mocks/fake_surfaces.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 
 #include <algorithm>
 #include <array>
@@ -110,7 +109,6 @@
 #include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/context.h"
@@ -120,6 +118,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.grid.pad_grid;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::slicing::kSlicerSceneKind;
@@ -582,9 +584,9 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		int32_t lit = 0;
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				const RGB was = preview.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+				const Color was = preview.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				differ += was == r.fake.grid().grid().at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) ? 0 : 1;
-				lit += was == RGB{} ? 0 : 1;
+				lit += was == Color{} ? 0 : 1;
 			}
 		}
 		expect(lit).to_be_greater_than(0);
@@ -1306,7 +1308,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		r.open();
 		ops.next_play_position =
 		    static_cast<int32_t>(slicer_scene().x_scroll() + 5 * slicer_scene().x_zoom());
-		const RGB tick = deluge::ui::widgets::grid::tick_colour(deluge::ui::widgets::grid::TickColour::Normal, RGB{});
+		const Color tick = deluge::ui::widgets::grid::tick_colour(deluge::ui::widgets::grid::TickColour::Normal, Color{});
 		uint32_t at = 0;
 		for (const Mode mode : {Mode::Region, Mode::Manual}) {
 			slicer_scene().set_mode(mode);
@@ -1327,7 +1329,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		slicer_scene().set_ops(&ops);
 		r.open();
 		ops.next_play_position = static_cast<int32_t>(slicer_scene().x_scroll() + 5 * slicer_scene().x_zoom());
-		const RGB tick = deluge::ui::widgets::grid::tick_colour(deluge::ui::widgets::grid::TickColour::Normal, RGB{});
+		const Color tick = deluge::ui::widgets::grid::tick_colour(deluge::ui::widgets::grid::TickColour::Normal, Color{});
 		const uint8_t saved = PadLEDs::flashCursor;
 		slicer_scene().set_mode(Mode::Region);
 		// Each leg waits out the 15 ms playhead tick, so each reads a frame drawn under its own setting.

@@ -1,8 +1,5 @@
 #include "base/notify/dirty_set.h"
 #include "libdeluge/board.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -28,6 +25,12 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+
+using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
 
 namespace {
@@ -37,10 +40,10 @@ constexpr SceneKind kDemo = SceneKind::FirstApp;
 
 /// The three colours `DemoScene` paints its diagonal with, one per pad; picked distinct in every
 /// channel so a `.state` line cannot be confused with its neighbour.
-constexpr RGB kDemoColours[] = {RGB{200, 0, 0}, RGB{0, 180, 0}, RGB{0, 0, 160}};
+constexpr Color kDemoColours[] = {Color{200, 0, 0}, Color{0, 180, 0}, Color{0, 0, 160}};
 
 /// The colour a held pad is lit; white, so it cannot be mistaken for any of the three above.
-constexpr RGB kHeldColour{255, 255, 255};
+constexpr Color kHeldColour{255, 255, 255};
 
 /// The period `DemoScene` declares its `Record` blink at.
 constexpr uint16_t kRecordBlinkMs = 500;
@@ -71,14 +74,15 @@ public:
 		// unturned, unchanged scene still says `T0 M0` -- a counter that appeared only once it was
 		// non-zero could not tell "nothing happened" from "the scene stopped drawing it".
 		const std::string counters = "T" + std::to_string(turns_) + " M" + std::to_string(model_changes_);
-		deluge::ui::widgets::oled::text(frame, {0, b.h / 2, b.w, 10}, counters,
-		                                deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7,
-		                                                                     deluge::ui::widgets::oled::Align::Centre});
+		deluge::ui::widgets::oled::text(
+		    frame, {0, b.h / 2, b.w, 10}, counters,
+		    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7Padded,
+			                                     deluge::ui::widgets::oled::Align::Centre});
 		if (arg_ != 0) {
 			const std::string n = std::to_string(static_cast<unsigned>(arg_));
 			deluge::ui::widgets::oled::text(
 			    frame, {0, b.h - 10, b.w, 10}, n,
-			    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7,
+			    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7Padded,
 				                                     deluge::ui::widgets::oled::Align::Centre});
 		}
 	}
@@ -216,7 +220,7 @@ public:
 	void render_grid(deluge::ui::widgets::grid::GridFrame& frame) override {
 		for (uint8_t y = 0; y < kFillRows; y++) {
 			for (uint8_t x = 0; x < kFillCols + 2; x++) { // + the profile's 2 sidebar columns
-				(void)frame.pad(x, y, RGB{1, 1, 1});
+				(void)frame.pad(x, y, Color{1, 1, 1});
 			}
 		}
 	}

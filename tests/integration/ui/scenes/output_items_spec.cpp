@@ -59,7 +59,6 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
-#include "ui/gfx/oled/icons.h" // the two checkbox icons `row_icon` chooses between
 
 #include "support/oracle_table.h"
 #include "support/output_items_fixtures.h"
@@ -93,6 +92,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::outputitems;
@@ -535,15 +536,15 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		MidiRig rig;
 
 		rig.instrument()->deviceDefinitionFileName.clear();
-		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).to_equal(&deluge::ui::gfx::oled::icons::uncheckedBox);
+		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).to_equal(&deluge::ui::gfx::oled::icons::unchecked_box);
 
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
 		}
-		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).to_equal(&deluge::ui::gfx::oled::icons::checkedBox);
+		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).to_equal(&deluge::ui::gfx::oled::icons::checked_box);
 
-		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).not_().to_equal(&deluge::ui::gfx::oled::icons::submenuArrow);
+		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).not_().to_equal(&deluge::ui::gfx::oled::icons::submenu_arrow);
 	});
 
 	it("names its two states with the words a toggle's own page lists, its row being a checkbox", _ {

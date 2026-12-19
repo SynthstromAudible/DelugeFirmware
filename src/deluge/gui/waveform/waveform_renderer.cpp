@@ -25,11 +25,14 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/waveform/peaks.h"
 import std.compat;
 #include <string.h>
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 WaveformRenderer waveformRenderer{};
 
@@ -45,8 +48,8 @@ WaveformRenderer::WaveformRenderer() {
 
 // Returns false if had trouble loading some (will often not be all) Clusters, e.g. cos we're in the card routine
 bool WaveformRenderer::renderFullScreen(Sample* sample, uint64_t xScroll, uint64_t xZoom,
-                                        RGB thisImage[][kDisplayWidth + kSideBarWidth], SampleRecorder* recorder,
-                                        std::optional<RGB> rgb, bool reversed, int32_t xEnd) {
+                                        Color thisImage[][kDisplayWidth + kSideBarWidth], SampleRecorder* recorder,
+                                        std::optional<Color> rgb, bool reversed, int32_t xEnd) {
 
 	const deluge::ui::views::waveform::PeakRead read = deluge::sample::waveform_columns(
 	    *sample, captured(recorder), {.scroll = static_cast<int64_t>(xScroll), .zoom = static_cast<int64_t>(xZoom)});
@@ -67,8 +70,8 @@ bool WaveformRenderer::renderFullScreen(Sample* sample, uint64_t xScroll, uint64
 }
 
 // Returns false if had trouble loading some (will often not be all) Clusters
-bool WaveformRenderer::renderAsSingleRow(Sample* sample, int64_t xScroll, uint64_t xZoom, RGB* thisImage,
-                                         SampleRecorder* recorder, RGB rgb, bool reversed, int32_t xStart,
+bool WaveformRenderer::renderAsSingleRow(Sample* sample, int64_t xScroll, uint64_t xZoom, Color* thisImage,
+                                         SampleRecorder* recorder, Color rgb, bool reversed, int32_t xStart,
                                          int32_t xEnd) {
 
 	// The source columns [xStartSource, xEndSource) the outputs [xStart, xEnd) draw: reversed, output x draws
@@ -98,7 +101,7 @@ bool WaveformRenderer::renderAsSingleRow(Sample* sample, int64_t xScroll, uint64
 		// If no data here (e.g. if Sample not recorded this far yet...)
 		const std::optional<deluge::ui::views::waveform::Peak> peak = read.column(xDisplaySource).peak();
 		if (!peak) {
-			thisImage[xDisplayOutput] = deluge::gui::colours::black;
+			thisImage[xDisplayOutput] = deluge::ui::gfx::colors::black;
 			continue;
 		}
 
@@ -110,7 +113,7 @@ bool WaveformRenderer::renderAsSingleRow(Sample* sample, int64_t xScroll, uint64
 			int32_t valueHere = (colourValue * channel) >> 16;
 			// Limit the heck out of the bit depth, to avoid problem with PIC firmware where too many different colour
 			// shades cause big problems. The 6 is quite arbitrary, but I think it looks good
-			return std::clamp<int32_t>((valueHere + 6) & ~15, 0, RGB::channel_max);
+			return std::clamp<int32_t>((valueHere + 6) & ~15, 0, Color::kChannelMax);
 		});
 	}
 
@@ -119,10 +122,10 @@ bool WaveformRenderer::renderAsSingleRow(Sample* sample, int64_t xScroll, uint64
 
 void WaveformRenderer::renderOneColForCollapseAnimation(int32_t xDisplayWaveform, int32_t xDisplayOutput,
                                                         int32_t maxPeakFromZero, int32_t progress,
-                                                        RGB thisImage[][kDisplayWidth + kSideBarWidth],
+                                                        Color thisImage[][kDisplayWidth + kSideBarWidth],
                                                         const deluge::ui::views::waveform::PeakRead& read,
-                                                        std::optional<RGB> rgb, bool reversed, int32_t valueCentrePoint,
-                                                        int32_t valueSpan) {
+                                                        std::optional<Color> rgb, bool reversed,
+                                                        int32_t valueCentrePoint, int32_t valueSpan) {
 
 	int32_t xDisplayData = xDisplayWaveform;
 	if (reversed) {
@@ -147,9 +150,9 @@ void WaveformRenderer::renderOneColForCollapseAnimation(int32_t xDisplayWaveform
 // Crudely grabs the max values from all cols in range, which looks totally fine.
 void WaveformRenderer::renderOneColForCollapseAnimationZoomedOut(
     int32_t xDisplayWaveformLeftEdge, int32_t xDisplayWaveformRightEdge, int32_t xDisplayOutput,
-    int32_t maxPeakFromZero, int32_t progress, RGB thisImage[][kDisplayWidth + kSideBarWidth],
-    const deluge::ui::views::waveform::PeakRead& read, std::optional<RGB> rgb, bool reversed, int32_t valueCentrePoint,
-    int32_t valueSpan) {
+    int32_t maxPeakFromZero, int32_t progress, Color thisImage[][kDisplayWidth + kSideBarWidth],
+    const deluge::ui::views::waveform::PeakRead& read, std::optional<Color> rgb, bool reversed,
+    int32_t valueCentrePoint, int32_t valueSpan) {
 
 	int32_t xDisplayDataLeftEdge = xDisplayWaveformLeftEdge;
 	int32_t xDisplayDataRightEdge = xDisplayWaveformRightEdge;
@@ -195,8 +198,8 @@ void WaveformRenderer::renderOneColForCollapseAnimationZoomedOut(
 void WaveformRenderer::renderOneColForCollapseAnimationInterpolation(int32_t xDisplayOutput, int32_t min24,
                                                                      int32_t max24, int32_t singleSquareBrightness,
                                                                      int32_t progress,
-                                                                     RGB thisImage[][kDisplayWidth + kSideBarWidth],
-                                                                     std::optional<RGB> rgb) {
+                                                                     Color thisImage[][kDisplayWidth + kSideBarWidth],
+                                                                     std::optional<Color> rgb) {
 
 	int32_t minStart = ((int32_t)collapseAnimationToWhichRow - (kDisplayHeight >> 1)) << 24;
 	int32_t maxStart = ((int32_t)collapseAnimationToWhichRow - (kDisplayHeight >> 1) + 1) << 24;
@@ -213,8 +216,8 @@ void WaveformRenderer::renderOneColForCollapseAnimationInterpolation(int32_t xDi
 }
 
 void WaveformRenderer::drawColBar(int32_t xDisplay, int32_t min24, int32_t max24,
-                                  RGB thisImage[][kDisplayWidth + kSideBarWidth], int32_t brightness,
-                                  std::optional<RGB> rgb) {
+                                  Color thisImage[][kDisplayWidth + kSideBarWidth], int32_t brightness,
+                                  std::optional<Color> rgb) {
 	int32_t yStart = std::max((int32_t)(min24 >> 24), -(kDisplayHeight >> 1));
 	int32_t yStop = std::min((int32_t)(max24 >> 24) + 1, kDisplayHeight >> 1);
 
@@ -237,17 +240,17 @@ void WaveformRenderer::drawColBar(int32_t xDisplay, int32_t min24, int32_t max24
 		}
 
 		int32_t valueHere = (colourAmount * colourAmount) >> 8;
-		RGB color = rgb.has_value()
-		                ? rgb.value().transform([valueHere](auto channel) { return (valueHere * channel) >> 8; })
-		                : RGB::monochrome(valueHere);
+		Color color = rgb.has_value()
+		                  ? rgb.value().transform([valueHere](auto channel) { return (valueHere * channel) >> 8; })
+		                  : Color::monochrome(valueHere);
 
 		thisImage[y + (kDisplayHeight >> 1)][xDisplay] = color;
 	}
 }
 
-void WaveformRenderer::renderOneCol(Sample* sample, int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth],
+void WaveformRenderer::renderOneCol(Sample* sample, int32_t xDisplay, Color thisImage[][kDisplayWidth + kSideBarWidth],
                                     const deluge::ui::views::waveform::PeakRead& read, bool reversed,
-                                    std::optional<RGB> rgb) {
+                                    std::optional<Color> rgb) {
 	int32_t brightness = rgb ? 256 : 128;
 
 	int32_t xDisplaySource = reversed ? (kDisplayWidth - 1 - xDisplay) : xDisplay;

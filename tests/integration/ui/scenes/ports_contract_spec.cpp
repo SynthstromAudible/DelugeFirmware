@@ -19,7 +19,6 @@
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
 #include "support/scale_presets.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -114,7 +113,6 @@
 #include "project/param_address.h"
 #include "serialization/semver.h"
 #include "support/current_song.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -133,10 +131,12 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.music.core;
-
-import deluge.serialization.display_version;
 import deluge.midi.device_id;
+import deluge.music.core;
+import deluge.serialization.display_version;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 
@@ -1350,16 +1350,16 @@ describe waveforms_host("the app's waveforms port, by address", ${
 			    deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
 		}
 
-		RGB legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)waveformRenderer.renderFullScreen(sample, static_cast<uint64_t>(view.scroll()),
 		                                        static_cast<uint64_t>(view.zoom()), legacy);
 		int32_t differ = 0;
 		int32_t lit = 0;
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				const RGB ours = rig.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+				const Color ours = rig.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				differ += ours == legacy[y][x] ? 0 : 1;
-				lit += legacy[y][x] == RGB{} ? 0 : 1;
+				lit += legacy[y][x] == Color{} ? 0 : 1;
 			}
 		}
 		expect(lit).to_be_greater_than(0);

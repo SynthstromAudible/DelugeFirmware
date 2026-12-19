@@ -30,7 +30,6 @@
 #include "model/lane_owner.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
@@ -75,6 +74,7 @@
 
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
 using deluge::storage::browse::SamplePreviewer;
 
 using deluge::storage::browse::DxCartridgeRead;

@@ -17,9 +17,16 @@
 
 // clang-format off
 
-#include "fonts.h"
-#include <stdint.h>
+/// @file
+/// @brief The OLED fonts' glyph bitmaps and glyph tables, one pair per face. Only `font.cpp` imports
+///        this partition: an importer of `deluge.ui.gfx.oled.font` reaches a face through its `Font`.
 
+module deluge.ui.gfx.oled.font:faces;
+import std.compat;
+
+import :glyph;
+
+namespace deluge::ui::gfx::oled::faces {
 
 // Fonts in this file were generated with https://lvgl.io/tools/font_conv_v5_3
 
@@ -27,14 +34,13 @@
 // Synthstrom has purchased a license from its creator, Klim Type Foundry.
 // https://klim.co.nz/
 
-
 /***********************************************************************************
  * Original 5 px Font in U+0020 ( ) .. U+005a (Z)  range with 1 bpp
 ***********************************************************************************/
 
 /*Store the image of the letters (glyph)*/
 // Height 5, scale 160, base line offset 0.
-const uint8_t font_5px[] = {
+inline constexpr std::array<uint8_t, 197> kPx5Bitmap{
         0b00000,		// spacebar
         0b00000,
 
@@ -303,87 +309,86 @@ const uint8_t font_5px[] = {
         0b01100,
 };
 
-const lv_font_glyph_dsc_t font_5px_desc[] = {
-        {.w_px = 2,     .glyph_index = 0},		// spacebar
-        {.w_px = 1,     .glyph_index = 2},		// !
-        {.w_px = 3,     .glyph_index = 3},		// “
-        {.w_px = 5,     .glyph_index = 6},		// #
-        {.w_px = 5,     .glyph_index = 11},		// $
-        {.w_px = 3,     .glyph_index = 16},		// %
-        {.w_px = 4,     .glyph_index = 19},		// &
-        {.w_px = 1,     .glyph_index = 23},		// ‘
-        {.w_px = 2,     .glyph_index = 24},		// (
-        {.w_px = 2,     .glyph_index = 26},		// )
-        {.w_px = 3,     .glyph_index = 28},		// *
-        {.w_px = 3,     .glyph_index = 31},		// +
-        {.w_px = 1,     .glyph_index = 34},		// ,
-        {.w_px = 3,     .glyph_index = 35},		// -
-        {.w_px = 1,     .glyph_index = 38},		// .
-        {.w_px = 3,     .glyph_index = 39},		// /
-        {.w_px = 3,     .glyph_index = 42},		// 0
-        {.w_px = 3,     .glyph_index = 45},		// 1
-        {.w_px = 3,     .glyph_index = 48},		// 2
-        {.w_px = 3,     .glyph_index = 51},		// 3
-        {.w_px = 3,     .glyph_index = 54},		// 4
-        {.w_px = 3,     .glyph_index = 57},		// 5
-        {.w_px = 3,     .glyph_index = 60},		// 6
-        {.w_px = 3,     .glyph_index = 63},		// 7
-        {.w_px = 3,     .glyph_index = 66},		// 8
-        {.w_px = 3,     .glyph_index = 69},		// 9
-        {.w_px = 1,     .glyph_index = 72},		// :
-        {.w_px = 2,     .glyph_index = 73},		// ;
-        {.w_px = 3,     .glyph_index = 75},		// <
-        {.w_px = 3,     .glyph_index = 78},		// =
-        {.w_px = 3,     .glyph_index = 81},		// >
-        {.w_px = 2,     .glyph_index = 84},		// ?
-        {.w_px = 4,     .glyph_index = 86},		// @
-        {.w_px = 3,     .glyph_index = 90},		// A
-        {.w_px = 3,     .glyph_index = 93},		// B
-        {.w_px = 3,     .glyph_index = 96},		// C
-        {.w_px = 3,     .glyph_index = 99},		// D
-        {.w_px = 3,     .glyph_index = 102},	// E
-        {.w_px = 3,     .glyph_index = 105},	// F
-        {.w_px = 3,     .glyph_index = 108},	// G
-        {.w_px = 3,     .glyph_index = 111},	// H
-        {.w_px = 3,     .glyph_index = 114},	// I
-        {.w_px = 3,     .glyph_index = 117},	// J
-        {.w_px = 3,     .glyph_index = 120},	// K
-        {.w_px = 3,     .glyph_index = 123},	// L
-        {.w_px = 3,     .glyph_index = 126},	// M
-        {.w_px = 3,     .glyph_index = 129},	// N
-        {.w_px = 3,     .glyph_index = 132},	// O
-        {.w_px = 3,     .glyph_index = 135},	// P
-        {.w_px = 3,     .glyph_index = 138},	// Q
-        {.w_px = 3,     .glyph_index = 141},	// R
-        {.w_px = 3,     .glyph_index = 144},	// S
-        {.w_px = 3,     .glyph_index = 147},	// T
-        {.w_px = 3,     .glyph_index = 150},	// U
-        {.w_px = 3,     .glyph_index = 153},	// V
-        {.w_px = 3,     .glyph_index = 156},	// W
-        {.w_px = 3,     .glyph_index = 159},	// X
-        {.w_px = 3,     .glyph_index = 162},	// Y
-        {.w_px = 3,     .glyph_index = 165},	// Z
-        {.w_px = 2,     .glyph_index = 168},	// [
-        {.w_px = 3,     .glyph_index = 170},	// \ (backslash)
-        {.w_px = 2,     .glyph_index = 173},	// ]
-        {.w_px = 3,     .glyph_index = 175},	// ^
-        {.w_px = 3,     .glyph_index = 178},	// _
-        {.w_px = 2,     .glyph_index = 181},	// `
-        {.w_px = 3,     .glyph_index = 183},	// {
-        {.w_px = 1,     .glyph_index = 186},	// |
-        {.w_px = 3,     .glyph_index = 187},	// }
-        {.w_px = 4,     .glyph_index = 190},	// ~
-        {.w_px = 3,     .glyph_index = 194},	// ♭ (flat)
-};
+inline constexpr std::array<Glyph, 70> kPx5Glyphs{{
+        {.bitmap_index = 0, .width = 2},		// spacebar
+        {.bitmap_index = 2, .width = 1},		// !
+        {.bitmap_index = 3, .width = 3},		// “
+        {.bitmap_index = 6, .width = 5},		// #
+        {.bitmap_index = 11, .width = 5},		// $
+        {.bitmap_index = 16, .width = 3},		// %
+        {.bitmap_index = 19, .width = 4},		// &
+        {.bitmap_index = 23, .width = 1},		// ‘
+        {.bitmap_index = 24, .width = 2},		// (
+        {.bitmap_index = 26, .width = 2},		// )
+        {.bitmap_index = 28, .width = 3},		// *
+        {.bitmap_index = 31, .width = 3},		// +
+        {.bitmap_index = 34, .width = 1},		// ,
+        {.bitmap_index = 35, .width = 3},		// -
+        {.bitmap_index = 38, .width = 1},		// .
+        {.bitmap_index = 39, .width = 3},		// /
+        {.bitmap_index = 42, .width = 3},		// 0
+        {.bitmap_index = 45, .width = 3},		// 1
+        {.bitmap_index = 48, .width = 3},		// 2
+        {.bitmap_index = 51, .width = 3},		// 3
+        {.bitmap_index = 54, .width = 3},		// 4
+        {.bitmap_index = 57, .width = 3},		// 5
+        {.bitmap_index = 60, .width = 3},		// 6
+        {.bitmap_index = 63, .width = 3},		// 7
+        {.bitmap_index = 66, .width = 3},		// 8
+        {.bitmap_index = 69, .width = 3},		// 9
+        {.bitmap_index = 72, .width = 1},		// :
+        {.bitmap_index = 73, .width = 2},		// ;
+        {.bitmap_index = 75, .width = 3},		// <
+        {.bitmap_index = 78, .width = 3},		// =
+        {.bitmap_index = 81, .width = 3},		// >
+        {.bitmap_index = 84, .width = 2},		// ?
+        {.bitmap_index = 86, .width = 4},		// @
+        {.bitmap_index = 90, .width = 3},		// A
+        {.bitmap_index = 93, .width = 3},		// B
+        {.bitmap_index = 96, .width = 3},		// C
+        {.bitmap_index = 99, .width = 3},		// D
+        {.bitmap_index = 102, .width = 3},	// E
+        {.bitmap_index = 105, .width = 3},	// F
+        {.bitmap_index = 108, .width = 3},	// G
+        {.bitmap_index = 111, .width = 3},	// H
+        {.bitmap_index = 114, .width = 3},	// I
+        {.bitmap_index = 117, .width = 3},	// J
+        {.bitmap_index = 120, .width = 3},	// K
+        {.bitmap_index = 123, .width = 3},	// L
+        {.bitmap_index = 126, .width = 3},	// M
+        {.bitmap_index = 129, .width = 3},	// N
+        {.bitmap_index = 132, .width = 3},	// O
+        {.bitmap_index = 135, .width = 3},	// P
+        {.bitmap_index = 138, .width = 3},	// Q
+        {.bitmap_index = 141, .width = 3},	// R
+        {.bitmap_index = 144, .width = 3},	// S
+        {.bitmap_index = 147, .width = 3},	// T
+        {.bitmap_index = 150, .width = 3},	// U
+        {.bitmap_index = 153, .width = 3},	// V
+        {.bitmap_index = 156, .width = 3},	// W
+        {.bitmap_index = 159, .width = 3},	// X
+        {.bitmap_index = 162, .width = 3},	// Y
+        {.bitmap_index = 165, .width = 3},	// Z
+        {.bitmap_index = 168, .width = 2},	// [
+        {.bitmap_index = 170, .width = 3},	// \ (backslash)
+        {.bitmap_index = 173, .width = 2},	// ]
+        {.bitmap_index = 175, .width = 3},	// ^
+        {.bitmap_index = 178, .width = 3},	// _
+        {.bitmap_index = 181, .width = 2},	// `
+        {.bitmap_index = 183, .width = 3},	// {
+        {.bitmap_index = 186, .width = 1},	// |
+        {.bitmap_index = 187, .width = 3},	// }
+        {.bitmap_index = 190, .width = 4},	// ~
+        {.bitmap_index = 194, .width = 3},	// ♭ (flat)
+}};
 
 /***********************************************************************************
  * Apple ][.ttf 7 px Font in U+0020 ( ) .. U+005a (Z)  range with 1 bpp
 ***********************************************************************************/
 
-
 /*Store the image of the letters (glyph)*/
 // Height 7, scale 160, base line offset 1.
-const uint8_t font_apple[] = {
+inline constexpr std::array<uint8_t, 309> kAppleBitmap{
         0b00000000,		// spacebar
         0b00000000,
 
@@ -764,88 +769,78 @@ const uint8_t font_apple[] = {
         0b00110000,
 };
 
-const lv_font_glyph_dsc_t font_apple_desc[] = {
-        {.w_px = 2,     .glyph_index = 0},		// spacebar
-        {.w_px = 1,     .glyph_index = 2},		// !
-        {.w_px = 3,     .glyph_index = 3},		// “
-        {.w_px = 5,     .glyph_index = 6},		// #
-        {.w_px = 5,     .glyph_index = 11},		// $
-        {.w_px = 7,     .glyph_index = 16},		// %
-        {.w_px = 5,     .glyph_index = 23},		// &
-        {.w_px = 1,     .glyph_index = 28},		// ‘
-        {.w_px = 3,     .glyph_index = 29},		// (
-        {.w_px = 3,     .glyph_index = 32},		// )
-        {.w_px = 5,     .glyph_index = 35},		// *
-        {.w_px = 5,     .glyph_index = 40},		// +
-        {.w_px = 2,     .glyph_index = 45},		// ,
-        {.w_px = 5,     .glyph_index = 47},		// -
-        {.w_px = 1,     .glyph_index = 52},		// .
-        {.w_px = 5,     .glyph_index = 53},		// /
-        {.w_px = 5,     .glyph_index = 58},		// 0
-        {.w_px = 3,     .glyph_index = 63},		// 1
-        {.w_px = 5,     .glyph_index = 66},		// 2
-        {.w_px = 5,     .glyph_index = 71},		// 3
-        {.w_px = 5,     .glyph_index = 76},		// 4
-        {.w_px = 5,     .glyph_index = 81},		// 5
-        {.w_px = 5,     .glyph_index = 86},		// 6
-        {.w_px = 5,     .glyph_index = 91},		// 7
-        {.w_px = 5,     .glyph_index = 96},		// 8
-        {.w_px = 5,     .glyph_index = 101},	// 9
-        {.w_px = 1,     .glyph_index = 106},	// :
-        {.w_px = 2,     .glyph_index = 107},	// ;
-        {.w_px = 4,     .glyph_index = 109},	// <
-        {.w_px = 5,     .glyph_index = 113},	// =
-        {.w_px = 4,     .glyph_index = 118},	// >
-        {.w_px = 5,     .glyph_index = 122},	// ?
-        {.w_px = 5,     .glyph_index = 127},	// @
-        {.w_px = 5,     .glyph_index = 132},	// A
-        {.w_px = 5,     .glyph_index = 137},	// B
-        {.w_px = 5,     .glyph_index = 142},	// C
-        {.w_px = 5,     .glyph_index = 147},	// D
-        {.w_px = 5,     .glyph_index = 152},	// E
-        {.w_px = 5,     .glyph_index = 157},	// F
-        {.w_px = 5,     .glyph_index = 162},	// G
-        {.w_px = 5,     .glyph_index = 167},	// H
-        {.w_px = 3,     .glyph_index = 172},	// I
-        {.w_px = 5,     .glyph_index = 175},	// J
-        {.w_px = 5,     .glyph_index = 180},	// K
-        {.w_px = 5,     .glyph_index = 185},	// L
-        {.w_px = 5,     .glyph_index = 190},	// M
-        {.w_px = 5,     .glyph_index = 195},	// N
-        {.w_px = 5,     .glyph_index = 200},	// O
-        {.w_px = 5,     .glyph_index = 205},	// P
-        {.w_px = 5,     .glyph_index = 210},	// Q
-        {.w_px = 5,     .glyph_index = 215},	// R
-        {.w_px = 5,     .glyph_index = 220},	// S
-        {.w_px = 5,     .glyph_index = 225},	// T
-        {.w_px = 5,     .glyph_index = 230},	// U
-        {.w_px = 5,     .glyph_index = 235},	// V
-        {.w_px = 5,     .glyph_index = 240},	// W
-        {.w_px = 5,     .glyph_index = 245},	// X
-        {.w_px = 5,     .glyph_index = 250},	// Y
-        {.w_px = 5,     .glyph_index = 255},	// Z
-        {.w_px = 5,     .glyph_index = 260},	// [
-        {.w_px = 5,     .glyph_index = 265},	// /
-        {.w_px = 5,     .glyph_index = 270},	// ]
-        {.w_px = 5,     .glyph_index = 275},	// ^
-        {.w_px = 5,     .glyph_index = 280},	// _
-        {.w_px = 3,     .glyph_index = 285},	// `
-        {.w_px = 5,     .glyph_index = 288},	// {
-        {.w_px = 1,     .glyph_index = 293},	// |
-        {.w_px = 5,     .glyph_index = 294},	// }
-        {.w_px = 5,     .glyph_index = 299},	// ~
-        {.w_px = 5,     .glyph_index = 304},	// flat glyph (♭)
-};
-
-
-
-
-
-
-
-
-
-
+inline constexpr std::array<Glyph, 70> kAppleGlyphs{{
+        {.bitmap_index = 0, .width = 2},		// spacebar
+        {.bitmap_index = 2, .width = 1},		// !
+        {.bitmap_index = 3, .width = 3},		// “
+        {.bitmap_index = 6, .width = 5},		// #
+        {.bitmap_index = 11, .width = 5},		// $
+        {.bitmap_index = 16, .width = 7},		// %
+        {.bitmap_index = 23, .width = 5},		// &
+        {.bitmap_index = 28, .width = 1},		// ‘
+        {.bitmap_index = 29, .width = 3},		// (
+        {.bitmap_index = 32, .width = 3},		// )
+        {.bitmap_index = 35, .width = 5},		// *
+        {.bitmap_index = 40, .width = 5},		// +
+        {.bitmap_index = 45, .width = 2},		// ,
+        {.bitmap_index = 47, .width = 5},		// -
+        {.bitmap_index = 52, .width = 1},		// .
+        {.bitmap_index = 53, .width = 5},		// /
+        {.bitmap_index = 58, .width = 5},		// 0
+        {.bitmap_index = 63, .width = 3},		// 1
+        {.bitmap_index = 66, .width = 5},		// 2
+        {.bitmap_index = 71, .width = 5},		// 3
+        {.bitmap_index = 76, .width = 5},		// 4
+        {.bitmap_index = 81, .width = 5},		// 5
+        {.bitmap_index = 86, .width = 5},		// 6
+        {.bitmap_index = 91, .width = 5},		// 7
+        {.bitmap_index = 96, .width = 5},		// 8
+        {.bitmap_index = 101, .width = 5},	// 9
+        {.bitmap_index = 106, .width = 1},	// :
+        {.bitmap_index = 107, .width = 2},	// ;
+        {.bitmap_index = 109, .width = 4},	// <
+        {.bitmap_index = 113, .width = 5},	// =
+        {.bitmap_index = 118, .width = 4},	// >
+        {.bitmap_index = 122, .width = 5},	// ?
+        {.bitmap_index = 127, .width = 5},	// @
+        {.bitmap_index = 132, .width = 5},	// A
+        {.bitmap_index = 137, .width = 5},	// B
+        {.bitmap_index = 142, .width = 5},	// C
+        {.bitmap_index = 147, .width = 5},	// D
+        {.bitmap_index = 152, .width = 5},	// E
+        {.bitmap_index = 157, .width = 5},	// F
+        {.bitmap_index = 162, .width = 5},	// G
+        {.bitmap_index = 167, .width = 5},	// H
+        {.bitmap_index = 172, .width = 3},	// I
+        {.bitmap_index = 175, .width = 5},	// J
+        {.bitmap_index = 180, .width = 5},	// K
+        {.bitmap_index = 185, .width = 5},	// L
+        {.bitmap_index = 190, .width = 5},	// M
+        {.bitmap_index = 195, .width = 5},	// N
+        {.bitmap_index = 200, .width = 5},	// O
+        {.bitmap_index = 205, .width = 5},	// P
+        {.bitmap_index = 210, .width = 5},	// Q
+        {.bitmap_index = 215, .width = 5},	// R
+        {.bitmap_index = 220, .width = 5},	// S
+        {.bitmap_index = 225, .width = 5},	// T
+        {.bitmap_index = 230, .width = 5},	// U
+        {.bitmap_index = 235, .width = 5},	// V
+        {.bitmap_index = 240, .width = 5},	// W
+        {.bitmap_index = 245, .width = 5},	// X
+        {.bitmap_index = 250, .width = 5},	// Y
+        {.bitmap_index = 255, .width = 5},	// Z
+        {.bitmap_index = 260, .width = 5},	// [
+        {.bitmap_index = 265, .width = 5},	// /
+        {.bitmap_index = 270, .width = 5},	// ]
+        {.bitmap_index = 275, .width = 5},	// ^
+        {.bitmap_index = 280, .width = 5},	// _
+        {.bitmap_index = 285, .width = 3},	// `
+        {.bitmap_index = 288, .width = 5},	// {
+        {.bitmap_index = 293, .width = 1},	// |
+        {.bitmap_index = 294, .width = 5},	// }
+        {.bitmap_index = 299, .width = 5},	// ~
+        {.bitmap_index = 304, .width = 5},	// flat glyph (♭)
+}};
 
 /***********************************************************************************
  * Metric-Bold.otf 9 px Font in U+0020 ( ) .. U+007e (~)  range with 1 bpp
@@ -856,8 +851,7 @@ const lv_font_glyph_dsc_t font_apple_desc[] = {
 // https://klim.co.nz/
 
 /*Store the image of the letters (glyph)*/
-const uint8_t font_metric_bold_9px[] =
-{
+inline constexpr std::array<uint8_t, 800> kMetricBold9Bitmap{
         0b00000000, 0b00000000,		// spacebar
         0b00000000, 0b00000000,
         0b00000000, 0b00000000,
@@ -1329,92 +1323,79 @@ const uint8_t font_metric_bold_9px[] =
         0b11110000, 0b00000000,
 };
 
-
-
-
-
-
-
-
 /*Store the glyph descriptions*/
-const lv_font_glyph_dsc_t font_metric_bold_9px_desc[] =
-{
-        {.w_px = 3,     .glyph_index = 0},		// spacebar
-        {.w_px = 2,     .glyph_index = 6},		// !
-        {.w_px = 5,     .glyph_index = 10},		// “
-        {.w_px = 9,     .glyph_index = 20},		// #
-        {.w_px = 6,     .glyph_index = 38},		// $
-        {.w_px = 8,     .glyph_index = 50},		// %
-        {.w_px = 8,     .glyph_index = 68},		// &
-        {.w_px = 2,     .glyph_index = 84},		// ’
-        {.w_px = 4,     .glyph_index = 88},		// (
-        {.w_px = 4,     .glyph_index = 96},		// )
-        {.w_px = 5,     .glyph_index = 104},	// *
-        {.w_px = 6,     .glyph_index = 114},	// +
-        {.w_px = 2,     .glyph_index = 126},	// ,
-        {.w_px = 4,     .glyph_index = 130},	// -
-        {.w_px = 2,     .glyph_index = 138},	// .
-        {.w_px = 4,     .glyph_index = 142},	// /
-        {.w_px = 6,     .glyph_index = 150},	// 0
-        {.w_px = 4,     .glyph_index = 162},	// 1
-        {.w_px = 6,     .glyph_index = 170},	// 2
-        {.w_px = 6,     .glyph_index = 182},	// 3
-        {.w_px = 7,     .glyph_index = 194},	// 4
-        {.w_px = 6,     .glyph_index = 208},	// 5
-        {.w_px = 6,     .glyph_index = 220},	// 6
-        {.w_px = 6,     .glyph_index = 232},	// 7
-        {.w_px = 6,     .glyph_index = 244},	// 8
-        {.w_px = 6,     .glyph_index = 256},	// 9
-        {.w_px = 2,     .glyph_index = 268},	// :
-        {.w_px = 2,     .glyph_index = 272},	// ;
-        {.w_px = 5,     .glyph_index = 276},	// <
-        {.w_px = 6,     .glyph_index = 286},	// =
-        {.w_px = 5,     .glyph_index = 298},	// >
-        {.w_px = 6,     .glyph_index = 308},	// ?
-        {.w_px = 9,     .glyph_index = 320},	// @
-        {.w_px = 9,     .glyph_index = 338},	// A
-        {.w_px = 6,     .glyph_index = 356},	// B
-        {.w_px = 6,     .glyph_index = 368},	// C
-        {.w_px = 7,     .glyph_index = 380},	// D
-        {.w_px = 6,     .glyph_index = 394},	// E
-        {.w_px = 6,     .glyph_index = 406},	// F
-        {.w_px = 8,     .glyph_index = 418},	// G
-        {.w_px = 7,     .glyph_index = 434},	// H
-        {.w_px = 2,     .glyph_index = 448},	// I
-        {.w_px = 5,     .glyph_index = 452},	// J
-        {.w_px = 7,     .glyph_index = 462},	// K
-        {.w_px = 6,     .glyph_index = 476},	// L
-        {.w_px = 8,     .glyph_index = 488},	// M
-        {.w_px = 7,     .glyph_index = 504},	// N
-        {.w_px = 8,     .glyph_index = 518},	// O
-        {.w_px = 6,     .glyph_index = 534},	// P
-        {.w_px = 8,     .glyph_index = 546},	// Q
-        {.w_px = 6,     .glyph_index = 562},	// R
-        {.w_px = 6,     .glyph_index = 574},	// S
-        {.w_px = 8,     .glyph_index = 586},	// T
-        {.w_px = 7,     .glyph_index = 602},	// U
-        {.w_px = 7,     .glyph_index = 616},	// V
-        {.w_px = 12,    .glyph_index = 630},	// W
-        {.w_px = 8,     .glyph_index = 654},	// X
-        {.w_px = 8,     .glyph_index = 670},	// Y
-        {.w_px = 6,     .glyph_index = 686},	// Z
-        {.w_px = 4,     .glyph_index = 698},	// [
-        {.w_px = 4,     .glyph_index = 706},	// / (backslash)
-        {.w_px = 4,     .glyph_index = 714},	// ]
-        {.w_px = 7,     .glyph_index = 722},	// ^
-        {.w_px = 5,     .glyph_index = 736},	// _
-        {.w_px = 3,     .glyph_index = 746},	// `
-        {.w_px = 5,     .glyph_index = 752},	// {
-        {.w_px = 2,     .glyph_index = 762},	// |
-        {.w_px = 5,     .glyph_index = 766},	// }
-        {.w_px = 6,     .glyph_index = 776},	// ~
-        {.w_px = 6,     .glyph_index = 788},	// flat glyph (♭)
-};
-
-
-
-
-
+inline constexpr std::array<Glyph, 70> kMetricBold9Glyphs{{
+        {.bitmap_index = 0, .width = 3},		// spacebar
+        {.bitmap_index = 6, .width = 2},		// !
+        {.bitmap_index = 10, .width = 5},		// “
+        {.bitmap_index = 20, .width = 9},		// #
+        {.bitmap_index = 38, .width = 6},		// $
+        {.bitmap_index = 50, .width = 8},		// %
+        {.bitmap_index = 68, .width = 8},		// &
+        {.bitmap_index = 84, .width = 2},		// ’
+        {.bitmap_index = 88, .width = 4},		// (
+        {.bitmap_index = 96, .width = 4},		// )
+        {.bitmap_index = 104, .width = 5},	// *
+        {.bitmap_index = 114, .width = 6},	// +
+        {.bitmap_index = 126, .width = 2},	// ,
+        {.bitmap_index = 130, .width = 4},	// -
+        {.bitmap_index = 138, .width = 2},	// .
+        {.bitmap_index = 142, .width = 4},	// /
+        {.bitmap_index = 150, .width = 6},	// 0
+        {.bitmap_index = 162, .width = 4},	// 1
+        {.bitmap_index = 170, .width = 6},	// 2
+        {.bitmap_index = 182, .width = 6},	// 3
+        {.bitmap_index = 194, .width = 7},	// 4
+        {.bitmap_index = 208, .width = 6},	// 5
+        {.bitmap_index = 220, .width = 6},	// 6
+        {.bitmap_index = 232, .width = 6},	// 7
+        {.bitmap_index = 244, .width = 6},	// 8
+        {.bitmap_index = 256, .width = 6},	// 9
+        {.bitmap_index = 268, .width = 2},	// :
+        {.bitmap_index = 272, .width = 2},	// ;
+        {.bitmap_index = 276, .width = 5},	// <
+        {.bitmap_index = 286, .width = 6},	// =
+        {.bitmap_index = 298, .width = 5},	// >
+        {.bitmap_index = 308, .width = 6},	// ?
+        {.bitmap_index = 320, .width = 9},	// @
+        {.bitmap_index = 338, .width = 9},	// A
+        {.bitmap_index = 356, .width = 6},	// B
+        {.bitmap_index = 368, .width = 6},	// C
+        {.bitmap_index = 380, .width = 7},	// D
+        {.bitmap_index = 394, .width = 6},	// E
+        {.bitmap_index = 406, .width = 6},	// F
+        {.bitmap_index = 418, .width = 8},	// G
+        {.bitmap_index = 434, .width = 7},	// H
+        {.bitmap_index = 448, .width = 2},	// I
+        {.bitmap_index = 452, .width = 5},	// J
+        {.bitmap_index = 462, .width = 7},	// K
+        {.bitmap_index = 476, .width = 6},	// L
+        {.bitmap_index = 488, .width = 8},	// M
+        {.bitmap_index = 504, .width = 7},	// N
+        {.bitmap_index = 518, .width = 8},	// O
+        {.bitmap_index = 534, .width = 6},	// P
+        {.bitmap_index = 546, .width = 8},	// Q
+        {.bitmap_index = 562, .width = 6},	// R
+        {.bitmap_index = 574, .width = 6},	// S
+        {.bitmap_index = 586, .width = 8},	// T
+        {.bitmap_index = 602, .width = 7},	// U
+        {.bitmap_index = 616, .width = 7},	// V
+        {.bitmap_index = 630, .width = 12},	// W
+        {.bitmap_index = 654, .width = 8},	// X
+        {.bitmap_index = 670, .width = 8},	// Y
+        {.bitmap_index = 686, .width = 6},	// Z
+        {.bitmap_index = 698, .width = 4},	// [
+        {.bitmap_index = 706, .width = 4},	// / (backslash)
+        {.bitmap_index = 714, .width = 4},	// ]
+        {.bitmap_index = 722, .width = 7},	// ^
+        {.bitmap_index = 736, .width = 5},	// _
+        {.bitmap_index = 746, .width = 3},	// `
+        {.bitmap_index = 752, .width = 5},	// {
+        {.bitmap_index = 762, .width = 2},	// |
+        {.bitmap_index = 766, .width = 5},	// }
+        {.bitmap_index = 776, .width = 6},	// ~
+        {.bitmap_index = 788, .width = 6},	// flat glyph (♭)
+}};
 
 // The "Metric" font is not free to use in other projects, sorry!
 // Synthstrom has purchased a license from its creator, Klim Type Foundry.
@@ -1422,7 +1403,7 @@ const lv_font_glyph_dsc_t font_metric_bold_9px_desc[] =
 
 /*Store the image of the letters (glyph)*/
 // Height 13, scale 160, base line offset 4
-const uint8_t font_metric_bold_13px[] = {
+inline constexpr std::array<uint8_t, 1318> kMetricBold13Bitmap{
         0b00000000, 0b00000000,		// (spacebar)
         0b00000000, 0b00000000,
         0b00000000, 0b00000000,
@@ -2153,85 +2134,79 @@ const uint8_t font_metric_bold_13px[] = {
         0b00000000, 0b00000000,
 };
 
-
 /*Store the glyph descriptions*/
-const lv_font_glyph_dsc_t font_metric_bold_13px_desc[] = {
-        {.w_px = 4,     .glyph_index = 0},		// spacebar
-        {.w_px = 5,     .glyph_index = 8},		// !
-        {.w_px = 7,     .glyph_index = 18},		// “
-        {.w_px = 13,    .glyph_index = 32},		// #
-        {.w_px = 10,    .glyph_index = 58},		// $
-        {.w_px = 14,    .glyph_index = 78},		// %
-        {.w_px = 12,    .glyph_index = 106},	// &
-        {.w_px = 4,     .glyph_index = 130},	// ‘
-        {.w_px = 7,     .glyph_index = 138},	// (
-        {.w_px = 7,     .glyph_index = 152},	// )
-        {.w_px = 7,     .glyph_index = 166},	// *
-        {.w_px = 10,    .glyph_index = 180},	// +
-        {.w_px = 5,     .glyph_index = 200},	// .
-        {.w_px = 6,     .glyph_index = 210},	// -
-        {.w_px = 5,     .glyph_index = 222},	// ,
-        {.w_px = 8,     .glyph_index = 232},	// /
-        {.w_px = 10,    .glyph_index = 248},	// 0
-        {.w_px = 7,     .glyph_index = 270},	// 1
-        {.w_px = 8,     .glyph_index = 284},	// 2
-        {.w_px = 8,     .glyph_index = 304},	// 3
-        {.w_px = 10,    .glyph_index = 322},	// 4
-        {.w_px = 8,     .glyph_index = 344},	// 5
-        {.w_px = 9,     .glyph_index = 362},	// 6
-        {.w_px = 10,    .glyph_index = 382},	// 7
-        {.w_px = 9,     .glyph_index = 402},	// 8
-        {.w_px = 9,     .glyph_index = 422},	// 9
-        {.w_px = 4,     .glyph_index = 442},	// :
-        {.w_px = 4,     .glyph_index = 452},	// ;
-        {.w_px = 8,     .glyph_index = 462},	// <
-        {.w_px = 10,    .glyph_index = 478},	// =
-        {.w_px = 8,     .glyph_index = 498},	// >
-        {.w_px = 9,     .glyph_index = 514},	// ?
-        {.w_px = 15,    .glyph_index = 532},	// @
-        {.w_px = 13,    .glyph_index = 562},	// A
-        {.w_px = 10,    .glyph_index = 588},	// B
-        {.w_px = 9,    .glyph_index = 610},		// C
-        {.w_px = 11,    .glyph_index = 630},	// D
-        {.w_px = 9,     .glyph_index = 654},	// E
-        {.w_px = 9,     .glyph_index = 674},	// F
-        {.w_px = 11,    .glyph_index = 694},	// G
-        {.w_px = 11,    .glyph_index = 718},	// H
-        {.w_px = 3,     .glyph_index = 744},	// I
-        {.w_px = 8,     .glyph_index = 754},	// J
-        {.w_px = 12,    .glyph_index = 770},	// K
-        {.w_px = 9,     .glyph_index = 794},	// L
-        {.w_px = 14,    .glyph_index = 814},	// M
-        {.w_px = 11,    .glyph_index = 842},	// N
-        {.w_px = 13,    .glyph_index = 866},	// O
-        {.w_px = 10,    .glyph_index = 892},	// P
-        {.w_px = 13,    .glyph_index = 914},	// Q
-        {.w_px = 11,    .glyph_index = 940},	// R
-        {.w_px = 10,    .glyph_index = 964},	// S
-        {.w_px = 11,    .glyph_index = 984},	// T
-        {.w_px = 12,    .glyph_index = 1008},	// U
-        {.w_px = 13,    .glyph_index = 1032},	// V
-        {.w_px = 17,    .glyph_index = 1058},	// W
-        {.w_px = 12,    .glyph_index = 1092},	// X
-        {.w_px = 13,    .glyph_index = 1116},	// Y
-        {.w_px = 11,    .glyph_index = 1142},	// Z
-        {.w_px = 7,     .glyph_index = 1164},	// [
-        {.w_px = 8,     .glyph_index = 1178},	// / (backslash)
-        {.w_px = 6,     .glyph_index = 1194},	// ]
-        {.w_px = 9,     .glyph_index = 1206},	// ^
-        {.w_px = 4,     .glyph_index = 1224},	// _
-        {.w_px = 6,     .glyph_index = 1232},	// `
-        {.w_px = 7,     .glyph_index = 1244},	// {
-        {.w_px = 4,     .glyph_index = 1258},	// |
-        {.w_px = 7,     .glyph_index = 1266},	// }
-        {.w_px = 8,     .glyph_index = 1280},	// ~
-        {.w_px = 10,    .glyph_index = 1296},	// flat glyph (♭)
-};
-
-
-
-
-
+inline constexpr std::array<Glyph, 70> kMetricBold13Glyphs{{
+        {.bitmap_index = 0, .width = 4},		// spacebar
+        {.bitmap_index = 8, .width = 5},		// !
+        {.bitmap_index = 18, .width = 7},		// “
+        {.bitmap_index = 32, .width = 13},		// #
+        {.bitmap_index = 58, .width = 10},		// $
+        {.bitmap_index = 78, .width = 14},		// %
+        {.bitmap_index = 106, .width = 12},	// &
+        {.bitmap_index = 130, .width = 4},	// ‘
+        {.bitmap_index = 138, .width = 7},	// (
+        {.bitmap_index = 152, .width = 7},	// )
+        {.bitmap_index = 166, .width = 7},	// *
+        {.bitmap_index = 180, .width = 10},	// +
+        {.bitmap_index = 200, .width = 5},	// .
+        {.bitmap_index = 210, .width = 6},	// -
+        {.bitmap_index = 222, .width = 5},	// ,
+        {.bitmap_index = 232, .width = 8},	// /
+        {.bitmap_index = 248, .width = 10},	// 0
+        {.bitmap_index = 270, .width = 7},	// 1
+        {.bitmap_index = 284, .width = 8},	// 2
+        {.bitmap_index = 304, .width = 8},	// 3
+        {.bitmap_index = 322, .width = 10},	// 4
+        {.bitmap_index = 344, .width = 8},	// 5
+        {.bitmap_index = 362, .width = 9},	// 6
+        {.bitmap_index = 382, .width = 10},	// 7
+        {.bitmap_index = 402, .width = 9},	// 8
+        {.bitmap_index = 422, .width = 9},	// 9
+        {.bitmap_index = 442, .width = 4},	// :
+        {.bitmap_index = 452, .width = 4},	// ;
+        {.bitmap_index = 462, .width = 8},	// <
+        {.bitmap_index = 478, .width = 10},	// =
+        {.bitmap_index = 498, .width = 8},	// >
+        {.bitmap_index = 514, .width = 9},	// ?
+        {.bitmap_index = 532, .width = 15},	// @
+        {.bitmap_index = 562, .width = 13},	// A
+        {.bitmap_index = 588, .width = 10},	// B
+        {.bitmap_index = 610, .width = 9},		// C
+        {.bitmap_index = 630, .width = 11},	// D
+        {.bitmap_index = 654, .width = 9},	// E
+        {.bitmap_index = 674, .width = 9},	// F
+        {.bitmap_index = 694, .width = 11},	// G
+        {.bitmap_index = 718, .width = 11},	// H
+        {.bitmap_index = 744, .width = 3},	// I
+        {.bitmap_index = 754, .width = 8},	// J
+        {.bitmap_index = 770, .width = 12},	// K
+        {.bitmap_index = 794, .width = 9},	// L
+        {.bitmap_index = 814, .width = 14},	// M
+        {.bitmap_index = 842, .width = 11},	// N
+        {.bitmap_index = 866, .width = 13},	// O
+        {.bitmap_index = 892, .width = 10},	// P
+        {.bitmap_index = 914, .width = 13},	// Q
+        {.bitmap_index = 940, .width = 11},	// R
+        {.bitmap_index = 964, .width = 10},	// S
+        {.bitmap_index = 984, .width = 11},	// T
+        {.bitmap_index = 1008, .width = 12},	// U
+        {.bitmap_index = 1032, .width = 13},	// V
+        {.bitmap_index = 1058, .width = 17},	// W
+        {.bitmap_index = 1092, .width = 12},	// X
+        {.bitmap_index = 1116, .width = 13},	// Y
+        {.bitmap_index = 1142, .width = 11},	// Z
+        {.bitmap_index = 1164, .width = 7},	// [
+        {.bitmap_index = 1178, .width = 8},	// / (backslash)
+        {.bitmap_index = 1194, .width = 6},	// ]
+        {.bitmap_index = 1206, .width = 9},	// ^
+        {.bitmap_index = 1224, .width = 4},	// _
+        {.bitmap_index = 1232, .width = 6},	// `
+        {.bitmap_index = 1244, .width = 7},	// {
+        {.bitmap_index = 1258, .width = 4},	// |
+        {.bitmap_index = 1266, .width = 7},	// }
+        {.bitmap_index = 1280, .width = 8},	// ~
+        {.bitmap_index = 1296, .width = 10},	// flat glyph (♭)
+}};
 
 /***********************************************************************************
 * Metric-Bold.otf 20 px Font in U+0020 ( ) .. U+007f ()  range with 1 bpp
@@ -2243,7 +2218,7 @@ const lv_font_glyph_dsc_t font_metric_bold_13px_desc[] = {
 
 // Scale 160, base line offset 6.
 /*Store the image of the letters (glyph)*/
-const uint8_t font_metric_bold_20px[] = {
+inline constexpr std::array<uint8_t, 3018> kMetricBold20Bitmap{
 
         0b00000000, 0b00000000, 0b00000000,		// (spacebar)
         0b00000000, 0b00000000, 0b00000000,
@@ -3322,77 +3297,78 @@ const uint8_t font_metric_bold_20px[] = {
         0b00000000, 0b11111000, 0b00000001,
 };
 
-
 /*Store the glyph descriptions*/
-const lv_font_glyph_dsc_t font_metric_bold_20px_desc[] = {
-        {.w_px = 6,     .glyph_index = 0},		// spacebar
-        {.w_px = 7,     .glyph_index = 18},		// !
-        {.w_px = 10,    .glyph_index = 39},		// “
-        {.w_px = 19,    .glyph_index = 69},		// #
-        {.w_px = 15,    .glyph_index = 129},	// $
-        {.w_px = 21,    .glyph_index = 174},	// %
-        {.w_px = 20,    .glyph_index = 237},	// &
-        {.w_px = 5,     .glyph_index = 297},	// ‘
-        {.w_px = 11,    .glyph_index = 312},	// (
-        {.w_px = 10,    .glyph_index = 345},	// )
-        {.w_px = 11,    .glyph_index = 375},	// *
-        {.w_px = 16,    .glyph_index = 408},	// +
-        {.w_px = 5,     .glyph_index = 456},	// .
-        {.w_px = 8,     .glyph_index = 477},	// -
-        {.w_px = 7,     .glyph_index = 501},	// ,
-        {.w_px = 12,    .glyph_index = 522},	// /
-        {.w_px = 16,    .glyph_index = 558},	// 0
-        {.w_px = 10,    .glyph_index = 612},	// 1
-        {.w_px = 14,    .glyph_index = 642},	// 2
-        {.w_px = 13,    .glyph_index = 687},	// 3
-        {.w_px = 17,    .glyph_index = 729},	// 4
-        {.w_px = 13,    .glyph_index = 780},	// 5
-        {.w_px = 14,    .glyph_index = 825},	// 6
-        {.w_px = 16,    .glyph_index = 873},	// 7
-        {.w_px = 15,    .glyph_index = 921},	// 8
-        {.w_px = 14,    .glyph_index = 969},	// 9
-        {.w_px = 7,     .glyph_index = 1017},	// :
-        {.w_px = 7,     .glyph_index = 1038},	// ;
-        {.w_px = 12,    .glyph_index = 1059},	// <
-        {.w_px = 16,    .glyph_index = 1095},	// =
-        {.w_px = 12,    .glyph_index = 1143},	// >
-        {.w_px = 14,    .glyph_index = 1179},	// ?
-        {.w_px = 24,    .glyph_index = 1221},	// @
-        {.w_px = 19,    .glyph_index = 1293},	// A
-        {.w_px = 16,    .glyph_index = 1356},	// B
-        {.w_px = 15,    .glyph_index = 1404},	// C
-        {.w_px = 17,    .glyph_index = 1452},	// D
-        {.w_px = 14,    .glyph_index = 1506},	// E
-        {.w_px = 13,    .glyph_index = 1551},	// F
-        {.w_px = 17,    .glyph_index = 1596},	// G
-        {.w_px = 18,    .glyph_index = 1650},	// H
-        {.w_px = 6,     .glyph_index = 1707},	// I
-        {.w_px = 13,    .glyph_index = 1725},	// J
-        {.w_px = 18,    .glyph_index = 1764},	// K
-        {.w_px = 15,    .glyph_index = 1818},	// L
-        {.w_px = 21,    .glyph_index = 1863},	// M
-        {.w_px = 18,    .glyph_index = 1926},	// N
-        {.w_px = 19,    .glyph_index = 1980},	// O
-        {.w_px = 17,    .glyph_index = 2040},	// P
-        {.w_px = 20,    .glyph_index = 2091},	// Q
-        {.w_px = 18,    .glyph_index = 2151},	// R
-        {.w_px = 15,    .glyph_index = 2205},	// S
-        {.w_px = 17,    .glyph_index = 2253},	// T
-        {.w_px = 17,    .glyph_index = 2307},	// U
-        {.w_px = 20,    .glyph_index = 2361},	// V
-        {.w_px = 26,    .glyph_index = 2421},	// W
-        {.w_px = 20,    .glyph_index = 2499},	// X
-        {.w_px = 20,    .glyph_index = 2559},	// Y
-        {.w_px = 16,    .glyph_index = 2619},	// Z
-        {.w_px = 9,     .glyph_index = 2670},	// [
-        {.w_px = 12,    .glyph_index = 2697},	// / (backslash)
-        {.w_px = 10,    .glyph_index = 2733},	// ]
-        {.w_px = 14,    .glyph_index = 2763},	// ^
-        {.w_px = 6,     .glyph_index = 2805},	// _
-        {.w_px = 8,     .glyph_index = 2823},	// `
-        {.w_px = 12,    .glyph_index = 2847},	// {
-        {.w_px = 5,     .glyph_index = 2883},	// |
-        {.w_px = 12,    .glyph_index = 2898},	// }
-        {.w_px = 12,    .glyph_index = 2934},	// ~
-        {.w_px = 16,    .glyph_index = 2970},	// flat glyph (♭)
-};
+inline constexpr std::array<Glyph, 70> kMetricBold20Glyphs{{
+        {.bitmap_index = 0, .width = 6},		// spacebar
+        {.bitmap_index = 18, .width = 7},		// !
+        {.bitmap_index = 39, .width = 10},		// “
+        {.bitmap_index = 69, .width = 19},		// #
+        {.bitmap_index = 129, .width = 15},	// $
+        {.bitmap_index = 174, .width = 21},	// %
+        {.bitmap_index = 237, .width = 20},	// &
+        {.bitmap_index = 297, .width = 5},	// ‘
+        {.bitmap_index = 312, .width = 11},	// (
+        {.bitmap_index = 345, .width = 10},	// )
+        {.bitmap_index = 375, .width = 11},	// *
+        {.bitmap_index = 408, .width = 16},	// +
+        {.bitmap_index = 456, .width = 5},	// .
+        {.bitmap_index = 477, .width = 8},	// -
+        {.bitmap_index = 501, .width = 7},	// ,
+        {.bitmap_index = 522, .width = 12},	// /
+        {.bitmap_index = 558, .width = 16},	// 0
+        {.bitmap_index = 612, .width = 10},	// 1
+        {.bitmap_index = 642, .width = 14},	// 2
+        {.bitmap_index = 687, .width = 13},	// 3
+        {.bitmap_index = 729, .width = 17},	// 4
+        {.bitmap_index = 780, .width = 13},	// 5
+        {.bitmap_index = 825, .width = 14},	// 6
+        {.bitmap_index = 873, .width = 16},	// 7
+        {.bitmap_index = 921, .width = 15},	// 8
+        {.bitmap_index = 969, .width = 14},	// 9
+        {.bitmap_index = 1017, .width = 7},	// :
+        {.bitmap_index = 1038, .width = 7},	// ;
+        {.bitmap_index = 1059, .width = 12},	// <
+        {.bitmap_index = 1095, .width = 16},	// =
+        {.bitmap_index = 1143, .width = 12},	// >
+        {.bitmap_index = 1179, .width = 14},	// ?
+        {.bitmap_index = 1221, .width = 24},	// @
+        {.bitmap_index = 1293, .width = 19},	// A
+        {.bitmap_index = 1356, .width = 16},	// B
+        {.bitmap_index = 1404, .width = 15},	// C
+        {.bitmap_index = 1452, .width = 17},	// D
+        {.bitmap_index = 1506, .width = 14},	// E
+        {.bitmap_index = 1551, .width = 13},	// F
+        {.bitmap_index = 1596, .width = 17},	// G
+        {.bitmap_index = 1650, .width = 18},	// H
+        {.bitmap_index = 1707, .width = 6},	// I
+        {.bitmap_index = 1725, .width = 13},	// J
+        {.bitmap_index = 1764, .width = 18},	// K
+        {.bitmap_index = 1818, .width = 15},	// L
+        {.bitmap_index = 1863, .width = 21},	// M
+        {.bitmap_index = 1926, .width = 18},	// N
+        {.bitmap_index = 1980, .width = 19},	// O
+        {.bitmap_index = 2040, .width = 17},	// P
+        {.bitmap_index = 2091, .width = 20},	// Q
+        {.bitmap_index = 2151, .width = 18},	// R
+        {.bitmap_index = 2205, .width = 15},	// S
+        {.bitmap_index = 2253, .width = 17},	// T
+        {.bitmap_index = 2307, .width = 17},	// U
+        {.bitmap_index = 2361, .width = 20},	// V
+        {.bitmap_index = 2421, .width = 26},	// W
+        {.bitmap_index = 2499, .width = 20},	// X
+        {.bitmap_index = 2559, .width = 20},	// Y
+        {.bitmap_index = 2619, .width = 16},	// Z
+        {.bitmap_index = 2670, .width = 9},	// [
+        {.bitmap_index = 2697, .width = 12},	// / (backslash)
+        {.bitmap_index = 2733, .width = 10},	// ]
+        {.bitmap_index = 2763, .width = 14},	// ^
+        {.bitmap_index = 2805, .width = 6},	// _
+        {.bitmap_index = 2823, .width = 8},	// `
+        {.bitmap_index = 2847, .width = 12},	// {
+        {.bitmap_index = 2883, .width = 5},	// |
+        {.bitmap_index = 2898, .width = 12},	// }
+        {.bitmap_index = 2934, .width = 12},	// ~
+        {.bitmap_index = 2970, .width = 16},	// flat glyph (♭)
+}};
+
+} // namespace deluge::ui::gfx::oled::faces

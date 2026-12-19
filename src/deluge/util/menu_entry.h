@@ -48,7 +48,7 @@
 /// **The load-bearing fact:** `src/deluge/util` is *itself* inside `check_layer_rules.py`'s
 /// `NON_UI` glob (`src/deluge/{model,playback,processing,storage,io,modulation,memory,sync,util,
 /// dsp}/**`). So this header is judged by the very rule the split is about, and it passes on its
-/// own terms -- it includes only `definitions_cxx.hpp`, `ui/gfx/grid/rgb.h` and `<cstdint>`, and forward-declares
+/// own terms -- it includes only `definitions_cxx.hpp`, `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares
 /// `class Clip`. Every `src/ui/scenes` and `gui/` dependency stays in `gui/ui/menu_entry.cpp`, where the rule would
 /// judge it if it moved.
 ///
@@ -77,9 +77,10 @@
 ///     items (`origin/main:src/deluge/gui/menu_item/defaults/screensaver.h`), `Screensaver::settingsChanged()`.
 
 #include "board_layout.hpp"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 class Clip;
 
@@ -224,12 +225,12 @@ bool editKitAffectEntire();
 ///        sound (a synth, a kit's own effects, a kit row with a sound drum) is asked whether each item is relevant.
 ///        The clip's affect-entire picks the table; whether an item is asked as on the kit's own effects is the
 ///        kit-global latch (`menuKitGlobalFx`), clear right after a menu close and set once a pad press latches.
-void renderClipShortcutsOverview(RGB image[][kDisplayWidth + kSideBarWidth],
+void renderClipShortcutsOverview(deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);
 
 /// @brief The overview's colours alone, `[y][x]`, with no greyout or send: what the audio clip scene paints, through
 ///        `RootViews::clip_shortcut_overview`.
-void clipShortcutsOverviewColours(RGB colours[kDisplayHeight][kDisplayWidth]);
+void clipShortcutsOverviewColours(deluge::ui::gfx::Color colours[kDisplayHeight][kDisplayWidth]);
 
 /// @brief Shift + the keyboard's DX column pad for operator @p op: `DxParam::openForOpOrGlobal` under the menu.
 ///

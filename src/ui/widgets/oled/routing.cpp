@@ -1,8 +1,5 @@
 #include "ui/widgets/oled/routing.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
@@ -13,6 +10,10 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -39,20 +40,17 @@ int32_t place_value(int32_t exponent) {
 	return v;
 }
 
-/// @brief The face legacy draws both widgets' text in.
+/// @brief The font the switch's slot labels are drawn in: legacy's `kTextSpacingY` (9), the Apple face in its 9-row
+///        line.
 ///
-/// Legacy passes `kTextSpacingX` for the advance in both blocks, but two *different* heights: `kTextSizeYUpdated` (7)
-/// for the diagram's stage labels (`PatchCableStrength::renderOLED` in
-/// `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`) and `kTextSpacingY` (9) for the switch's slot
-/// labels. `FontId::Apple7` is the height-9 spelling (`ui/widgets/core/metrics.h`'s `text_height_of` note), so only the
-/// diagram needs `kApple7Height7YAdjust` -- which is exactly why that constant is caller-side, and why this file
-/// applies it in one place and not the other.
-constexpr gfx::oled::FontId kFace = gfx::oled::FontId::Apple7;
+/// The diagram's stage labels are drawn at `kTextSizeYUpdated` (7) instead (`PatchCableStrength::renderOLED` in
+/// `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`): the same face in its 7-row line, one row higher.
+constexpr gfx::oled::FontId kFace = gfx::oled::FontId::Apple7Padded;
 
-/// @brief `Canvas::drawString(s, x, y, kTextSpacingX, kTextSizeYUpdated)` at a legacy height of 7.
+/// @brief `Canvas::drawString(s, x, y, kTextSpacingX, kTextSizeYUpdated)`: the Apple face in its 7-row line.
 void stage_label(OledFrame& f, Rect rect, int32_t x, int32_t y, std::string_view s) {
-	text(f, Rect{x, y + core::kApple7Height7YAdjust, rect.right() - x, gfx::oled::kTextSpacingY}, s,
-	     TextStyle{.font = kFace});
+	text(f, Rect{.x = x, .y = y, .w = rect.right() - x, .h = gfx::oled::font(gfx::oled::FontId::Apple7).line_height}, s,
+	     TextStyle{.font = gfx::oled::FontId::Apple7});
 }
 
 } // namespace
@@ -79,7 +77,7 @@ void routing_chain(OledFrame& f, Rect rect, std::span<const std::string_view> st
 
 		// The drop to the destination, and its arrowhead.
 		f.vline(left + 3, y + 2, y + 5);
-		f.icon(gfx::oled::icons::arrowDown, left + 1, y + 6);
+		f.icon(gfx::oled::icons::arrow_down, left + 1, y + 6);
 		y += 16;
 
 		stage_label(f, rect, left, y, stages[1]); // The destination label.
@@ -98,7 +96,7 @@ void routing_chain(OledFrame& f, Rect rect, std::span<const std::string_view> st
 	const int32_t elbow_y = y + (y_spacing << 1);
 	f.vline(left + 4, y + 1, elbow_y);
 	f.hline(elbow_y, left + 4, left + spacing_x * 2 + 4);
-	f.icon(gfx::oled::icons::arrowRight, left + 3 + spacing_x, elbow_y - 2);
+	f.icon(gfx::oled::icons::arrow_right, left + 3 + spacing_x, elbow_y - 2);
 	y += y_spacing - 1;
 
 	stage_label(f, rect, left + spacing_x * 2, y - 3, stages[1]); // The middle stage label.
@@ -106,7 +104,7 @@ void routing_chain(OledFrame& f, Rect rect, std::span<const std::string_view> st
 
 	// The drop from stage 1 to the destination.
 	f.vline(left + spacing_x * 2 + 4, y - 2, y + 2);
-	f.icon(gfx::oled::icons::arrowDown, left + spacing_x * 2 + 2, y);
+	f.icon(gfx::oled::icons::arrow_down, left + spacing_x * 2 + 2, y);
 	y += y_spacing;
 
 	stage_label(f, rect, left, y, stages[2]); // The destination label.

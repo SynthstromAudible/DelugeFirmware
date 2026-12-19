@@ -15,15 +15,26 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief `Canvas`: a 1-bpp page-major drawing surface over caller-provided storage, and `OwnedCanvas`, one that
+///        owns its framebuffer.
 
-#include "ui/gfx/contract.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
-
+export module deluge.ui.gfx.oled.canvas;
 import std.compat;
 
-namespace deluge::ui::gfx::oled {
+export import deluge.ui.gfx.oled.font;
+export import deluge.ui.gfx.oled.geometry;
+import deluge.base.contract;
+
+export namespace deluge::ui::gfx::oled {
+
+/// @brief 1-bpp column-major bitmap: `width` columns of `num_bytes_tall` bytes, bit 0 = top row.
+struct Icon {
+	const uint8_t* data;
+	uint8_t width;
+	uint8_t height;
+	uint8_t num_bytes_tall;
+};
 
 enum class BorderRadius : uint8_t {
 	Small = 0, //< 1px
@@ -59,19 +70,19 @@ public:
 	///
 	/// @pre `storage.size() >= g.bytes()`. A shorter span is a programming error, not a runtime
 	///      condition to recover from -- the canvas would index off the end of it on the first
-	///      draw call. Enforced below via DELUGE_GFX_CONTRACT.
-	Canvas(std::span<uint8_t> storage, Geometry g) : geometry_(g) {
+	///      draw call. Enforced below via `deluge::base::expects`.
+	constexpr Canvas(std::span<uint8_t> storage, Geometry g) : geometry_(g) {
 		// Body form rather than a member initialiser so the check runs FIRST: `storage.first(n)`
 		// with n > storage.size() is itself undefined, so it must not happen before the check.
-		// DELUGE_GFX_CONTRACT, not assert: this survives -DNDEBUG. See ui/gfx/contract.h.
-		DELUGE_GFX_CONTRACT(storage.size() >= g.bytes());
+		// `expects`, not assert: this survives -DNDEBUG.
+		deluge::base::expects(storage.size() >= g.bytes());
 		bytes_ = storage.first(g.bytes());
 		clip_box_ = whole_canvas();
 	}
 
 	/// @brief The geometry this canvas was built with.
 	/// @return The canvas's geometry.
-	Geometry geometry() const { return geometry_; }
+	[[nodiscard]] constexpr Geometry geometry() const { return geometry_; }
 
 	/// @{
 	/// @name Clipping
@@ -104,25 +115,25 @@ public:
 	/// Unclamped -- this returns what was passed in, so a caller (\ref
 	/// deluge::ui::widgets::oled::ClipScope) can save and restore it.
 	/// @return The current clip rectangle, or `std::nullopt`.
-	std::optional<Rect> clip() const { return clip_; }
+	[[nodiscard]] constexpr std::optional<Rect> clip() const { return clip_; }
 	/// @}
 
 	/// @brief The framebuffer, page-major (see class documentation for the byte layout).
 	/// @return The framebuffer bytes.
-	std::span<uint8_t> bytes() { return bytes_; }
+	constexpr std::span<uint8_t> bytes() { return bytes_; }
 	/// @copydoc bytes()
-	std::span<const uint8_t> bytes() const { return bytes_; }
+	[[nodiscard]] constexpr std::span<const uint8_t> bytes() const { return bytes_; }
 
 	/// @brief The first byte of page \p p (i.e. of pixel rows `p * 8` to `p * 8 + 7`).
 	/// @param p Page index.
 	/// @return Pointer into the framebuffer at the start of that page.
-	uint8_t* page(uint32_t p) { return &bytes_[p * geometry_.width]; }
+	constexpr uint8_t* page(uint32_t p) { return &bytes_[p * geometry_.width]; }
 
 	/// @{
 	/// @name Rendering routines
 
 	/// @brief Clear the entire image -- or, when a clip is set, the clipped part of it.
-	void clear() {
+	constexpr void clear() {
 		if (clip_.has_value()) {
 			clear_area_exact(clip_box_.min_x, clip_box_.min_y, clip_box_.max_x, clip_box_.max_y);
 			return;
@@ -197,81 +208,78 @@ public:
 	/// @param radius Circle radius
 	void draw_circle(int32_t center_x, int32_t center_y, int32_t radius, bool fill = false);
 
-	/// @brief Draw a string.
+	/// @brief Draws a string in @p f: each glyph at its own width, with the font's spacing and kerning.
 	///
-	/// @param str The string
-	/// @param pixel_x X coordinate of the left side of the string
-	/// @param pixel_y Y coordinate of the top side of the string
-	/// @param text_width Base width in pixels of each character
-	/// @param text_height Height in pixels of each character
-	/// @param scroll_pos Offset in pixels representing how far the text has scrolled from the left.
+	/// @param str The string.
+	/// @param pixel_x X coordinate of the string's left edge.
+	/// @param pixel_y Y coordinate of the top of the string's line.
+	/// @param f The font.
+	/// @param scroll_pos Pixels the string has scrolled left: what lies before it is not drawn.
 	/// @param end_x Exclusive right edge, or \ref kEdge for the canvas width. Glyphs are clipped to it,
 	///              so nothing is drawn at or past end_x.
-	void draw_string(std::string_view str, int32_t pixel_x, int32_t pixel_y, int32_t text_width, int32_t text_height,
-	                 int32_t scroll_pos = 0, int32_t end_x = kEdge, bool use_text_width = false);
+	void draw_string(std::string_view str, int32_t pixel_x, int32_t pixel_y, FontId f, int32_t scroll_pos = 0,
+	                 int32_t end_x = kEdge);
 
-	/// @brief Draw a string, centered at the provided location.
+	/// @brief Draws a string in @p f, every character advancing exactly @p advance pixels with its glyph centred in
+	///        that width; the font's kerning still applies.
 	///
-	/// @param string A null-terminated C string
-	/// @param pixel_y Y coordinate of the top side of the string
-	/// @param text_width Base width in pixels of each character
-	/// @param text_height Height in pixels of each character
-	/// @param centre_pos X coordinate to centre on, or \ref kCentre for the canvas centre
-	void draw_string_centred(char const* string, int32_t pixel_y, int32_t text_width, int32_t text_height,
-	                         int32_t centre_pos = kCentre);
+	/// @param str The string.
+	/// @param pixel_x X coordinate of the string's left edge.
+	/// @param pixel_y Y coordinate of the top of the string's line.
+	/// @param f The font.
+	/// @param advance Each character's advance in pixels.
+	/// @param scroll_pos Pixels the string has scrolled left: what lies before it is not drawn.
+	/// @param end_x Exclusive right edge, or \ref kEdge for the canvas width.
+	void draw_string_fixed_advance(std::string_view str, int32_t pixel_x, int32_t pixel_y, FontId f, int32_t advance,
+	                               int32_t scroll_pos = 0, int32_t end_x = kEdge);
 
-	/// Draw a string, centered between the provided start_x and start_x + total_width
+	/// @brief Draws a string in @p f centred on @p centre_x.
 	///
-	/// @param string A null-terminated C string
-	/// @param start_x Beginning X coordinate for center calculation
-	/// @param start_y Y coordinate of the top side of the string
-	/// @param text_spacing_y Height in pixels of each character; the font at that height sets the width
-	/// @param total_width Total width for center calculation
-	void draw_string_centered(char const* string, int32_t start_x, int32_t start_y, int32_t text_spacing_y,
-	                          int32_t total_width);
+	/// @param str The string.
+	/// @param pixel_y Y coordinate of the top of the string's line.
+	/// @param f The font.
+	/// @param centre_x X coordinate to centre on, or \ref kCentre for the canvas centre.
+	void draw_string_centred(std::string_view str, int32_t pixel_y, FontId f, int32_t centre_x = kCentre);
 
-	/// Draw a string, reducing its height so the string fits within the specified width
+	/// @brief Draws a string in @p f centred in a box: trims from the end (at most 24 characters considered) until it
+	///        fits inside @p box_width less 3 pixels, then centres; an odd leftover pixel goes on the left.
 	///
-	/// @param string A null-terminated C string
-	/// @param pixel_y The Y coordinate of the top of the string
-	/// @param text_width Requested width for each character in the string
-	/// @param text_height Requested height for each character in the string
-	void draw_string_centred_shrink_if_necessary(char const* string, int32_t pixel_y, int32_t text_width,
-	                                             int32_t text_height);
+	/// @param str The string.
+	/// @param box_x X coordinate of the box's left edge.
+	/// @param pixel_y Y coordinate of the top of the string's line.
+	/// @param f The font.
+	/// @param box_width The box's width in pixels.
+	void draw_string_fitted(std::string_view str, int32_t box_x, int32_t pixel_y, FontId f, int32_t box_width);
 
-	/// @brief Draw a string, aligned to the right.
+	/// @brief Draws a string in @p f centred across the canvas, in a smaller font at a fixed advance when @p f's
+	///        nominal advance would not fit it.
 	///
-	/// @param string A null-terminated C string
-	/// @param pixel_y The Y coordinate of the top of the string
-	/// @param text_width The width for each character in the string
-	/// @param text_height The height for each character in the string
-	/// @param right_pos X coordinate, exclusive, of the rightmost pixel to use for the string, or
-	///                  \ref kEdge for the canvas width
-	void draw_string_align_right(char const* string, int32_t pixel_y, int32_t text_width, int32_t text_height,
-	                             int32_t right_pos = kEdge);
+	/// The smaller font is the largest whose line is no taller than @p f's line scaled by the advance that fits; the
+	/// string is moved down by half the height it lost.
+	/// @param str The string.
+	/// @param pixel_y Y coordinate of the top of @p f's line.
+	/// @param f The font, when it fits.
+	void draw_string_centred_shrink_if_necessary(std::string_view str, int32_t pixel_y, FontId f);
 
-	/// Draw a single character
-	void draw_char(uint8_t the_char, int32_t pixel_x, int32_t pixel_y, int32_t spacing_x, int32_t text_height,
+	/// @brief Draws a string in @p f ending at @p right_x.
+	///
+	/// @param str The string.
+	/// @param pixel_y Y coordinate of the top of the string's line.
+	/// @param f The font.
+	/// @param right_x Exclusive X coordinate of the string's right edge, or \ref kEdge for the canvas width.
+	void draw_string_align_right(std::string_view str, int32_t pixel_y, FontId f, int32_t right_x = kEdge);
+
+	/// @brief Draws one character in @p f, its glyph centred in a box @p box_width wide.
+	///
+	/// @param the_char The character.
+	/// @param pixel_x X coordinate of the box's left edge.
+	/// @param pixel_y Y coordinate of the top of the character's line.
+	/// @param f The font.
+	/// @param box_width The box's width in pixels.
+	/// @param scroll_pos Columns of the glyph scrolled off its left.
+	/// @param end_x Exclusive right edge, or \ref kEdge for the canvas width.
+	void draw_char(uint8_t the_char, int32_t pixel_x, int32_t pixel_y, FontId f, int32_t box_width,
 	               int32_t scroll_pos = 0, int32_t end_x = kEdge);
-
-	/// Return width of a single character with a given character height
-	///
-	/// @param the_char A single character
-	/// @param text_height The height of the character
-	int32_t get_char_width_in_pixels(uint8_t the_char, int32_t text_height);
-
-	/// Returns spacing in pixels between characters drawn in a string
-	///
-	/// @param the_char A single character
-	/// @param text_height The height of the character (to distinguish between non-bold and bold characters)
-	/// @param is_last_char a boolean to specify whether any char's follow this char
-	int32_t get_char_spacing_in_pixels(uint8_t the_char, int32_t text_height, bool is_last_char);
-
-	/// Returns width of a string in pixels
-	///
-	/// @param string A null-terminated C string
-	/// @param text_height The height for each character in the string
-	int32_t get_string_width_in_pixels(char const* string, int32_t text_height);
 
 	/// Draw a "graphic".
 	///
@@ -330,6 +338,11 @@ public:
 	/// @}
 
 private:
+	/// The body of draw_string and draw_string_fixed_advance: each character advances @p fixed_advance when it
+	/// holds a value, else its own width and spacing with kerning.
+	void draw_run(std::string_view str, int32_t pixel_x, int32_t pixel_y, FontId f,
+	              std::optional<int32_t> fixed_advance, int32_t scroll_pos, int32_t end_x);
+
 	/// The region a drawing routine may touch: the clip intersected with the canvas, as four
 	/// *inclusive* coordinates. Resolved once when the clip is set rather than per pixel, so the
 	/// byte loops below cost one extra compare (or one extra `&`) and never touch a
@@ -338,7 +351,9 @@ private:
 		int32_t min_x, min_y, max_x, max_y;
 	};
 
-	ClipBox whole_canvas() const { return ClipBox{0, 0, geometry_.width - 1, geometry_.height - 1}; }
+	[[nodiscard]] constexpr ClipBox whole_canvas() const {
+		return ClipBox{.min_x = 0, .min_y = 0, .max_x = geometry_.width - 1, .max_y = geometry_.height - 1};
+	}
 
 	/// Which bits of \p page the clip lets through, bit `b` being row `page * 8 + b`. 0xFF when
 	/// the whole page is inside, 0 when none of it is. This is how the blitting routines --
@@ -361,7 +376,7 @@ private:
 ///
 /// == CACHE_LINE_SIZE in board_config.h (RZ/A1, 32-byte line); gfx must not include that header.
 /// Revisit for a board with a 64-byte line.
-constexpr size_t kFramebufferAlignment = 32;
+inline constexpr size_t kFramebufferAlignment = 32;
 
 /// @brief A \ref Canvas that owns its (statically sized, aligned) storage.
 ///
