@@ -65,7 +65,7 @@ public:
 
 	/// @brief The payload, to write: a default one when the record holds none, a copy while anything else holds it.
 	/// @throws The model's out-of-memory exception when the payload cannot be made; the record is then unchanged.
-	[[nodiscard]] RecordWriter<T> write() { return RecordWriter<T>{own(), nullptr, nullptr, nullptr}; }
+	[[nodiscard]] RecordWriter<T> write() { return RecordWriter<T>{own().first, nullptr, nullptr, nullptr}; }
 
 	/// @brief The record holds @p version (none when empty). The version let go of is freed here when nothing else
 	/// holds it.
@@ -82,14 +82,16 @@ private:
 	template <class Key, class U>
 	friend class RecordStore;
 
-	[[nodiscard]] T& own() {
-		if (!version_ || !version_.unique()) {
+	/// @return The payload, to write, and whether it was made or copied (so it is at another address).
+	[[nodiscard]] std::pair<T&, bool> own() {
+		const bool moves = !version_ || !version_.unique();
+		if (moves) {
 			Shared<T> fresh = version_ ? Shared<T>::make(*version_) : Shared<T>::make();
 			const EditGuard guard{ModelEdit::Nodes};
 			version_.swap(fresh);
 		}
 		note_record_write();
-		return version_.mutate();
+		return {version_.mutate(), moves};
 	}
 
 	Shared<T> version_;
@@ -181,14 +183,17 @@ public:
 		if (this != &other) {
 			const EditGuard guard{ModelEdit::Records};
 			records_ = other.records_;
+			renew();
 		}
 		return *this;
 	}
-	RecordStore(RecordStore&& other) noexcept : records_{std::move(other.records_)} {}
+	RecordStore(RecordStore&& other) noexcept : records_{std::move(other.records_)} { other.renew(); }
 	RecordStore& operator=(RecordStore&& other) noexcept {
 		if (this != &other) {
 			const EditGuard guard{ModelEdit::Records};
 			records_ = std::move(other.records_);
+			renew();
+			other.renew();
 		}
 		return *this;
 	}
@@ -213,6 +218,10 @@ public:
 	}
 	/// @return How many records the store holds.
 	[[nodiscard]] std::size_t size() const { return records_.size(); }
+	/// @return The stamp of the store's last change that may have moved a payload: a record made, erased or restored,
+	///         or a held one copied by a write. A pointer read from the store stays good while the stamp holds; a
+	///         write to a payload nothing else holds keeps it.
+	[[nodiscard]] uint32_t stamp() const noexcept { return stamp_; }
 
 	/// @brief @p key's record, to write: made empty when absent, copied while anything else holds it.
 	/// @throws The model's out-of-memory exception when the record cannot be made; the store is then unchanged.
@@ -225,7 +234,10 @@ public:
 		}
 		try {
 			note(it->first, it->second.version());
-			T& payload = it->second.own();
+			auto [payload, moved] = it->second.own();
+			if (moved) {
+				renew();
+			}
 			return RecordWriter<T>{payload, written_ != nullptr ? &RecordStore::done : nullptr, &it->first, this};
 		} catch (...) {
 			if (made) {
@@ -249,6 +261,7 @@ public:
 			it = records_.try_emplace(key).first;
 		}
 		it->second.restore(std::move(version));
+		renew();
 		tell(it->first);
 	}
 
@@ -264,6 +277,7 @@ public:
 			const EditGuard guard{ModelEdit::Records};
 			records_.erase(it);
 		}
+		renew();
 		note_record_write();
 		tell(erased);
 	}
@@ -317,6 +331,7 @@ private:
 			note_unheld_record_edit();
 		}
 	}
+	void renew() noexcept { stamp_ = detail::next_map_stamp(); }
 	void tell(const Key& key) const {
 		if (written_ != nullptr) {
 			written_(key, context_);
@@ -324,6 +339,7 @@ private:
 	}
 
 	Map records_;
+	uint32_t stamp_{detail::next_map_stamp()};
 	OwnHook<Noted> noted_;
 	Written written_{nullptr};
 	void* context_{nullptr};

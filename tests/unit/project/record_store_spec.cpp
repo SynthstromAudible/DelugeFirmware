@@ -6,9 +6,11 @@
 
 #include "model_hooks_for_tests.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <new>
 #include <utility>
+#include <vector>
 
 #include "project/shared.h"
 
@@ -167,6 +169,36 @@ describe record_store_spec_body("an owner record store", ${
 		unguarded = counts.unguarded_edits;
 		store.restore(1, held);
 		expect(std::pair{counts.edits - edits, counts.unguarded_edits - unguarded}).to_equal(std::pair{1, 0}, "restore");
+	});
+
+	it("renews its stamp when a record's payload may move, and keeps it for an in-place write", _ {
+		Store store = store_with(3);
+		const uint32_t made = store.stamp();
+		{
+			const LaneWriteScope scope{LaneWrite::Edit};
+			store.write(1)->x = 4;
+		}
+		expect(store.stamp()).to_equal(made, "a write to a record nothing else holds keeps the payload where it is");
+		std::vector<uint32_t> stamps{made};
+		const Shared<Payload> held = store.version(1);
+		{
+			const LaneWriteScope scope{LaneWrite::Edit};
+			store.write(1)->x = 5;
+		}
+		stamps.push_back(store.stamp());
+		{
+			const LaneWriteScope scope{LaneWrite::Undo};
+			store.restore(1, held);
+		}
+		stamps.push_back(store.stamp());
+		{
+			const LaneWriteScope scope{LaneWrite::Undo};
+			store.erase(1);
+		}
+		stamps.push_back(store.stamp());
+		std::ranges::sort(stamps);
+		const auto distinct = std::distance(stamps.begin(), std::ranges::unique(stamps).begin());
+		expect(distinct).to_equal(4, "a held write's copy, a restore and an erase each renew it");
 	});
 
 	it("keeps a single record the same way", _ {
