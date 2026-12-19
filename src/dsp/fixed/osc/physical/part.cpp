@@ -194,6 +194,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		saved.period_samples = computed.period_samples;
 		saved.loop_samples = computed.loop_samples;
 		saved.allpass = computed.allpass;
+		saved.allpass2 = computed.allpass2;
 		saved.period_input = effectivePeriod;
 		saved.damping = effectiveDamping;
 		saved.tone = effectiveTone;
@@ -213,6 +214,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	    .period_samples = saved.period_samples,
 	    .loop_samples = saved.loop_samples,
 	    .allpass = saved.allpass,
+	    .allpass2 = saved.allpass2,
 	};
 }
 
@@ -468,10 +470,11 @@ constexpr uint32_t kResumBlocks = 32;
 /// And after it: its new samples counted in, or the whole window summed afresh (resum_energy()). Returns the string's
 /// energy: its window's, the sample just past it in as much as the period's @p fraction past the window (or a bright
 /// string's pulse, crossing the window's end as the period's fraction carries it round, comes and goes by a sample's
-/// worth), and its allpass's (its state q's q² / (1 − @p allpass²): energy it's holding, which with the line's is what
-/// the loop keeps, losses aside, however a stiff string's dispersion reshapes its period)
+/// worth), and its allpasses' (each one's state q's q² / (1 − a²), a its coefficient in @p coeffs: energy it's holding,
+/// which with the line's is what the loop keeps, losses aside, however a stiff string's dispersion reshapes its period)
 [[gnu::always_inline]] inline float string_energy_after(ResonatorState& resonator, const float* line, uint32_t start,
-                                                        int32_t n, uint32_t window, float fraction, float allpass) {
+                                                        int32_t n, uint32_t window, float fraction,
+                                                        const StringCoeffs& coeffs) {
 	const uint32_t end = ring_wrap(start + static_cast<uint32_t>(n));
 	if (resum_energy(resonator, n, window)) {
 		resonator.window_squares = ring_squares(line, ring_back(end, window), window);
@@ -484,8 +487,12 @@ constexpr uint32_t kResumBlocks = 32;
 	resonator.window = window;
 	const float edge = line[ring_back(end, window + 1)];
 	const float q = resonator.allpass;
+	const float q2 = resonator.allpass2;
+	const float a = coeffs.allpass;
+	const float b = coeffs.allpass2;
 	return resonator.window_squares + (fraction * edge * edge)
-	       + (q * q * neon::reciprocal<2>(Argon<float>{1.f - (allpass * allpass)}).GetLane<0>());
+	       + (q * q * neon::reciprocal<2>(Argon<float>{1.f - (a * a)}).GetLane<0>())
+	       + (q2 * q2 * neon::reciprocal<2>(Argon<float>{1.f - (b * b)}).GetLane<0>());
 }
 
 /// A string's stretch for its next block, from its @p energy (string_energy_after()) over its @p period: its mean
@@ -515,10 +522,11 @@ struct StringRun {
 };
 
 /// string_coeffs_on(), once: a glide's runs need it only now and then, at most a few times a block. The loop's
-/// @p allpass delays the fundamental by @p extra (it hardly changes over a glide), on top of the taps' @p period
+/// allpasses (@p to's) delay the fundamental by @p extra (it hardly changes over a glide), on top of the taps'
+/// @p period
 [[gnu::noinline]] StringCoeffs glide_coeffs(float period, uint32_t whole, float damping, float tone, float extra,
-                                            float allpass) {
-	return string_coeffs_on(period, whole, damping, tone, period + extra, allpass);
+                                            const StringCoeffs& to) {
+	return string_coeffs_on(period, whole, damping, tone, period + extra, to.allpass, to.allpass2);
 }
 
 /// How a string's taps glide over a block of @p n samples, from where they were (@p before, the coefficient cache's)
@@ -577,6 +585,7 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	    .period_samples = before.period_samples,
 	    .loop_samples = before.loop_samples,
 	    .allpass = to.allpass,
+	    .allpass2 = to.allpass2,
 	};
 	const float extra = to.loop_samples - to.period_samples;
 	for (uint32_t j = 0; j <= wholes; j++) {
@@ -585,13 +594,12 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 		const auto whole = static_cast<uint32_t>(std::min(a, b));
 		StringRun& run = runs[j];
 		if (j == 0) {
-			run.from =
-			    whole == was.period ? was : glide_coeffs(a, whole, before.damping, before.tone, extra, to.allpass);
+			run.from = whole == was.period ? was : glide_coeffs(a, whole, before.damping, before.tone, extra, to);
 		}
 		else {
-			run.from = glide_coeffs(a, whole, damping, tone, extra, to.allpass);
+			run.from = glide_coeffs(a, whole, damping, tone, extra, to);
 		}
-		run.to = j == wholes && whole == to.period ? to : glide_coeffs(b, whole, damping, tone, extra, to.allpass);
+		run.to = j == wholes && whole == to.period ? to : glide_coeffs(b, whole, damping, tone, extra, to);
 		run.start = starts[j];
 		run.length = starts[j + 1] - starts[j];
 	}
@@ -688,13 +696,13 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		}
 		// Its peak says when it's quiet
 		StringLevel loudest{.swing = 0.f, .peak = 0.f};
-		const auto play = [&]<bool kInput, bool kAdd, bool kStiff>() {
+		const auto play = [&]<bool kInput, bool kAdd, bool kStiff, bool kStiff2>() {
 			if (glides == 0) {
 				loudest = coeffs.period >= kMinWideStringPeriod
-				              ? render_string<kInput, kAdd, true, false, kStiff>(out, n, excitation, coeffs, setup.line,
-				                                                                 resonator, !combed)
-				              : render_string<kInput, kAdd, false, false, kStiff>(out, n, excitation, coeffs,
-				                                                                  setup.line, resonator, !combed);
+				              ? render_string<kInput, kAdd, true, false, kStiff, kStiff2>(
+				                    out, n, excitation, coeffs, setup.line, resonator, !combed)
+				              : render_string<kInput, kAdd, false, false, kStiff, kStiff2>(
+				                    out, n, excitation, coeffs, setup.line, resonator, !combed);
 				return;
 			}
 			for (uint32_t r = 0; r < glides; r++) {
@@ -703,29 +711,31 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 				const float* x = excitation + run.start;
 				const StringLevel level =
 				    run.to.period >= kMinWideStringPeriod
-				        ? render_string<kInput, kAdd, true, true, kStiff>(o, run.length, x, run.to, setup.line,
-				                                                          resonator, !combed, &run.from)
-				        : render_string<kInput, kAdd, false, true, kStiff>(o, run.length, x, run.to, setup.line,
-				                                                           resonator, !combed, &run.from);
+				        ? render_string<kInput, kAdd, true, true, kStiff, kStiff2>(o, run.length, x, run.to, setup.line,
+				                                                                   resonator, !combed, &run.from)
+				        : render_string<kInput, kAdd, false, true, kStiff, kStiff2>(
+				              o, run.length, x, run.to, setup.line, resonator, !combed, &run.from);
 				loudest.swing = std::max(loudest.swing, level.swing);
 				loudest.peak = std::max(loudest.peak, level.peak);
 			}
 		};
 		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
-			if (coeffs.allpass != 0.f) {
-				play.template operator()<kInput, kAdd, true>();
+			if (coeffs.allpass2 != 0.f) {
+				play.template operator()<kInput, kAdd, true, true>();
+			}
+			else if (coeffs.allpass != 0.f) {
+				play.template operator()<kInput, kAdd, true, false>();
 			}
 			else {
-				play.template operator()<kInput, kAdd, false>();
+				play.template operator()<kInput, kAdd, false, false>();
 			}
 		});
 		// Its samples, all clean, and everything else n further back
 		resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
 		measure(resonator, loudest.peak, input, n, coeffs.loop_samples);
 		if (depth > 0.f) {
-			const float energy =
-			    string_energy_after(resonator, setup.line, start, n, coeffs.period,
-			                        coeffs.period_samples - static_cast<float>(coeffs.period), coeffs.allpass);
+			const float energy = string_energy_after(resonator, setup.line, start, n, coeffs.period,
+			                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);
 			string_stretch(resonator, energy, coeffs.loop_samples, depth);
 		}
 		else {
