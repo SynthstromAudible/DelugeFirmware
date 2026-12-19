@@ -786,7 +786,7 @@ public:
 
 private:
 	/// @brief Give @p row, on @p kit's clip, a new drum of @p type (MIDI or gate) as @p step's next parts: a kit row of
-	///        that type and the row playing it; the drum named on the display and selected.
+	///        that type and the row playing it; the drum selected.
 	/// @return The error when it could not be made; what was done stays in the step.
 	static std::expected<void, bind::ErrorCode> give_new_drum(KitRowStep& step, Kit& kit, project::NoteRowAddress row,
 	                                                          project::DrumType type) {
@@ -802,7 +802,6 @@ private:
 		if (made == nullptr) {
 			return std::unexpected(error_code(Error::INSUFFICIENT_RAM));
 		}
-		show_drum_name(made);
 		select_drum(made, true);
 		return {};
 	}

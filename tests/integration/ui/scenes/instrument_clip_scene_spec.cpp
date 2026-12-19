@@ -116,9 +116,12 @@ struct NamingScreen final : bind::ClipScreen {
 		return {.type_text = "SYNTH", .name = "LEAD", .info = "Section 1"};
 	}
 	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
-	void show_key() override { ++keys_shown; }
+	[[nodiscard]] std::string key_name() const override {
+		++keys_shown;
+		return "C MAJOR";
+	}
 	bool open_scale_list() override { return false; }
-	int32_t keys_shown = 0; ///< how many times the key was shown
+	mutable int32_t keys_shown = 0; ///< how many times the key was read to be shown
 };
 
 /// @brief A clip screen holding SAVE or LOAD as `held` says, recording the pattern browsers it opens.
@@ -148,7 +151,7 @@ struct HoldingScreen final : bind::ClipScreen {
 	bind::MidiCcTurn turn_midi_cc(int8_t, bool) override { return std::nullopt; }
 	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override { return {}; }
 	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
-	void show_key() override {}
+	[[nodiscard]] std::string key_name() const override { return "C MAJOR"; }
 	bool open_scale_list() override { return false; }
 };
 
@@ -492,7 +495,7 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 		EditFixture refused;
 		refused.writes.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
 		refused.pad(2, true, 1000);
-		expect(popups.last(PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
+		expect(popups.last(PopupEvent::Kind::ERROR_CODE)).to_have_value();
 		expect(refused.holds.calls).to_equal(std::vector<std::string>{});
 	});
 
@@ -506,8 +509,8 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 		(void)f.button(ButtonId::XEnc, true, 1090, holding(ButtonId::XEnc));
 		(void)f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1, 1100, holding(ButtonId::XEnc));
 		expect(f.writes.calls.back()).to_equal(std::string{"nudge_held +1"});
-		expect(popups.last(PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
-		expect(popups.last(PopupEvent::Kind::POPUP).has_value()).to_be_false("no nudge popup");
+		expect(popups.last(PopupEvent::Kind::ERROR_CODE)).to_have_value();
+		expect(popups.last(PopupEvent::Kind::POPUP)).not_().to_have_value("no nudge popup");
 	});
 
 	it("names the note a semitone move of the held notes lands on, after the error a press met", _ {
@@ -713,6 +716,24 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		                                       "adding off", "adding on", "show_drum none", "adding off"});
 	});
 
+	it("names the drum the creator's MIDI made, and the drum CV put on the auditioned row", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		f.creator.made = bind::DrumShown{.name = "MIDI 1", .type = deluge::project::DrumType::MIDI};
+		deluge::ui::scenes::spec::PopupCapture popups;
+		f.pad(ic::kAuditionColumn, true, 1000, {}, 1);
+		expect(f.button(ButtonId::Midi, true, 1050)).to_be_true();
+		expect(popups.last_popup()).to_equal(std::string{"MIDI 1"});
+		f.pad(ic::kAuditionColumn, false, 1100, {}, 1);
+
+		EditFixture g;
+		g.rows.kit = true;
+		g.creator.made = bind::DrumShown{.name = "GATE 3", .type = deluge::project::DrumType::GATE};
+		g.audition_row0(2000);
+		expect(g.button(ButtonId::Cv, true, 2050)).to_be_true();
+		expect(popups.last_popup()).to_equal(std::string{"GATE 3"});
+	});
+
 	it("flips the auditioned kit row's drum with SELECT held, naming it, and replaces it with CV", _ {
 		EditFixture f;
 		f.rows.kit = true;
@@ -779,7 +800,7 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		f.creator.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
 		f.pad(ic::kAuditionColumn, true, 1000, {}, 1);
 		expect(f.button(ButtonId::Midi, true, 1050)).to_be_true();
-		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
+		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE)).to_have_value();
 		expect(f.creator.calls.back()).to_equal(std::string{"adding off"});
 	});
 
@@ -856,7 +877,7 @@ describe instrument_clip_scale("scenes/instrument_clip InstrumentClipScene scale
 			(void)f.button(ButtonId::Scale, true, 1000);
 			(void)f.button(ButtonId::Scale, false, 1050);
 			expect(f.screen.keys_shown).to_equal(1);
-			expect(popups.last_popup()).to_equal(std::string{});
+			expect(popups.last_popup()).to_equal(std::string{"C MAJOR"}); // the scene shows the key the port names
 		}
 		{
 			deluge::ui::scenes::spec::PopupCapture popups;

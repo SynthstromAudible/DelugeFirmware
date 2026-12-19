@@ -82,11 +82,10 @@ public:
 	///        ScalePresentation::Scene, on the same notes).
 	virtual bool exit_scale_mode(project::ClipAddress clip, ScalePresentation presentation) = 0;
 	/// @brief SCALE pressed with no other arm taking it: the UI's scale-button mode, which the sidebar's audition pads
-	///        draw under, and the default root note (the song's key root) taken now and flashing on them, toggled by
-	///        its timer from here on. Acts only while @p clip is the current instrument clip.
+	///        draw under, and the default root note (the song's key root) taken now, which the scene flashes on them
+	///        while SCALE is held. Acts only while @p clip is the current instrument clip.
 	virtual bool hold_scale_button(project::ClipAddress clip) = 0;
-	/// @brief SCALE let go: the scale-button mode ended. The flash's timer runs on; the sidebar draws it only under the
-	///        mode.
+	/// @brief SCALE let go: the scale-button mode ended, and with it the scene's flash of the default root.
 	virtual void release_scale_button() = 0;
 	/// @brief Pad row @p y's pitch the song's root, that row kept where it is, the auditions ended: one undo step, the
 	///        device hook told.
@@ -147,8 +146,8 @@ public:
 	virtual bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset,
 	                              bool in_octave) = 0;
 
-	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected and named on the
-	///        display. A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that
+	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected (the scene names
+	///        it). A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that
 	///        type is refused; a sound drum ends in the synth preset browser for the row, which clears the history.
 	///        The row's old drum is the caller's to silence first, as its audition ends before the drum changes.
 	/// @return Whether the drum was made or the browser opened; the error when no drum could be made.

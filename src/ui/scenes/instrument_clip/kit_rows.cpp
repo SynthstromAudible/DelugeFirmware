@@ -286,9 +286,12 @@ bool InstrumentClipScene::creator_button(bind::DrumCreator& creator, project::Cl
 		return false;
 	}
 	if (on) {
-		const std::expected<bool, bind::ErrorCode> closes = creator.create_drum(clip, made.y, *type);
-		services::show_error(closes);
-		if (closes.value_or(true)) {
+		const std::expected<bind::DrumMade, bind::ErrorCode> drum = creator.create_drum(clip, made.y, *type);
+		services::show_error(drum);
+		if (services::NoteEditSession* named = session(); named != nullptr && drum.has_value() && drum->shown) {
+			services::show_drum(*named, *drum->shown);
+		}
+		if (!drum.has_value() || drum->closes) {
 			set_creator(std::nullopt);
 		}
 	}
@@ -331,7 +334,11 @@ bool InstrumentClipScene::audition_kit_button(bind::DrumCreator& creator, projec
 		return false;
 	}
 	if (on && kit) {
-		services::show_error(creator.replace_drum(clip, *type));
+		const std::expected<std::optional<bind::DrumShown>, bind::ErrorCode> drum = creator.replace_drum(clip, *type);
+		services::show_error(drum);
+		if (services::NoteEditSession* named = session(); named != nullptr && drum.has_value() && drum->has_value()) {
+			services::show_drum(*named, **drum);
+		}
 	}
 	return true;
 }

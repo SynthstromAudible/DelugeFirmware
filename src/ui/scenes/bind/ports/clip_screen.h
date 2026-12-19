@@ -93,8 +93,9 @@ public:
 	[[nodiscard]] virtual ClipScreenName name(project::ClipAddress clip) const = 0;
 	/// @brief Whether @p clip edits wrap (CROSS SCREEN's LED).
 	[[nodiscard]] virtual bool wrap_editing(project::ClipAddress clip) const = 0;
-	/// @brief The song's root note and scale, as a popup (SCALE held in scale mode, or scale mode entered).
-	virtual void show_key() = 0;
+	/// @return The song's root note and scale, as the scenes show them (SCALE held in scale mode, or scale mode
+	///         entered): `services::show_key`.
+	[[nodiscard]] virtual std::string key_name() const = 0;
 	/// @brief SHIFT + SCALE in scale mode: the song's list of scales.
 	virtual bool open_scale_list() = 0;
 };

@@ -8,12 +8,12 @@
 
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "base/error.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
 #include "ui/scenes/bind/ports/error_code.h"
-#include "ui/scenes/services/row_edit_notices.h"
 
 #include "base/divide.h"
 #include "base/fixed_vector.h"
@@ -52,6 +52,7 @@
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "util/note_editor_open.h"
+#include "util/outcome.h"
 #include "util/sound_menu_open.h"
 
 #include "base/error.h"
@@ -765,7 +766,15 @@ bind::NoteRowEdits& note_row_edits() {
 }
 
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at) {
-	return deluge::ui::scenes::services::made_row(note_row_edits().create_row(at));
+	const bind::RowEditRead<project::NoteRowAddress> made = note_row_edits().create_row(at);
+	if (!made.has_value()) {
+		// an outcome: whatever is up shows the error, as the scenes' own presses do (`services::made_row`)
+		deluge::outcome::raise(
+		    deluge::outcome::OutcomeKind::Failed,
+		    deluge::base::notify::FailureOutcome{made.error().code, deluge::base::notify::Where::SessionEdit, 0});
+		return std::nullopt;
+	}
+	return *made;
 }
 
 void follow_made_row(project::PitchRow at, project::NoteRowId made) {

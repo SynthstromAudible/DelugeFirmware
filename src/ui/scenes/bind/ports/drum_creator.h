@@ -21,6 +21,12 @@ enum class KitRowMode : uint8_t {
 	DraggingRow, ///< a kit row is dragged
 };
 
+/// @brief What MIDI, CV or SYNTH did with the drum creator open.
+struct DrumMade {
+	bool closes;                    ///< whether the creator closes
+	std::optional<DrumShown> shown; ///< the drum made, for the scene to name; none when none was (a browser opened)
+};
+
 /// @brief The drum creator, answered by the host for the current kit clip; another clip is left alone.
 ///
 /// The creator opens on a press of an audition pad whose pad row shows no drum: the pad row it lands on, no further
@@ -42,15 +48,18 @@ public:
 	virtual void release(project::ClipAddress clip, int16_t y, std::optional<project::KitRowId> drum) = 0;
 	/// @brief MIDI, CV or SYNTH with the creator open on pad row @p y: a new drum of @p type for the row there (or a
 	///        new row at that end), the row selected and its audition resumed while it is on the screen.
-	/// @return Whether the creator closes: false, with nothing done, for a MIDI or gate drum on a kit with no id or
-	///         during a count-in. The error when no row or no drum could be made (the creator closes).
-	virtual std::expected<bool, ErrorCode> create_drum(project::ClipAddress clip, int16_t y,
-	                                                   project::DrumType type) = 0;
+	/// @return Whether the creator closes (not, with nothing done, for a MIDI or gate drum on a kit with no id or
+	///         during a count-in), and the drum made. The error when no row or no drum could be made (the creator
+	///         closes).
+	virtual std::expected<DrumMade, ErrorCode> create_drum(project::ClipAddress clip, int16_t y,
+	                                                       project::DrumType type) = 0;
 	/// @brief MIDI, CV or SYNTH with kit rows auditioned: every audition but the selected row's ended, that row's drum
 	///        replaced by a new one of @p type (refused for one already of that type, but SYNTH) and its audition
 	///        resumed. Nothing during a count-in.
-	/// @return The error when no drum could be made.
-	virtual std::expected<void, ErrorCode> replace_drum(project::ClipAddress clip, project::DrumType type) = 0;
+	/// @return The drum made, for the scene to name (none when nothing was, or a browser opened); the error when no
+	///         drum could be made.
+	virtual std::expected<std::optional<DrumShown>, ErrorCode> replace_drum(project::ClipAddress clip,
+	                                                                        project::DrumType type) = 0;
 	/// @brief LOAD or KIT (the sample browser) or RECORD (@p record: the recorder) with the creator open on pad row
 	///        @p y: the row with no drum there, or a new row at that end, gets a new sound drum and the guest opens on
 	///        it. @p quiet (SHIFT held at the creator's press) keeps the browser from previewing samples.

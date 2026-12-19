@@ -161,7 +161,7 @@ void InstrumentClipScene::scale_press(project::ClipAddress clip, bool in_scale, 
 	}
 	state_.scale_pressed_ms = ctx.now_ms;
 	if (in_scale && ports_->clip_screen != nullptr) {
-		ports_->clip_screen->show_key();
+		services::show_key(*ports_->clip_screen);
 	}
 	if (scale.hold_scale_button(clip)) {
 		root_flash_.start(ctx.now_ms);

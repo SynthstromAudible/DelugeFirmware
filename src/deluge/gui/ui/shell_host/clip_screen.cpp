@@ -148,7 +148,11 @@ public:
 		return deluge::gui::ui::openPresetLoadBrowser(new_type, *static_cast<Instrument*>(clip->output), clip);
 	}
 
-	void show_key() override { currentSong->displayCurrentRootNoteAndScaleName(); }
+	[[nodiscard]] std::string key_name() const override {
+		etl::string<40> name;
+		currentSong->getCurrentRootNoteAndScaleName(name);
+		return std::string{name.c_str()};
+	}
 
 	bool open_scale_list() override { return deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }
 

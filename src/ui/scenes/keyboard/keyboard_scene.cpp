@@ -16,6 +16,7 @@
 #include "ui/scenes/keyboard/notes.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -282,7 +283,7 @@ void KeyboardScene::enter_scale_mode(std::optional<int8_t> root) {
 		(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, bind::ScaleEntry::scene_on(root));
 	}
 	if (ports_->clip_screen != nullptr) {
-		ports_->clip_screen->show_key();
+		services::show_key(*ports_->clip_screen);
 	}
 	(void)refresh(nullptr);
 	state_ = kept;
@@ -583,7 +584,7 @@ Result KeyboardScene::scale_button(bool on, const UiContext& ctx) {
 				scale_toggle_ = true;
 				scale_pressed_ms_ = ctx.now_ms;
 				if (in_scale && ports_->clip_screen != nullptr) {
-					ports_->clip_screen->show_key();
+					services::show_key(*ports_->clip_screen);
 				}
 			}
 		}
@@ -631,7 +632,7 @@ void KeyboardScene::scale_root_from_pad() {
 		(void)ports_->clip_edits->change_root_note(ctx_.clip.clip, root);
 	}
 	if (ports_->clip_screen != nullptr) {
-		ports_->clip_screen->show_key();
+		services::show_key(*ports_->clip_screen);
 	}
 	(void)refresh(nullptr);
 }

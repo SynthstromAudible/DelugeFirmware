@@ -84,7 +84,7 @@ struct RecordingScreen final : bind::ClipScreen {
 	}
 	[[nodiscard]] bind::ClipScreenName name(deluge::project::ClipAddress) const override { return {}; }
 	[[nodiscard]] bool wrap_editing(deluge::project::ClipAddress) const override { return true; }
-	void show_key() override {}
+	[[nodiscard]] std::string key_name() const override { return "C MAJOR"; }
 	bool open_scale_list() override { return false; }
 };
 

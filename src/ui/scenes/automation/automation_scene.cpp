@@ -908,7 +908,7 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 		root_flash_.start(ctx.now_ms);
 	}
 	if (in_scale && ports_->clip_screen != nullptr) {
-		ports_->clip_screen->show_key();
+		services::show_key(*ports_->clip_screen);
 	}
 }
 

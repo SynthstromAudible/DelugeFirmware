@@ -166,12 +166,13 @@ public:
 		}
 	}
 
-	std::expected<bool, bind::ErrorCode> create_drum(project::ClipAddress clip, int16_t y,
-	                                                 project::DrumType type) override {
+	std::expected<bind::DrumMade, bind::ErrorCode> create_drum(project::ClipAddress clip, int16_t y,
+	                                                           project::DrumType type) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in() || (type != DrumType::SOUND && !ic->output->id())) {
-			return false;
+			return bind::DrumMade{.closes = false, .shown = std::nullopt};
 		}
+		std::optional<project::NoteRowAddress> given;
 		gui::ui::set_ui_mode(UI_MODE_AUDITIONING);
 		// The row with no drum the pad shows, or a new one at that end of the rows
 		const ::NoteRow* shown = ic->getNoteRowOnScreen(y, currentSong);
@@ -183,8 +184,9 @@ public:
 				return std::unexpected(made.error());
 			}
 			if (!*made) {
-				return true;
+				return bind::DrumMade{.closes = true, .shown = std::nullopt};
 			}
+			given = empty;
 		}
 		else {
 			const bind::KitRowEnd end = y < -ic->yScroll ? bind::KitRowEnd::Lowest : bind::KitRowEnd::Highest;
@@ -194,8 +196,9 @@ public:
 				return std::unexpected(made.error());
 			}
 			if (!made->has_value()) {
-				return true;
+				return bind::DrumMade{.closes = true, .shown = std::nullopt};
 			}
+			given = *made;
 			reselect_shown_row(); // a new lowest row moves every row up
 		}
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
@@ -204,13 +207,23 @@ public:
 		if (y < kDisplayHeight) {
 			resume_shown_row(static_cast<uint8_t>(y));
 		}
-		return true;
+		return bind::DrumMade{.closes = true, .shown = type != DrumType::SOUND ? drum_at(*given) : std::nullopt};
 	}
 
-	std::expected<void, bind::ErrorCode> replace_drum(project::ClipAddress clip, project::DrumType type) override {
+	/// @return The drum @p row plays, as the creator names it; none for no row or no drum.
+	[[nodiscard]] static std::optional<bind::DrumShown> drum_at(project::NoteRowAddress row) {
+		const ::NoteRow* played = bridge::row_at(*currentSong, row);
+		if (played == nullptr || played->drum == nullptr) {
+			return std::nullopt;
+		}
+		return drum_shown(*played->drum);
+	}
+
+	std::expected<std::optional<bind::DrumShown>, bind::ErrorCode> replace_drum(project::ClipAddress clip,
+	                                                                            project::DrumType type) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in() || (type != DrumType::SOUND && !ic->output->id())) {
-			return {};
+			return std::nullopt;
 		}
 		auditions().cut_to_one(current_audition_clip());
 		// The held audition's row: none when an undo has taken it away under the audition
@@ -219,11 +232,11 @@ public:
 		::NoteRow* row = address != nullptr ? bridge::row_at(*currentSong, *address) : nullptr;
 		const std::optional<uint8_t> y = ui::note_edit::selected_y();
 		if (row == nullptr || !y.has_value()) {
-			return {};
+			return std::nullopt;
 		}
 		if (row->drum != nullptr) {
 			if (type != DrumType::SOUND && row->drum->type == type) {
-				return {}; // already that kind of drum
+				return std::nullopt; // already that kind of drum
 			}
 			row->drum->drumWontBeRenderedForAWhile();
 		}
@@ -233,10 +246,11 @@ public:
 		if (!made.has_value()) {
 			return std::unexpected(made.error());
 		}
-		if (*made) {
-			resume_shown_row(*y);
+		if (!*made) {
+			return std::nullopt;
 		}
-		return {};
+		resume_shown_row(*y);
+		return type != DrumType::SOUND ? drum_at(*address) : std::nullopt;
 	}
 
 	std::expected<bool, bind::ErrorCode> open(project::ClipAddress clip, int16_t y, bool record, bool quiet) override {

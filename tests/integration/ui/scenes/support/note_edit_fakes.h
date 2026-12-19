@@ -794,20 +794,24 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 		calls.push_back(drum ? std::format("release y{} drum {}", y, std::to_underlying(*drum))
 		                     : std::format("release y{}", y));
 	}
-	std::expected<bool, bind::ErrorCode> create_drum(project::ClipAddress, int16_t y, project::DrumType type) override {
+	std::expected<bind::DrumMade, bind::ErrorCode> create_drum(project::ClipAddress, int16_t y,
+	                                                           project::DrumType type) override {
 		calls.push_back(std::format("create_drum y{} type {}", y, std::to_underlying(type)));
 		if (error.has_value()) {
 			return std::unexpected(*error);
 		}
-		return done;
+		return bind::DrumMade{.closes = done, .shown = made};
 	}
-	std::expected<void, bind::ErrorCode> replace_drum(project::ClipAddress, project::DrumType type) override {
+	std::expected<std::optional<bind::DrumShown>, bind::ErrorCode> replace_drum(project::ClipAddress,
+	                                                                            project::DrumType type) override {
 		calls.push_back(std::format("replace_drum type {}", std::to_underlying(type)));
 		if (error.has_value()) {
 			return std::unexpected(*error);
 		}
-		return {};
+		return made;
 	}
+	/// The drum `create_drum` and `replace_drum` answer they made; none to answer none.
+	std::optional<bind::DrumShown> made;
 	/// The error `create_drum`, `replace_drum` and `flip_auditioned` answer; none to answer as told.
 	std::optional<bind::ErrorCode> error;
 	std::expected<bool, bind::ErrorCode> open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
