@@ -9,6 +9,7 @@
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "base/error.h"
 #include "board_layout.hpp"
+#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
 #include "ui/scenes/bind/ports/error_code.h"
@@ -328,11 +329,11 @@ std::optional<uint8_t> auditions_on(::InstrumentClip& clip, bool recording) {
 /// @brief The current instrument clip's rows scrolled by @p rows, as the vertical encoder scrolls them: the held
 ///        auditions moved to the rows now under their pads and the held notes riding along, the selection named
 ///        again from what its pad row shows.
-/// @return What the first held audition names on its new row.
-bind::ShownNote scroll_shown_rows(int32_t rows) {
+/// @return What the first held audition names on its new row, and the error a held note's ride met.
+bind::RowScroll scroll_shown_rows(int32_t rows) {
 	::InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip == nullptr || !rows_may_scroll(*clip, rows)) {
-		return std::nullopt;
+		return {};
 	}
 	std::optional<uint8_t> shown;
 	const bool recording = playbackHandler.shouldRecordNotesNow() && currentSong->isClipActive(clip);
@@ -344,8 +345,9 @@ bind::ShownNote scroll_shown_rows(int32_t rows) {
 		shown = auditions_on(*clip, recording);
 	};
 	// Held notes ride the scroll onto the rows then under their pads; the automation view's rows never move
+	std::optional<Error> ride_error;
 	if (note_edit::count() > 0 && !automation_is_root()) {
-		ride_held_notes({.clip_id = clip->id()}, scroll);
+		ride_error = ride_held_notes({.clip_id = clip->id()}, scroll);
 	}
 	else {
 		scroll();
@@ -353,7 +355,8 @@ bind::ShownNote scroll_shown_rows(int32_t rows) {
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	// Named after the kit's drum is selected for the row.
-	return shown ? shown_note(*shown) : std::nullopt;
+	return {.shown = shown ? shown_note(*shown) : std::nullopt,
+	        .error = ride_error.transform([](Error e) { return error_code(e); })};
 }
 
 /// @brief @p target's length by @p offset squares, the screen scrolled to the row's end first; @p y is the pad row it
@@ -689,11 +692,11 @@ public:
 		}
 	}
 
-	bind::ShownNote scroll_rows(project::ClipAddress clip, int32_t rows) override {
+	bind::RowScroll scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		// every row edit acts on the instrument clip the view shows
 		const ::Clip* current = current_clip_at(clip);
 		if (current == nullptr || current->type != ClipType::INSTRUMENT) {
-			return std::nullopt;
+			return {};
 		}
 		return scroll_shown_rows(rows);
 	}
@@ -780,7 +783,7 @@ void press_row_mute_pad(project::RowAddress row) {
 }
 
 void scroll_note_rows(project::ClipAddress clip, int32_t rows) {
-	note_row_edits().scroll_rows(clip, rows);
+	(void)note_row_edits().scroll_rows(clip, rows);
 }
 
 } // namespace deluge::gui::shell_host

@@ -96,4 +96,11 @@ void show_error(const std::expected<T, bind::ErrorCode>& done) {
 	}
 }
 
+/// @brief @p error said; nothing for none.
+inline void show_error(const std::optional<bind::ErrorCode>& error) {
+	if (error.has_value()) {
+		base::notify::notice_error_code(error->code);
+	}
+}
+
 } // namespace deluge::ui::scenes::services

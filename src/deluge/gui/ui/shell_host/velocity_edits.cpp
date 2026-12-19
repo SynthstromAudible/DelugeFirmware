@@ -9,7 +9,6 @@
 #include "gui/ui/shell_host/velocity_edits.h"
 #include "base/error.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -19,8 +18,6 @@
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/views/automation_root.h"
 #include "ui/scenes/bind/ports/note_edits.h"
-#include "ui/scenes/services/note_edit_session.h"
-#include "ui/scenes/services/note_turns.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
@@ -56,7 +53,6 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "util/notify.h"
 #include "util/string.h"
 
 #include "base/error.h"
@@ -75,12 +71,6 @@ namespace {
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
-/// @brief A velocity set or scaled, on the note readout: no value under the automation view, whose velocity editor
-///        draws it.
-void show_velocity(const bind::SeenVelocity& seen) {
-	deluge::ui::scenes::services::show_velocity(deluge::gui::ui::shared_note_edit_session().readout(), seen, 0,
-	                                            automation_current());
-}
 using deluge::ui::scenes::automation::RelativeScale;
 
 /// @brief The instrument clip @p clip names in the current song, or null.
@@ -324,22 +314,21 @@ public:
 
 class HostVelocityEdits final : public bind::VelocityEdits {
 public:
-	bool set(project::NoteSpan note, uint8_t velocity) override {
+	std::optional<bind::SeenVelocity> set(project::NoteSpan note, uint8_t velocity) override {
 		const std::optional<bridge::RowTarget> target = row_of(note.row);
 		if (!target) {
-			return false;
+			return std::nullopt;
 		}
 		std::vector<edits::SetNoteVelocities::Entry> entries;
 		for_each_note(*target->row, note, [&](Note& n) { entries.push_back({.pos = n.pos, .velocity = velocity}); });
-		const bool changed = apply_velocities(note.row, std::move(entries));
-		if (changed) {
-			show_velocity(velocity != 0 ? bind::SeenVelocity{velocity} : std::nullopt);
-			auditions().reassess_all(current_audition_clip());
+		if (!apply_velocities(note.row, std::move(entries))) {
+			return std::nullopt;
 		}
-		return changed;
+		auditions().reassess_all(current_audition_clip());
+		return velocity != 0 ? bind::SeenVelocity{velocity} : std::nullopt;
 	}
 
-	std::optional<uint8_t> scale(project::NoteSpan square, uint8_t highest) override {
+	std::optional<bind::ScaledVelocity> scale(project::NoteSpan square, uint8_t highest) override {
 		const std::optional<bridge::RowTarget> target = row_of(square.row);
 		if (!target) {
 			return std::nullopt;
@@ -350,11 +339,11 @@ public:
 			return std::nullopt;
 		}
 		const uint8_t mean = note_edit::mean_velocity(s.sum, count);
-		show_velocity(count > 1   ? bind::SeenVelocity{bind::MixedVelocities{}}
-		              : mean != 0 ? bind::SeenVelocity{mean}
-		                          : std::nullopt);
 		auditions().reassess_all(current_audition_clip());
-		return mean;
+		return bind::ScaledVelocity{.mean = mean,
+		                            .seen = count > 1   ? bind::SeenVelocity{bind::MixedVelocities{}}
+		                                    : mean != 0 ? bind::SeenVelocity{mean}
+		                                                : std::nullopt};
 	}
 
 	void scale_step(bind::FoldStep step, uint8_t highest) override {
@@ -440,15 +429,15 @@ public:
 		return highest;
 	}
 
-	void clear_row(project::NoteRowAddress row) override {
+	bool clear_row(project::NoteRowAddress row) override {
 		if (!row_of(row)) {
-			return;
+			return false;
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
 		edits::ClearNoteRow edit{row, /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true};
 		(void)edits::apply(ctx, edit,
 		                   edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
-		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_NOTES_CLEARED, 0, false);
+		return true;
 	}
 
 	void end_step() override { actionLogger.closeAction(ActionType::NOTE_EDIT); }
@@ -513,8 +502,6 @@ public:
 	}
 
 	void release(uint8_t y, bool last) override {
-		// The probability editor's permanent popup goes with the press.
-		deluge::base::notify::notice_cancel_popup();
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
 		forget_ended_presses();
 		if (last) {

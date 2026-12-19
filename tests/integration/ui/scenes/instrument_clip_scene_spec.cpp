@@ -14,6 +14,7 @@
 #include "project/track_kind.h"
 #include "serialization/value.h"
 #include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/error_code.h"
@@ -153,6 +154,7 @@ struct OneRowClip final : bind::ClipRowFacts {
 	static constexpr uint32_t kZoom = 48;
 	bool kit = false;     ///< a kit clip, its one row playing a drum
 	int32_t kit_rows = 1; ///< a kit clip's rows, the one on screen and any above it
+	bool scale_mode = false;
 	static constexpr NoteRowAddress kRow{.clip = deluge::project::ClipId{0}, .row = deluge::project::NoteRowId{3}};
 	std::vector<uint8_t> notes;
 
@@ -183,8 +185,11 @@ struct OneRowClip final : bind::ClipRowFacts {
 		return std::nullopt;
 	}
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
-		return bind::ClipScreenFacts{
-		    .loop_length = 16 * kZoom, .kit = kit, .kit_rows = kit ? kit_rows : 0, .max_length = 16 * kZoom};
+		return bind::ClipScreenFacts{.scale_mode = scale_mode,
+		                             .loop_length = 16 * kZoom,
+		                             .kit = kit,
+		                             .kit_rows = kit ? kit_rows : 0,
+		                             .max_length = 16 * kZoom};
 	}
 	[[nodiscard]] std::optional<std::string> drum_name(NoteRowAddress) const override {
 		return kit ? std::optional<std::string>{"KICK"} : std::nullopt;
@@ -266,11 +271,12 @@ struct EditFixture {
 		pad(ic::kAuditionColumn, true, ms);
 		session.audition_press(0, deluge::project::RowAddress{OneRowClip::kRow});
 	}
-	/// @brief A turn of @p encoder by @p delta at @p ms, with @p held down.
-	bool turn(deluge::ui::widgets::core::EncoderRole encoder, int8_t delta, uint32_t ms, const ButtonSet& held = {}) {
+	/// @brief A turn of @p encoder by @p delta at @p ms, with @p held down and SHIFT held when @p shift.
+	bool turn(deluge::ui::widgets::core::EncoderRole encoder, int8_t delta, uint32_t ms, const ButtonSet& held = {},
+	          bool shift = false) {
 		return scene
 		    .handle(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = encoder, .delta = delta},
-		            UiContext{held, {}, false, false, ms, deluge::ui::scenes::deluge_profile()})
+		            UiContext{held, {}, shift, false, ms, deluge::ui::scenes::deluge_profile()})
 		    .handled;
 	}
 };
@@ -475,6 +481,50 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 		    .to_be_true();
 		expect(f.writes.calls.back()).to_equal(std::string{"nudge_held +1"});
 		expect(popups.last_popup()).to_equal(std::string{"Note nudge: 0"});
+	});
+
+	it("shows the error a press met, and holds nothing", _ {
+		using deluge::ui::scenes::spec::PopupEvent;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture refused;
+		refused.writes.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		refused.pad(2, true, 1000);
+		expect(popups.last(PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
+		expect(refused.holds.calls).to_equal(std::vector<std::string>{});
+	});
+
+	it("shows the error a nudge of the held notes met, and no nudge", _ {
+		using deluge::ui::scenes::spec::PopupEvent;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture f;
+		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
+		f.pad(2, true, 1000);
+		f.writes.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		(void)f.button(ButtonId::XEnc, true, 1090, holding(ButtonId::XEnc));
+		(void)f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1, 1100, holding(ButtonId::XEnc));
+		expect(f.writes.calls.back()).to_equal(std::string{"nudge_held +1"});
+		expect(popups.last(PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
+		expect(popups.last(PopupEvent::Kind::POPUP).has_value()).to_be_false("no nudge popup");
+	});
+
+	it("names the note a semitone move of the held notes lands on, after the error a press met", _ {
+		using deluge::ui::scenes::spec::PopupEvent;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture f;
+		f.rows.scale_mode = true;
+		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
+		f.pad(2, true, 1000);
+		f.writes.shown = bind::NoteShown{.note_code = 61, .sharps = true};
+		f.writes.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		popups.clear();
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 1, 1100, {}, /*shift=*/true)).to_be_true();
+		expect(f.writes.calls.back().starts_with("move_by_semitone")).to_be_true();
+		const std::vector<PopupEvent>& seen = popups.events();
+		expect(seen.size()).to_equal(size_t{2});
+		if (seen.size() == 2) {
+			expect(static_cast<int>(seen[0].kind)).to_equal(static_cast<int>(PopupEvent::Kind::ERROR_CODE));
+			expect(seen[1].text).to_equal(std::string{"C#3"});
+		}
 	});
 
 	it("refuses a press while an audition is held", _ {

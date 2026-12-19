@@ -24,6 +24,7 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
@@ -31,6 +32,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -248,7 +250,7 @@ Result AutomationScene::enter_note_editor() {
 		if (const std::optional<services::SelectedRow> selected = selected_row()) {
 			if (const std::optional<int32_t> scroll =
 			        ports_->velocity_facts->scroll_to_selected_drum(*context_.clip, selected->y)) {
-				services::show_shown(*s, ports_->note_row_edits->scroll_rows(*context_.clip, *scroll));
+				services::show_shown(*s, ports_->note_row_edits->scroll_rows(*context_.clip, *scroll).shown);
 			}
 		}
 	}
@@ -317,8 +319,10 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 		if (!slot) {
 			return;
 		}
-		const std::optional<bind::PlacedNote> placed =
+		const std::expected<std::optional<bind::PlacedNote>, bind::ErrorCode> place =
 		    ports_->note_writes->place(selected->row, square.start, square.width, velocity);
+		services::show_error(place);
+		const std::optional<bind::PlacedNote> placed = place.value_or(std::nullopt);
 		if (!placed) {
 			(void)s->release(*slot);
 			return;
@@ -364,14 +368,25 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 	// highest takes it.
 	services::EditPress& held = s->at(*slot);
 	held.delete_on_release = false;
-	if (square.kind == bind::SquareKind::Blurred) {
-		held.velocity = ports_->velocity_edits->scale(square.notes, velocity).value_or(held.velocity);
-	}
-	else {
-		(void)ports_->velocity_edits->set(square.notes, velocity);
-		held.velocity = velocity;
-	}
+	held.velocity = set_square_velocity(*s, square, velocity).value_or(held.velocity);
 	editor->shown = velocity;
+}
+
+std::optional<uint8_t> AutomationScene::set_square_velocity(services::NoteEditSession& s,
+                                                            const bind::VelocitySquare& square, uint8_t velocity) {
+	// The velocity editor draws the value; the readout says only which way mixed notes went.
+	if (square.kind == bind::SquareKind::Blurred) {
+		const std::optional<bind::ScaledVelocity> scaled = ports_->velocity_edits->scale(square.notes, velocity);
+		if (!scaled) {
+			return std::nullopt;
+		}
+		services::show_velocity(s.readout(), scaled->seen, 0, /*value_shown_elsewhere=*/true);
+		return scaled->mean;
+	}
+	if (const std::optional<bind::SeenVelocity> seen = ports_->velocity_edits->set(square.notes, velocity)) {
+		services::show_velocity(s.readout(), *seen, 0, /*value_shown_elsewhere=*/true);
+	}
+	return velocity;
 }
 
 void AutomationScene::second_press(services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row,
@@ -393,13 +408,7 @@ void AutomationScene::second_press(services::NoteEditSession& s, NoteEditor& edi
 		const uint8_t mid = velocity_midpoint(y, editor.held_pad ? editor.held_pad->y : y);
 		// The held press now edits its note: its release keeps it, and sounds the new velocity.
 		first.delete_on_release = false;
-		if (square.kind == bind::SquareKind::Blurred) {
-			first.velocity = ports_->velocity_edits->scale(square.notes, mid).value_or(first.velocity);
-		}
-		else {
-			(void)ports_->velocity_edits->set(square.notes, mid);
-			first.velocity = mid;
-		}
+		first.velocity = set_square_velocity(s, square, mid).value_or(first.velocity);
 		editor.shown = mid;
 		return;
 	}
@@ -461,6 +470,8 @@ void AutomationScene::end_press(services::PressSlot slot, const UiContext& ctx) 
 	}
 	const bool last = s->count() == 0;
 	if (ports_->note_holds != nullptr) {
+		// The probability editor's permanent popup goes with the press.
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 		ports_->note_holds->release(released->y, last);
 	}
 	if (last && ports_->velocity_edits != nullptr) {
@@ -481,6 +492,7 @@ void AutomationScene::end_note_presses(const UiContext& /*ctx*/) {
 		const std::optional<services::EditPress> released = s->release(static_cast<services::PressSlot>(i));
 		const bool last = s->count() == 0;
 		if (released && ports_->note_holds != nullptr) {
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 			ports_->note_holds->release(released->y, last);
 		}
 		if (last && ports_->velocity_edits != nullptr) {

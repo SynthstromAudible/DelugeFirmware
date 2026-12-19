@@ -197,6 +197,7 @@ private:
 struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	std::vector<std::string> calls;
 	std::map<project::PitchRow, project::NoteRowAddress> made_rows;
+	bind::RowScroll scrolled; ///< what `scroll_rows` answers
 
 	bind::RowEditRead<int32_t> change_length(project::RowAddress row, int32_t offset, uint32_t /*now_ms*/) override {
 		calls.push_back(std::format("change_length {} {:+}", describe(row), offset));
@@ -220,9 +221,9 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 		return it != made_rows.end() ? std::optional{it->second} : std::nullopt;
 	}
 	void mute_pad(project::RowAddress row) override { calls.push_back("mute_pad " + describe(row)); }
-	bind::ShownNote scroll_rows(project::ClipAddress clip, int32_t rows) override {
+	bind::RowScroll scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		calls.push_back(std::format("scroll_rows {} {:+}", clip.clip_id, rows));
-		return std::nullopt;
+		return scrolled;
 	}
 	void shift_colour(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("shift_colour {} {:+}", describe(row), offset));
@@ -311,11 +312,17 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 	std::optional<bind::MovedNotes> moved;   ///< what `move_by_semitone` and `ride_scroll` answer
 	std::optional<bind::SquareHold> pressed; ///< what `press_square` answers
 	std::optional<uint32_t> tailed;          ///< what `press_tail` answers
+	std::optional<bind::NoteShown> shown;    ///< the note `move_by_semitone` names
+	/// The error `place`, `nudge`, `press_square` and `nudge_held` answer, and `move_by_semitone` reports
+	std::optional<bind::ErrorCode> error;
 
-	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
-	                                      std::optional<uint8_t> velocity) override {
+	std::expected<std::optional<bind::PlacedNote>, bind::ErrorCode>
+	place(project::RowAddress row, uint32_t pos, uint32_t length, std::optional<uint8_t> velocity) override {
 		calls.push_back(std::format("place {}@{}+{} v{}", describe(row), pos, length,
 		                            velocity.has_value() ? std::format("{}", *velocity) : std::string{"-"}));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return placed;
 	}
 	bool remove(project::NoteSpan notes) override {
@@ -330,23 +337,33 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 		calls.push_back(std::format("change_lengths {} {:+}", describe(notes), squares));
 		return written;
 	}
-	bool nudge(std::span<const project::NoteSpan> notes, int32_t offset) override {
+	std::expected<bool, bind::ErrorCode> nudge(std::span<const project::NoteSpan> notes, int32_t offset) override {
 		calls.push_back(std::format("nudge {} {:+}", describe(notes), offset));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return written;
 	}
-	std::optional<bind::MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) override {
+	std::optional<bind::SemitoneMove> move_by_semitone(std::span<const project::NoteSpan> notes,
+	                                                   int8_t offset) override {
 		calls.push_back(std::format("move_by_semitone {} {:+}", describe(notes), offset));
-		return moved;
+		if (!moved && !shown && !error) {
+			return std::nullopt;
+		}
+		return bind::SemitoneMove{.moved = moved, .shown = shown, .error = error};
 	}
 	std::optional<bind::MovedNotes> ride_scroll(std::span<const project::NoteSpan> notes, project::ClipAddress clip,
 	                                            int32_t rows) override {
 		calls.push_back(std::format("ride_scroll {} {} {:+}", describe(notes), clip.clip_id, rows));
 		return moved;
 	}
-	std::optional<bind::SquareHold> press_square(project::NoteRowAddress row, uint32_t start, uint32_t end,
-	                                             bool extend_previous) override {
+	std::expected<std::optional<bind::SquareHold>, bind::ErrorCode>
+	press_square(project::NoteRowAddress row, uint32_t start, uint32_t end, bool extend_previous) override {
 		calls.push_back(std::format("press_square {} {}..{}{}", describe(project::RowAddress{row}), start, end,
 		                            extend_previous ? " extend" : ""));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return pressed;
 	}
 	std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
@@ -355,8 +372,11 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 		                            blurred ? " blurred" : "", pos, length, square_start, square_end));
 		return tailed;
 	}
-	std::optional<bool> nudge_held(int32_t offset) override {
+	std::expected<bool, bind::ErrorCode> nudge_held(int32_t offset) override {
 		calls.push_back(std::format("nudge_held {:+}", offset));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return written;
 	}
 };

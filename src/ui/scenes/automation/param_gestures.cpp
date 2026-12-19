@@ -746,7 +746,9 @@ Result AutomationScene::clear_button(bool on) {
 	         selected && ports_->velocity_edits != nullptr) {
 		// The note editor's row, if it has one.
 		if (const auto* row = std::get_if<project::NoteRowAddress>(&selected->row)) {
-			ports_->velocity_edits->clear_row(*row);
+			if (ports_->velocity_edits->clear_row(*row)) {
+				services::show_clip_cleared(bind::ClearedWhat::Notes);
+			}
 		}
 	}
 	return repainted();

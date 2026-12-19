@@ -18,6 +18,8 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -169,7 +171,9 @@ deluge::gui::ui::note_edit::Press held_press() {
 /// @brief The held notes moved @p offset semitones through the port.
 std::optional<bind::MovedNotes> move_held_by_semitone(int8_t offset) {
 	const auto held = deluge::gui::ui::note_edit::note_targets();
-	return deluge::gui::shell_host::note_writes().move_by_semitone(std::span{held.begin(), held.end()}, offset);
+	return deluge::gui::shell_host::note_writes()
+	    .move_by_semitone(std::span{held.begin(), held.end()}, offset)
+	    .and_then([](const bind::SemitoneMove& move) { return move.moved; });
 }
 
 /// @brief The held notes riding a scroll of @p rows through the port.
@@ -196,8 +200,10 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		run.begin();
 		const int32_t steps = ne::undo_steps();
 		const uint8_t velocity = getCurrentInstrument()->defaultVelocity;
-		const std::optional<bind::PlacedNote> placed =
+		const std::expected<std::optional<bind::PlacedNote>, bind::ErrorCode> place =
 		    deluge::gui::shell_host::note_writes().place(address_at(kRowB), 7 * square(), square());
+		expect(place.has_value()).to_be_true("no error");
+		const std::optional<bind::PlacedNote> placed = place.value_or(std::nullopt);
 
 		expect(placed.has_value()).to_be_true();
 		if (placed.has_value()) {
@@ -227,8 +233,10 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		const uint8_t legacy_default = getCurrentInstrument()->defaultVelocity;
 
 		run.begin();
-		const std::optional<bind::PlacedNote> placed =
+		const std::expected<std::optional<bind::PlacedNote>, bind::ErrorCode> place =
 		    deluge::gui::shell_host::note_writes().place(address_at(kRowB), 8 * square(), square(), velocity);
+		expect(place.has_value()).to_be_true("no error");
+		const std::optional<bind::PlacedNote> placed = place.value_or(std::nullopt);
 
 		expect(placed.has_value()).to_be_true();
 		if (placed.has_value()) {
@@ -244,8 +252,10 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		const std::string legacy = ne::model_digest();
 
 		run.begin();
-		const std::optional<bind::PlacedNote> placed =
+		const std::expected<std::optional<bind::PlacedNote>, bind::ErrorCode> place =
 		    deluge::gui::shell_host::note_writes().place(pitch_at(kEmptyPitch), 4 * square(), square());
+		expect(place.has_value()).to_be_true("no error");
+		const std::optional<bind::PlacedNote> placed = place.value_or(std::nullopt);
 
 		expect(placed.has_value()).to_be_true();
 		expect(ne::model_digest()).to_equal(legacy);
@@ -257,13 +267,13 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		const std::string before = ne::model_digest();
 		const uint8_t velocity = getCurrentInstrument()->defaultVelocity;
 
-		expect(deluge::gui::shell_host::note_writes().place(address_at(kRowB), 5 * square(), square(), 33).has_value())
-		    .to_be_false();
-		expect(deluge::gui::shell_host::note_writes()
-		           .place(pitch_at(kEmptyPitch), static_cast<uint32_t>(getCurrentInstrumentClip()->loopLength()),
-		                  square(), 33)
-		           .has_value())
-		    .to_be_false();
+		const auto over = deluge::gui::shell_host::note_writes().place(address_at(kRowB), 5 * square(), square(), 33);
+		expect(over.has_value()).to_be_true("a refusal, not an error");
+		expect(over.value_or(std::nullopt).has_value()).to_be_false();
+		const auto past = deluge::gui::shell_host::note_writes().place(
+		    pitch_at(kEmptyPitch), static_cast<uint32_t>(getCurrentInstrumentClip()->loopLength()), square(), 33);
+		expect(past.has_value()).to_be_true("a refusal, not an error");
+		expect(past.value_or(std::nullopt).has_value()).to_be_false();
 		expect(ne::model_digest()).to_equal(before);
 		expect(getCurrentInstrument()->defaultVelocity).to_equal(velocity);
 	});
@@ -480,7 +490,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		run.begin({Step::pad(5, kRowB, true), Step::press(ButtonId::XEnc, true)});
 		deluge::gui::ui::note_edit::mark_turned();
 		const std::array notes{project::NoteSpan{.row = address_at(kRowB), .pos = 5 * square()}};
-		expect(deluge::gui::shell_host::note_writes().nudge(notes, 1)).to_be_true();
+		expect(deluge::gui::shell_host::note_writes().nudge(notes, 1).value_or(false)).to_be_true();
 		run.feed({Step::press(ButtonId::XEnc, false), Step::pad(5, kRowB, false)});
 
 		expect(ne::model_digest()).to_equal(legacy);
@@ -497,7 +507,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		run.begin({Step::pad(5, kRowB, true), Step::press(ButtonId::XEnc, true)});
 		for (int32_t turn = 0; turn < 2; ++turn) {
 			const auto held = deluge::gui::ui::note_edit::note_targets();
-			expect(deluge::gui::shell_host::note_writes().nudge(std::span{held.begin(), held.end()}, 1)).to_be_true();
+			expect(deluge::gui::shell_host::note_writes().nudge(std::span{held.begin(), held.end()}, 1).value_or(false)).to_be_true();
 		}
 		const auto targets = deluge::gui::ui::note_edit::note_targets();
 		expect(targets.size()).to_equal(size_t{1});
@@ -564,8 +574,13 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 			return;
 		}
 		const std::array reversed{held[1], held[0]};
-		const std::optional<bind::MovedNotes> moved =
-		    deluge::gui::shell_host::note_writes().move_by_semitone(reversed, 1);
+		const std::optional<bind::SemitoneMove> move = deluge::gui::shell_host::note_writes().move_by_semitone(reversed, 1);
+		const std::optional<bind::MovedNotes> moved = move.and_then([](const bind::SemitoneMove& m) { return m.moved; });
+		expect(move.has_value()).to_be_true();
+		if (move.has_value()) {
+			expect(move->error.has_value()).to_be_false();
+			expect(move->shown.value_or(bind::NoteShown{}).note_code).to_equal(int16_t{70}, "the last held note named");
+		}
 
 		expect(moved.has_value()).to_be_true();
 		if (moved.has_value() && moved->size() == 2) {

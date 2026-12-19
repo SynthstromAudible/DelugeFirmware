@@ -11,7 +11,6 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
-#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -28,6 +27,7 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_code_notice.h"
@@ -1110,9 +1110,10 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 	else if ((!blocked || (!pressed && !auditioning)) && (!pressed || mode() != Mode::Note)
 	         && ports_->note_row_edits != nullptr) {
 		// The rows scroll unless a press has taken the turn, or a note is held in the note editor.
-		const bind::ShownNote shown = ports_->note_row_edits->scroll_rows(clip, offset);
+		const bind::RowScroll scrolled = ports_->note_row_edits->scroll_rows(clip, offset);
+		services::show_error(scrolled.error);
 		if (services::NoteEditSession* named = edit_session(); named != nullptr) {
-			services::show_shown(*named, shown);
+			services::show_shown(*named, scrolled.shown);
 		}
 	}
 	follow_model();

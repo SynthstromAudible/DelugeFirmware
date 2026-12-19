@@ -25,6 +25,7 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/error_code.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -449,9 +450,10 @@ bool InstrumentClipScene::scroll_vertical(int8_t offset, const UiContext& ctx) {
 		return true;
 	}
 	if (ports_->note_row_edits != nullptr) {
-		const bind::ShownNote shown = ports_->note_row_edits->scroll_rows(clip, offset);
+		const bind::RowScroll scrolled = ports_->note_row_edits->scroll_rows(clip, offset);
+		services::show_error(scrolled.error);
 		if (services::NoteEditSession* named = session(); named != nullptr) {
-			services::show_shown(*named, shown);
+			services::show_shown(*named, scrolled.shown);
 		}
 		follow_scroll_auditions(clip);
 	}

@@ -14,6 +14,7 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
@@ -226,20 +227,22 @@ private:
 	}
 };
 
-/// @brief A recording `bind::VelocityEdits`: each call a line in `calls`; `set` answers `sets`, `scale` and
-///        `nudge_step` answer `answer`.
+/// @brief A recording `bind::VelocityEdits`: each call a line in `calls`; `set` answers whether `sets`, `scale` and
+///        `nudge_step` answer `answer`, `clear_row` answers `cleared`.
 struct RecordingVelocityEdits final : bind::VelocityEdits {
 	std::vector<std::string> calls;
 	bool sets = true;
 	std::optional<uint8_t> answer = 64;
+	bool cleared = true;
 
-	bool set(project::NoteSpan note, uint8_t velocity) override {
+	std::optional<bind::SeenVelocity> set(project::NoteSpan note, uint8_t velocity) override {
 		calls.push_back(std::format("set {} to {}", text(note), velocity));
-		return sets;
+		return sets ? std::optional{bind::SeenVelocity{velocity}} : std::nullopt;
 	}
-	std::optional<uint8_t> scale(project::NoteSpan square, uint8_t highest) override {
+	std::optional<bind::ScaledVelocity> scale(project::NoteSpan square, uint8_t highest) override {
 		calls.push_back(std::format("scale {} to {}", text(square), highest));
-		return answer;
+		return answer.transform(
+		    [](uint8_t mean) { return bind::ScaledVelocity{.mean = mean, .seen = bind::SeenVelocity{mean}}; });
 	}
 	void scale_step(bind::FoldStep step, uint8_t highest) override {
 		calls.push_back(std::format("scale_step {} to {}", text(step), highest));
@@ -262,8 +265,9 @@ struct RecordingVelocityEdits final : bind::VelocityEdits {
 		calls.push_back(std::format("nudge_step {} by {}", text(step), offset));
 		return answer;
 	}
-	void clear_row(project::NoteRowAddress row) override {
+	bool clear_row(project::NoteRowAddress row) override {
 		calls.push_back(std::format("clear_row {}:{}", std::to_underlying(row.clip), std::to_underlying(row.row)));
+		return cleared;
 	}
 	void end_step() override { calls.push_back("end_step"); }
 

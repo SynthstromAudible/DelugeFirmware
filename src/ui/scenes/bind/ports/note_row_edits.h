@@ -26,6 +26,14 @@ struct EventsTurn {
 template <typename T>
 using RowEditRead = std::expected<std::optional<T>, ErrorCode>;
 
+/// @brief A scroll of the clip's rows: what the first held audition names after it, and the error a held note's ride
+///        met.
+struct RowScroll {
+	ShownNote shown;
+	std::optional<ErrorCode> error; ///< a held note that found no row to ride onto (no room): its press is let go
+	bool operator==(const RowScroll&) const = default;
+};
+
 /// @brief The held-audition row edits both clip scenes run. Offsets are signed detents; a square is the clip's zoom.
 ///
 /// Each edit is one undo step (a held turn extends its open step), and answers what its caller shows
@@ -53,8 +61,8 @@ public:
 	/// @brief The row's mute pad pressed (a kit row selects its drum unless the note editor holds it).
 	virtual void mute_pad(project::RowAddress row) = 0;
 	/// @brief The clip's rows scrolled by @p rows, the selected row following its drum.
-	/// @return What the first held audition names on the row now under its pad.
-	virtual ShownNote scroll_rows(project::ClipAddress clip, int32_t rows) = 0;
+	/// @return What the first held audition names on the row now under its pad, and the error a held note's ride met.
+	virtual RowScroll scroll_rows(project::ClipAddress clip, int32_t rows) = 0;
 	/// @brief The row's own colour moved by @p offset hue steps, wrapping at 72, and its pads' colours recomputed, as
 	///        SHIFT + a vertical turn moves a kit's auditioned row. Files no undo step.
 	virtual void shift_colour(project::RowAddress row, int32_t offset) = 0;

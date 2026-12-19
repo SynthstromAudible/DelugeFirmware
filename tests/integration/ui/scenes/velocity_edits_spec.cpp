@@ -28,6 +28,7 @@
 #include "model/song/song.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
@@ -155,7 +156,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("reads a blurred square's highest velocity, not its mean", _ {
 		OnView rig{K::SYNTH};
 		const bind::VelocityRow before = squares_on(ne::kNoteRows[0]);
-		expect(deluge::gui::shell_host::velocity_edits().set(before.squares[3].notes, 30)).to_be_true();
+		expect(deluge::gui::shell_host::velocity_edits().set(before.squares[3].notes, 30).has_value()).to_be_true();
 		deluge::gui::shell_host::velocity_edits().end_step();
 		zoom_out(2);
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
@@ -168,7 +169,7 @@ describe velocity_edits("velocity editor ports", ${
 		OnView rig{K::SYNTH};
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
 		const int32_t steps = ne::undo_steps();
-		expect(deluge::gui::shell_host::velocity_edits().set(row.squares[2].notes, 110)).to_be_true();
+		expect(deluge::gui::shell_host::velocity_edits().set(row.squares[2].notes, 110).has_value()).to_be_true();
 		deluge::gui::shell_host::velocity_edits().end_step();
 		expect(highest_on(ne::kNoteRows[0])[2]).to_equal(110);
 		expect(highest_on(ne::kNoteRows[0])[3]).to_equal(60);
@@ -181,7 +182,8 @@ describe velocity_edits("velocity editor ports", ${
 		(void)edits.set(squares_on(ne::kNoteRows[0]).squares[3].notes, 30);
 		edits.end_step();
 		zoom_out(2);
-		const std::optional<uint8_t> mean = edits.scale(squares_on(ne::kNoteRows[0]).squares[1].notes, 120);
+		const std::optional<uint8_t> mean = edits.scale(squares_on(ne::kNoteRows[0]).squares[1].notes, 120)
+		                                         .transform([](const bind::ScaledVelocity& v) { return v.mean; });
 		edits.end_step();
 		expect(mean).to_equal(std::optional<uint8_t>{90});
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] /= 2;
@@ -238,12 +240,18 @@ describe velocity_edits("velocity editor ports", ${
 		expect(heads.size()).to_be_greater_than(0u);
 		const int x = heads.front();
 		int32_t undo = ne::undo_steps();
-		expect(edits.set(squares_on(y).squares[x].notes, 110)).to_be_true();
+		const bind::SeenVelocity seen = edits.set(squares_on(y).squares[x].notes, 110).value_or(std::nullopt);
+		expect(seen.has_value()).to_be_true("the velocity set, to show");
+		if (seen.has_value()) {
+			expect(static_cast<int>(std::get<uint8_t>(*seen))).to_equal(110);
+		}
 		edits.end_step();
 		expect(highest_on(y)[x]).to_equal(110);
 		expect(ne::undo_steps()).to_equal(undo + 1);
 		undo = ne::undo_steps();
-		expect(edits.scale(squares_on(y).squares[x].notes, 40)).to_equal(std::optional<uint8_t>{40});
+		expect(edits.scale(squares_on(y).squares[x].notes, 40)
+		           .transform([](const bind::ScaledVelocity& v) { return v.mean; }))
+		    .to_equal(std::optional<uint8_t>{40});
 		edits.end_step();
 		expect(highest_on(y)[x]).to_equal(40);
 		expect(ne::undo_steps()).to_equal(undo + 1);

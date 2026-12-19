@@ -22,12 +22,15 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/instrument_clip/words.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/row_edit_notices.h"
@@ -189,8 +192,10 @@ void InstrumentClipScene::edit_pad_press(uint8_t x, uint8_t y, const UiContext& 
 		return;
 	}
 	// The X mode, not the button: an X pressed under a menu never held the mode
-	const std::optional<bind::SquareHold> hold = ports_->note_writes->press_square(*row, start, end, state_.x_mode);
-	if (hold) {
+	const std::expected<std::optional<bind::SquareHold>, bind::ErrorCode> pressed =
+	    ports_->note_writes->press_square(*row, start, end, state_.x_mode);
+	services::show_error(pressed);
+	if (const std::optional<bind::SquareHold> hold = pressed.value_or(std::nullopt)) {
 		hold_square(x, y, {.row = *row, .accidental = at->accidental}, *hold, ctx.now_ms);
 	}
 }
@@ -279,6 +284,8 @@ void InstrumentClipScene::edit_pad_release(uint8_t x, uint8_t y, const UiContext
 		ports_->note_holds->set_default_velocity(*clip_, released->velocity);
 	}
 	if (ports_->note_holds != nullptr) {
+		// The probability editor's permanent popup goes with the press.
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 		ports_->note_holds->release(y, s->count() == 0);
 	}
 }
@@ -360,7 +367,8 @@ void InstrumentClipScene::nudge(int32_t offset) {
 	if (ports_->note_writes == nullptr) {
 		return;
 	}
-	const std::optional<bool> moved = ports_->note_writes->nudge_held(offset);
+	const std::expected<bool, bind::ErrorCode> moved = ports_->note_writes->nudge_held(offset);
+	services::show_error(moved);
 	if (!moved) {
 		return;
 	}
@@ -465,8 +473,14 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 		if (screen && !screen->kit && screen->scale_mode && !s->auditioning() && !state_.session_held
 		    && ports_->note_writes != nullptr) {
 			const auto held = s->note_targets();
-			(void)ports_->note_writes->move_by_semitone(std::span{held.begin(), held.end()},
-			                                            static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
+			const std::optional<bind::SemitoneMove> move = ports_->note_writes->move_by_semitone(
+			    std::span{held.begin(), held.end()}, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
+			if (move) {
+				services::show_error(move->error);
+				if (move->shown) {
+					services::show_note_code(s->readout(), *move->shown);
+				}
+			}
 			return true;
 		}
 		return false;

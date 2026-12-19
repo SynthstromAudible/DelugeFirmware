@@ -415,6 +415,11 @@ private:
 	/// @brief A main pad in the note editor: a velocity set, a note added or deleted, a midpoint or a ramp.
 	shell::Result note_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
 	void note_press(uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @brief @p square's notes given @p velocity: a note set to it outright, a blurred square's notes scaled so their
+	///        highest takes it, the readout told.
+	/// @return The velocity a held press on the square auditions; none when a scale found no note.
+	std::optional<uint8_t> set_square_velocity(services::NoteEditSession& s, const bind::VelocitySquare& square,
+	                                           uint8_t velocity);
 	/// @brief A second press on the held note's row: the midpoint in the held pad's column, else a ramp from it.
 	void second_press(services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row, uint8_t x,
 	                  uint8_t y);
