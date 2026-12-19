@@ -13,6 +13,19 @@ Can be one of
     <string-for string="STRING_FOR_VCA">VCA</string-for> (how much the cell sets the level as well as the cutoff).
     Only in synths and kit rows: a kit's, audio clip's or song's own filter doesn't offer it (a file with it there
     loads as the 12dB ladder). The default in the Complex synth mode.
+  - <string-for string="STRING_FOR_SID_6581"> SID 6581 </string-for> and
+    <string-for string="STRING_FOR_SID_8580"> SID 8580 </string-for>: the Commodore 64's SID filter, as reSID
+    models it, with each chip's cutoff curve. A 12dB state-variable filter whose low-pass, band-pass and high-pass can
+    be mixed, as the chip's mode bits mix them.
+    - Frequency is the chip's 11-bit cutoff register, run evenly across the knob, and each chip's measured curve
+      turns it into the cutoff. The 6581's is uneven: about 220 Hz across the bottom quarter, steep through the
+      middle, dropping from 6 kHz to 4.6 kHz half way, up to 18 kHz; it never closes fully. The 8580's is nearly
+      straight, from closed to 12.5 kHz. Neither is transparent all the way up. In a kit's, audio clip's or song's own
+      filter the knob spans more octaves, so the curve runs from about 7 to 43 and stays at its ends beyond.
+    - Resonance is the chip's, which is mild: Q from 0.707 to 1.707.
+    - Morph picks the mix, crossfading between neighbours as it goes: LP at 0, LP+BP, BP, BP+HP, HP, HP+LP (a notch),
+      and all three at 50. The chip's band-pass comes out inverted against its low-pass and high-pass, and the mixes
+      keep that.
   - <string-for string="STRING_FOR_SVF_BAND"> SVF Bandpass </string-for>
   - <string-for string="STRING_FOR_SVF_NOTCH"> SVF Notch </string-for>
 

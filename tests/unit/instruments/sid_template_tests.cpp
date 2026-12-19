@@ -70,9 +70,10 @@ TEST(SidTemplateTests, EachSynthModeListsItsOwnTemplates) {
 	       == std::vector{SID_CHIP, SID_ARP, SID_BASS, SID_LEAD, SID_PWM, SID_SYNC, SID_RING, SID_DRUM, MPE}));
 }
 
-// Chip, the SID mode's default, is a classic chip sound: osc 1's 25% pulse alone, unfiltered, held at full while the
-// note is (an organ's envelope), with a new synth's velocity and expression cables.
-TEST(SidTemplateTests, ChipIsAPlainPulseThroughNoFilter) {
+// Chip, the SID mode's default, is a classic chip sound: osc 1's 25% pulse alone, held at full while the note is (an
+// organ's envelope), with a new synth's velocity and expression cables. Through the SID's filter, all the way open,
+// and the HP ladder all the way down: next to no filtering, but both there for their knobs to bring in.
+TEST(SidTemplateTests, ChipIsAPlainPulseThroughOpenFilters) {
 	Instruments world;
 	world.synth->lpfMode = FilterMode::TRANSISTOR_24DB;
 	world.synth->sources[1].transpose = 12;
@@ -81,8 +82,12 @@ TEST(SidTemplateTests, ChipIsAPlainPulseThroughNoFilter) {
 	Sound& sound = *world.synth;
 	CHECK(sound.synthMode == SynthMode::SID);
 	CHECK(sound.sidWaves[0] == SidWave::PULSE);
-	CHECK(sound.lpfMode == FilterMode::OFF);
-	CHECK(sound.hpfMode == FilterMode::OFF);
+	CHECK(sound.lpfMode == FilterMode::SID_6581);
+	CHECK(sound.hpfMode == FilterMode::HPLADDER);
+	CHECK_EQUAL(getParamFromUserValue(params::LOCAL_LPF_FREQ, 50), patched(world, params::LOCAL_LPF_FREQ));
+	CHECK_EQUAL(std::numeric_limits<int32_t>::min(), patched(world, params::LOCAL_LPF_RESONANCE));
+	CHECK_EQUAL(std::numeric_limits<int32_t>::min(), patched(world, params::LOCAL_LPF_MORPH));
+	CHECK_EQUAL(std::numeric_limits<int32_t>::min(), patched(world, params::LOCAL_HPF_FREQ));
 	CHECK_FALSE(sound.oscillatorSync);
 	CHECK_FALSE(sound.sidRing[0]);
 	CHECK_EQUAL(0, sound.sources[1].transpose);
@@ -113,6 +118,9 @@ TEST(SidTemplateTests, EachSidTemplateAddsItsRoutesAndDropsTheLast) {
 			CHECK_TRUE(apply(world, before));
 			CHECK_TRUE(apply(world, t));
 			CHECK(world.synth->synthMode == SynthMode::SID);
+			// The filters stay on, for their knobs
+			CHECK(world.synth->lpfMode == FilterMode::SID_6581);
+			CHECK(world.synth->hpfMode == FilterMode::HPLADDER);
 			auto routes = deluge::sidTemplateRoutes(t);
 			for (const deluge::SidTemplateRoute& route : routes) {
 				auto c = cableTo(world, route.source, route.param);
@@ -196,7 +204,7 @@ TEST(SidTemplateTests, SwitchingToSidAppliesChip) {
 
 	SynthModeSelection::setMode(sound, SynthMode::SID, synthStack(memory, world));
 	CHECK(sound.synthMode == SynthMode::SID);
-	CHECK(sound.lpfMode == FilterMode::OFF);
+	CHECK(sound.lpfMode == FilterMode::SID_6581);
 	CHECK(sound.sidWaves[0] == SidWave::PULSE);
 
 	sound.sidWaves[0] = SidWave::SAW;

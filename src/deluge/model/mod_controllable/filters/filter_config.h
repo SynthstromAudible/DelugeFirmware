@@ -27,8 +27,10 @@ enum class FilterMode {
 	TRANSISTOR_12DB,
 	TRANSISTOR_24DB,
 	TRANSISTOR_24DB_DRIVE, // filter logic relies on ladders being first and contiguous
-	LPG,       // Lowpass gate: LPF slot and voices only, so it sits before the first HPF mode (see lpfModeToOption).
-	           // Songs store modes by name (filterMap), not number
+	LPG,      // Lowpass gate: LPF slot and voices only, so it sits before the first HPF mode (see lpfModeToOption).
+	          // Songs store modes by name (filterMap), not number
+	SID_6581, // The SID's filter (SidFilter), with each chip's cutoff curve: LPF slot only
+	SID_8580,
 	SVF_BAND,  // first HPF mode
 	SVF_NOTCH, // last LPF mode
 	HPLADDER,
@@ -55,6 +57,13 @@ constexpr FilterMode optionToLPFMode(int32_t option, bool withLowpassGate) {
 	}
 	return (option >= kNumLPFModes) ? FilterMode::OFF : static_cast<FilterMode>(option);
 }
+/// Whether an LPF in @p mode is heard even with its frequency all the way up (and its morph at 0), where the others
+/// are left out as they'd make no difference: the hot ladder's drive, and the SID's filter, whose cutoff tops out at
+/// 18 kHz (the 6581) or 12.5 kHz (the 8580)
+constexpr bool lpfRunsFullyOpen(FilterMode mode) {
+	return mode == FilterMode::TRANSISTOR_24DB_DRIVE || mode == FilterMode::SID_6581 || mode == FilterMode::SID_8580;
+}
+
 enum class FilterRoute {
 	HIGH_TO_LOW,
 	LOW_TO_HIGH,
@@ -72,11 +81,13 @@ FilterMode stringToLPFType(char const* string);
 namespace deluge::dsp::filter {
 
 // in FilterMode's order (SpecificFilter::toMode() counts through them)
-enum class FilterFamily { LP_LADDER, LPG, SVF, HP_LADDER, NONE };
-constexpr uint8_t kNumFamilies = 4;
+enum class FilterFamily { LP_LADDER, LPG, SID, SVF, HP_LADDER, NONE };
+constexpr uint8_t kNumFamilies = 5;
 enum LpLadderType { LP12, LP24, DRIVE };
 constexpr uint8_t kNumLadders = 3;
 constexpr uint8_t kNumLPGs = 1;
+enum SidType { SID6581, SID8580 };
+constexpr uint8_t kNumSid = 2;
 enum SVFType { BAND, NOTCH };
 constexpr uint8_t kNumSVF = 2;
 enum HPFType { HP12 };
@@ -84,7 +95,7 @@ constexpr uint8_t kNumHPLadders = 1;
 
 using specificFilterType = uint8_t;
 // must match order of filter family declaration for indexing to work
-constexpr uint8_t numForVariant[kNumFamilies] = {kNumLadders, kNumLPGs, kNumSVF, kNumHPLadders};
+constexpr uint8_t numForVariant[kNumFamilies] = {kNumLadders, kNumLPGs, kNumSid, kNumSVF, kNumHPLadders};
 
 /// A filters family (types which can all share an implementation for toggling) and specific type within that family
 class SpecificFilter {
@@ -125,6 +136,14 @@ public:
 			family = FilterFamily::LPG;
 			type = 0;
 			break;
+		case FilterMode::SID_6581:
+			family = FilterFamily::SID;
+			type = SidType::SID6581;
+			break;
+		case FilterMode::SID_8580:
+			family = FilterFamily::SID;
+			type = SidType::SID8580;
+			break;
 		}
 	}
 
@@ -150,6 +169,7 @@ public:
 		case FilterFamily::LPG: // how much of the level the cell sets: filter only -> full gate (see LpgFilter)
 			return l10n::String::STRING_FOR_VCA;
 		case FilterFamily::SVF:
+		case FilterFamily::SID: // the mode bits' mix (SidFilter)
 			return shortName ? l10n::String::STRING_FOR_MORPH_SHORT : l10n::String::STRING_FOR_MORPH;
 		default:
 			return l10n::String::STRING_FOR_NONE;

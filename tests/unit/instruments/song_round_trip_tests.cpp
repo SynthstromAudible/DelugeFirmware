@@ -365,6 +365,31 @@ TEST(SongRoundTripTests, SidSettingsLoadBackAsSaved) {
 	CHECK_TRUE(sync);
 }
 
+// The SID filter's two types, in a synth's LPF slot and a kit's, load back as saved: by name, so the modes added
+// before the SVFs don't move any saved mode.
+TEST(SongRoundTripTests, SidFilterTypesLoadBackAsSaved) {
+	for (FilterMode mode : {FilterMode::SID_6581, FilterMode::SID_8580}) {
+		Instruments world;
+		world.synth->lpfMode = mode;
+		world.kit->lpfMode = mode;
+		world.synth->hpfMode = FilterMode::SVF_NOTCH;
+
+		std::string text = save(*world.song);
+		Song* loaded = load(text);
+		auto* synth = static_cast<SoundInstrument*>(clipFor(*loaded, OutputType::SYNTH)->output);
+		auto* kit = static_cast<Kit*>(clipFor(*loaded, OutputType::KIT)->output);
+		const FilterMode synthLpf = synth->lpfMode;
+		const FilterMode kitLpf = kit->lpfMode;
+		const FilterMode synthHpf = synth->hpfMode;
+		loaded->~Song();
+		delugeDealloc(loaded);
+
+		CHECK(synthLpf == mode);
+		CHECK(kitLpf == mode);
+		CHECK(synthHpf == FilterMode::SVF_NOTCH);
+	}
+}
+
 // A synth in any other mode saves none of the SID mode's settings, so its file is as before.
 TEST(SongRoundTripTests, OtherModesWriteNoSidSettings) {
 	Instruments world;

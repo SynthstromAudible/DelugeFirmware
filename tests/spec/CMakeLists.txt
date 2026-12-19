@@ -15,6 +15,8 @@ add_library(deluge_spec STATIC
 ../../src/deluge/hid/display/starfield.cpp
 ../../src/deluge/hid/display/rainfall.cpp
 ../../src/deluge/dsp/reverb/freeverb/freeverb.cpp
+../../src/deluge/dsp/filter/filter.cpp
+../../src/deluge/dsp/filter/sid_filter.cpp
 ../../src/dsp/fixed/osc/analog/part.cpp
 ../../src/dsp/fixed/osc/sid/oscillator.cpp
 ../../src/dsp/fixed/osc/sid/waves.cpp

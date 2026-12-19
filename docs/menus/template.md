@@ -21,8 +21,10 @@ The list depends on the sound's synth mode:
 
 ## SID templates
 
-Each sets up a whole voice for a classic Commodore 64 technique. All of them turn the filters off, and replace the
-sound's patch cables with a new synth's (velocity, pressure and Y; Y bends the pulse width), plus the template's own.
+Each sets up a whole voice for a classic Commodore 64 technique. All of them set the LPF to the SID 6581 filter, all
+the way open (low-pass, no resonance), and the HPF to the HP ladder, all the way down: next to no filtering, but both
+ready for their knobs. They replace the sound's patch cables with a new synth's (velocity, pressure and Y; Y bends the
+pulse width), plus the template's own.
 
 - Chip: a 25% pulse on oscillator 1 alone, at full while the note is held, with a short release. The default: switching a
   sound to the SID mode applies it.

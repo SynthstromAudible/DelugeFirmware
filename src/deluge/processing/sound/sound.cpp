@@ -2678,7 +2678,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		q31_t hpfMorph = getSmoothedPatchedParamValue(params::LOCAL_HPF_MORPH, *paramManager);
 		q31_t hpfFreq = getSmoothedPatchedParamValue(params::LOCAL_HPF_FREQ, *paramManager);
 		bool doLPF = thisHasFilters
-		             && (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE
+		             && (lpfRunsFullyOpen(lpfMode)
 		                 || lpfMode == FilterMode::LPG // the voice's VCA, and its cell is lit by the envelope
 		                 || paramManager->getPatchCableSet()->doesParamHaveSomethingPatchedToIt(params::LOCAL_LPF_FREQ)
 		                 || (lpfFreq < 0x7FFFFFD2) || (lpfMorph > std::numeric_limits<q31_t>::min()));
@@ -3454,8 +3454,8 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 }
 
 // The SID templates' settings, all but the envelopes' modes and the cables (applyTemplate()). Each sets the whole
-// voice, so applying one after another leaves nothing of the first: the waves, ring, sync and chip, the tuning, the
-// levels and pulse widths, the envelopes, the polyphony and portamento, LFO 1 and the arpeggiator.
+// voice, so applying one after another leaves nothing of the first: the filters, the waves, ring, sync and chip, the
+// tuning, the levels and pulse widths, the envelopes, the polyphony and portamento, LFO 1 and the arpeggiator.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void Sound::applySidTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack,
                              const std::function<void(int32_t, int32_t)>& setParam,
@@ -3470,8 +3470,16 @@ void Sound::applySidTemplate(deluge::SoundTemplate soundTemplate, ModelStackWith
 	if (synthMode != SynthMode::SID) {
 		setSynthMode(SynthMode::SID, modelStack->song);
 	}
-	lpfMode = FilterMode::OFF;
-	hpfMode = FilterMode::OFF;
+	// The SID's own filter, all the way open (the 6581's 18 kHz), and the HP ladder all the way down: next to no
+	// filtering, but both there for their knobs to bring in
+	lpfMode = FilterMode::SID_6581;
+	hpfMode = FilterMode::HPLADDER;
+	setParam(params::LOCAL_LPF_FREQ, 50);
+	setParam(params::LOCAL_LPF_RESONANCE, 0);
+	setParam(params::LOCAL_LPF_MORPH, 0);
+	setParam(params::LOCAL_HPF_FREQ, 0);
+	setParam(params::LOCAL_HPF_RESONANCE, 0);
+	setParam(params::LOCAL_HPF_MORPH, 0);
 	oscillatorSync = false;
 	sidRing = {false, false};
 	sidChips = {SidChip::MOS6581, SidChip::MOS6581};

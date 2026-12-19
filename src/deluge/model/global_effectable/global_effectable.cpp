@@ -781,8 +781,7 @@ void GlobalEffectable::setupFilterSetConfig(int32_t* postFXVolume, ParamManager*
 		return getFinalParameterValueLinear(paramNeutralValues[params::LOCAL_HPF_MORPH], cableToExpParamShortcut(v));
 	});
 
-	bool do_lpf = (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE || lpf_frequency_value < 2147483602
-	               || lpf_morph_value > NEGATIVE_ONE_Q31);
+	bool do_lpf = (lpfRunsFullyOpen(lpfMode) || lpf_frequency_value < 2147483602 || lpf_morph_value > NEGATIVE_ONE_Q31);
 	bool do_hpf = hpf_frequency_value > NEGATIVE_ONE_Q31 || hpf_morph_value > NEGATIVE_ONE_Q31;
 	FilterMode lpf_mode_for_render = do_lpf ? lpfMode : FilterMode::OFF;
 	// The lowpass gate needs a voice (see offersLowpassGate), and isn't offered here; should one get in anyway (copied

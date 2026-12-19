@@ -79,6 +79,8 @@ public:
 		if (soundEditor.currentModControllable->offersLowpassGate()) {
 			options.push_back(l10n::getView(shortOpt ? STRING_FOR_LPG_SHORT : STRING_FOR_LPG));
 		}
+		options.push_back(l10n::getView(shortOpt ? STRING_FOR_SID_6581_SHORT : STRING_FOR_SID_6581));
+		options.push_back(l10n::getView(shortOpt ? STRING_FOR_SID_8580_SHORT : STRING_FOR_SID_8580));
 		options.push_back(l10n::getView(shortOpt ? STRING_FOR_SVF_BAND_SHORT : STRING_FOR_SVF_BAND));
 		options.push_back(l10n::getView(shortOpt ? STRING_FOR_SVF_NOTCH_SHORT : STRING_FOR_SVF_NOTCH));
 		options.push_back(l10n::getView(STRING_FOR_OFF));

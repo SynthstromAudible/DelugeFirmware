@@ -143,6 +143,8 @@ Language seven_segment{
         {STRING_FOR_SVF_BAND, "SV_B"},
         {STRING_FOR_SVF_NOTCH, "SV_N"},
         {STRING_FOR_LPG, "LPG"},
+        {STRING_FOR_SID_6581, "6581"},
+        {STRING_FOR_SID_8580, "8580"},
         {STRING_FOR_HPLADDER, "HP_L"},
         {STRING_FOR_12DB_LADDER, "LA12"},
         {STRING_FOR_24DB_LADDER, "LA24"},
