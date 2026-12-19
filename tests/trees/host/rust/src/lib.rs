@@ -4,6 +4,7 @@
 //! member libraries so their `#[no_mangle]` C ABIs land in the archive:
 //!
 //! - `deluge_base_alloc` — TLSF + slab allocator (`deluge_base_alloc.h`)
+//! - `deluge_base_events` — the event renderer the log sink calls (`deluge_base_events.h`)
 //! - `deluge_storage_resource` — cached-asset / resource manager (`deluge_storage_resource.h`)
 //! - `deluge_audio_format` — WAV/AIFF header decoding (`libdeluge/audio_format.h`)
 //!
@@ -12,6 +13,9 @@
 pub use deluge_audio_format::abi::*;
 pub use deluge_base_alloc::*;
 pub use deluge_storage_resource::*;
+
+// Nothing in Rust calls the renderer's C ABI; `extern crate` keeps its exports in the archive.
+extern crate deluge_base_events;
 
 // The sample crates' exports have no C++ fallback, and nothing in this crate's Rust code
 // references them, so `extern crate` is what keeps their objects in the archive.

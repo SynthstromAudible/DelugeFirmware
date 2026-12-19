@@ -227,6 +227,9 @@ endif()
 # each an explicit binary dir.
 add_subdirectory(${REPO_ROOT}/lib            ${CMAKE_BINARY_DIR}/_lib)        # argon, etl
 add_subdirectory(${REPO_ROOT}/src/plugin/types ${CMAKE_BINARY_DIR}/plugin-types) # deluge_plugin_types
+# deluge_base_log's host sink calls the event renderer; the host app's Rust link (src/platform/device, host_app)
+# carries it, so the C++ side links no archive for it.
+add_library(deluge_events_c INTERFACE)
 add_subdirectory(${REPO_ROOT}/src/base ${CMAKE_BINARY_DIR}/base) # deluge_base
 add_subdirectory(${REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/dsp) # deluge_dsp
 add_subdirectory(${REPO_ROOT}/src/serialization ${CMAKE_BINARY_DIR}/serialization) # deluge_serialization
