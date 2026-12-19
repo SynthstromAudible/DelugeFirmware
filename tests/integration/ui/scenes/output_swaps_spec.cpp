@@ -76,7 +76,7 @@ describe output_swaps("what an output swap shows", $ {
 		midi_track().name = "NAMED";
 		const int32_t before = midi_track().getChannel();
 		PopupCapture capture;
-		deluge::gui::shell_host::track_edits().navigate_preset(clip_at(kMidiClip), 1);
+		(void)deluge::gui::shell_host::track_edits().navigate_preset(clip_at(kMidiClip), 1);
 		uitest::present_outcomes();
 		expect(midi_track().getChannel()).to_equal(before + 1);
 		expect(capture.seen_text()).to_equal("popup: " + std::to_string(before + 2) + "\n");
@@ -86,7 +86,7 @@ describe output_swaps("what an output swap shows", $ {
 		ss::Rig rig{ss::SongKind::EightClips};
 		midi_track().name.clear();
 		PopupCapture capture;
-		deluge::gui::shell_host::track_edits().navigate_preset(clip_at(kMidiClip), 1);
+		(void)deluge::gui::shell_host::track_edits().navigate_preset(clip_at(kMidiClip), 1);
 		uitest::present_outcomes();
 		expect(capture.seen_text()).to_equal(std::string{});
 	});

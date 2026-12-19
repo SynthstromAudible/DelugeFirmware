@@ -20,6 +20,7 @@
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_lookup.h"
@@ -108,24 +109,16 @@ void track_replaced(::Output* now) {
 	}
 }
 
-/// @brief Whether @p output may not become @p type, as the arranger's type buttons refuse it: an audio track never
-///        (its popup shown), a kit to or from a track with notes not (the clip's own notice shown).
+/// @brief Whether @p output may not become @p type, as the arranger's type buttons refuse it: an audio track never, a
+///        kit to or from a track with notes not.
 std::optional<EditRefusal> type_change_refused(::Output& output, OutputType type) {
 	if (output.type == OutputType::AUDIO) {
-		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_CANT_CONVERT_TYPE, 0, false);
 		return EditRefusal::CantConvertType;
 	}
 	if ((output.type == OutputType::KIT || type == OutputType::KIT) && !output.isEmpty()) {
 		return EditRefusal::NotEmpty;
 	}
 	return std::nullopt;
-}
-
-/// @brief A track that cannot become audio: the popup that says so shown, and why.
-std::unexpected<EditRefusal> cant_become_audio(EditRefusal why) {
-	(void)deluge::base::notify::notice_popup(
-	    l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS, 0, false);
-	return std::unexpected{why};
 }
 
 class HostTrackEdits final : public ::deluge::ui::scenes::bind::TrackEdits {
@@ -136,12 +129,10 @@ public:
 			return std::unexpected{EditRefusal::NothingThere};
 		}
 		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-			(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0, false);
 			return std::unexpected{EditRefusal::RecordingToArrangement};
 		}
 		// An audio clip does not become an instrument clip.
 		if (clip->type == ClipType::AUDIO) {
-			(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_CANT_CONVERT_TYPE, 0, false);
 			return std::unexpected{EditRefusal::CantConvertType};
 		}
 		const OutputType type = output_type_of(kind);
@@ -193,29 +184,28 @@ public:
 		(void)ui::openPresetLoadBrowser(output_type_of(kind), *static_cast<Instrument*>(clip->output), nullptr);
 	}
 
-	void navigate_preset(project::ClipAddress address, int8_t offset) override {
+	std::expected<void, EditRefusal> navigate_preset(project::ClipAddress address, int8_t offset) override {
 		::Clip* clip = clip_at(address);
 		if (clip == nullptr) {
-			return;
+			return std::unexpected{EditRefusal::NothingThere};
 		}
 		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-			(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0, false);
-			return;
+			return std::unexpected{EditRefusal::RecordingToArrangement};
 		}
 		if (clip->type != ClipType::INSTRUMENT) {
 			edits::scrollAudioModeFor(*static_cast<AudioOutput*>(clip->output), offset);
-			return;
+			return {};
 		}
 		if (!grid_layout()) {
 			deluge::model::output_swaps::navigate_presets_for_clip(offset, *static_cast<InstrumentClip*>(clip),
 			                                                       swap_context(), true);
-			return;
+			return {};
 		}
 		Output* old = clip->output;
 		// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 		if (old->type == OutputType::MIDI_OUT || old->type == OutputType::CV) {
 			deluge::model::session_model::complete_navigate(offset, old, nullptr, sessionClipForLayout());
-			return;
+			return {};
 		}
 		storage::PresetRequest request{
 		    .consumer = storage::PresetConsumer::SessionNavigate,
@@ -225,7 +215,9 @@ public:
 		    .doBlink = true,
 		    .oldInstrument = static_cast<Instrument*>(old),
 		};
+		// A dropped gesture leaves the track on its preset; the next turn dispatches again.
 		(void)presetAcquirer.dispatch(request);
+		return {};
 	}
 
 	void shift_track_colour(uint32_t output_id, int8_t offset, bool fine) override {
@@ -255,8 +247,9 @@ public:
 	std::expected<void, EditRefusal> change_track_type(project::TrackId track, project::TrackKind kind) override {
 		return shell_host::change_track_type(track, kind);
 	}
-	void open_track_preset_browser(project::TrackId track, project::TrackKind kind) override {
-		shell_host::open_track_preset_browser(track, kind);
+	std::expected<void, EditRefusal> open_track_preset_browser(project::TrackId track,
+	                                                           project::TrackKind kind) override {
+		return shell_host::open_track_preset_browser(track, kind);
 	}
 	void step_track_preset(project::TrackId track, int8_t offset) override {
 		shell_host::step_track_preset(track, offset);
@@ -355,19 +348,20 @@ void complete_track_type(const storage::PresetRequest& request, const storage::A
 	track_replaced(currentSong->applyChangeOutputType(request.oldInstrument, acquired));
 }
 
-void open_track_preset_browser(project::TrackId track, project::TrackKind kind) {
+std::expected<void, EditRefusal> open_track_preset_browser(project::TrackId track, project::TrackKind kind) {
 	::Output* const output = output_for(track);
 	if (output == nullptr || (kind != project::TrackKind::SYNTH && kind != project::TrackKind::KIT)) {
-		return;
+		return std::unexpected{EditRefusal::NothingThere};
 	}
 	const OutputType type = output_type_of(kind);
-	if (type_change_refused(*output, type)) {
-		return;
+	if (const std::optional<EditRefusal> refused = type_change_refused(*output, type)) {
+		return std::unexpected{*refused};
 	}
 	actionLogger.deleteAllLogs();
-	currentUIMode = UI_MODE_NONE;
+	deluge::gui::ui::set_ui_mode(UI_MODE_NONE);
 	end_track_audition(track);
 	(void)ui::openPresetLoadBrowser(type, *static_cast<Instrument*>(output), nullptr);
+	return {};
 }
 
 void step_track_preset(project::TrackId track, int8_t offset) {
@@ -412,17 +406,17 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 		return std::unexpected{EditRefusal::NothingThere};
 	}
 	if (!model::instances_of(*currentSong, *old_output).empty()) {
-		return cant_become_audio(EditRefusal::InstrumentHasClips);
+		return std::unexpected{EditRefusal::InstrumentHasClips};
 	}
 
 	auto* const instrument_clip = static_cast<InstrumentClip*>(currentSong->getClipWithOutput(old_output));
 	int32_t clip_index = -1;
 	if (instrument_clip != nullptr) {
 		if (instrument_clip->containsAnyNotes()) {
-			return cant_become_audio(EditRefusal::NotEmpty);
+			return std::unexpected{EditRefusal::NotEmpty};
 		}
 		if (currentSong->getClipWithOutput(old_output, false, instrument_clip) != nullptr) {
-			return cant_become_audio(EditRefusal::InstrumentHasClips); // more than its one clip
+			return std::unexpected{EditRefusal::InstrumentHasClips}; // more than its one clip
 		}
 		// replaceInstrumentClipWithAudioClip() swaps it in place in sessionClips, so it has to be in there. An
 		// arrangement-only clip isn't, and would otherwise be written to index -1.
@@ -431,7 +425,7 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 			if (ALPHA_OR_BETA_VERSION) {
 				FREEZE_WITH_ERROR("E266");
 			}
-			return cant_become_audio(EditRefusal::InstrumentHasClips);
+			return std::unexpected{EditRefusal::InstrumentHasClips};
 		}
 	}
 
@@ -447,7 +441,6 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 		const int32_t y_scroll = currentSong->persistentView.arrangementYScroll;
 		new_clip = currentSong->replaceInstrumentClipWithAudioClip(instrument_clip, clip_index);
 		if (new_clip == nullptr) {
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return std::unexpected{EditRefusal::InsufficientRam};
 		}
 		new_output = static_cast<AudioOutput*>(new_clip->output);
@@ -464,7 +457,6 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	else {
 		new_output = currentSong->createNewAudioOutput(old_output);
 		if (new_output == nullptr) {
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return std::unexpected{EditRefusal::InsufficientRam};
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -496,18 +488,15 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 		return std::unexpected{EditRefusal::NothingThere};
 	}
 	if (currentSong->getNumOutputs() <= 1) {
-		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_CANT_DELETE_FINAL_CLIP, 0, false);
 		return std::unexpected{EditRefusal::FinalClip};
 	}
 	for (const model::InstanceView instance : model::instances_of(*currentSong, *output)) {
 		if (instance.clip != nullptr) {
-			(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_DELETE_ALL_TRACKS_CLIPS_FIRST, 0, false);
 			return std::unexpected{EditRefusal::InstrumentHasClips};
 		}
 	}
 	if (currentSong->getSessionClipWithOutput(output) != nullptr) {
-		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_TRACK_STILL_HAS_CLIPS_IN_SESSION, 0, false);
-		return std::unexpected{EditRefusal::InstrumentHasClips};
+		return std::unexpected{EditRefusal::TrackHasSessionClips};
 	}
 
 	// Undo records can still point at this output (the deletion of a clip instance, or of an arrangement-only clip,

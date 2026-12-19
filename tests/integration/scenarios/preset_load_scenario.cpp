@@ -206,8 +206,8 @@ public:
 	///        the host).
 	static bool turnInGrid(Clip* clip, int8_t offset) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-		deluge::gui::shell_host::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = clip->id()},
-		                                                       offset);
+		(void)deluge::gui::shell_host::track_edits().navigate_preset(
+		    deluge::project::ClipAddress{.clip_id = clip->id()}, offset);
 		return true;
 	}
 

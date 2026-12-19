@@ -32,6 +32,7 @@ enum class EditRefusal : uint8_t {
 	Overlaps, ///< (arranger) the instance's new place overlaps another, runs outside the arrangement, or its clip
 	          ///< cannot leave its track
 	NotAudio, ///< (arranger) an instance with a clip moves to another track only from audio track to audio track
+	TrackHasSessionClips, ///< a track whose clips are still in the session may not go
 };
 
 /// @brief Where a new or cloned clip goes: a row of the rows layout (the session index it takes), or a track and

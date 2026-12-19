@@ -266,7 +266,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
 		expect(with_an_undo_step(song)).to_equal(1);
 		expect(refusal_of(tracks.delete_track(song.track(3))))
-		    .to_equal(static_cast<int>(EditRefusal::InstrumentHasClips));
+		    .to_equal(static_cast<int>(EditRefusal::TrackHasSessionClips));
 		expect(song.order()).to_equal(std::string{kFour});
 		expect(ss::undo_steps()).to_equal(1);
 		expect(refusal_of(tracks.delete_track(song.track(0)))).to_equal(kDone);

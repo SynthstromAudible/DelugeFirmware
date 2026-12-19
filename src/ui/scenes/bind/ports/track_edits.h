@@ -20,11 +20,14 @@ class TrackEdits {
 public:
 	virtual ~TrackEdits() = default;
 	/// @brief @p clip's track becomes @p kind (a kit only from or to an empty clip; never an audio clip's).
+	/// @return Done, `Pending`, or why not: `RecordingToArrangement`, `CantConvertType` (an audio clip), `NotEmpty`,
+	///         `NoUnusedChannels`, `NothingThere`.
 	virtual std::expected<void, EditRefusal> change_type(project::ClipAddress clip, project::TrackKind kind) = 0;
 	/// @brief The preset browser opened on @p clip's track for @p kind (LOAD held with a type button).
 	virtual void open_preset_browser(project::ClipAddress clip, project::TrackKind kind) = 0;
 	/// @brief @p clip's track stepped @p offset presets (an audio clip steps its monitoring mode).
-	virtual void navigate_preset(project::ClipAddress clip, int8_t offset) = 0;
+	/// @return Done (or a preset being acquired), or why not: `RecordingToArrangement`.
+	virtual std::expected<void, EditRefusal> navigate_preset(project::ClipAddress clip, int8_t offset) = 0;
 	/// @brief Track @p output_id's colour moved @p offset steps: a hue step each (@p fine, Y_ENC held), or an eighth
 	///        of the wheel each.
 	virtual void shift_track_colour(uint32_t output_id, int8_t offset, bool fine) = 0;
@@ -41,8 +44,11 @@ public:
 	///         with notes), `NothingThere` (no such track).
 	virtual std::expected<void, EditRefusal> change_track_type(project::TrackId track, project::TrackKind kind) = 0;
 	/// @brief The preset browser opened on @p track for @p kind (LOAD held with a type button), the undo history
-	///        wiped. Nothing for an audio track, a kit to or from a track with notes, or a @p kind with no presets.
-	virtual void open_track_preset_browser(project::TrackId track, project::TrackKind kind) = 0;
+	///        wiped. Nothing for a @p kind with no presets.
+	/// @return Opened, or why not: `CantConvertType` (an audio track), `NotEmpty` (a kit to or from a track with
+	///         notes), `NothingThere`.
+	virtual std::expected<void, EditRefusal> open_track_preset_browser(project::TrackId track,
+	                                                                   project::TrackKind kind) = 0;
 	/// @brief @p track stepped @p offset presets: a synth or kit acquires the next, a MIDI or CV track re-channels,
 	///        an audio track steps its monitoring mode.
 	virtual void step_track_preset(project::TrackId track, int8_t offset) = 0;
@@ -57,7 +63,7 @@ public:
 	virtual bool move_track(project::TrackId track, int8_t direction) = 0;
 	/// @brief @p track deleted, the undo history wiped, as deleting a track wipes it.
 	/// @return Done, or why not: `FinalClip` (the song's last track), `InstrumentHasClips` (a clip on it in the
-	///         arrangement or the session), `NothingThere`.
+	///         arrangement), `TrackHasSessionClips` (a clip of it in the session), `NothingThere`.
 	virtual std::expected<void, EditRefusal> delete_track(project::TrackId track) = 0;
 };
 

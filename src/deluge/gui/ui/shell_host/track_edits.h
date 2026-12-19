@@ -37,7 +37,8 @@ std::expected<void, deluge::ui::scenes::bind::EditRefusal> create_track(int32_t 
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> change_track_type(project::TrackId track,
                                                                              project::TrackKind kind);
 
-void open_track_preset_browser(project::TrackId track, project::TrackKind kind);
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> open_track_preset_browser(project::TrackId track,
+                                                                                     project::TrackKind kind);
 
 void step_track_preset(project::TrackId track, int8_t offset);
 

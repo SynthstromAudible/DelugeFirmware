@@ -20,6 +20,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/track_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
@@ -283,8 +284,12 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 	case ButtonId::Save:
 		if ((held_track_ || held_instance_) && !x_enc_mode_) {
 			const project::TrackId track = held_track_ ? held_track_->track : held_instance_->track;
-			if (on && ports_ != nullptr && ports_->track_edits != nullptr
-			    && ports_->track_edits->delete_track(track).has_value()) {
+			if (!on || ports_ == nullptr || ports_->track_edits == nullptr) {
+				return repaint();
+			}
+			const std::expected<void, bind::EditRefusal> deleted = ports_->track_edits->delete_track(track);
+			services::show_track_refusal(deleted, services::TrackRefusalFrom::Delete);
+			if (deleted) {
 				held_track_.reset();
 				held_instance_.reset();
 				after_hold(false);
@@ -304,7 +309,8 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			return std::nullopt;
 		}
 		if (on && held_track_ && ports_->track_edits != nullptr) {
-			(void)ports_->track_edits->convert_track_to_audio(held_track_->track);
+			services::show_track_refusal(ports_->track_edits->convert_track_to_audio(held_track_->track),
+			                             services::TrackRefusalFrom::BecomeAudio);
 		}
 		else if (on && mode() == Mode::None && ports_->root_views != nullptr) {
 			ports_->root_views->open_song_menu(); // the song's menu, as the session opens it
