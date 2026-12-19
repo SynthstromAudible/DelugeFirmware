@@ -295,6 +295,10 @@ public:
 	// Returns whether it applied: without memory, or with Track Link room in every clip, for the cables it changes, it
 	// changes nothing.
 	bool applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack);
+	void applySidTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack,
+	                      const std::function<void(int32_t, int32_t)>& setParam,
+	                      const std::function<void(int32_t, int32_t)>& setRawParam,
+	                      const std::function<void(int32_t, int32_t)>& setUnpatchedParam);
 	// Whether the template fits, reserving the patching it rebuilds, e.g. for every drum of a kit before any changes:
 	// TOO_MANY_PATCH_CABLES without the cable slots its routes need, and INSUFFICIENT_RAM without the memory.
 	Error templateFits(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings const* modelStack,
