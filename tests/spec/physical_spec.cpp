@@ -316,6 +316,20 @@ float stiff_shape(float stiffness) {
 	return stiffness / engine::kMaxStringStiffness;
 }
 
+/// A stiff string's render_string(), excited by @p input, through its one allpass or both (a low string's), as
+/// part.cpp picks
+template <bool kWide, bool kGlide = false>
+void render_stiff(int32_t* out, int n, const float* input, const engine::StringCoeffs& coeffs, float* line,
+                  engine::ResonatorState& state, bool cancels_dc = true, const engine::StringCoeffs* from = nullptr) {
+	if (coeffs.allpass2 != 0.f) {
+		engine::render_string<true, false, kWide, kGlide, true, true>(out, n, input, coeffs, line, state, cancels_dc,
+		                                                              from);
+	}
+	else {
+		engine::render_string<true, false, kWide, kGlide, true>(out, n, input, coeffs, line, state, cancels_dc, from);
+	}
+}
+
 /// How far, in cents, a quiet plucked string at @p hz, @p stiffness stiff, has its partials 1 to 5 from the
 /// harmonics of @p hz (the 1st's from @p hz itself)
 std::array<double, 5> partial_cents(double hz, float stiffness) {
@@ -660,14 +674,48 @@ describe physical(
 	    it(
 	        "stretches a stiff string's overtones sharp, more the higher they are, its fundamental at its note", _ {
 		        // At 0.15: about 1.7, 4.3 and 7.5 cents for the 2nd, 3rd and 4th (kMaxStringStiffness), alike at
-		        // every pitch up to about 1 kHz
-		        for (const double hz : {55., 110., 440.}) {
+		        // every pitch from C3 up to about 1 kHz
+		        for (const double hz : {131., 220., 440.}) {
 			        const std::array<double, 5> cents = partial_cents(hz, 0.15f);
 			        expect(cents[0]).to_be_between(-0.3, 0.3);
 			        expect(cents[1]).to_be_between(1.4, 2.);
 			        expect(cents[2]).to_be_between(3.7, 4.8);
 			        expect(cents[3]).to_be_between(6.6, 8.3);
 			        expect(cents[4]).to_be_greater_than(cents[3]);
+		        }
+	        });
+
+	    it(
+	        "bends a low stiff string's overtones from its lowest partials up to C3's, its lowest less", _ {
+		        // Below C3 (kStiffestLoop) its first allpass's delay at 0 Hz, K, stays as C3's, and a second allpass
+		        // takes the rest of the 2 an octave one would grow by. Its lowest partials bend less, but still more
+		        // the higher they go, the fundamental at its note
+		        const auto delay_k = [](float a) { return (1. - a) / (1. + a); };
+		        const auto first = [&](double hz) {
+			        return delay_k(engine::string_coeffs(kSampleRate / hz, 0.f, 1.f, 0.15f).allpass);
+		        };
+		        const auto both = [&](double hz) {
+			        const engine::StringCoeffs coeffs = engine::string_coeffs(kSampleRate / hz, 0.f, 1.f, 0.15f);
+			        return delay_k(coeffs.allpass) + (coeffs.allpass2 != 0.f ? delay_k(coeffs.allpass2) : 0.);
+		        };
+		        expect(first(130.81)).to_be_greater_than(1.);
+		        expect(engine::string_coeffs(kSampleRate / 130.81, 0.f, 1.f, 0.15f).allpass2).to_equal(0.f);
+		        for (const double hz : {110., 65.41, 32.7}) {
+			        expect(first(hz)).to_be_between(first(130.81) * 0.999, first(130.81) * 1.001);
+			        expect(both(hz) / both(hz * 2.)).to_be_between(1.95, 2.05);
+		        }
+		        expect(first(261.63) / first(523.25)).to_be_between(1.95, 2.05); // above C3, as before
+		        const std::array<double, 5> c3_cents = partial_cents(130.81, 0.15f);
+		        double previous_second = c3_cents[1];
+		        for (const double hz : {110., 55.}) {
+			        const std::array<double, 5> cents = partial_cents(hz, 0.15f);
+			        expect(cents[0]).to_be_between(-0.3, 0.3);
+			        expect(cents[1]).to_be_greater_than(0.);
+			        expect(cents[1]).to_be_less_than(previous_second);
+			        for (size_t i = 2; i < cents.size(); i++) {
+				        expect(cents[i]).to_be_greater_than(cents[i - 1]);
+			        }
+			        previous_second = cents[1];
 		        }
 	        });
 
@@ -696,10 +744,13 @@ describe physical(
 
 	    it(
 	        "gets the same stiff string from its four-wide and eight-wide loops, and gliding nowhere", _ {
-		        // A long loop, and a short one, its taps at 17
-		        for (const float loop : {37.3f, 19.9f}) {
+		        // A long loop, and a short one, its taps at 17; and low strings', below C3, through both allpasses
+		        for (const float loop : {37.3f, 19.9f, 600.f, 1500.f}) {
 			        const engine::StringCoeffs coeffs = engine::string_coeffs(loop, 0.7f, 0.4f, 0.4f);
 			        expect(coeffs.allpass).to_be_less_than(0.f);
+			        if (loop > engine::kStiffestLoop) {
+				        expect(coeffs.allpass2).to_be_less_than(0.f);
+			        }
 			        expect(coeffs.loop_samples).to_equal(loop);
 			        expect(coeffs.period_samples).to_be_less_than(loop - 1.f);
 			        engine::ResonatorState narrow_state{};
@@ -719,14 +770,12 @@ describe physical(
 				        for (int i = 0; i < n; i++) {
 					        input[i] = block < 2 ? std::sin(i * 0.37f) * 0.4f : 0.f;
 				        }
-				        engine::render_string<true, false, false, false, true>(
-				            narrow.data(), n, input.data(), coeffs, narrow_line.data() + engine::kStringFront,
-				            narrow_state);
-				        engine::render_string<true, false, true, false, true>(
-				            wide.data(), n, input.data(), coeffs, wide_line.data() + engine::kStringFront, wide_state);
-				        engine::render_string<true, false, true, true, true>(glide.data(), n, input.data(), coeffs,
-				                                                             glide_line.data() + engine::kStringFront,
-				                                                             glide_state, true, &coeffs);
+				        render_stiff<false>(narrow.data(), n, input.data(), coeffs,
+				                            narrow_line.data() + engine::kStringFront, narrow_state);
+				        render_stiff<true>(wide.data(), n, input.data(), coeffs,
+				                           wide_line.data() + engine::kStringFront, wide_state);
+				        render_stiff<true, true>(glide.data(), n, input.data(), coeffs,
+				                                 glide_line.data() + engine::kStringFront, glide_state, true, &coeffs);
 				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin())
 				               && std::equal(narrow.begin(), narrow.begin() + n, glide.begin());
 				        heard =
@@ -740,48 +789,49 @@ describe physical(
 	    it(
 	        "plays a stiff string alike however its blocks are cut", _ {
 		        // Each loop works out its last four or eight whole, past the block's end; the allpass's state has to
-		        // be where the block ends, not past it. Lanes fall differently, so to a rounding, not the bit
-		        for (const bool wide : {false, true}) {
-			        const engine::StringCoeffs coeffs = engine::string_coeffs(37.3f, 0.2f, 0.6f, 0.3f);
-			        const auto play = [&](std::span<const int> blocks) {
-				        engine::ResonatorState state{};
-				        std::vector<float> line(engine::kStringStorage, 0.f);
-				        alignas(16) std::array<float, engine::kMaxBlock> input{};
-				        alignas(16) std::array<int32_t, engine::kMaxBlock> buffer{};
-				        std::vector<double> out;
-				        for (size_t b = 0; out.size() < 8192; b++) {
-					        const int n = blocks[b % blocks.size()];
-					        for (int i = 0; i < n; i++) {
-						        const auto t = static_cast<int>(out.size()) + i;
-						        input[i] = t < 64 ? std::sin(static_cast<float>(t) * 0.37f) * 0.4f : 0.f;
+		        // be where the block ends, not past it (both allpasses', a low string's). Lanes fall differently, so to
+		        // a rounding, not the bit
+		        for (const float loop : {37.3f, 600.f}) {
+			        for (const bool wide : {false, true}) {
+				        const engine::StringCoeffs coeffs = engine::string_coeffs(loop, 0.2f, 0.6f, 0.3f);
+				        const auto play = [&](std::span<const int> blocks) {
+					        engine::ResonatorState state{};
+					        std::vector<float> line(engine::kStringStorage, 0.f);
+					        alignas(16) std::array<float, engine::kMaxBlock> input{};
+					        alignas(16) std::array<int32_t, engine::kMaxBlock> buffer{};
+					        std::vector<double> out;
+					        for (size_t b = 0; out.size() < 8192; b++) {
+						        const int n = blocks[b % blocks.size()];
+						        for (int i = 0; i < n; i++) {
+							        const auto t = static_cast<int>(out.size()) + i;
+							        input[i] = t < 64 ? std::sin(static_cast<float>(t) * 0.37f) * 0.4f : 0.f;
+						        }
+						        if (wide) {
+							        render_stiff<true>(buffer.data(), n, input.data(), coeffs,
+							                           line.data() + engine::kStringFront, state, false);
+						        }
+						        else {
+							        render_stiff<false>(buffer.data(), n, input.data(), coeffs,
+							                            line.data() + engine::kStringFront, state, false);
+						        }
+						        for (int i = 0; i < n; i++) {
+							        out.push_back(buffer[i] * 0x1p-31);
+						        }
 					        }
-					        if (wide) {
-						        engine::render_string<true, false, true, false, true>(
-						            buffer.data(), n, input.data(), coeffs, line.data() + engine::kStringFront, state,
-						            false);
-					        }
-					        else {
-						        engine::render_string<true, false, false, false, true>(
-						            buffer.data(), n, input.data(), coeffs, line.data() + engine::kStringFront, state,
-						            false);
-					        }
-					        for (int i = 0; i < n; i++) {
-						        out.push_back(buffer[i] * 0x1p-31);
-					        }
+					        out.resize(8192);
+					        return out;
+				        };
+				        constexpr std::array<int, 1> kWhole{128};
+				        constexpr std::array<int, 9> kCut{121, 1, 9, 125, 128, 37, 3, 61, 122};
+				        const std::vector<double> whole = play(kWhole);
+				        const std::vector<double> cut = play(kCut);
+				        double worst = 0.;
+				        for (size_t i = 0; i < whole.size(); i++) {
+					        worst = std::max(worst, std::abs(whole[i] - cut[i]));
 				        }
-				        out.resize(8192);
-				        return out;
-			        };
-			        constexpr std::array<int, 1> kWhole{128};
-			        constexpr std::array<int, 9> kCut{121, 1, 9, 125, 128, 37, 3, 61, 122};
-			        const std::vector<double> whole = play(kWhole);
-			        const std::vector<double> cut = play(kCut);
-			        double worst = 0.;
-			        for (size_t i = 0; i < whole.size(); i++) {
-				        worst = std::max(worst, std::abs(whole[i] - cut[i]));
+				        expect(peak(whole)).to_be_greater_than(0.01);
+				        expect(worst).to_be_less_than(peak(whole) * 1e-5);
 			        }
-			        expect(peak(whole)).to_be_greater_than(0.01);
-			        expect(worst).to_be_less_than(peak(whole) * 1e-5);
 		        }
 	        });
 
