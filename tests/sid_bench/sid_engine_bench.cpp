@@ -32,7 +32,7 @@ namespace {
 
 namespace sid = deluge::dsp::fixed::sid;
 
-int32_t block[kBlock];
+alignas(16) int32_t block[kBlock + 4]; // room for the last vector, as render_pair() may write it whole
 sid::Scratch scratch;
 
 } // namespace

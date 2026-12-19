@@ -168,7 +168,8 @@ Rendered render(const Pair& pair, int samples, bool band_limit, int block = 128)
 		pointers[s] = pair.present[s] ? &setups[s] : nullptr;
 	}
 	static sid::Scratch scratch;
-	std::vector<int32_t> out(samples);
+	// Room past the end for a last vector written whole
+	std::vector<int32_t> out(samples + 3);
 	for (int done = 0; done < samples;) {
 		const int n = std::min(block, samples - done);
 		sid::render_pair(pointers, pair.sync, std::span<int32_t>{out.data() + done, static_cast<size_t>(n)},
@@ -176,8 +177,8 @@ Rendered render(const Pair& pair, int samples, bool band_limit, int block = 128)
 		done += n;
 	}
 	Rendered rendered;
-	for (const int32_t value : out) {
-		rendered.mix.push_back(value / static_cast<double>(kGain));
+	for (int i = 0; i < samples; i++) {
+		rendered.mix.push_back(out[i] / static_cast<double>(kGain));
 	}
 	return rendered;
 }
@@ -442,16 +443,22 @@ describe sid_oscillator(
 		                                         .gain_end = 0x1p20f,
 		                                         .state = &states[0]};
 		        static sid::Scratch scratch;
-		        std::vector<int32_t> replaced(64, 12345);
-		        sid::render_pair({&setup, nullptr}, false, replaced, sid::Output::REPLACE, scratch);
-		        states[0] = {};
-		        std::vector<int32_t> added(64, 12345);
-		        sid::render_pair({&setup, nullptr}, false, added, sid::Output::ADD, scratch);
-		        bool all_added = true;
-		        for (size_t i = 0; i < added.size(); i++) {
-			        all_added = all_added && added[i] == replaced[i] + 12345;
+		        // A length that's a multiple of 4, and one that isn't: each with room past it for a last vector
+		        for (const size_t length : {64u, 61u}) {
+			        states[0] = {};
+			        std::vector<int32_t> replaced(length + 3, 12345);
+			        sid::render_pair({&setup, nullptr}, false, std::span{replaced.data(), length}, sid::Output::REPLACE,
+			                         scratch);
+			        states[0] = {};
+			        std::vector<int32_t> added(length + 3, 12345);
+			        sid::render_pair({&setup, nullptr}, false, std::span{added.data(), length}, sid::Output::ADD,
+			                         scratch);
+			        bool all_added = true;
+			        for (size_t i = 0; i < length; i++) {
+				        all_added = all_added && added[i] == replaced[i] + 12345;
+			        }
+			        expect(all_added).to_be_true();
 		        }
-		        expect(all_added).to_be_true();
 
 		        sid::OscillatorSetup silent = setup;
 		        silent.gain_start = silent.gain_end = 0.f;
