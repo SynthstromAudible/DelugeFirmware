@@ -369,6 +369,9 @@ option(DELUGE_ANALYZER "Run GCC's -fanalyzer over selected source dirs" OFF)
 set(DELUGE_ANALYZER_SOURCE_DIRS "memory;util/container"
     CACHE STRING "Semicolon-separated subdirs under src/deluge to analyze when DELUGE_ANALYZER is ON")
 
+# The device image's platform implements libdeluge/trace.h; deluge_base_log carries no host sink there.
+set(DELUGE_LOG_HOST_SINK OFF CACHE BOOL "" FORCE)
+
 # Deluge sources
 add_subdirectory(src)
 

@@ -113,7 +113,7 @@ path = "ui"
 name = "base"
 root = "src/base"
 prefix = "base/"
-may_include = ["board_config.h", "libdeluge/abi.h"]
+may_include = ["board_config.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/trace.h"]
 system = ["stdbool.h", "stddef.h", "stdint.h", "string.h"]
 
 [[library]]

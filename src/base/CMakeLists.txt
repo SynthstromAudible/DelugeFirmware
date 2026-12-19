@@ -24,8 +24,56 @@ target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE
 )
 target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
 
+# deluge_base_site — deluge.base.site: format text as a type ("…"_f), the format grammar, argument encoding and the
+# call-site record a trace frame names. Under deluge.base.log and deluge.base.contract.
+add_library(deluge_base_site STATIC)
+target_sources(deluge_base_site PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    site.cppm
+    site/encode.cppm
+    site/record.cppm
+    site/text.cppm
+)
+# The record is the renderer's C struct (deluge_base_events.h), whose header includes libdeluge/abi.h.
+target_include_directories(deluge_base_site PUBLIC ${CMAKE_CURRENT_LIST_DIR}/events/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../include)
+target_compile_features(deluge_base_site PUBLIC cxx_std_23)
+
 add_subdirectory(notify)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_base)
 deluge_library_warnings(deluge_base_modules)
+deluge_library_warnings(deluge_base_site)
+
+# deluge_base_log — deluge.base.log: channels, the compile-time floor, the runtime level, and (host builds) the event
+# stream's sink: captures, stderr and DELUGE_LOG. The device image turns DELUGE_LOG_HOST_SINK off: its platform
+# implements libdeluge/trace.h.
+set(DELUGE_LOG_FLOOR "" CACHE STRING
+    "The lowest log level compiled in: trace, debug, info, warn, error or off (empty: off in Release, debug otherwise)")
+option(DELUGE_LOG_HOST_SINK "Build the host event sink (captures, stderr, DELUGE_LOG) into deluge_base_log" ON)
+add_library(deluge_base_log STATIC)
+target_sources(deluge_base_log PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    log.cppm
+    log/capture.cppm
+    log/channel.cppm
+)
+target_link_libraries(deluge_base_log PUBLIC deluge_base_site)
+target_compile_features(deluge_base_log PUBLIC cxx_std_23)
+set(_deluge_log_levels trace debug info warn error off)
+if(DELUGE_LOG_FLOOR)
+  list(FIND _deluge_log_levels "${DELUGE_LOG_FLOOR}" _deluge_log_floor)
+  if(_deluge_log_floor EQUAL -1)
+    message(FATAL_ERROR "DELUGE_LOG_FLOOR=${DELUGE_LOG_FLOOR}: use one of ${_deluge_log_levels}")
+  endif()
+  target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=${_deluge_log_floor})
+else()
+  target_compile_definitions(deluge_base_log PUBLIC DELUGE_LOG_FLOOR=$<IF:$<CONFIG:Release>,5,1>)
+endif()
+if(DELUGE_LOG_HOST_SINK)
+  target_sources(deluge_base_log PRIVATE log/host_sink.cpp)
+  # The renderer: the host test tree's spec umbrella, or (an empty interface) the host app's Rust link.
+  target_link_libraries(deluge_base_log PUBLIC deluge_events_c)
+else()
+  target_sources(deluge_base_log PRIVATE log/no_sink.cpp)
+endif()
+deluge_library_warnings(deluge_base_log)

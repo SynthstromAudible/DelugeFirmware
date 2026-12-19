@@ -66,6 +66,7 @@ add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/dsp-diff ${CMAKE_BINARY_DIR
 
 # The allocator, resource and sample crates, members of the root Cargo workspace.
 set(RUST_ALLOC ${CMAKE_CURRENT_LIST_DIR}/../../../src/base/alloc)
+set(RUST_EVENTS ${CMAKE_CURRENT_LIST_DIR}/../../../src/base/events)
 set(RUST_RESOURCE ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/resource)
 set(RUST_SAMPLE_FILL ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/sample/fill)
 set(RUST_SAMPLE_READER ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/sample/reader)
@@ -84,7 +85,7 @@ if (UNIX)
     set(RUST_WS ${CMAKE_CURRENT_LIST_DIR}/../../..)
     set(RUST_LIB ${RUST_WS}/target/tests-host/host-test/libdeluge_test_rust.a)
     file(GLOB_RECURSE RUST_SOURCES CONFIGURE_DEPENDS
-        ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs ${RUST_TEST_RUST}/src/*.rs)
+        ${RUST_ALLOC}/src/*.rs ${RUST_EVENTS}/src/*.rs ${RUST_RESOURCE}/src/*.rs ${RUST_TEST_RUST}/src/*.rs)
     add_custom_command(
         OUTPUT ${RUST_LIB}
         # The target dir is named, as RUST_LIB is: `dbt test` sets CARGO_TARGET_DIR for its own cargo builds, and a
@@ -93,7 +94,7 @@ if (UNIX)
         WORKING_DIRECTORY ${RUST_WS}
         DEPENDS ${RUST_SOURCES}
             ${RUST_WS}/Cargo.lock
-            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml
+            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml ${RUST_EVENTS}/Cargo.toml
             ${RUST_RESOURCE}/Cargo.toml ${RUST_TEST_RUST}/Cargo.toml
         COMMENT "Building Rust deluge_test_rust staticlib (host)"
         VERBATIM)
@@ -101,6 +102,9 @@ if (UNIX)
     add_library(deluge_rust_rs STATIC IMPORTED GLOBAL)
     set_target_properties(deluge_rust_rs PROPERTIES IMPORTED_LOCATION ${RUST_LIB})
     add_dependencies(deluge_rust_rs deluge_rust_rs_build)
+    # The event renderer deluge_base_log's host sink calls: the umbrella carries it.
+    add_library(deluge_events_c INTERFACE)
+    target_link_libraries(deluge_events_c INTERFACE deluge_rust_rs pthread dl m)
 
     # A second umbrella build, with `sample_abi` on, for the sample_reader spec: the sample
     # crates export their C ABI on a host build only with their `c_abi` feature, which
@@ -109,7 +113,7 @@ if (UNIX)
     # Own glob (not layered on RUST_SOURCES -- GLOB_RECURSE patterns are wildcards, not a list of
     # already-resolved paths to re-glob), mirroring src/platform/host/CMakeLists.txt's own SIM_RUST_SOURCES.
     file(GLOB_RECURSE RUST_SOURCES_SIM CONFIGURE_DEPENDS
-        ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs
+        ${RUST_ALLOC}/src/*.rs ${RUST_EVENTS}/src/*.rs ${RUST_RESOURCE}/src/*.rs
         ${RUST_SAMPLE_READER}/src/*.rs ${RUST_SAMPLE_PEAKS}/src/*.rs ${RUST_SAMPLE_FILL}/src/*.rs
         ${RUST_SAMPLE_SOURCE}/src/*.rs ${RUST_STREAM}/src/*.rs ${RUST_CONVERT}/src/*.rs ${RUST_CONVERT}/build.rs
         ${RUST_TEST_RUST}/src/*.rs)
@@ -120,7 +124,7 @@ if (UNIX)
         WORKING_DIRECTORY ${RUST_WS}
         DEPENDS ${RUST_SOURCES_SIM}
             ${RUST_WS}/Cargo.lock
-            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml
+            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml ${RUST_EVENTS}/Cargo.toml
             ${RUST_RESOURCE}/Cargo.toml ${RUST_TEST_RUST}/Cargo.toml
             ${RUST_SAMPLE_READER}/Cargo.toml ${RUST_SAMPLE_PEAKS}/Cargo.toml ${RUST_SAMPLE_FILL}/Cargo.toml
             ${RUST_SAMPLE_SOURCE}/Cargo.toml ${RUST_STREAM}/Cargo.toml ${RUST_CONVERT}/Cargo.toml

@@ -61,11 +61,28 @@ const DEVICE_OPAQUE: &[(&str, &str)] = &[
     ("DelugeSlab", "fs_alloc::slab::DelugeSlab"),
 ];
 
+/// Structs from the crate only the host app depends on (the event renderer its log sink calls).
+#[rustfmt::skip]
+const HOST_STRUCTS: &[(&str, &str)] = &[
+    ("DelugeEventsSite", "deluge_base_events::abi::DelugeEventsSite"),
+    ("DelugeEventsValue", "deluge_base_events::abi::DelugeEventsValue"),
+];
+
 /// Binds each crate-defined header type to its crate's type in `sys`. An enum's constants go too:
 /// bindgen types them as the enum, which is now a Rust enum, and `sys_layout` keeps their values.
 pub fn bind_crate_types(mut builder: Builder, device: bool) -> Builder {
-    let device_only: &[(&str, &str)] = if device { DEVICE_OPAQUE } else { &[] };
-    for (header, rust) in STRUCTS.iter().chain(ENUMS).chain(OPAQUE).chain(device_only) {
+    let (device_only, host_only): (&[(&str, &str)], &[(&str, &str)]) = if device {
+        (DEVICE_OPAQUE, &[])
+    } else {
+        (&[], HOST_STRUCTS)
+    };
+    for (header, rust) in STRUCTS
+        .iter()
+        .chain(ENUMS)
+        .chain(OPAQUE)
+        .chain(device_only)
+        .chain(host_only)
+    {
         builder = builder
             .blocklist_type(header)
             .blocklist_item(format!("{header}_.*"))
@@ -78,8 +95,9 @@ pub fn bind_crate_types(mut builder: Builder, device: bool) -> Builder {
 
 /// Restricts a builder to the header's own definitions of the crate-defined structs and enums, for
 /// `sys_layout`.
-pub fn crate_type_layouts(mut builder: Builder) -> Builder {
-    for (header, _) in STRUCTS {
+pub fn crate_type_layouts(mut builder: Builder, device: bool) -> Builder {
+    let host_only: &[(&str, &str)] = if device { &[] } else { HOST_STRUCTS };
+    for (header, _) in STRUCTS.iter().chain(host_only) {
         builder = builder.allowlist_type(header);
     }
     for (header, _) in ENUMS {

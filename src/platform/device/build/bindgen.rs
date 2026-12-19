@@ -9,6 +9,7 @@ use super::{allowlist, crate_types};
 /// each holds `<crate name>.h` beside the crate's `Cargo.toml`.
 const CRATE_INCLUDE_DIRS: &[&str] = &[
     "src/base/alloc/include",
+    "src/base/events/include",
     "src/storage/resource/include",
     "src/storage/sample/source/include",
     "src/storage/sample/peaks/include",
@@ -79,7 +80,7 @@ pub fn run(
         edition_2024_externs(&bindings.to_string()),
     )
     .expect("write libdeluge_sys.rs");
-    let layouts = crate_types::crate_type_layouts(base())
+    let layouts = crate_types::crate_type_layouts(base(), !deluge_host)
         .generate()
         .expect("bindgen failed on the crate-defined libdeluge types");
     fs::write(out_dir.join("libdeluge_layout.rs"), layouts.to_string())

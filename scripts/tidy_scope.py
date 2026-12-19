@@ -69,8 +69,9 @@ SKIPPED_SEGMENTS = frozenset({"third_party"})
 CRATE_SEGMENTS = frozenset({"include", "target", "build"})
 # The platform directory holds the device crate and the host BSP's shims of system headers, not a C++ library.
 SKIPPED_DIRECTORIES = frozenset({"platform"})
-# Desktop-only sources: the device database's flags (no threads, no filesystem) cannot compile them.
-HOST_ONLY = ("src/plugin/resources/host_seams.",)
+# Desktop-only sources: the device database's flags (no threads, no filesystem) cannot compile them, and the device
+# build leaves the log library's host sink out.
+HOST_ONLY = ("src/plugin/resources/host_seams.", "src/base/log/host_sink.")
 
 # Flags the device database carries that clang's front end does not accept.
 DROPPED_FLAGS = frozenset(

@@ -8,10 +8,11 @@ namespace deluge_spec {
 /// @brief Run @p specs, print `SPEC-EXAMPLES <n>`, and answer the process's exit code.
 ///
 /// A file whose examples have all gone (a `describe` emptied by an edit) would otherwise pass with nothing asserted,
-/// so a run of no examples fails.
+/// so a run of no examples fails. So does a run in which an error log line went to no capture: it prints
+/// `LOG-UNEXPECTED-ERRORS <n>`.
 /// @param argc,argv The entry point's arguments, for `CppSpec::run`.
 /// @param specs     The file's `describe` groups.
-/// @return `EXIT_SUCCESS` when every example passed and there was at least one.
+/// @return `EXIT_SUCCESS` when every example passed, there was at least one, and no error went uncaptured.
 int run_specs(int argc, char** argv, std::span<CppSpec::Description* const> specs);
 
 } // namespace deluge_spec

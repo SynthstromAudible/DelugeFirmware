@@ -3,6 +3,7 @@
 # Needs DELUGE_REPO_ROOT; every target that includes a crate header adds these.
 set(DELUGE_CRATE_INCLUDE_DIRS
     ${DELUGE_REPO_ROOT}/src/base/alloc/include
+    ${DELUGE_REPO_ROOT}/src/base/events/include
     ${DELUGE_REPO_ROOT}/src/storage/resource/include
     ${DELUGE_REPO_ROOT}/src/storage/sample/source/include
     ${DELUGE_REPO_ROOT}/src/storage/sample/peaks/include

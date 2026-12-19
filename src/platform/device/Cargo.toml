@@ -118,6 +118,8 @@ critical-section = { version = "1", features = ["std"] }
 env_logger = { version = "0.11", optional = true }
 # The host C++ app (`host_app`) calls the same C-ABI crates.
 deluge_storage_resource = { path = "../../storage/resource", optional = true }
+# The event renderer the host log sink (deluge.base.log) calls.
+deluge_base_events = { path = "../../base/events", optional = true }
 deluge_storage_sample_source = { path = "../../storage/sample/source", optional = true }
 deluge_storage_sample_reader = { path = "../../storage/sample/reader", optional = true }
 deluge_storage_sample_peaks = { path = "../../storage/sample/peaks", optional = true }
@@ -163,6 +165,8 @@ usb-rings-sdram = []
 ## Link the host-built C++ app into the host binary: bindgen the libdeluge headers for the host
 ## ABI and export the C-ABI crates' symbols it calls.
 host_app = [
+    "dep:deluge_base_events",
+    "deluge_base_events/c_abi",
     "dep:deluge_storage_resource",
     "dep:deluge_storage_sample_source",
     "deluge_storage_sample_source/c_abi",
