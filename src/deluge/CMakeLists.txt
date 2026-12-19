@@ -175,6 +175,10 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_shell # surfaces, scene stack, input lowering, services, tick, flush
     deluge_base_notify # the model->UI notification channel
 )
+# The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
+# headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure
+# (cmake/deluge_link_closure.cmake) reaches them, and the scenes' own links, through here.
+target_link_libraries(deluge_app PRIVATE $<LINK_ONLY:deluge_ui_scenes> $<LINK_ONLY:deluge_ui_views_grid>)
 
 target_compile_definitions(deluge_app PUBLIC
     $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1>

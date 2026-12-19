@@ -307,13 +307,15 @@ name = "region-fill-differential"
 path = "."
 level = "component"
 runner = "cargo"
+# The C++ its crates call, from the host test tree (DELUGE_CPP_TREE).
+builds = ["test-host"]
 kind = "differential"
 status = "gate"
 gates = "the Rust cluster fill must stay byte-identical to the C++ convert/stitch reference"
 areas = ["storage"]
 build = ["cargo", "test", "--no-run", "-p", "region-fill-differential"]
 run = ["cargo", "test", "-p", "region-fill-differential"]
-requires = ["cargo", "clang"]
+requires = ["cargo", "clang", "cmake"]
 tier = "pr"
 job = "storage"
 runtime_s = 60
@@ -323,13 +325,15 @@ name = "region-read-differential"
 path = "."
 level = "component"
 runner = "cargo"
+# The C++ its crates call, from the host test tree (DELUGE_CPP_TREE).
+builds = ["test-host"]
 kind = "differential"
 status = "gate"
 gates = "the sample range-reader must resolve the same frames as the chunk-payload oracle"
 areas = ["storage"]
 build = ["cargo", "test", "--no-run", "-p", "region-read-differential"]
 run = ["cargo", "test", "-p", "region-read-differential"]
-requires = ["cargo"]
+requires = ["cargo", "cmake", "clang"]
 tier = "pr"
 job = "storage"
 runtime_s = 60
@@ -355,13 +359,15 @@ name = "region-source-differential"
 path = "."
 level = "component"
 runner = "cargo"
+# The C++ its crates call, from the host test tree (DELUGE_CPP_TREE).
+builds = ["test-host"]
 kind = "differential"
 status = "gate"
 gates = "the region cursor must resolve a chunk's payload, not its header, over real streamed backing"
 areas = ["storage"]
 build = ["cargo", "test", "--no-run", "-p", "region-source-differential"]
 run = ["cargo", "test", "-p", "region-source-differential"]
-requires = ["cargo"]
+requires = ["cargo", "cmake", "clang"]
 tier = "pr"
 job = "storage"
 runtime_s = 60
@@ -447,16 +453,18 @@ runtime_s = 1800
 
 [[harness]]
 name = "snapshot-primitive-tsan"
-path = "tests/component/stress"
 level = "component"
-runner = "script"
+runner = "ctest"
+source = "tests/trees/tsan"
+tree = "build/test-tsan"
+configure = ["-G", "Ninja"]
+# Each stress binary ten times, and the check that each carries TSan's runtime.
+ctest_args = ["--repeat", "until-fail:10"]
 kind = "sanitizer"
 status = "gate"
 gates = "Published<T> and SpscRing<E,N> must be race-free under concurrent stress"
-areas = ["platform"]
-build = []
-run = ["./run.sh", "10"]
-requires = ["clang-tsan"]
+areas = ["platform", "stress"]
+requires = ["cmake", "clang-tsan"]
 tier = "pr"
 job = "unit"
 runtime_s = 180
@@ -480,17 +488,17 @@ runtime_s = 5
 
 [[harness]]
 name = "param-mapping-sweep"
-path = "."
 level = "component"
-runner = "script"
+runner = "ctest"
+source = "tests/trees/host"
+tree = "build/test-host"
+configure = ["-G", "Ninja Multi-Config"]
+ctest_args = ["-C", "Debug", "-R", "^param_mapping_sweep$"]
 kind = "differential"
 status = "gate"
 gates = "every one of the 2^32 stored words maps to the same knob position and menu number through each plugin mapping kind as the reference arithmetic"
 areas = ["synth"]
-build = []
-run = ["tests/unit/plugin/param_mapping_sweep.sh"]
-markers = ["PM-SWEEP"]
-requires = ["clang"]
+requires = ["cmake", "clang"]
 tier = "nightly"
 job = "unit"
 runtime_s = 40
@@ -505,9 +513,10 @@ status = "gate"
 gates = "the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback"
 areas = ["dsp"]
 build = []
-run = ["./run.sh"]
-builds = ["host-app"]
-requires = ["clang", "arm-linux-gnueabihf-gcc", "qemu-arm"]
+# Each tree's dsp_diff ctests write their program's output; compare.py diffs the two trees'.
+run = ["python3", "compare.py", "--run-ctests"]
+builds = ["test-host", "test-arm"]
+requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm"]
 tier = "nightly"
 job = "unit"
 runtime_s = 300
@@ -1748,12 +1757,13 @@ level = "unit"
 runner = "ctest"
 kind = "unit"
 status = "gate"
-gates = "the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the -m32 host"
+gates = "the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the host"
 areas = ["all"]
 source = "tests/trees/host"
 tree = "build/test-host"
 configure = ["-G", "Ninja Multi-Config"]
-ctest_args = ["-C", "Debug"]
+# The ctests labelled nightly (the mapping sweep, dsp-diff's) are their own gates'.
+ctest_args = ["-C", "Debug", "-LE", "nightly"]
 requires = ["cmake", "clang"]
 baseline = [
   "tests/golden/gfx",
@@ -1782,6 +1792,8 @@ areas = ["dsp", "synth", "effects", "model", "ui", "bench", "test-support"]
 source = "tests/trees/arm"
 tree = "build/test-arm"
 configure = ["-G", "Ninja"]
+# dsp-diff's ctests are labelled nightly: its own gate runs them.
+ctest_args = ["-LE", "nightly"]
 requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm", "llvm-objdump"]
 baseline = ["tests/unit/dsp/dx7_asm_pin_records.h"]
 tier = "pr"
@@ -1794,13 +1806,15 @@ name = "crates"
 path = "."
 level = "unit"
 runner = "cargo"
+# The C++ its crates call, from the host test tree (DELUGE_CPP_TREE).
+builds = ["test-host"]
 kind = "unit"
 status = "gate"
 gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates and the build identity"
 areas = ["platform", "storage", "model"]
 run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
-requires = ["cargo", "cargo-nextest"]
+requires = ["cargo", "cargo-nextest", "cmake", "clang"]
 tier = "pr"
 job = "unit"
 # Its first run, building its tree from cold, takes ~3m.
@@ -1843,12 +1857,14 @@ name = "sample-convert"
 path = "."
 level = "unit"
 runner = "cargo"
+# The C++ its crates call, from the host test tree (DELUGE_CPP_TREE).
+builds = ["test-host"]
 kind = "unit"
 status = "gate"
-gates = "deluge_storage_sample_convert's sample format conversions agree with the app C++ its build.rs compiles"
+gates = "deluge_storage_sample_convert's sample format conversions agree with the app C++ the host test tree builds"
 areas = ["storage"]
 run = ["cargo", "test", "-p", "deluge_storage_sample_convert"]
-requires = ["cargo", "clang", "dbt-toolchain"]
+requires = ["cargo", "clang", "cmake"]
 tier = "pr"
 job = "storage"
 runtime_s = 60
@@ -2457,9 +2473,9 @@ requires = ["clang"]
 name = "std-module-selftest"
 template = "unittest"
 path = "scripts"
-gates = "the scripts behind import std: the module sources, the std prelude, the import gate, and std built for a hand-written compile"
+gates = "the scripts behind import std: the module sources, the std prelude and the import gate"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_std_module_flags", "test_std_module_source", "test_std_prelude", "test_check_std_imports"]
+run = ["python3", "-m", "unittest", "test_std_module_source", "test_std_prelude", "test_check_std_imports"]
 requires = ["clang"]
 
 [[harness]]
@@ -2615,6 +2631,23 @@ path = "scripts"
 gates = "a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions under src/a/b/, implementation units at src/a/b.cpp or under src/a/b/"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_module_layout"]
+
+[[harness]]
+name = "build-paths-selftest"
+template = "unittest"
+path = "scripts"
+gates = "a build script that compiles C++ with cc::Build and a script that runs a C++ compiler on our sources are refused: only CMake compiles our C++"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_build_paths"]
+
+[[harness]]
+name = "link-closure-selftest"
+template = "unittest"
+path = "scripts/tasks"
+gates = "a tree's link closure lists every static library its roots reach, each after what it links, and no imported or system library"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_link_closure"]
+requires = ["cmake"]
 
 [[harness]]
 name = "scale-ids"
@@ -3000,6 +3033,9 @@ paths = ["src/deluge/bench/**"]
 paths = ["tools/deluge-upgrade/**", "tests/golden/upgrade/**"]
 [area.test-support]
 paths = ["tests/support/**", "tests/trees/**"]
+# The ThreadSanitizer stress binaries, which only the TSan tree's gate builds.
+[area.stress]
+paths = ["tests/component/stress/**"]
 # The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
 # shape gate checks.
 [area.libraries]

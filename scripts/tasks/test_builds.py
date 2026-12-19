@@ -15,6 +15,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import link_closure
 import llvm_root
 
 # The cargo target dir every cargo-built test and product shares. Cargo namespaces artifacts by fingerprint, so
@@ -124,39 +125,14 @@ def cache_has(tree: Path, name: str, value: str) -> bool:
     )
 
 
-HOST_APP_TARGETS = [
-    "deluge_app",
-    "deluge_scenarios",
-    "eyalroz_printf",
-    "deluge_dsp_fixed",
-    "deluge_dsp_float",
-    "deluge_instruments_float",
-    "deluge_synth",
-    "deluge_base",
-    "deluge_base_modules",
-    "deluge_serialization",
-    "deluge_music",
-    "deluge_midi",
-    "deluge_control",
-    "deluge_project",
-    "deluge_ui_controls",
-    "deluge_instruments_classic",
-    "deluge_effects",
-    "deluge_host_chains",
-    "deluge_ui_gfx_oled",
-    "deluge_ui_gfx_grid",
-    "deluge_ui_widgets_core",
-    "deluge_ui_widgets_oled",
-    "deluge_ui_widgets_grid",
-    "deluge_ui_views_oled",
-    "deluge_ui_views_grid",
-    "deluge_ui_shell",
-    "deluge_base_notify",
-    "deluge_ui_scenes",
-    "deluge_l10n",
-    "deluge_ui_level3",
-    "deluge_ui_scenes_spec",
-]
+# The host app's link takes what its tree's link closure lists (cmake/deluge_link_closure.cmake, written by
+# src/platform/host/CMakeLists.txt); the closure's targets.txt names the targets that build it.
+HOST_APP_CLOSURE = "app"
+
+
+def host_app_targets(tree: Path) -> list[str]:
+    """The targets a configured host-app tree builds for the app's link."""
+    return link_closure.targets(tree, HOST_APP_CLOSURE)
 
 
 @dataclass
@@ -184,12 +160,16 @@ class Product:
 
 
 def ninja_build(tree: Path) -> list[str]:
-    """ninja's command for the host-app targets in `tree`, as wide as CMAKE_BUILD_PARALLEL_LEVEL says when it is a
-    positive count (the width `cmake --build` takes from it), else ninja's own default (every core, which a memory-capped
-    build can't fit)."""
-    level = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "")
-    jobs = ["-j", level] if level.isdigit() and int(level) > 0 else []
-    return ["ninja", "-C", str(tree), *jobs, *HOST_APP_TARGETS]
+    """The command that builds the host-app targets in `tree`, as wide as CMAKE_BUILD_PARALLEL_LEVEL says when it is a
+    positive count, else the generator's own default (every core, which a memory-capped build can't fit). It reads the
+    tree's closure when it runs, after the configure step that writes it."""
+    return [
+        sys.executable,
+        str(Path(__file__).with_name("build_closure.py")),
+        str(tree),
+        "--closures",
+        HOST_APP_CLOSURE,
+    ]
 
 
 class HostApp(Product):
@@ -279,6 +259,93 @@ class HostAppCov(Product):
                 )
             )
         steps.append(Step("build", ninja_build(tree), root))
+        return steps
+
+
+TEST_HOST_TREE = Path("build") / "test-host"
+# The closures of the host test tree that Cargo tests link (DELUGE_CPP_TREE, the sample-convert crate's build.rs).
+TEST_HOST_CLOSURES = ["sample_convert", "region_fill"]
+TEST_ARM_TREE = Path("build") / "test-arm"
+# dsp-diff's programs, which each test tree builds and its ctests run (tests/component/dsp-diff).
+DSP_DIFF_TARGETS = ["dsp_diff_O0", "dsp_diff_O2"]
+
+
+class TestHost(Product):
+    """The host test tree's libraries that Cargo tests link and dsp-diff's host programs, configured as the unit gate
+    configures the tree."""
+
+    def steps(self, root: Path) -> list[Step]:
+        tree = root / TEST_HOST_TREE
+        steps = []
+        cc = llvm_root.host_compilers()
+        if needs_configure(tree, root / "tests/trees/host", cc["CXX"]):
+            steps.append(
+                Step(
+                    "configure",
+                    [
+                        "cmake",
+                        "-S",
+                        "tests/trees/host",
+                        "-B",
+                        str(tree),
+                        "-G",
+                        "Ninja Multi-Config",
+                        f"-DCMAKE_C_COMPILER={cc['CC']}",
+                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
+                    ],
+                    root,
+                )
+            )
+        steps.append(
+            Step(
+                "build",
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("build_closure.py")),
+                    str(tree),
+                    "--config",
+                    "Debug",
+                    "--closures",
+                    *TEST_HOST_CLOSURES,
+                    "--targets",
+                    *DSP_DIFF_TARGETS,
+                ],
+                root,
+            )
+        )
+        return steps
+
+
+class TestArm(Product):
+    """dsp-diff's ARM programs, from the ARM test tree configured as the unit-arm gate configures it."""
+
+    def steps(self, root: Path) -> list[Step]:
+        tree = root / TEST_ARM_TREE
+        steps = []
+        # The tree's toolchain file takes DELUGE_LLVM_ROOT's clang++ as host_compilers does.
+        if needs_configure(
+            tree, root / "tests/trees/arm", llvm_root.host_compilers()["CXX"]
+        ):
+            steps.append(
+                Step(
+                    "configure",
+                    ["cmake", "-S", "tests/trees/arm", "-B", str(tree), "-G", "Ninja"],
+                    root,
+                )
+            )
+        steps.append(
+            Step(
+                "build",
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("build_closure.py")),
+                    str(tree),
+                    "--targets",
+                    *DSP_DIFF_TARGETS,
+                ],
+                root,
+            )
+        )
         return steps
 
 
@@ -451,6 +518,18 @@ def products(root: Path) -> dict[str, Product]:
     }
     return {
         "host-app": HostApp("host-app", [], ["cmake", "clang"], host_app_env),
+        "test-host": TestHost(
+            "test-host",
+            [],
+            ["cmake", "clang"],
+            {
+                "DELUGE_CPP_TREE": str(root / TEST_HOST_TREE),
+                "DELUGE_CPP_CONFIG": "Debug",
+            },
+        ),
+        "test-arm": TestArm(
+            "test-arm", [], ["cmake", "clang", "arm-linux-gnueabihf-gcc"], {}
+        ),
         "host-app-arm": HostAppArm(
             "host-app-arm", [], ["cmake", "clang", "arm-linux-gnueabihf-gcc"], {}
         ),

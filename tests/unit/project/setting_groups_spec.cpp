@@ -344,8 +344,11 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("keeps an arp record small, its host values packed beside a mask of those it holds", _ {
 		// Every drum and instrument clip carries one, in the model's fast heap: what the arp generated (about 220 bytes)
-		// is boxed, so it costs a pointer.
-		to_be_at_most(expect(sizeof(ArpRecord)), size_t{88});
+		// is boxed, so it costs a pointer. The budget is the device's, held where pointers are its 4 bytes (the ARM
+		// tree builds this spec); a 64-bit host's pointers make the record larger without changing what it holds.
+		if constexpr (sizeof(void*) == 4) {
+			to_be_at_most(expect(sizeof(ArpRecord)), size_t{88});
+		}
 		ArpRecord record;
 		set_host_value(record, "arpeggiator/gate", 0);
 		expect(host_value(record, "arpeggiator/gate")).to_equal(std::optional<int32_t>{0});

@@ -2,13 +2,14 @@
 // the two pure functions the SR2 region backing's fill path needs — `convert_cluster_data` (concretized
 // with a no-op Yield) and `stitch_boundaries` — across the FFI boundary. The behaviour these expose is
 // pinned by tests/unit/deluge/storage/audio/stream/{convert,stitch,convert_cluster}_spec.cpp; src/lib.rs's #[test]s
-// round-trip the cc-built objects against the same assertions.
+// round-trip the objects CMake builds (CMakeLists.txt beside this file) against the same assertions.
 //
 // Two shim subtleties:
 //   * convert_cluster_data is TEMPLATED on `Yield` — concretized here behind extern "C" with a counting
 //     callable (a null counter = the no-op case the fill path uses).
 //   * StitchNextEdge holds a fixed-extent std::span<const std::byte, 3>, which is NOT default-
 //     constructible — the edges are built via std::optional::emplace(...), never default-then-assign.
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/convert.h"
 #include "storage/audio/stream/stitch.h"
 

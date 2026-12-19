@@ -1403,10 +1403,6 @@ name = "deluge_platform_host_link"
 version = "0.1.0"
 
 [[package]]
-name = "deluge_std_module"
-version = "0.1.0"
-
-[[package]]
 name = "deluge_storage_resource"
 version = "0.1.0"
 dependencies = [
@@ -1419,8 +1415,7 @@ dependencies = [
 name = "deluge_storage_sample_convert"
 version = "0.1.0"
 dependencies = [
- "cc",
- "deluge_std_module",
+ "deluge_platform_host_link",
 ]
 
 [[package]]
@@ -4648,12 +4643,10 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 name = "region-fill-differential"
 version = "0.1.0"
 dependencies = [
- "cc",
  "critical-section",
  "deluge_base_alloc",
- "deluge_std_module",
+ "deluge_platform_host_link",
  "deluge_storage_resource",
- "deluge_storage_sample_convert",
  "deluge_storage_sample_fill",
 ]
 

@@ -18,11 +18,11 @@
 /// Differential DSP test driver.
 ///
 /// Exercises the portable DSP primitives over a deterministic input set and prints every result.
-/// The SAME source is built two ways — native ARM/NEON (the `#if defined(__arm__)` fast paths, run
-/// under qemu) and the host x86 fallback (the `#else` portable branch used by the host-sim/SIMDe
-/// build). The two outputs MUST be byte-identical; any diff is a host-portability bug (this is how
-/// the `signed_saturate`/`add_saturate`/`subtract_saturate` stub bugs and the q31_* gaps are caught,
-/// and a regression guard going forward). See run.sh.
+/// The SAME source is built in two test trees — the ARM tree (the `#if defined(__arm__)` fast paths,
+/// run under qemu) and the host tree (the `#else` portable branches, NEON through SIMDe). The two
+/// outputs MUST be byte-identical; any diff is a host-portability bug (this is how the
+/// `signed_saturate`/`add_saturate`/`subtract_saturate` stub bugs and the q31_* gaps are caught).
+/// CMakeLists.txt beside this file builds it, and compare.py diffs the outputs.
 
 #include "unit/dsp/raw_words.h"
 

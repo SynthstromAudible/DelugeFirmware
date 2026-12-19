@@ -174,7 +174,7 @@ typedef struct DelugeAudioWindow {
 /// no allocator, so the memory comes from the caller — a local is the intended home (this is well
 /// under 256 bytes, against a fiber stack measured in tens of KiB).
 typedef struct DelugeAudioHeaderParser {
-	/// `uint64_t` elements AND an explicit `alignas(8)`: on 32-bit x86 (the -m32 spec/sim builds)
+	/// `uint64_t` elements AND an explicit `alignas(8)`: on 32-bit x86
 	/// `alignof(uint64_t)` is 4, which would under-align the Rust value living here.
 	alignas(8) uint64_t opaque[DELUGE_AUDIO_HEADER_PARSER_WORDS];
 } DelugeAudioHeaderParser;

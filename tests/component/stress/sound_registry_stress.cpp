@@ -7,7 +7,7 @@
 // build. A walk that sees a removed entry reads poisoned or freed memory: TSan reports it, and the magic check
 // aborts independently of TSan.
 //
-// Built and run by run.sh beside snapshot_primitive_stress.cpp.
+// Built and run in the ThreadSanitizer tree (tests/trees/tsan) beside the other stress binaries.
 #include "deluge/util/audio_owned_list.h"
 
 #include <atomic>

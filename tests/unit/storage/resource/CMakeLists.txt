@@ -3,7 +3,7 @@
 # deluge_test_rust umbrella staticlib the host tree builds. Its masking discipline calls the interrupt-masking C ABI on
 # every acquire and release, so the shared host bodies for it are linked in too.
 #
-# Linux only: the i686 umbrella staticlib these specs link is built there alone.
+# Linux only, where CI runs them: macOS builds the umbrella staticlib too, but these specs have not run there.
 if(NOT (UNIX AND NOT APPLE))
   return()
 endif()

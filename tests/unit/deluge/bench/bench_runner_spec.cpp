@@ -1898,8 +1898,8 @@ describe bench_runner("The DSP benchmark runner", ${
 				for (std::size_t i = 0; i < n; ++i) {
 					const int64_t drift_l = int64_t{before[i].l.raw()} - int64_t{stereo()[i].l.raw()};
 					const int64_t drift_r = int64_t{before[i].r.raw()} - int64_t{stereo()[i].r.raw()};
-					expect(drift_l).to_be_between(int64_t{0}, int64_t{2 * blocks + 1});
-					expect(drift_r).to_be_between(int64_t{0}, int64_t{2 * blocks + 1});
+					expect(drift_l).to_be_between(int64_t{0}, static_cast<int64_t>(2 * blocks + 1));
+					expect(drift_r).to_be_between(int64_t{0}, static_cast<int64_t>(2 * blocks + 1));
 				}
 			}
 		});

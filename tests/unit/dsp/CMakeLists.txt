@@ -4,7 +4,7 @@
 # directory: fused/ (an FMA target's -mfma), unsafe_math/ (unsafe-math float flags) and arm/ (the A9's own assembly).
 # README.md says how to add one.
 if(DELUGE_TEST_TREE STREQUAL "host" AND NOT (UNIX AND NOT APPLE))
-  # The specs assume the -m32 host build the Linux host tree is, as the host sim's DSP does. The triangle distribution
+  # The specs assume the Linux host tree's NEON, SIMDe's portable path, which the golden captures were made against. The triangle distribution
   # spec (dsp/core's header alone) assumes nothing of it, so a host tree off Linux builds that one by itself.
   deluge_specs_driver(dsp_specs ONLY_HOST triangle_distribution_spec.cpp
     INCLUDES ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src)
