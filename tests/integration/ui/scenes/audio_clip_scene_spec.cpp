@@ -105,6 +105,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 

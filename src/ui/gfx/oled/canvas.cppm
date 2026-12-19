@@ -221,7 +221,7 @@ public:
 	                 int32_t end_x = kEdge);
 
 	/// @brief Draws a string in @p f, every character advancing exactly @p advance pixels with its glyph centred in
-	///        that width, and no kerning.
+	///        that width; the font's kerning still applies.
 	///
 	/// @param str The string.
 	/// @param pixel_x X coordinate of the string's left edge.

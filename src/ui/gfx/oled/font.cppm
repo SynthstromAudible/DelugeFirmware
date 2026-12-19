@@ -1,5 +1,5 @@
 /// @file
-/// @brief The OLED fonts: `Font`, the face for a text height, and the glyph metrics that lay out a string.
+/// @brief The OLED fonts: `FontId`, `Font`, and the glyph metrics that lay out a string.
 
 export module deluge.ui.gfx.oled.font;
 import std.compat;
@@ -83,6 +83,12 @@ int32_t string_width_px(std::string_view str, FontId f);
 /// @param f The font to measure in.
 /// @return Width in pixels.
 int32_t scroll_width_px(std::string_view str, FontId f);
+
+/// @brief The largest font whose line is no taller than @p line_height, stepping down MetricBold20, MetricBold13,
+///        MetricBold9 and Apple7 to Px5, the floor. The shrink-to-fit text paths pick their face with it.
+/// @param line_height The tallest line allowed, in pixels.
+/// @return That font, or `FontId::Px5` when none fits.
+FontId largest_font_within(int32_t line_height);
 /// @}
 
 } // namespace deluge::ui::gfx::oled

@@ -13,6 +13,7 @@
 
 import deluge.base.bits;
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 

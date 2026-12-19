@@ -214,8 +214,8 @@ void draw_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t
 	std::string_view rest = text_all;
 	if (num_decimal_places != 0) {
 		const int32_t before_point = length - num_decimal_places;
-		// Both halves are drawn at a fixed advance, so every digit advances exactly digit_width
-		// and the period exactly period_width.
+		// Both halves are drawn at a fixed advance: every digit advances digit_width and the period period_width,
+		// and the font's kerning still applies.
 		f.glyphs_fixed_advance(text_all.substr(0, static_cast<size_t>(before_point)), string_start_x, local_y, big,
 		                       digit_width, 0, local_end_x);
 		f.glyphs_fixed_advance(".", string_start_x + before_point * digit_width, local_y, big, period_width, 0,

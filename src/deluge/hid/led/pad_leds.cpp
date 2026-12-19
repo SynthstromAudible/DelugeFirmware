@@ -63,6 +63,7 @@ using deluge::dsp::fixed::kSineTable;
 #include "libdeluge/control_surface.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 namespace colors = deluge::ui::gfx::colors;

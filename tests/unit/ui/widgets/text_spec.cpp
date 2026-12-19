@@ -108,9 +108,9 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(measure("C", FontId::Apple7Padded).w).to_equal(6);
 
 		// Left: drawString at the rect's left edge, so the 'L' stem is column 0. The rect's
-		// y = 0 is canvas row 5, but kApple7Up's y_adjust = 1 puts the first inked row at 6 --
-		// row 5 stays dark, which is exactly what distinguishes the height-9 Apple entry from
-		// the height-7 one.
+		// y = 0 is canvas row 5, but FontId::Apple7Padded's y_adjust = 1 puts the first inked row at 6 --
+		// row 5 stays dark, which is exactly what distinguishes FontId::Apple7Padded from
+		// FontId::Apple7.
 		expect(r.lit(0, 6)).to_be_true();
 		expect(r.lit(0, 5)).to_be_false();
 		expect(r.lit(4, 12)).to_be_true();           // the foot of the L ends at column 4

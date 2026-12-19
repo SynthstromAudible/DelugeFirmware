@@ -36,6 +36,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::scenes::menu {
 

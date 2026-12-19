@@ -159,7 +159,7 @@ void ConsoleScene::append(std::string_view line, uint32_t now_ms, uint8_t /*popu
 	const int32_t panel_w = image_.geometry().width;
 	const int32_t panel_h = image_.geometry().height;
 	const ui::widgets::core::WrappedLines wrapped =
-	    ui::widgets::core::wrap_lines(line, panel_w - kConsoleTextX, 19, gfx::oled::FontId::Apple7Padded);
+	    ui::widgets::core::wrap_lines(line, panel_w - kConsoleTextX, 19, kConsoleFont);
 	const int32_t lines = std::min<int32_t>(wrapped.count, (panel_h - 3) / kConsoleCharHeight);
 	int32_t y = setup(lines * kConsoleCharHeight + 1, now) + 1;
 	for (int32_t l = 0; l < lines; l++) {

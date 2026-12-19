@@ -65,6 +65,7 @@ import std.compat;
 #include "util/containers.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;

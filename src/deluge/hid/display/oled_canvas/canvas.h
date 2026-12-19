@@ -16,13 +16,10 @@
  */
 
 #pragma once
-// FACADE (remove after UI phase 5): the firmware's OLED canvas is deluge.ui.gfx.oled.canvas plus four pieces of policy
-// (rounded-corner and menu-highlighting settings, the highlighting primitive, an etl
-// overload) and the 2-D image-store accessor that hid/display/oled.cpp still composites
-// with. New code must call the gfx (snake_case) names directly; the camelCase forwarders
-// below exist only so the legacy call sites compile unchanged.
-
-#include <etl/string.h>
+// FACADE (remove after UI phase 5): the firmware's OLED canvas is deluge.ui.gfx.oled.canvas plus its policy
+// (rounded-corner and menu-highlighting settings, the highlighting primitive) and the 2-D image-store accessor that
+// hid/display/oled.cpp still composites with. New code must call the gfx (snake_case) names directly; the camelCase
+// forwarders below exist only so the legacy call sites compile unchanged.
 
 import std.compat;
 
@@ -48,8 +45,7 @@ inline constexpr BorderRadius BIG = BorderRadius::Big;
 /// @brief The font a legacy text height drew in: 5-6 the 5px face, 7-8 the Apple face, 9 the Apple face one row
 ///        down, 10 the 9px bold face, 13 the 13px one, anything else the 20px one.
 ///
-/// A height outside those draws the 20px face at 20 rows, where the height-keyed canvas drew it at the caller's
-/// height; no caller passes one, every legacy call naming the text constants.
+/// Any other height selects the 20px face; no caller passes one, every legacy call naming the text constants.
 /// @param text_height The legacy text height.
 /// @return The font it selects.
 constexpr deluge::ui::gfx::oled::FontId legacy_font(int32_t text_height) {
@@ -96,8 +92,6 @@ public:
 		clear_area_exact(minX, minY, maxX, maxY);
 	}
 	void drawPixel(int32_t x, int32_t y) { draw_pixel(x, y); }
-	void clearPixel(int32_t x, int32_t y) { clear_pixel(x, y); }
-	void invertPixel(int32_t x, int32_t y) { invert_pixel(x, y); }
 	void drawHorizontalLine(int32_t pixelY, int32_t startX, int32_t endX) {
 		draw_horizontal_line(pixelY, startX, endX);
 	}
@@ -131,12 +125,6 @@ public:
 	                        int32_t textSpacingY, int32_t totalWidth) {
 		draw_string_fitted(string, startX, startY, legacy_font(textSpacingY), totalWidth);
 	}
-	/// Overload for the etl string buffers the menus build their values in. Trims into gfx's own
-	/// copy of the string, not in place; no caller depends on the source buffer being mutated.
-	void drawStringCentered(etl::istring& stringBuf, int32_t startX, int32_t startY, int32_t textSpacingX,
-	                        int32_t textSpacingY, int32_t totalWidth) {
-		draw_string_fitted(stringBuf.c_str(), startX, startY, legacy_font(textSpacingY), totalWidth);
-	}
 	/// @p textWidth must be the font's nominal advance, as every caller passes: the font sets the width it fits by.
 	void drawStringCentredShrinkIfNecessary(char const* string, int32_t pixelY, [[maybe_unused]] int32_t textWidth,
 	                                        int32_t textHeight) {
@@ -150,7 +138,6 @@ public:
 	              int32_t scrollPos = 0, int32_t endX = deluge::ui::gfx::oled::kEdge) {
 		draw_char(theChar, pixelX, pixelY, legacy_font(textHeight), textWidth, scrollPos, endX);
 	}
-	int32_t getCharIndex(uint8_t theChar) { return deluge::ui::gfx::oled::glyph_index(theChar); }
 	int32_t getCharWidthInPixels(uint8_t theChar, int32_t textHeight) {
 		return deluge::ui::gfx::oled::char_width_px(theChar, legacy_font(textHeight));
 	}

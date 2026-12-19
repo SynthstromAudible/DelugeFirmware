@@ -477,19 +477,7 @@ void Canvas::draw_string_centred_shrink_if_necessary(std::string_view str, int32
 	// The largest font whose line is no taller than this one's, scaled by the advance that fits.
 	const auto scaled_height =
 	    static_cast<int32_t>(static_cast<uint32_t>(text_height * max_text_width) / static_cast<uint32_t>(text_width));
-	FontId smaller = FontId::Px5;
-	if (scaled_height >= 20) {
-		smaller = FontId::MetricBold20;
-	}
-	else if (scaled_height >= 13) {
-		smaller = FontId::MetricBold13;
-	}
-	else if (scaled_height >= 10) {
-		smaller = FontId::MetricBold9;
-	}
-	else if (scaled_height >= 7) {
-		smaller = FontId::Apple7;
-	}
+	const FontId smaller = largest_font_within(scaled_height);
 	const int32_t height_diff = text_height - font(smaller).line_height;
 	const auto pixel_x =
 	    static_cast<int32_t>((static_cast<uint32_t>(geometry_.width) - max_text_width * str.length()) >> 1);

@@ -1,11 +1,12 @@
 # ui/gfx: the deluge.ui.gfx modules
 
-Pure drawing primitives for the Deluge UI stack, as eight modules in two CMake libraries (`deluge_ui_gfx_grid` holds
-color and the grid, `deluge_ui_gfx_oled` the OLED half):
+Pure drawing primitives for the Deluge UI stack, as nine modules in two CMake libraries (`deluge_ui_gfx_grid` holds
+color, the palette and the grid, `deluge_ui_gfx_oled` the OLED half):
 
 | module | interface | holds |
 |---|---|---|
-| `deluge.ui.gfx.color` | `color.cppm` | `Color` and, as `:palette`, `colors` |
+| `deluge.ui.gfx.color` | `color.cppm` | `Color` |
+| `deluge.ui.gfx.palette` | `palette.cppm` | `colors`, the palette |
 | `deluge.ui.gfx.grid.pad_grid` | `grid/pad_grid.cppm` | `GridDimensions`, `PadGrid` and, as `:rect`, `Rect` |
 | `deluge.ui.gfx.grid.tween` | `grid/tween.cppm` | the grid's tweens and, as `:composite`, `composite` |
 | `deluge.ui.gfx.oled.metrics` | `oled/metrics.cppm` | the text spacing and size constants, `kFlatGlyph` |
@@ -14,7 +15,7 @@ color and the grid, `deluge_ui_gfx_oled` the OLED half):
 | `deluge.ui.gfx.oled.canvas` | `oled/canvas.cppm` | `Icon`, `Canvas` (whose text calls name a `FontId`), `OwnedCanvas` |
 | `deluge.ui.gfx.oled.icons` | `oled/icons.cppm` | the icon set |
 
-Each re-exports what its interface's types are built from: `pad_grid` re-exports `color`, `tween` re-exports
+Each re-exports what its interface's types are built from: `palette` and `pad_grid` re-export `color`, `tween` re-exports
 `pad_grid`, `font` re-exports `metrics`, `canvas` re-exports `geometry` and `font` (its text calls take a `FontId`),
 and `icons` imports `canvas`.
 
@@ -30,11 +31,12 @@ Rules (the imports enforced by `scripts/check_layers.py`, as the `ui-gfx`, `ui-g
 
 Run the check locally with `python3 scripts/check_layers.py`; it is also the `layers` ctest.
 
-## `deluge.ui.gfx.color`
+## `deluge.ui.gfx.color` and `deluge.ui.gfx.palette`
 
 `deluge::ui::gfx::Color` is one pad's three 8-bit channels, with the hue wheels and the derivations views draw with;
-`deluge::ui::gfx::colors` is the palette, with three named sets (`pastel`, `kelly`, `wad`). `src/ui/gfx/color/README.md`
-has its rules.
+`deluge::ui::gfx::colors` is the palette, with three named sets (`pastel`, `kelly`, `wad`). The palette is its own
+module, which nothing re-exports, so an edit to it rebuilds only the files that name one of its colors.
+`src/ui/gfx/color/README.md` has the rules.
 
 ## Preconditions: `deluge::base::expects`
 

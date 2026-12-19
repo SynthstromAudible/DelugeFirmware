@@ -1,6 +1,7 @@
 #include "ui/widgets/grid/grid_cell.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::widgets::grid {
 

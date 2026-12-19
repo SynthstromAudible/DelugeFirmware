@@ -14,6 +14,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::views::oled::test::break_peaks;

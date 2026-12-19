@@ -692,7 +692,7 @@ describe values_w("ui::widgets::oled::values", $ {
 	// `Range::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/range.cpp`) is a *different* routine
 	// from `Integer::drawPixelsForOled`, and the difference is load-bearing: it centres on
 	// `kTextHugeSpacingX * character_count` -- a monospaced width -- where Integer centres on
-	// `get_string_width_in_pixels`. For "60" the two agree by luck; for the strings below they do
+	// `string_width_px`. For "60" the two agree by luck; for the strings below they do
 	// not, which is why each example replays legacy's own `draw_string(buffer, stringStartX, ...)`
 	// rather than `draw_string_centred`.
 

@@ -334,7 +334,7 @@ may_include = [
 name = "ui-views-grid"
 root = "src/ui/views/grid"
 prefix = "ui/views/grid/"
-may_include = ["ui/widgets/grid/", "ui/widgets/core/", "ui/gfx/grid/", "ui/gfx/color/"]
+may_include = ["ui/widgets/grid/", "ui/widgets/core/", "ui/gfx/grid/", "ui/gfx/color/", "ui/gfx/palette/"]
 
 [[library]]
 name = "ui-views-oled"
@@ -539,8 +539,8 @@ reason = "the OLED views include only themselves, the OLED widgets, the core too
 [[rule]]
 name = "ui-views-grid-includes-outside"
 files = ["src/ui/views/grid/**"]
-pattern = '^(?!ui/views/grid/|ui/widgets/grid/|ui/widgets/core/|ui/gfx/grid/|ui/gfx/color/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
-reason = "the grid views include only themselves, the pad widgets, the core toolkit, grid gfx, color and the standard library"
+pattern = '^(?!ui/views/grid/|ui/widgets/grid/|ui/widgets/core/|ui/gfx/grid/|ui/gfx/color/|ui/gfx/palette/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+reason = "the grid views include only themselves, the pad widgets, the core toolkit, grid gfx, color, the palette and the standard library"
 
 [[rule]]
 name = "ui-oled-no-grid"

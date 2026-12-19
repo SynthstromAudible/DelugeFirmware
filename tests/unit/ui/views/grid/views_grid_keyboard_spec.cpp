@@ -13,6 +13,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::KeyboardLayoutKind;

@@ -95,6 +95,7 @@
 #include "unit/ui/gfx/support/golden.h" // IWYU pragma: keep — its templates call it with dependent arguments, which resolve only where they are instantiated
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at

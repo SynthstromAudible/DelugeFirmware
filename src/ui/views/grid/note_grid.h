@@ -6,6 +6,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
 
 /// @file
 /// @brief An instrument clip's main pads: each pad row's notes or kit row, the accidentals hidden behind an in-scale

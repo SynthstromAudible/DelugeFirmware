@@ -115,8 +115,8 @@ int32_t char_spacing_px(uint8_t the_char, FontId f, bool is_last_char) {
 	}
 	const Font& face = font(f);
 	if (the_char == ' ') {
-		// A monospaced space is a whole advance; Px5's is 2px; a bold font's is 6px, 5 beyond the 1 its previous
-		// character already left.
+		// A monospaced space is a whole advance; Px5's is 2px; a bold font's is 5px more after the 2px its previous
+		// character left.
 		if (face.monospaced) {
 			return face.nominal_advance;
 		}
@@ -266,6 +266,15 @@ int32_t scroll_width_px(std::string_view str, FontId f) {
 		width += char_width_px(ch, f) + char_spacing_px(ch, f, false);
 	}
 	return width;
+}
+
+FontId largest_font_within(int32_t line_height) {
+	for (const FontId f : {FontId::MetricBold20, FontId::MetricBold13, FontId::MetricBold9, FontId::Apple7}) {
+		if (line_height >= font(f).line_height) {
+			return f;
+		}
+	}
+	return FontId::Px5;
 }
 
 } // namespace deluge::ui::gfx::oled

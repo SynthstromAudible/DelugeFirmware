@@ -26,6 +26,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 

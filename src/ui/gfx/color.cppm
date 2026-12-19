@@ -1,7 +1,6 @@
 /// @file
-/// @brief The pads' color: `Color`, the hue wheels and derivations views draw with, and the palette (`colors`).
+/// @brief The pads' color: `Color`, and the hue wheels and derivations views draw with.
 
 export module deluge.ui.gfx.color;
 
 export import :color;
-export import :palette;

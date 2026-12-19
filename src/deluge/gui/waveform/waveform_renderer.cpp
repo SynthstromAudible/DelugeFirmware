@@ -30,6 +30,7 @@ import std.compat;
 #include <string.h>
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 

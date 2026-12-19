@@ -5,6 +5,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.tween;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::widgets::grid {
 

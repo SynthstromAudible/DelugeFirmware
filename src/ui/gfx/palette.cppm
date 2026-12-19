@@ -1,9 +1,12 @@
 /// @file
 /// @brief The palette: the named colors the whole UI shares, and three named sets (`pastel`, `kelly`, `wad`).
+///
+/// Its own module, not a partition of `deluge.ui.gfx.color`, so an edit to the palette rebuilds only the files that
+/// name a color from it.
 
-export module deluge.ui.gfx.color:palette;
+export module deluge.ui.gfx.palette;
 
-import :color;
+export import deluge.ui.gfx.color;
 
 export namespace deluge::ui::gfx::colors {
 

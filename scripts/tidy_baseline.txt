@@ -162,7 +162,7 @@ src/project/topology/topology.h	readability-identifier-naming	3
 src/project/track_kind.h	house-enumerator-case	4
 src/project/track_kind.h	readability-identifier-naming	1
 src/ui/gfx/grid/pad_grid.cppm	modernize-avoid-c-arrays	1
-src/ui/gfx/color/palette.cppm	readability-identifier-naming	74
+src/ui/gfx/palette.cppm	readability-identifier-naming	74
 src/ui/gfx/grid/tween.cpp	modernize-avoid-c-arrays	14
 src/ui/gfx/oled/canvas.cpp	cppcoreguidelines-macro-usage	1
 src/ui/gfx/oled/canvas.cpp	modernize-avoid-c-arrays	2

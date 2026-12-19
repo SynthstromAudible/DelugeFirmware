@@ -54,19 +54,7 @@ void centred_shrink(OledFrame& f, Rect rect, std::string_view s, FontId font) {
 	// fits, then re-centre vertically in the space the original line would have taken.
 	const auto scaled_height =
 	    static_cast<int32_t>(static_cast<uint32_t>(text_height * max_text_width) / static_cast<uint32_t>(text_width));
-	FontId smaller = FontId::Px5;
-	if (scaled_height >= 20) {
-		smaller = FontId::MetricBold20;
-	}
-	else if (scaled_height >= 13) {
-		smaller = FontId::MetricBold13;
-	}
-	else if (scaled_height >= 10) {
-		smaller = FontId::MetricBold9;
-	}
-	else if (scaled_height >= 7) {
-		smaller = FontId::Apple7;
-	}
+	const FontId smaller = gfx::oled::largest_font_within(scaled_height);
 	rect.y += (text_height - gfx::oled::font(smaller).line_height) >> 1;
 	const int32_t pixel_x =
 	    rect.x + static_cast<int32_t>((static_cast<uint32_t>(rect.w) - max_text_width * length) >> 1);

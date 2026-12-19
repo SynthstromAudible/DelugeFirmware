@@ -40,6 +40,18 @@ describe fonts("gfx::oled fonts", $ {
 		expect(string_width_px("a b", FontId::Px5)).to_equal(kSpacedAt5);
 	});
 
+	it("steps down to the largest font whose line fits", _ {
+		expect(largest_font_within(20)).to_equal(FontId::MetricBold20);
+		expect(largest_font_within(19)).to_equal(FontId::MetricBold13);
+		expect(largest_font_within(13)).to_equal(FontId::MetricBold13);
+		expect(largest_font_within(12)).to_equal(FontId::MetricBold9);
+		expect(largest_font_within(10)).to_equal(FontId::MetricBold9);
+		expect(largest_font_within(9)).to_equal(FontId::Apple7);
+		expect(largest_font_within(7)).to_equal(FontId::Apple7);
+		expect(largest_font_within(6)).to_equal(FontId::Px5);
+		expect(largest_font_within(0)).to_equal(FontId::Px5);
+	});
+
 	it("names the flat sign at the font's code point, which has a glyph", _ {
 		expect(static_cast<uint8_t>(kFlatGlyph)).to_equal(0x81);
 		expect(glyph_index(static_cast<uint8_t>(kFlatGlyph))).to_be_greater_than(0);

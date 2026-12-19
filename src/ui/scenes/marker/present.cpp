@@ -21,6 +21,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::scenes::marker {
 

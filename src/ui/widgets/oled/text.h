@@ -30,8 +30,8 @@ struct TextStyle {
 
 /// @brief Measure a string, in the legacy *advance* metrics -- not ink bounds.
 ///
-/// `w` is `ui::gfx::oled::string_width_px`, the sum of per-character advances including the
-/// trailing spacing after the last character (an off-by-one the gfx code keeps deliberately);
+/// `w` is `ui::gfx::oled::string_width_px`: the pen's advance (no spacing after the last character) or the last
+/// glyph's ink edge, whichever is further;
 /// `h` is the font's `line_height`, the height of its line rather than the number of rows it inks.
 ///
 /// @note Advance metrics, not ink bounds, are used because every legacy centring and

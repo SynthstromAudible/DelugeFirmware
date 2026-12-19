@@ -8,19 +8,19 @@ export namespace deluge::base {
 
 /// @brief The value with only bit @p n set.
 template <std::size_t n, typename T = int32_t>
-constexpr T bit_v = T{1} << n;
+inline constexpr T bit_v = T{1} << n;
 
 /// @brief The top bit of a @p width-bit field.
 template <std::size_t width, typename T = int32_t>
-constexpr T bit_value_v = bit_v<width - 1, T>;
+inline constexpr T bit_value_v = bit_v<width - 1, T>;
 
 /// @brief The low @p width bits set.
 template <std::size_t width, typename T = int32_t>
-constexpr T bitmask_v = bit_v<width, T> - 1;
+inline constexpr T bitmask_v = bit_v<width, T> - 1;
 
 /// @brief One above the midpoint of @p T's range: 0x80000000 for uint32_t, 0 for int32_t.
 template <typename T>
-constexpr T median_value_v = (std::numeric_limits<T>::max() / 2) + (std::numeric_limits<T>::min() / 2) + 1;
+inline constexpr T median_value_v = (std::numeric_limits<T>::max() / 2) + (std::numeric_limits<T>::min() / 2) + 1;
 
 /// @brief @p value shifted right by @p rshift, rounded to nearest (halves up).
 /// @param value The value to shift.
