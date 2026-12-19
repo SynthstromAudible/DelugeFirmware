@@ -41,6 +41,8 @@
 
 import std.compat;
 
+// Transitional, removed by B: the song read from and written to a Value tree, for today's legacy load and save.
+
 namespace deluge::project {
 
 /// @brief The model's parts of a whole song, read from or written to a document: the song-level records, the

@@ -3,6 +3,8 @@
 #include "serialization/value.h"
 import std.compat;
 
+// Transitional, removed by C (on the device): the firmware's songs and presets load through the tree until C.
+
 namespace deluge::serialization {
 
 /// @brief Where a text stops being JSON.

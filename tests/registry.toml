@@ -2112,6 +2112,20 @@ tier = "pr"
 job = "tooling"
 runtime_s = 2
 areas = ["model", "test-support"]
+
+[[harness]]
+name = "transitional-marks"
+path = "."
+level = "unit"
+runner = "script"
+kind = "regression"
+status = "gate"
+gates = "every transitional part of the serialization rewrite names, in a comment, the phase that removes it"
+areas = ["libraries"]
+run = ["python3", "scripts/tasks/transitional_marks.py"]
+tier = "pr"
+job = "tooling"
+runtime_s = 1
 [[harness]]
 name = "preset-roundtrip"
 template = "corpus"

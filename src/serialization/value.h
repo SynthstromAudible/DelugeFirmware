@@ -74,7 +74,8 @@ public:
 	[[nodiscard]] std::optional<bool> as_bool() const;
 
 	/// Equal when the structure, the order of entries, every key and scalar text, and whether each scalar is text, a
-	/// number or a literal (`true`, `false`, `null`) match. Transitional: compares the text, not the value; A2.
+	/// number or a literal (`true`, `false`, `null`) match. Transitional, removed by A2: compares the text, not the
+	/// value.
 	friend bool operator==(const Value& a, const Value& b) {
 		if (a.data_.index() != b.data_.index()) {
 			return false;
