@@ -1,0 +1,105 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// deluge_base_events.h — the C header of the `deluge_base_events` crate: decoding and rendering one event's
+/// arguments against its site record. The host builds' log sink calls it; the device never links it.
+#ifndef DELUGE_BASE_EVENTS_H
+#define DELUGE_BASE_EVENTS_H
+
+#include "libdeluge/abi.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/// Argument type codes: one byte per argument in a site's signature.
+enum {
+	DELUGE_EVENTS_U8 = 1,
+	DELUGE_EVENTS_U16 = 2,
+	DELUGE_EVENTS_U32 = 3,
+	DELUGE_EVENTS_U64 = 4,
+	DELUGE_EVENTS_I8 = 5,
+	DELUGE_EVENTS_I16 = 6,
+	DELUGE_EVENTS_I32 = 7,
+	DELUGE_EVENTS_I64 = 8,
+	DELUGE_EVENTS_BOOL = 9,
+	DELUGE_EVENTS_F32 = 10,
+	DELUGE_EVENTS_F64 = 11,
+	DELUGE_EVENTS_STR = 12,
+};
+
+/// Event kinds.
+enum { DELUGE_EVENTS_KIND_LOG = 1 };
+
+/// Levels, lowest first.
+enum {
+	DELUGE_EVENTS_TRACE = 0,
+	DELUGE_EVENTS_DEBUG = 1,
+	DELUGE_EVENTS_INFO = 2,
+	DELUGE_EVENTS_WARN = 3,
+	DELUGE_EVENTS_ERROR = 4,
+	DELUGE_EVENTS_OFF = 5,
+};
+
+/// One call site's record in host form: what a frame's argument bytes mean.
+typedef struct DelugeEventsSite {
+	uint8_t kind;             ///< A DELUGE_EVENTS_KIND_* value.
+	uint8_t level;            ///< A level, DELUGE_EVENTS_TRACE … DELUGE_EVENTS_ERROR.
+	uint8_t arg_count;        ///< Entries in arg_types.
+	uint8_t reserved;         ///< Zero.
+	const uint8_t* arg_types; ///< One DELUGE_EVENTS_* type code per argument, in order.
+	const char* channel;      ///< The channel's name, not NUL-terminated.
+	size_t channel_len;       ///< Bytes in channel.
+	const char* format;       ///< The format text, not NUL-terminated.
+	size_t format_len;        ///< Bytes in format.
+} DelugeEventsSite;
+
+/// One decoded argument. Only the member type selects is meaningful.
+typedef struct DelugeEventsValue {
+	uint8_t type_code; ///< A DELUGE_EVENTS_* type code; 0 when the field was not found.
+	uint64_t u;        ///< DELUGE_EVENTS_U8 … DELUGE_EVENTS_U64.
+	int64_t i;         ///< DELUGE_EVENTS_I8 … DELUGE_EVENTS_I64.
+	double f;          ///< DELUGE_EVENTS_F32, DELUGE_EVENTS_F64.
+	bool b;            ///< DELUGE_EVENTS_BOOL.
+	const char* str;   ///< DELUGE_EVENTS_STR: points into the caller's args bytes; not NUL-terminated.
+	size_t str_len;    ///< Bytes in str.
+} DelugeEventsValue;
+
+/// [task] Render @p site's format with the arguments in @p args as text, snprintf-style: at most @p capacity - 1 bytes
+/// and a NUL go to @p out (nothing when @p capacity is 0). Malformed arguments render as a marked message, never fail.
+/// @return The full text's length, without the NUL.
+size_t deluge_events_render_text(const DelugeEventsSite* site, const uint8_t* args, size_t args_len, char* out,
+                                 size_t capacity) DELUGE_NOEXCEPT;
+
+/// [task] As deluge_events_render_text, rendering one JSON object:
+/// `{"channel":…,"level":…,"text":…,"fields":{name-or-index: value,…}}`.
+size_t deluge_events_render_json(const DelugeEventsSite* site, const uint8_t* args, size_t args_len, char* out,
+                                 size_t capacity) DELUGE_NOEXCEPT;
+
+/// [task] Find the argument a placeholder named @p name (or, for an unnamed one, its decimal index) carries.
+/// @return Whether it was found; @p out is filled when it was, and its type_code set to 0 when it was not.
+bool deluge_events_field(const DelugeEventsSite* site, const uint8_t* args, size_t args_len, const char* name,
+                         size_t name_len, DelugeEventsValue* out) DELUGE_NOEXCEPT;
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // DELUGE_BASE_EVENTS_H

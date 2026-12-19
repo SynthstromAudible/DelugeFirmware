@@ -38,6 +38,10 @@ abi_pin!(in deluge_storage_resource::abi: deluge_resource_define_asset,
     deluge_resource_evict_chunk, deluge_resource_release, deluge_resource_reference, deluge_resource_unreference,
     deluge_resource_touch, deluge_resource_mark_dirty);
 
+// Only the host app depends on the event renderer.
+#[cfg(feature = "host_app")]
+abi_pin!(in deluge_base_events::abi: deluge_events_render_text, deluge_events_render_json, deluge_events_field);
+
 abi_pin!(in deluge_storage_sample_fill: deluge_streaming_set_fill_context);
 abi_pin!(in deluge_storage_sample_fill::chunk: deluge_streamed_chunk_payload_offset);
 
@@ -91,6 +95,12 @@ abi_layout!(type deluge_audio_format::abi::DelugeAudioParseStatus => sys DelugeA
 abi_layout!(type deluge_audio_format::abi::DelugeWavetableAccept => sys DelugeWavetableAccept);
 
 // --- The crate-defined header types (see `build/crate_types.rs`): every field, every variant ---
+
+#[cfg(feature = "host_app")]
+abi_layout!(deluge_base_events::abi::DelugeEventsSite => DelugeEventsSite { kind, level, arg_count, reserved,
+    arg_types, channel, channel_len, format, format_len });
+#[cfg(feature = "host_app")]
+abi_layout!(deluge_base_events::abi::DelugeEventsValue => DelugeEventsValue { type_code, u, i, f, b, str, str_len });
 
 abi_layout!(deluge_audio_format::abi::DelugeOptionalF32 => DelugeOptionalF32 { has, value });
 // `midi_note` is itself a crate-defined header type, hence `as`.

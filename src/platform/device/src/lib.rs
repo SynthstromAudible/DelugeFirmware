@@ -55,6 +55,9 @@ compile_error!(
 // references them, so without `extern crate` the linker would drop their rlibs.
 #[cfg(has_app)]
 extern crate deluge_audio_format;
+// The host app's log sink calls the event renderer's C ABI.
+#[cfg(feature = "host_app")]
+extern crate deluge_base_events;
 #[cfg(has_app)]
 extern crate deluge_storage_resource;
 #[cfg(has_app)]
