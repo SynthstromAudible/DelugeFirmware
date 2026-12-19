@@ -61,9 +61,11 @@ struct RecordingScreen final : bind::ClipScreen {
 		log.add("end_hold");
 	}
 	bool open_preset_save() override { return log.add("preset_save"), true; }
-	bool open_pattern_save() override { return log.add("pattern_save"), true; }
+	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool /*affect_entire*/) override {
+		return log.add("pattern_save"), true;
+	}
 	bool open_midi_device_browser(bool save) override { return log.add(save ? "device_save" : "device_load"), true; }
-	bool open_pattern_load(bind::PatternPaste p) override {
+	std::expected<bool, bind::PatternRefusal> open_pattern_load(bind::PatternPaste p, bool /*affect_entire*/) override {
 		return log.add("pattern_load:" + std::to_string(static_cast<int>(p))), true;
 	}
 	bool open_preset_load(TrackKind k) override {
@@ -72,11 +74,12 @@ struct RecordingScreen final : bind::ClipScreen {
 	bool open_menu(bind::MenuOpening opening) override {
 		return log.add(std::format("menu:{}{}", opening.arrangement ? 1 : 0, opening.note_editor ? 1 : 0)), true;
 	}
-	void clear_clip() override { log.add("clear"); }
+	bind::ClearedWhat clear_clip() override { return log.add("clear"), bind::ClearedWhat::Everything; }
 	void navigate_presets(int8_t offset) override { log.add("presets:" + std::to_string(offset)); }
 	[[nodiscard]] bool selecting_midi_cc() const override { return selecting; }
-	void turn_midi_cc(int8_t offset, bool select_held) override {
+	bind::MidiCcTurn turn_midi_cc(int8_t offset, bool select_held) override {
 		log.add("cc:" + std::to_string(offset) + (select_held ? ":unused" : ""));
+		return std::nullopt;
 	}
 	[[nodiscard]] bind::ClipScreenName name(deluge::project::ClipAddress) const override { return {}; }
 	[[nodiscard]] bool wrap_editing(deluge::project::ClipAddress) const override { return true; }

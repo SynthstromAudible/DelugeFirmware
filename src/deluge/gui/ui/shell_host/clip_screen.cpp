@@ -4,7 +4,10 @@
 ///        and the legacy clip screens run one copy.
 
 #include "gui/ui/shell_host/clip_screen.h"
+
+#include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/engine_host.h"
@@ -17,7 +20,6 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -42,7 +44,6 @@
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
-#include "util/notify.h"
 
 #include "board_layout.hpp"
 #include "modulation/action/action_type.h"
@@ -50,6 +51,7 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "project/track_kind.h"
+#include <etl/string.h>
 import std.compat;
 
 using deluge::storage::load::AcquireSnapshot;
@@ -64,9 +66,14 @@ static_assert(static_cast<uint8_t>(deluge::ui::scenes::bind::PatternPaste::NoOve
 static_assert(static_cast<uint8_t>(deluge::ui::scenes::bind::PatternPaste::NoScaling)
               == static_cast<uint8_t>(deluge::gui::ui::PatternPaste::NoScaling));
 
+using deluge::ui::scenes::bind::ClearedWhat;
 using deluge::ui::scenes::bind::ClipScreenName;
 using deluge::ui::scenes::bind::MenuOpening;
+using deluge::ui::scenes::bind::MidiCcName;
+using deluge::ui::scenes::bind::MidiCcRefusal;
+using deluge::ui::scenes::bind::MidiCcTurn;
 using deluge::ui::scenes::bind::PatternPaste;
+using deluge::ui::scenes::bind::PatternRefusal;
 using deluge::ui::scenes::bind::SaveLoadHold;
 
 InstrumentClip* instrument_clip_at(project::ClipAddress address) {
@@ -74,14 +81,10 @@ InstrumentClip* instrument_clip_at(project::ClipAddress address) {
 	return found != nullptr && found->type == ClipType::INSTRUMENT ? static_cast<InstrumentClip*>(found) : nullptr;
 }
 
-/// @brief A kit clip about to save or load a pattern of its selected drum, with none selected: legacy's popup.
-bool no_drum_for_pattern() {
-	if (getCurrentOutputType() == OutputType::KIT && !getRootUI()->getAffectEntire()
-	    && (getCurrentKit() == nullptr || getCurrentKit()->selected_drum() == nullptr)) {
-		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_PATTERN_NODRUM, 0, false);
-		return true;
-	}
-	return false;
+/// @brief Whether a kit clip is about to save or load a pattern of its selected drum, with none selected.
+bool no_drum_for_pattern(bool affect_entire) {
+	return getCurrentOutputType() == OutputType::KIT && !affect_entire
+	       && (getCurrentKit() == nullptr || getCurrentKit()->selected_drum() == nullptr);
 }
 
 OutputType output_type_of(project::TrackKind kind) {
@@ -103,30 +106,32 @@ OutputType output_type_of(project::TrackKind kind) {
 class HostClipScreen final : public deluge::ui::scenes::bind::ClipScreen {
 public:
 	[[nodiscard]] SaveLoadHold hold() const override {
-		return currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON   ? SaveLoadHold::Save
-		       : currentUIMode == UI_MODE_HOLDING_LOAD_BUTTON ? SaveLoadHold::Load
-		                                                      : SaveLoadHold::None;
+		using deluge::gui::ui::ui_mode_is;
+		return ui_mode_is(UI_MODE_HOLDING_SAVE_BUTTON)   ? SaveLoadHold::Save
+		       : ui_mode_is(UI_MODE_HOLDING_LOAD_BUTTON) ? SaveLoadHold::Load
+		                                                 : SaveLoadHold::None;
 	}
 
-	void end_hold() override {
-		const bool save = currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON;
-		currentUIMode = UI_MODE_NONE;
-		indicator_leds::setLedState(save ? IndicatorLED::SAVE : IndicatorLED::LOAD, false);
-	}
+	void end_hold() override { deluge::gui::ui::end_save_load_hold(); }
 
 	bool open_preset_save() override { return deluge::gui::ui::openPresetSaveBrowser(); }
 
-	bool open_pattern_save() override { return !no_drum_for_pattern() && deluge::gui::ui::openPatternSaveBrowser(); }
+	std::expected<bool, PatternRefusal> open_pattern_save(bool affect_entire) override {
+		if (no_drum_for_pattern(affect_entire)) {
+			return std::unexpected{PatternRefusal::NoDrum};
+		}
+		return deluge::gui::ui::openPatternSaveBrowser();
+	}
 
 	bool open_midi_device_browser(bool save) override {
 		return save ? deluge::gui::ui::openMidiDeviceSaveBrowser() : deluge::gui::ui::openMidiDeviceLoadBrowser();
 	}
 
-	bool open_pattern_load(PatternPaste paste) override {
+	std::expected<bool, PatternRefusal> open_pattern_load(PatternPaste paste, bool affect_entire) override {
 		// Need to stop Playback before loading a new Pattern to prevent Stuck notes on big Midi files
 		playbackHandler.endPlayback();
-		if (no_drum_for_pattern()) {
-			return false;
+		if (no_drum_for_pattern(affect_entire)) {
+			return std::unexpected{PatternRefusal::NoDrum};
 		}
 		return deluge::gui::ui::openPatternLoadBrowser(static_cast<deluge::gui::ui::PatternPaste>(paste));
 	}
@@ -159,7 +164,7 @@ public:
 		                                                     : deluge::gui::ui::NoteMode::None);
 	}
 
-	void clear_clip() override {
+	ClearedWhat clear_clip() override {
 		// Everything, unless the setting keeps the automation; the automation view's overview clears its lanes
 		// through its own edits.
 		const bool clear_automation = !FlashStorage::automationClear;
@@ -169,21 +174,21 @@ public:
 		(void)deluge::edits::apply(
 		    ctx, edit,
 		    deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
-		(void)deluge::base::notify::notice_popup(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
-		                                                                       : l10n::String::STRING_FOR_CLIP_CLEARED,
-		                                         0, false);
-		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
+		base::notify::raise(base::notify::Dirty::GridMain);
+		return FlashStorage::automationClear ? ClearedWhat::Notes : ClearedWhat::Everything;
 	}
 
 	void navigate_presets(int8_t offset) override {
 		deluge::model::output_swaps::navigate_presets_for_clip(offset, *getCurrentInstrumentClip(), swap_context());
 	}
 
-	[[nodiscard]] bool selecting_midi_cc() const override { return currentUIMode == UI_MODE_SELECTING_MIDI_CC; }
+	[[nodiscard]] bool selecting_midi_cc() const override {
+		return deluge::gui::ui::ui_mode_is(UI_MODE_SELECTING_MIDI_CC);
+	}
 
-	void turn_midi_cc(int8_t offset, bool select_held) override {
+	MidiCcTurn turn_midi_cc(int8_t offset, bool select_held) override {
 		if (InstrumentClipMinder::editingMIDICCForWhichModKnob >= kNumPhysicalModKnobs) {
-			return;
+			return std::nullopt;
 		}
 		auto* instrument = static_cast<MIDIInstrument*>(getCurrentOutput());
 		const uint8_t knob = InstrumentClipMinder::editingMIDICCForWhichModKnob;
@@ -198,14 +203,14 @@ public:
 			    static_cast<uint8_t>(instrument->modKnobMode * kNumPhysicalModKnobs + knob), offset);
 			new_cc = moved.value_or(-1);
 			if (new_cc == -1) {
-				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_MIDI_PARAMS, 0,
-				                                         false);
-				return;
+				return std::unexpected{MidiCcRefusal::NoneUnused};
 			}
 		}
 		const deluge::project::OwnerKey key{.owner = deluge::project::OwnerId::clip(getCurrentInstrumentClip()->id())};
-		InstrumentClipMinder::drawMIDIControlNumber(
-		    new_cc, instrument->doesAutomationExistOnMIDIParam(*currentSong, key, new_cc));
+		etl::string<30> name;
+		(void)instrument->appendCCName(name, new_cc);
+		return MidiCcName{.name = std::string{name.c_str()},
+		                  .automated = instrument->doesAutomationExistOnMIDIParam(*currentSong, key, new_cc)};
 	}
 
 	[[nodiscard]] ClipScreenName name(project::ClipAddress address) const override {
@@ -250,8 +255,12 @@ deluge::ui::scenes::bind::ClipScreen& clip_screen() {
 }
 
 void redraw_clip_grid(uint32_t main_rows, uint32_t side_rows) {
-	// Asked of the clip root now, as `main` asks: a UI opened over it next (a browser) covers what it then draws
-	uiNeedsRendering(&instrumentClipRootView(), main_rows, side_rows);
+	if (main_rows != 0) {
+		base::notify::raise(base::notify::Dirty::GridMain);
+	}
+	if (side_rows != 0) {
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
 }
 
 } // namespace deluge::gui::shell_host

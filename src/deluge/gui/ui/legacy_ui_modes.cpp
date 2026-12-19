@@ -1,6 +1,7 @@
 #include "gui/ui/legacy_ui_modes.h"
 
 #include "gui/ui/ui.h"
+#include "hid/led/indicator_leds.h"
 
 import std.compat;
 
@@ -25,6 +26,12 @@ bool ui_mode_held(uint32_t mode) {
 
 bool ui_mode_is(uint32_t mode) {
 	return currentUIMode == mode;
+}
+
+void end_save_load_hold() {
+	const bool save = currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON;
+	currentUIMode = UI_MODE_NONE;
+	indicator_leds::setLedState(save ? IndicatorLED::SAVE : IndicatorLED::LOAD, false);
 }
 
 } // namespace deluge::gui::ui

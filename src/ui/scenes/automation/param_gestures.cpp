@@ -673,7 +673,8 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		const bind::SaveLoadHold hold = save_load_hold();
 		if (hold != bind::SaveLoadHold::None) {
 			end_save_load_hold();
-			services::open_pattern_browser(*screen, hold, ctx);
+			services::open_pattern_browser(*screen, hold, ctx,
+			                               context_.owner.source == bind::ParamSource::KitAffectEntire);
 			return repainted();
 		}
 	}

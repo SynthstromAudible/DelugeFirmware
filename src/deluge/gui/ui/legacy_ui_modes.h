@@ -17,5 +17,7 @@ void set_ui_mode(uint32_t mode);
 [[nodiscard]] bool ui_mode_held(uint32_t mode);
 /// @return Whether @p mode is the only mode on: `currentUIMode == mode`.
 [[nodiscard]] bool ui_mode_is(uint32_t mode);
+/// @brief A held SAVE or LOAD used up: no mode left on, and the held button's LED off.
+void end_save_load_hold();
 
 } // namespace deluge::gui::ui

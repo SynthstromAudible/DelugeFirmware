@@ -95,15 +95,15 @@ struct NamingScreen final : bind::ClipScreen {
 	[[nodiscard]] bind::SaveLoadHold hold() const override { return bind::SaveLoadHold::None; }
 	void end_hold() override {}
 	bool open_preset_save() override { return false; }
-	bool open_pattern_save() override { return false; }
+	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override { return false; }
 	bool open_midi_device_browser(bool) override { return false; }
-	bool open_pattern_load(bind::PatternPaste) override { return false; }
+	std::expected<bool, bind::PatternRefusal> open_pattern_load(bind::PatternPaste, bool) override { return false; }
 	bool open_preset_load(deluge::project::TrackKind) override { return false; }
 	bool open_menu(bind::MenuOpening) override { return false; }
-	void clear_clip() override {}
+	bind::ClearedWhat clear_clip() override { return bind::ClearedWhat::Everything; }
 	void navigate_presets(int8_t) override {}
 	[[nodiscard]] bool selecting_midi_cc() const override { return false; }
-	void turn_midi_cc(int8_t, bool) override {}
+	bind::MidiCcTurn turn_midi_cc(int8_t, bool) override { return std::nullopt; }
 	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override {
 		return {.type_text = "SYNTH", .name = "LEAD", .info = "Section 1"};
 	}
@@ -123,21 +123,21 @@ struct HoldingScreen final : bind::ClipScreen {
 		calls.emplace_back("end_hold");
 	}
 	bool open_preset_save() override { return false; }
-	bool open_pattern_save() override {
+	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override {
 		calls.emplace_back("open_pattern_save");
 		return true;
 	}
 	bool open_midi_device_browser(bool) override { return false; }
-	bool open_pattern_load(bind::PatternPaste) override {
+	std::expected<bool, bind::PatternRefusal> open_pattern_load(bind::PatternPaste, bool) override {
 		calls.emplace_back("open_pattern_load");
 		return true;
 	}
 	bool open_preset_load(deluge::project::TrackKind) override { return false; }
 	bool open_menu(bind::MenuOpening) override { return false; }
-	void clear_clip() override {}
+	bind::ClearedWhat clear_clip() override { return bind::ClearedWhat::Everything; }
 	void navigate_presets(int8_t) override {}
 	[[nodiscard]] bool selecting_midi_cc() const override { return false; }
-	void turn_midi_cc(int8_t, bool) override {}
+	bind::MidiCcTurn turn_midi_cc(int8_t, bool) override { return std::nullopt; }
 	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override { return {}; }
 	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
 	void show_key() override {}

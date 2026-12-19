@@ -213,7 +213,9 @@ bool InstrumentClipScene::x_press(const UiContext& ctx) {
 		const bind::SaveLoadHold hold = save_load_hold();
 		if (hold != bind::SaveLoadHold::None) {
 			end_save_load_hold();
-			services::open_pattern_browser(*pattern_screen, hold, ctx);
+			const std::optional<bind::ClipScreenFacts> facts =
+			    ports_->clip_rows != nullptr ? ports_->clip_rows->screen(clip) : std::nullopt;
+			services::open_pattern_browser(*pattern_screen, hold, ctx, facts && facts->affect_entire);
 			return true;
 		}
 	}

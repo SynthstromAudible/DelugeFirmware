@@ -3,6 +3,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -43,10 +44,11 @@ bool is_mod_encoder(ButtonId b) {
 
 } // namespace
 
-void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, const shell::UiContext& ctx) {
+void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, const shell::UiContext& ctx,
+                          bool affect_entire) {
 	switch (hold) {
 	case bind::SaveLoadHold::Save:
-		(void)screen.open_pattern_save();
+		show_pattern_refusal(screen.open_pattern_save(affect_entire));
 		break;
 	case bind::SaveLoadHold::Load: {
 		bind::PatternPaste paste = bind::PatternPaste::Plain;
@@ -56,7 +58,7 @@ void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, con
 		else if (ctx.held.has(ButtonId::Scale)) {
 			paste = bind::PatternPaste::NoScaling;
 		}
-		(void)screen.open_pattern_load(paste);
+		show_pattern_refusal(screen.open_pattern_load(paste, affect_entire));
 		break;
 	}
 	case bind::SaveLoadHold::None:
@@ -100,7 +102,7 @@ bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, cons
 			(void)s->open_midi_device_browser(true);
 		}
 		else if (b == ButtonId::XEnc) {
-			open_pattern_browser(*s, hold, ctx);
+			open_pattern_browser(*s, hold, ctx, clip.affect_entire);
 		}
 		else if ((b == ButtonId::Synth || b == ButtonId::Kit || b == ButtonId::Midi) && b == button_of(clip.kind)) {
 			(void)s->open_preset_save();
@@ -116,7 +118,7 @@ bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, cons
 		}
 		else if (b == ButtonId::XEnc) {
 			end_hold();
-			open_pattern_browser(*s, hold, ctx);
+			open_pattern_browser(*s, hold, ctx, clip.affect_entire);
 		}
 		else if (b == ButtonId::Synth || b == ButtonId::Kit || b == ButtonId::Midi) {
 			end_hold();
@@ -147,7 +149,7 @@ bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, cons
 			return false;
 		}
 		if (on && s != nullptr) {
-			s->clear_clip();
+			show_clip_cleared(s->clear_clip());
 		}
 		return true;
 	case ButtonId::Synth:
@@ -172,7 +174,7 @@ void ClipControls::select_turn(int8_t offset, const shell::UiContext& ctx) {
 		return;
 	}
 	if (s->selecting_midi_cc()) {
-		s->turn_midi_cc(offset, ctx.held.has(ButtonId::SelectEnc));
+		show_midi_cc(s->turn_midi_cc(offset, ctx.held.has(ButtonId::SelectEnc)));
 	}
 	else {
 		s->navigate_presets(offset);

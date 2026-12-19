@@ -25,8 +25,10 @@ class GlobalControls;
 
 /// @brief The horizontal encoder's push while SAVE or LOAD is held (@p hold): the clip's pattern browser on @p screen,
 ///        saving, or loading as CROSS SCREEN (no overwrite) or SCALE (no scaling) held in @p ctx says. The caller ends
-///        the hold. Nothing for no hold.
-void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, const shell::UiContext& ctx);
+///        the hold. Nothing for no hold. @p affect_entire is the kit's affect-entire, which saves or loads the whole
+///        kit's pattern rather than the selected drum's; a kit with neither says so.
+void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, const shell::UiContext& ctx,
+                          bool affect_entire);
 
 class ClipControls {
 public:

@@ -30,9 +30,6 @@ src/deluge/gui/ui/shell_host/clip_facts.cpp	adapters-no-ui-stack	3
 src/deluge/gui/ui/shell_host/clip_frames.cpp	adapters-no-presentation	2
 src/deluge/gui/ui/shell_host/clip_notes.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/clip_notes.cpp	interaction-model-stacks	4
-src/deluge/gui/ui/shell_host/clip_screen.cpp	adapters-no-presentation	6
-src/deluge/gui/ui/shell_host/clip_screen.cpp	adapters-no-ui-stack	7
-src/deluge/gui/ui/shell_host/clip_screen.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/clip_writes.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/clip_writes.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/control_facts.cpp	interaction-model-stacks	3
