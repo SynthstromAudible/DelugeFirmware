@@ -14,6 +14,7 @@
 #include "serialization/write_json.h"
 #include "support/record_state.h"
 
+#include <cstddef>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -61,6 +62,20 @@ deluge::serialization::Value without_first(const deluge::serialization::Value& n
 	}
 	return node;
 }
+
+/// @brief The fixture with its audio track's clip moved to the arrangement, the track playing it as an instance only.
+std::string audio_track_of_instances() {
+	std::string song = fixture();
+	const std::size_t clip = song.find("\t\t<audioClip");
+	const std::size_t clip_end = song.find("/>", clip) + 3;
+	const std::string audio_clip = song.substr(clip, clip_end - clip);
+	song.erase(clip, clip_end - clip);
+	song.insert(song.find("\t</arrangementOnlyTracks>"), audio_clip);
+	// At 0 for 96 ticks, the second arrangement-only clip (bit 31: an arrangement-only clip's index)
+	const std::string track = "name=\"AUDIO1\"";
+	song.insert(song.find(track) + track.size(), " clipInstances=\"0x000000000000006080000001\"");
+	return song;
+}
 } // namespace
 
 // clang-format off
@@ -68,6 +83,27 @@ describe equality_sabotage("the model-equality gate", ${
 	it("passes the song holding every record", _ {
 		auto result = check_equality(fixture(), false);
 		expect(result.error_or("")).to_equal(std::string{});
+	});
+
+	it("passes a song whose audio track plays its clip only as an arranger instance", _ {
+		// The document keeps no instances: the track reads back with nothing to play and a clipless set at its starts,
+		// which a save leaves out
+		auto result = check_equality(audio_track_of_instances(), false);
+		expect(result.error_or("")).to_equal(std::string{});
+	});
+
+	it("fails, naming the params, when that track's clipless set reads back moved from its starts", _ {
+		EqualityFaults faults;
+		faults.on_decoded = [](SongDocument& document) {
+			for (auto& [key, set] : document.backed_params.by_owner) {
+				if (key.owner == OwnerId::instrument(3) && !key.clip_id) {
+					set.engine_params[0]->params[0].clip_offset += 1;
+				}
+			}
+		};
+		auto result = check_equality(audio_track_of_instances(), false, faults);
+		expect(result.has_value()).to_be_false();
+		expect(result.error_or("")).to_contain("params of owner 2:3 clip none");
 	});
 
 	it("fails, naming the record, when encode drops a field", _ {
