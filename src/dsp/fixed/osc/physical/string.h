@@ -207,6 +207,11 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 /// 1.7, 4.3 and 7.5 cents sharp, the 8th 22; at 0.1 a third of that, at 0.2 over twice; at 0.5, 41, 81 and 113
 inline constexpr float kMaxStringStiffness = 0.5f;
 
+/// An undamped string's tone (string_coeffs(): 1 the brightest, its overtones ringing as long as its fundamental; 0
+/// the darkest). It darkens from there to 0 in a straight line across the damping's menu (part.cpp), so even a
+/// string that rings 20 s mellows as it goes
+inline constexpr float kUndampedStringTone = 0.5f;
+
 /// A loop of @p loop samples (legal), made @p stiffness stiff (kMaxStringStiffness): its taps' period, and the
 /// allpass's coefficient (0 for none)
 struct StiffLoop {

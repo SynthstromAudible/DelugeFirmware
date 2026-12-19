@@ -503,8 +503,8 @@ describe physical(
 
 	    it(
 	        "decays a string in about the time its damping asks, high and darkened by it too", _ {
-		        // Damping 0.25, halfway up its menu, darkens it to a tone of 0.5; high, the loop gain makes up what the
-		        // loss filter takes from the fundamental
+		        // Damping 0.25, halfway up its menu, darkens it to half its undamped tone; high, the loop gain makes up
+		        // what the loss filter takes from the fundamental
 		        const double asked = expected_t60(0.25f);
 		        for (const double hz : {220., 1760.}) {
 			        Voice voice{Exciter::STRIKE, Resonator::STRING, hz, 0.25f, 0.f, 0.f};
@@ -516,13 +516,13 @@ describe physical(
 	    it(
 	        "rings for a long time undamped", _ {
 		        // Its fundamental at the longest T60 there is; what's measured is the whole sound, whose higher modes
-		        // and harmonics die a little sooner
+		        // and harmonics die sooner (an undamped string's tone is short of bright, so it mellows)
 		        const double longest = expected_t60(0.f);
 		        for (const Resonator resonator :
 		             {Resonator::STRING, Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
 			        Voice voice{Exciter::STRIKE, resonator, 220., 0.f, 1.f, 0.f};
 			        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 2.5));
-			        expect(t60(out, 0.5, 2.4)).to_be_greater_than(longest * 0.85);
+			        expect(t60(out, 0.5, 2.4)).to_be_greater_than(longest * 0.75);
 		        }
 	        });
 
@@ -610,13 +610,15 @@ describe physical(
 	        "darkens a string as it's damped", _ {
 		        // Quiet, so it's at pitch, its harmonics where they're measured
 		        Voice bright{Exciter::PLUCK, Resonator::STRING, 220., 0.f, 0.f, 1.f, 1.f};
-		        // Halfway up the damping's menu: a tone of 0.5
+		        // Halfway up the damping's menu: half the undamped tone
 		        Voice dark{Exciter::PLUCK, Resonator::STRING, 220., 0.25f, 0.f, 1.f, 1.f};
 		        const std::vector<double> b = bright.render(16384, 128, kQuietGain);
 		        const std::vector<double> d = dark.render(16384, 128, kQuietGain);
 		        const auto tail = [](const std::vector<double>& x) { return std::span{x}.subspan(8192); };
-		        const double bright_ratio = level_at(tail(b), 220. * 8) / level_at(tail(b), 220.);
-		        const double dark_ratio = level_at(tail(d), 220. * 8) / level_at(tail(d), 220.);
+		        // The 16th harmonic: the tone's loss grows as ω², and the 8th is too close to the fundamental to hear
+		        // the step down from the undamped tone
+		        const double bright_ratio = level_at(tail(b), 220. * 16) / level_at(tail(b), 220.);
+		        const double dark_ratio = level_at(tail(d), 220. * 16) / level_at(tail(d), 220.);
 		        expect(dark_ratio).to_be_less_than(bright_ratio * 0.75);
 	        });
 

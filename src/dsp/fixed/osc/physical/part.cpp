@@ -656,10 +656,11 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		if (cached) {
 			before = state.coefficients.payload.string;
 		}
-		// Darker as it's damped: its tone falls in a straight line across the damping's menu (a square law, so the
-		// damping's square root), and its shape's its stiffness
+		// Darker as it's damped: its tone falls from kUndampedStringTone to 0 in a straight line across the damping's
+		// menu (a square law, so the damping's square root), and its shape's its stiffness
 		const float tone =
-		    1.f - std::sqrt(Argon<float>{params.colour}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>());
+		    kUndampedStringTone
+		    * (1.f - std::sqrt(Argon<float>{params.colour}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>()));
 		const float stiffness =
 		    kMaxStringStiffness * Argon<float>{params.shape}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
 		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
