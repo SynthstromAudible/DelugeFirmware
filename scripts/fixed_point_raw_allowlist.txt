@@ -1,5 +1,5 @@
 # Raw fixed-point arithmetic per file (scripts/check_fixed_point_raw.py), outside dsp/core/fixed_point.h and
-# detail/raw_ops.h. `raw`: raw_ops.h helper calls, DSP-instruction inline asm, NEON arithmetic intrinsics and Argon's
+# bench/raw_ops.h. `raw`: raw_ops.h helper calls, DSP-instruction inline asm, NEON arithmetic intrinsics and Argon's
 # fixed-point methods. `view`: buffer_view.h's typed_view()/raw_view() calls, written only where there are any.
 # `boundary`: from_raw()/.raw()/reinterpret_bits<> crossings, each with its reason at the crossing.
 #
@@ -91,11 +91,11 @@ src/dsp/fixed/fft/radix.h raw=0 boundary=15
 src/dsp/fixed/fft/real_dft.cpp raw=0 boundary=6
 src/dsp/fixed/filter/filter_modes.h raw=0 boundary=2
 src/dsp/fixed/filter/filter_set.cpp raw=0 boundary=6
-src/dsp/fixed/filter/high_pass_ladder.h raw=1 boundary=18
+src/dsp/fixed/filter/high_pass_ladder.h raw=0 boundary=18
 src/dsp/fixed/filter/low_pass_ladder.h raw=0 boundary=30
 src/dsp/fixed/filter/shelf_pair.h raw=0 boundary=6
 src/dsp/fixed/filter/svf.h raw=0 boundary=6
-src/dsp/fixed/granular/granular_kernel.h raw=1 boundary=20
+src/dsp/fixed/granular/granular_kernel.h raw=0 boundary=21
 src/dsp/fixed/interpolation/interpolator.cpp raw=0 boundary=5
 src/dsp/fixed/interpolation/sinc_interpolation.h raw=0 boundary=4
 src/dsp/fixed/interpolation/table_interpolation.h raw=0 boundary=4
@@ -141,7 +141,7 @@ src/dsp/fixed/vca/crude_amplitude.h raw=0 boundary=2
 src/dsp/fixed/vca/pan.h raw=0 boundary=7
 src/dsp/fixed/vca/send_and_volume.h raw=0 boundary=3
 src/dsp/fixed/wavetable/band_builder.cpp raw=0 boundary=4
-src/dsp/fixed/wavetable/wavetable_cycle_chunker.h raw=2 boundary=7
+src/dsp/fixed/wavetable/wavetable_cycle_chunker.h raw=0 boundary=10
 src/dsp/fixed/wavetable/wavetable_oscillator.h raw=0 boundary=5
 src/dsp/fixed/wavetable/wavetable_sync_oscillator.h raw=0 boundary=1
 src/dsp/float/dynamics/level_detector.cpp raw=0 boundary=2

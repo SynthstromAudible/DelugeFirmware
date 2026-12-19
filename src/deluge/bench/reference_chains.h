@@ -25,7 +25,7 @@
 #pragma once
 
 #include "base/int_limits.h"
-#include "dsp/core/detail/raw_ops.h"
+#include "bench/raw_ops.h"
 #include "effects/chain_core.h"
 #include "effects/filter.h"
 #include "effects/fx_section.h"
@@ -37,7 +37,7 @@ import std.compat;
 
 namespace chain_reference {
 
-using deluge::dsp::detail::multiply_32x32_rshift32;
+using deluge::bench::raw::multiply_32x32_rshift32;
 
 using deluge::dsp::StereoSample;
 namespace fx = deluge::effects;

@@ -19,7 +19,6 @@
 #pragma once
 
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/core/detail/raw_ops.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/triangle.h"
@@ -173,8 +172,9 @@ struct Granular {
 			s.knobs.density = c.density;
 			const Q<31> density = add_wrap(halve_toward_zero(c.density), q<31>(0.5));
 			// Grains up to 8 periods long; past that, grains are stolen for new ones.
-			// Raw: a whole number of frames scaled by the Q31 density, the product's high word doubled.
-			l.size = 1760 + dsp::detail::q31_mult(l.period << 3, density.raw());
+			// Raw: a whole number of frames carried in a Q31 word and scaled by the density, the product's high word
+			// doubled.
+			l.size = 1760 + mul_as_wrap<Q<31>>(Q<31>::from_raw(l.period << 3), density).raw();
 		}
 		if (s.knobs.mix != c.mix) {
 			s.knobs.mix = c.mix;

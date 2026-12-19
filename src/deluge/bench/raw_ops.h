@@ -27,12 +27,13 @@ import std.compat;
 #include "dsp/core/high_word_asm.h"
 
 /// @file
-/// @brief The raw word arithmetic the typed operations are checked against, and the few raw sites that say why they
-/// are raw: the A9's high-word multiplies, multiply-accumulates and saturating ops (one instruction each on ARM, with
-/// exact portable twins elsewhere), and the shift-and-saturate helpers built on them. Not for new code: use
-/// fixed_point.h's operations.
+/// @brief The raw word arithmetic of the independent references (the bench's reference chains and the specs'
+/// reference models), which the typed operations are checked against: the A9's high-word multiplies,
+/// multiply-accumulates and saturating ops (one instruction each on ARM, with exact portable twins elsewhere), and the
+/// shift-and-saturate helpers built on them. Written apart from fixed_point.h's operations, so that the checks compare
+/// two implementations; it shares only the instruction wrappers of high_word_asm.h. Not for new code.
 
-namespace deluge::dsp::detail {
+namespace deluge::bench::raw {
 
 /// The leading zero bits of @p input: 32 for 0, as the ARM `clz` gives. The compiler emits `clz` itself, and can
 /// fold it on a constant.
@@ -281,4 +282,4 @@ template <uint8_t lshift>
 	return number >> (-magnitude);
 }
 
-} // namespace deluge::dsp::detail
+} // namespace deluge::bench::raw
