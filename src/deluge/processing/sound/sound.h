@@ -371,9 +371,11 @@ public:
 	/// @brief Set the render's send and the MIDI output's channel and note from the routing.
 	void applyRouting();
 	/// @brief A sound bound into a slot plays the state its slot holds now (an undo may have put another version in
-	/// place): its config and routing derived again, and its effects projected where the render's copy differs.
-	/// Nothing for a sound bound to no slot. Writes nothing to the record.
-	void followSlot();
+	/// place): an oscillator's type and ranges built again where they differ (its voices cut first), the DX7 voice,
+	/// config and routing derived again, and its effects projected where the render's copy differs. Nothing for a
+	/// sound bound to no slot. Writes nothing to the record.
+	/// @return Whether ranges were built again: their samples are for the caller to load.
+	bool followSlot();
 	/// @brief The state this sound plays: its record's once adopted, its own before. Valid until the next write.
 	/// @return The state.
 	[[nodiscard]] const deluge::instruments::classic::SoundState& state() const;
@@ -384,6 +386,13 @@ public:
 	/// @param state The settings to apply.
 	/// @return INSUFFICIENT_RAM if a key-split range cannot be had.
 	Error applyState(const deluge::instruments::classic::SoundState& state);
+	/// @brief Build oscillator @p s's type and key-split ranges from @p state, as a read builds them; their samples are
+	/// not loaded. Any range it held goes.
+	/// @return INSUFFICIENT_RAM if a range cannot be had; the ranges before it are kept.
+	Error deriveRanges(int32_t s, const deluge::instruments::classic::SoundState& state);
+	/// @brief Make the DX7 engine's voice @p state holds, where DX7 mode plays one and it differs from the one held.
+	/// @return INSUFFICIENT_RAM if the voice cannot be had.
+	Error derivePatch(const deluge::instruments::classic::SoundState& state);
 	/// @brief Play a record's state and routing, as a load plays what it decoded: the runtime set from @p state, then
 	/// @p state and @p routing adopted as the sound's own (bindState then hands them to the record unchanged).
 	/// @param state   The record's state.

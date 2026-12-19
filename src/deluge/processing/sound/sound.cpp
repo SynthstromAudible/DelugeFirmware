@@ -2570,42 +2570,53 @@ Error Sound::applyState(const deluge::instruments::classic::SoundState& state) {
 	core().compressor().dsp().set_threshold(deluge::effects::compressor_knobs(effects.compressor).threshold);
 
 	for (int32_t s = 0; s < kNumSources; s++) {
-		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
-		const OscType type = deluge::instruments::classic::source_type(state, id);
-		SourceResources& source = sourceResources[s];
-		source.setOscType(type);
-		// The ranges, of the kind the oscillator type plays.
-		const bool wavetable = type == OscType::Wavetable;
-		source.ranges.clear();
-		(void)source.ranges.changeType(wavetable ? sizeof(MultiWaveTableRange) : sizeof(MultisampleRange));
-		for (const deluge::synth::SourceRange& range : deluge::instruments::classic::source_ranges(state, id)) {
-			MultiRangeArray::RangeVariant variant =
-			    wavetable ? MultiRangeArray::RangeVariant(std::in_place_type<MultiWaveTableRange>)
-				          : MultiRangeArray::RangeVariant(std::in_place_type<MultisampleRange>);
-			MultiRange* built = MultiRangeArray::variantToRange(variant);
-			built->topNote = range.top_note;
-			built->getAudioFileHolder()->filePath = range.file_path;
-			if (!wavetable) {
-				auto* holder = static_cast<SampleHolderForVoice*>(built->getAudioFileHolder());
-				holder->startPos = range.zone.start;
-				holder->endPos = range.zone.end;
-				holder->loopStartPos = range.zone.loop_start;
-				holder->loopEndPos = range.zone.loop_end;
-				holder->transpose = range.tuning.transpose;
-				holder->cents = range.tuning.cents;
-			}
-			if (Error error = source.ranges.insertVariant(std::ssize(source.ranges), std::move(variant));
-			    error != Error::NONE) {
-				return error;
-			}
+		if (Error error = deriveRanges(s, state); error != Error::NONE) {
+			return error;
 		}
 	}
+	return derivePatch(state);
+}
+
+Error Sound::derivePatch(const deluge::instruments::classic::SoundState& state) {
 	// The DX7 engine's voice, which only DX7 mode needs made
 	if (const deluge::instruments::classic::DxPatchState* from = deluge::instruments::classic::dx7_patch(state);
 	    from != nullptr && deluge::instruments::classic::synth_mode(state) == SynthMode::Dx7
 	    && dx7Patch.state() != *from) {
 		if (!dx7Patch.assign(*from)) {
 			return Error::INSUFFICIENT_RAM;
+		}
+	}
+	return Error::NONE;
+}
+
+Error Sound::deriveRanges(int32_t s, const deluge::instruments::classic::SoundState& state) {
+	const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
+	const OscType type = deluge::instruments::classic::source_type(state, id);
+	SourceResources& source = sourceResources[s];
+	source.setOscType(type);
+	// The ranges, of the kind the oscillator type plays.
+	const bool wavetable = type == OscType::Wavetable;
+	source.ranges.clear();
+	(void)source.ranges.changeType(wavetable ? sizeof(MultiWaveTableRange) : sizeof(MultisampleRange));
+	for (const deluge::synth::SourceRange& range : deluge::instruments::classic::source_ranges(state, id)) {
+		MultiRangeArray::RangeVariant variant =
+		    wavetable ? MultiRangeArray::RangeVariant(std::in_place_type<MultiWaveTableRange>)
+			          : MultiRangeArray::RangeVariant(std::in_place_type<MultisampleRange>);
+		MultiRange* built = MultiRangeArray::variantToRange(variant);
+		built->topNote = range.top_note;
+		built->getAudioFileHolder()->filePath = range.file_path;
+		if (!wavetable) {
+			auto* holder = static_cast<SampleHolderForVoice*>(built->getAudioFileHolder());
+			holder->startPos = range.zone.start;
+			holder->endPos = range.zone.end;
+			holder->loopStartPos = range.zone.loop_start;
+			holder->loopEndPos = range.zone.loop_end;
+			holder->transpose = range.tuning.transpose;
+			holder->cents = range.tuning.cents;
+		}
+		if (Error error = source.ranges.insertVariant(std::ssize(source.ranges), std::move(variant));
+		    error != Error::NONE) {
+			return error;
 		}
 	}
 	return Error::NONE;
@@ -2762,13 +2773,35 @@ void Sound::unbindSlot() {
 	applyRouting();
 }
 
-void Sound::followSlot() {
+bool Sound::followSlot() {
 	if (slotModel_ == nullptr) {
-		return;
+		return false;
 	}
+	const deluge::instruments::classic::SoundState& state = this->state();
+	std::array<bool, kNumSources> moved{};
+	for (int32_t s = 0; s < kNumSources; s++) {
+		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
+		const bool wavetable = deluge::instruments::classic::source_type(state, id) == OscType::Wavetable;
+		const std::size_t kind = wavetable ? sizeof(MultiWaveTableRange) : sizeof(MultisampleRange);
+		moved[s] = sourceResources[s].ranges.currentElementSize() != static_cast<int32_t>(kind)
+		           || !std::ranges::equal(sourceResources[s].heldRanges(),
+		                                  deluge::instruments::classic::source_ranges(state, id));
+	}
+	const bool rangesMoved = std::ranges::contains(moved, true);
+	if (rangesMoved) {
+		killAllVoices();                    // a voice plays a range it holds by address
+		const AudioExcludedSection section; // the render reads the ranges
+		for (int32_t s = 0; s < kNumSources; s++) {
+			if (moved[s]) {
+				(void)deriveRanges(s, state); // a range that cannot be had is left out, as a load leaves it
+			}
+		}
+	}
+	(void)derivePatch(state);
 	deriveConfig();
 	applyRouting();
 	deluge::model::followRecord(*effectsOwner());
+	return rangesMoved;
 }
 
 void Sound::applyRouting() {

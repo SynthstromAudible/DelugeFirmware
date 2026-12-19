@@ -704,6 +704,23 @@ void projectOutputMappings(::Song& song, uint32_t output) {
 	deluge::midi::rebuildMappingIndex(song);
 }
 
+void followRestoredTable(::Song& song, const deluge::project::MappingTable::Entries& before,
+                         const deluge::project::MappingTable::Entries& after) {
+	std::vector<deluge::project::MappingTarget> targets;
+	for (const auto* entries : {&before, &after}) {
+		for (const Mapping& entry : *entries) {
+			if (!std::holds_alternative<deluge::project::OwnerParamTarget>(entry.target)
+			    && std::ranges::find(targets, entry.target) == targets.end()) {
+				targets.push_back(entry.target);
+			}
+		}
+	}
+	for (const deluge::project::MappingTarget& target : targets) {
+		(void)projectMapping(song, target); // an owner gone since has nothing to play it
+	}
+	tableEdited(song);
+}
+
 void projectDeviceMappings(::Song& song) {
 	std::vector<deluge::project::MappingTarget> targets;
 	std::vector<deluge::project::MidiDeviceRef> devices;

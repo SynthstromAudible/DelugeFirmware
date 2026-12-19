@@ -34,9 +34,11 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "processing/engines/audio_engine.h"
+#include "project/doc_drum.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/main_keys.h"
+#include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -138,6 +140,21 @@ void SoundDrum::killAllVoices() {
 
 void SoundDrum::setupPatchingForAllParamManagers(Song* song) {
 	song->setupPatchingForAllParamManagersForDrum(this);
+}
+
+void SoundDrum::projectRecord() {
+	const deluge::project::DocDrum* record = doc();
+	if (record == nullptr) {
+		return;
+	}
+	if (record->arp.value()) {
+		deluge::bridge::applyArpRecord(arpSettings, *record->arp, false);
+	}
+	if (followSlot() && kit != nullptr) {
+		// The ranges built again load their samples, found as the kit's are (in its folder first)
+		deluge::storage::BlockingSampleLoad load{true, nullptr};
+		(void)kit->walkSampleDemands(load);
+	}
 }
 
 deluge::storage::Walk SoundDrum::walkSampleDemands(deluge::storage::SampleLoadVisitor& visitor) {

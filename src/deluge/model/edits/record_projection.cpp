@@ -16,11 +16,14 @@
  */
 
 #include "model/edits/record_projection.h"
+#include "model/drum/drum.h"
 
 #include "model/baselines.h"
 #include "model/edits/edit.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
+#include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
@@ -77,6 +80,28 @@ project::Shared<project::DocDrum>
 Follow<project::DrumRecords>::settled(const Context& ctx, const uint32_t& key, project::Shared<project::DocDrum> back,
                                       const project::Shared<project::DocDrum>& current) {
 	return back || !drum_there(ctx, key) ? back : current;
+}
+
+void Follow<project::DrumRecords>::restored(Context& ctx, const project::PairsOf<project::DrumRecords>& restored) {
+	for (const auto& pair : restored) {
+		if (Drum* drum = ctx.song.drumForId(pair.key); drum != nullptr) {
+			drum->projectRecord();
+		}
+	}
+}
+
+void Follow<project::MasterChainRecord>::restored(Context& ctx,
+                                                  const project::PairsOf<project::MasterChainRecord>& restored) {
+	if (!restored.empty()) {
+		model::followRecord(*ctx.song.live.master_channel.effectsOwner());
+	}
+}
+
+void Follow<project::MappingRecords>::restored(Context& ctx,
+                                               const project::PairsOf<project::MappingRecords>& restored) {
+	for (const auto& pair : restored) {
+		bridge::followRestoredTable(ctx.song, *pair.before, *pair.after);
+	}
 }
 
 void restore_and_follow(Context& ctx, const project::CapturedVersions& restored) {

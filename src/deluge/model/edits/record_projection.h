@@ -76,13 +76,28 @@ struct Follow<project::TrackRecords> : FollowDefault<project::TrackRecords> {
 };
 
 /// A drum's record lives as long as its drum (in a kit, or kept by the hibernation): an undo erases none whose drum
-/// is still there, and refuses to bring one back whose drum is gone.
+/// is still there, and refuses to bring one back whose drum is gone. Each drum in a kit re-reads its record
+/// (Drum::projectRecord: its identity, arp, and a sound's slot); a hibernated one re-reads it when it wakes.
 template <>
 struct Follow<project::DrumRecords> : FollowDefault<project::DrumRecords> {
 	static bool admits(const Context& ctx, const uint32_t& key, const project::Shared<project::DocDrum>& back);
 	static project::Shared<project::DocDrum> settled(const Context& ctx, const uint32_t& key,
 	                                                 project::Shared<project::DocDrum> back,
 	                                                 const project::Shared<project::DocDrum>& current);
+	static void restored(Context& ctx, const project::PairsOf<project::DrumRecords>& restored);
+};
+
+/// The master channel plays the chain as it stands now (model::followRecord).
+template <>
+struct Follow<project::MasterChainRecord> : FollowDefault<project::MasterChainRecord> {
+	static void restored(Context& ctx, const project::PairsOf<project::MasterChainRecord>& restored);
+};
+
+/// The engine fields the table plays (commands, inputs) are projected again from it, and the learned knobs' index is
+/// rebuilt before the next message.
+template <>
+struct Follow<project::MappingRecords> : FollowDefault<project::MappingRecords> {
+	static void restored(Context& ctx, const project::PairsOf<project::MappingRecords>& restored);
 };
 
 /// @brief Puts back every record of @p restored (each its after version), store by store in the list's order, and has

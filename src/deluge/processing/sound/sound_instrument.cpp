@@ -47,6 +47,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
@@ -128,7 +129,10 @@ void SoundInstrument::projectRecord(Song& song) {
 	if (doc()->arp) {
 		deluge::bridge::applyArpRecord(defaultArpSettings, *doc()->arp, false);
 	}
-	followSlot();
+	if (followSlot()) {
+		deluge::storage::BlockingSampleLoad load{true, nullptr}; // the ranges built again load their samples
+		(void)walkSampleDemands(load);
+	}
 }
 
 void SoundInstrument::cutAllSound() {

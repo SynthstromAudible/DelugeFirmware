@@ -7,6 +7,9 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/state_access.h"
+#include "io/midi/mapping_index.h"
+#include "io/midi/mapping_index_stale.h"
+#include "io/midi/midi_device_manager.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
@@ -21,8 +24,11 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/arp_bridge.h"
+#include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "modulation/knob_target.h"
+#include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
@@ -35,6 +41,8 @@
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "project/parts.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
@@ -50,12 +58,14 @@
 #include <utility>
 #include <vector>
 
+#include "support/midi_live_group.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
+namespace params = deluge::modulation::params;
 using deluge::project::LaneWrite;
 using deluge::project::LaneWriteScope;
 
@@ -481,6 +491,96 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(f.song->project.mappings.entries().size()).to_equal(was);
 		expect(redo()).to_equal(true);
 		expect(f.song->project.mappings.entries().size()).to_equal(was + 1);
+	});
+
+	it("an undo of a kit row's effect setting reaches the render's copy", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		const ViewUp view;
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		actionLogger.deleteAllLogs();
+		const deluge::model::EffectsOwner owner = *drum->effectsOwner();
+		const bool was = owner.effects().delay.ping_pong;
+		Run run{[&](deluge::edits::Context&) {
+			{ // the slot's record written as an edit writes it, with no consequence of its own
+				const Sound::RecordWriter record = drum->writeRecord();
+				deluge::instruments::classic::sound_effects(record.state()).delay.ping_pong = !was;
+			}
+			deluge::model::projectEffects(owner);
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(owner.binding->renderEffects().delay.ping_pong).to_equal(!was, "the render's copy after the step");
+		expect(undo()).to_equal(true);
+		expect(owner.effects().delay.ping_pong).to_equal(was, "the record after the undo");
+		expect(owner.binding->renderEffects().delay.ping_pong).to_equal(was, "the render's copy after the undo");
+	});
+
+	it("an undo of a sample's ranges re-derives them", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		const ViewUp view;
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		actionLogger.deleteAllLogs();
+		using deluge::instruments::classic::SourceId;
+		const std::size_t was = deluge::instruments::classic::source_ranges(drum->state(), SourceId::A).size();
+		Run run{[&](deluge::edits::Context&) { (void)drum->getOrCreateFirstRange(0); }};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(drum->sourceResources[0].heldRanges().size()).to_equal(was + 1, "the engine's ranges after the step");
+		expect(undo()).to_equal(true);
+		expect(deluge::instruments::classic::source_ranges(drum->state(), SourceId::A).size())
+		    .to_equal(was, "the record's ranges after the undo");
+		expect(drum->sourceResources[0].heldRanges().size()).to_equal(was, "the engine's ranges after the undo");
+	});
+
+	it("an undo of the master chain reaches the render's copy", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const deluge::model::EffectsOwner owner = *f.song->live.master_channel.effectsOwner();
+		const bool was = owner.effects().delay.ping_pong;
+		Run run{[&](deluge::edits::Context&) {
+			deluge::effects::EffectStates next = owner.effects();
+			next.delay.ping_pong = !was;
+			deluge::model::storeEffects(owner, next);
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(owner.binding->renderEffects().delay.ping_pong).to_equal(!was, "the render's copy after the step");
+		expect(undo()).to_equal(true);
+		expect(owner.effects().delay.ping_pong).to_equal(was, "the record after the undo");
+		expect(owner.binding->renderEffects().delay.ping_pong).to_equal(was, "the render's copy after the undo");
+	});
+
+	it("a learned knob drives its old target after the table's undo", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const deluge::project::OwnerParamTarget volume{
+		    {deluge::project::ControlsAddress::Kind::OUTPUT, *f.instrument->id()},
+		    deluge::project::engine_target(
+		        deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::LOCAL_VOLUME),
+		                                        params::Kind::UnpatchedSound)
+		            .id.value)};
+		const deluge::midi::GroupRef din = deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts);
+		const auto refresh = [] {
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		};
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)f.song->project.mappings.learn(deluge::project::Mapping{
+			    .source = deluge::project::MidiCommand{.channel_or_zone = 0, .note_or_cc = 21}, .target = volume});
+			deluge::markMappingIndexStale();
+		}
+		refresh();
+		expect(deluge::midi::mappingIndex().anyKnob(din, 0, 21)).to_be_true("the knob before the step");
+		Run run{[&](deluge::edits::Context& ctx) { (void)ctx.model.mappings.unlearn(volume); }};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		deluge::markMappingIndexStale(); // as the unlearn's own writer marks it
+		refresh();
+		expect(deluge::midi::mappingIndex().anyKnob(din, 0, 21)).to_be_false("the knob after the step");
+		expect(undo()).to_equal(true);
+		refresh();
+		expect(deluge::midi::mappingIndex().anyKnob(din, 0, 21)).to_be_true("the knob after the undo");
+		spec::make_current(nullptr);
 	});
 
 	it("a restored track's kit rows reach the kit", _ {
