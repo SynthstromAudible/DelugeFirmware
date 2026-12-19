@@ -53,6 +53,8 @@ builds only `golden-vt-render`.
 | dsp-ubsan | unit | ctest | sanitizer | gate | the DSP and base library specs run without a signed overflow, out-of-range shift or conversion, or out-of-bounds array index under UBSan | dsp, platform | pr | unit-cpp-variants | ~5s |
 | param-mapping-sweep | component | ctest | differential | gate | every one of the 2^32 stored words maps to the same knob position and menu number through each plugin mapping kind as the reference arithmetic | synth | nightly | unit | ~40s |
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
+| log-round-trip | component | script | differential | gate | a fixture's log records render the same in host form and in device form (asm records, frames decoded by deluge-events), each at its call line | platform | pr | unit | ~1m |
+| log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |
 | corpus-guard | integration | script | property | gate | golden_vt_render refuses, with exit 2, a run that asks for the corpus fixture's card without declaring the song corpus | host-app | pr | unit | ~1s |
 | embassy-layout-invariance | integration | script | property | gate | the Embassy host's cordae MIXDOWN must not depend on any allocation address | all | nightly | unit | ~45s |
 | save-roundtrip | integration | scenario | property | gate | a song saved through the real song saver, as the save browser's ENTER starts it, round-trips byte-identically through save, load and overwrite | platform, host-app, storage, model, synth, effects | nightly | model | ~5m |

@@ -522,6 +522,33 @@ job = "unit"
 runtime_s = 300
 
 [[harness]]
+name = "log-round-trip"
+path = "tests/component/log-round-trip"
+level = "component"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "a fixture's log records render the same in host form and in device form (asm records, frames decoded by deluge-events), each at its call line"
+areas = ["platform"]
+build = []
+# The host tree's ctest writes the host records; the ARM project's, under qemu, the device frames; compare.py decodes and
+# compares them.
+run = ["python3", "compare.py", "--run-ctests"]
+builds = ["test-host", "log-round-trip-arm"]
+requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm", "cargo"]
+tier = "pr"
+job = "unit"
+runtime_s = 60
+
+[[harness]]
+name = "log-round-trip-selftest"
+template = "unittest"
+path = "tests/component/log-round-trip"
+gates = "the log round trip's comparison: a record's text, fields or call line that differs is a difference"
+areas = ["platform"]
+run = ["python3", "-m", "unittest", "test_compare"]
+
+[[harness]]
 name = "corpus-guard"
 path = "."
 level = "integration"

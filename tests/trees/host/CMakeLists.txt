@@ -63,6 +63,8 @@ deluge_link_closure(region_fill ROOTS region_fill_differential_cc)
 
 # dsp-diff's host half: the portable DSP primitives' outputs, which its gate compares with the ARM tree's.
 add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/dsp-diff ${CMAKE_BINARY_DIR}/dsp-diff-build)
+# The log round trip's host half (its gate builds and runs it).
+add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/log-round-trip ${CMAKE_BINARY_DIR}/log-round-trip-build)
 
 # The allocator, resource and sample crates, members of the root Cargo workspace.
 set(RUST_ALLOC ${CMAKE_CURRENT_LIST_DIR}/../../../src/base/alloc)
