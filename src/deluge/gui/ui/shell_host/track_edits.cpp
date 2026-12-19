@@ -309,8 +309,12 @@ void complete_new_track(const storage::PresetRequest& request, const storage::Ac
 		const int32_t place = request.track_place;
 		edits::Context ctx{*currentSong, currentSong->project};
 		edits::CreateTrack create{edits::park_new_output(*currentSong, *instrument), place};
-		if (edits::apply(ctx, create, edits::kTrackStep) == Error::NONE && place <= 0) {
+		Action* step = nullptr;
+		if (edits::apply(ctx, create, edits::kTrackStep, &step) == Error::NONE && place <= 0) {
 			currentSong->persistentView.arrangementYScroll++;
+			if (step != nullptr) {
+				actionLogger.updateAction(step); // a redo scrolls as the gesture did
+			}
 		}
 	}
 	raise_tracks_changed();
@@ -518,10 +522,14 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 	const int32_t place = currentSong->getOutputIndex(output);
 	edits::Context ctx{*currentSong, currentSong->project};
 	edits::DeleteTrack remove{track};
-	if (edits::apply(ctx, remove, edits::kTrackStep) != Error::NONE) {
+	Action* step = nullptr;
+	if (edits::apply(ctx, remove, edits::kTrackStep, &step) != Error::NONE) {
 		return std::unexpected{EditRefusal::NothingThere};
 	}
 	currentSong->scrollArrangementAfterTrackLeft(place);
+	if (step != nullptr) {
+		actionLogger.updateAction(step); // a redo scrolls as the gesture did
+	}
 
 	raise_tracks_changed();
 	return {};

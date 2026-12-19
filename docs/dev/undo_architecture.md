@@ -119,7 +119,9 @@ events become writes to the note records, and an undo applies a transaction's in
   - a track made or deleted is a step (P5-5 step 2b-i):
     - **The records are the list.** The topology's tracks and their order (`TrackOrderRecord`) are the only truth of
       the song's track membership and order. The track reconciler (`model::reconcile_tracks`, at each outermost
-      `RecordOperation`'s end) is the only writer of `first_output`: it relinks the list to the order, lists an output
+      `RecordOperation`'s end) is the only writer of `first_output` outside a file read, teardown and a replace's
+      `TrackListHold` (which takes an output out and puts its replacement in while it holds the list, the records
+      following before the hold ends): it relinks the list to the order, lists an output
       whose track was added (from the song's pool) and hands an output whose track was removed to the pool. A read
       seeds the records from the list it built, once (`seed_tracks_from_list`). A debug check freezes on a list that
       a path changed behind the records (E488) and on a track with no output (E489).

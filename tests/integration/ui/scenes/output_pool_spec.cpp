@@ -246,6 +246,57 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		expect(song.live.drum_hibernation.holds(deluge::project::KitRowId{drum_id})).to_be_false();
 	});
 
+	it("lets go of a kit's hibernated row and every hold on it when the budget drops the steps", _ {
+		Scope scope;
+		Song& song = *scope.song.song;
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		ParamManagerForTimeline params;
+		params.setupUnpatched();
+		deluge::model::initGlobalParams(&params);
+		auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
+		deluge::bridge::hold_params(kit, nullptr, &params, true);
+		song.addOutput(kit, false);
+		auto* removed = fx::detail::place<GateDrum>();
+		kit->addDrum(removed);
+		kit->addDrum(fx::detail::place<GateDrum>());
+		SoundInstrument* other = Scope::make_synth("SYNT003");
+		song.addOutput(other, false);
+		const TrackId id = scope.id_of(*kit);
+		const deluge::project::KitRowId row{removed->id().value_or(0)};
+		deluge::edits::RemoveKitRow remove{id, row};
+		deluge::edits::Context ctx{song, song.project};
+		expect(deluge::edits::apply(ctx, remove,
+		                            deluge::edits::StepOpening{.type = ActionType::MISC,
+		                                                       .addition = ActionAddition::NOT_ALLOWED}))
+		    .to_equal(Error::NONE);
+		expect(song.live.drum_hibernation.held(row)).to_be_true();
+		erase_in_step(song, id);                // the kit's track, a second step
+		erase_in_step(song, scope.id_of(*other)); // a third, newest: the budget keeps it
+		actionLogger.set_budget_for_test(1);
+		actionLogger.enforce_budget();
+		actionLogger.reset_budget_for_test();
+		expect(scope.pool().find(id)).to_be_null();
+		expect(song.live.drum_hibernation.holds(row)).to_be_false();
+		expect(song.live.drum_hibernation.held(row)).to_be_false();
+	});
+
+	it("keeps a handed-in output whose last hold goes, and parks it at its operation's end", _ {
+		Scope scope;
+		Song& song = *scope.song.song;
+		SoundInstrument* loose = Scope::make_synth("SYNT004");
+		loose->setId(777);
+		const TrackId id{777};
+		scope.pool().hand_in(*loose);
+		const std::array ids{id};
+		scope.pool().hold(ids);
+		scope.pool().release(song, id);
+		expect(scope.pool().find(id)).to_equal(static_cast<Output*>(loose));
+		expect(scope.pool().has(*loose)).to_be_true();
+		scope.pool().park_handed_in(song);
+		expect(scope.pool().is_parked(*loose)).to_be_true();
+	});
+
 	it("lets go of every parked output when the song goes, held ones too", _ {
 		Scope scope;
 		const TrackId id = scope.id_of(*scope.sleeper);

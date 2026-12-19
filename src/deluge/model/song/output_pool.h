@@ -89,6 +89,8 @@ public:
 	void park_handed_in(::Song& song);
 	/// @return Whether @p output is parked.
 	[[nodiscard]] bool is_parked(const Output& output) const;
+	/// @return Whether the pool has @p output: handed in, or parked.
+	[[nodiscard]] bool has(const Output& output) const;
 	/// @return Every parked output, newest first.
 	[[nodiscard]] OutputChain parked() const noexcept { return OutputChain{first_}; }
 	/// @return The parked outputs no step holds, newest first: the only ones the browser and the lister see.

@@ -127,6 +127,10 @@ bool OutputPool::is_parked(const Output& output) const {
 	return std::ranges::contains(parked(), &output);
 }
 
+bool OutputPool::has(const Output& output) const {
+	return std::ranges::contains(handed_in_, &output) || is_parked(output);
+}
+
 bool OutputPool::held(const Output& output) const {
 	const std::optional<project::TrackId> id = track_id(output);
 	return id && std::ranges::contains(holds_, *id, &std::pair<project::TrackId, int32_t>::first);
@@ -169,7 +173,8 @@ void OutputPool::release(::Song& song, project::TrackId id) {
 		return;
 	}
 	holds_.erase(at);
-	if (Output* output = find(id); output != nullptr) {
+	// One still handed in is parked at its operation's end, and settled when next no step holds it
+	if (Output* output = find(id); output != nullptr && is_parked(*output)) {
 		settle(song, *output);
 	}
 }

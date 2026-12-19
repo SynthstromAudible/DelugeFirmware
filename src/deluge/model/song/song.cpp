@@ -3854,11 +3854,18 @@ void Song::releaseFromList(Output& output, bool stopAuditioning) {
 	if (output.type == OutputType::KIT) {
 		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(&output));
 	}
+	// An audio track off the list monitors nothing: the track it records from renders itself
+	if (output.type == OutputType::AUDIO) {
+		static_cast<AudioOutput&>(output).letGoOfSource();
+	}
 }
 
 void Song::setupWokenOutput(Output& output) {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	output.setupWithoutActiveClip(setupModelStackWithSong(modelStackMemory, this));
+	if (output.type == OutputType::AUDIO) {
+		static_cast<AudioOutput&>(output).takeUpSource(*this);
+	}
 	if (this == currentSong) {
 		output.resyncLFOs(); // synced LFOs roll even with no active clip
 	}
@@ -4861,10 +4868,10 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 
 	// And hibernating Instruments
 	for (Output* parkedOutput : live.parked.parked()) {
-		auto* thisInstrument = static_cast<Instrument*>(parkedOutput);
-		if (thisInstrument->type != OutputType::SYNTH && thisInstrument->type != OutputType::KIT) {
-			continue;
+		if (parkedOutput->type != OutputType::SYNTH && parkedOutput->type != OutputType::KIT) {
+			continue; // the pool parks audio tracks too
 		}
+		auto* thisInstrument = static_cast<Instrument*>(parkedOutput);
 
 		// If has Clip, it shouldn't!
 		if (getClipWithOutput(thisInstrument)) {
@@ -5804,6 +5811,9 @@ mergedAll:
 			deluge::edits::DeleteTrack delete_track{track};
 			if (apply_in_step(delete_track) == Error::NONE) {
 				scrollArrangementAfterTrackLeft(place);
+				if (Action* step = actionLogger.firstAction[BEFORE]; step != nullptr) {
+					actionLogger.updateAction(step); // a redo scrolls as the gesture did
+				}
 			}
 		}
 	}

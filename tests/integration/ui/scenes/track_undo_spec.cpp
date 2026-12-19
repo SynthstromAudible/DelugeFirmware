@@ -11,8 +11,10 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/song/clip_iterators.h"
@@ -104,6 +106,15 @@ std::vector<std::string> names(Song& song) {
 	std::vector<std::string> out;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		out.emplace_back(output->name);
+	}
+	return out;
+}
+
+/// @return The ids of @p song's listed outputs, in order.
+std::vector<uint32_t> ids(Song& song) {
+	std::vector<uint32_t> out;
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		out.push_back(output->id().value_or(0));
 	}
 	return out;
 }
@@ -260,6 +271,33 @@ describe track_undo("a new track, an undo step", $ {
 		expect(made->name).to_equal(std::string{"RENAMED"});
 	});
 
+	it("undoes and redoes a track made at the top with the arrangement's scroll as the gesture left it", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		int32_t& scroll = currentSong->persistentView.arrangementYScroll;
+		const int32_t before = scroll;
+		Output* made = create_at(0);
+		expect(made).not_().to_be_null();
+		const int32_t after = scroll;
+		expect(after).to_equal(before + 1);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true); // BACK: the view goes back too
+		expect(scroll).to_equal(before);
+		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
+		expect(scroll).to_equal(after);
+		if (made == nullptr) {
+			return;
+		}
+		actionLogger.deleteAllLogs();
+		const int32_t kept = scroll;
+		expect(delete_track(*made)).to_equal(true);
+		const int32_t left = scroll;
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true); // BACK: the view goes back too
+		expect(scroll).to_equal(kept);
+		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
+		expect(scroll).to_equal(left);
+	});
+
 	it("undoes an arranger track delete and the track is back at its place", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
 		Output* made = made_track();
@@ -341,6 +379,35 @@ describe track_undo("a new track, an undo step", $ {
 		expect(audio->getOutputRecordingFrom()).to_be_null();
 	});
 
+	it("gives a deleted sampler's monitoring back to the track it records from, and takes it again on undo", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		Output* made = made_track();
+		AudioOutput* sampler = currentSong->createNewAudioOutput(nullptr, false);
+		expect(made).not_().to_be_null();
+		expect(sampler).not_().to_be_null();
+		if (made == nullptr || sampler == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::CreateTrack create{deluge::edits::park_new_output(*currentSong, *sampler), 1};
+		expect(deluge::edits::apply(ctx, create, nullptr)).to_equal(Error::NONE);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // the song as given
+			sampler->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+			sampler->setOutputRecordingFrom(made);
+			sampler->setMode(AudioOutputMode::sampler);
+		}
+		actionLogger.deleteAllLogs();
+		expect(made->shouldRenderInSong()).to_be_false(); // the sampler renders it, monitoring
+		expect(delete_track(*sampler)).to_equal(true);
+		expect(made->shouldRenderInSong()).to_be_true();
+		expect(undo()).to_equal(true);
+		expect(sampler->getOutputRecordingFrom()).to_equal(made);
+		expect(made->shouldRenderInSong()).to_be_false();
+		expect(redo()).to_equal(true);
+		expect(made->shouldRenderInSong()).to_be_true();
+	});
+
 	it("saves with a deleted track held: the file has no such track, and reloads with the others", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
 		actionLogger.deleteAllLogs();
@@ -350,11 +417,18 @@ describe track_undo("a new track, an undo step", $ {
 			return;
 		}
 		Output* output = clip->output;
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // the song as given
+			auto& macro = currentSong->project.arrangement.session_macros[0];
+			macro.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE;
+			macro.output_id = output->id();
+		}
 		const auto deleted =
 		    deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
 		expect(deleted.has_value()).to_equal(true);
 		expect(currentSong->live.parked.held(*output)).to_be_true();
 		const std::vector<std::string> kept = names(*currentSong);
+		const std::vector<uint32_t> kept_ids = ids(*currentSong);
 		const std::string text = deluge::ui::scenes::spec::saved_json(*currentSong);
 		Song* again = deluge::ui::scenes::spec::load_song(text, deluge::storage::DocumentFormat::JSON);
 		expect(again).not_().to_be_null();
@@ -362,6 +436,9 @@ describe track_undo("a new track, an undo step", $ {
 			return;
 		}
 		expect(names(*again)).to_equal(kept);
+		expect(ids(*again)).to_equal(kept_ids);
+		// The macro named a track the file has not: it is no macro, as a dead pad no step could clear would be
+		expect(again->project.arrangement.session_macros[0].kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
 	});
 
 	it("clears the session macros naming a deleted unedited track only when no step holds it", _ {

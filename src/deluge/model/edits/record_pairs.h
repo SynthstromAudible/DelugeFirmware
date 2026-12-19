@@ -39,12 +39,11 @@ public:
 	[[nodiscard]] Error refusal(Context& ctx) const override;
 	[[nodiscard]] bool may_refuse() const noexcept override { return !pairs_.empty(); }
 	/// @return Itself, for each pair the parts its two versions do not share, the hibernated drums of the rows it
-	/// holds,
-	///         and the outputs it holds.
+	///         holds, and the outputs it holds.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RECORD_PAIRS; }
 	/// @brief Takes in @p newer's pairs (a RecordPairs): each record keeps this one's before and takes @p newer's
-	/// after.
+	///        after.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 
 	/// @brief Writes into @p into each baselines record's outcome (what apply() gives back), so the step's other

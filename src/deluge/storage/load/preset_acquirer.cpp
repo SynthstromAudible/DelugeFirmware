@@ -178,7 +178,7 @@ void PresetAcquirer::deliver(const deluge::storage::PresetRequest& request,
 	runFollowUp(request, acquired);
 	if (acquired.loadedFromFile && acquired.instrument != nullptr
 	    && !isOnOutputList(acquired.instrument, currentSong->live.media.first_output)
-	    && !currentSong->live.parked.is_parked(*acquired.instrument)) {
+	    && !currentSong->live.parked.has(*acquired.instrument)) {
 		currentSong->deleteOutput(acquired.instrument); // parsed for this gesture, never taken into the song
 	}
 }

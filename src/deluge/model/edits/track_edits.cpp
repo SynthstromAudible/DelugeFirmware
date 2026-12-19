@@ -45,6 +45,9 @@ std::expected<Inverse, Error> CreateTrack::apply(Context& ctx) {
 		                                   static_cast<std::size_t>(std::clamp(place_, 0, count)));
 	}
 	ctx.song.adoptOutput(output); // its records, in this Edit's step
+	if (&ctx.song == currentSong) {
+		output->resyncLFOs(); // synced LFOs roll from the song's position, as a listed output's do
+	}
 	return Inverse{};
 }
 

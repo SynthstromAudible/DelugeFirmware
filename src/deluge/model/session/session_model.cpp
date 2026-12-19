@@ -105,6 +105,9 @@ Action* create_track_step(Output& output, int32_t place, bool hue) {
 	Action* step = nullptr;
 	if (edits::apply(ctx, create, edits::kTrackStep, &step) == Error::NONE && place <= 0) {
 		currentSong->persistentView.arrangementYScroll++;
+		if (step != nullptr) {
+			actionLogger.updateAction(step); // a redo scrolls as the gesture did
+		}
 	}
 	return step;
 }

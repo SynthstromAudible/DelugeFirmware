@@ -40,8 +40,7 @@ namespace deluge::bridge {
 [[nodiscard]] project::Topology read_topology(::Song& song, project::Topology& ids);
 
 /// @brief Refreshes @p song's topology records from its runtime: each listed track's device (its kind, and a kit's
-/// rows:
-///        the record's, else the kit's own), the track of each clip the records hold (its output's), and each
+///        rows: the record's, else the kit's own), the track of each clip the records hold (its output's), and each
 ///        instance's id. Which tracks exist, and their order, are the records' own (the output list follows them,
 ///        model::reconcile_tracks): nothing here adds, drops or moves a track. The clip lists are the records' and
 ///        stay.

@@ -125,8 +125,7 @@ Topology read_topology(::Song& song, Topology& ids) {
 namespace {
 
 /// @brief Takes @p read's clips into @p records' clip lists: the lists are the records' own, a clip's track is read
-/// from
-///        its output (device replace moves a clip to another output without an Edit; the arranger's audio drag is
+///        from its output (device replace moves a clip to another output without an Edit; the arranger's audio drag is
 ///        `SetClipTrack`).
 void keep_clip_lists(const Topology& records, Topology& read) {
 	read.session_clips = records.session_clips;

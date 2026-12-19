@@ -1889,6 +1889,34 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	check(model::render_topology(ctx.song) == whole,
 	      "render topology: a snapshot whose track names no output the song holds is not published");
 	second->setId(second_id);
+	deluge::bridge::mark_topology_dirty();
+	deluge::bridge::refresh_topology_if_dirty();
+	// A list spliced behind the records (the two kits swapped): every track resolves, but not to the list's objects in
+	// its order, so the snapshot is built incomplete, counted, and not published
+	std::vector<Output*> order;
+	for (Output* output = ctx.song.live.media.first_output; output != nullptr; output = output->next) {
+		order.push_back(output);
+	}
+	const auto relink = [&](const std::vector<Output*>& outputs) {
+		Output** at = &ctx.song.live.media.first_output;
+		for (Output* output : outputs) {
+			*at = output;
+			at = &output->next;
+		}
+		*at = nullptr;
+	};
+	std::vector<Output*> swapped = order;
+	std::ranges::iter_swap(std::ranges::find(swapped, first), std::ranges::find(swapped, second));
+	const model::TopologySnapshot* in_order = model::published_topology();
+	const uint32_t incomplete_before = model::incomplete_publishes();
+	relink(swapped);
+	deluge::bridge::mark_topology_dirty();
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) == in_order && model::incomplete_publishes() == incomplete_before + 1,
+	      "render topology: a snapshot whose tracks are not the list's objects in its order is not published");
+	relink(order);
+	deluge::bridge::mark_topology_dirty();
+	deluge::bridge::refresh_topology_if_dirty();
 	for (Instrument* instrument : {first, second}) {
 		ctx.song.removeOutputFromMainList(instrument);
 	}
