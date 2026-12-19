@@ -22,7 +22,7 @@
 // the rate moved block by block, up and down, so a grab lands while the rate rises and the up-conversion's position
 // passes one frame; the volume shift against the frozen bitcrush's lowering of the volume.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/shaping/bit_depth.h"
 #include "dsp/fixed/shaping/sample_rate_reducer.h"

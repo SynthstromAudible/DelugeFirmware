@@ -17,7 +17,7 @@
 
 // fixed::SquareCluster: each square's frequency, the output's levels, and MI's six hat squares exactly.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/osc/square_cluster.h"

@@ -1,4 +1,4 @@
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "modulation/params/param.h"
 #include "support/oracles/phase_increment_fine_tuner.h"
 #include "synth/matrix/param_format.h"

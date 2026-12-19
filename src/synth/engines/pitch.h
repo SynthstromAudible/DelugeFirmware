@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/pitch/fine_tune.h"
 import std.compat;
 

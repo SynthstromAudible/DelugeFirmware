@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "synth/modulation/envelope_state.h" // kInstantAttack
 #include "synth/types/limits.h"
 import std.compat;

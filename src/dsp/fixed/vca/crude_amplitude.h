@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "base/fixed_point.h"
 #include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/ramp.h"
 #include "dsp/core/types.h"
 import std.compat;

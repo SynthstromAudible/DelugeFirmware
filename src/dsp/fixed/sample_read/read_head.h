@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "base/fixed_point.h"
 #include "base/int_limits.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/interpolation/interpolator.h"
 #include "dsp/fixed/sample_read/frame_source.h"

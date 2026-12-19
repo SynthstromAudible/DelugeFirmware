@@ -24,8 +24,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/modern_vector_operator.h"
 #include "dsp/fixed/dx7/operator.h"

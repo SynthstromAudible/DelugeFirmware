@@ -20,7 +20,7 @@
 // the menu's volumes and the song's, with a trigger mid-click and one after the click has stopped; whether it sounds
 // after each block equals the frozen one's.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/osc/click.h"

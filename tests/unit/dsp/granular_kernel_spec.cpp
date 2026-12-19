@@ -21,8 +21,8 @@
 // (reference_granular.h) bit for bit on every workload (granular_workloads.h): each
 // block's output, post-FX volume and reverb send, and at the end the State and the ring as the kernel reads it.
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"

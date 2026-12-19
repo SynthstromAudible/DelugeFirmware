@@ -18,7 +18,7 @@
 // The analog drums' small stages: fixed::Clip, fixed::Multiply and fixed::LeakyIntegrator, and fixed::DryWetBlend as
 // MI's Mix.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/filter/leaky_integrator.h"

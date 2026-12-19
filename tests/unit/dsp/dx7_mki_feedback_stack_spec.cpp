@@ -2,8 +2,8 @@
 // (three ops) plus the render loop's phase bookkeeping: op 6's five gain sets, five levels for the ops after it and
 // eight feedback shifts, over consecutive blocks of every length. Then the held and falling attenuation quirk.
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/graph.h"

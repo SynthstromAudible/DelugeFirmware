@@ -3,8 +3,8 @@
 // three feedback shifts for the feedback modes. The samples, the held phase and gain, and the feedback history
 // match; then the audibility gate and the skipped block's bookkeeping.
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/graph.h"

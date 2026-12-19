@@ -16,9 +16,9 @@
  */
 
 #include "model/fx/track_channel.h"
+#include "base/fixed_point.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/delay.h"
 #include "effects/mod_fx.h"
 #include "effects/param_fragment.h"

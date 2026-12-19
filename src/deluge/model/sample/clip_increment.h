@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 
 import std.compat;

@@ -15,10 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/chain.h"
 #include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/frame.h"
 #include "dsp/core/kernel.h"

@@ -21,8 +21,8 @@
 // are pinned against the same expressions computed through uint32_t, wrapping as the hardware does. Then
 // Mono<ShiftTracker> against a hand loop over the kernel.
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
 #include "dsp/core/concepts.h"

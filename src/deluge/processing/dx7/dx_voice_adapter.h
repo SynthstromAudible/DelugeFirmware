@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/sources/dx7/dx_voice_port.h" // synth::DxVoicePort
 import std.compat;

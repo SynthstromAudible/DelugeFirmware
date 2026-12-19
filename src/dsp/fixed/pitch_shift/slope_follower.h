@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/pitch_shift/limits.h" // kDifferenceLPFPoles
 #include "dsp/fixed/shaping/tanh.h"

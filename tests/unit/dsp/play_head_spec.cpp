@@ -20,9 +20,9 @@
 // changing ramps, direct and repitching through each interpolation, mono and stereo, at shifts up and down. Every
 // output word, the cursor and the phase must match after each segment.
 
+#include "base/fixed_point.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/pitch_shift/input_history.h"

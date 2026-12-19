@@ -18,8 +18,8 @@
 // instant_tan: tan of a Q31 angle by table (the ladders' frequency warp). The values were recorded from the app's
 // instantTan.
 
+#include "base/fixed_point.h"
 #include "curves_reference.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/instant_tan.h"
 #include "raw_curves.h"
 

@@ -3,9 +3,9 @@
 // samples and lives as long as the reference voice with the device's modern arithmetic (run_reference_vector), which
 // equals the recorded reference wherever the voice stays under MkI; and it draws its noise as many times.
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/control.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/lfo.h"
 #include "dsp/fixed/dx7/operator.h"

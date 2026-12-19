@@ -19,8 +19,8 @@
 // via CTest (every assertion is therefore an x86-vs-NEON cross-check). Bit-exact equivalence
 // with the legacy waveRenderingFunctionPulse on the real square tables is the golden's job.
 
+#include "base/fixed_point.h"
 #include "dsp/core/constexpr_for.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"

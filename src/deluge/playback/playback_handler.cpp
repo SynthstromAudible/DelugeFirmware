@@ -16,6 +16,7 @@
  */
 
 #include "playback/playback_handler.h"
+#include "base/fixed_point.h"
 #include "base/function_ref.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -23,7 +24,6 @@
 #include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"

@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/supersaw/supersaw_source.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/ramp.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h" // get_table_number

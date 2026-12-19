@@ -18,8 +18,8 @@
 #pragma once
 
 #include "arp/values.h"
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "plugin/types/param.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"

@@ -23,8 +23,8 @@ import std.compat;
 #include <arm_acle.h>
 #endif
 
+#include "base/high_word_asm.h"
 #include "base/int_limits.h"
-#include "dsp/core/high_word_asm.h"
 
 /// @file
 /// @brief The raw word arithmetic of the independent references (the bench's reference chains and the specs'

@@ -16,7 +16,7 @@
  */
 
 #include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/sample_format.h"
 

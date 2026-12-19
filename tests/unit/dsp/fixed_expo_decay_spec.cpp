@@ -17,7 +17,7 @@
 
 // fixed::ExpoDecay: idle, triggered, on time, done; and against the FM drum's envelopes as MI computes them.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/envelope/expo_decay.h"

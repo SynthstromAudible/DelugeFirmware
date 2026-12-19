@@ -16,6 +16,7 @@
  */
 
 #include "model/song/song.h"
+#include "base/fixed_point.h"
 #include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -23,7 +24,6 @@
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/master_chain.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"

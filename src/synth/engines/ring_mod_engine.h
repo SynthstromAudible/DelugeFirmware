@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "synth/engines/dual_source_engine.h"
 #include "synth/engines/engine.h"

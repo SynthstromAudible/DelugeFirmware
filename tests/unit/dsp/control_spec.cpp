@@ -14,9 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "base/fixed_point.h"
 #include "dsp/core/concepts.h"
 #include "dsp/core/control.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "raw_words.h"

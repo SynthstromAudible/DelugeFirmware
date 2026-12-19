@@ -15,9 +15,9 @@
 //     poisoning: any use-after-free, overflow or undefined behaviour the scenario reaches is fatal (a sound plays its
 //     record's state, so a record freed under it would read freed memory)
 
+#include "base/fixed_point.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "effects/words.h"
 #include "instruments/classic/source_constants.h"

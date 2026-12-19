@@ -17,7 +17,7 @@
 
 #include "synth/sources/sample/sample_stretcher.h"
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 #include "dsp/fixed/timestretch/crossfade.h"

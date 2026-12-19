@@ -19,7 +19,7 @@
 // arithmetic (tier 1), and against MI's own Svf by ring pitch, decay and band spectrum (tier 2), on the bass drum's
 // resonator, the snare's bodies and noise filter, and the hat's filters, each driven as the MI original drives it.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"

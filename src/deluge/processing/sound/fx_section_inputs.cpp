@@ -16,7 +16,7 @@
  */
 
 #include "processing/sound/fx_section_inputs.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "effects/delay.h"
 #include "effects/fx_section.h"
 #include "instruments/classic/params.h"

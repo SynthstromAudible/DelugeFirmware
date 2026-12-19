@@ -1,7 +1,7 @@
 // The plate kernel (dsp/float/reverb/plate.h) against the reverb reference over every Mutable and Digital
 // workload, and each loop's behaviour.
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/float/reverb/plate.h"

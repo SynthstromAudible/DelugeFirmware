@@ -23,9 +23,9 @@
 // mid-sound (the ONSET_PARTIAL_WET workloads), block lengths 1 to 9 and 128 (BLOCK_LENGTHS), and both level defects
 // fixed (WRAPPED_SUM, INT32_MIN_DETECTOR).
 
+#include "base/fixed_point.h"
 #include "compressor_workload_records.h"
 #include "compressor_workloads.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"

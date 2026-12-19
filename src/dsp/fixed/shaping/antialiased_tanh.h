@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/shaping/tanh.h" // kTanhCentre
@@ -32,12 +32,12 @@ namespace deluge::dsp::fixed {
 /// @brief Tanh saturation, anti-aliased: each output is read from @ref kTanhTable between this sample's position on
 /// the curve and the previous sample's, so a jump between samples is smoothed rather than aliased.
 /// @details A sample x (Q31) at drive d sits at the position p = sat(x · 2^d) + @ref kTanhCentre, unsigned across the
-/// table's 32 bits, where sat saturates to q31 (`scale_shl_clamp_then_shift(x, d)`). A step reads the table at (p,
+/// table's 32 bits, where sat saturates to the drive's width (below). A step reads the table at (p,
 /// p_prev), sets p_prev ← p, and shifts the result down by d + 1 (@ref kLevelShift): the output's level falls as the
 /// drive rises, and callers scale it back as their home needs.
 ///
 /// **The drive's saturation.** sat saturates x to 32 − d bits before the shift for drives 1 to 20, and to 12 bits for
-/// drive 0 and for drives past 20 (the run-time clamp-then-shift's narrowest width, which a zero shift also takes). So
+/// drive 0 and for drives past 20, as the original firmware's curve did (the reference this is pinned against). So
 /// at drive 0 every position lies within 2^11 of the centre and the curve barely moves; past 20 the shift wraps. The
 /// callers' drives are 1 (the high-pass ladder), 3 (the compressor), and 3 to 20 (the saturation effect).
 ///
@@ -61,8 +61,8 @@ struct AntialiasedTanh {
 	};
 
 	/// @brief What a step reads: the drive, and the bounds its saturation clamps the input to before the shift.
-	/// @details The bounds are those of the run-time `scale_shl_clamp_then_shift`'s width, so a step clamps with two
-	/// compares rather than dispatching on the width per sample. The defaults are drive 0's: 12 bits. Build them with
+	/// @details The bounds are those of the drive's width, so a step clamps with two compares rather than dispatching
+	/// on the width per sample. The defaults are drive 0's: 12 bits. Build them with
 	/// coefficients(), which derives the bounds from the drive: setting the drive alone leaves drive 0's bounds.
 	struct Coefficients {
 		uint32_t drive = 0;                    ///< The drive as a power of two. 0 to 30.

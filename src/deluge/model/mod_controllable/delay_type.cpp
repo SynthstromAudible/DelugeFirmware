@@ -17,8 +17,8 @@
 
 #include "model/mod_controllable/delay_type.h"
 
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/delay.h"
 #include "effects/param_fragment.h"
 #include "effects/words.h"

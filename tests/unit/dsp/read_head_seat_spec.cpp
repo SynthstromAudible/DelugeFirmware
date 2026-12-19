@@ -18,7 +18,7 @@
 // The sample read head's state, seat, level copy and play byte (dsp/fixed/sample_read/read_head.h) against the
 // legacy reader's records: its seats and copies (R10) and its reference byte (A0).
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 

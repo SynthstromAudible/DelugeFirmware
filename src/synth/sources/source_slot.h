@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/sample/sample_source.h"

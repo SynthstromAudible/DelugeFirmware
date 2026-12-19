@@ -16,7 +16,7 @@
  */
 
 #include "instruments/classic/composed_state.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "instruments/classic/flat_layout.h"
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"

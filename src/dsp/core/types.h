@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"   // Q<31>
+#include "base/fixed_point.h"       // Q<31>
 #include "dsp/core/stereo_sample.h" // StereoSample
 import std;
 

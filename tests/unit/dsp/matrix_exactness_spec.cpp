@@ -8,7 +8,7 @@
 // The matrix core's four-lane forms against its scalar functions, lane for lane: operand corners and random operands,
 // and every param the four-lane curves compute, with corner and random presets, on the host and on ARM.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "modulation/params/param.h"
 #include "param_regions.h"

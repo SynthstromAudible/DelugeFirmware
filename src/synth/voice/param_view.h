@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "synth/modulation/patch_routing.h" // Globality
 #include "synth/modulation/patch_source.h"
 import std.compat;

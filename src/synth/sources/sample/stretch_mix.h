@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "base/fixed_point.h"
 #include "base/int_limits.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
 import std.compat;

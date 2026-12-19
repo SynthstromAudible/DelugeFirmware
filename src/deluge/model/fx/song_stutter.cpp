@@ -17,7 +17,7 @@
 
 #include "model/fx/song_stutter.h"
 #include "base/error.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "effects/chain_core.h"
 #include "effects/param_fragment.h"
 #include "effects/state.h"

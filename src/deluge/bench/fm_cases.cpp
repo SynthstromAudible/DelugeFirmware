@@ -5,7 +5,7 @@
 
 #include "bench/cases.h"
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/fm_engine.h"

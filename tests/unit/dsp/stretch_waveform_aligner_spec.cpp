@@ -20,7 +20,7 @@
 // (A4 to A6), whole and with its frames split at chunk boundaries; and an abandoned search starting at phase 0
 // (decision 7).
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/waveform_aligner.h"
 

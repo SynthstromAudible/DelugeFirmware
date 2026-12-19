@@ -16,9 +16,9 @@
  */
 
 #pragma once
+#include "base/fixed_point.h"
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/triangle.h"
 #include "libdeluge/types.h"
 #include "project/track_kind.h"

@@ -8,8 +8,8 @@ SIMDe's (`unit`); the A9 under qemu, with real NEON (`unit-arm`); and the host u
 ## Drivers
 
 Each directory is one executable (`deluge_specs_driver`, `tests/support/cmake/specs.cmake`) holding its specs, and
-one ctest test per spec file, named after the file. `core/` is the fixed-point core's A9 ISA spec and codegen probe
-(`dsp_core_specs`, ARM tree), outside this table's flag sets.
+one ctest test per spec file, named after the file. The fixed-point operations' A9 ISA spec and codegen probe live
+with the operations, in `tests/unit/base/fixed_point/` (`fixed_point_isa_specs`, ARM tree).
 
 | Directory | Driver | Trees | Flags |
 | --- | --- | --- | --- |

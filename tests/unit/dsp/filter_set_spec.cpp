@@ -19,8 +19,8 @@
 // Exact reference values pin the routing, the gain chain and the reset and fade rules, each case from a reset set
 // with the synth-wide noise generator seeded the same.
 
+#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/fade_in.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/filter_set.h"

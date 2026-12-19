@@ -21,7 +21,7 @@
 // stereo, forgetting and priming as a sound does; then the constructor's volume, an unset volume never primed, a prime
 // after a block whose volume was the unset value, and the ramp's named quirk on the kernel itself.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/vca/send_and_volume.h"

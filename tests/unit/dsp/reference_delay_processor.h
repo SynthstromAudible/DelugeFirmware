@@ -23,8 +23,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "dsp/core/chain.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"

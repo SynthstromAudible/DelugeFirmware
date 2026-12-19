@@ -16,7 +16,7 @@
  */
 
 #include "dsp/fixed/fft/real_dft.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/tables/sine_small.h"

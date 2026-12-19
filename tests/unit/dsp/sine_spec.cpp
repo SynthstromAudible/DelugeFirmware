@@ -24,7 +24,7 @@
 // these assertions an exact regression guard — notably for the argon-gather index
 // scaling that the FM/pulse OOB bugs came from.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/osc/sine.h"
 #include <array>
 #include <cstdint>

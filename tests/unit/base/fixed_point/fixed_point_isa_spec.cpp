@@ -19,7 +19,7 @@
 // takes (ACLE or plain C); the portable form is the path a host and constant evaluation take. The plain-C operations
 // (the high-word multiplies, the wide and unsigned multiplies) have one form for both. All must agree bit for bit.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include <arm_neon.h>
 #include <array>
 #include <bit>

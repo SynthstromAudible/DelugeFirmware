@@ -20,7 +20,7 @@
 // end compared its averages as floats, the search cross-multiplies: Q6); and the two comparisons over the search's
 // range.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/noise/cong.h"
 #include "pitch_shift_histories.h"

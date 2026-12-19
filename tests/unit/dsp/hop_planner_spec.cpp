@@ -20,7 +20,7 @@
 // the noise drawn, over random old heads, shifts, crossfades and moments, mono and stereo, on several histories. The
 // one difference is Q14's: a repitching head is held far enough behind the latest frame for the rest of the block.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"

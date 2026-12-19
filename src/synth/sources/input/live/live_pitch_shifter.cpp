@@ -16,7 +16,7 @@
  */
 
 #include "synth/sources/input/live/live_pitch_shifter.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
 #include "dsp/core/stereo_sample.h"

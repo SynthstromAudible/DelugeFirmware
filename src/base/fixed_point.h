@@ -24,8 +24,8 @@ import std.compat;
 #endif
 
 #include "base/divide.h"
+#include "base/high_word_asm.h"
 #include "base/int_limits.h"
-#include "dsp/core/high_word_asm.h"
 
 /// @file
 /// @brief Fixed-point numbers whose format is part of their type, and the named operations on them.
@@ -323,26 +323,22 @@ template <int F>
 /// @brief a + b, saturating to [min, max] (`qadd`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> add_sat(Q<F> a, Q<F> b) noexcept {
-	if consteval {
-		return Q<F>::from_raw(detail::portable::qadd(a.raw(), b.raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<F>::from_raw(__qadd(a.raw(), b.raw()));
-#else
-	return Q<F>::from_raw(detail::portable::qadd(a.raw(), b.raw()));
+		return Q<F>::from_raw(__qadd(a.raw(), b.raw()));
 #endif
+	}
+	return Q<F>::from_raw(detail::portable::qadd(a.raw(), b.raw()));
 }
 /// @brief a − b, saturating to [min, max] (`qsub`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> sub_sat(Q<F> a, Q<F> b) noexcept {
-	if consteval {
-		return Q<F>::from_raw(detail::portable::qsub(a.raw(), b.raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<F>::from_raw(__qsub(a.raw(), b.raw()));
-#else
-	return Q<F>::from_raw(detail::portable::qsub(a.raw(), b.raw()));
+		return Q<F>::from_raw(__qsub(a.raw(), b.raw()));
 #endif
+	}
+	return Q<F>::from_raw(detail::portable::qsub(a.raw(), b.raw()));
 }
 /// @brief −a, saturating: −min() is max() (`qsub` from zero).
 template <int F>
@@ -352,40 +348,34 @@ template <int F>
 /// @brief sat(a + sat(2b)): adds b doubled, each step saturating (`qdadd`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> add_double_sat(Q<F> a, Q<F> b) noexcept {
-	if consteval {
-		return Q<F>::from_raw(detail::portable::qdadd(a.raw(), b.raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<F>::from_raw(__qadd(a.raw(), __qdbl(b.raw())));
-#else
-	return Q<F>::from_raw(detail::portable::qdadd(a.raw(), b.raw()));
+		return Q<F>::from_raw(__qadd(a.raw(), __qdbl(b.raw())));
 #endif
+	}
+	return Q<F>::from_raw(detail::portable::qdadd(a.raw(), b.raw()));
 }
 /// @brief sat(a − sat(2b)): subtracts b doubled, each step saturating (`qdsub`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> sub_double_sat(Q<F> a, Q<F> b) noexcept {
-	if consteval {
-		return Q<F>::from_raw(detail::portable::qdsub(a.raw(), b.raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<F>::from_raw(__qsub(a.raw(), __qdbl(b.raw())));
-#else
-	return Q<F>::from_raw(detail::portable::qdsub(a.raw(), b.raw()));
+		return Q<F>::from_raw(__qsub(a.raw(), __qdbl(b.raw())));
 #endif
+	}
+	return Q<F>::from_raw(detail::portable::qdsub(a.raw(), b.raw()));
 }
 
 /// @brief Clamps to the signed N-bit range [−2^(N−1), 2^(N−1) − 1], keeping the format (`ssat #N`).
 template <int N, int F>
 requires(N >= 1 && N <= 32)
 [[gnu::always_inline, nodiscard]] constexpr Q<F> clamp_bits(Q<F> x) noexcept {
-	if consteval {
-		return Q<F>::from_raw(detail::portable::ssat<N>(x.raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<F>::from_raw(__ssat(x.raw(), N));
-#else
-	return Q<F>::from_raw(detail::portable::ssat<N>(x.raw()));
+		return Q<F>::from_raw(__ssat(x.raw(), N));
 #endif
+	}
+	return Q<F>::from_raw(detail::portable::ssat<N>(x.raw()));
 }
 /// @brief Clamps to the signed @p n-bit range, @p n known only at run time (1 to 32; no single instruction: the
 /// bounds are a shift away, then two compares).
@@ -406,14 +396,12 @@ template <int F>
 template <int N, int F>
 requires(N >= 0 && N <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<F> clamp_unsigned_bits(Q<F> x) noexcept {
-	if consteval {
-		return Q<F>::from_raw(detail::portable::usat<N>(x.raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<F>::from_raw(static_cast<std::int32_t>(__usat(x.raw(), N)));
-#else
-	return Q<F>::from_raw(detail::portable::usat<N>(x.raw()));
+		return Q<F>::from_raw(static_cast<std::int32_t>(__usat(x.raw(), N)));
 #endif
+	}
+	return Q<F>::from_raw(detail::portable::usat<N>(x.raw()));
 }
 /// @brief The smaller of @p x and @p ceiling: an upper clamp only.
 template <int F>
@@ -432,47 +420,38 @@ template <int F>
 /// @brief Lane-wise a + b, each lane saturating to the int16 range (`qadd16`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q16x2<F> add_sat(Q16x2<F> a, Q16x2<F> b) noexcept {
-	if consteval {
-		return Q16x2<F>::from_raw(detail::portable::lanes16(
-		    a.raw(), b.raw(), [](std::int16_t x, std::int16_t y) { return detail::portable::sat16(x + y); }));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q16x2<F>::from_raw(
-	    static_cast<std::uint32_t>(__qadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
-#else
+		return Q16x2<F>::from_raw(
+		    static_cast<std::uint32_t>(__qadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
+#endif
+	}
 	return Q16x2<F>::from_raw(detail::portable::lanes16(
 	    a.raw(), b.raw(), [](std::int16_t x, std::int16_t y) { return detail::portable::sat16(x + y); }));
-#endif
 }
 /// @brief Lane-wise a − b, each lane saturating to the int16 range (`qsub16`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q16x2<F> sub_sat(Q16x2<F> a, Q16x2<F> b) noexcept {
-	if consteval {
-		return Q16x2<F>::from_raw(detail::portable::lanes16(
-		    a.raw(), b.raw(), [](std::int16_t x, std::int16_t y) { return detail::portable::sat16(x - y); }));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q16x2<F>::from_raw(
-	    static_cast<std::uint32_t>(__qsub16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
-#else
+		return Q16x2<F>::from_raw(
+		    static_cast<std::uint32_t>(__qsub16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
+#endif
+	}
 	return Q16x2<F>::from_raw(detail::portable::lanes16(
 	    a.raw(), b.raw(), [](std::int16_t x, std::int16_t y) { return detail::portable::sat16(x - y); }));
-#endif
 }
 /// @brief Lane-wise (a + b) >> 1, never overflowing (`shadd16`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q16x2<F> halving_add(Q16x2<F> a, Q16x2<F> b) noexcept {
-	if consteval {
-		return Q16x2<F>::from_raw(detail::portable::lanes16(
-		    a.raw(), b.raw(), [](std::int16_t x, std::int16_t y) { return static_cast<std::int16_t>((x + y) >> 1); }));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q16x2<F>::from_raw(
-	    static_cast<std::uint32_t>(__shadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
-#else
+		return Q16x2<F>::from_raw(
+		    static_cast<std::uint32_t>(__shadd16(static_cast<int16x2_t>(a.raw()), static_cast<int16x2_t>(b.raw()))));
+#endif
+	}
 	return Q16x2<F>::from_raw(detail::portable::lanes16(
 	    a.raw(), b.raw(), [](std::int16_t x, std::int16_t y) { return static_cast<std::int16_t>((x + y) >> 1); }));
-#endif
 }
 
 namespace detail {
@@ -616,94 +595,78 @@ requires(A + B >= 31 && A + B - 31 <= 31)
 template <int A, int B>
 requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mul(Q<A> a, Q16<B> b) noexcept {
-	if consteval {
-		return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<A + B - 16>::from_raw(__smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
-#else
-	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.raw()));
+		return Q<A + B - 16>::from_raw(__smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
 #endif
+	}
+	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.raw()));
 }
 /// @brief acc + (a × b) >> 16 with a 16-bit b, wrapping (`smlawb`).
 template <int A, int B>
 requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mla(Q<A + B - 16> acc, Q<A> a, Q16<B> b) noexcept {
-	if consteval {
-		return Q<A + B - 16>::from_raw(detail::wrap_add(acc.raw(), detail::mul_word_half(a.raw(), b.raw())));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<A + B - 16>::from_raw(__smlawb(a.raw(), static_cast<int16x2_t>(b.raw()), acc.raw()));
-#else
-	return Q<A + B - 16>::from_raw(detail::wrap_add(acc.raw(), detail::mul_word_half(a.raw(), b.raw())));
+		return Q<A + B - 16>::from_raw(__smlawb(a.raw(), static_cast<int16x2_t>(b.raw()), acc.raw()));
 #endif
+	}
+	return Q<A + B - 16>::from_raw(detail::wrap_add(acc.raw(), detail::mul_word_half(a.raw(), b.raw())));
 }
 /// @brief (a × the low lane of b) >> 16: Q<A> × Q16x2<B> → Q<A+B−16> (`smulwb`).
 template <int A, int B>
 requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mul_bottom(Q<A> a, Q16x2<B> b) noexcept {
-	if consteval {
-		return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.lo().raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<A + B - 16>::from_raw(__smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
-#else
-	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.lo().raw()));
+		return Q<A + B - 16>::from_raw(__smulwb(a.raw(), static_cast<int16x2_t>(b.raw())));
 #endif
+	}
+	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.lo().raw()));
 }
 /// @brief (a × the high lane of b) >> 16: Q<A> × Q16x2<B> → Q<A+B−16> (`smulwt`).
 template <int A, int B>
 requires(A + B >= 16 && A + B - 16 <= 31)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 16> mul_top(Q<A> a, Q16x2<B> b) noexcept {
-	if consteval {
-		return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.hi().raw()));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<A + B - 16>::from_raw(__smulwt(a.raw(), static_cast<int16x2_t>(b.raw())));
-#else
-	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.hi().raw()));
+		return Q<A + B - 16>::from_raw(__smulwt(a.raw(), static_cast<int16x2_t>(b.raw())));
 #endif
+	}
+	return Q<A + B - 16>::from_raw(detail::mul_word_half(a.raw(), b.hi().raw()));
 }
 
 /// @brief lo × lo + hi × hi, wrapping: Q16x2<A> · Q16x2<B> → Q<A+B> (`smuad`).
 template <int A, int B>
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B> dot(Q16x2<A> x, Q16x2<B> y) noexcept {
-	if consteval {
-		return Q<A + B>::from_raw(
-		    detail::wrap_add(detail::lane_product(x.raw(), y.raw(), 0), detail::lane_product(x.raw(), y.raw(), 16)));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<A + B>::from_raw(__smuad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
-#else
+		return Q<A + B>::from_raw(__smuad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
+#endif
+	}
 	return Q<A + B>::from_raw(
 	    detail::wrap_add(detail::lane_product(x.raw(), y.raw(), 0), detail::lane_product(x.raw(), y.raw(), 16)));
-#endif
 }
 /// @brief lo × lo − hi × hi, wrapping (`smusd`).
 template <int A, int B>
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B> dot_diff(Q16x2<A> x, Q16x2<B> y) noexcept {
-	if consteval {
-		return Q<A + B>::from_raw(
-		    detail::wrap_sub(detail::lane_product(x.raw(), y.raw(), 0), detail::lane_product(x.raw(), y.raw(), 16)));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<A + B>::from_raw(__smusd(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
-#else
+		return Q<A + B>::from_raw(__smusd(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw())));
+#endif
+	}
 	return Q<A + B>::from_raw(
 	    detail::wrap_sub(detail::lane_product(x.raw(), y.raw(), 0), detail::lane_product(x.raw(), y.raw(), 16)));
-#endif
 }
 /// @brief acc + lo × lo + hi × hi, wrapping (`smlad`).
 template <int A, int B>
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B> dot_acc(Q<A + B> acc, Q16x2<A> x, Q16x2<B> y) noexcept {
-	if consteval {
-		return add_wrap(acc, dot(x, y));
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q<A + B>::from_raw(__smlad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
-#else
-	return add_wrap(acc, dot(x, y));
+		return Q<A + B>::from_raw(__smlad(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
 #endif
+	}
+	return add_wrap(acc, dot(x, y));
 }
 /// @brief acc + lo × lo + hi × hi in 64 bits (`smlald`).
 template <int A, int B>
@@ -712,14 +675,13 @@ template <int A, int B>
 		return Q64<A + B>::from_raw(detail::wrap_add(acc.raw(), std::int64_t{detail::lane_product(x.raw(), y.raw(), 0)}
 		                                                            + detail::lane_product(x.raw(), y.raw(), 16)));
 	};
-	if consteval {
-		return portable();
-	}
+	if !consteval {
 #ifdef __ARM_FEATURE_DSP
-	return Q64<A + B>::from_raw(__smlald(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
-#else
-	return portable();
+		return Q64<A + B>::from_raw(
+		    __smlald(static_cast<int16x2_t>(x.raw()), static_cast<int16x2_t>(y.raw()), acc.raw()));
 #endif
+	}
+	return portable();
 }
 
 /// @brief The same bits read as another type of the same width. Spells out a sign or format reinterpretation the
@@ -754,14 +716,12 @@ template <class S>
 template <int N>
 [[gnu::always_inline, nodiscard]] constexpr std::int32_t shl_sat(std::int32_t x) noexcept {
 	if constexpr (N == 1) {
-		if consteval {
-			return portable::qadd(x, x);
-		}
+		if !consteval {
 #ifdef __ARM_FEATURE_DSP
-		return __qadd(x, x);
-#else
-		return portable::qadd(x, x);
+			return __qadd(x, x);
 #endif
+		}
+		return portable::qadd(x, x);
 	}
 	else {
 		constexpr std::int32_t kHi = base::kMaxOf<std::int32_t> >> N;
@@ -870,13 +830,14 @@ template <class S, int F>
 [[gnu::always_inline, nodiscard]] constexpr Fixed<S, F> scale_shl_wrap(Fixed<S, F> x, int n) noexcept {
 	return Fixed<S, F>::from_raw(detail::wrap_shl(x.raw(), n));
 }
-/// @brief x clamped, then × 2^@p n in the same format, @p n known only at run time (0 to 31). The clamp is to
-/// 32 − @p n bits for shifts 1 to 20, and to 12 bits for a zero shift and for shifts past 20, where the shift wraps:
-/// the width of `detail::lshift_and_saturate_unknown`, the raw helper whose output every caller keeps.
+/// @brief x clamped to 32 − @p n bits, then × 2^@p n in the same format, @p n known only at run time (0 to 31); a zero
+/// shift returns @p x.
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F> scale_shl_clamp_then_shift(Q<F> x, int n) noexcept {
-	const int width = (n == 0 || n > 20) ? 12 : 32 - n;
-	return Q<F>::from_raw(detail::wrap_shl(clamp_bits(x, width).raw(), n));
+	if (n == 0) {
+		return x;
+	}
+	return Q<F>::from_raw(detail::wrap_shl(clamp_bits(x, 32 - n).raw(), n));
 }
 /// @brief x × 2^@p magnitude in the same format, @p magnitude known only at run time (−31 to 31): a positive
 /// magnitude is @ref scale_shl_clamp_then_shift's, a zero or negative one rounds toward −∞.

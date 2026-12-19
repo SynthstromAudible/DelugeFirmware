@@ -27,7 +27,7 @@
 // adds wrapping as the hardware's do; the reversed signs are pinned to reach the wrap, in many outputs of a long
 // stream, where the even and odd taps' sums together leave Q31.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "raw_words.h"

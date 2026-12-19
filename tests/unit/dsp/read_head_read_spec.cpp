@@ -18,7 +18,7 @@
 // The sample read head's reads and read loop (dsp/fixed/sample_read/read_head.h) against the legacy reader's records:
 // its native, windowed-sinc and linear runs (R7 to R9) and its whole reads (R11), with their faults.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 #include "dsp/fixed/sample_read/read_head.h"

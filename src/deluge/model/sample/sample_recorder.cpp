@@ -16,12 +16,12 @@
  */
 
 #include "model/sample/sample_recorder.h"
+#include "base/fixed_point.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/float/dynamics/level_detector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"

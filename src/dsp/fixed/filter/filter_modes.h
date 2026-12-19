@@ -17,8 +17,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "base/int_limits.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/instant_tan.h"
 
 import std.compat;

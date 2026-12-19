@@ -20,8 +20,8 @@
 // classes' (pitch_shift_workload_records.h) only on the workloads its quirk fixes reach. `./dbt test --update unit`
 // re-records them.
 
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "pitch_shift_component_records.h"
 #include "pitch_shift_workload_records.h"

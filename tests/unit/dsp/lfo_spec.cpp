@@ -19,7 +19,7 @@
 // ParamManager/engine context. The exact-value cases pin each waveform's q31 outputs bit for bit. Runs on
 // x86 (SIMDe) and ARM/QEMU via CTest.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/bandlimited/waves.h" // triangle (the LFO's triangle shape)
 #include "dsp/fixed/osc/sine_table.h"    // kSineTable (the LFO's sine shape)
 #include "plugin/types/sync.h"

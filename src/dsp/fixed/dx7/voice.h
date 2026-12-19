@@ -36,8 +36,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "dsp/core/control.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/envelope.h"

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/sources/input/input_channel.h"           // synth::InputChannel
 #include "synth/sources/input/live/live_pitch_shifter.h" // synth::PitchShifter

@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -369,6 +369,13 @@ describe fixed_point_format("fixed_point reformat and scale", ${
 		expect(bad).to_equal(std::size_t{0});
 		expect(as_sat<Q<31>>(Q<30>::max()).raw()).to_equal(INT32_MAX);
 		expect(as_clamp_then_shift<Q<31>>(Q<30>::max()).raw()).to_equal(INT32_MAX - 1);
+	});
+	it("scales by 2^n after clamping to 32 − n bits, and leaves a zero shift alone", _ {
+		const auto x = Q<31>::from_raw(0x4000'0000);
+		expect(scale_shl_clamp_then_shift(x, 0).raw()).to_equal(0x4000'0000);
+		expect(scale_shl_clamp_then_shift(x, 1).raw()).to_equal(0x7FFF'FFFE);
+		expect(scale_shl_clamp_then_shift(Q<31>::from_raw(3), 25).raw()).to_equal(3 << 25);
+		expect(scale_shl_clamp_then_shift(Q<31>::from_raw(1 << 10), 25).raw()).to_equal(((1 << 6) - 1) << 25);
 	});
 	it("narrows by flooring or rounding half up, never wrapping", _ {
 		std::size_t bad = 0;

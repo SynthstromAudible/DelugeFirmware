@@ -25,9 +25,9 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "reference_live_pitch_shifter.h"
 #include "synth/sources/input/input_channel.h"

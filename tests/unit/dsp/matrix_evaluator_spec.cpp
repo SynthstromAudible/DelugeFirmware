@@ -8,8 +8,8 @@
 // The matrix evaluator's uncabled params against the frozen reference patcher: a param with no cables takes its preset
 // alone, as it always did. The cabled patching is matrix_rules_spec's, against the rules model.
 
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "modulation/params/param.h"
 #include "param_regions.h"
 #include "patch_cases.h"

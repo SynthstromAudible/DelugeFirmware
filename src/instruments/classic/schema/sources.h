@@ -23,7 +23,7 @@
 /// take structural keys. Shared records (a pitch, a range) take their rules from the first oscillator's rows, which
 /// every owner of the record shares.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "instruments/classic/setting_rows.h"
 #include "plugin/setting_fields.h"
 #include "plugin/sync_codec.h"

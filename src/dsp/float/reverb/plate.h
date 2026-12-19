@@ -20,8 +20,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"

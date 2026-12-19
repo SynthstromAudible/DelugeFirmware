@@ -1,4 +1,4 @@
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/triangle.h"
 
 #include <cstdint>

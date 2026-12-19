@@ -37,8 +37,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/one_pole.h"

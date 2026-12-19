@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "effects/filter.h"
 #include "effects/mod_fx.h"
 #include "model/fx/conversion_memo.h"

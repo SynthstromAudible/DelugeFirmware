@@ -16,7 +16,7 @@
  */
 
 #include "effects/track_chain.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/chain_core.h"

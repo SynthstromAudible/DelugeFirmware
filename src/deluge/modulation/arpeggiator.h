@@ -20,8 +20,8 @@
 import std.compat;
 #include "arp/params.h"
 #include "arp/values.h"
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "modulation/sync.h"
 #include "project/topology/ids.h"
 #include "storage/deserializer.h"

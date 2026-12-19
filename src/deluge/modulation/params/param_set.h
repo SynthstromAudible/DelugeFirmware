@@ -17,9 +17,9 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "model/lane_change.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/auto_param.h"

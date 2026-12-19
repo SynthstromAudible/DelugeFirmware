@@ -16,7 +16,7 @@
  */
 
 #include "synth/engines/dx7_engine.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"

@@ -18,7 +18,7 @@
 
 // The oscillator specs' phase and increment words, as the oscillators take them.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 
 #include <cstdint>
 

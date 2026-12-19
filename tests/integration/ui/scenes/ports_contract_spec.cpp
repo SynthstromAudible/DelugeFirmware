@@ -1,6 +1,6 @@
+#include "base/fixed_point.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
@@ -99,9 +99,9 @@
 #include "ui/widgets/grid/waveform.h"
 #include "unit/ui/widgets/support/frames.h"
 
+#include "base/fixed_point.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "memory/heaps.h"
 #include "plugin/types/setting.h"
 #include "project/clip_address.h"

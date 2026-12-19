@@ -16,8 +16,8 @@
  */
 
 #include "model/fx/chain_inputs.h"
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
 #include "effects/chain_core.h"
 #include "effects/delay.h"

@@ -17,8 +17,8 @@
 
 #include "processing/render_scratch.h"
 
+#include "base/fixed_point.h"
 #include "board_config.h" // PLACE_INTERNAL_FRUNK, CACHE_LINE_SIZE
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
 

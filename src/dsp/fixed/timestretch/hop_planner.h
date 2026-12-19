@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "base/fixed_point.h"
 #include "base/int_limits.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"

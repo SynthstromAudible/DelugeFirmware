@@ -16,7 +16,7 @@
  */
 
 #include "synth/engines/slot_engine.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/source_slot.h"

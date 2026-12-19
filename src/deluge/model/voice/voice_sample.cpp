@@ -16,12 +16,12 @@
  */
 
 #include "model/voice/voice_sample.h"
+#include "base/fixed_point.h"
 #include "base/panic.h"
 #include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/mixed_in.h"

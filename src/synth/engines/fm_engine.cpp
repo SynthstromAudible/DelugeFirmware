@@ -16,7 +16,7 @@
  */
 
 #include "synth/engines/fm_engine.h"
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/noise/cong.h"

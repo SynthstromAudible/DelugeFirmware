@@ -19,7 +19,7 @@
 // The classic ADSR that reads the decay tables and changes stage at a block's edge: the classic curve's oracle for
 // src/synth/modulation/envelope.{h,cpp}. Do not edit.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4/8, kLinearTableInterpolator
 #include "dsp/fixed/osc/sine_table.h"                    // kSineTable (sine-shaped fast-release)
 #include "dsp/fixed/tables/decay_small.h"

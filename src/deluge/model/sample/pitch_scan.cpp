@@ -16,9 +16,9 @@
  */
 
 #include "model/sample/pitch_scan.h"
+#include "base/fixed_point.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "deluge_storage_sample_reader.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
 #include "definitions_cxx.hpp"

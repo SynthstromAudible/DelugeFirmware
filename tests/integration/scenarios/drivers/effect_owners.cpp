@@ -13,8 +13,8 @@
 //     poisoning: a kit, an audio track and the master play their chain records' effects, so a record freed under one
 //     would read freed memory, and that is fatal here
 
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/chain.h"
 #include "effects/state.h"
 #include "effects/words.h"

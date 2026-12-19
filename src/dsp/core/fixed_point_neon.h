@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include <argon.hpp>
 #include <argon/vectorize/first_n.hpp>
 #include <arm_neon.h>

@@ -1,4 +1,4 @@
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "effects/delay.h"
 #include "effects/state.h"
 #include "plugin/types/sync.h"

@@ -17,8 +17,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 #include "dsp/fixed/timestretch/cache_tail.h"

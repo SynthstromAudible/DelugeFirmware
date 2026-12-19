@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "modulation/params/param.h"
 #include "patch_cases.h"
 #include "raw_matrix.h"

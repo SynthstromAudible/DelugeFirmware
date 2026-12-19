@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "effects/chain_core.h"
 #include "effects/filter.h"
 #include "processing/players/param_reads.h"

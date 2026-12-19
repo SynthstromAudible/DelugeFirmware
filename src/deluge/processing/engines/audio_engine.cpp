@@ -16,13 +16,14 @@
  */
 
 #include "processing/engines/audio_engine.h"
+#include "base/fixed_point.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
-#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/dynamics/hit_strength.h" // combine_hit_strengths
 #include "dsp/fixed/mix/mix_in_peak.h"

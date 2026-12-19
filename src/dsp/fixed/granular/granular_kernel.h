@@ -18,8 +18,8 @@
 
 #pragma once
 
+#include "base/fixed_point.h"
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/triangle.h"
 #include "dsp/fixed/curves/quick_log.h"

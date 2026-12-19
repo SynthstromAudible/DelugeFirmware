@@ -20,8 +20,8 @@
 // and reverb feed, and the State at the end; the block following the type; a pass-through without a block; and the two
 // owner kinds' entry into and exit from GRAIN.
 
+#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/granular.h"
 
 #include "dsp/core/stereo_sample.h"

@@ -17,7 +17,7 @@
 
 // The params' formats and the accessor that reads and writes their words.
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "modulation/params/param.h"
 #include "synth/matrix/descriptors.h"
 #include "synth/matrix/param_format.h"

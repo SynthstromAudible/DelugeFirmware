@@ -16,9 +16,9 @@
  */
 
 #include "processing/sound/sound_instrument.h"
+#include "base/fixed_point.h"
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "libdeluge/system.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/reverb_candidate.h"

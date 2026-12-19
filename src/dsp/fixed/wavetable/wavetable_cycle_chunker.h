@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
+#include "base/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/interpolation/limits.h"               // kInterpolationMaxNumSamples(Magnitude)

@@ -26,6 +26,7 @@
 ///
 /// **Rates.** Phase increments are UQ0.32 cycles per sample at 44.1 kHz: `frequency · 2^32 / 44100`.
 
+#include "base/fixed_point.h"
 #include "bench/analog_drum_cases.h"
 #include "bench/layered_drum_cases.h"
 #include "bench/macro_cases.h"
@@ -37,7 +38,6 @@
 #include "dsp/core/bank.h"
 #include "dsp/core/chain.h"
 #include "dsp/core/control.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/frame.h"

@@ -17,8 +17,8 @@
 
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 
+#include "base/fixed_point.h"
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
