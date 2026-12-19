@@ -36,29 +36,41 @@ namespace deluge::model {
 [[nodiscard]] deluge::effects::SongDefaults songDefaults(int32_t tick_magnitude);
 
 /// @brief An effects owner's settings and the render's copy of them. The settings live in a record (a sound's
-/// SoundState, a host chain's FxChain) while one is bound, else here. The render reads only the copy, which project()
-/// replaces with the render excluded, together with the ring, grain and delay memory the settings need.
+/// SoundState, a host chain's FxChain) while one is bound, else here. A bound binding holds no pointer into the record:
+/// it finds the settings through its source at each read, so a write that copies the record (a version an undo step
+/// holds) or an undo that puts another version in place is read as it stands. The render reads only the copy, which
+/// project() replaces with the render excluded, together with the ring, grain and delay memory the settings need.
 class EffectsBinding {
 public:
 	/// @brief Default settings: the delay synced at the pre-loaded (else current) song's tick magnitude, the default
 	/// sidechain; the render's copy equal to them.
 	EffectsBinding();
 
-	/// @return The settings: the bound record's, else this binding's own.
-	[[nodiscard]] const deluge::effects::EffectStates& effects() const { return bound_ != nullptr ? *bound_ : own_; }
+	/// @brief Where a bound binding finds its settings: @p read on @p owner, giving the record's settings, or null
+	/// where the record is gone (the binding then reads its own).
+	struct Source {
+		const deluge::effects::EffectStates* (*read)(const void* owner){nullptr};
+		const void* owner{nullptr};
+	};
+
+	/// @return The settings: the bound record's as its source finds them now, else this binding's own.
+	[[nodiscard]] const deluge::effects::EffectStates& effects() const {
+		const deluge::effects::EffectStates* record = source_.read != nullptr ? source_.read(source_.owner) : nullptr;
+		return record != nullptr ? *record : own_;
+	}
 
 	/// @return Whether the binding plays a record's effects (bind()) rather than its own.
-	[[nodiscard]] bool bound() const { return bound_ != nullptr; }
+	[[nodiscard]] bool bound() const { return source_.read != nullptr; }
 
 	/// @brief Makes @p next the settings. A bound record is written only through its owner's record writer, which binds
 	/// again where the write left it: here the binding lets the record go and keeps @p next itself. Does not project.
 	/// @param next The new settings.
 	void store(const deluge::effects::EffectStates& next);
 
-	/// @brief Plays the settings @p record holds, reading them there and never writing them (a version an undo step
-	/// holds may be bound); nullptr keeps them here again, copying the record's back. Does not project.
-	/// @param record The record that holds the settings, or nullptr.
-	void bind(const deluge::effects::EffectStates* record);
+	/// @brief Plays the settings @p source finds, reading them there at each read and never writing them; an empty
+	/// source keeps them here again, copying the record's back. Does not project.
+	/// @param source Where the settings are found, or an empty source.
+	void bind(Source source);
 
 	/// @return The render's copy of the settings: the render reads nothing else of them.
 	[[nodiscard]] const deluge::effects::EffectStates& renderEffects() const { return render_effects_; }
@@ -86,7 +98,7 @@ public:
 
 private:
 	deluge::effects::EffectStates own_{};
-	const deluge::effects::EffectStates* bound_{nullptr};
+	Source source_{};
 	deluge::effects::EffectStates render_effects_{};
 	ModFXParam render_mod_fx_param_{ModFXParam::Feedback};
 };

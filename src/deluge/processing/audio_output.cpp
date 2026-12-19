@@ -165,7 +165,7 @@ void AudioOutput::projectRecord(Song& song) {
 		mode = played;
 		updateMonitoringClaim();
 	}
-	deluge::model::followChainRecord(*effectsOwner());
+	deluge::model::followRecord(*effectsOwner());
 }
 
 void AudioOutput::cloneFrom(AudioOutput* other) {

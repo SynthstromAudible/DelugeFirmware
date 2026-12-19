@@ -8,6 +8,7 @@
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/ui/ui.h"
+#include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/state_access.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/stutter_gesture.h"
@@ -26,8 +27,10 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/controller_mapping.h"
+#include "project/doc_drum.h"
 #include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
+#include "project/shared.h"
 #include "project/song.h"
 #include "storage/storage_manager.h"
 
@@ -349,6 +352,40 @@ describe effects_owner("an owner's EffectsOwner", ${
 			expect(int(owner.binding->renderModFXParam())).to_equal(int(ModFXParam::Depth), "the render's mod FX view");
 		});
 
+		it("a kit row's sound reads the live slot's effects after a write behind a held version", _ {
+			spec::SongFixture f = spec::make_kit_song();
+			auto* drum = spec::add_drum<SoundDrum>(f);
+			auto& sound = static_cast<Sound&>(*drum);
+			const uint32_t id = *drum->id();
+			const bool was = sound.effects().delay.ping_pong;
+			// A version an undo step holds: the write copies the slot's part, as a captured Edit's does
+			const deluge::project::Shared<deluge::project::DocDrum> held = f.song->project.drum_structure.version(id);
+			{
+				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Fresh};
+				auto* state = f.song->project.drum_structure.write(id)->instrument.write()->state
+				                  .as<deluge::instruments::classic::DelugeSynth>();
+				deluge::instruments::classic::sound_effects(*state).delay.ping_pong = !was;
+			}
+			expect(sound.effects().delay.ping_pong).to_equal(!was, "the live slot's setting");
+			expect(deluge::instruments::classic::sound_effects(
+			           *held->instrument->state.as<deluge::instruments::classic::DelugeSynth>())
+			           .delay.ping_pong)
+			    .to_equal(was, "the held version's setting");
+		});
+
+		it("the master channel reads the live chain after a write behind a held version", _ {
+			spec::SongFixture f = spec::make_synth_song();
+			const EffectsOwner owner = *f.song->live.master_channel.effectsOwner();
+			const bool was = owner.effects().delay.ping_pong;
+			const deluge::project::Shared<deluge::project::FxChain> held = f.song->project.master_effects.version();
+			{
+				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Fresh};
+				f.song->project.master_effects.write()->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong = !was;
+			}
+			expect(owner.effects().delay.ping_pong).to_equal(!was, "the live chain's setting");
+			expect(held->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong).to_equal(was, "the held version's");
+		});
+
 		it("plays a bound record's settings, keeps stores in its owner's record, and takes them back when unbound", _ {
 			spec::SongFixture f = spec::make_synth_song();
 			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
@@ -364,7 +401,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			expect(deluge::instruments::classic::sound_effects(sound.state())).to_equal(next, "its record after a store");
 			expect(owner.binding->renderEffects()).to_equal(next, "the render's copy");
 
-			deluge::model::bindEffects(owner, nullptr);
+			deluge::model::bindEffects(owner, {});
 			expect(owner.effects()).to_equal(next, "the settings taken back");
 		});
 	});

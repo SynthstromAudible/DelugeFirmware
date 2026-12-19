@@ -2656,11 +2656,8 @@ Error Sound::play_record(const deluge::instruments::classic::SoundState& state,
 
 void Sound::adoptState(deluge::instruments::classic::SoundState loaded) {
 	// A sound bound into a slot plays the slot's record; any other plays its own state
-	{
-		const RecordWriter record = writeRecord();
-		record.state() = std::move(loaded);
-		bindEffects(&deluge::instruments::classic::sound_effects(record.state()));
-	}
+	writeRecord().state() = std::move(loaded);
+	bindEffects();
 	deriveConfig();
 }
 
@@ -2685,10 +2682,12 @@ const deluge::project::SoundRouting& Sound::routing() const {
 	return ownedRouting_;
 }
 
-Sound::RecordWriter::~RecordWriter() {
-	if (binding_ != nullptr && binding_->bound()) {
-		binding_->bind(&deluge::instruments::classic::sound_effects(*state_));
-	}
+void Sound::bindEffects() {
+	deluge::model::bindEffects(*effectsOwner(), {.read = [](const void* sound) -> const deluge::effects::EffectStates* {
+		                                             return &deluge::instruments::classic::sound_effects(
+		                                                 static_cast<const Sound*>(sound)->state());
+	                                             },
+	                                             .owner = this});
 }
 
 Sound::RecordWriter Sound::writeRecord() {
@@ -2698,11 +2697,11 @@ Sound::RecordWriter Sound::writeRecord() {
 			if (auto* state =
 			        slot.has_value() ? slot->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr) {
 				deluge::project::SoundRouting& routing = slot->routing;
-				return RecordWriter{std::move(writer), *state, routing, &effectsBinding_};
+				return RecordWriter{std::move(writer), *state, routing};
 			}
 		}
 	}
-	return RecordWriter{std::nullopt, ownedState_, ownedRouting_, nullptr};
+	return RecordWriter{std::nullopt, ownedState_, ownedRouting_};
 }
 
 void Sound::bindSlot(deluge::project::Song& model, deluge::project::SlotAddress address) {
@@ -2722,7 +2721,6 @@ void Sound::bindSlot(deluge::project::Song& model, deluge::project::SlotAddress 
 		deluge::instruments::classic::SoundState& record = *slot.state.as<deluge::instruments::classic::DelugeSynth>();
 		record = own ? std::move(ownedState_) : std::move(copied); // the record holds it
 		slot.routing = own ? std::move(ownedRouting_) : std::move(copiedRouting);
-		bindEffects(&deluge::instruments::classic::sound_effects(record)); // copies the effects it played
 	}
 	slotModel_ = &model;
 	slotAddress_ = address;
@@ -2730,6 +2728,7 @@ void Sound::bindSlot(deluge::project::Song& model, deluge::project::SlotAddress 
 		ownedState_ = {}; // no second copy stays behind
 		ownedRouting_ = {};
 	}
+	bindEffects(); // the slot's state holds the effects it played
 	deriveConfig();
 	applyRouting();
 }
@@ -2758,7 +2757,7 @@ void Sound::unbindSlot() {
 		}
 	}
 	slotModel_ = nullptr;
-	bindEffects(&deluge::instruments::classic::sound_effects(ownedState_));
+	bindEffects();
 	deriveConfig();
 	applyRouting();
 }
@@ -2767,13 +2766,9 @@ void Sound::followSlot() {
 	if (slotModel_ == nullptr) {
 		return;
 	}
-	const deluge::effects::EffectStates& held = deluge::instruments::classic::sound_effects(state());
-	if (&effects() == &held) {
-		return;
-	}
-	bindEffects(&held);
 	deriveConfig();
 	applyRouting();
+	deluge::model::followRecord(*effectsOwner());
 }
 
 void Sound::applyRouting() {
