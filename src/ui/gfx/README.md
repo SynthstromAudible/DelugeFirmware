@@ -10,13 +10,13 @@ color and the grid, `deluge_ui_gfx_oled` the OLED half):
 | `deluge.ui.gfx.grid.tween` | `grid/tween.cppm` | the grid's tweens and, as `:composite`, `composite` |
 | `deluge.ui.gfx.oled.metrics` | `oled/metrics.cppm` | the text spacing and size constants, `kFlatGlyph` |
 | `deluge.ui.gfx.oled.geometry` | `oled/geometry.cppm` | `Geometry`, `kDelugeOled`, `Point`, `Size`, `Insets`, `Rect` |
-| `deluge.ui.gfx.oled.font` | `oled/font.cppm` | `Font`, measuring and, as `:glyph`, `Glyph`; `:faces` (not exported) the faces' data |
-| `deluge.ui.gfx.oled.canvas` | `oled/canvas.cppm` | `Icon`, `Canvas`, `OwnedCanvas` |
+| `deluge.ui.gfx.oled.font` | `oled/font.cppm` | `FontId`, `Font`, `font()`, measuring by `FontId` and, as `:glyph`, `Glyph`; `:faces` (not exported) the faces' data |
+| `deluge.ui.gfx.oled.canvas` | `oled/canvas.cppm` | `Icon`, `Canvas` (whose text calls name a `FontId`), `OwnedCanvas` |
 | `deluge.ui.gfx.oled.icons` | `oled/icons.cppm` | the icon set |
 
 Each re-exports what its interface's types are built from: `pad_grid` re-exports `color`, `tween` re-exports
-`pad_grid`, `font` re-exports `metrics`, `canvas` re-exports `geometry`. `canvas` imports `font` only in its
-implementation, and `icons` imports `canvas`.
+`pad_grid`, `font` re-exports `metrics`, `canvas` re-exports `geometry` and `font` (its text calls take a `FontId`),
+and `icons` imports `canvas`.
 
 Rules (the imports enforced by `scripts/check_layers.py`, as the `ui-gfx`, `ui-gfx-oled`, `ui-gfx-oled-font`,
 `ui-gfx-color`, `ui-gfx-grid-pad-grid` and `ui-gfx-grid-tween` libraries in `scripts/layers.toml`):

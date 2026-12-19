@@ -40,20 +40,17 @@ int32_t place_value(int32_t exponent) {
 	return v;
 }
 
-/// @brief The face legacy draws both widgets' text in.
+/// @brief The font the switch's slot labels are drawn in: legacy's `kTextSpacingY` (9), the Apple face in its 9-row
+///        line.
 ///
-/// Legacy passes `kTextSpacingX` for the advance in both blocks, but two *different* heights: `kTextSizeYUpdated` (7)
-/// for the diagram's stage labels (`PatchCableStrength::renderOLED` in
-/// `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`) and `kTextSpacingY` (9) for the switch's slot
-/// labels. `FontId::Apple7` is the height-9 spelling (`ui/widgets/core/metrics.h`'s `text_height_of` note), so only the
-/// diagram needs `kApple7Height7YAdjust` -- which is exactly why that constant is caller-side, and why this file
-/// applies it in one place and not the other.
-constexpr gfx::oled::FontId kFace = gfx::oled::FontId::Apple7;
+/// The diagram's stage labels are drawn at `kTextSizeYUpdated` (7) instead (`PatchCableStrength::renderOLED` in
+/// `origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`): the same face in its 7-row line, one row higher.
+constexpr gfx::oled::FontId kFace = gfx::oled::FontId::Apple7Padded;
 
-/// @brief `Canvas::drawString(s, x, y, kTextSpacingX, kTextSizeYUpdated)` at a legacy height of 7.
+/// @brief `Canvas::drawString(s, x, y, kTextSpacingX, kTextSizeYUpdated)`: the Apple face in its 7-row line.
 void stage_label(OledFrame& f, Rect rect, int32_t x, int32_t y, std::string_view s) {
-	text(f, Rect{x, y + core::kApple7Height7YAdjust, rect.right() - x, gfx::oled::kTextSpacingY}, s,
-	     TextStyle{.font = kFace});
+	text(f, Rect{.x = x, .y = y, .w = rect.right() - x, .h = gfx::oled::font(gfx::oled::FontId::Apple7).line_height}, s,
+	     TextStyle{.font = gfx::oled::FontId::Apple7});
 }
 
 } // namespace

@@ -4,7 +4,6 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/views/oled/browser.h"
 #include "ui/widgets/core/style.h"
-#include "ui/widgets/oled/text.h"
 
 import std.compat;
 
@@ -579,8 +578,8 @@ views::oled::BrowserList FileBrowse::present_rows(const widgets::core::Style& st
 	// With the cursor at the start a name too wide for the row side-scrolls (`OLED::setupSideScroller`, which legacy
 	// arms only for a name that does not fit).
 	const int32_t text_x = views::oled::browser_text_x(style);
-	const int32_t height = widgets::oled::text_height_for(style.row_font);
-	const bool scrolls = edit_.cursor == 0 && ui::gfx::oled::string_width_px(entered_text(), height) > width - text_x;
+	const bool scrolls =
+	    edit_.cursor == 0 && ui::gfx::oled::string_width_px(entered_text(), style.row_font) > width - text_x;
 
 	const int32_t count = entry_count();
 	size_t n = 0;

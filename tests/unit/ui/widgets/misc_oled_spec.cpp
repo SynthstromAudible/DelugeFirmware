@@ -65,16 +65,19 @@ void drawOutputNameFromDetails(Canvas& canvas, const char* outputTypeText, const
                                int32_t height_pixels, int32_t topmost) {
 	{
 		const int32_t yPos = (height_pixels == 64) ? topmost + 12 : topmost + 3;
-		canvas.draw_string_centred(outputTypeText, yPos, 6, 9); // kTextSpacingX, kTextSpacingY
+		canvas.draw_string_centred(outputTypeText, yPos,
+		                           deluge::ui::gfx::oled::FontId::Apple7Padded); // kTextSpacingX, kTextSpacingY
 	}
 	{
 		const int32_t yPos = (height_pixels == 64) ? topmost + 30 : topmost + 17;
-		const int32_t stringLengthPixels = deluge::ui::gfx::oled::string_width_px(nameToDraw, 10); // kTextTitleSizeY
+		const int32_t stringLengthPixels = deluge::ui::gfx::oled::string_width_px(
+		    nameToDraw, deluge::ui::gfx::oled::FontId::MetricBold9); // kTextTitleSizeY
 		if (stringLengthPixels <= width_pixels) {
-			canvas.draw_string_centred(nameToDraw, yPos, 9, 10); // kTextTitleSpacingX
+			canvas.draw_string_centred(nameToDraw, yPos,
+			                           deluge::ui::gfx::oled::FontId::MetricBold9); // kTextTitleSpacingX
 		}
 		else {
-			canvas.draw_string(nameToDraw, 0, yPos, 9, 10);
+			canvas.draw_string(nameToDraw, 0, yPos, deluge::ui::gfx::oled::FontId::MetricBold9);
 		}
 	}
 }
@@ -222,7 +225,7 @@ describe misc_oled_w("ui::widgets::oled::misc", $ {
 		output_name(r.frame, r.frame.bounds(), data);
 		legacy::drawOutputNameFromDetails(r.reference, "SYNTH", wide, 128, 48, 5);
 		expect(r.pbm()).to_equal(r.reference_pbm());
-		expect(deluge::ui::gfx::oled::string_width_px(wide, 10)).to_be_greater_than(128);
+		expect(deluge::ui::gfx::oled::string_width_px(wide, deluge::ui::gfx::oled::FontId::MetricBold9)).to_be_greater_than(128);
 	});
 
 	it("draws the seven-segment digits exactly as renderEmulated7Seg did", _ {

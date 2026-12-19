@@ -53,7 +53,7 @@ against drift, not a proof.
 | `knob_indicator_levels`, `knob_indicator_blink` (a gold knob's 4-segment column) | `knob_indicator.h` |
 | `blink_lit`, `blink_next_flip_in` | `core/blink.h` |
 | `EncoderAcceleration`, `kGoldEncoderAcceleration`, `kHorizontalMenuAcceleration` (one acceleration curve shared with legacy's encoders) | `core/encoder_acceleration.h` |
-| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...), `text_height_of` | `metrics.h` |
+| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...) | `metrics.h` |
 | `RepaintGate` | `repaint_gate.h` |
 | `Response` | `response.h` |
 | `ListState`, `ColumnsState`, `ScrollText`, `Blink`, `Hold`, `Timer`, `WaveformState` | `core/state.h` |
@@ -66,7 +66,7 @@ against drift, not a proof.
 | widget / helper | file |
 |---|---|
 | `ClipScope`, `OledFrame`, `root_frame` | `oled/frame.h` |
-| `Align`, `TextStyle`, `text_height_for`, `spacing_x_for`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.h` |
+| `Align`, `TextStyle`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.h` |
 | `scroll_text` | `scroll_text.h` |
 | `TextEditState`, `text_edit` | `text_edit.h` |
 | `ListRow`, `menu_rect`, `list_visible_rows`, `list_window_start`, `list`, `scrollbar` | `list.h` |

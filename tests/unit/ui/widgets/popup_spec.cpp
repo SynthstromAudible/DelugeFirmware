@@ -86,30 +86,30 @@ struct TextLineBreakdown {
 	int32_t maxWidthPerLine;
 };
 
-bool addCharacterToLine(char c, int32_t maxWidthPerLine, int32_t textHeight, int32_t& lineWidth, int32_t& lineLength,
-                        int32_t& charSpacing) {
-	int32_t charWidth = deluge::ui::gfx::oled::char_width_px(static_cast<uint8_t>(c), textHeight);
+bool addCharacterToLine(char c, int32_t maxWidthPerLine, deluge::ui::gfx::oled::FontId font, int32_t& lineWidth,
+                        int32_t& lineLength, int32_t& charSpacing) {
+	int32_t charWidth = deluge::ui::gfx::oled::char_width_px(static_cast<uint8_t>(c), font);
 	lineWidth += charWidth;
-	charSpacing = deluge::ui::gfx::oled::char_spacing_px(static_cast<uint8_t>(c), textHeight, false);
+	charSpacing = deluge::ui::gfx::oled::char_spacing_px(static_cast<uint8_t>(c), font, false);
 	lineWidth += charSpacing;
 	lineLength++;
 	return lineWidth <= maxWidthPerLine;
 }
 
-char const* findLineSplitPoint(char const* wordStart, int32_t maxWidthPerLine, int32_t textHeight, int32_t& lineWidth,
-                               int32_t& lineLength, int32_t& charSpacing) {
+char const* findLineSplitPoint(char const* wordStart, int32_t maxWidthPerLine, deluge::ui::gfx::oled::FontId font,
+                               int32_t& lineWidth, int32_t& lineLength, int32_t& charSpacing) {
 	char const* space = wordStart;
 	while (true) {
 		if (*space == '\n' || *space == ' ' || *space == 0 || *space == '_') {
 			break;
 		}
-		if (!addCharacterToLine(*space, maxWidthPerLine, textHeight, lineWidth, lineLength, charSpacing)) {
+		if (!addCharacterToLine(*space, maxWidthPerLine, font, lineWidth, lineLength, charSpacing)) {
 			return space;
 		}
 		space++;
 	}
 	if (*space == '_' || *space == ' ') {
-		addCharacterToLine(*space, maxWidthPerLine, textHeight, lineWidth, lineLength, charSpacing);
+		addCharacterToLine(*space, maxWidthPerLine, font, lineWidth, lineLength, charSpacing);
 	}
 	return space;
 }
@@ -128,7 +128,7 @@ void addLine(TextLineBreakdown* b, char const* lineStart, int32_t lineWidth, int
 }
 
 /// legacy's breakStringIntoLines, `goto` and all.
-void breakStringIntoLines(char const* text, TextLineBreakdown* textLineBreakdown, int32_t textHeight) {
+void breakStringIntoLines(char const* text, TextLineBreakdown* textLineBreakdown, deluge::ui::gfx::oled::FontId font) {
 	textLineBreakdown->numLines = 0;
 	textLineBreakdown->longestLineLength = 0;
 	textLineBreakdown->longestLineWidth = 0;
@@ -146,8 +146,8 @@ findNextStringSplitPoint:
 	lineWidthBeforeThisWord = lineWidth;
 	lineLengthBeforeThisWord = lineLength;
 
-	char const* space = findLineSplitPoint(wordStart, textLineBreakdown->maxWidthPerLine, textHeight, lineWidth,
-	                                       lineLength, charSpacing);
+	char const* space =
+	    findLineSplitPoint(wordStart, textLineBreakdown->maxWidthPerLine, font, lineWidth, lineLength, charSpacing);
 
 	if (lineWidth <= textLineBreakdown->maxWidthPerLine) {
 		if (*space == '\n' || *space == 0) {
@@ -211,7 +211,7 @@ void popupText(Canvas& popup, char const* text, bool notification, int32_t width
 	int32_t doubleMargin = 12;
 	textLineBreakdown.maxWidthPerLine = width_pixels - doubleMargin;
 
-	breakStringIntoLines(text, &textLineBreakdown, 9); // kTextSpacingY
+	breakStringIntoLines(text, &textLineBreakdown, FontId::Apple7Padded); // kTextSpacingY
 
 	int32_t textWidth = textLineBreakdown.longestLineWidth;
 	int32_t textHeight = textLineBreakdown.numLines * 9;
@@ -230,7 +230,7 @@ void popupText(Canvas& popup, char const* text, bool notification, int32_t width
 		}
 		int32_t textPixelX = (width_pixels - static_cast<int32_t>(textLineBreakdown.lineWidths[l])) >> 1;
 		popup.draw_string(std::string_view{textLineBreakdown.lines[l], textLineBreakdown.lineLengths[l]}, textPixelX,
-		                  textPixelY, 6, 9); // kTextSpacingX, kTextSpacingY
+		                  textPixelY, FontId::Apple7Padded); // kTextSpacingX, kTextSpacingY
 		textPixelY += 9;
 	}
 }
@@ -243,7 +243,7 @@ void drawPermanentPopupLookingText(Canvas& main, char const* text, int32_t width
 	int32_t doubleMargin = 12;
 	textLineBreakdown.maxWidthPerLine = width_pixels - doubleMargin;
 
-	breakStringIntoLines(text, &textLineBreakdown, 9);
+	breakStringIntoLines(text, &textLineBreakdown, FontId::Apple7Padded);
 
 	int32_t textWidth = textLineBreakdown.longestLineWidth;
 	int32_t textHeight = textLineBreakdown.numLines * 9;
@@ -266,7 +266,7 @@ void drawPermanentPopupLookingText(Canvas& main, char const* text, int32_t width
 	for (int32_t l = 0; l < textLineBreakdown.numLines; l++) {
 		int32_t textPixelX = (width_pixels - static_cast<int32_t>(textLineBreakdown.lineWidths[l])) >> 1;
 		main.draw_string(std::string_view{textLineBreakdown.lines[l], textLineBreakdown.lineLengths[l]}, textPixelX,
-		                 textPixelY, 6, 9);
+		                 textPixelY, FontId::Apple7Padded);
 		textPixelY += 9;
 	}
 }
@@ -390,7 +390,7 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		// Apple ][ at height 9 is monospaced: 6px a character, and a space is width 0 + spacing 6,
 		// so "HELLO WORLD THIS " is 17 chars and 102px and "WRAPS" is 5 and 30.
 		const std::string_view s = "HELLO WORLD THIS WRAPS";
-		const widgets::core::WrappedLines w = widgets::core::wrap_lines(s, 116, widgets::core::kPopupMaxCharsPerLine, FontId::Apple7);
+		const widgets::core::WrappedLines w = widgets::core::wrap_lines(s, 116, widgets::core::kPopupMaxCharsPerLine, FontId::Apple7Padded);
 
 		expect(static_cast<int32_t>(w.count)).to_equal(2);
 		expect(std::string(w.lines[0])).to_equal(std::string("HELLO WORLD THIS "));
@@ -412,9 +412,9 @@ describe popup_w("ui::widgets::oled::popup", $ {
 			legacy::TextLineBreakdown b{};
 			b.maxCharsPerLine = 19;
 			b.maxWidthPerLine = max_width;
-			legacy::breakStringIntoLines(text, &b, 9);
+			legacy::breakStringIntoLines(text, &b, FontId::Apple7Padded);
 
-			const widgets::core::WrappedLines w = widgets::core::wrap_lines(text, max_width, 19, FontId::Apple7);
+			const widgets::core::WrappedLines w = widgets::core::wrap_lines(text, max_width, 19, FontId::Apple7Padded);
 
 			expect(static_cast<int32_t>(w.count)).to_equal(b.numLines);
 			expect(w.longest).to_equal(b.longestLineWidth);
@@ -441,14 +441,14 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		// TEXT_MAX_NUM_LINES. The check is *after* addLine, so the count lands on exactly 8 and
 		// the tail is silently gone.
 		const std::string_view many = "A\nB\nC\nD\nE\nF\nG\nH\nI\nJ\nK";
-		const widgets::core::WrappedLines w = widgets::core::wrap_lines(many, 116, 19, FontId::Apple7);
+		const widgets::core::WrappedLines w = widgets::core::wrap_lines(many, 116, 19, FontId::Apple7Padded);
 		expect(static_cast<int32_t>(w.count)).to_equal(widgets::core::kWrapMaxLines);
 		expect(std::string(w.lines[7])).to_equal(std::string("H"));
 
 		legacy::TextLineBreakdown b{};
 		b.maxCharsPerLine = 19;
 		b.maxWidthPerLine = 116;
-		legacy::breakStringIntoLines("A\nB\nC\nD\nE\nF\nG\nH\nI\nJ\nK", &b, 9);
+		legacy::breakStringIntoLines("A\nB\nC\nD\nE\nF\nG\nH\nI\nJ\nK", &b, FontId::Apple7Padded);
 		expect(b.numLines).to_equal(widgets::core::kWrapMaxLines);
 	});
 
@@ -456,9 +456,9 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		// `maxCharsPerLine` is set by all three legacy callers and read by none of
 		// breakStringIntoLines, findLineSplitPoint, addLine or addCharacterToLine.
 		const std::string_view s = "HELLO WORLD THIS WRAPS";
-		const widgets::core::WrappedLines a = widgets::core::wrap_lines(s, 116, 1, FontId::Apple7);
-		const widgets::core::WrappedLines b = widgets::core::wrap_lines(s, 116, 19, FontId::Apple7);
-		const widgets::core::WrappedLines c = widgets::core::wrap_lines(s, 116, 1000, FontId::Apple7);
+		const widgets::core::WrappedLines a = widgets::core::wrap_lines(s, 116, 1, FontId::Apple7Padded);
+		const widgets::core::WrappedLines b = widgets::core::wrap_lines(s, 116, 19, FontId::Apple7Padded);
+		const widgets::core::WrappedLines c = widgets::core::wrap_lines(s, 116, 1000, FontId::Apple7Padded);
 		expect(static_cast<int32_t>(a.count)).to_equal(static_cast<int32_t>(b.count));
 		expect(static_cast<int32_t>(c.count)).to_equal(static_cast<int32_t>(b.count));
 		expect(std::string(a.lines[0])).to_equal(std::string(b.lines[0]));

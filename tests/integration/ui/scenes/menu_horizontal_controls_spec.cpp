@@ -1035,7 +1035,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		floatToString(deluge::dsp::fixed::compressor_attack_ms(deluge::dsp::Q<31>::from_raw(after << 24)), digits, 2, 2);
 		const std::string text = std::string(digits) + "MS";
 		deluge::ui::test::Rig48 want;
-		want.reference.draw_string_centred(text.c_str(), 18 + 5, 18, 20);
+		want.reference.draw_string_centred(text.c_str(), 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		bool same = true;
 		for (int32_t y = 23; y <= 42; y++) {
 			for (int32_t x = 0; x < 128; x++) {
@@ -1871,7 +1871,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 					}
 				}
 				deluge::ui::test::Rig48 label;
-				label.reference.draw_string_centred(kLabels[nearest], 18 + 5, 18, 20);
+				label.reference.draw_string_centred(kLabels[nearest], 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 				std::string got;
 				std::string want;
 				for (int32_t y = 23; y <= 42; y++) {

@@ -37,10 +37,10 @@ void top_row(widgets::oled::OledFrame& f, std::string_view position, std::string
 	const int32_t end = (metronome || !tempo.empty()) ? right - 4 : f.bounds().w;
 	if (!position.empty() && end > 0) {
 		f.region({0, kTopY, end, kTextSpacingY}, false,
-		         [&](widgets::oled::OledFrame& band) { band.glyphs(position, 0, 0, kTextSpacingX, kTextSpacingY); });
+		         [&](widgets::oled::OledFrame& band) { band.glyphs(position, 0, 0, gfx::oled::FontId::Apple7Padded); });
 	}
 	if (!tempo.empty()) {
-		f.glyphs(tempo, tempo_x, kTopY, kTextSpacingX, kTextSpacingY);
+		f.glyphs(tempo, tempo_x, kTopY, gfx::oled::FontId::Apple7Padded);
 	}
 }
 

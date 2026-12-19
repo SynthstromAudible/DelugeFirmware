@@ -330,7 +330,7 @@ describe leaf_words("scenes::menu full-screen Decimal words", $ {
 		rig.input.horizontal = -1;
 		draw(rig, 0);
 		expect(decimal_pos()).to_equal(1);
-		rig.reference.draw_string_centred("Hz/V", 20, 18, 20);
+		rig.reference.draw_string_centred("Hz/V", 20, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rows_match(rig, 20, 42)).to_be_true();
 		cvEngine.cvChannels[0].voltsPerOctave = saved;
 	});
@@ -364,7 +364,7 @@ describe leaf_words("scenes::menu full-screen Decimal words", $ {
 		rig.input.horizontal = -1;
 		draw(rig, 0);
 		expect(decimal_pos()).to_equal(1);
-		rig.reference.draw_string_centred(deluge::l10n::get(String::STRING_FOR_OFF), 20, 18, 20);
+		rig.reference.draw_string_centred(deluge::l10n::get(String::STRING_FOR_OFF), 20, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rows_match(rig, 20, 42)).to_be_true();
 
 		deluge::ui::test::Rig48 turned;
@@ -529,7 +529,7 @@ describe leaf_texts("scenes::menu full-screen value texts", $ {
 		r.open(nodes::default_hold_time);
 		deluge::ui::test::Rig48 rig;
 		draw(rig, 0);
-		rig.reference.draw_string_centred("1 SEC", 18 + 5, 18, 20);
+		rig.reference.draw_string_centred("1 SEC", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rows_match(rig, 23, 42)).to_be_true();
 		FlashStorage::defaultHoldTime = saved;
 	});
@@ -541,7 +541,7 @@ describe leaf_texts("scenes::menu full-screen value texts", $ {
 		r.open(nodes::screensaver_timeout);
 		deluge::ui::test::Rig48 rig;
 		draw(rig, 0);
-		rig.reference.draw_string_centred("5 MIN", 18 + 5, 18, 20);
+		rig.reference.draw_string_centred("5 MIN", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rows_match(rig, 23, 42)).to_be_true();
 		FlashStorage::screensaverTimeoutMinutes = saved;
 	});

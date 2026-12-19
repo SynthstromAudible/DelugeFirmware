@@ -406,16 +406,16 @@ void recorder(OledFrame& f, gfx::oled::Rect slot, int32_t source, bool focused) 
 	const auto start_y = static_cast<uint8_t>(slot_y + core::kHorizontalSlotYOffset + 6);
 	constexpr uint8_t circle_radius = 3;
 	image.draw_circle(start_x + circle_radius + 1, start_y + circle_radius + 1, circle_radius, true);
-	image.draw_string("rec", start_x + circle_radius * 2 + 5, start_y, core::kTextSpacingX, core::kTextSpacingY);
+	image.draw_string("rec", start_x + circle_radius * 2 + 5, start_y, gfx::oled::FontId::Apple7Padded);
 	const char digit[] = {static_cast<char>('1' + source), 0};
 	const auto source_x = static_cast<uint8_t>(slot_x + slot.w - core::kTextBigSpacingX - 7);
 	const auto source_y = static_cast<uint8_t>(slot_y + core::kHorizontalSlotYOffset + 4);
 	const bool full_inversion = f.style.highlighting == core::Highlighting::FullInversion;
 	if (full_inversion || focused) {
-		image.draw_string(digit, source_x, source_y, core::kTextBigSpacingX, core::kTextBigSizeY);
+		image.draw_string(digit, source_x, source_y, gfx::oled::FontId::MetricBold13);
 	}
 	else {
-		image.draw_string(digit, source_x - 1, source_y + 2, core::kTextSpacingX, core::kTextSpacingY);
+		image.draw_string(digit, source_x - 1, source_y + 2, gfx::oled::FontId::Apple7Padded);
 	}
 	if (!full_inversion && source == 0) {
 		const auto y0 = static_cast<uint8_t>(slot_y + core::kHorizontalSlotYOffset + 1);

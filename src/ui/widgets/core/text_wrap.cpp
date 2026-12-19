@@ -1,7 +1,5 @@
 #include "ui/widgets/core/text_wrap.h"
 
-#include "ui/widgets/core/metrics.h"
-
 import std.compat;
 
 import deluge.ui.gfx.oled.font;
@@ -24,18 +22,18 @@ char at(std::string_view text, size_t i) {
 // Ports legacy `addCharacterToLine`. Returns false when the character just added pushed the line
 // past `max_width_px` -- note that the character is still counted into `line_width` /
 // `line_length` either way, and the caller unwinds.
-bool add_character_to_line(char c, int32_t max_width_px, int32_t text_height, int32_t& line_width, int32_t& line_length,
-                           int32_t& char_spacing) {
-	line_width += char_width_px(static_cast<uint8_t>(c), text_height);
+bool add_character_to_line(char c, int32_t max_width_px, gfx::oled::FontId font, int32_t& line_width,
+                           int32_t& line_length, int32_t& char_spacing) {
+	line_width += char_width_px(static_cast<uint8_t>(c), font);
 	// Kept even though the popup font is monospaced.
-	char_spacing = char_spacing_px(static_cast<uint8_t>(c), text_height, false);
+	char_spacing = char_spacing_px(static_cast<uint8_t>(c), font, false);
 	line_width += char_spacing;
 	line_length++;
 	return line_width <= max_width_px;
 }
 
 // Ports legacy `findLineSplitPoint`, returning an index instead of a pointer.
-size_t find_line_split_point(std::string_view text, size_t word_start, int32_t max_width_px, int32_t text_height,
+size_t find_line_split_point(std::string_view text, size_t word_start, int32_t max_width_px, gfx::oled::FontId font,
                              int32_t& line_width, int32_t& line_length, int32_t& char_spacing) {
 	size_t space = word_start;
 	while (true) {
@@ -43,7 +41,7 @@ size_t find_line_split_point(std::string_view text, size_t word_start, int32_t m
 		if (c == '\n' || c == ' ' || c == '\0' || c == '_') {
 			break; // end of a word
 		}
-		if (!add_character_to_line(c, max_width_px, text_height, line_width, line_length, char_spacing)) {
+		if (!add_character_to_line(c, max_width_px, font, line_width, line_length, char_spacing)) {
 			return space; // this character took us over the line width
 		}
 		space++;
@@ -52,7 +50,7 @@ size_t find_line_split_point(std::string_view text, size_t word_start, int32_t m
 	// The separator that ended the word joins the line it ended.
 	const char c = at(text, space);
 	if (c == '_' || c == ' ') {
-		add_character_to_line(c, max_width_px, text_height, line_width, line_length, char_spacing);
+		add_character_to_line(c, max_width_px, font, line_width, line_length, char_spacing);
 	}
 	return space;
 }
@@ -76,7 +74,6 @@ void add_line(WrappedLines& out, std::string_view text, size_t line_start, int32
 WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unused]] int32_t max_chars_per_line,
                         gfx::oled::FontId font) {
 	// max_chars_per_line is deliberately unused; see the note in text_wrap.h.
-	const int32_t text_height = text_height_of(font);
 
 	WrappedLines out{};
 
@@ -96,7 +93,7 @@ WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unu
 		line_length_before_this_word = line_length;
 
 		const size_t space =
-		    find_line_split_point(text, word_start, max_width_px, text_height, line_width, line_length, char_spacing);
+		    find_line_split_point(text, word_start, max_width_px, font, line_width, line_length, char_spacing);
 
 		if (line_width <= max_width_px) {
 			const char c = at(text, space);

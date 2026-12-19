@@ -331,14 +331,25 @@ void Canvas::draw_circle(int32_t center_x, int32_t center_y, int32_t radius, boo
 	}
 }
 
-void Canvas::draw_string(std::string_view string, int32_t pixel_x, int32_t pixel_y, int32_t text_width,
-                         int32_t text_height, int32_t scroll_pos, int32_t end_x, bool use_text_width) {
+void Canvas::draw_string(std::string_view str, int32_t pixel_x, int32_t pixel_y, FontId f, int32_t scroll_pos,
+                         int32_t end_x) {
+	draw_run(str, pixel_x, pixel_y, f, std::nullopt, scroll_pos, end_x);
+}
+
+void Canvas::draw_string_fixed_advance(std::string_view str, int32_t pixel_x, int32_t pixel_y, FontId f,
+                                       int32_t advance, int32_t scroll_pos, int32_t end_x) {
+	draw_run(str, pixel_x, pixel_y, f, advance, scroll_pos, end_x);
+}
+
+void Canvas::draw_run(std::string_view string, int32_t pixel_x, int32_t pixel_y, FontId f,
+                      std::optional<int32_t> fixed_advance, int32_t scroll_pos, int32_t end_x) {
 	if (end_x == kEdge) {
 		end_x = geometry_.width;
 	}
 
-	int32_t advance_width = text_width;
-	int32_t draw_width = text_width;
+	const bool use_text_width = fixed_advance.has_value();
+	int32_t advance_width = fixed_advance.value_or(0);
+	int32_t draw_width = advance_width;
 	// if the string is currently scrolling we want to identify the number of characters
 	// that should be visible on the screen based on the current scroll position
 	// to do iterate through each character in the string, based on its size in pixels
@@ -355,13 +366,12 @@ void Canvas::draw_string(std::string_view string, int32_t pixel_x, int32_t pixel
 			const auto current_char = static_cast<uint8_t>(c);
 			--chars_remaining;
 			if (!use_text_width) {
-				const int32_t char_spacing =
-				    get_char_spacing_in_pixels(current_char, text_height, chars_remaining == 0);
-				advance_width = get_char_width_in_pixels(current_char, text_height) + char_spacing;
+				const int32_t char_spacing = char_spacing_px(current_char, f, chars_remaining == 0);
+				advance_width = char_width_px(current_char, f) + char_spacing;
 			}
 
 			if (has_previous_char) {
-				char_start_x += kerning_px(previous_char, current_char, text_height);
+				char_start_x += kerning_px(previous_char, current_char, f);
 			}
 
 			char_start_x += advance_width;
@@ -394,20 +404,20 @@ void Canvas::draw_string(std::string_view string, int32_t pixel_x, int32_t pixel
 		const auto current_char = static_cast<uint8_t>(c);
 		--chars_remaining;
 		if (!use_text_width) {
-			const int32_t char_width = get_char_width_in_pixels(current_char, text_height);
+			const int32_t char_width = char_width_px(current_char, f);
 			// draw_char centres the glyph inside this width. Keep that draw box independent of final-character
 			// spacing, so the same glyph pixels do not shift when a word is drawn alone vs. as a prefix.
-			const int32_t advance_spacing = get_char_spacing_in_pixels(current_char, text_height, chars_remaining == 0);
-			const int32_t draw_spacing = get_char_spacing_in_pixels(current_char, text_height, false);
+			const int32_t advance_spacing = char_spacing_px(current_char, f, chars_remaining == 0);
+			const int32_t draw_spacing = char_spacing_px(current_char, f, false);
 			advance_width = char_width + advance_spacing;
 			draw_width = char_width + draw_spacing;
 		}
 
 		if (has_previous_char) {
-			pixel_x += kerning_px(previous_char, current_char, text_height);
+			pixel_x += kerning_px(previous_char, current_char, f);
 		}
 
-		draw_char(current_char, pixel_x, pixel_y, draw_width, text_height, scroll_pos, end_x);
+		draw_char(current_char, pixel_x, pixel_y, f, draw_width, scroll_pos, end_x);
 
 		// calculate the X coordinate to draw the next character
 		pixel_x += (advance_width - scroll_pos);
@@ -424,107 +434,76 @@ void Canvas::draw_string(std::string_view string, int32_t pixel_x, int32_t pixel
 	}
 }
 
-void Canvas::draw_string_centred(char const* string, int32_t pixel_y, int32_t text_width, int32_t text_height,
-                                 int32_t centre_pos) {
-	if (centre_pos == kCentre) {
-		centre_pos = geometry_.width / 2;
+void Canvas::draw_string_centred(std::string_view str, int32_t pixel_y, FontId f, int32_t centre_x) {
+	if (centre_x == kCentre) {
+		centre_x = geometry_.width / 2;
 	}
-
-	std::string_view str{string};
-	int32_t string_width = get_string_width_in_pixels(string, text_height);
-	int32_t pixel_x = centre_pos - (string_width >> 1);
-	draw_string(str, pixel_x, pixel_y, text_width, text_height);
+	draw_string(str, centre_x - (string_width_px(str, f) >> 1), pixel_y, f);
 }
 
-void Canvas::draw_string_centered(char const* string, int32_t pixel_x, int32_t pixel_y, int32_t text_spacing_y,
-                                  int32_t total_width) {
-	// A fixed 24-char stack buffer, trimmed below to fit, avoids pulling etl into gfx.
+void Canvas::draw_string_fitted(std::string_view str, int32_t box_x, int32_t pixel_y, FontId f, int32_t box_width) {
 	constexpr size_t kMaxChars = 24;
-	char buf[kMaxChars + 1];
-	size_t length = 0;
-	while (length < kMaxChars && string[length] != '\0') {
-		buf[length] = string[length];
-		length++;
-	}
-	buf[length] = '\0';
-
-	int32_t string_width;
+	str = str.substr(0, std::min(str.size(), kMaxChars));
 
 	// Trim characters from the end until it fits.
-	while ((string_width = get_string_width_in_pixels(buf, text_spacing_y)) >= total_width - 3) {
-		if (length == 0) {
-			break; // nothing left to trim; guards `--length` below against underflow
-		}
-		buf[--length] = '\0';
+	int32_t string_width = string_width_px(str, f);
+	while (string_width >= box_width - 3 && !str.empty()) {
+		str.remove_suffix(1);
+		string_width = string_width_px(str, f);
 	}
 
-	// Padding to center the string
-	const float padding = (total_width - string_width) / 2.0f;
-	int32_t padding_as_int = static_cast<int32_t>(padding);
-
-	if (padding != padding_as_int) {
-		// If we can't center exactly, 1px right is better than 1px left.
-		padding_as_int++;
-	}
-
-	draw_string(buf, pixel_x + padding_as_int, pixel_y, string_width, text_spacing_y);
+	// When it can't be centred exactly, the leftover pixel goes on the left: 1px right of centre beats 1px left.
+	const int32_t leftover = box_width - string_width;
+	const int32_t padding = (leftover / 2) + (leftover % 2 != 0 ? 1 : 0);
+	draw_string(str, box_x + padding, pixel_y, f);
 }
 
-/// Draw a string, reducing its height so the string fits within the specified width
-///
-/// @param string A null-terminated C string
-/// @param text_width Requested width for each character in the string
-/// @param text_height Requested height for each character in the string
-void Canvas::draw_string_centred_shrink_if_necessary(char const* string, int32_t pixel_y, int32_t text_width,
-                                                     int32_t text_height) {
-	bool shrink = false;
-	std::string_view str{string};
-	int32_t max_text_width = (uint32_t)geometry_.width / (uint32_t)str.length();
-	if (text_width > max_text_width) {
-		int32_t new_height = (uint32_t)(text_height * max_text_width) / (uint32_t)text_width;
-		if (new_height >= 20) {
-			new_height = 20;
-		}
-		else if (new_height >= 13) {
-			new_height = 13;
-		}
-		else if (new_height >= 10) {
-			new_height = 10;
-		}
-		else if (new_height >= 7) {
-			new_height = 7;
-		}
-		else {
-			new_height = 5;
-		}
-
-		text_width = max_text_width;
-
-		int32_t height_diff = text_height - new_height;
-		pixel_y += height_diff >> 1;
-		text_height = new_height;
-
-		shrink = true;
+void Canvas::draw_string_centred_shrink_if_necessary(std::string_view str, int32_t pixel_y, FontId f) {
+	if (str.empty()) {
+		return;
 	}
-	int32_t pixel_x = ((uint32_t)geometry_.width - text_width * str.length()) >> 1;
-	draw_string(str, pixel_x, pixel_y, text_width, text_height, 0, geometry_.width, shrink);
-}
-
-void Canvas::draw_string_align_right(char const* string, int32_t pixel_y, int32_t text_width, int32_t text_height,
-                                     int32_t right_pos) {
-	if (right_pos == kEdge) {
-		right_pos = geometry_.width;
+	const Font& face = font(f);
+	const int32_t text_width = face.nominal_advance;
+	const int32_t text_height = face.line_height;
+	const auto max_text_width =
+	    static_cast<int32_t>(static_cast<uint32_t>(geometry_.width) / static_cast<uint32_t>(str.length()));
+	if (text_width <= max_text_width) {
+		const auto pixel_x =
+		    static_cast<int32_t>((static_cast<uint32_t>(geometry_.width) - text_width * str.length()) >> 1);
+		draw_string(str, pixel_x, pixel_y, f, 0, geometry_.width);
+		return;
 	}
 
-	std::string_view str{string};
-	int32_t string_width = get_string_width_in_pixels(string, text_height);
-	int32_t pixel_x = right_pos - (string_width);
-	draw_string(str, pixel_x, pixel_y, text_width, text_height);
+	// The largest font whose line is no taller than this one's, scaled by the advance that fits.
+	const auto scaled_height =
+	    static_cast<int32_t>(static_cast<uint32_t>(text_height * max_text_width) / static_cast<uint32_t>(text_width));
+	FontId smaller = FontId::Px5;
+	if (scaled_height >= 20) {
+		smaller = FontId::MetricBold20;
+	}
+	else if (scaled_height >= 13) {
+		smaller = FontId::MetricBold13;
+	}
+	else if (scaled_height >= 10) {
+		smaller = FontId::MetricBold9;
+	}
+	else if (scaled_height >= 7) {
+		smaller = FontId::Apple7;
+	}
+	const int32_t height_diff = text_height - font(smaller).line_height;
+	const auto pixel_x =
+	    static_cast<int32_t>((static_cast<uint32_t>(geometry_.width) - max_text_width * str.length()) >> 1);
+	draw_string_fixed_advance(str, pixel_x, pixel_y + (height_diff >> 1), smaller, max_text_width, 0, geometry_.width);
 }
 
-#define DO_CHARACTER_SCALING 0
+void Canvas::draw_string_align_right(std::string_view str, int32_t pixel_y, FontId f, int32_t right_x) {
+	if (right_x == kEdge) {
+		right_x = geometry_.width;
+	}
+	draw_string(str, right_x - string_width_px(str, f), pixel_y, f);
+}
 
-void Canvas::draw_char(uint8_t the_char, int32_t pixel_x, int32_t pixel_y, int32_t spacing_x, int32_t text_height,
+void Canvas::draw_char(uint8_t the_char, int32_t pixel_x, int32_t pixel_y, FontId f, int32_t box_width,
                        int32_t scroll_pos, int32_t end_x) {
 	if (end_x == kEdge) {
 		end_x = geometry_.width;
@@ -535,52 +514,27 @@ void Canvas::draw_char(uint8_t the_char, int32_t pixel_x, int32_t pixel_y, int32
 		return;
 	}
 
-	const auto& f = font_for_text_height(text_height);
-	if (f.render_height != 0) {
-		text_height = f.render_height;
-	}
-	pixel_y += f.y_adjust;
-	const Glyph& glyph = f.glyphs[char_index];
-	const uint8_t* font = f.bitmap.data();
-	[[maybe_unused]] int32_t font_native_height = f.native_height;
-
-#if DO_CHARACTER_SCALING
-	int32_t scaled_font_width =
-	    (uint16_t)(glyph.width * text_height + (font_native_height >> 1) - 1) / (uint8_t)font_native_height;
-#else
-	int32_t scaled_font_width = glyph.width;
-#endif
-	pixel_x += (spacing_x - scaled_font_width) >> 1;
+	const Font& face = font(f);
+	const int32_t rows = face.rows;
+	pixel_y += face.y_adjust;
+	const Glyph& glyph = face.glyphs[char_index];
+	const uint8_t* bitmap = face.bitmap.data();
+	pixel_x += (box_width - glyph.width) >> 1;
 
 	if (pixel_x < 0) {
 		scroll_pos += -pixel_x;
 		pixel_x = 0;
 	}
 
-	int32_t bytes_per_col = ((text_height - 1) >> 3) + 1;
+	int32_t bytes_per_col = ((rows - 1) >> 3) + 1;
 
 	// Clip glyphs to the same exclusive right edge that the side scroller clears.
 	int32_t text_width = std::min<int32_t>(glyph.width - scroll_pos, end_x - pixel_x);
 	if (text_width <= 0) {
 		return;
 	}
-	draw_graphic_multi_line(&font[glyph.bitmap_index + scroll_pos * bytes_per_col], pixel_x, pixel_y, text_width,
-	                        text_height, bytes_per_col);
-}
-
-// The three metric routines below only read the font tables; their bodies live in font.cpp
-// (`char_width_px` / `char_spacing_px` / `string_width_px`) so callers that just want to
-// measure text do not need a canvas. These members stay as the established call-site spelling.
-int32_t Canvas::get_char_width_in_pixels(uint8_t the_char, int32_t text_height) {
-	return char_width_px(the_char, text_height);
-}
-
-int32_t Canvas::get_char_spacing_in_pixels(uint8_t the_char, int32_t text_height, bool is_last_char) {
-	return char_spacing_px(the_char, text_height, is_last_char);
-}
-
-int32_t Canvas::get_string_width_in_pixels(char const* string, int32_t text_height) {
-	return string_width_px(std::string_view{string}, text_height);
+	draw_graphic_multi_line(&bitmap[glyph.bitmap_index + scroll_pos * bytes_per_col], pixel_x, pixel_y, text_width,
+	                        rows, bytes_per_col);
 }
 
 void Canvas::draw_graphic_multi_line(uint8_t const* graphic, int32_t start_x, int32_t start_y, int32_t width,
@@ -720,7 +674,7 @@ void Canvas::draw_screen_title(std::string_view title, bool draw_separator) {
 	// Depends on panel geometry (visible_top), so this can't be a compile-time constant.
 	const int32_t separator_y = 12 + geometry_.visible_top;
 
-	draw_string(title, 0, start_y, kTextTitleSpacingX, kTextTitleSizeY);
+	draw_string(title, 0, start_y, FontId::MetricBold9);
 
 	if (draw_separator) {
 		draw_horizontal_line(separator_y, 0, geometry_.width - 1);

@@ -187,23 +187,33 @@ void OledFrame::clear(Rect r) {
 	canvas.clear_area_exact(c.x, c.y, c.right() - 1, c.bottom() - 1);
 }
 
-void OledFrame::glyphs(std::string_view s, int32_t x, int32_t y, int32_t spacing_x, int32_t height, int32_t scroll_px,
-                       int32_t end_x, bool use_width) {
+void OledFrame::glyphs(std::string_view s, int32_t x, int32_t y, gfx::oled::FontId font, int32_t scroll_px,
+                       int32_t end_x) {
 	if (empty(clip)) {
 		return;
 	}
 	ClipScope scope{canvas, clip};
 	const int32_t canvas_end_x = (end_x == kEdge) ? clip.right() : std::min(origin.x + end_x, clip.right());
-	canvas.draw_string(s, origin.x + x, origin.y + y, spacing_x, height, scroll_px, canvas_end_x, use_width);
+	canvas.draw_string(s, origin.x + x, origin.y + y, font, scroll_px, canvas_end_x);
 }
 
-void OledFrame::glyph(char c, int32_t x, int32_t y, int32_t spacing_x, int32_t height, int32_t end_x) {
+void OledFrame::glyphs_fixed_advance(std::string_view s, int32_t x, int32_t y, gfx::oled::FontId font, int32_t advance,
+                                     int32_t scroll_px, int32_t end_x) {
 	if (empty(clip)) {
 		return;
 	}
 	ClipScope scope{canvas, clip};
 	const int32_t canvas_end_x = (end_x == kEdge) ? clip.right() : std::min(origin.x + end_x, clip.right());
-	canvas.draw_char(static_cast<uint8_t>(c), origin.x + x, origin.y + y, spacing_x, height, 0, canvas_end_x);
+	canvas.draw_string_fixed_advance(s, origin.x + x, origin.y + y, font, advance, scroll_px, canvas_end_x);
+}
+
+void OledFrame::glyph(char c, int32_t x, int32_t y, gfx::oled::FontId font, int32_t box_width, int32_t end_x) {
+	if (empty(clip)) {
+		return;
+	}
+	const ClipScope scope{canvas, clip};
+	const int32_t canvas_end_x = (end_x == kEdge) ? clip.right() : std::min(origin.x + end_x, clip.right());
+	canvas.draw_char(static_cast<uint8_t>(c), origin.x + x, origin.y + y, font, box_width, 0, canvas_end_x);
 }
 
 void OledFrame::graphic(const uint8_t* data, int32_t x, int32_t y, int32_t w, int32_t h, int32_t bytes_tall,

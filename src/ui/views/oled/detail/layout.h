@@ -33,12 +33,12 @@ int32_t last_row_y(const widgets::oled::OledFrame& f);
 /// @brief The full-width rect from text row @p from_row's y to the frame's bottom.
 gfx::oled::Rect body_rect(const widgets::oled::OledFrame& f, int32_t from_row);
 
-/// @brief One row of Apple7 text at @p y (`glyphs` at `kTextSpacingX` by `kTextSpacingY`): @p row's left text at
+/// @brief One row of Apple7Padded text at @p y (`glyphs` at `kTextSpacingX` by `kTextSpacingY`): @p row's left text at
 ///        x = 0, its right text ending at the frame's right edge, the left clipped to stop 4 px before the right.
 ///        An empty string draws nothing.
 void text_pair(widgets::oled::OledFrame& f, int32_t y, RowText row);
 
-/// @brief One row of Apple7 text at @p y, centred across the frame; from the left edge when wider than the frame.
+/// @brief One row of Apple7Padded text at @p y, centred across the frame; from the left edge when wider than the frame.
 void text_centred(widgets::oled::OledFrame& f, int32_t y, std::string_view s);
 
 /// @brief `text_pair` for each of @p rows on text rows `first_row`, `first_row + 1`, ..., as many as fit whole above

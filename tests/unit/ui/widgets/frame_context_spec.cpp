@@ -359,10 +359,10 @@ describe frame_context("ui::FrameContext", $ {
 		uitest::Rig48 r;
 		widgets::core::ScrollText st;
 		r.begin_tick(0);
-		r.frame.region(r.frame.bounds(), false, [&](OledFrame& f) { scroll_text(f, box, label, FontId::Apple7, st); });
+		r.frame.region(r.frame.bounds(), false, [&](OledFrame& f) { scroll_text(f, box, label, FontId::Apple7Padded, st); });
 		expect(int(st.offset)).to_equal(0);          // the first tick only arms the pause
 		r.begin_tick(widgets::core::kScrollTime);
-		r.frame.region(r.frame.bounds(), false, [&](OledFrame& f) { scroll_text(f, box, label, FontId::Apple7, st); });
+		r.frame.region(r.frame.bounds(), false, [&](OledFrame& f) { scroll_text(f, box, label, FontId::Apple7Padded, st); });
 		expect(int(st.offset)).to_be_greater_than(0);     // ... and the next one steps
 	});
 

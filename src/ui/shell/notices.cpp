@@ -44,7 +44,7 @@ inline constexpr uint32_t kConsoleLifeSamples = 52000;
 inline constexpr uint32_t kConsoleStepSamples = 6 * 44;
 inline constexpr int32_t kConsoleMinX = 4;
 inline constexpr int32_t kConsoleTextX = 8;
-inline constexpr int32_t kConsoleCharWidth = 6;
+inline constexpr gfx::oled::FontId kConsoleFont = gfx::oled::FontId::Apple7;
 inline constexpr int32_t kConsoleCharHeight = 7;
 /// @}
 
@@ -159,11 +159,11 @@ void ConsoleScene::append(std::string_view line, uint32_t now_ms, uint8_t /*popu
 	const int32_t panel_w = image_.geometry().width;
 	const int32_t panel_h = image_.geometry().height;
 	const ui::widgets::core::WrappedLines wrapped =
-	    ui::widgets::core::wrap_lines(line, panel_w - kConsoleTextX, 19, gfx::oled::FontId::Apple7);
+	    ui::widgets::core::wrap_lines(line, panel_w - kConsoleTextX, 19, gfx::oled::FontId::Apple7Padded);
 	const int32_t lines = std::min<int32_t>(wrapped.count, (panel_h - 3) / kConsoleCharHeight);
 	int32_t y = setup(lines * kConsoleCharHeight + 1, now) + 1;
 	for (int32_t l = 0; l < lines; l++) {
-		image_.draw_string(wrapped.lines[l], kConsoleTextX, y, kConsoleCharWidth, kConsoleCharHeight);
+		image_.draw_string(wrapped.lines[l], kConsoleTextX, y, kConsoleFont);
 		y += kConsoleCharHeight;
 	}
 	due_samples_ = now + kConsoleStepSamples;

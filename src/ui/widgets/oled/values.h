@@ -85,10 +85,11 @@ struct IntLook {
 
 /// @brief A plain integer as a huge centred number: legacy `Integer::drawPixelsForOled` and its overrides.
 ///
-/// The digits occupy a `text_height_for(f.style.value_font)`-tall band at `rect.y + kValueY`, centred across `rect.w`;
-/// the band is cleared before drawing. `f.bounds()` is the rect that reproduces the legacy full-panel layout, and every
-/// golden here is recorded with it. A continuous value draws in the Big face (the huge one on a 64-row panel) with its
-/// bar; OFF stands in for 0 with `off_at_zero`, without the unit; a label stands in as `IntLook::label` says.
+/// The digits occupy a `gfx::oled::font(f.style.value_font).line_height`-tall band at `rect.y + kValueY`, centred
+/// across `rect.w`; the band is cleared before drawing. `f.bounds()` is the rect that reproduces the legacy full-panel
+/// layout, and every golden here is recorded with it. A continuous value draws in the Big face (the huge one on a
+/// 64-row panel) with its bar; OFF stands in for 0 with `off_at_zero`, without the unit; a label stands in as
+/// `IntLook::label` says.
 /// @param focused Whether the press is this widget's to read: @p focused is "am I the current control in my pane",
 ///                `OledFrame::focused` is "is my pane live", and the press is read only when both hold
 ///                (`ui/widgets/core/frame_context.h`, rules 2 and 3).
@@ -157,8 +158,8 @@ core::Response show_toggle(OledFrame& f, gfx::oled::Rect rect, bool value, std::
 /// *advance* proportionally while the highlight is sized monospaced, so on narrow digits the right-hand box sits a few
 /// pixels right of the glyphs it names, as the device does.
 ///
-///   - the digits sit in a `text_height_for(f.style.value_font)`-tall band at `rect.y + kValueY`, the same band
-///     `show_int` uses, cleared one row taller top and bottom (the highlight's extent);
+///   - the digits sit in a value-font-line-tall band at `rect.y + kValueY`, the same band `show_int` uses, cleared
+///     one row taller top and bottom (the highlight's extent);
 ///   - the string is @p lower_text, then `-` and @p upper_text unless that is empty: the caller leaves it empty when
 ///     no edge is selected and the ends are equal (`mayShowJustOne`);
 ///   - the highlight inverts one end plus a 1px margin above and below, and nothing when @p edge is `Off`.

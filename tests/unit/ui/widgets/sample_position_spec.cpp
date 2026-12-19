@@ -26,7 +26,8 @@ namespace uitest = deluge::ui::test;
 namespace {
 
 constexpr int32_t kSpacingX = deluge::ui::gfx::oled::kTextSpacingX; // legacy's smallTextSpacingX
-constexpr int32_t kSpacingY = deluge::ui::gfx::oled::kTextSpacingY; // legacy's smallTextSizeY
+constexpr deluge::ui::gfx::oled::FontId kFont =
+    deluge::ui::gfx::oled::FontId::Apple7Padded; // legacy's smallTextSizeY, 9
 
 // `intToString(number, buffer, minNumDigits)` (base/string_format.c), for the reference
 // render only.
@@ -73,19 +74,19 @@ void legacy_render_body(Canvas& canvas, int32_t y_first, uint32_t markerPosSampl
 
 			char buffer[12];
 			int_to_string(hours, buffer, 1);
-			canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_string(buffer, xPixel, yPixel, kFont);
 			xPixel += static_cast<int32_t>(strlen(buffer)) * kSpacingX;
 
-			canvas.draw_char('h', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_char('h', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kFont, kSpacingX);
 			xPixel += kSpacingX * 2;
 		}
 
 		char buffer[12];
 		int_to_string(minutes, buffer, 1);
-		canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+		canvas.draw_string(buffer, xPixel, yPixel, kFont);
 		xPixel += static_cast<int32_t>(strlen(buffer)) * kSpacingX;
 
-		canvas.draw_char('m', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kSpacingX, kSpacingY);
+		canvas.draw_char('m', fix_unit_letter_x ? xPixel : kSpacingX, yPixel, kFont, kSpacingX);
 		xPixel += kSpacingX * 2;
 
 		printSeconds = hundredmilliseconds != 0;
@@ -108,30 +109,30 @@ void legacy_render_body(Canvas& canvas, int32_t y_first, uint32_t markerPosSampl
 		        static_cast<size_t>(numDecimalPlaces) + 1);
 		buffer[length - numDecimalPlaces] = '.';
 
-		canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+		canvas.draw_string(buffer, xPixel, yPixel, kFont);
 		xPixel += (length + 1) * kSpacingX;
 
 		if (hours != 0 || minutes != 0) {
-			canvas.draw_char('s', xPixel, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_char('s', xPixel, yPixel, kFont, kSpacingX);
 		}
 		else {
 			xPixel += kSpacingX;
-			canvas.draw_string(numDecimalPlaces == 2 ? "msec" : "sec", xPixel, yPixel, kSpacingX, kSpacingY);
+			canvas.draw_string(numDecimalPlaces == 2 ? "msec" : "sec", xPixel, yPixel, kFont);
 		}
 	}
 
 	yPixel += 11;
 	xPixel = 1;
 
-	canvas.draw_char('(', xPixel, yPixel, kSpacingX, kSpacingY);
+	canvas.draw_char('(', xPixel, yPixel, kFont, kSpacingX);
 	xPixel += kSpacingX;
 
 	char buffer[12];
 	int_to_string(markerPosSamples, buffer, 1);
-	canvas.draw_string(buffer, xPixel, yPixel, kSpacingX, kSpacingY);
+	canvas.draw_string(buffer, xPixel, yPixel, kFont);
 	xPixel += kSpacingX * (static_cast<int32_t>(strlen(buffer)) + 1);
 
-	canvas.draw_string("smpl)", xPixel, yPixel, kSpacingX, kSpacingY);
+	canvas.draw_string("smpl)", xPixel, yPixel, kFont);
 }
 
 // The frame's origin already accounts for `visible_top`, so a frame-local y of 17 is legacy's

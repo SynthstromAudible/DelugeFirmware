@@ -71,7 +71,7 @@ void popup_frame(OledFrame& f, gfx::oled::Rect rect, PopupStyle style);
 ///        line, frame it, and centre the lines inside.
 ///
 /// Layout, all against the *canvas* extent rather than the frame's (see `popup_rect_for`): wrap
-/// at `panel width - kPopupMargin` in `f.style.row_font` (both shipped profiles set `Apple7`,
+/// at `panel width - kPopupMargin` in `f.style.row_font` (both shipped profiles set `Apple7Padded`,
 /// whose metrics are exactly the `kTextSpacingX`/`kTextSpacingY` pair legacy hard-coded); box
 /// `= {longest line, count * 9} + kPopupMargin`; first line at
 /// `(panel height - text height) >> 1`, clamped up to 0; each line at

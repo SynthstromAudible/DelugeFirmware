@@ -119,7 +119,7 @@ widgets::core::Response menu_sync_level(widgets::oled::OledFrame& f, const MenuS
 	// draws, as legacy's `SyncLevel::drawPixelsForOled` relies on too.
 	constexpr gfx::oled::FontId kFont = gfx::oled::FontId::MetricBold13;
 	const gfx::oled::Rect band{f.bounds().x, f.bounds().y + widgets::core::kSyncValueY, f.bounds().w,
-	                           widgets::oled::text_height_for(kFont)};
+	                           gfx::oled::font(kFont).line_height};
 	widgets::oled::text(f, band, m.name, {.font = kFont, .align = widgets::oled::Align::Centre});
 	return widgets::oled::select_press(f);
 }

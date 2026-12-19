@@ -8,7 +8,6 @@
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/text.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -536,7 +535,7 @@ describe shell_notices("shell::Notices", $ {
 		// Top-pinned: legacy's band is `OLED_MAIN_TOPMOST_PIXEL` to `+ kTextSpacingY + 1`
 		// (`OLED::displayNotification` in `oled.cpp`), so nothing below that band is lit.
 		const int32_t top = banner.frame.origin.y;
-		const int32_t end_y = deluge::ui::widgets::oled::text_height_for(banner.frame.style.row_font) + 1;
+		const int32_t end_y = deluge::ui::gfx::oled::font(banner.frame.style.row_font).line_height + 1;
 		bool lit_below = false;
 		for (int32_t y = top + end_y + 1; y < top + banner.frame.bounds().h; y++) {
 			for (int32_t x = 0; x < banner.frame.bounds().w; x++) {
@@ -807,7 +806,7 @@ describe shell_notices("shell::Notices", $ {
 	it("renders the popup goldens at both geometries", _ {
 		using deluge::ui::gfx::oled::Size;
 
-		// "SAVED" is five monospaced Apple7 characters: 30px wide, one 9px line -- the same
+		// "SAVED" is five monospaced Apple7Padded characters: 30px wide, one 9px line -- the same
 		// content size tests/unit/ui/widgets/popup_spec.cpp pins its own border assertions against.
 		const Size content{30, 9};
 

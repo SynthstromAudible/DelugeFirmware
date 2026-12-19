@@ -74,14 +74,15 @@ public:
 		// unturned, unchanged scene still says `T0 M0` -- a counter that appeared only once it was
 		// non-zero could not tell "nothing happened" from "the scene stopped drawing it".
 		const std::string counters = "T" + std::to_string(turns_) + " M" + std::to_string(model_changes_);
-		deluge::ui::widgets::oled::text(frame, {0, b.h / 2, b.w, 10}, counters,
-		                                deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7,
-		                                                                     deluge::ui::widgets::oled::Align::Centre});
+		deluge::ui::widgets::oled::text(
+		    frame, {0, b.h / 2, b.w, 10}, counters,
+		    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7Padded,
+			                                     deluge::ui::widgets::oled::Align::Centre});
 		if (arg_ != 0) {
 			const std::string n = std::to_string(static_cast<unsigned>(arg_));
 			deluge::ui::widgets::oled::text(
 			    frame, {0, b.h - 10, b.w, 10}, n,
-			    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7,
+			    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7Padded,
 				                                     deluge::ui::widgets::oled::Align::Centre});
 		}
 	}

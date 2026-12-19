@@ -705,7 +705,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		// Legacy: `MenuItem::renderOLED()` (title, then `drawPixelsForOled()`) ->
 		// `firmware::Version::drawPixelsForOled`'s `drawStringCentredShrinkIfNecessary(str, 22, 18, 20)`.
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_FIRMWARE_VER_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary(std::string{kTestFirmwareVersion.view()}.c_str(), 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary(std::string{kTestFirmwareVersion.view()}.c_str(), 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 
@@ -738,7 +738,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("68% (3700mV)", 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary("68% (3700mV)", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 
 		// Render 3 (t=5000, >= 2000 ms after the last check): +50 mV, well past the 5 mV threshold
@@ -749,7 +749,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 
@@ -801,7 +801,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame); // +50 mV, >= 2000 ms later -> CHG
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV) CHG", 22, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 
 		// Leave: focus something else entirely.
@@ -817,7 +817,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		menu_scene().render_oled(SurfaceRole::Main, rig.frame);
 		rig.reference.clear();
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_BATTERY_LEVEL_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV)", 22, 18, 20); // no CHG
+		rig.reference.draw_string_centred_shrink_if_necessary("71% (3750mV)", 22, deluge::ui::gfx::oled::FontId::MetricBold20); // no CHG
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 

@@ -89,17 +89,19 @@ void drawPercent(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, 
 	const std::string valueString = std::to_string(value * 2); // etl::string<12> + appendInt
 
 	constexpr char percent_char = '%';
-	const int32_t value_width = image.get_string_width_in_pixels(valueString.c_str(), 9);
-	const int32_t percent_char_width = image.get_char_width_in_pixels(percent_char, 9);
+	const int32_t value_width =
+	    deluge::ui::gfx::oled::string_width_px(valueString, deluge::ui::gfx::oled::FontId::Apple7Padded);
+	const int32_t percent_char_width =
+	    deluge::ui::gfx::oled::char_width_px(percent_char, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	constexpr int32_t padding_between = 2;
 	const int32_t total_width = value_width + percent_char_width + padding_between;
 
 	int32_t x = slot_x + (slot_w - total_width) / 2 + 1;
 	int32_t y = slot_y + 2;
-	image.draw_string(valueString, x, y, 6, 9);
+	image.draw_string(valueString, x, y, deluge::ui::gfx::oled::FontId::Apple7Padded);
 
 	x += value_width + padding_between;
-	image.draw_char(percent_char, x, y, 6, 9);
+	image.draw_char(percent_char, x, y, deluge::ui::gfx::oled::FontId::Apple7Padded, 6);
 }
 
 void drawKnob(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, float norm) {
@@ -422,7 +424,8 @@ void renderInHorizontalMenu(Canvas& image, int32_t slot_x, int32_t slot_y, int32
 		return drawSidechainDucking(image, slot_x, slot_y, slot_w, value, max_value);
 	default: {
 		const std::string paramValue = std::to_string(value);
-		return image.draw_string_centered(paramValue.c_str(), slot_x, slot_y + 2, 10, slot_w);
+		return image.draw_string_fitted(paramValue.c_str(), slot_x, slot_y + 2,
+		                                deluge::ui::gfx::oled::FontId::MetricBold9, slot_w);
 	}
 	}
 }
@@ -502,8 +505,8 @@ describe meters_w("ui::widgets::oled::meters", $ {
 		// at 38 + 12 + 2 = 52. y is slot.y + kHorizontalMenuSlotYOffset = 16, canvas row 21.
 		uitest::Rig48 r;
 		percent(r.frame, slot_at(1), 50);
-		r.reference.draw_string("50", 38, 21, 6, 9);
-		r.reference.draw_char('%', 52, 21, 6, 9);
+		r.reference.draw_string("50", 38, 21, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		r.reference.draw_char('%', 52, 21, deluge::ui::gfx::oled::FontId::Apple7Padded, 6);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
 

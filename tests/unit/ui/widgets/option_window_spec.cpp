@@ -88,7 +88,7 @@ void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string
 	c.clear_area_exact(windowMinX + 1, windowMinY + 1, windowMaxX - 1, windowMaxY - 1);
 	c.draw_rectangle(windowMinX, windowMinY, windowMaxX, windowMaxY);
 	c.draw_horizontal_line(windowMinY + 15, 22, panel_w - 30);
-	c.draw_string(title, 22, windowMinY + 6, 6, 9);
+	c.draw_string(title, 22, windowMinY + 6, deluge::ui::gfx::oled::FontId::Apple7Padded);
 
 	int32_t textPixelY = windowMinY + 18;
 	int32_t option = scroll;
@@ -99,7 +99,8 @@ void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string
 		if (!invert) {
 			textPixelX += 6; // kTextSpacingX
 		}
-		c.draw_string(options[static_cast<size_t>(option)], textPixelX, textPixelY, 6, 9, 0, panel_w - 27);
+		c.draw_string(options[static_cast<size_t>(option)], textPixelX, textPixelY,
+		              deluge::ui::gfx::oled::FontId::Apple7Padded, 0, panel_w - 27);
 		if (option == current) {
 			// `invertLeftEdgeForMenuHighlighting(invertStartX, OLED_MAIN_WIDTH_PIXELS - 44,
 			// textPixelY, textPixelY + 8)` (`oled_canvas/canvas.cpp`).
@@ -122,7 +123,7 @@ void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string
 		// `ConfigureSongMacros::renderOLED`'s tail
 		// (`origin/main:src/deluge/gui/context_menu/configure_song_macros.cpp`): the selected macro's kind on the same
 		// row, with no arrow, from x 22 to `OLED_MAIN_WIDTH_PIXELS - 26`.
-		c.draw_string(footer, 22, windowMinY + 20 + 9, 6, 9, 0, panel_w - 26);
+		c.draw_string(footer, 22, windowMinY + 20 + 9, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, panel_w - 26);
 	}
 	else if (!footer.empty()) {
 		const int32_t y = windowMinY + 20 + 9;
@@ -132,7 +133,7 @@ void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string
 		c.draw_pixel(30, y + 3);
 		c.draw_pixel(30, y + 5);
 		c.draw_pixel(29, y + 6);
-		c.draw_string(footer, 35, y, 6, 9, 0, panel_w - 27);
+		c.draw_string(footer, 35, y, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, panel_w - 27);
 	}
 }
 

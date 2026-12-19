@@ -19,21 +19,18 @@ namespace {
 
 /// @brief The first of `drawPixelsForOled`'s three text rows, in @p f's frame-local coordinates.
 ///
-/// Two corrections stacked, both recorded in `ui/widgets/core/metrics.h` rather than as literals here:
-///
-///   * `kMidiCommandRowY48` / `kMidiCommandRowY64` -- legacy's literal canvas row 20 minus the panel's own
-///     `visible_top`, which the frame's origin already carries. It is a *pair* because `visible_top` is 5 on the
-///     48-row panel and 0 on a 64-row one. Selected from `Style::menu_base_y`, the profile value
-///     `widgets::oled::output_name` picks its own 48/64 pair with (`ui/widgets/oled/misc.cpp`) -- never from the
-///     framebuffer's height, so a mismatched (Style, Geometry) pair cannot disagree.
-///   * `kApple7Height7YAdjust` -- legacy draws these rows at `kTextSizeYUpdated` (7), which selects the Apple face's
-///     height-7 variant; `FontId::Apple7` is the height-9 one, which draws the same glyphs one row lower. Laying the
-///     rect one row high cancels that.
+/// `kMidiCommandRowY48` / `kMidiCommandRowY64` (`ui/widgets/core/metrics.h`): legacy's literal canvas row 20 minus the
+/// panel's own `visible_top`, which the frame's origin already carries. It is a *pair* because `visible_top` is 5 on
+/// the 48-row panel and 0 on a 64-row one. Selected from `Style::menu_base_y`, the profile value
+/// `widgets::oled::output_name` picks its own 48/64 pair with (`ui/widgets/oled/misc.cpp`) -- never from the
+/// framebuffer's height, so a mismatched (Style, Geometry) pair cannot disagree.
 int32_t command_row0_y(const widgets::oled::OledFrame& f) {
 	const bool tall = f.style.menu_base_y == widgets::core::kMenuBaseY64;
-	return (tall ? widgets::core::kMidiCommandRowY64 : widgets::core::kMidiCommandRowY48)
-	       + widgets::core::kApple7Height7YAdjust;
+	return tall ? widgets::core::kMidiCommandRowY64 : widgets::core::kMidiCommandRowY48;
 }
+
+/// Legacy draws these rows at `kTextSizeYUpdated` (7): the Apple face in its 7-row line.
+constexpr gfx::oled::FontId kRowFont = gfx::oled::FontId::Apple7;
 
 } // namespace
 
@@ -43,11 +40,11 @@ widgets::core::Response menu_midi_command(widgets::oled::OledFrame& f, const Men
 
 	const int32_t row0_y = command_row0_y(f);
 	const int32_t row_h = f.style.row_height;
-	const int32_t spacing = widgets::oled::spacing_x_for(f.style.row_font);
+	const int32_t spacing = gfx::oled::font(kRowFont).nominal_advance;
 	const auto row = [&](int32_t i, int32_t x) {
 		return gfx::oled::Rect{x, row0_y + i * row_h, f.bounds().w - x, row_h};
 	};
-	const widgets::oled::TextStyle ts{.font = f.style.row_font};
+	const widgets::oled::TextStyle ts{.font = kRowFont};
 
 	if (!m.assigned) {
 		widgets::oled::text(f, row(0, 0), m.unassigned, ts);
@@ -55,7 +52,7 @@ widgets::core::Response menu_midi_command(widgets::oled::OledFrame& f, const Men
 	else {
 		// Row 0: the device, drawn and handed to `OLED::setupSideScroller` across the full panel width in legacy;
 		// `scroll_text` does both in one call.
-		(void)widgets::oled::scroll_text(f, row(0, 0), m.device, f.style.row_font, scroll);
+		(void)widgets::oled::scroll_text(f, row(0, 0), m.device, kRowFont, scroll);
 
 		// Row 1: the channel word, and for a plain channel its number eight columns in.
 		if (m.channel_number) {

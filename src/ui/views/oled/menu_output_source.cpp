@@ -26,8 +26,8 @@ widgets::core::Response menu_output_source(widgets::oled::OledFrame& f, const Me
 	const gfx::oled::Rect area = f.bounds();
 	const gfx::oled::FontId type_font = f.style.row_font;   // kTextSpacingX / kTextSpacingY
 	const gfx::oled::FontId name_font = f.style.title_font; // kTextTitleSpacingX / kTextTitleSizeY
-	const int32_t type_h = widgets::oled::text_height_for(type_font);
-	const int32_t name_h = widgets::oled::text_height_for(name_font);
+	const int32_t type_h = gfx::oled::font(type_font).line_height;
+	const int32_t name_h = gfx::oled::font(name_font).line_height;
 
 	if (!m.has_track) {
 		widgets::oled::text(f, gfx::oled::Rect{area.x, area.y + 21, area.w, type_h}, m.empty,
@@ -38,7 +38,7 @@ widgets::core::Response menu_output_source(widgets::oled::OledFrame& f, const Me
 		                    widgets::oled::TextStyle{.font = type_font, .align = widgets::oled::Align::Centre});
 		// The name is centred when it fits, left-aligned when it does not (legacy arms a side scroller in that case,
 		// which has no port).
-		const bool fits = gfx::oled::string_width_px(m.name, name_h) <= area.w;
+		const bool fits = gfx::oled::string_width_px(m.name, name_font) <= area.w;
 		widgets::oled::text(
 		    f, gfx::oled::Rect{area.x, area.y + 28, area.w, name_h}, m.name,
 		    widgets::oled::TextStyle{.font = name_font,

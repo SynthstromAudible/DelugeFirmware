@@ -30,13 +30,13 @@ constexpr int32_t kRootY = 32;
 void resting(widgets::oled::OledFrame& f, const SessionResting& d, widgets::core::ScrollText& name_scroll) {
 	const int32_t w = f.bounds().w;
 	const int32_t tempo_x = w - static_cast<int32_t>(d.tempo.size()) * kTextSpacingX;
-	f.glyphs(d.tempo, tempo_x, kTempoY, kTextSpacingX, kTextSpacingY);
+	f.glyphs(d.tempo, tempo_x, kTempoY, gfx::oled::FontId::Apple7Padded);
 	f.graphic(kMetronome, tempo_x - 10, kTempoY, 7, 8, 1);
 
 	const std::string_view name = d.song_name.empty() ? std::string_view{"UNSAVED"} : d.song_name;
 	const bool tall = f.style.menu_base_y == widgets::core::kMenuBaseY64;
 	const int32_t name_y = tall ? kNameY64 : kNameY48;
-	if (gfx::oled::string_width_px(name, kTextTitleSizeY) <= w) {
+	if (gfx::oled::string_width_px(name, gfx::oled::FontId::MetricBold9) <= w) {
 		widgets::oled::text(
 		    f, gfx::oled::Rect{0, name_y, w, kTextTitleSizeY}, name,
 		    widgets::oled::TextStyle{.font = f.style.title_font, .align = widgets::oled::Align::Centre});
@@ -45,7 +45,7 @@ void resting(widgets::oled::OledFrame& f, const SessionResting& d, widgets::core
 		(void)widgets::oled::scroll_text(f, gfx::oled::Rect{0, name_y, w, kTextTitleSizeY}, name, f.style.title_font,
 		                                 name_scroll);
 	}
-	f.glyphs(d.root_and_scale, 0, kRootY, kTextSpacingX, kTextSpacingY);
+	f.glyphs(d.root_and_scale, 0, kRootY, gfx::oled::FontId::Apple7Padded);
 }
 
 } // namespace

@@ -94,7 +94,7 @@ describe list_w("ui::widgets::oled::list", $ {
 		const char* labels[] = {"ONE", "TWO", "THREE"};
 		for (int o = 0; o < 3; o++) {
 			const int y = 14 + 5 + o * 9;
-			r.reference.draw_string(labels[o], 6, y, 6, 9);
+			r.reference.draw_string(labels[o], 6, y, deluge::ui::gfx::oled::FontId::Apple7Padded);
 			if (o == 0) {
 				r.reference.invert_area_rounded(0, 128, y, y + 8, BorderRadius::Small, true);
 			}
@@ -218,7 +218,7 @@ describe list_w("ui::widgets::oled::list", $ {
 		const char* labels[] = {"THREE", "FOUR", "FIVE"};
 		for (int o = 0; o < 3; o++) {
 			const int y = 14 + 5 + o * 9;
-			r.reference.draw_string(labels[o], 6, y, 6, 9);
+			r.reference.draw_string(labels[o], 6, y, deluge::ui::gfx::oled::FontId::Apple7Padded);
 			if (o == 2) {
 				r.reference.invert_area_rounded(0, 128, y, y + 8, BorderRadius::Small, true);
 			}
@@ -461,7 +461,7 @@ describe list_w("ui::widgets::oled::list", $ {
 		for (int o = 0; o < 5; o++) {
 			const int y = 15 + o * 9;
 			const int end_x = (o == 0) ? 128 - 14 : 128;
-			r.reference.draw_string(labels[o], 6, y, 6, 9, 0, end_x);
+			r.reference.draw_string(labels[o], 6, y, deluge::ui::gfx::oled::FontId::Apple7Padded, 0, end_x);
 			if (o == 0) {
 				r.reference.draw_graphic_multi_line(icons::checked_box.data, 118, y, 7, 8, 1);
 				r.reference.invert_area_rounded(0, 128, y, y + 8, BorderRadius::Small, true);
@@ -519,7 +519,7 @@ describe list_w("ui::widgets::oled::list", $ {
 		const ListRow rows[] = {{"ONE"}, {"TWO", "ON"}, {"THREE"}};
 		list(r.frame, menu_rect(r.frame), st, rows, sc);
 		// No icon on that row, so the value's right edge is the rect's: drawStringAlignRight
-		// puts a 2-character Apple7 run (advance 6px each, trailing spacing included) at
+		// puts a 2-character Apple7Padded run (advance 6px each, trailing spacing included) at
 		// x = 128 - 12 = 116. Row 1 is canvas 28..36.
 		bool in_value_box = false, right_of_label = false;
 		for (int y = 28; y <= 36; y++) {

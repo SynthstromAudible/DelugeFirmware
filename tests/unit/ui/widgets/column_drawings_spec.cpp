@@ -165,15 +165,15 @@ void legacy_recorder(Canvas& image, int32_t width, int32_t source, bool current,
 	const uint8_t start_y = kStartY + kSlotYOffset + 6;
 	constexpr uint8_t circle_radius = 3;
 	image.draw_circle(start_x + circle_radius + 1, start_y + circle_radius + 1, circle_radius, true);
-	image.draw_string("rec", start_x + circle_radius * 2 + 5, start_y, 6, 9);
+	image.draw_string("rec", start_x + circle_radius * 2 + 5, start_y, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	const char digit[] = {static_cast<char>('1' + source), 0};
 	const uint8_t source_x = kStartX + width - 11 - 7;
 	const uint8_t source_y = kStartY + kSlotYOffset + 4;
 	if (full_inversion || current) {
-		image.draw_string(digit, source_x, source_y, 11, 13);
+		image.draw_string(digit, source_x, source_y, deluge::ui::gfx::oled::FontId::MetricBold13);
 	}
 	else {
-		image.draw_string(digit, source_x - 1, source_y + 2, 6, 9);
+		image.draw_string(digit, source_x - 1, source_y + 2, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	}
 	if (!full_inversion && source == 0) {
 		const uint8_t y0 = kStartY + kSlotYOffset + 1;
