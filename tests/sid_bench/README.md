@@ -69,7 +69,7 @@ renderer: they're in the next table.
 
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
-| `sid_noise` | 55.2 | 71.9 |
+| `sid_noise` | 32.0 | 57.8 |
 | `sid_st_6581` | 84.9 | 85.1 |
 | `sid_pt_8580` | 151.7 | 151.9 |
 | `sid_ps_8580` | 99.5 | 99.7 |

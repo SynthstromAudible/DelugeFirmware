@@ -231,6 +231,10 @@ void render_one(const OscillatorSetup& setup, const Master* sync, const Master* 
 		return to >= from ? end - start : whole_cycle[ringed ? 1 : 0] - start + end;
 	};
 
+	// The noise's output, which changes only when its register steps: at a low note, not for many samples
+	uint32_t noise_bits = state.noise;
+	uint32_t noise_value = noise_output(state.noise);
+
 	samples[0] = state.held;
 	uint32_t phase = state.phase;
 	for (int32_t i = 0; i < n; i++) {
@@ -285,6 +289,13 @@ void render_one(const OscillatorSetup& setup, const Master* sync, const Master* 
 				sum = stretch(previous, phase, ring_bit != 0);
 			}
 			value = sum.value() * per_stretch;
+		}
+		else if constexpr (W == Wave::NOISE) {
+			if (reading.noise != noise_bits) {
+				noise_bits = reading.noise;
+				noise_value = noise_output(noise_bits);
+			}
+			value = static_cast<float>(noise_value);
 		}
 		else {
 			value = static_cast<float>(output<W>(phase, ring_bit, reading));
