@@ -193,7 +193,11 @@ stream_agrees(const Value& tree, WriteStream write_stream, EncodeTree encode_tre
 	if (bytes != tree_bytes) {
 		return std::unexpected("its stream save differs from its tree save");
 	}
-	const auto from_tree = decode_tree(*serialization::parse_json(tree_bytes));
+	const auto tree_text = serialization::parse_json(tree_bytes);
+	if (!tree_text) {
+		return std::unexpected("its tree save is not JSON, at line " + std::to_string(tree_text.error().line));
+	}
+	const auto from_tree = decode_tree(*tree_text);
 	if (!from_tree) {
 		return std::unexpected("its tree save does not load, at " + from_tree.error().path);
 	}

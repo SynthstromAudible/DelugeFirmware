@@ -27,6 +27,7 @@
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/midi_settings_printer.h"
+#include "support/printers/optional_printer.h"
 #include "support/printers/schema_report_printer.h"
 
 #include <cstddef>
@@ -209,15 +210,16 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 	});
 
 	it("reads a truncated MIDI settings text as Malformed", _ {
-		const auto kind_of = [](const auto& loaded) {
-			return loaded.has_value() ? sch::LoadError::Kind::WrongType : loaded.error().kind;
+		// The error's kind, or none when the text decoded.
+		const auto kind_of = [](const auto& loaded) -> std::optional<sch::LoadError::Kind> {
+			return loaded.has_value() ? std::nullopt : std::optional{loaded.error().kind};
 		};
 		expect(kind_of(decode_midi_device_json(first_half(encode_midi_device_json(device_fixture(), "x")))))
-		    .to_equal(sch::LoadError::Kind::Malformed);
+		    .to_equal(std::optional{sch::LoadError::Kind::Malformed});
 		expect(kind_of(decode_midi_mappings_json(first_half(encode_midi_mappings_json(mappings_fixture(), "x")))))
-		    .to_equal(sch::LoadError::Kind::Malformed);
+		    .to_equal(std::optional{sch::LoadError::Kind::Malformed});
 		expect(kind_of(decode_midi_follow_json(first_half(encode_midi_follow_json(follow_fixture(), "x")))))
-		    .to_equal(sch::LoadError::Kind::Malformed);
+		    .to_equal(std::optional{sch::LoadError::Kind::Malformed});
 	});
 });
 // clang-format on
