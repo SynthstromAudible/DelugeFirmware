@@ -487,16 +487,21 @@ void render_core(const OscillatorSetup& setup, const Ramp* sync, const Ramp* rin
 			analog::render_unit_into<C, false>(out, n, setup.increment, params, gain, setup.band_limit, source, unit);
 		}
 	};
-	if (ring != nullptr) {
-		const RingFlips flips{*ring, n, scratch.multipliers.data()};
-		analog::Multiplied source{flips.multipliers()};
-		render(source);
-		// (Only the triangle rings: rings())
-		if constexpr (std::is_same_v<C, TriangleCore>) {
+	// Only the triangle rings (rings()): the saw and pulse never take this path, so are built without it
+	bool ringed = false;
+	if constexpr (std::is_same_v<C, TriangleCore>) {
+		if (ring != nullptr) {
+			const RingFlips flips{*ring, n, scratch.multipliers.data()};
+			analog::Multiplied source{flips.multipliers()};
+			render(source);
 			if (setup.band_limit) {
 				flips.band_limit<C>(C::coeffs(params), carrier, setup.increment, out, n, gain, unit.held);
 			}
+			ringed = true;
 		}
+	}
+	if (ringed) {
+		// Rendered above
 	}
 	else if (sync != nullptr) {
 		// The chip restarts as the master's top bit rises; the driver's sync, as its phase wraps: so the master's
