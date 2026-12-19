@@ -59,6 +59,24 @@ private:
 	int32_t place_;
 };
 
+/// @brief Takes a track out of the song: its empty instances erased, every track recording from it recording from none,
+///        then its track record and its place in the order. The list follows, its output parked while a step holds it
+///        (OutputPool). Its undo is the versions of the records it wrote.
+class DeleteTrack final : public ReversibleEdit {
+public:
+	/// @param id The track to delete.
+	explicit DeleteTrack(project::TrackId id) : id_{id} {}
+
+	/// @return No inverse (its undo is versions); Error::BUG, with nothing written, when there is no such track or no
+	///         listed output for it, an instance of it plays a clip, or it is the song's last track.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::TrackId id_;
+};
+
 /// @brief [interaction] Puts @p output, made or woken for a new track, in @p song's pool for a CreateTrack to list: its
 ///        id first (a new one when it has none, or one another output's record holds); one already parked keeps its
 ///        place and its id.

@@ -61,6 +61,7 @@
 #include "model/edits/runtime_follow_ups.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/chain_params.h"
@@ -3763,17 +3764,7 @@ int32_t Song::removeOutputFromMainList(
 		}
 	}
 
-	int32_t bottomYDisplay = -persistentView.arrangementYScroll;
-	int32_t topYDisplay = bottomYDisplay + getNumOutputs();
-
-	bottomYDisplay = std::max(0_i32, bottomYDisplay);
-	topYDisplay = std::min(kDisplayHeight - 1, topYDisplay);
-
-	int32_t yDisplay = outputIndex - persistentView.arrangementYScroll;
-
-	if (yDisplay - bottomYDisplay < topYDisplay - yDisplay) {
-		persistentView.arrangementYScroll--;
-	}
+	scrollArrangementAfterTrackLeft(outputIndex);
 
 	// If the removed Output was soloing, and we haven't yet seen any other soloing Outputs, we'd better check out
 	// the rest
@@ -3789,6 +3780,20 @@ int32_t Song::removeOutputFromMainList(
 
 allDone:
 	return outputIndex;
+}
+
+void Song::scrollArrangementAfterTrackLeft(int32_t outputIndex) {
+	int32_t bottomYDisplay = -persistentView.arrangementYScroll;
+	int32_t topYDisplay = bottomYDisplay + getNumOutputs();
+
+	bottomYDisplay = std::max(0_i32, bottomYDisplay);
+	topYDisplay = std::min(kDisplayHeight - 1, topYDisplay);
+
+	const int32_t yDisplay = outputIndex - persistentView.arrangementYScroll;
+
+	if (yDisplay - bottomYDisplay < topYDisplay - yDisplay) {
+		persistentView.arrangementYScroll--;
+	}
 }
 
 // Hibernates or deletes old one.
@@ -5660,14 +5665,15 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	// A gesture's delete of a clip that is no pending overdub, whose track keeps a clip (another, or this one in the
 	// arrangement-only list when instances play it), is one undo step of Edits: the merge of an instance's back-to-back
 	// repeats, a unique clone handed in for each further instance, then the RemoveClip, which keeps the clip unlisted
-	// or moves it to the arrangement-only list. A track's last clip takes its track with it, which waits for the track
-	// Edits; such a gesture's delete, which records nothing, clears the history instead.
+	// or moves it to the arrangement-only list. A track's last clip takes its track with it, by a DeleteTrack in the
+	// same step; the song's last track cannot go, so a gesture's delete of its last clip, which records nothing, clears
+	// the history instead.
 	bool track_keeps_another = false;
 	for (Clip* other : AllClips::everywhere(this)) {
 		track_keeps_another = track_keeps_another || (other != clip && other->output == clip->output);
 	}
-	const bool by_edit =
-	    undoable && !clip->isPendingOverdub && (track_keeps_another || clip->output->clipHasInstance(*this, clip));
+	const bool takes_track = !track_keeps_another && !clip->output->clipHasInstance(*this, clip);
+	const bool by_edit = undoable && !clip->isPendingOverdub && (!takes_track || getNumOutputs() > 1);
 	if (undoable && !by_edit) {
 		actionLogger.deleteAllLogs();
 	}
@@ -5791,7 +5797,14 @@ mergedAll:
 	if (by_edit) {
 		// With instances it moves to the arrangement-only list, in no section
 		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}, 0, deluge::edits::RemoveClip::kNoSection};
-		(void)apply_in_step(remove);
+		if (apply_in_step(remove) == Error::NONE && takes_track) {
+			output->cutAllSound();
+			const int32_t place = getOutputIndex(output);
+			deluge::edits::DeleteTrack delete_track{track};
+			if (apply_in_step(delete_track) == Error::NONE) {
+				scrollArrangementAfterTrackLeft(place);
+			}
+		}
 	}
 
 	// If there was at least one instance, don't properly delete the Clip - just put it in the arranger only. But do

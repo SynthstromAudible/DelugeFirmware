@@ -19,6 +19,7 @@
 
 #include "base/error.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -44,6 +45,25 @@ std::expected<Inverse, Error> CreateTrack::apply(Context& ctx) {
 		                                   static_cast<std::size_t>(std::clamp(place_, 0, count)));
 	}
 	ctx.song.adoptOutput(output); // its records, in this Edit's step
+	return Inverse{};
+}
+
+std::expected<Inverse, Error> DeleteTrack::apply(Context& ctx) {
+	const project::Topology& topology = ctx.model.topology;
+	const project::Track* const track = topology.track(id_);
+	::Output* const output = ctx.song.outputForId(std::to_underlying(id_));
+	if (track == nullptr || output == nullptr || topology.track_count() <= 1
+	    || std::ranges::any_of(track->instances, [](const project::Instance& instance) {
+		       return std::to_underlying(instance.clip) != 0;
+	       })) {
+		return std::unexpected(Error::BUG);
+	}
+	{
+		model::RecordOperation operation{ctx.song}; // the list follows the track at its end, inside this Edit's frame
+		writes::clear(ctx, *output);                // none of its instances plays a clip, so none is lost
+		ctx.song.clearRecordingFromReferencesTo(output); // their records, in this Edit's step
+		ctx.model.topology.remove_track(id_);
+	}
 	return Inverse{};
 }
 

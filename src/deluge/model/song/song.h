@@ -532,6 +532,9 @@ public:
 	void cullAudioClipVoice();
 	int32_t getYScrollSongViewWithoutPendingOverdubs();
 	int32_t removeOutputFromMainList(Output* output, bool stopAnyAuditioningFirst = true);
+	/// @brief The arrangement's rows after the track at @p outputIndex left the list: the scroll moves a row where the
+	///        track sat nearer the bottom of what the rows show, so the tracks nearer the edge stay still.
+	void scrollArrangementAfterTrackLeft(int32_t outputIndex);
 	void swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex);
 	Clip* replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex);
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);

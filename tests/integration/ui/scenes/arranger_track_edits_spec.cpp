@@ -271,7 +271,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(again.f.song->persistentView.arrangementYScroll).to_equal(0);
 	});
 
-	it("deletes a track with no clips, wiping the undo log, and refuses one with a session clip", _ {
+	it("deletes a track with no clips in a step of its own, the older step kept, and refuses one with a session clip", _ {
 		FourTracks song;
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
 		expect(with_an_undo_step(song)).to_equal(1);
@@ -281,7 +281,8 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(ss::undo_steps()).to_equal(1);
 		expect(refusal_of(tracks.delete_track(song.track(0)))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kFirstDeleted});
-		expect(ss::undo_steps()).to_equal(0);
+		expect(ss::undo_steps()).to_equal(2);
+		expect(step_types().front()).to_equal(ActionType::TRACK_EDIT);
 	});
 
 	it("makes a synth at place 2 once its preset lands, and first and last as the arranger's empty rows do", _ {

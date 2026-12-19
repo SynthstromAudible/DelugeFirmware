@@ -513,16 +513,15 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 		return std::unexpected{EditRefusal::InstrumentHasClips};
 	}
 
-	// Undo records can still point at this output (the deletion of a clip instance, or of an arrangement-only clip,
-	// that was on it), so they can't outlive it. As with the other track deletions, this isn't undoable.
-	actionLogger.deleteAllLogs();
-	{
-		const project::DefaultWriteScope scope{project::LaneWrite::Unrecorded}; // the history is cleared above
-		edits::Context ctx{*currentSong, currentSong->project};
-		edits::writes::clear(ctx, *output); // none of its instances has a clip, so none is lost
-	}
+	// One undo step: the track's output waits in the song's pool while the step holds it
 	output->cutAllSound();
-	currentSong->deleteOrHibernateOutput(output);
+	const int32_t place = currentSong->getOutputIndex(output);
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::DeleteTrack remove{track};
+	if (edits::apply(ctx, remove, edits::kTrackStep) != Error::NONE) {
+		return std::unexpected{EditRefusal::NothingThere};
+	}
+	currentSong->scrollArrangementAfterTrackLeft(place);
 
 	raise_tracks_changed();
 	return {};

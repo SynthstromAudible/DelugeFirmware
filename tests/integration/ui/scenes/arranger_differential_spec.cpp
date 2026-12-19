@@ -789,8 +789,8 @@ std::vector<LedgerCase> cases() {
 	                             kit_moved(true, 4, 6, "last=1/384/0", "last=2/384/0")});
 	fix("qa9_track_deleted_below", {kit_moved(false, 7, 10, "last=2/384/0", "last=1/384/0"),
 	                                kit_moved(true, 7, 10, "last=2/384/0", "last=1/384/0")});
-	// A new track is an undo step of its own (TRACK_EDIT, 33) from the frame it lands in, where legacy's history had
-	// none: one step more than legacy's after it, until a track delete (still legacy's) breaks the history. P5-5 2b.
+	// A new track and a track delete are undo steps of their own (TRACK_EDIT, 33) where legacy's history had none or
+	// was cleared: legacy's count after them is short by the steps it never kept. A convert still clears it. P5-5 2b.
 	const auto track_step = [&](std::string_view name,
 	                            std::vector<std::tuple<size_t, size_t, std::string, std::string>> spans) {
 		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
@@ -811,11 +811,15 @@ std::vector<LedgerCase> cases() {
 	track_step("new_track_below", {{2, 0, none, made}});
 	track_step("new_track_let_go", {{2, 0, none, made}});
 	track_step("new_track_let_go_other_row", {{3, 0, none, made}});
-	track_step("new_track_convert_delete", {{1, 2, none, made}});
+	track_step("new_track_convert_delete", {{1, 2, none, made}, {4, 0, none, made}});
 	track_step("qa9_track_made_below", {{4, 6, "undo=1 last=16", "undo=2 last=33"},
 	                                    {6, 8, "undo=2 last=16", "undo=3 last=16"},
 	                                    {8, 10, "undo=3 last=16", "undo=4 last=16"}});
-	track_step("qa9_track_deleted_below", {{2, 4, none, made}, {4, 7, "undo=1 last=16", "undo=2 last=16"}});
+	track_step("qa9_track_deleted_below", {{2, 4, none, made},
+	                                       {4, 7, "undo=1 last=16", "undo=2 last=16"},
+	                                       {7, 10, none, "undo=3 last=33"},
+	                                       {10, 12, "undo=1 last=16", "undo=4 last=16"},
+	                                       {12, 0, "undo=2 last=16", "undo=5 last=16"}});
 	return out;
 }
 

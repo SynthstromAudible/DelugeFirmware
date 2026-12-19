@@ -1,25 +1,32 @@
 /// @file
-/// @brief A new track is an undo step: the arranger's new track, and the session's new clip on its new track (one
-///        step for both), undone and redone; the output an undo takes off the list waits parked for the redo, held by
-///        its step. On `tests/fixtures/card-preset-load.card`.
+/// @brief A new track and a deleted track are undo steps: the arranger's new track and its delete, the session's new
+///        clip on its new track and the delete of a track's last clip (one step for each pair), undone and redone; the
+///        output a step takes off the list waits parked, held by the step. On `tests/fixtures/card-preset-load.card`.
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
+#include "model/instrument/instrument.h"
 #include "model/output.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "processing/audio_output.h"
+#include "project/arrangement.h"
 #include "project/clip_address.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
+#include "storage/document_format.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 
@@ -27,6 +34,7 @@
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "support/song_load.h"
 
 #include <cstdint>
 #include <expected>
@@ -89,6 +97,52 @@ Clip* first_midi_clip() {
 		}
 	}
 	return nullptr;
+}
+
+/// @return The names of @p song's listed outputs, in order.
+std::vector<std::string> names(Song& song) {
+	std::vector<std::string> out;
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		out.emplace_back(output->name);
+	}
+	return out;
+}
+
+/// @return The first listed audio output, or null.
+AudioOutput* first_audio() {
+	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type == OutputType::AUDIO) {
+			return static_cast<AudioOutput*>(output);
+		}
+	}
+	return nullptr;
+}
+
+/// @return The first session clip whose track has no other clip and no arrangement instance, or null.
+Clip* lone_session_clip() {
+	for (Clip* clip : currentSong->live.clips.session_clips) {
+		bool alone = !clip->output->clipHasInstance(*currentSong, clip);
+		for (Clip* other : AllClips::everywhere(currentSong)) {
+			alone = alone && (other == clip || other->output != clip->output);
+		}
+		if (alone) {
+			return clip;
+		}
+	}
+	return nullptr;
+}
+
+/// @brief An arranger song with a new track at place 2 and no history; its output, or null.
+Output* made_track() {
+	setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+	Output* made = create_at(2);
+	actionLogger.deleteAllLogs();
+	return made;
+}
+
+/// @return The arranger's delete of @p output's track went through.
+bool delete_track(Output& output) {
+	return deluge::gui::shell_host::track_edits().delete_track(TrackId{output.id().value_or(0)}).has_value();
 }
 
 } // namespace
@@ -204,6 +258,130 @@ describe track_undo("a new track, an undo step", $ {
 		expect(redo()).to_equal(true);
 		expect(listed()[2]).to_equal(made);
 		expect(made->name).to_equal(std::string{"RENAMED"});
+	});
+
+	it("undoes an arranger track delete and the track is back at its place", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		Output* made = made_track();
+		expect(made).not_().to_be_null();
+		if (made == nullptr) {
+			return;
+		}
+		const std::vector<Output*> before = listed();
+		const std::string name{made->name};
+		expect(delete_track(*made)).to_equal(true);
+		expect(listed().size()).to_equal(before.size() - 1);
+		expect(ar::undo_depth()).to_equal(1);
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(step != nullptr ? step->type : ActionType::MISC).to_equal(ActionType::TRACK_EDIT);
+		expect(undo()).to_equal(true);
+		expect(listed()).to_equal(before);
+		expect(listed()[2]).to_equal(made);
+		expect(std::string{made->name}).to_equal(name);
+	});
+
+	it("redoes it and the output is parked again", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		Output* made = made_track();
+		expect(made).not_().to_be_null();
+		if (made == nullptr) {
+			return;
+		}
+		expect(delete_track(*made)).to_equal(true);
+		const std::vector<Output*> after = listed();
+		expect(undo()).to_equal(true);
+		expect(redo()).to_equal(true);
+		expect(listed()).to_equal(after);
+		const TrackId id{made->id().value_or(0)};
+		expect(currentSong->live.parked.find(id)).to_equal(made);
+		expect(currentSong->live.parked.held(*made)).to_be_true();
+	});
+
+	it("undoes deleting a session track's last clip: the clip and the track come back as one step", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		actionLogger.deleteAllLogs();
+		Clip* clip = lone_session_clip();
+		expect(clip).not_().to_be_null();
+		if (clip == nullptr) {
+			return;
+		}
+		Output* output = clip->output;
+		const std::vector<Output*> outputs = listed();
+		const std::vector<Clip*> clips = session_clips();
+		const auto deleted =
+		    deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
+		expect(deleted.has_value()).to_equal(true);
+		expect(listed().size()).to_equal(outputs.size() - 1);
+		expect(ss::undo_steps()).to_equal(1);
+		expect(undo()).to_equal(true);
+		expect(listed()).to_equal(outputs);
+		expect(session_clips()).to_equal(clips);
+		expect(clip->output).to_equal(output);
+	});
+
+	it("undoes a delete of a track an audio track records from, and it records from it again", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		Output* made = made_track();
+		AudioOutput* audio = first_audio();
+		expect(made).not_().to_be_null();
+		expect(audio).not_().to_be_null();
+		if (made == nullptr || audio == nullptr) {
+			return;
+		}
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // the song as given
+			audio->setOutputRecordingFrom(made);
+		}
+		expect(audio->getOutputRecordingFrom()).to_equal(made);
+		expect(delete_track(*made)).to_equal(true);
+		expect(audio->getOutputRecordingFrom()).to_be_null();
+		expect(undo()).to_equal(true);
+		expect(audio->getOutputRecordingFrom()).to_equal(made);
+		expect(redo()).to_equal(true);
+		expect(audio->getOutputRecordingFrom()).to_be_null();
+	});
+
+	it("saves with a deleted track held: the file has no such track, and reloads with the others", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		actionLogger.deleteAllLogs();
+		Clip* clip = lone_session_clip();
+		expect(clip).not_().to_be_null();
+		if (clip == nullptr) {
+			return;
+		}
+		Output* output = clip->output;
+		const auto deleted =
+		    deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
+		expect(deleted.has_value()).to_equal(true);
+		expect(currentSong->live.parked.held(*output)).to_be_true();
+		const std::vector<std::string> kept = names(*currentSong);
+		const std::string text = deluge::ui::scenes::spec::saved_json(*currentSong);
+		Song* again = deluge::ui::scenes::spec::load_song(text, deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		expect(names(*again)).to_equal(kept);
+	});
+
+	it("clears the session macros naming a deleted unedited track only when no step holds it", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		Output* made = made_track();
+		expect(made).not_().to_be_null();
+		if (made == nullptr || made->type == OutputType::AUDIO || made->type == OutputType::CV) {
+			return;
+		}
+		static_cast<Instrument*>(made)->editedByUser = false;
+		auto& macro = currentSong->project.arrangement.session_macros[0];
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // the song as given
+			macro.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE;
+			macro.output_id = made->id();
+		}
+		expect(delete_track(*made)).to_equal(true);
+		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::OUTPUT_CYCLE);
+		actionLogger.deleteAllLogs(); // the step goes, and the output with it
+		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
 	});
 });
 // clang-format on
