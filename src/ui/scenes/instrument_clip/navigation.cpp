@@ -22,6 +22,7 @@
 /// The scroll and zoom slide from the pads as they were, as `PadLEDs` slides them.
 
 #include "project/clip_address.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
@@ -35,9 +36,12 @@
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/clip_notices.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
@@ -188,10 +192,12 @@ bool InstrumentClipScene::x_press(const UiContext& ctx) {
 	if (ctx.held.has(ButtonId::Learn)) {
 		if (ports_->note_clipboard != nullptr) {
 			if (ctx.shift) {
-				(void)ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/true);
+				services::show_paste(ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/true),
+				                     services::ClipboardWhat::Notes);
 			}
 			else {
-				(void)ports_->note_clipboard->copy_notes(shown_window(), /*selected_drum_only=*/false);
+				services::show_copy(ports_->note_clipboard->copy_notes(shown_window(), /*selected_drum_only=*/false),
+				                    services::ClipboardWhat::Notes);
 			}
 		}
 		return true;
@@ -209,7 +215,9 @@ bool InstrumentClipScene::x_press(const UiContext& ctx) {
 		const bind::SaveLoadHold hold = save_load_hold();
 		if (hold != bind::SaveLoadHold::None) {
 			end_save_load_hold();
-			services::open_pattern_browser(*pattern_screen, hold, ctx);
+			const std::optional<bind::ClipScreenFacts> facts =
+			    ports_->clip_rows != nullptr ? ports_->clip_rows->screen(clip) : std::nullopt;
+			services::open_pattern_browser(*pattern_screen, hold, ctx, facts && facts->affect_entire);
 			return true;
 		}
 	}
@@ -223,7 +231,8 @@ bool InstrumentClipScene::x_press(const UiContext& ctx) {
 void InstrumentClipScene::shift_x_press(project::ClipAddress clip, const UiContext& ctx) {
 	if (ctx.held.has(ButtonId::CrossScreen)) {
 		if (ports_->note_clipboard != nullptr) {
-			(void)ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/false);
+			services::show_paste(ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/false),
+			                     services::ClipboardWhat::Notes);
 		}
 		return;
 	}
@@ -235,10 +244,14 @@ void InstrumentClipScene::shift_x_press(project::ClipAddress clip, const UiConte
 		publish_timeline(before_scroll, before_zoom);
 		show_zoom_level();
 	}
-	else if (ports_->clip_commands != nullptr && ports_->clip_commands->double_length(clip)) {
-		// The doubled clip is shown whole: the host zooms the song's view out to it
-		adopt_navigation();
-		(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
+	else if (ports_->clip_commands != nullptr) {
+		const bind::DoubleResult doubled = ports_->clip_commands->double_length(clip);
+		services::show_double(doubled);
+		if (doubled) {
+			// The doubled clip is shown whole: the host zooms the song's view out to it
+			adopt_navigation();
+			(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
+		}
 	}
 }
 
@@ -376,7 +389,7 @@ bool InstrumentClipScene::tempo_button() {
 }
 
 bool InstrumentClipScene::sync_scaling_fill(bool on, const UiContext& ctx) {
-	const services::NoteEditSession* s = session();
+	services::NoteEditSession* s = session();
 	if (!on || s == nullptr || ports_ == nullptr || ports_->note_edits == nullptr
 	    || s->owner() == services::NoteSurface::MENU_NOTE || s->owner() == services::NoteSurface::MENU_NOTE_ROW
 	    || bind::read_device<project::SyncScalingAction>(
@@ -386,12 +399,12 @@ bool InstrumentClipScene::sync_scaling_fill(bool on, const UiContext& ctx) {
 	}
 	if (s->count() != 0) {
 		const auto held = s->note_targets();
-		ports_->note_edits->change_notes(std::span{held.begin(), held.end()},
-		                                 {.param = project::NoteParam::FILL, .offset = 1});
+		services::turn_notes(*ports_->note_edits, *s, std::span{held.begin(), held.end()},
+		                     {.param = project::NoteParam::FILL, .offset = 1});
 		return true;
 	}
 	if (const std::optional<project::RowAddress> row = auditioning_only(ctx) ? auditioned_row() : std::nullopt) {
-		ports_->note_edits->change_row(*row, {.param = project::RowParam::FILL, .offset = 1});
+		services::turn_row(*ports_->note_edits, *s, *row, {.param = project::RowParam::FILL, .offset = 1});
 		return true;
 	}
 	return false;

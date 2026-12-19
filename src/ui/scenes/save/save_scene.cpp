@@ -1,4 +1,5 @@
 #include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
@@ -407,7 +408,11 @@ bool SaveScene::start_save(bool may_overwrite, bool collect_media) {
 	                                .may_overwrite = may_overwrite,
 	                                .collect_media = collect_media});
 	if (!started.has_value()) {
-		return false; // the port showed why
+		if (started.error() == bind::SaveRefusal::OverdubsPending) {
+			(void)base::notify::notice_popup(
+			    static_cast<uint16_t>(std::to_underlying(l10n::String::STRING_FOR_OVERDUBS_PENDING)), 0, false);
+		}
+		return false;
 	}
 	collect_media_ = collect_media;
 	state_ = State::Saving;
@@ -485,8 +490,11 @@ void SaveScene::delete_selected() {
 	ctx_.ports.card_actions->remove_file(browse_.selected_path());
 }
 
-void SaveScene::file_deleted(std::string_view path) {
+void SaveScene::file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome) {
 	if (!is_open()) {
+		return;
+	}
+	if (outcome != bind::FileDeleteOutcome::Removed) {
 		return;
 	}
 	(void)browse_.selected_file_deleted(path);

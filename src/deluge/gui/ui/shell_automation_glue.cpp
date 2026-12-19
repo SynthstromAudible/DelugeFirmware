@@ -464,24 +464,24 @@ std::optional<project::ParamTarget> automation_offered(std::optional<deluge::syn
 	return playing ? std::optional{project::ParamTarget{.space = target.space, .id = *playing}} : std::nullopt;
 }
 
-void select_automation_param(const project::PluginParam& param, bool clip_minder) {
+std::optional<SelectedIndicators> select_automation_param(const project::PluginParam& param, bool clip_minder) {
 	if (currentSong == nullptr) {
-		return;
+		return std::nullopt;
 	}
 	const std::optional<deluge::bridge::RuntimeParam> runtime =
 	    deluge::bridge::runtimeParamOf(param.plugin, param.target);
 	if (!runtime) {
-		return;
+		return std::nullopt;
 	}
 	// The selection names its param as the runtime pair reads back, whatever plugin asked for it.
 	const std::optional<project::PluginParam> selected = deluge::bridge::pluginParamOf(runtime->kind, runtime->index);
 	if (!selected) {
-		return;
+		return std::nullopt;
 	}
 	const bool cable = runtime->kind == params::Kind::PatchCable;
 	::Clip* const clip = clip_minder ? getCurrentClip() : nullptr;
 	if (clip_minder && clip == nullptr) {
-		return;
+		return std::nullopt;
 	}
 	const deluge::ui::scenes::bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
 	const deluge::ui::scenes::bind::LaneOwner owner = facts.owner_of(
@@ -512,8 +512,9 @@ void select_automation_param(const project::PluginParam& param, bool clip_minder
 	// displayAutomation): the value playing while its clip plays its automation, else the clip value a turn edits.
 	const project::ParamAddress address = project::ParamAddress::of(owner.owner, selected->target, owner.clip_id);
 	if (const std::optional<int32_t> knob = facts.followed_knob(address)) {
-		deluge::gui::shell_host::automation_selection().show_knobs(address, *knob, *knob, false);
+		return SelectedIndicators{.address = address, .knob = *knob};
 	}
+	return std::nullopt;
 }
 
 } // namespace deluge::gui::ui

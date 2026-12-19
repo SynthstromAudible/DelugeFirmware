@@ -40,6 +40,7 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
@@ -200,6 +201,13 @@ public:
 	/// @brief The editor brought to the owner's selection now, as the next frame would bring it: a selection made from
 	///        outside the scene (the menu's), which the root facts read before that frame.
 	void follow_selection() { refresh(); }
+	/// @brief The left knob's indicator on @p left and the right's on @p right
+	///        (`bind::AutomationSelection::knob_indicators`), declared in the next frame's LEDs; with @p unless_played,
+	///        not while the song plays the lane's automation.
+	void show_indicators(const project::ParamAddress& address, int32_t left, int32_t right, bool unless_played);
+	/// @return The indicators the editor last declared, as levels: what its knobs' columns show unless another writer
+	///         has drawn them since.
+	[[nodiscard]] const std::optional<bind::KnobIndicators>& indicators_shown() const { return indicators_shown_; }
 	/// @brief The song's clip scroll or zoom changed under the view (an undo): the lanes read over them from now, the
 	///        main pads sliding there as `main`'s `initiateXScroll` and `initiateXZoom` slide its view.
 	void navigation_restored();
@@ -408,6 +416,11 @@ private:
 	/// @brief A main pad in the note editor: a velocity set, a note added or deleted, a midpoint or a ramp.
 	shell::Result note_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
 	void note_press(uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @brief @p square's notes given @p velocity: a note set to it outright, a blurred square's notes scaled so their
+	///        highest takes it, the readout told.
+	/// @return The velocity a held press on the square auditions; none when a scale found no note.
+	std::optional<uint8_t> set_square_velocity(services::NoteEditSession& s, const bind::VelocitySquare& square,
+	                                           uint8_t velocity);
 	/// @brief A second press on the held note's row: the midpoint in the held pad's column, else a ramp from it.
 	void second_press(services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row, uint8_t x,
 	                  uint8_t y);
@@ -531,6 +544,8 @@ private:
 	void blink_selected_row(widgets::grid::GridFrame& frame);
 	/// @brief The instrument clip's sidebar: its rows' mute and audition pads; black for an audio clip.
 	[[nodiscard]] views::grid::ClipSidebar present_clip_sidebar() const;
+	/// @brief The default root note's flash stepped to @p frame's time, and the next flip's repaint asked for.
+	void flash_root(widgets::grid::GridFrame& frame);
 
 	[[nodiscard]] const bind::AutomationFacts* facts() const {
 		return ports_ != nullptr ? ports_->automation : nullptr;
@@ -580,6 +595,14 @@ private:
 	/// draws a press's screen straight (`renderDisplay`), not through `renderOLED`, so a range's two ends stay on the
 	/// rings until the hold ends or a change other than a param's write draws the screen afresh.
 	bool rings_by_input_ = false;
+	/// The indicators a gesture set, declared once in the next frame's LEDs: the shell leaves an undeclared indicator
+	/// as it was, as legacy's `setKnobIndicatorLevel` left it.
+	std::optional<bind::KnobIndicators> pending_indicators_;
+	/// The indicators last declared.
+	std::optional<bind::KnobIndicators> indicators_shown_;
+	/// A CC's rename asked for: the next frame restarts the normal-rate blink, lit, as `main`'s `openUI` restarts it
+	/// on the way into `RenameMidiCCUI` (and a refused rename's focus coming back does the same).
+	bool restart_normal_blink_ = false;
 	/// @brief A value a press or a held knob's turn drew straight while the song plays.
 	struct PressScreen {
 		project::ParamAddress address;
@@ -629,6 +652,8 @@ private:
 	/// When a plain SCALE press came in, kept while SCALE is held (the scale-button mode, under which the editors' and
 	/// the sidebar's pads take no press): its release toggles scale mode if it comes within the hold time.
 	std::optional<uint32_t> scale_pressed_ms_;
+	/// SCALE held: the default root note's flash (`main`'s `DEFAULT_ROOT_NOTE` timer).
+	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	/// When SCALE pressed on a kit began KIT's alert blink: it blinks for `services::GlobalControls::kAlertMs`, as
 	/// `indicator_leds::indicateAlertOnLed` blinks it.
 	std::optional<uint32_t> kit_alert_from_ms_;

@@ -72,8 +72,6 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .colour =
 		        pad_colour(clip.getMainColourFromY(pitch, row != nullptr ? row->getColourOffset(&clip) : int8_t{0})),
 		    .root_note = !kit && deluge::music::same_pitch_class(pitch, key.root),
-		    .default_root_flash = !kit && InstrumentClipMinder::flashDefaultRootNoteOn
-		                          && deluge::music::same_pitch_class(pitch, InstrumentClipMinder::defaultRootNote),
 		    .default_root = !kit && deluge::music::same_pitch_class(pitch, InstrumentClipMinder::defaultRootNote),
 		    .selected_drum = kit && drum != nullptr && drum == selected,
 		    .mute_learned = drum != nullptr && drum->muteMIDICommand.containsSomething(),

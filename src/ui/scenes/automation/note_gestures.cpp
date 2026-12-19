@@ -21,10 +21,10 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
@@ -32,8 +32,13 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/clip_notices.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/quantize_gesture.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
@@ -111,7 +116,8 @@ void AutomationScene::make_selected_row() {
 	if (pitch == nullptr) {
 		return;
 	}
-	if (const std::optional<project::NoteRowAddress> made = ports_->note_row_edits->create_row(*pitch)) {
+	if (const std::optional<project::NoteRowAddress> made =
+	        services::made_row(ports_->note_row_edits->create_row(*pitch))) {
 		s->select_row(selected->y, *made);
 	}
 }
@@ -222,6 +228,10 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		quantize_.release(*context_.clip, s != nullptr && s->auditioning(), *ports_->clip_commands);
 	}
 	auditions.show(press, done, /*again=*/true);
+	// After the drum's selection, which resets the LEDs.
+	if (done.alert_session && controls_ != nullptr) {
+		controls_->alert_session(ctx.now_ms);
+	}
 	follow_model();
 	return repainted();
 }
@@ -240,7 +250,7 @@ Result AutomationScene::enter_note_editor() {
 		if (const std::optional<services::SelectedRow> selected = selected_row()) {
 			if (const std::optional<int32_t> scroll =
 			        ports_->velocity_facts->scroll_to_selected_drum(*context_.clip, selected->y)) {
-				ports_->note_row_edits->scroll_rows(*context_.clip, *scroll);
+				services::show_shown(*s, ports_->note_row_edits->scroll_rows(*context_.clip, *scroll).shown);
 			}
 		}
 	}
@@ -309,8 +319,10 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 		if (!slot) {
 			return;
 		}
-		const std::optional<bind::PlacedNote> placed =
+		const std::expected<std::optional<bind::PlacedNote>, bind::ErrorCode> place =
 		    ports_->note_writes->place(selected->row, square.start, square.width, velocity);
+		services::show_error(place);
+		const std::optional<bind::PlacedNote> placed = place.value_or(std::nullopt);
 		if (!placed) {
 			(void)s->release(*slot);
 			return;
@@ -356,14 +368,25 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 	// highest takes it.
 	services::EditPress& held = s->at(*slot);
 	held.delete_on_release = false;
-	if (square.kind == bind::SquareKind::Blurred) {
-		held.velocity = ports_->velocity_edits->scale(square.notes, velocity).value_or(held.velocity);
-	}
-	else {
-		(void)ports_->velocity_edits->set(square.notes, velocity);
-		held.velocity = velocity;
-	}
+	held.velocity = set_square_velocity(*s, square, velocity).value_or(held.velocity);
 	editor->shown = velocity;
+}
+
+std::optional<uint8_t> AutomationScene::set_square_velocity(services::NoteEditSession& s,
+                                                            const bind::VelocitySquare& square, uint8_t velocity) {
+	// The velocity editor draws the value; the readout says only which way mixed notes went.
+	if (square.kind == bind::SquareKind::Blurred) {
+		const std::optional<bind::ScaledVelocity> scaled = ports_->velocity_edits->scale(square.notes, velocity);
+		if (!scaled) {
+			return std::nullopt;
+		}
+		services::show_velocity(s.readout(), scaled->seen, 0, /*value_shown_elsewhere=*/true);
+		return scaled->mean;
+	}
+	if (const std::optional<bind::SeenVelocity> seen = ports_->velocity_edits->set(square.notes, velocity)) {
+		services::show_velocity(s.readout(), *seen, 0, /*value_shown_elsewhere=*/true);
+	}
+	return velocity;
 }
 
 void AutomationScene::second_press(services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row,
@@ -385,13 +408,7 @@ void AutomationScene::second_press(services::NoteEditSession& s, NoteEditor& edi
 		const uint8_t mid = velocity_midpoint(y, editor.held_pad ? editor.held_pad->y : y);
 		// The held press now edits its note: its release keeps it, and sounds the new velocity.
 		first.delete_on_release = false;
-		if (square.kind == bind::SquareKind::Blurred) {
-			first.velocity = ports_->velocity_edits->scale(square.notes, mid).value_or(first.velocity);
-		}
-		else {
-			(void)ports_->velocity_edits->set(square.notes, mid);
-			first.velocity = mid;
-		}
+		first.velocity = set_square_velocity(s, square, mid).value_or(first.velocity);
 		editor.shown = mid;
 		return;
 	}
@@ -453,6 +470,8 @@ void AutomationScene::end_press(services::PressSlot slot, const UiContext& ctx) 
 	}
 	const bool last = s->count() == 0;
 	if (ports_->note_holds != nullptr) {
+		// The probability editor's permanent popup goes with the press.
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 		ports_->note_holds->release(released->y, last);
 	}
 	if (last && ports_->velocity_edits != nullptr) {
@@ -473,6 +492,7 @@ void AutomationScene::end_note_presses(const UiContext& /*ctx*/) {
 		const std::optional<services::EditPress> released = s->release(static_cast<services::PressSlot>(i));
 		const bool last = s->count() == 0;
 		if (released && ports_->note_holds != nullptr) {
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 			ports_->note_holds->release(released->y, last);
 		}
 		if (last && ports_->velocity_edits != nullptr) {
@@ -486,9 +506,8 @@ void AutomationScene::end_note_presses(const UiContext& /*ctx*/) {
 
 Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
 	services::NoteEditSession* s = edit_session();
-	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
 	bind::NoteEdits* notes = ports_ != nullptr ? ports_->note_edits : nullptr;
-	if (s == nullptr || edits == nullptr || notes == nullptr || fold_press_count() != 0) {
+	if (s == nullptr || notes == nullptr || fold_press_count() != 0) {
 		return handled();
 	}
 	const bool pressed = s->count() != 0;
@@ -498,14 +517,14 @@ Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
 		return handled();
 	}
 	if (pressed) {
-		if (const std::optional<project::NoteParam> param = edits->probability_or_iterance(offset)) {
+		if (const std::optional<project::NoteParam> param = s->readout().probability_or_iterance(offset)) {
 			const auto targets = s->note_targets();
-			notes->change_notes(targets, {.param = *param, .offset = offset, .through_custom = false});
+			services::turn_notes(*notes, *s, targets, {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	else if (const std::optional<services::SelectedRow> row = selected_row()) {
-		if (const std::optional<project::RowParam> param = edits->row_probability_or_iterance(offset)) {
-			notes->change_row(row->row, {.param = *param, .offset = offset, .through_custom = false});
+		if (const std::optional<project::RowParam> param = s->readout().row_probability_or_iterance(offset)) {
+			services::turn_row(*notes, *s, row->row, {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	// The popup comes and goes over the screen: a press's velocity stays drawn beneath it, as the view draws nothing
@@ -549,7 +568,7 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	if ((idle() && ctx.held.has(ButtonId::YEnc)) || (x_held && ctx.held.has(ButtonId::Clip) && !pressed && !auditioning)
 	    || (x_held && auditioning && !pressed)) {
 		if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->rotate(selected->row, offset);
+			services::show_rotation(ports_->note_row_edits->rotate(selected->row, offset));
 		}
 		return repainted();
 	}
@@ -560,7 +579,7 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	if (auditioning && !pressed) {
 		// The auditioned row's length.
 		if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms);
+			services::show_row_steps(ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms));
 		}
 		return repainted();
 	}
@@ -568,7 +587,8 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 		// The held notes' velocities, a step a detent.
 		if (!s->turns_blocked(services::TurnAxis::HORIZONTAL) && ports_->note_edits != nullptr) {
 			const auto targets = s->note_targets();
-			ports_->note_edits->change_notes(targets, {.param = project::NoteParam::VELOCITY, .offset = offset});
+			services::turn_notes(*ports_->note_edits, *s, targets,
+			                     {.param = project::NoteParam::VELOCITY, .offset = offset});
 			// The turn draws the screen again with the default velocity.
 			if (NoteEditor* editor = note_editor()) {
 				editor->shown.reset();

@@ -74,6 +74,7 @@ using deluge::ui::scenes::menu::ValueText;
 using deluge::ui::scenes::menu::ValueTextUse;
 using deluge::ui::scenes::services::EditPress;
 using deluge::ui::scenes::services::NoteEditSession;
+using deluge::ui::scenes::services::NoteSurface;
 using String = deluge::l10n::String;
 using deluge::test::matchers::address_of;
 
@@ -96,14 +97,18 @@ constexpr project::NoteRowAddress kRow{.clip = project::ClipId{1}, .row = projec
 /// @brief The held note.
 constexpr project::NoteSpan kNote{.row = kNoteRow, .pos = 48, .length = 0};
 
-/// @brief A recording port and a session holding a note (`kNote`) and an audition (`kRow`), and a context over them.
+/// @brief A recording port and a session holding a note (`kNote`) and an audition (`kRow`) under a menu editor, as the
+///        menu stacked at its root lays them, and a context over them.
 struct Leaves {
 	spec::RecordingNoteEdits edits;
 	NoteEditSession session;
 	menu::MenuContext ctx{};
 
 	/// @param note Whether the session holds the note. @param row The row the session's audition selects, if any.
-	explicit Leaves(bool note = true, std::optional<project::RowAddress> row = project::RowAddress{kRow}) {
+	/// @param editor The menu editor that takes note edits.
+	explicit Leaves(bool note = true, std::optional<project::RowAddress> row = project::RowAddress{kRow},
+	                NoteSurface editor = NoteSurface::MENU_NOTE) {
+		session.take(editor);
 		if (note) {
 			(void)session.press(EditPress{.x = 3, .y = 1, .row = kNoteRow, .pos = kNote.pos});
 			edits.probabilities[kNote] = project::kProbabilityValueCount; // a note is under the press
@@ -134,9 +139,9 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 		expect(l.edits.calls).to_equal(std::vector<std::string>{"velocity 1.2@48"});
 
 		bindings::adjust(nodes::note_velocity, l.ctx, 7);
-		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 +7"});
+		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 +7 change"});
 		bindings::adjust(nodes::note_velocity, l.ctx, -3);
-		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 -3"});
+		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 -3 change"});
 	});
 
 	it("reads and adjusts note_editor_probability on the held note, offset unchanged", _ {
@@ -144,7 +149,7 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 		l.edits.probabilities[kNote] = 15;
 		expect(bindings::read(nodes::note_editor_probability, l.ctx)).to_equal(int32_t(15));
 		bindings::adjust(nodes::note_editor_probability, l.ctx, 2);
-		expect(l.last()).to_equal(std::string{"change_notes PROBABILITY 1.2@48 +2"});
+		expect(l.last()).to_equal(std::string{"change_notes PROBABILITY 1.2@48 +2 change"});
 	});
 
 	it("reads note_iterance as a preset index", _ {
@@ -159,7 +164,7 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 		expect(bindings::read(nodes::note_iterance, l.ctx)).to_equal(int32_t(deluge::project::kCustomIterancePreset));
 
 		bindings::adjust(nodes::note_iterance, l.ctx, 4);
-		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 +4"});
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 +4 change"});
 	});
 
 	it("reads and adjusts note_fill on the held note, offset unchanged", _ {
@@ -167,36 +172,37 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 		l.edits.fills[kNote] = project::FillMode::NOT_FILL;
 		expect(bindings::read(nodes::note_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::NOT_FILL)));
 		bindings::adjust(nodes::note_fill, l.ctx, 1);
-		expect(l.last()).to_equal(std::string{"change_notes FILL 1.2@48 +1"});
+		expect(l.last()).to_equal(std::string{"change_notes FILL 1.2@48 +1 change"});
 	});
 
 	it("reads and adjusts the note-row leaves on the selected row", _ {
-		Leaves l;
+		Leaves l{true, project::RowAddress{kRow}, NoteSurface::MENU_NOTE_ROW};
 		l.edits.row_probabilities[project::RowAddress{kRow}] = 11;
 		expect(bindings::read(nodes::note_row_probability, l.ctx)).to_equal(int32_t(11));
 		bindings::adjust(nodes::note_row_probability, l.ctx, 6);
-		expect(l.last()).to_equal(std::string{"change_row PROBABILITY 1.3 +6"});
+		expect(l.last()).to_equal(std::string{"change_row PROBABILITY 1.3 +6 change"});
 
 		l.row_iterance(Iterance{3, 0b100}); // preset 7, "3of3"
 		expect(bindings::read(nodes::note_row_iterance, l.ctx)).to_equal(int32_t(7));
 		bindings::adjust(nodes::note_row_iterance, l.ctx, -2);
-		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 -2"});
+		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 -2 change"});
 
 		l.edits.row_fills[project::RowAddress{kRow}] = project::FillMode::FILL;
 		expect(bindings::read(nodes::note_row_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::FILL)));
 		bindings::adjust(nodes::note_row_fill, l.ctx, 1);
-		expect(l.last()).to_equal(std::string{"change_row FILL 1.3 +1"});
+		expect(l.last()).to_equal(std::string{"change_row FILL 1.3 +1 change"});
 	});
 
 	it("shows a pitch with no row as the row a write would make, asking the port nothing", _ {
-		Leaves l{true, project::RowAddress{project::PitchRow{.clip = project::ClipId{1}, .pitch = 64}}};
+		Leaves l{true, project::RowAddress{project::PitchRow{.clip = project::ClipId{1}, .pitch = 64}},
+		         NoteSurface::MENU_NOTE_ROW};
 		expect(bindings::read(nodes::note_row_probability, l.ctx)).to_equal(int32_t(project::kProbabilityValueCount));
 		expect(bindings::read(nodes::note_row_iterance, l.ctx)).to_equal(int32_t(project::kIterancePresetOff));
 		expect(bindings::read(nodes::note_row_fill, l.ctx)).to_equal(int32_t(std::to_underlying(project::FillMode::OFF)));
 		expect(l.edits.calls.empty()).to_be_true();
 
 		bindings::adjust(nodes::note_row_probability, l.ctx, -1);
-		expect(l.last()).to_equal(std::string{"change_row PROBABILITY 1:p64 -1"});
+		expect(l.last()).to_equal(std::string{"change_row PROBABILITY 1:p64 -1 change"});
 	});
 
 	it("turns every held note and marks them turned, so none deletes on its release", _ {
@@ -204,7 +210,7 @@ describe note_nodes_port("scenes::menu note editor/note-row editor: the port's r
 		(void)l.session.press(EditPress{.x = 3, .y = 1, .row = kNoteRow, .pos = 48, .delete_on_release = true});
 		(void)l.session.press(EditPress{.x = 9, .y = 4, .row = kRow, .pos = 144, .delete_on_release = true});
 		bindings::adjust(nodes::note_velocity, l.ctx, 1);
-		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 1.3@144 +1"});
+		expect(l.last()).to_equal(std::string{"change_notes VELOCITY 1.2@48 1.3@144 +1 change"});
 		expect(l.session.count()).to_equal(size_t{2});
 		for (const auto& press : l.session.presses()) {
 			if (press.has_value()) {
@@ -355,12 +361,12 @@ describe note_nodes_custom_iterance("scenes::menu note editor/note-row editor: c
 		// divisor 5, steps 0b10101 (bits 0, 2, 4). Narrowing to divisor 3 masks to bits 0..2: 0b101.
 		l.note_iterance(Iterance{5, 0b10101});
 		bindings::write(nodes::note_iterance_divisor, ctx, 3);
-		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =3/5"});
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =3/5 change"});
 
 		// OFF -> 1of1 (divisor 1, steps 0b1) before the mask is computed.
 		l.note_iterance(project::kIteranceOff);
 		bindings::write(nodes::note_iterance_divisor, ctx, 1);
-		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =1/1"});
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =1/1 change"});
 	});
 
 	it("reads each step's bit, converting OFF to 1of1 first", _ {
@@ -383,12 +389,12 @@ describe note_nodes_custom_iterance("scenes::menu note editor/note-row editor: c
 		// divisor 5, steps 0b10101; index 1 (bit 2) is currently clear -- set it.
 		l.note_iterance(Iterance{5, 0b10101});
 		bindings::write(nodes::note_iterance_step_2, ctx, 1);
-		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =5/23"});
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =5/23 change"});
 
 		// Same starting value; index 0 (bit 1) is currently set -- clear it.
 		l.note_iterance(Iterance{5, 0b10101});
 		bindings::write(nodes::note_iterance_step_1, ctx, 0);
-		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =5/20"});
+		expect(l.last()).to_equal(std::string{"change_notes ITERANCE 1.2@48 =5/20 change"});
 	});
 
 	it("shows a step relevant only under the divisor, or index 0 while iterance is off", _ {
@@ -407,7 +413,7 @@ describe note_nodes_custom_iterance("scenes::menu note editor/note-row editor: c
 	});
 
 	it("mirrors every one of the above on the selected row", _ {
-		Leaves l;
+		Leaves l{true, project::RowAddress{kRow}, NoteSurface::MENU_NOTE_ROW};
 		const menu::MenuContext& ctx = l.ctx;
 
 		l.row_iterance(Iterance{4, 0b1010});
@@ -416,10 +422,10 @@ describe note_nodes_custom_iterance("scenes::menu note editor/note-row editor: c
 		expect(bindings::read(nodes::note_row_iterance_step_1, ctx)).to_equal(int32_t(0)); // bit 0 clear
 
 		bindings::write(nodes::note_row_iterance_divisor, ctx, 2);
-		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 =2/2"});
+		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 =2/2 change"});
 
 		bindings::write(nodes::note_row_iterance_step_1, ctx, 1);
-		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 =4/11"});
+		expect(l.last()).to_equal(std::string{"change_row ITERANCE 1.3 =4/11 change"});
 
 		// Beyond the OFF case: an ordinary divisor, same as the note family's own check above.
 		l.row_iterance(Iterance{3, 0b101}); // divisor 3

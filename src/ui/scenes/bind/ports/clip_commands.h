@@ -7,10 +7,26 @@
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
 
 namespace deluge::ui::scenes::bind {
+
+/// @brief Why a clip's length did not double.
+enum class DoubleRefusal : uint8_t {
+	NothingThere, ///< no such clip
+	MaxLength,    ///< the clip is past half the longest a clip may be
+	Failed,       ///< the doubling ran into `error`
+};
+/// @brief A refused doubling: why, and the error where it failed.
+struct DoubleFailure {
+	DoubleRefusal why = DoubleRefusal::NothingThere;
+	ErrorCode error{};
+	bool operator==(const DoubleFailure&) const = default;
+};
+/// @brief A doubling: done, or why not.
+using DoubleResult = std::expected<void, DoubleFailure>;
 
 /// @brief The clip screen's commands beyond `ClipEdits`: what the instrument clip and automation views both run.
 ///        Scale mode, the key, the instrument buttons and the colour shift are `ClipEdits`' (`enter_scale_mode`,
@@ -50,8 +66,8 @@ public:
 	/// @return Whether it ended: false while another audition is held, or for a clip not the current one.
 	virtual bool stop_quantize(project::ClipAddress clip) = 0;
 	/// @brief @p clip's length doubled, its notes repeated (SHIFT + the length's shortcut).
-	/// @return Whether it doubled; false at the longest a clip may be, which shows the limit instead.
-	virtual bool double_length(project::ClipAddress clip) = 0;
+	/// @return Done, or why not: no such clip, the longest a clip may be already, or the error the doubling ran into.
+	virtual DoubleResult double_length(project::ClipAddress clip) = 0;
 	/// @brief The menu opened at the note editor on @p clip; the scene does what goes with it.
 	/// @return Whether the menu opened.
 	virtual bool open_note_editor(project::ClipAddress clip) = 0;

@@ -9,7 +9,6 @@
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -20,7 +19,6 @@
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
@@ -56,12 +54,10 @@
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "util/audio_format_helpers.h"
 #include "util/c_string.h"
 #include "util/exceptions.h"
-#include "util/notify.h"
-
-#include <etl/string.h>
 
 import std.compat;
 import deluge.music.core;
@@ -270,67 +266,67 @@ void read_note_rows(Deserializer& reader, std::vector<CopiedRow>& rows) {
 
 class HostNoteClipboard final : public bind::NoteClipboard {
 public:
-	bool copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
+	bind::CopyResult copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
 		return copy(window, selected_drum_only, nullptr);
 	}
 
-	bool paste_notes(bind::ClipWindow window, bool overwrite) override {
+	bind::PasteResult paste_notes(bind::ClipWindow window, bool overwrite) override {
 		return paste(window, {.overwrite = overwrite}, false);
 	}
 
-	bool copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+	bind::CopyResult copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
 		knob_.forget();
 		if (window.start == window.end) {
-			return false;
+			return bind::CopyResult::Skipped;
 		}
 		const std::optional<project::ParamAddress> address = gui::ui::root_knobs::knob_address(mod_encoder);
 		if (!address) {
-			return false;
+			return bind::CopyResult::Skipped;
 		}
 		// The knob's param as a read shows it: the take's while the arrangement records the clip.
 		return copy_lane(knob_, bridge::lane_following_take(*currentSong, *address), window.start, window.end);
 	}
 
-	bool paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+	bind::PasteResult paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
 		if (!knob_.holds()) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NO_AUTOMATION_TO_PASTE, 0, false);
-			return false;
+			return bind::PasteResult::NothingToPaste;
 		}
 		if (window.end == window.start) {
-			return false;
+			return bind::PasteResult::Skipped;
 		}
 		// The knob's param, made where it is a cable not made yet, in the take while the arrangement records.
 		const std::optional<project::ParamAddress> address = gui::ui::root_knobs::knob_address(mod_encoder);
 		// A page past the clip's end, or its kit row's, which a longer row lets the grid scroll to, has nothing of the
 		// automation to paste onto (#5425's f751ab258)
 		if (address && window.start >= automation::effective_length(*address, automation::lane_shown(*address))) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION, 0, false);
-			return false;
+			return bind::PasteResult::Refused;
 		}
 		if (!address || !paste_lane(knob_, *address, window.start, window.end, edits::SetParamValue::Resolve::WRITE)) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION, 0, false);
-			return false;
+			return bind::PasteResult::Refused;
 		}
-		pasted_automation();
-		return true;
+		// a playing song's automation read again
+		if (playbackHandler.isEitherClockActive()) {
+			currentPlaybackMode->reversionDone();
+		}
+		return bind::PasteResult::Pasted;
 	}
 
 	[[nodiscard]] bool holds_notes() const override { return !notes_.rows.empty(); }
 	[[nodiscard]] bool holds_automation() const override { return knob_.holds(); }
 
 	/// @brief The window's notes copied, and written to @p writer as a pattern file when given.
-	bool copy(bind::ClipWindow window, bool selected_drum_only, Serializer* writer) {
+	bind::CopyResult copy(bind::ClipWindow window, bool selected_drum_only, Serializer* writer) {
 		if (writer != nullptr) {
 			writer->reset();
 		}
 		notes_.rows.clear();
 		InstrumentClip* clip = instrument_clip_at(window.clip);
 		if (clip == nullptr) {
-			return false;
+			return bind::CopyResult::Skipped;
 		}
 		notes_.width = window.end - window.start;
 		if (notes_.width == 0) {
-			return false;
+			return bind::CopyResult::Skipped;
 		}
 		notes_.scale_type = clip->getScaleType();
 		notes_.y_note_of_bottom_row = static_cast<int16_t>(clip->getYNoteFromYDisplay(0, currentSong));
@@ -338,25 +334,20 @@ public:
 			copy_rows(*clip, window, selected_drum_only);
 		} catch (deluge::exception&) {
 			notes_.rows.clear();
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-			return false;
+			return bind::CopyResult::OutOfMemory;
 		}
 		if (writer != nullptr) {
 			write_pattern_file(*writer, notes_);
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_PATTERN_SAVED, 0, false);
 		}
-		else {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NOTES_COPIED, 0, false);
-		}
-		return true;
+		return bind::CopyResult::Copied;
 	}
 
-	/// @brief A pattern file read into the notes clipboard, then pasted as @p paste says.
-	Error read(Deserializer& reader, bind::ClipWindow window, PatternPaste paste_as) {
+	/// @brief A pattern file read into the notes clipboard, then pasted as @p paste_as says.
+	PatternRead read(Deserializer& reader, bind::ClipWindow window, PatternPaste paste_as) {
 		reader.match('{');
 		notes_.rows.clear();
 		if (window.end == window.start) {
-			return Error::NONE;
+			return {};
 		}
 		try {
 			char const* tag = nullptr;
@@ -368,8 +359,7 @@ public:
 							std::string version;
 							reader.readTagOrAttributeValueString(version);
 							if (version != kPatternFileVersion) {
-								deluge::base::notify::notice(Error::INVALID_PATTERN_VERSION);
-								return Error::INVALID_PATTERN_VERSION;
+								return {.error = Error::INVALID_PATTERN_VERSION};
 							}
 						}
 						else if (!std::strcmp(tag, "scaleType")) {
@@ -389,11 +379,9 @@ public:
 			}
 		} catch (deluge::exception&) {
 			notes_.rows.clear();
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-			return Error::INSUFFICIENT_RAM;
+			return {.error = Error::INSUFFICIENT_RAM};
 		}
-		(void)paste(window, paste_as, true);
-		return Error::NONE;
+		return {.pasted = paste(window, paste_as, true), .copied_width = notes_.width};
 	}
 
 	/// @brief Every clipboard emptied.
@@ -460,19 +448,19 @@ private:
 
 	/// @brief The notes clipboard pasted over @p window as @p paste_as says, in a `PATTERN_PASTE` step for a pattern
 	///        file (@p from_file), else a `NOTES_PASTE` step.
-	bool paste(bind::ClipWindow window, PatternPaste paste_as, bool from_file) {
+	bind::PasteResult paste(bind::ClipWindow window, PatternPaste paste_as, bool from_file) {
 		if (notes_.rows.empty()) {
-			return false;
+			return bind::PasteResult::NothingToPaste;
 		}
 		InstrumentClip* clip = instrument_clip_at(window.clip);
 		if (clip == nullptr) {
-			return false;
+			return bind::PasteResult::Skipped;
 		}
 		const int32_t start = window.start;
 		int32_t end = window.end;
 		const int32_t width = end - start;
 		if (width == 0) {
-			return false;
+			return bind::PasteResult::Skipped;
 		}
 		const ScaleType pasted_scale = clip->getScaleType();
 		float scale_factor = static_cast<float>(width) / static_cast<uint32_t>(notes_.width);
@@ -573,15 +561,11 @@ private:
 		}
 
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-		uiNeedsRendering(&instrumentClipRootView());
-		if (paste_as.preview_only) {
-			show_preview_widths();
-		}
-		else {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		if (!paste_as.preview_only) {
 			actionLogger.closeAction(ActionType::PATTERN_PASTE);
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NOTES_PASTED, 0, false);
 		}
-		return true;
+		return bind::PasteResult::Pasted;
 	}
 
 	/// @brief @p copied pasted onto @p row over [@p start, @p end) in @p step.
@@ -598,41 +582,20 @@ private:
 		(void)edits::apply_clip_length(ctx, edit, project::ClipId{clip.id()}, static_cast<uint32_t>(length));
 	}
 
-	/// @brief A preview's popup: the pattern's width and the view's zoom as note lengths, when they differ.
-	void show_preview_widths() const {
-		const uint32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-		const int32_t copied_zoom = notes_.width / kDisplayWidth;
-		if (copied_zoom == static_cast<int32_t>(zoom)) {
-			return;
-		}
-		char buffer[29];
-		etl::string<30> from;
-		etl::string<30> to;
-		currentSong->getNoteLengthName(from, copied_zoom, "-notes", true);
-		currentSong->getNoteLengthName(to, zoom, "-notes", true);
-		snprintf(buffer, sizeof(buffer), "%s -> %s", from.data(), to.data());
-		(void)deluge::base::notify::notice_popup(buffer, 0, false);
-	}
+	/// @brief The paste ran out of memory, and stops where it got to.
+	static bind::PasteResult out_of_memory() { return bind::PasteResult::OutOfMemory; }
 
-	/// @brief The paste ran out of memory: said so, and the paste stops where it got to.
-	static bool out_of_memory() {
-		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-		return false;
-	}
-
-	/// @brief @p lane's automation over [@p start, @p end) copied into @p into; a popup says whether there was any.
-	static bool copy_lane(AutomationClip& into, const std::optional<bridge::LaneTarget>& lane, int32_t start,
-	                      int32_t end) {
+	/// @brief @p lane's automation over [@p start, @p end) copied into @p into.
+	static bind::CopyResult copy_lane(AutomationClip& into, const std::optional<bridge::LaneTarget>& lane,
+	                                  int32_t start, int32_t end) {
 		if (lane && lane->auto_param != nullptr) {
 			::deluge::automation::copy(*lane, start, end, &into.copied(), bridge::isCableCollection(lane->collection),
 			                           ::deluge::automation::loop_length_of(*lane));
 			if (into.holds()) {
-				(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_AUTOMATION_COPIED, 0, false);
-				return true;
+				return bind::CopyResult::Copied;
 			}
 		}
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NO_AUTOMATION_TO_COPY, 0, false);
-		return false;
+		return bind::CopyResult::NothingToCopy;
 	}
 
 	/// @brief @p from pasted onto @p lane over [@p start, @p end), scaled to it, found as @p resolve says.
@@ -642,14 +605,6 @@ private:
 		edits::Context ctx{*currentSong, currentSong->project};
 		edits::PasteParamAutomation paste{lane, start, end, scale_factor, &from.copied(), resolve};
 		return edits::apply(ctx, paste) == Error::NONE;
-	}
-
-	/// @brief The popup after an automation paste, and a playing song's automation re-read.
-	static void pasted_automation() {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_AUTOMATION_PASTED, 0, false);
-		if (playbackHandler.isEitherClockActive()) {
-			currentPlaybackMode->reversionDone();
-		}
 	}
 
 	CopiedNotes notes_;
@@ -687,27 +642,23 @@ bind::ClipWindow shown_clip_window() {
 	        .end = song_clip_timeline().pos_from_square(kDisplayWidth)};
 }
 
-bool copy_shown_notes() {
-	return gestures().copy_notes(shown_clip_window(), false);
-}
-
-bool paste_shown_notes(bool overwrite) {
-	return gestures().paste_notes(shown_clip_window(), overwrite);
-}
-
 bool copy_knob_automation(uint8_t mod_encoder) {
-	return gestures().copy_automation(shown_clip_window(), mod_encoder);
+	const bind::CopyResult result = gestures().copy_automation(shown_clip_window(), mod_encoder);
+	deluge::ui::scenes::services::show_copy(result, deluge::ui::scenes::services::ClipboardWhat::Automation);
+	return result == bind::CopyResult::Copied;
 }
 
 bool paste_knob_automation(uint8_t mod_encoder) {
-	return gestures().paste_automation(shown_clip_window(), mod_encoder);
+	const bind::PasteResult result = gestures().paste_automation(shown_clip_window(), mod_encoder);
+	deluge::ui::scenes::services::show_paste(result, deluge::ui::scenes::services::ClipboardWhat::Automation);
+	return result == bind::PasteResult::Pasted;
 }
 
-void write_pattern(Serializer& writer, bind::ClipWindow window, bool selected_drum_only) {
-	(void)host().copy(window, selected_drum_only, &writer);
+bind::CopyResult write_pattern(Serializer& writer, bind::ClipWindow window, bool selected_drum_only) {
+	return host().copy(window, selected_drum_only, &writer);
 }
 
-Error read_pattern(Deserializer& reader, bind::ClipWindow window, PatternPaste paste) {
+PatternRead read_pattern(Deserializer& reader, bind::ClipWindow window, PatternPaste paste) {
 	return host().read(reader, window, paste);
 }
 

@@ -383,8 +383,8 @@ public:
 	/// (`TrackEdits::navigate_preset`), whose dispatch reads the card for a synth or kit.
 	static void commandChangeClipPreset(int8_t offset) {
 		currentUIMode = UI_MODE_NONE;
-		deluge::gui::shell_host::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = subject->id()},
-		                                                       offset);
+		(void)deluge::gui::shell_host::track_edits().navigate_preset(
+		    deluge::project::ClipAddress{.clip_id = subject->id()}, offset);
 	}
 
 	/// The held clip's track changed by the type button @p b: the session scene's press into the host

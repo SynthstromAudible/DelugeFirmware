@@ -1,6 +1,8 @@
 #include "ui/scenes/services/auditions.h"
+#include "base/notify/notice_queue.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_holds.h"
+#include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
 import std.compat;
 
@@ -78,12 +80,12 @@ void Auditions::start(const bind::AuditionPress& press, const bind::AuditionFact
 	voices_->enter_auditioning();
 	const bool note_code = !press.note_editor;
 	if (note_code) {
-		voices_->show(press.clip, press.y);
+		name(press.clip, press.y);
 	}
 	voices_->pressed(press.clip, press.y, row_changed);
 	// Again after a kit's drum selection, which redraws the screen.
 	if (note_code) {
-		voices_->show(press.clip, press.y);
+		name(press.clip, press.y);
 	}
 }
 
@@ -98,19 +100,20 @@ void Auditions::finish(const bind::AuditionPress& press, const bind::AuditionTar
 			voices_->silence(press.clip, press.y);
 		}
 	}
-	voices_->cancel_popup();
+	// A row edit's popup goes with the release.
+	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 	some_ended(press.clip, !press.keep_row);
 	voices_->close_row_edits();
 }
 
 void Auditions::show(const bind::AuditionPress& press, const AuditionOutcome& done, bool again) {
 	if (done.note_code && again) {
-		voices_->show(press.clip, press.y);
+		name(press.clip, press.y);
 	}
-	// After the drum's selection, which resets the LEDs.
-	if (done.alert_session) {
-		voices_->alert_session();
-	}
+}
+
+void Auditions::name(project::ClipAddress clip, uint8_t y) {
+	show_shown(*session_, voices_->shown(clip, y));
 }
 
 std::optional<AuditionVelocity> Auditions::velocity(project::ClipAddress clip, uint8_t y) {
@@ -172,7 +175,7 @@ void Auditions::some_ended(project::ClipAddress clip, bool reselect) {
 		if (held[y]) {
 			// The lowest row still held is named and selected, in place of the one let go.
 			if (reselect) {
-				voices_->show(clip, y);
+				name(clip, y);
 				voices_->select(clip, y);
 			}
 			return;
@@ -180,6 +183,13 @@ void Auditions::some_ended(project::ClipAddress clip, bool reselect) {
 	}
 	session_->set_silent(false);
 	voices_->auditions_ended();
+	// The note's popup goes with the auditions, unless the automation view's held pads keep it.
+	const std::optional<NoteSurface> owner = session_->owner();
+	const bool automation_holds =
+	    (owner == NoteSurface::AUTOMATION_NOTES || owner == NoteSurface::AUTOMATION_PARAMS) && session_->count() != 0;
+	if (!automation_holds && session_->readout().up()) {
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	}
 }
 
 void Auditions::cancel_all(project::ClipAddress clip) {

@@ -32,6 +32,8 @@
 #include "project/song.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
+#include "ui/scenes/bind/ports/error_code.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -46,6 +48,8 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
+#include "base/error.h"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -55,6 +59,7 @@
 
 #include "support/host_flash.h"
 #include "support/oracle_table.h"
+#include "support/popup_capture.h"
 #include "support/reset_witness.h"
 #include "support/song_fixture.h"
 #include "ui/widgets/core/input.h"
@@ -1173,6 +1178,32 @@ describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
 			expect(std::tuple{static_cast<int>(key.owner.kind), key.owner.id, key.clip_id})
 			    .to_equal(std::tuple{static_cast<int>(deluge::project::OwnerId::Kind::INSTRUMENT), *f.instrument->id(),
 			                         std::optional<uint32_t>{f.clip->id()}});
+		}
+	});
+
+	it("says why a reset was refused: a recording in progress, or the error it ran into", _ {
+		const auto said = [](deluge::ui::scenes::bind::ResetRefusal refusal) {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			deluge::ui::scenes::bind::test::RecordingWrites writes;
+			writes.accept = false;
+			writes.refusal = refusal;
+			spec::SongFixture f = spec::make_synth_song();
+			MenuContext ctx = context_of(f);
+			ctx.ports.writes = &writes;
+			(void)context_menu::descriptor(DescriptorId::ResetParamValues).accept(ctx, 0);
+			return popups.events();
+		};
+		const std::vector<deluge::ui::scenes::spec::PopupEvent> recording = said({.recording = true});
+		expect(recording.size()).to_equal(std::size_t{1});
+		if (recording.size() == 1) {
+			expect(recording.front().text).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_RECORDING_IN_PROGRESS)});
+		}
+		const std::vector<deluge::ui::scenes::spec::PopupEvent> failed = said(
+		    {.error = deluge::ui::scenes::bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)}});
+		expect(failed.size()).to_equal(std::size_t{1});
+		if (failed.size() == 1) {
+			expect(static_cast<int>(failed.front().kind))
+			    .to_equal(static_cast<int>(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE));
 		}
 	});
 

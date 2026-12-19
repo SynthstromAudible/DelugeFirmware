@@ -31,6 +31,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/knob_indicators.h"
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/automation_edits.h"
@@ -137,6 +138,8 @@ using deluge::ui::shell::ShellConfig;
 using deluge::ui::shell::SurfaceRole;
 using deluge::ui::shell::UiContext;
 using deluge::ui::shell::UiEvent;
+
+extern "C" void deluge_control_set_indicator(uint8_t which, const uint8_t* levels, uint8_t count) noexcept;
 
 namespace {
 
@@ -1871,7 +1874,7 @@ describe rename_cc_oracle("scenes::rename a MIDI CC's rename against RenameMidiC
 		const auto lit = [] {
 			std::string out;
 			for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
-				out += std::format("{} ", indicator_leds::knobIndicatorLevels[k]);
+				out += std::format("{} ", deluge::ui::test::indicator_level(k));
 			}
 			for (const indicator_leds::LED led : indicator_leds::modLed) {
 				out += indicator_leds::ledStates[static_cast<int32_t>(led)] ? '1' : '0';
@@ -1879,8 +1882,12 @@ describe rename_cc_oracle("scenes::rename a MIDI CC's rename against RenameMidiC
 			return out;
 		};
 		const std::string before = lit();
+		// The indicators dark behind both writers' backs, legacy's shadow naming a level of its own, so only indicators drawn
+		// afresh show again.
+		constexpr std::array<uint8_t, 4> kDark{};
 		for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
 			indicator_leds::knobIndicatorLevels[k] = 99;
+			deluge_control_set_indicator(static_cast<uint8_t>(k), kDark.data(), static_cast<uint8_t>(kDark.size()));
 		}
 		for (const indicator_leds::LED led : indicator_leds::modLed) {
 			indicator_leds::ledStates[static_cast<int32_t>(led)] = !indicator_leds::ledStates[static_cast<int32_t>(led)];

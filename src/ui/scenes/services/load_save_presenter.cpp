@@ -108,6 +108,14 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 			base::notify::notice_string(saved_string_for(saved->what), Notice::Kind::Console);
 		}
 		return;
+	case OutcomeKind::FileDeleteEnded:
+		// `main`'s popups for a delete menu's end, whichever screen is up by the time the card answers.
+		if (const auto* removed = base::notify::payload_of<base::notify::FlagOutcome>(outcome)) {
+			base::notify::notice_string(id_of(removed->on ? l10n::String::STRING_FOR_FILE_DELETED
+			                                              : l10n::String::STRING_FOR_ERROR_DELETING_FILE),
+			                            Notice::Kind::Text);
+		}
+		return;
 	case OutcomeKind::Failed: {
 		const auto* failed = base::notify::payload_of<base::notify::FailureOutcome>(outcome);
 		if (failed == nullptr) {

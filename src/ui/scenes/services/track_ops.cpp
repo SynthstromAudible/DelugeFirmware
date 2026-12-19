@@ -4,6 +4,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
+#include "ui/scenes/services/track_notices.h"
 
 import std.compat;
 
@@ -19,7 +20,7 @@ void TrackOps::type_button(project::ClipAddress held, project::TrackKind kind, b
 		tracks->open_preset_browser(held, kind);
 		return;
 	}
-	(void)tracks->change_type(held, kind);
+	show_track_refusal(tracks->change_type(held, kind), TrackRefusalFrom::ChangeType);
 }
 
 bool TrackOps::select_turn(project::ClipAddress held, int8_t offset) {
@@ -27,7 +28,7 @@ bool TrackOps::select_turn(project::ClipAddress held, int8_t offset) {
 	if (tracks == nullptr) {
 		return false;
 	}
-	tracks->navigate_preset(held, offset);
+	show_track_refusal(tracks->navigate_preset(held, offset), TrackRefusalFrom::ChangeType);
 	return true;
 }
 
@@ -39,13 +40,16 @@ std::optional<bind::EditRefusal> TrackOps::type_button(project::TrackId track, p
 	}
 	// LOAD only browses presets for the types that have them; a MIDI or CV button with LOAD held changes the type.
 	if (load_held && (kind == project::TrackKind::SYNTH || kind == project::TrackKind::KIT)) {
-		tracks->open_track_preset_browser(track, kind);
+		show_track_refusal(tracks->open_track_preset_browser(track, kind), TrackRefusalFrom::ChangeType);
 		return std::nullopt;
 	}
 	const std::expected<void, bind::EditRefusal> changed = tracks->change_track_type(track, kind);
 	if (changed || changed.error() == bind::EditRefusal::Pending) {
 		return std::nullopt;
 	}
+	// An audio kind is refused before anything about the track, and silently: no type button asks for it.
+	show_track_refusal(changed.error(), kind == project::TrackKind::AUDIO ? TrackRefusalFrom::BecomeAudio
+	                                                                      : TrackRefusalFrom::ChangeType);
 	return changed.error();
 }
 

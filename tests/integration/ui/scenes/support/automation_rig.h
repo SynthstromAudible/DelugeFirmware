@@ -27,6 +27,7 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "support/differential/differential.h"
+#include "support/knob_indicators.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
@@ -95,12 +96,6 @@
 #include <vector>
 
 import deluge.ui.gfx.color;
-
-namespace indicator_leds {
-// The gold knobs' indicator levels as legacy's LEDs last set them (`indicator_leds.cpp`), which no header names.
-extern uint8_t knobIndicatorLevels[];
-extern bool knobIndicatorBipolar[];
-} // namespace indicator_leds
 
 namespace deluge::ui::test::automation {
 
@@ -331,8 +326,8 @@ inline std::string selection_text(const std::optional<deluge::project::PluginPar
 	if (detail::g_knob_levels) {
 		out += " knobs=";
 		for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
-			out += std::format("{}{}{}{}", k != 0 ? "," : "", indicator_leds::knobIndicatorLevels[k],
-			                   indicator_leds::knobIndicatorBipolar[k] ? "b" : "",
+			out += std::format("{}{}{}{}", k != 0 ? "," : "", deluge::ui::test::indicator_level(k),
+			                   deluge::ui::test::indicator_shown(k).bipolar ? "b" : "",
 			                   indicator_leds::isKnobIndicatorBlinking(k) ? "*" : "");
 		}
 	}

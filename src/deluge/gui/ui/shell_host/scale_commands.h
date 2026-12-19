@@ -18,7 +18,7 @@ int32_t default_root();
 [[nodiscard]] bool refused(const InstrumentClip& clip);
 
 /// @brief @p clip into scale mode on pad row @p pad_row's pitch, that row kept where it is, or on the default root
-///        pinned where it shows: one undo step. The flash of the default root stops.
+///        pinned where it shows: one undo step.
 /// @return The clip's new scroll, not applied: a view animating the entry moves its rows from the old one.
 [[nodiscard]] int32_t enter(InstrumentClip& clip, Song& song, std::optional<uint8_t> pad_row);
 
@@ -35,9 +35,7 @@ void root_from_row(InstrumentClip& clip, Song& song, uint8_t y);
 /// @brief The song's scale learned from the notes of the clips in scale mode: one undo step, the device hook told.
 void learn(Song& song);
 
-/// @brief SCALE held: the default root taken now and its flash started; the device hook told.
-void flash_root();
-/// @brief The default root note's flash toggled, its timer armed again: the sidebar shows it while SCALE is held.
-void toggle_root_flash();
+/// @brief SCALE held: the default root taken now, which the scene's sidebar flashes; the device hook told.
+void hold_root();
 
 } // namespace deluge::gui::shell_host::scale_commands

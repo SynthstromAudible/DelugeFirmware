@@ -24,7 +24,6 @@
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "util/boot.h"
-#include "util/notify.h"
 
 #include "base/error.h"
 #include "board_layout.hpp"
@@ -94,7 +93,6 @@ public:
 			return std::unexpected(SaveRefusal::InFlight);
 		}
 		if (overdubs_pending()) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_OVERDUBS_PENDING, 0, false);
 			return std::unexpected(SaveRefusal::OverdubsPending);
 		}
 		std::string path = request.dir;
@@ -228,7 +226,6 @@ private:
 
 	void fail(Error error) {
 		pending_ = false;
-		deluge::base::notify::notice(error);
 		result_ = std::unexpected(code_of(error));
 	}
 

@@ -21,26 +21,23 @@
 
 #include "gui/ui/browser_host.h"
 #include "base/error.h"
-#include "base/notify/notice_queue.h"
-#include "board_layout.hpp"
+#include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_surfaces.h"
+#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/fx/master_channel.h"
 #include "model/lane_owner.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/ports/card_actions.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
-#include "gui/l10n/strings.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/pad_leds.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/param_address_for.h"
@@ -69,7 +66,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "util/menu_entry.h"
-#include "util/notify.h"
+#include "util/outcome.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
@@ -99,6 +96,7 @@ struct BrowserAnswer {
 		LongPressImportDone, ///< A folder menu's import ended: `BrowserScene::long_press_done`.
 		FileDeleteDone,      ///< The card answered a deletion: `deliverFileDeleteDone`.
 		DeferredLoadDone,    ///< A load the browser waits on ended: `BrowserScene::deferred_load_done`.
+		MidiDefinitionDone,  ///< The MIDI device definition's load ended: `BrowserScene::midi_definition_loaded`.
 		DxReadSettled,       ///< The `.syx` read ended or could not start: `deliverDxCartridgeRead`.
 		SliceReady,          ///< The slicer's open ended: `BrowserScene::slice_ready`.
 		PreviewSettled,      ///< A preview's load ended, or the preview stopped: `BrowserScene::preview_settled`.
@@ -110,6 +108,8 @@ struct BrowserAnswer {
 	std::string path{};
 	/// How a deletion ended.
 	FileDeleteOutcome deleted = FileDeleteOutcome::Failed;
+	/// The error a MIDI device definition's load ran into, or none.
+	std::optional<deluge::ui::scenes::bind::ErrorCode> error{};
 	/// Where the `.syx` read stands.
 	DxCartridgeRead::Status dx = DxCartridgeRead::Status::Idle;
 };
@@ -331,17 +331,12 @@ void importFolder(const BrowserChoice& choice, deluge::storage::browse::FolderIm
 	importDispatch(std::move(request));
 }
 
-/// @brief Announce how a MIDI device definition's load ended and answer the waiting browser, as
-///        `LoadMidiDeviceDefinitionUI::definitionLoaded` does: an error leaves it open, a load closes it.
+/// @brief Answer the waiting browser with how a MIDI device definition's load ended
+///        (`LoadMidiDeviceDefinitionUI::definitionLoaded`): it says so, and stays open on an error.
 void midiDefinitionLoaded(Error error) {
-	if (error != Error::NONE) {
-		deluge::base::notify::notice(error);
-		answerBrowser({.kind = BrowserAnswer::Kind::DeferredLoadDone, .success = false});
-		return;
-	}
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_LOADED,
-	                             deluge::base::notify::Notice::Kind::Console);
-	answerBrowser({.kind = BrowserAnswer::Kind::DeferredLoadDone, .success = true});
+	answerBrowser(
+	    {.kind = BrowserAnswer::Kind::MidiDefinitionDone,
+		 .error = error != Error::NONE ? std::optional{deluge::gui::shell_host::error_code(error)} : std::nullopt});
 }
 
 /// @brief Load the chosen MIDI device definition into the current MIDI output, as
@@ -401,48 +396,6 @@ void tickPreview() {
 	if (const std::optional<SamplePreviewer::Landed> landed =
 	        previewer.tick(previewSoundFor(deluge::ui::scenes::menu_scene().menu_context()))) {
 		answerBrowser({.kind = BrowserAnswer::Kind::PreviewSettled, .success = landed->hasSample});
-	}
-}
-
-/// @brief Start legacy's horizontal scroll for the browser scene, as `SampleBrowser` does where it calls
-///        `PadLEDs::horizontal::setupScroll`: the root view, or the browser's main pads off the guest's grid, into the
-///        image store (or nothing, for the scroll out), and the guest's main columns left to the animation until
-///        `ShellHostUI::scrollFinished`.
-void startBrowserScroll(const deluge::ui::scenes::browser::ScrollRequest& scroll) {
-	GuestSurfaceSet& surfaces = deluge::gui::ui::shellRuntime().surfaces();
-	if (scroll.to_root) {
-		getRootUI()->renderMainPads(0xFFFFFFFF, PadLEDs::imageStore, PadLEDs::occupancyMaskStore);
-	}
-	else if (!scroll.into_nothing) {
-		const deluge::ui::gfx::grid::PadGrid& grid = surfaces.grid().grid();
-		const int32_t rows = std::min<int32_t>(grid.dims().rows, kDisplayHeight);
-		for (int32_t y = 0; y < rows; y++) {
-			for (int32_t x = 0; x < kDisplayWidth; x++) {
-				PadLEDs::imageStore[y][x] = grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-			}
-		}
-	}
-	std::memset(PadLEDs::transitionTakingPlaceOnRow, 1, sizeof(PadLEDs::transitionTakingPlaceOnRow));
-	surfaces.hold_main_columns(true);
-	PadLEDs::horizontal::setupScroll(scroll.direction, kDisplayWidth, scroll.into_nothing);
-	currentUIMode = UI_MODE_HORIZONTAL_SCROLL;
-}
-
-/// @brief Run the browser's scroll, or keep the main columns for one it has asked for and not yet drawn; hand them
-///        back if nothing scrolls or will (the browser left before its scroll began).
-void dispatchScroll() {
-	GuestSurfaceSet& surfaces = deluge::gui::ui::shellRuntime().surfaces();
-	if (const std::optional<deluge::ui::scenes::browser::ScrollRequest> scroll = browser_scene().take_scroll()) {
-		startBrowserScroll(*scroll);
-		return;
-	}
-	if (browser_scene().scroll_pending()) {
-		surfaces.hold_main_columns(true);
-		return;
-	}
-	if (surfaces.main_columns_held() && !isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)) {
-		surfaces.hold_main_columns(false);
-		surfaces.take_grid();
 	}
 }
 
@@ -709,7 +662,7 @@ void deliverSampleClaimDone(bool success) {
 	if (!success) {
 		return;
 	}
-	uiNeedsRendering(&audioClipView);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	// Answers false, harmlessly, when there is nothing to move: only the guest's menu can have
 	// opened the browser scene, so a claim with no recorded opener came from elsewhere.
 	if (deluge::ui::scenes::menu_scene().reroot_to_scene_opener_page()) {
@@ -719,25 +672,22 @@ void deliverSampleClaimDone(bool success) {
 	}
 }
 
-/// @brief The card answered a deletion: `main`'s popup, and the file leaves the browser's list once it is gone.
-void deliverFileDeleteDone(std::string_view path, FileDeleteOutcome outcome) {
-	switch (outcome) {
-	case FileDeleteOutcome::Removed:
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FILE_DELETED);
-		// Whichever browser is up asked; a closed one ignores it.
-		browser_scene().file_deleted(path);
-		deluge::ui::scenes::save::save_scene().file_deleted(path);
-		deluge::ui::scenes::song_load::song_load_scene().file_deleted(path);
-		deluge::ui::scenes::preset_load::preset_load_scene().file_deleted(path);
-		deluge::ui::scenes::pattern_load::pattern_load_scene().file_deleted(path);
-		break;
-	case FileDeleteOutcome::Missing:
-		// Not on the card: a sample's list entry has no instrument to drop, so nothing changes.
-		break;
-	case FileDeleteOutcome::Failed:
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE);
-		break;
+/// @brief The card answered a deletion: its end is an outcome, which shows whatever is up by then, and whichever
+///        browser is still up drops a removed file from its list; a closed one ignores it.
+void deliverFileDeleteDone(std::string_view path, FileDeleteOutcome deleted) {
+	if (deleted != FileDeleteOutcome::Missing) {
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::FileDeleteEnded,
+		                       deluge::base::notify::FlagOutcome{deleted == FileDeleteOutcome::Removed});
 	}
+	using Said = deluge::ui::scenes::bind::FileDeleteOutcome;
+	const Said outcome = deleted == FileDeleteOutcome::Removed   ? Said::Removed
+	                     : deleted == FileDeleteOutcome::Missing ? Said::Missing
+	                                                             : Said::Failed;
+	browser_scene().file_delete_done(path, outcome);
+	deluge::ui::scenes::save::save_scene().file_delete_done(path, outcome);
+	deluge::ui::scenes::song_load::song_load_scene().file_delete_done(path, outcome);
+	deluge::ui::scenes::preset_load::preset_load_scene().file_delete_done(path, outcome);
+	deluge::ui::scenes::pattern_load::pattern_load_scene().file_delete_done(path, outcome);
 }
 
 /// @brief Tell the browser, and the menu beneath it, how a request ended.
@@ -755,6 +705,9 @@ void deliverAnswer(const BrowserAnswer& answer) {
 		break;
 	case BrowserAnswer::Kind::FileDeleteDone:
 		deliverFileDeleteDone(answer.path, answer.deleted);
+		break;
+	case BrowserAnswer::Kind::MidiDefinitionDone:
+		browser_scene().midi_definition_loaded(answer.error);
 		break;
 	case BrowserAnswer::Kind::DeferredLoadDone:
 		browser_scene().deferred_load_done(answer.success);
@@ -809,11 +762,9 @@ ShellBrowserHost& shellBrowserHost() {
 } // namespace
 
 void pollShellBrowserHost() {
-	// The held answers first: a scroll one asks for is started below, before the next tick renders the pads.
 	deliverShellBrowserAnswers();
 	pollDxCartridgeRead();
 	tickPreview();
-	dispatchScroll();
 }
 
 void deliverShellBrowserAnswers() {

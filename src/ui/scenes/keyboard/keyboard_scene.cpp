@@ -14,6 +14,9 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/services/clip_notices.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -280,7 +283,7 @@ void KeyboardScene::enter_scale_mode(std::optional<int8_t> root) {
 		(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, bind::ScaleEntry::scene_on(root));
 	}
 	if (ports_->clip_screen != nullptr) {
-		ports_->clip_screen->show_key();
+		services::show_key(*ports_->clip_screen);
 	}
 	(void)refresh(nullptr);
 	state_ = kept;
@@ -347,7 +350,11 @@ void KeyboardScene::play_changes() {
 		else if (notes_.count == 1 && !n.generated) {
 			cause = bind::NoteOnCause::SolePress;
 		}
-		if (!port->note_on(pad_note(n.note), n.velocity, n.mpe, cause)) {
+		const bind::NoteOnResult played = port->note_on(pad_note(n.note), n.velocity, n.mpe, cause);
+		if (played.alert_session && global_controls_ != nullptr) {
+			global_controls_->alert_session(ctx_.now_ms);
+		}
+		if (!played.sounded) {
 			continue; // its row is playing its sequence
 		}
 		if (cause != bind::NoteOnCause::Retrigger) {
@@ -533,7 +540,7 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 		        || ports_->transport->count_in_visual() == 0)) {
 			if (event.on && ctx_.clip.kind == project::TrackKind::KIT && ports_->clip_edits != nullptr) {
 				release_pads();
-				(void)ports_->clip_edits->add_kit_row(ctx_.clip.clip);
+				services::show_error(ports_->clip_edits->add_kit_row(ctx_.clip.clip));
 			}
 			return repainted();
 		}
@@ -577,7 +584,7 @@ Result KeyboardScene::scale_button(bool on, const UiContext& ctx) {
 				scale_toggle_ = true;
 				scale_pressed_ms_ = ctx.now_ms;
 				if (in_scale && ports_->clip_screen != nullptr) {
-					ports_->clip_screen->show_key();
+					services::show_key(*ports_->clip_screen);
 				}
 			}
 		}
@@ -625,7 +632,7 @@ void KeyboardScene::scale_root_from_pad() {
 		(void)ports_->clip_edits->change_root_note(ctx_.clip.clip, root);
 	}
 	if (ports_->clip_screen != nullptr) {
-		ports_->clip_screen->show_key();
+		services::show_key(*ports_->clip_screen);
 	}
 	(void)refresh(nullptr);
 }

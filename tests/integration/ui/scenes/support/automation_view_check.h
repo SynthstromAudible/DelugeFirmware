@@ -22,6 +22,7 @@
 #include "project/param_address.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
+#include "support/knob_indicators.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
@@ -207,9 +208,9 @@ inline std::string rings_misrendered(const ShownLane& lane, const std::array<int
 	std::string wrong;
 	for (size_t knob = 0; knob < 2; ++knob) {
 		const int32_t level = lane.cable() ? deluge::ui::controls::fold_cable(values.at(knob)) : values.at(knob);
-		const int32_t ring = indicator_leds::knobIndicatorLevels[knob];
-		if (ring != level) {
-			wrong += std::format("knob indicator {} at {}, not {}; ", knob, ring, level);
+		const int32_t indicator = deluge::ui::test::indicator_level(knob);
+		if (indicator != level) {
+			wrong += std::format("knob indicator {} at {}, not {}; ", knob, indicator, level);
 		}
 	}
 	return wrong;

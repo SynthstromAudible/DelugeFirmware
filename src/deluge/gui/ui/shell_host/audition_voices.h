@@ -42,9 +42,9 @@ void hold_shown_row(uint8_t y);
 /// @brief Pad row @p y's held audition taken up again on the row it shows now, after its drum or pitch changed, and
 ///        sounded.
 void resume_shown_row(uint8_t y);
-/// @brief What pad row @p y plays shown on the display, if the current UI is a clip screen: a melodic clip's pitch, or
-///        a kit's selected drum's name.
-void show_note_code(uint8_t y);
+/// @return What pad row @p y's audition names, if the current UI is a clip screen: a melodic clip's pitch (none on a
+///         chord keyboard, which names its chord), or a kit's selected drum (none with none selected).
+[[nodiscard]] deluge::ui::scenes::bind::ShownNote shown_note(uint8_t y);
 /// @}
 
 } // namespace deluge::gui::shell_host

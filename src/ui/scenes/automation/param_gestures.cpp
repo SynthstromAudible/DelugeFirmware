@@ -29,8 +29,11 @@
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/clip_notices.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -174,7 +177,7 @@ void AutomationScene::point_knobs_at_range(const project::ParamAddress& address,
 	const std::optional<int32_t> left = f->knob_at(address, first);
 	const std::optional<int32_t> right = f->knob_at(address, last);
 	if (left && right) {
-		ports_->automation_selection->show_knobs(address, *left, *right, false);
+		show_indicators(address, *left, *right, false);
 	}
 	// The knobs' region stays with the playhead while the song plays, outside pad selection.
 	const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
@@ -191,13 +194,22 @@ void AutomationScene::point_knobs_at(const project::ParamAddress& address, int32
 	}
 	ports_->automation_selection->point_knobs(address, pos);
 	if (const std::optional<int32_t> knob = f->knob_at(address, pos)) {
-		ports_->automation_selection->show_knobs(address, *knob, *knob, false);
+		show_indicators(address, *knob, *knob, false);
 	}
 }
 
 void AutomationScene::show_knobs(const project::ParamAddress& address, int32_t knob, bool unless_played) {
-	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
-		ports_->automation_selection->show_knobs(address, knob, knob, unless_played);
+	show_indicators(address, knob, knob, unless_played);
+}
+
+void AutomationScene::show_indicators(const project::ParamAddress& address, int32_t left, int32_t right,
+                                      bool unless_played) {
+	if (ports_ == nullptr || ports_->automation_selection == nullptr) {
+		return;
+	}
+	if (const std::optional<bind::KnobIndicators> indicators =
+	        ports_->automation_selection->knob_indicators(address, left, right, unless_played)) {
+		pending_indicators_ = indicators;
 	}
 }
 
@@ -228,7 +240,7 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 			const std::optional<int32_t> left = f->knob_at(editor->address, timeline_.pos_from_square(range->first.x));
 			const std::optional<int32_t> right = f->knob_at(editor->address, range_end(*range, lane->effective_length));
 			if (left && right) {
-				ports_->automation_selection->show_knobs(editor->address, *left, *right, false);
+				show_indicators(editor->address, *left, *right, false);
 				return;
 			}
 		}
@@ -602,13 +614,13 @@ Result AutomationScene::knob_push(bool on, const UiContext& ctx) {
 	}
 	const bool learn = ctx.held.has(ButtonId::Learn);
 	if (learn && !ctx.shift) {
-		(void)edits->copy(editor->address, window());
+		services::show_copy(edits->copy(editor->address, window()), services::ClipboardWhat::Automation);
 	}
 	else if (learn) {
-		(void)edits->paste(editor->address, window());
+		services::show_paste(edits->paste(editor->address, window()), services::ClipboardWhat::Automation);
 	}
 	else if (ctx.shift) {
-		edits->clear(editor->address);
+		services::show_lane_cleared(edits->clear(editor->address));
 	}
 	return repainted();
 }
@@ -634,10 +646,12 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		// LEARN copies the lane; with SHIFT it pastes.
 		if (const ParamEditor* editor = param_editor(); editor != nullptr && ports_->automation_edits != nullptr) {
 			if (ctx.shift) {
-				(void)ports_->automation_edits->paste(editor->address, window());
+				services::show_paste(ports_->automation_edits->paste(editor->address, window()),
+				                     services::ClipboardWhat::Automation);
 			}
 			else {
-				(void)ports_->automation_edits->copy(editor->address, window());
+				services::show_copy(ports_->automation_edits->copy(editor->address, window()),
+				                    services::ClipboardWhat::Automation);
 			}
 		}
 		return repainted();
@@ -659,7 +673,7 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 				show_zoom_level();
 			}
 			else if (ports_->clip_commands != nullptr) {
-				(void)ports_->clip_commands->double_length(*context_.clip);
+				services::show_double(ports_->clip_commands->double_length(*context_.clip));
 			}
 		}
 		hold_x();
@@ -672,7 +686,8 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		const bind::SaveLoadHold hold = save_load_hold();
 		if (hold != bind::SaveLoadHold::None) {
 			end_save_load_hold();
-			services::open_pattern_browser(*screen, hold, ctx);
+			services::open_pattern_browser(*screen, hold, ctx,
+			                               context_.owner.source == bind::ParamSource::KitAffectEntire);
 			return repainted();
 		}
 	}
@@ -722,16 +737,18 @@ Result AutomationScene::clear_button(bool on) {
 		return handled();
 	}
 	if (mode() == Mode::Overview) {
-		edits->clear_all(context_.owner);
+		services::show_lanes_cleared(edits->clear_all(context_.owner));
 	}
 	else if (const ParamEditor* editor = param_editor()) {
-		edits->clear(editor->address);
+		services::show_lane_cleared(edits->clear(editor->address));
 	}
 	else if (const std::optional<services::SelectedRow> selected = selected_row();
 	         selected && ports_->velocity_edits != nullptr) {
 		// The note editor's row, if it has one.
 		if (const auto* row = std::get_if<project::NoteRowAddress>(&selected->row)) {
-			ports_->velocity_edits->clear_row(*row);
+			if (ports_->velocity_edits->clear_row(*row)) {
+				services::show_clip_cleared(bind::ClearedWhat::Notes);
+			}
 		}
 	}
 	return repainted();
@@ -808,7 +825,7 @@ Result AutomationScene::editor_horizontal_turn(int8_t offset, const UiContext& c
 	// A row auditioned with no pad held: the row's length, as the clip view's turn under an audition.
 	if (!pressed && !x_holding_ && s != nullptr && s->auditioning() && ports_->note_row_edits != nullptr) {
 		if (const std::optional<services::SelectedRow> selected = selected_row()) {
-			ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms);
+			services::show_row_steps(ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms));
 		}
 		return r;
 	}

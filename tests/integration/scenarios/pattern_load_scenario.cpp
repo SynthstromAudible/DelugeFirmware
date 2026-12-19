@@ -53,6 +53,7 @@
 #include "playback/playback_handler.h"
 #include "storage/load/pattern_loader.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "util/string.h"
@@ -178,7 +179,11 @@ bool writePatternFile() {
 		g_report.fail("the pattern file could not be created");
 		return false;
 	}
-	deluge::gui::shell_host::write_pattern(GetSerializer(), deluge::gui::shell_host::shown_clip_window(), false);
+	if (deluge::gui::shell_host::write_pattern(GetSerializer(), deluge::gui::shell_host::shown_clip_window(), false)
+	    != deluge::ui::scenes::bind::CopyResult::Copied) {
+		g_report.fail("the clip's window was not copied");
+		return false;
+	}
 	error = GetSerializer().closeFileAfterWriting(kPath, nullptr, nullptr);
 	if (error != Error::NONE) {
 		g_report.fail("the pattern file could not be written");

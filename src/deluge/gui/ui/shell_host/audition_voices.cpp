@@ -1,14 +1,14 @@
 #include "ui/scenes/bind/ports/audition_voices.h"
+#include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
@@ -16,7 +16,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -27,6 +26,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
@@ -35,11 +35,11 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
+#include "project/keyboard_state.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/services/auditions.h"
-#include "util/notify.h"
 #include "util/sound_menu_open.h"
 
 #include "board_layout.hpp"
@@ -271,7 +271,7 @@ public:
 		if (::InstrumentClip* clip = clip_of(address); clip != nullptr) {
 			clip->yDisplayNoLongerAuditioning(y, currentSong);
 		}
-		redraw_clip_grid(0, 1U << y);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}
 
 	void sound(project::ClipAddress address, uint8_t y, uint8_t velocity, uint32_t sync_length) override {
@@ -289,10 +289,10 @@ public:
 	void preview(bool allowed) override { instrumentClipSetFileBrowserShouldNotPreview(!allowed); }
 
 	void enter_auditioning() override {
-		if (!isUIModeActive(UI_MODE_AUDITIONING)) {
+		if (!gui::ui::ui_mode_held(UI_MODE_AUDITIONING)) {
 			note_edit::unblock_turns(note_edit::Axis::VERTICAL);
 			note_edit::unblock_turns(note_edit::Axis::HORIZONTAL);
-			enterUIMode(UI_MODE_AUDITIONING);
+			gui::ui::publish_ui_mode(UI_MODE_AUDITIONING, true);
 		}
 	}
 
@@ -313,17 +313,9 @@ public:
 		}
 	}
 
-	void show(project::ClipAddress /*clip*/, uint8_t y) override { show_note_code(y); }
+	bind::ShownNote shown(project::ClipAddress /*clip*/, uint8_t y) override { return shown_note(y); }
 
-	void cancel_popup() override { deluge::base::notify::notice_cancel_popup(); }
-
-	void auditions_ended() override {
-		exitUIMode(UI_MODE_AUDITIONING);
-		// The clip view's note popup goes with the auditions, unless the automation view's held notes keep it.
-		if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED)) && note_popup_up()) {
-			deluge::base::notify::notice_cancel_popup();
-		}
-	}
+	void auditions_ended() override { gui::ui::publish_ui_mode(UI_MODE_AUDITIONING, false); }
 
 	void close_row_edits() override {
 		actionLogger.closeAction(ActionType::EUCLIDEAN_NUM_EVENTS_EDIT);
@@ -331,19 +323,17 @@ public:
 	}
 
 	void auditions_cancelled() override {
-		exitUIMode(UI_MODE_AUDITIONING);
-		redraw_clip_grid(0, 0xFFFFFFFF);
+		gui::ui::publish_ui_mode(UI_MODE_AUDITIONING, false);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}
 
-	void render_sidebar(uint32_t rows) override { renderingNeededRegardlessOfUI(0, rows); }
-
-	void alert_session() override { indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW); }
+	void render_sidebar(uint32_t /*rows*/) override { base::notify::raise(base::notify::Dirty::GridSidebar); }
 
 private:
-	/// @brief Row @p y of the root redrawn for a recorded note, unless the screen scrolls.
-	static void render_unless_scrolling(uint8_t y) {
-		if ((currentUIMode & UI_MODE_HORIZONTAL_SCROLL) == 0) {
-			uiNeedsRendering(getRootUI(), 1U << y, 0);
+	/// @brief The clip's pads drawn again for a recorded note, unless the screen scrolls.
+	static void render_unless_scrolling(uint8_t /*y*/) {
+		if (!gui::ui::ui_mode_held(UI_MODE_HORIZONTAL_SCROLL)) {
+			base::notify::raise(base::notify::Dirty::GridMain);
 		}
 	}
 };
@@ -498,18 +488,26 @@ project::ClipAddress current_audition_clip() {
 	return {.clip_id = clip != nullptr ? clip->id() : 0};
 }
 
-void show_note_code(uint8_t y) {
-	if (getCurrentUI()->toClipMinder() == nullptr) {
-		return;
+bind::ShownNote shown_note(uint8_t y) {
+	if (!gui::ui::clip_minder_current()) {
+		return std::nullopt;
 	}
 	::InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip->output->type != OutputType::KIT) {
-		own_note_popup(
-		    InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))));
+		// A chord keyboard names the chord, not the note.
+		if (clip->onKeyboardScreen
+		    && (clip->keyboardState.layout == project::KeyboardLayout::ChordLibrary
+		        || clip->keyboardState.layout == project::KeyboardLayout::Chord)) {
+			return std::nullopt;
+		}
+		return bind::NoteShown{.note_code = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong)),
+		                       .sharps = songSpelling() == music::western::Spelling::Sharps};
 	}
-	else if (Drum* drum = static_cast<Kit*>(clip->output)->selected_drum(); drum != nullptr) {
-		show_drum_name(drum);
+	Drum* drum = static_cast<Kit*>(clip->output)->selected_drum();
+	if (drum == nullptr) {
+		return std::nullopt;
 	}
+	return drum_shown(*drum);
 }
 
 } // namespace deluge::gui::shell_host

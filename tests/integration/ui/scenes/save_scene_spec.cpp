@@ -4,7 +4,9 @@
 ///        `tests/fixtures/card-song-browsers.card`, through the app's own catalogue.
 
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
 #include "support/fake_song_ports.h"
+#include "support/popup_capture.h"
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
@@ -410,6 +412,18 @@ describe save_scene("the save browser", $ {
 		// Refused: the OVERWRITE menu closes rather than waiting on a save that never started.
 		expect(sv::save_scene().overwrite_confirmed()).to_be_false();
 		expect(o.save.requests.size()).to_equal(std::size_t{1});
+	});
+
+	it("says a save refused while overdubs are pending, and starts nothing", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		Opened o;
+		o.save.overdubs = true;
+		expect(sv::save_scene().option_chosen(sv::SaveOption::CollectMedia)).to_be_true("the options close");
+		expect(o.save.requests.size()).to_equal(std::size_t{0});
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_OVERDUBS_PENDING)});
+		deluge::base::notify::Notice said;
+		while (deluge::base::notify::notices().pop(said)) {}
 	});
 });
 // clang-format on

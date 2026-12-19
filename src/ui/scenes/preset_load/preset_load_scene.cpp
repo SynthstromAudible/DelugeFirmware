@@ -1,4 +1,5 @@
 #include "ui/scenes/preset_load/preset_load_scene.h"
+#include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
@@ -350,8 +351,11 @@ void PresetLoadScene::delete_selected() {
 	ctx_.ports.card_actions->remove_file(browse_.selected_path());
 }
 
-void PresetLoadScene::file_deleted(std::string_view path) {
+void PresetLoadScene::file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome) {
 	if (!is_open()) {
+		return;
+	}
+	if (outcome != bind::FileDeleteOutcome::Removed) {
 		return;
 	}
 	(void)browse_.selected_file_deleted(path);

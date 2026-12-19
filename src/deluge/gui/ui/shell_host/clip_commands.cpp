@@ -8,11 +8,10 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_note_mode.h"
 
-#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/note_edit_seam.h"
@@ -24,7 +23,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -48,12 +46,11 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/menu_entry.h"
-#include "util/notify.h"
 
 #include "base/error.h"
-#include "base/notify/notice_queue.h"
 #include "modulation/action/action_type.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -107,7 +104,8 @@ public:
 			return false; // out of range: nothing changed and no undo step was made
 		}
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		return true;
 	}
 
@@ -116,8 +114,7 @@ public:
 		if (kit_row == nullptr || kit_row->drum->type != DrumType::SOUND) {
 			return false;
 		}
-		currentUIMode = UI_MODE_NONE;
-		indicator_leds::setLedState(IndicatorLED::SAVE, false);
+		deluge::gui::ui::end_save_hold();
 		return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(kit_row->drum), kit_row->paramManager);
 	}
 
@@ -207,14 +204,13 @@ public:
 		}
 	}
 
-	bool double_length(project::ClipAddress clip) override {
+	bind::DoubleResult double_length(project::ClipAddress clip) override {
 		::Clip* current = current_clip_at(clip);
 		if (current == nullptr) {
-			return false;
+			return std::unexpected{bind::DoubleFailure{.why = bind::DoubleRefusal::NothingThere}};
 		}
 		if (current->loopLength() > (kMaxSequenceLength >> 1)) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED, 0, false);
-			return false;
+			return std::unexpected{bind::DoubleFailure{.why = bind::DoubleRefusal::MaxLength}};
 		}
 		// One step, stamped with the zoom and scroll the doubled clip is shown at
 		Action* step = nullptr;
@@ -224,8 +220,9 @@ public:
 		    ctx, edit, edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
 		    &step);
 		if (error != Error::NONE) {
-			deluge::base::notify::notice(error);
-			return false;
+			return std::unexpected{
+			    bind::DoubleFailure{.why = bind::DoubleRefusal::Failed,
+				                    .error = bind::ErrorCode{.code = static_cast<int16_t>(std::to_underlying(error))}}};
 		}
 		(void)instrumentClipZoomToMax(false);
 		if (step != nullptr) {
@@ -233,18 +230,9 @@ public:
 			step->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
 		}
 		instrumentClipDisplayZoomLevel();
-		deluge::base::notify::notice("Clip multiplied", deluge::base::notify::Notice::Kind::Console);
-		return true;
+		return {};
 	}
 };
-
-/// @brief Where the free functions below send their calls: the host's, or a spec's recording fake. Only the UI tier
-///        reads it, so it sits in SDRAM.
-PLACE_SDRAM_BSS constinit bind::ClipCommands* routed = nullptr;
-
-[[nodiscard]] bind::ClipCommands& commands() {
-	return routed != nullptr ? *routed : clip_commands();
-}
 
 } // namespace
 
@@ -252,34 +240,6 @@ bind::ClipCommands& clip_commands() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
 	static constinit HostClipCommands host;
 	return host;
-}
-
-void route_clip_commands(bind::ClipCommands* commands) {
-	routed = commands;
-}
-
-bool transpose_clip_key(project::ClipAddress clip, int32_t offset) {
-	return commands().transpose_key(clip, offset);
-}
-
-bool save_kit_row(project::NoteRowAddress row) {
-	return commands().save_kit_row(row);
-}
-
-void learn_mute_pad(project::RowAddress row, bool on) {
-	commands().learn_mute_pad(row, on);
-}
-
-void learn_audition_pad(project::RowAddress row, bool on) {
-	commands().learn_audition_pad(row, on);
-}
-
-bool stop_quantize(project::ClipAddress clip) {
-	return commands().stop_quantize(clip);
-}
-
-bool double_clip_length(project::ClipAddress clip) {
-	return commands().double_length(clip);
 }
 
 } // namespace deluge::gui::shell_host

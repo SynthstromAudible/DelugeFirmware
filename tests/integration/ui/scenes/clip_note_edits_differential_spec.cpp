@@ -1017,6 +1017,35 @@ std::vector<MainFix> main_fixes() {
 
 /// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // A MIDI or gate drum's LED flashes for one fast period (`kFastFlashTime`) from its naming, as legacy's
+    // `blinkLed(led, 1, 1)` does. The frozen frames' steps are 1 ms apart and their UI timers never fire, so legacy's
+    // blinker ran on until BACK's undo set the type LEDs again; the scene's flash runs its 60 ms past the undo.
+    {.run = "rf4_kit_rows (stopped)", .step = 19, .field = "model", .scene = "b6*", .lingers = true},
+    {.run = "rf4_kit_rows (playing)", .step = 19, .field = "model", .scene = "b6*", .lingers = true},
+    {.run = "kit_midi_drum kit (stopped)", .step = 5, .field = "model", .scene = "b5 b6*", .lingers = true},
+    {.run = "kit_midi_drum kit (playing)", .step = 5, .field = "model", .scene = "b5 b6*", .lingers = true},
+    {.run = "kit_midi_drum kit_affect_entire (stopped)",
+	 .step = 5,
+	 .field = "model",
+	 .scene = "b5 b6*",
+	 .lingers = true},
+    {.run = "kit_midi_drum kit_affect_entire (playing)",
+	 .step = 5,
+	 .field = "model",
+	 .scene = "b5 b6*",
+	 .lingers = true},
+    {.run = "kit_gate_drum kit (stopped)", .step = 5, .field = "model", .scene = "b5 b7*", .lingers = true},
+    {.run = "kit_gate_drum kit (playing)", .step = 5, .field = "model", .scene = "b5 b7*", .lingers = true},
+    {.run = "kit_gate_drum kit_affect_entire (stopped)",
+	 .step = 5,
+	 .field = "model",
+	 .scene = "b5 b7*",
+	 .lingers = true},
+    {.run = "kit_gate_drum kit_affect_entire (playing)",
+	 .step = 5,
+	 .field = "model",
+	 .scene = "b5 b7*",
+	 .lingers = true},
     // A note pressed in the note-row editor enters the note editor's page while it is held, and the menu redraws, as
     // main's `enterSubmenu` does; the frozen frames were recorded while that move drew nothing.
     {.run = "rf4_kit_rows (stopped)", .step = 15, .field = "oled", .lingers = true},

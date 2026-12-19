@@ -1,10 +1,13 @@
 /// @file
 /// @brief `services::ClipLaunch`'s grammar against a recording `LaunchActions`: which press calls which action.
 
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/launch_style.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
+#include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -38,6 +41,7 @@ namespace {
 /// @brief Records every action as a line.
 struct RecordingLaunch final : bind::LaunchActions {
 	std::vector<std::string> calls;
+	bool cycles = true; ///< what a section cycle answers: false while the song records to the arrangement
 	void toggle(ClipAddress c, bool immediate) override {
 		calls.push_back("toggle " + std::to_string(c.clip_id) + (immediate ? " now" : ""));
 	}
@@ -53,7 +57,10 @@ struct RecordingLaunch final : bind::LaunchActions {
 	void start_section(uint8_t s, bool immediate) override {
 		calls.push_back("start_section " + std::to_string(s) + (immediate ? " now" : ""));
 	}
-	void cycle_clip_section(ClipAddress c) override { calls.push_back("cycle " + std::to_string(c.clip_id)); }
+	bool cycle_clip_section(ClipAddress c) override {
+		calls.push_back("cycle " + std::to_string(c.clip_id));
+		return cycles;
+	}
 	void set_section_repeats(uint8_t s, int32_t n) override {
 		calls.push_back("repeats " + std::to_string(s) + " " + std::to_string(n));
 	}
@@ -173,6 +180,15 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 		(void)r.service.section_pad(1, ClipAddress{7}, true, r.at(2000, true), {});
 		(void)r.service.section_pad(1, ClipAddress{7}, false, r.at(2100, true), {});
 		expect(r.launch.calls).to_equal(std::vector<std::string>{"arm_section 1", "cycle 7"});
+	});
+
+	it("says a section cycle refused while the song records to the arrangement", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		Rig r;
+		r.launch.cycles = false;
+		(void)r.service.section_pad(1, ClipAddress{7}, true, r.at(2000, true), {});
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)});
 	});
 
 	it("edits a section held 300 ms: SELECT turns its repeats from what the section holds, a press makes it infinite, the release arms nothing", _ {

@@ -56,6 +56,7 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
@@ -70,7 +71,6 @@ using namespace deluge;
 int16_t InstrumentClipMinder::defaultRootNote;
 bool InstrumentClipMinder::toggleScaleModeOnButtonRelease;
 uint32_t InstrumentClipMinder::scaleButtonPressTime;
-bool InstrumentClipMinder::flashDefaultRootNoteOn;
 uint8_t InstrumentClipMinder::editingMIDICCForWhichModKnob;
 
 InstrumentClipMinder::InstrumentClipMinder() {
@@ -81,8 +81,8 @@ void InstrumentClipMinder::selectEncoderAction(int32_t offset) {
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	if (currentUIMode == UI_MODE_SELECTING_MIDI_CC) {
-		deluge::gui::shell_host::clip_screen().turn_midi_cc(static_cast<int8_t>(offset),
-		                                                    Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC));
+		deluge::ui::scenes::services::show_midi_cc(deluge::gui::shell_host::clip_screen().turn_midi_cc(
+		    static_cast<int8_t>(offset), Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)));
 	}
 	else {
 		deluge::gui::shell_host::clip_screen().navigate_presets(static_cast<int8_t>(offset));
@@ -319,7 +319,8 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			(void)screen.open_midi_device_browser(true);
 		}
 		else if (b == X_ENC) {
-			(void)screen.open_pattern_save();
+			deluge::ui::scenes::services::show_pattern_refusal(
+			    screen.open_pattern_save(getRootUI()->getAffectEntire()));
 		}
 		else if ((b == SYNTH && getCurrentOutputType() == OutputType::SYNTH)
 		         || (b == KIT && getCurrentOutputType() == OutputType::KIT)
@@ -339,10 +340,11 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			screen.end_hold();
 			// CROSS SCREEN held pastes without overwriting; SCALE held keeps the pattern's own scale.
 			using deluge::ui::scenes::bind::PatternPaste;
-			(void)screen.open_pattern_load(
+			deluge::ui::scenes::services::show_pattern_refusal(screen.open_pattern_load(
 			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
 				: Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
-				                                                                 : PatternPaste::Plain);
+				                                                                 : PatternPaste::Plain,
+			    getRootUI()->getAffectEntire()));
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
 			screen.end_hold();
@@ -373,7 +375,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	// Back button to clear Clip
 	else if (b == BACK && currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON) {
 		if (on) {
-			deluge::gui::shell_host::clip_screen().clear_clip();
+			deluge::ui::scenes::services::show_clip_cleared(deluge::gui::shell_host::clip_screen().clear_clip());
 		}
 	}
 

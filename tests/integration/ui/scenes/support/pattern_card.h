@@ -89,7 +89,7 @@ inline std::string notes_of(InstrumentClip* clip) {
 /// @brief The clip view's shown window written to @p w as a pattern file: its selected drum's row alone with
 ///        @p selected_drum_only.
 inline void write_shown_pattern(Serializer& w, bool selected_drum_only) {
-	deluge::gui::shell_host::write_pattern(w, deluge::gui::shell_host::shown_clip_window(), selected_drum_only);
+	(void)deluge::gui::shell_host::write_pattern(w, deluge::gui::shell_host::shown_clip_window(), selected_drum_only);
 }
 
 // --- the card -------------------------------------------------------------------------------------------

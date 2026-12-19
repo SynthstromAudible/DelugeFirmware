@@ -11,6 +11,7 @@
 #include "fakes.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
+#include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -297,12 +298,12 @@ describe pattern_load_scene("the pattern load browser", $ {
 	it("tells the loader the selection moved when the selected pattern is deleted, and redraws", _ {
 		Opened o;
 		o.load.calls.clear();
-		pt::pattern_load_scene().file_deleted("PATTERNS/MELODIC/PAT000.XML");
+		pt::pattern_load_scene().file_delete_done("PATTERNS/MELODIC/PAT000.XML", deluge::ui::scenes::bind::FileDeleteOutcome::Removed);
 		expect(o.load.calls).to_equal(std::vector<std::string>{"scrolled"});
 		expect(pt::pattern_load_scene().next_timer().value_or(1)).to_equal(uint32_t{0});
 		expect(repaints(pt::pattern_load_scene().after_render())).to_be_true();
 		expect(std::string{pt::pattern_load_scene().entered_text()}).to_equal(std::string{"PAT001"});
-		pt::pattern_load_scene().file_deleted("PATTERNS/MELODIC/OTHER.XML");
+		pt::pattern_load_scene().file_delete_done("PATTERNS/MELODIC/OTHER.XML", deluge::ui::scenes::bind::FileDeleteOutcome::Removed);
 		expect(o.load.calls.size()).to_equal(std::size_t{1});
 	});
 

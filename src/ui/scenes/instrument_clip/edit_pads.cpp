@@ -20,16 +20,20 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
-#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/instrument_clip/words.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
@@ -150,8 +154,8 @@ bool InstrumentClipScene::make_press_row(PressRow& at, uint32_t start, project::
 		ports_->note_holds->press_without_row(clip);
 		return false;
 	}
-	at.row = ports_->note_row_edits->create_row(
-	    project::PitchRow{.clip = project::ClipId{clip.clip_id}, .pitch = fact->note});
+	at.row = services::made_row(ports_->note_row_edits->create_row(
+	    project::PitchRow{.clip = project::ClipId{clip.clip_id}, .pitch = fact->note}));
 	return at.row.has_value();
 }
 
@@ -188,8 +192,10 @@ void InstrumentClipScene::edit_pad_press(uint8_t x, uint8_t y, const UiContext& 
 		return;
 	}
 	// The X mode, not the button: an X pressed under a menu never held the mode
-	const std::optional<bind::SquareHold> hold = ports_->note_writes->press_square(*row, start, end, state_.x_mode);
-	if (hold) {
+	const std::expected<std::optional<bind::SquareHold>, bind::ErrorCode> pressed =
+	    ports_->note_writes->press_square(*row, start, end, state_.x_mode);
+	services::show_error(pressed);
+	if (const std::optional<bind::SquareHold> hold = pressed.value_or(std::nullopt)) {
 		hold_square(x, y, {.row = *row, .accidental = at->accidental}, *hold, ctx.now_ms);
 	}
 }
@@ -278,6 +284,8 @@ void InstrumentClipScene::edit_pad_release(uint8_t x, uint8_t y, const UiContext
 		ports_->note_holds->set_default_velocity(*clip_, released->velocity);
 	}
 	if (ports_->note_holds != nullptr) {
+		// The probability editor's permanent popup goes with the press.
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 		ports_->note_holds->release(y, s->count() == 0);
 	}
 }
@@ -330,7 +338,8 @@ bool InstrumentClipScene::held_horizontal(int8_t offset, const UiContext& ctx) {
 	if (!state_.x_mode) {
 		if (!s->turns_blocked(services::TurnAxis::HORIZONTAL) && ports_->note_edits != nullptr) {
 			const auto targets = s->note_targets();
-			ports_->note_edits->change_notes(targets, {.param = project::NoteParam::VELOCITY, .offset = offset});
+			services::turn_notes(*ports_->note_edits, *s, targets,
+			                     {.param = project::NoteParam::VELOCITY, .offset = offset});
 		}
 		return true;
 	}
@@ -358,7 +367,8 @@ void InstrumentClipScene::nudge(int32_t offset) {
 	if (ports_->note_writes == nullptr) {
 		return;
 	}
-	const std::optional<bool> moved = ports_->note_writes->nudge_held(offset);
+	const std::expected<bool, bind::ErrorCode> moved = ports_->note_writes->nudge_held(offset);
+	services::show_error(moved);
 	if (!moved) {
 		return;
 	}
@@ -429,7 +439,7 @@ bool InstrumentClipScene::held_y_button(bool on) {
 		for (const std::optional<services::EditPress>& p : s->presses()) {
 			if (p) {
 				// The repeat shown; nothing changes.
-				ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, 0);
+				services::show_note_repeats(ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, 0));
 				break;
 			}
 		}
@@ -448,7 +458,8 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 		if ((row_editor || (!s->auditioning() && !state_.session_held)) && ports_->note_row_edits != nullptr) {
 			for (const std::optional<services::EditPress>& p : s->presses()) {
 				if (p) {
-					ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, offset);
+					services::show_note_repeats(
+					    ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, offset));
 					break;
 				}
 			}
@@ -462,8 +473,14 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 		if (screen && !screen->kit && screen->scale_mode && !s->auditioning() && !state_.session_held
 		    && ports_->note_writes != nullptr) {
 			const auto held = s->note_targets();
-			(void)ports_->note_writes->move_by_semitone(std::span{held.begin(), held.end()},
-			                                            static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
+			const std::optional<bind::SemitoneMove> move = ports_->note_writes->move_by_semitone(
+			    std::span{held.begin(), held.end()}, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
+			if (move) {
+				services::show_error(move->error);
+				if (move->shown) {
+					services::show_note_code(s->readout(), *move->shown);
+				}
+			}
 			return true;
 		}
 		return false;
@@ -477,11 +494,11 @@ bool InstrumentClipScene::held_select(int8_t offset) {
 	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || state_.x_mode) {
 		return false;
 	}
-	bind::AutomationEdits* edits = ports_->automation_edits;
-	if (edits != nullptr && ports_->note_edits != nullptr) {
-		if (const std::optional<project::NoteParam> param = edits->probability_or_iterance(offset)) {
+	if (ports_->note_edits != nullptr) {
+		if (const std::optional<project::NoteParam> param = s->readout().probability_or_iterance(offset)) {
 			const auto targets = s->note_targets();
-			ports_->note_edits->change_notes(targets, {.param = *param, .offset = offset, .through_custom = false});
+			services::turn_notes(*ports_->note_edits, *s, targets,
+			                     {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	return true;

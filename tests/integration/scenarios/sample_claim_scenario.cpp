@@ -788,16 +788,13 @@ bool listingBusy() {
 	return deluge::ui::scenes::browser::browser_scene().listing_in_flight();
 }
 
-/// Step a pad scroll the browser started (a preview's entry animation) to its end, as PadLEDs::timerRoutine() does on
-/// the device, where the scroll ends in the current UI's scrollFinished() within a few milliseconds. Nothing steps it
-/// headless, and until it ends the browser's Select refuses a press.
+/// End a pad slide the browser started (a preview's entry animation), as its last step would; headless, the clock
+/// that steps it does not run, and until it ends the browser refuses a press.
 void finishScroll() {
-	int32_t steps = 0;
-	while (isUIModeActive(UI_MODE_HORIZONTAL_SCROLL) && steps <= kDisplayWidth + kSideBarWidth) {
-		PadLEDs::horizontal::renderScroll();
-		steps++;
-	}
-	printf("SC-PROBE leg=%s scroll steps=%d modeAfter=%d\n", legName(g_leg), steps, currentUIMode);
+	deluge::ui::scenes::browser::BrowserScene& browser = deluge::ui::scenes::browser::browser_scene();
+	const bool sliding = browser.sliding();
+	browser.finish_slide();
+	printf("SC-PROBE leg=%s scroll sliding=%d\n", legName(g_leg), sliding ? 1 : 0);
 }
 
 /// Make @p clip current under @p rootUI alone, with @p drum selected when one is given; a guest a leg before left open

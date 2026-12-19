@@ -20,6 +20,7 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
@@ -112,12 +113,15 @@ struct RecordingNoteEdits final : bind::NoteEdits {
 		calls.push_back("fill " + describe(notes));
 		return find(fills, notes);
 	}
-	void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change) override {
-		std::string line = std::format("change_notes {}", param_name(change.param));
-		for (const project::NoteSpan& span : notes) {
-			line += " " + describe(span);
-		}
-		calls.push_back(line + " " + describe_change(change));
+	bind::SeenVelocity turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset,
+	                                 bind::TurnWrite write) override {
+		record_notes(notes, {.param = project::NoteParam::VELOCITY, .offset = offset}, write);
+		return std::nullopt;
+	}
+	std::optional<bind::TurnValue> change_notes(std::span<const project::NoteSpan> notes,
+	                                            project::NoteParamChange change, bind::TurnWrite write) override {
+		record_notes(notes, change, write);
+		return std::nullopt;
 	}
 	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowAddress row) const override {
 		calls.push_back("row_probability " + describe(row));
@@ -135,15 +139,29 @@ struct RecordingNoteEdits final : bind::NoteEdits {
 		calls.push_back("row_direction " + describe(row));
 		return find(row_directions, row);
 	}
-	void change_row(project::RowAddress row, project::RowParamChange change) override {
-		calls.push_back(
-		    std::format("change_row {} {} {}", row_param_name(change.param), describe(row), describe_change(change)));
+	std::expected<std::optional<bind::TurnValue>, bind::ErrorCode>
+	change_row(project::RowAddress row, project::RowParamChange change, bind::TurnWrite write) override {
+		calls.push_back(std::format("change_row {} {} {}{}", row_param_name(change.param), describe(row),
+		                            describe_change(change), write_name(write)));
+		return std::optional<bind::TurnValue>{};
 	}
 	void set_row_direction(project::RowAddress row, project::SequenceDirection direction) override {
 		calls.push_back(std::format("set_row_direction {} {}", describe(row), project::to_string(direction)));
 	}
 
 private:
+	/// @return " read" or " change", the tail of a turn's line.
+	[[nodiscard]] static std::string_view write_name(bind::TurnWrite write) {
+		return write == bind::TurnWrite::Change ? " change" : " read";
+	}
+	void record_notes(std::span<const project::NoteSpan> notes, const project::NoteParamChange& change,
+	                  bind::TurnWrite write) {
+		std::string line = std::format("change_notes {}", param_name(change.param));
+		for (const project::NoteSpan& span : notes) {
+			line += " " + describe(span);
+		}
+		calls.push_back(line + " " + describe_change(change) + std::string{write_name(write)});
+	}
 	template <typename Key, typename Value>
 	[[nodiscard]] static std::optional<Value> find(const std::map<Key, Value>& map, const Key& key) {
 		const auto it = map.find(key);
@@ -179,27 +197,33 @@ private:
 struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	std::vector<std::string> calls;
 	std::map<project::PitchRow, project::NoteRowAddress> made_rows;
+	bind::RowScroll scrolled; ///< what `scroll_rows` answers
 
-	void change_length(project::RowAddress row, int32_t offset, uint32_t /*now_ms*/) override {
+	bind::RowEditRead<int32_t> change_length(project::RowAddress row, int32_t offset, uint32_t /*now_ms*/) override {
 		calls.push_back(std::format("change_length {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	void rotate(project::RowAddress row, int32_t offset) override {
+	bind::RowEditRead<int32_t> rotate(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("rotate {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	void change_euclidean_events(project::RowAddress row, int32_t offset) override {
+	bind::RowEditRead<bind::EventsTurn> change_euclidean_events(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("change_euclidean_events {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	void change_note_repeat(project::RowAddress row, int32_t offset) override {
+	bind::RowEditRead<int32_t> change_note_repeat(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("change_note_repeat {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	std::optional<project::NoteRowAddress> create_row(project::PitchRow at) override {
+	bind::RowEditRead<project::NoteRowAddress> create_row(project::PitchRow at) override {
 		calls.push_back("create_row " + describe(project::RowAddress{at}));
 		const auto it = made_rows.find(at);
 		return it != made_rows.end() ? std::optional{it->second} : std::nullopt;
 	}
 	void mute_pad(project::RowAddress row) override { calls.push_back("mute_pad " + describe(row)); }
-	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
+	bind::RowScroll scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		calls.push_back(std::format("scroll_rows {} {:+}", clip.clip_id, rows));
+		return scrolled;
 	}
 	void shift_colour(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("shift_colour {} {:+}", describe(row), offset));
@@ -270,13 +294,14 @@ struct RecordingAuditionVoices final : bind::AuditionVoices {
 	void preview(bool /*allowed*/) override {}
 	void enter_auditioning() override {}
 	void pressed(project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*row_changed*/) override {}
-	void show(project::ClipAddress /*clip*/, uint8_t y) override { calls.push_back(std::format("show y{}", y)); }
-	void cancel_popup() override {}
+	bind::ShownNote shown(project::ClipAddress /*clip*/, uint8_t y) override {
+		calls.push_back(std::format("show y{}", y));
+		return std::nullopt;
+	}
 	void auditions_ended() override { calls.push_back("ended"); }
 	void close_row_edits() override {}
 	void auditions_cancelled() override { calls.push_back("cancelled"); }
 	void render_sidebar(uint32_t /*rows*/) override {}
-	void alert_session() override { calls.push_back("alert"); }
 };
 
 /// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.
@@ -287,11 +312,17 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 	std::optional<bind::MovedNotes> moved;   ///< what `move_by_semitone` and `ride_scroll` answer
 	std::optional<bind::SquareHold> pressed; ///< what `press_square` answers
 	std::optional<uint32_t> tailed;          ///< what `press_tail` answers
+	std::optional<bind::NoteShown> shown;    ///< the note `move_by_semitone` names
+	/// The error `place`, `nudge`, `press_square` and `nudge_held` answer, and `move_by_semitone` reports
+	std::optional<bind::ErrorCode> error;
 
-	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
-	                                      std::optional<uint8_t> velocity) override {
+	std::expected<std::optional<bind::PlacedNote>, bind::ErrorCode>
+	place(project::RowAddress row, uint32_t pos, uint32_t length, std::optional<uint8_t> velocity) override {
 		calls.push_back(std::format("place {}@{}+{} v{}", describe(row), pos, length,
 		                            velocity.has_value() ? std::format("{}", *velocity) : std::string{"-"}));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return placed;
 	}
 	bool remove(project::NoteSpan notes) override {
@@ -306,23 +337,33 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 		calls.push_back(std::format("change_lengths {} {:+}", describe(notes), squares));
 		return written;
 	}
-	bool nudge(std::span<const project::NoteSpan> notes, int32_t offset) override {
+	std::expected<bool, bind::ErrorCode> nudge(std::span<const project::NoteSpan> notes, int32_t offset) override {
 		calls.push_back(std::format("nudge {} {:+}", describe(notes), offset));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return written;
 	}
-	std::optional<bind::MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) override {
+	std::optional<bind::SemitoneMove> move_by_semitone(std::span<const project::NoteSpan> notes,
+	                                                   int8_t offset) override {
 		calls.push_back(std::format("move_by_semitone {} {:+}", describe(notes), offset));
-		return moved;
+		if (!moved && !shown && !error) {
+			return std::nullopt;
+		}
+		return bind::SemitoneMove{.moved = moved, .shown = shown, .error = error};
 	}
 	std::optional<bind::MovedNotes> ride_scroll(std::span<const project::NoteSpan> notes, project::ClipAddress clip,
 	                                            int32_t rows) override {
 		calls.push_back(std::format("ride_scroll {} {} {:+}", describe(notes), clip.clip_id, rows));
 		return moved;
 	}
-	std::optional<bind::SquareHold> press_square(project::NoteRowAddress row, uint32_t start, uint32_t end,
-	                                             bool extend_previous) override {
+	std::expected<std::optional<bind::SquareHold>, bind::ErrorCode>
+	press_square(project::NoteRowAddress row, uint32_t start, uint32_t end, bool extend_previous) override {
 		calls.push_back(std::format("press_square {} {}..{}{}", describe(project::RowAddress{row}), start, end,
 		                            extend_previous ? " extend" : ""));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return pressed;
 	}
 	std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
@@ -331,8 +372,11 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 		                            blurred ? " blurred" : "", pos, length, square_start, square_end));
 		return tailed;
 	}
-	std::optional<bool> nudge_held(int32_t offset) override {
+	std::expected<bool, bind::ErrorCode> nudge_held(int32_t offset) override {
 		calls.push_back(std::format("nudge_held {:+}", offset));
+		if (error) {
+			return std::unexpected(*error);
+		}
 		return written;
 	}
 };
@@ -377,9 +421,12 @@ struct RecordingClipCommands final : bind::ClipCommands {
 		    std::format("open_note_row_editor {}{}", clip.clip_id, play_direction ? " play_direction" : ""));
 		return done;
 	}
-	bool double_length(project::ClipAddress clip) override {
+	bind::DoubleResult double_length(project::ClipAddress clip) override {
 		calls.push_back(std::format("double_length {}", clip.clip_id));
-		return done;
+		if (done) {
+			return {};
+		}
+		return std::unexpected{bind::DoubleFailure{.why = bind::DoubleRefusal::MaxLength}};
 	}
 };
 
@@ -388,29 +435,30 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	return std::format("{}[{},{})", window.clip.clip_id, window.start, window.end);
 }
 
-/// @brief A recording `bind::NoteClipboard`: every call is a line in `calls`; the calls answer `done`, the reads the
-///        fields.
+/// @brief A recording `bind::NoteClipboard`: every call is a line in `calls`; the copies answer `copied`, the pastes
+///        `pasted`, the reads the fields.
 struct RecordingNoteClipboard final : bind::NoteClipboard {
 	std::vector<std::string> calls;
-	bool done = true;             ///< what the copies and pastes answer
-	bool notes_held = false;      ///< what `holds_notes` answers
-	bool automation_held = false; ///< what `holds_automation` answers
+	bind::CopyResult copied = bind::CopyResult::Copied;   ///< what the copies answer
+	bind::PasteResult pasted = bind::PasteResult::Pasted; ///< what the pastes answer
+	bool notes_held = false;                              ///< what `holds_notes` answers
+	bool automation_held = false;                         ///< what `holds_automation` answers
 
-	bool copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
+	bind::CopyResult copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
 		calls.push_back(std::format("copy_notes {}{}", describe(window), selected_drum_only ? " drum" : ""));
-		return done;
+		return copied;
 	}
-	bool paste_notes(bind::ClipWindow window, bool overwrite) override {
+	bind::PasteResult paste_notes(bind::ClipWindow window, bool overwrite) override {
 		calls.push_back(std::format("paste_notes {}{}", describe(window), overwrite ? "" : " on-top"));
-		return done;
+		return pasted;
 	}
-	bool copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+	bind::CopyResult copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
 		calls.push_back(std::format("copy_automation {} knob {}", describe(window), mod_encoder));
-		return done;
+		return copied;
 	}
-	bool paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+	bind::PasteResult paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
 		calls.push_back(std::format("paste_automation {} knob {}", describe(window), mod_encoder));
-		return done;
+		return pasted;
 	}
 	[[nodiscard]] bool holds_notes() const override { return notes_held; }
 	[[nodiscard]] bool holds_automation() const override { return automation_held; }
@@ -463,7 +511,7 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back(std::format("change_device {} {}", clip.clip_id, static_cast<int32_t>(kind)));
 		return done;
 	}
-	bool add_kit_row(project::ClipAddress clip) override {
+	std::expected<bool, bind::ErrorCode> add_kit_row(project::ClipAddress clip) override {
 		calls.push_back(std::format("add_kit_row {}", clip.clip_id));
 		return done;
 	}
@@ -502,12 +550,12 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		                            in_octave ? " octave" : ""));
 		return done;
 	}
-	bool create_drum(project::NoteRowAddress row, project::DrumType type) override {
+	std::expected<bool, bind::ErrorCode> create_drum(project::NoteRowAddress row, project::DrumType type) override {
 		calls.push_back(std::format("create_drum {} {}", describe(project::RowAddress{row}), drum_type_name(type)));
 		return done;
 	}
-	std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, bind::KitRowEnd end,
-	                                                       project::DrumType type) override {
+	std::expected<std::optional<project::NoteRowAddress>, bind::ErrorCode>
+	create_drum_row(project::ClipAddress clip, bind::KitRowEnd end, project::DrumType type) override {
 		calls.push_back(std::format("create_drum_row {} {} {}", clip.clip_id,
 		                            end == bind::KitRowEnd::Lowest ? "lowest" : "highest", drum_type_name(type)));
 		return done ? std::optional{made} : std::nullopt;
@@ -516,10 +564,11 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back("delete_kit_row " + describe(project::RowAddress{row}));
 		return done;
 	}
-	bool delete_unused_kit_rows(project::ClipAddress clip) override {
+	bind::RowSweep delete_unused_kit_rows(project::ClipAddress clip) override {
 		calls.push_back(std::format("delete_unused_kit_rows {}", clip.clip_id));
-		return done;
+		return sweep;
 	}
+	bind::RowSweep sweep = bind::RowSweep::Deleted; ///< What `delete_unused_kit_rows` answers.
 	bool move_kit_row(project::NoteRowAddress row, int32_t rows) override {
 		calls.push_back(std::format("move_kit_row {} {:+}", describe(project::RowAddress{row}), rows));
 		return done;
@@ -529,7 +578,8 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		                            describe(project::RowAddress{onto})));
 		return done;
 	}
-	std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) override {
+	std::expected<std::optional<project::KitRowId>, bind::ErrorCode> flip_drum(project::NoteRowAddress row,
+	                                                                           int8_t offset) override {
 		calls.push_back(std::format("flip_drum {} {:+}", describe(project::RowAddress{row}), offset));
 		return flipped;
 	}
@@ -623,14 +673,15 @@ struct RecordingArrangementScroll final : bind::ArrangementScroll {
 struct RecordingArrangementEdits final : bind::ArrangementEdits {
 	std::vector<std::string> calls;
 	std::optional<bind::EditRefusal> refusal;
+	std::optional<bind::ErrorCode> error; ///< when set, the error an add, clone, new clip or move to the session meets
 	project::InstanceId next_instance{1};
 	project::ClipId next_clip{1};
 
-	std::expected<project::InstanceId, bind::EditRefusal>
+	std::expected<project::InstanceId, bind::InstanceRefusal>
 	add_instance(bind::InstancePlace at, std::optional<project::ClipId> clip, int32_t length) override {
 		calls.push_back(
 		    std::format("add_instance {}@{} {} +{}", std::to_underlying(at.track), at.pos, id_text(clip), length));
-		return answer(next_instance);
+		return instance_answer(next_instance);
 	}
 	std::expected<void, bind::EditRefusal> remove_instance(project::TrackId track, project::InstanceId id) override {
 		calls.push_back(std::format("remove_instance {}.{}", std::to_underlying(track), std::to_underlying(id)));
@@ -654,21 +705,21 @@ struct RecordingArrangementEdits final : bind::ArrangementEdits {
 		                            id_text(clip)));
 		return answer();
 	}
-	std::expected<project::ClipId, bind::EditRefusal> clone_to_white(project::TrackId track,
-	                                                                 project::InstanceId id) override {
+	std::expected<project::ClipId, bind::InstanceRefusal> clone_to_white(project::TrackId track,
+	                                                                     project::InstanceId id) override {
 		calls.push_back(std::format("clone_to_white {}.{}", std::to_underlying(track), std::to_underlying(id)));
-		return answer(next_clip);
+		return instance_answer(next_clip);
 	}
-	std::expected<project::ClipId, bind::EditRefusal> give_clip(project::TrackId track,
-	                                                            project::InstanceId id) override {
+	std::expected<project::ClipId, bind::InstanceRefusal> give_clip(project::TrackId track,
+	                                                                project::InstanceId id) override {
 		calls.push_back(std::format("give_clip {}.{}", std::to_underlying(track), std::to_underlying(id)));
-		return answer(next_clip);
+		return instance_answer(next_clip);
 	}
-	std::expected<project::ClipAddress, bind::EditRefusal>
+	std::expected<project::ClipAddress, bind::InstanceRefusal>
 	move_to_session(project::TrackId track, project::InstanceId id, uint8_t row) override {
 		calls.push_back(
 		    std::format("move_to_session {}.{} row {}", std::to_underlying(track), std::to_underlying(id), row));
-		return answer(project::ClipAddress{.clip_id = static_cast<uint32_t>(next_clip)});
+		return instance_answer(project::ClipAddress{.clip_id = static_cast<uint32_t>(next_clip)});
 	}
 	std::expected<void, bind::EditRefusal> shift_time(int32_t from, int32_t amount) override {
 		calls.push_back(std::format("shift_time {} {:+}", from, amount));
@@ -690,6 +741,13 @@ private:
 			return std::unexpected{*refusal};
 		}
 		return value;
+	}
+	template <typename T>
+	[[nodiscard]] std::expected<T, bind::InstanceRefusal> instance_answer(T value) const {
+		if (error.has_value()) {
+			return std::unexpected{bind::InstanceRefusal{bind::EditRefusal::NothingThere, error}};
+		}
+		return answer(std::move(value));
 	}
 	[[nodiscard]] std::expected<void, bind::EditRefusal> answer() const {
 		if (refusal) {
@@ -717,7 +775,7 @@ struct RecordingTrackAudition final : bind::TrackAudition {
 /// @brief A recording `bind::DrumCreator`: every call is a line in `calls`; `next_unused_drum` steps a drum id by the
 ///        offset, from none to 1; `create_drum` and `open` answer `done`.
 struct RecordingDrumCreator final : bind::DrumCreator {
-	std::vector<std::string> calls;
+	mutable std::vector<std::string> calls; ///< `drum`, a read, records too
 	bool done = true;
 
 	[[nodiscard]] bool may_open() const override { return true; }
@@ -728,30 +786,48 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 		const int32_t next = std::max(0, at + offset);
 		return next != 0 ? std::optional{project::KitRowId{static_cast<uint32_t>(next)}} : std::nullopt;
 	}
-	void show_drum(project::ClipAddress, std::optional<project::KitRowId> drum) override {
+	[[nodiscard]] bind::DrumShown drum(project::ClipAddress, std::optional<project::KitRowId> drum) const override {
 		calls.push_back(drum ? std::format("show_drum {}", std::to_underlying(*drum)) : "show_drum none");
+		return {.name = "NONE", .type = project::DrumType::SOUND};
 	}
 	void release(project::ClipAddress, int16_t y, std::optional<project::KitRowId> drum) override {
 		calls.push_back(drum ? std::format("release y{} drum {}", y, std::to_underlying(*drum))
 		                     : std::format("release y{}", y));
 	}
-	bool create_drum(project::ClipAddress, int16_t y, project::DrumType type) override {
+	std::expected<bind::DrumMade, bind::ErrorCode> create_drum(project::ClipAddress, int16_t y,
+	                                                           project::DrumType type) override {
 		calls.push_back(std::format("create_drum y{} type {}", y, std::to_underlying(type)));
-		return done;
+		if (error.has_value()) {
+			return std::unexpected(*error);
+		}
+		return bind::DrumMade{.closes = done, .shown = made};
 	}
-	void replace_drum(project::ClipAddress, project::DrumType type) override {
+	std::expected<std::optional<bind::DrumShown>, bind::ErrorCode> replace_drum(project::ClipAddress,
+	                                                                            project::DrumType type) override {
 		calls.push_back(std::format("replace_drum type {}", std::to_underlying(type)));
+		if (error.has_value()) {
+			return std::unexpected(*error);
+		}
+		return made;
 	}
-	bool open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
+	/// The drum `create_drum` and `replace_drum` answer they made; none to answer none.
+	std::optional<bind::DrumShown> made;
+	/// The error `create_drum`, `replace_drum` and `flip_auditioned` answer; none to answer as told.
+	std::optional<bind::ErrorCode> error;
+	std::expected<bool, bind::ErrorCode> open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
 		calls.push_back(std::format("open y{}{}{}", y, record ? " record" : "", quiet ? " quiet" : ""));
 		return done;
 	}
-	bool open_on_audition(project::ClipAddress, bool record) override {
+	std::expected<bool, bind::ErrorCode> open_on_audition(project::ClipAddress, bool record) override {
 		calls.push_back(record ? "open_on_audition record" : "open_on_audition");
 		return done;
 	}
-	std::optional<uint8_t> flip_auditioned(project::ClipAddress, int8_t offset) override {
+	std::expected<std::optional<uint8_t>, bind::ErrorCode> flip_auditioned(project::ClipAddress,
+	                                                                       int8_t offset) override {
 		calls.push_back(std::format("flip_auditioned {:+}", offset));
+		if (error.has_value()) {
+			return std::unexpected(*error);
+		}
 		return flipped;
 	}
 	std::optional<uint8_t> flipped; ///< The pad row `flip_auditioned` answers.

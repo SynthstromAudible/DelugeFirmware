@@ -53,6 +53,8 @@ enum class OutcomeKind : uint8_t {
 	SessionEditNoted,   ///< RefusalOutcome (why = Refusal::SwitchingToTrackFailed / Refusal::Copied)
 	SyncScalingChanged, ///< the sync-scaling clip refused an edit (no payload)
 	RecordArmChanged,   ///< FlagOutcome
+	// Card files
+	FileDeleteEnded, ///< FlagOutcome: on = the card removed the file, off = it refused or stalled
 	// Failure
 	Failed, ///< FailureOutcome
 };

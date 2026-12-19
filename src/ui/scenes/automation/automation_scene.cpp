@@ -27,9 +27,12 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/note_code_notice.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/input_lowering.h"
@@ -119,6 +122,9 @@ void AutomationScene::reset() {
 	folded_melodic_ = false;
 	pad_selection_mode_ = false;
 	menu_view_ = false;
+	pending_indicators_.reset();
+	indicators_shown_.reset();
+	restart_normal_blink_ = false;
 	x_holding_ = false;
 	held_screen_.reset();
 	press_screen_.reset();
@@ -164,6 +170,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	x_holding_ = false;
 	// A SCALE press the view was left under has no release here.
 	scale_pressed_ms_.reset();
+	root_flash_.stop();
 	held_screen_.reset();
 	press_screen_.reset();
 	// Fold presses left from the last visit are stale.
@@ -762,15 +769,14 @@ Result AutomationScene::open_cc_rename() {
 	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= base::kMaxOf<uint8_t>) {
 		ctx.midi_cc = static_cast<uint8_t>(editor->address.id.value);
 	}
-	if (ports_->automation_selection != nullptr) {
-		ports_->automation_selection->cc_rename_asked();
-	}
+	restart_normal_blink_ = true;
 	if (!rename::target(rename::TargetId::MidiCc).can(ctx)) {
 		// `main` hands the view its focus back after the refusal (`AutomationView::focusRegained`): its shortcuts
 		// flash afresh, and the knobs' indicators and the mod LEDs are set again.
 		restart_blink();
 		stop_toggle_blinks();
 		blink_shortcuts();
+		show_lane_knobs(false);
 		if (ports_->automation_selection != nullptr) {
 			ports_->automation_selection->view_resumed();
 		}
@@ -898,15 +904,18 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 		return;
 	}
 	scale_pressed_ms_ = ctx.now_ms;
-	(void)scale.hold_scale_button(clip);
+	if (scale.hold_scale_button(clip)) {
+		root_flash_.start(ctx.now_ms);
+	}
 	if (in_scale && ports_->clip_screen != nullptr) {
-		ports_->clip_screen->show_key();
+		services::show_key(*ports_->clip_screen);
 	}
 }
 
 void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	scale.release_scale_button();
+	root_flash_.stop();
 	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
 	const std::optional<uint32_t> pressed = std::exchange(scale_pressed_ms_, std::nullopt);
 	if (!pressed || ctx.now_ms - *pressed >= hold_ms) {
@@ -1062,14 +1071,14 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 			if (pressed && !auditioning && ports_->note_row_edits != nullptr) {
 				for (const std::optional<services::EditPress>& press : s->presses()) {
 					if (press.has_value()) {
-						ports_->note_row_edits->change_note_repeat(press->row, offset);
+						services::show_note_repeats(ports_->note_row_edits->change_note_repeat(press->row, offset));
 						break;
 					}
 				}
 			}
 			else if (auditioning && !pressed && ports_->note_row_edits != nullptr) {
 				if (const std::optional<services::SelectedRow> selected = selected_row()) {
-					ports_->note_row_edits->change_euclidean_events(selected->row, offset);
+					services::show_events(ports_->note_row_edits->change_euclidean_events(selected->row, offset));
 				}
 			}
 		}
@@ -1101,7 +1110,11 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 	else if ((!blocked || (!pressed && !auditioning)) && (!pressed || mode() != Mode::Note)
 	         && ports_->note_row_edits != nullptr) {
 		// The rows scroll unless a press has taken the turn, or a note is held in the note editor.
-		ports_->note_row_edits->scroll_rows(clip, offset);
+		const bind::RowScroll scrolled = ports_->note_row_edits->scroll_rows(clip, offset);
+		services::show_error(scrolled.error);
+		if (services::NoteEditSession* named = edit_session(); named != nullptr) {
+			services::show_shown(*named, scrolled.shown);
+		}
 	}
 	follow_model();
 	return repainted();

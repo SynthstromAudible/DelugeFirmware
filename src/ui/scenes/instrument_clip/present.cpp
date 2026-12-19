@@ -252,14 +252,9 @@ views::grid::ClipSidebar InstrumentClipScene::present_sidebar(const widgets::gri
 	if (!fact || s == nullptr) {
 		return views::grid::ClipSidebar{.macros = false, .cells = {}, .rows = std::nullopt};
 	}
-	views::grid::ClipSidebar out = services::clip_sidebar_of(*fact, *s, /*note_editor=*/false, row_blink_.on(),
-	                                                         learn_ != nullptr && learn_->flash_on());
 	// SCALE held: the default root note's row flashes on the scene's own clock
-	if (out.rows) {
-		for (uint8_t y = 0; y < kRows; y++) {
-			(*out.rows)[y].audition.default_root_flash = fact->rows[y].default_root && root_flash_.on();
-		}
-	}
+	views::grid::ClipSidebar out = services::clip_sidebar_of(*fact, *s, /*note_editor=*/false, row_blink_.on(),
+	                                                         learn_ != nullptr && learn_->flash_on(), root_flash_.on());
 	// SESSION held past the short press: the song's macros over the mute column, each held pad brightened
 	if (state_.session_held && frame.now_ms() - state_.session_pressed_ms >= timeline::kShortPressMs) {
 		const bind::SessionMacros* m = bind::port_of(ports_, &bind::Ports::macros);

@@ -11,6 +11,8 @@
 
 #include "project/note_address.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/error_code.h"
 import std.compat;
 
 class Drum;
@@ -51,20 +53,22 @@ bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int
 /// @name The clip view's kit-row gestures, through `clip_edits()`
 /// @{
 
-bool create_drum(project::NoteRowAddress row, project::DrumType type);
+std::expected<bool, deluge::ui::scenes::bind::ErrorCode> create_drum(project::NoteRowAddress row,
+                                                                     project::DrumType type);
 
-std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip,
-                                                       deluge::ui::scenes::bind::KitRowEnd end, project::DrumType type);
+std::expected<std::optional<project::NoteRowAddress>, deluge::ui::scenes::bind::ErrorCode>
+create_drum_row(project::ClipAddress clip, deluge::ui::scenes::bind::KitRowEnd end, project::DrumType type);
 
 bool delete_kit_row(project::NoteRowAddress row);
 
-bool delete_unused_kit_rows(project::ClipAddress clip);
+deluge::ui::scenes::bind::RowSweep delete_unused_kit_rows(project::ClipAddress clip);
 
 bool move_kit_row(project::NoteRowAddress row, int32_t rows);
 
 bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto);
 
-std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset);
+std::expected<std::optional<project::KitRowId>, deluge::ui::scenes::bind::ErrorCode>
+flip_drum(project::NoteRowAddress row, int8_t offset);
 
 void remove_drum(project::ClipAddress clip, project::KitRowId drum);
 

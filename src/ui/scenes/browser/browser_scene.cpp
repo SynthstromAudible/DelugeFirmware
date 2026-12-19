@@ -33,6 +33,8 @@
 #include "serialization/value.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/card_actions.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -449,7 +451,8 @@ bool BrowserScene::on_enter(const SceneId& id) {
 	preview_path_.clear();
 	preview_direction_ = 0;
 	row_scroll_ = deluge::ui::widgets::core::ScrollText{};
-	pad_scroll_.reset();
+	slides_.finish();
+	slide_into_nothing_ = false;
 	waveform_scroll_ = 0;
 	nav_identity_ = 0;
 	pads_changed_ = false;
@@ -491,7 +494,8 @@ void BrowserScene::on_exit() {
 		host().preview(PreviewRequest{.id = id_});
 	}
 	xenc_held_ = false;
-	pad_scroll_.reset();
+	slides_.finish();
+	slide_into_nothing_ = false;
 	waveform_scroll_ = 0;
 	// A load still out is the host's to cancel (`DxSyxBrowser::close`): it sees no browser waiting.
 	awaiting_deferred_ = false;
@@ -525,12 +529,6 @@ int32_t BrowserScene::search_index(std::string_view name) {
 	return static_cast<int32_t>(search(name).index);
 }
 
-std::optional<ScrollRequest> BrowserScene::take_scroll() {
-	std::optional<ScrollRequest> out = pad_scroll_;
-	pad_scroll_.reset();
-	return out;
-}
-
 void BrowserScene::preview_settled(bool has_sample) {
 	preview_outstanding_ = false;
 	if (id_ != BrowserId::Sample) {
@@ -552,7 +550,6 @@ void BrowserScene::preview_settled(bool has_sample) {
 		pads_changed_ = true; // and draws it: the reopened view is on the pads at once
 		if (direction != 0 && !keyboard_always_visible_) {
 			pads_ = BrowserPads::Waveform;
-			pad_scroll_.reset();
 			waveform_scroll_ = direction;
 		}
 		else {
@@ -576,7 +573,8 @@ void BrowserScene::preview_settled(bool has_sample) {
 		}
 		if (direction != 0) {
 			waveform_scroll_ = 0;
-			pad_scroll_ = ScrollRequest{.direction = direction, .to_root = true};
+			slide_into_nothing_ = false;
+			slides_.ask_scroll(direction);
 		}
 		// `possiblySetUpBlinking`: the browser's own blink, unless the keyboard is up.
 		if (!keyboard_visible_) {
@@ -720,7 +718,8 @@ void BrowserScene::moved(int8_t direction) {
 	if (direction != 0 && showing_preview_ && !keyboard_always_visible_) {
 		browse_blink_ = BrowseBlink::Off; // `currentFileChanged`'s `unsetTimer`
 		waveform_scroll_ = 0;
-		pad_scroll_ = ScrollRequest{.direction = direction, .into_nothing = true};
+		slide_into_nothing_ = true;
+		slides_.ask_scroll(direction);
 	}
 	file_preview(direction);
 }
@@ -902,6 +901,33 @@ void BrowserScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		// `qwertyVisible`, acted on by `after_render`.
 		reveal_press_ = f.first_press_in(deluge::ui::gfx::grid::Rect{0, 0, kMainCols, kRows});
 	}
+	// A landed waveform slides in as it is first drawn; one the pads left before that is dropped.
+	if (waveform_scroll_ != 0) {
+		if (pads_ == BrowserPads::Waveform) {
+			slide_into_nothing_ = false;
+			slides_.ask_scroll(waveform_scroll_);
+		}
+		waveform_scroll_ = 0;
+	}
+	// The slide's far side: black, the landed waveform, or the root view the shell drew beneath the browser.
+	const deluge::ui::gfx::grid::Rect main{.x = 0, .y = 0, .w = kMainCols, .h = kRows};
+	const auto slide_target = [&](deluge::ui::widgets::grid::GridFrame& to) {
+		if (std::exchange(slide_into_nothing_, false)) {
+			return;
+		}
+		if (pads_ == BrowserPads::Waveform) {
+			render_waveform(to);
+			return;
+		}
+		for (uint8_t y = 0; y < kRows; y++) {
+			for (uint8_t x = 0; x < kMainCols; x++) {
+				(void)to.pad(x, y, f.peek(x, y));
+			}
+		}
+	};
+	if (slides_.step(f, main, slide_target)) {
+		return;
+	}
 	switch (pads_) {
 	case BrowserPads::Root:
 		break;
@@ -911,13 +937,17 @@ void BrowserScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	case BrowserPads::Keyboard:
 		// The sidebar is deliberately untouched -- legacy clears the *main* pads only.
 		resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);
+		break;
+	}
+	// What the main pads show now, which the next slide starts from.
+	slides_.settle(f, main, [](deluge::ui::widgets::grid::GridFrame& /*shown*/) {});
+	if (pads_ == BrowserPads::Keyboard) {
 		if (id_ == BrowserId::DxSyx) {
 			return;
 		}
 		if (id_ == BrowserId::Sample) {
 			favourites_.render(f, keyboard_visible_);
 		}
-		break;
 	}
 	// `blinkShortcut` flashes the pad over whatever the main pads show: the timer is the sound editor's, not the pads'.
 	if (browse_blink_ != BrowseBlink::Off) {
@@ -1053,16 +1083,6 @@ Result BrowserScene::after_render() {
 	grid_pass_ = false;
 
 	Result r;
-
-	// A waveform to scroll in is on the shell's grid now: hand the scroll to the host. One the pads left before it was
-	// drawn is dropped.
-	if (waveform_scroll_ != 0 && pads_ != BrowserPads::Waveform) {
-		waveform_scroll_ = 0;
-	}
-	if (waveform_scroll_ != 0 && grid_pass && pads_ == BrowserPads::Waveform) {
-		pad_scroll_ = ScrollRequest{.direction = waveform_scroll_};
-		waveform_scroll_ = 0;
-	}
 
 	// The host settled a preview between ticks (`preview_settled`): the pads change with no input to repaint them.
 	if (pads_changed_) {
@@ -1384,7 +1404,7 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 		break;
 
 	case UiEvent::Kind::Encoder:
-		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Select && (mode_up() || load_running())) {
+		if (event.encoder == deluge::ui::widgets::core::EncoderRole::Select && (hold_up() || load_running())) {
 			// `Browser::selectEncoderAction` turns only with no UI mode set: a hold is one, and so is the loading mode
 			// an explicit sample load or a folder import holds while it runs.
 			Result r;
@@ -1583,9 +1603,12 @@ void BrowserScene::slice_ready(bool opened) {
 	}
 }
 
-void BrowserScene::file_deleted(std::string_view path) {
+void BrowserScene::file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome) {
 	// The catalogue is shared with the other browsers: a closed browser's selection names nothing of its own.
 	if (ctx_.ports.lister == nullptr) {
+		return;
+	}
+	if (outcome != bind::FileDeleteOutcome::Removed) {
 		return;
 	}
 	// `Browser::currentFileDeleted`, only while the deleted file is still the one selected.
@@ -1607,6 +1630,17 @@ void BrowserScene::deferred_load_done(bool success) {
 	}
 	awaiting_deferred_ = false;
 	deferred_done_ = success;
+}
+
+void BrowserScene::midi_definition_loaded(std::optional<bind::ErrorCode> error) {
+	if (error.has_value()) {
+		base::notify::notice_error_code(error->code);
+	}
+	else {
+		base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(String::STRING_FOR_MIDI_DEVICE_LOADED)),
+		                            base::notify::Notice::Kind::Console, 0);
+	}
+	deferred_load_done(!error.has_value());
 }
 
 void BrowserScene::long_press_done(bool success) {

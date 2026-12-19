@@ -63,8 +63,9 @@ struct RecordingTracks final : bind::TrackEdits {
 	void open_preset_browser(ClipAddress c, TrackKind k) override {
 		calls.push_back("browser " + std::to_string(c.clip_id) + " " + std::to_string(static_cast<int>(k)));
 	}
-	void navigate_preset(ClipAddress c, int8_t offset) override {
+	std::expected<void, EditRefusal> navigate_preset(ClipAddress c, int8_t offset) override {
 		calls.push_back("preset " + std::to_string(c.clip_id) + " " + std::to_string(offset));
+		return {};
 	}
 	void shift_track_colour(uint32_t output, int8_t offset, bool fine) override {
 		calls.push_back("colour " + std::to_string(output) + " " + std::to_string(offset) + (fine ? " fine" : ""));
@@ -80,8 +81,9 @@ struct RecordingTracks final : bind::TrackEdits {
 		}
 		return {};
 	}
-	void open_track_preset_browser(TrackId t, TrackKind k) override {
+	std::expected<void, EditRefusal> open_track_preset_browser(TrackId t, TrackKind k) override {
 		calls.push_back("track browser " + id(t) + " " + std::to_string(static_cast<int>(k)));
+		return {};
 	}
 	void step_track_preset(TrackId t, int8_t offset) override {
 		calls.push_back("track preset " + id(t) + " " + std::to_string(offset));
@@ -132,7 +134,7 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 			return static_cast<NonAudioInstrument*>(currentSong->live.clips.session_clips[5]->output)->getChannel();
 		};
 		const int32_t before = channel();
-		deluge::gui::shell_host::track_edits().navigate_preset(clip_at(5), 1);
+		expect(refusal_of(deluge::gui::shell_host::track_edits().navigate_preset(clip_at(5), 1))).to_equal(-1);
 		expect(channel()).to_equal(before + 1);
 	});
 
@@ -218,7 +220,7 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 		bind::TrackEdits& tracks = recording;
 		expect(refusal_of(tracks.create_track(2))).to_equal(static_cast<int>(EditRefusal::Pending));
 		(void)tracks.change_track_type(TrackId{7}, TrackKind::KIT);
-		tracks.open_track_preset_browser(TrackId{7}, TrackKind::SYNTH);
+		(void)tracks.open_track_preset_browser(TrackId{7}, TrackKind::SYNTH);
 		tracks.step_track_preset(TrackId{7}, 1);
 		(void)tracks.convert_track_to_audio(TrackId{7});
 		expect(tracks.move_track(TrackId{7}, -1)).to_equal(true);

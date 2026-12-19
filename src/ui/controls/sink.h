@@ -46,6 +46,14 @@ enum class Resolution : uint8_t {
 	Follow,  ///< as MIDI Follow writes it: as a learned knob, over the value its automation plays while the song plays
 };
 
+/// @brief The CC a knob's CC choice is on: its name as the MIDI device names it (or its number), and whether the clip
+///        automates it.
+struct MidiCcChoice {
+	std::string name;
+	bool automated = false;
+	bool operator==(const MidiCcChoice&) const = default;
+};
+
 /// @brief Takes the writes a gold knob makes. The app's sink applies each as the target's Edit or runtime command; a
 /// spec's records them.
 class Sink {
@@ -103,10 +111,9 @@ public:
 	/// @return Whether it was taken: false for an owner, path or value the effects refuse.
 	virtual bool write_effect(const EffectOwner& owner, std::string_view path, const serialization::Value& value) = 0;
 	/// @brief Enter (or leave, @p on false) choosing knob @p knob's CC on @p focus's MIDI track with the select
-	/// encoder: a runtime command on the clip minder's state. Entering shows the CC's name; leaving a choice still
-	/// running takes it down.
-	/// @return Whether it was taken.
-	virtual bool midi_cc_select(const KnobFocus& focus, int32_t knob, bool on) = 0;
+	/// encoder: a runtime command on the clip minder's state.
+	/// @return The CC the choice starts on, entering it; none when it was not taken, and for leaving.
+	virtual std::optional<MidiCcChoice> midi_cc_select(const KnobFocus& focus, int32_t knob, bool on) = 0;
 	/// @brief Delete the automation of the param at @p address as a gold knob's shift+push does: while the arrangement
 	/// records the clip, in its take.
 	/// @return Whether it was taken.

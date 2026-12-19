@@ -204,7 +204,7 @@ public:
 	bool stutter(const KnobFocus&, bool) override { return false; }
 	bool grab_region(const KnobFocus&, uint32_t) override { return false; }
 	bool write_effect(const EffectOwner&, std::string_view, const serialization::Value&) override { return false; }
-	bool midi_cc_select(const KnobFocus&, int32_t, bool) override { return false; }
+	std::optional<MidiCcChoice> midi_cc_select(const KnobFocus&, int32_t, bool) override { return std::nullopt; }
 	bool delete_knob_automation(const ParamAddress&) override { return false; }
 	bool instrument_edited(const KnobFocus&) override { return false; }
 

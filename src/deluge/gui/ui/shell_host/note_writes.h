@@ -74,16 +74,18 @@ void forget_held_note_expression(uint8_t slot);
 
 /// @brief The ride's end, after the scroll: the held notes moved as one `MoveNotes` to the rows now under their pads,
 ///        the presses carried with them, the step keeping the scroll after.
-void end_held_notes_ride(project::ClipAddress clip);
+/// @return The error a press met: its note found no row (no room), the press let go.
+[[nodiscard]] std::optional<Error> end_held_notes_ride(project::ClipAddress clip);
 
 /// @brief @p scroll, the clip view's scroll of @p clip's rows, with the held notes riding it.
+/// @return The error a held note's ride met.
 // TODO(c++26): take std::function_ref<void()> once the device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1
 // does not).
 template <typename Scroll>
-void ride_held_notes(project::ClipAddress clip, Scroll&& scroll) {
+[[nodiscard]] std::optional<Error> ride_held_notes(project::ClipAddress clip, Scroll&& scroll) {
 	begin_held_notes_ride();
 	std::forward<Scroll>(scroll)();
-	end_held_notes_ride(clip);
+	return end_held_notes_ride(clip);
 }
 
 /// @}

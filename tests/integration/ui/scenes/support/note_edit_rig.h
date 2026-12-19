@@ -722,12 +722,6 @@ inline void run_timer(TimerName name) {
 	case TimerName::UI_SPECIFIC:
 		(void)getCurrentUI()->timerCallback();
 		break;
-	case TimerName::DEFAULT_ROOT_NOTE:
-		// The keyboard never arms it; the automation view's context is the instrument clip's.
-		if (getCurrentUI() != &keyboardScreen && getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-			deluge::gui::shell_host::scale_commands::toggle_root_flash();
-		}
-		break;
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
 		break;
@@ -737,7 +731,7 @@ inline void run_timer(TimerName name) {
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::DEFAULT_ROOT_NOTE, TimerName::MATRIX_DRIVER};
+inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::MATRIX_DRIVER};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.

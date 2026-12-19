@@ -413,9 +413,12 @@ bool RecordingWrites::delete_automation(const project::ParamAddress& address) {
 	return accept;
 }
 
-bool RecordingWrites::reset_param_values(const project::OwnerKey& set) {
+std::expected<void, ResetRefusal> RecordingWrites::reset_param_values(const project::OwnerKey& set) {
 	resets.push_back(set);
-	return accept;
+	if (!accept) {
+		return std::unexpected(refusal);
+	}
+	return {};
 }
 
 bool RecordingWrites::write_text(const Target& target, const Addresses& where, std::string_view text,
@@ -499,9 +502,13 @@ bool RecordingControlsSink::write_effect(const EffectOwner& owner, std::string_v
 	return accept;
 }
 
-bool RecordingControlsSink::midi_cc_select(const KnobFocus& focus, int32_t knob, bool on) {
+std::optional<controls::MidiCcChoice> RecordingControlsSink::midi_cc_select(const KnobFocus& focus, int32_t knob,
+                                                                            bool on) {
 	gestures.push_back({.kind = Gesture::Kind::MIDI_CC_SELECT, .value = knob, .focus = focus, .begin = on});
-	return accept;
+	if (!accept || !on) {
+		return std::nullopt;
+	}
+	return controls::MidiCcChoice{.name = std::format("CC{}", knob)};
 }
 
 bool RecordingControlsSink::delete_knob_automation(const project::ParamAddress& address) {

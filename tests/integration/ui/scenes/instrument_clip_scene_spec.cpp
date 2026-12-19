@@ -2,6 +2,9 @@
 /// @brief `InstrumentClipScene` on fake ports: what it claims, what it draws opened on a clip, and what its edit pads
 ///        and the held notes' encoders ask of the model.
 
+#include "base/error.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
@@ -10,8 +13,10 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/shell/profile.h"
@@ -98,22 +103,25 @@ struct NamingScreen final : bind::ClipScreen {
 	[[nodiscard]] bind::SaveLoadHold hold() const override { return bind::SaveLoadHold::None; }
 	void end_hold() override {}
 	bool open_preset_save() override { return false; }
-	bool open_pattern_save() override { return false; }
+	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override { return false; }
 	bool open_midi_device_browser(bool) override { return false; }
-	bool open_pattern_load(bind::PatternPaste) override { return false; }
+	std::expected<bool, bind::PatternRefusal> open_pattern_load(bind::PatternPaste, bool) override { return false; }
 	bool open_preset_load(deluge::project::TrackKind) override { return false; }
 	bool open_menu(bind::MenuOpening) override { return false; }
-	void clear_clip() override {}
+	bind::ClearedWhat clear_clip() override { return bind::ClearedWhat::Everything; }
 	void navigate_presets(int8_t) override {}
 	[[nodiscard]] bool selecting_midi_cc() const override { return false; }
-	void turn_midi_cc(int8_t, bool) override {}
+	bind::MidiCcTurn turn_midi_cc(int8_t, bool) override { return std::nullopt; }
 	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override {
 		return {.type_text = "SYNTH", .name = "LEAD", .info = "Section 1"};
 	}
 	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
-	void show_key() override { ++keys_shown; }
+	[[nodiscard]] std::string key_name() const override {
+		++keys_shown;
+		return "C MAJOR";
+	}
 	bool open_scale_list() override { return false; }
-	int32_t keys_shown = 0; ///< how many times the key was shown
+	mutable int32_t keys_shown = 0; ///< how many times the key was read to be shown
 };
 
 /// @brief A clip screen holding SAVE or LOAD as `held` says, recording the pattern browsers it opens.
@@ -126,24 +134,24 @@ struct HoldingScreen final : bind::ClipScreen {
 		calls.emplace_back("end_hold");
 	}
 	bool open_preset_save() override { return false; }
-	bool open_pattern_save() override {
+	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override {
 		calls.emplace_back("open_pattern_save");
 		return true;
 	}
 	bool open_midi_device_browser(bool) override { return false; }
-	bool open_pattern_load(bind::PatternPaste) override {
+	std::expected<bool, bind::PatternRefusal> open_pattern_load(bind::PatternPaste, bool) override {
 		calls.emplace_back("open_pattern_load");
 		return true;
 	}
 	bool open_preset_load(deluge::project::TrackKind) override { return false; }
 	bool open_menu(bind::MenuOpening) override { return false; }
-	void clear_clip() override {}
+	bind::ClearedWhat clear_clip() override { return bind::ClearedWhat::Everything; }
 	void navigate_presets(int8_t) override {}
 	[[nodiscard]] bool selecting_midi_cc() const override { return false; }
-	void turn_midi_cc(int8_t, bool) override {}
+	bind::MidiCcTurn turn_midi_cc(int8_t, bool) override { return std::nullopt; }
 	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override { return {}; }
 	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
-	void show_key() override {}
+	[[nodiscard]] std::string key_name() const override { return "C MAJOR"; }
 	bool open_scale_list() override { return false; }
 };
 
@@ -152,6 +160,7 @@ struct OneRowClip final : bind::ClipRowFacts {
 	static constexpr uint32_t kZoom = 48;
 	bool kit = false;     ///< a kit clip, its one row playing a drum
 	int32_t kit_rows = 1; ///< a kit clip's rows, the one on screen and any above it
+	bool scale_mode = false;
 	static constexpr NoteRowAddress kRow{.clip = deluge::project::ClipId{0}, .row = deluge::project::NoteRowId{3}};
 	std::vector<uint8_t> notes;
 
@@ -182,8 +191,11 @@ struct OneRowClip final : bind::ClipRowFacts {
 		return std::nullopt;
 	}
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
-		return bind::ClipScreenFacts{
-		    .loop_length = 16 * kZoom, .kit = kit, .kit_rows = kit ? kit_rows : 0, .max_length = 16 * kZoom};
+		return bind::ClipScreenFacts{.scale_mode = scale_mode,
+		                             .loop_length = 16 * kZoom,
+		                             .kit = kit,
+		                             .kit_rows = kit ? kit_rows : 0,
+		                             .max_length = 16 * kZoom};
 	}
 	[[nodiscard]] std::optional<std::string> drum_name(NoteRowAddress) const override {
 		return kit ? std::optional<std::string>{"KICK"} : std::nullopt;
@@ -265,11 +277,12 @@ struct EditFixture {
 		pad(ic::kAuditionColumn, true, ms);
 		session.audition_press(0, deluge::project::RowAddress{OneRowClip::kRow});
 	}
-	/// @brief A turn of @p encoder by @p delta at @p ms, with @p held down.
-	bool turn(deluge::ui::widgets::core::EncoderRole encoder, int8_t delta, uint32_t ms, const ButtonSet& held = {}) {
+	/// @brief A turn of @p encoder by @p delta at @p ms, with @p held down and SHIFT held when @p shift.
+	bool turn(deluge::ui::widgets::core::EncoderRole encoder, int8_t delta, uint32_t ms, const ButtonSet& held = {},
+	          bool shift = false) {
 		return scene
 		    .handle(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = encoder, .delta = delta},
-		            UiContext{held, {}, false, false, ms, deluge::ui::scenes::deluge_profile()})
+		            UiContext{held, {}, shift, false, ms, deluge::ui::scenes::deluge_profile()})
 		    .handled;
 	}
 };
@@ -468,12 +481,56 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
 		f.pad(2, true, 1000);
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 2, 1050)).to_be_true();
-		expect(f.edits.calls.back()).to_equal(std::string{"change_notes VELOCITY 0.3@96 +2"});
+		expect(f.edits.calls.back()).to_equal(std::string{"change_notes VELOCITY 0.3@96 +2 read"});
 		(void)f.button(ButtonId::XEnc, true, 1090, holding(ButtonId::XEnc));
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 3, 1100, holding(ButtonId::XEnc)))
 		    .to_be_true();
 		expect(f.writes.calls.back()).to_equal(std::string{"nudge_held +1"});
 		expect(popups.last_popup()).to_equal(std::string{"Note nudge: 0"});
+	});
+
+	it("shows the error a press met, and holds nothing", _ {
+		using deluge::ui::scenes::spec::PopupEvent;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture refused;
+		refused.writes.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		refused.pad(2, true, 1000);
+		expect(popups.last(PopupEvent::Kind::ERROR_CODE)).to_have_value();
+		expect(refused.holds.calls).to_equal(std::vector<std::string>{});
+	});
+
+	it("shows the error a nudge of the held notes met, and no nudge", _ {
+		using deluge::ui::scenes::spec::PopupEvent;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture f;
+		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
+		f.pad(2, true, 1000);
+		f.writes.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		(void)f.button(ButtonId::XEnc, true, 1090, holding(ButtonId::XEnc));
+		(void)f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1, 1100, holding(ButtonId::XEnc));
+		expect(f.writes.calls.back()).to_equal(std::string{"nudge_held +1"});
+		expect(popups.last(PopupEvent::Kind::ERROR_CODE)).to_have_value();
+		expect(popups.last(PopupEvent::Kind::POPUP)).not_().to_have_value("no nudge popup");
+	});
+
+	it("names the note a semitone move of the held notes lands on, after the error a press met", _ {
+		using deluge::ui::scenes::spec::PopupEvent;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture f;
+		f.rows.scale_mode = true;
+		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
+		f.pad(2, true, 1000);
+		f.writes.shown = bind::NoteShown{.note_code = 61, .sharps = true};
+		f.writes.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		popups.clear();
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 1, 1100, {}, /*shift=*/true)).to_be_true();
+		expect(f.writes.calls.back().starts_with("move_by_semitone")).to_be_true();
+		const std::vector<PopupEvent>& seen = popups.events();
+		expect(seen.size()).to_equal(size_t{2});
+		if (seen.size() == 2) {
+			expect(static_cast<int>(seen[0].kind)).to_equal(static_cast<int>(PopupEvent::Kind::ERROR_CODE));
+			expect(seen[1].text).to_equal(std::string{"C#3"});
+		}
 	});
 
 	it("refuses a press while an audition is held", _ {
@@ -659,6 +716,24 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		                                       "adding off", "adding on", "show_drum none", "adding off"});
 	});
 
+	it("names the drum the creator's MIDI made, and the drum CV put on the auditioned row", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		f.creator.made = bind::DrumShown{.name = "MIDI 1", .type = deluge::project::DrumType::MIDI};
+		deluge::ui::scenes::spec::PopupCapture popups;
+		f.pad(ic::kAuditionColumn, true, 1000, {}, 1);
+		expect(f.button(ButtonId::Midi, true, 1050)).to_be_true();
+		expect(popups.last_popup()).to_equal(std::string{"MIDI 1"});
+		f.pad(ic::kAuditionColumn, false, 1100, {}, 1);
+
+		EditFixture g;
+		g.rows.kit = true;
+		g.creator.made = bind::DrumShown{.name = "GATE 3", .type = deluge::project::DrumType::GATE};
+		g.audition_row0(2000);
+		expect(g.button(ButtonId::Cv, true, 2050)).to_be_true();
+		expect(popups.last_popup()).to_equal(std::string{"GATE 3"});
+	});
+
 	it("flips the auditioned kit row's drum with SELECT held, naming it, and replaces it with CV", _ {
 		EditFixture f;
 		f.rows.kit = true;
@@ -698,6 +773,35 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		held.set(ButtonId::Kit, true);
 		expect(f.button(ButtonId::Save, true, 1000, held)).to_be_true();
 		expect(f.clip_edits.calls).to_equal(std::vector<std::string>{"delete_unused_kit_rows 0"});
+	});
+
+	it("says what SHIFT, KIT and SAVE's sweep did: the rows deleted, that a row needs notes, or nothing", _ {
+		const auto said = [](bind::RowSweep sweep) {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			EditFixture f;
+			f.rows.kit = true;
+			f.clip_edits.sweep = sweep;
+			ButtonSet held = holding(ButtonId::Shift);
+			held.set(ButtonId::Kit, true);
+			(void)f.button(ButtonId::Save, true, 1000, held);
+			return popups.seen();
+		};
+		expect(said(bind::RowSweep::Deleted)).to_equal(std::vector<std::string>{
+		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS)});
+		expect(said(bind::RowSweep::NoNotes)).to_equal(std::vector<std::string>{
+		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES)});
+		expect(said(bind::RowSweep::NotAKit)).to_equal(std::vector<std::string>{});
+	});
+
+	it("shows the error the creator's new drum ran into, and closes the creator", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture f;
+		f.rows.kit = true;
+		f.creator.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		f.pad(ic::kAuditionColumn, true, 1000, {}, 1);
+		expect(f.button(ButtonId::Midi, true, 1050)).to_be_true();
+		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE)).to_have_value();
+		expect(f.creator.calls.back()).to_equal(std::string{"adding off"});
 	});
 
 	it("starts the Drum Randomizer from its pad with LOAD held, and leaves the press to the edit pads otherwise", _ {
@@ -773,7 +877,7 @@ describe instrument_clip_scale("scenes/instrument_clip InstrumentClipScene scale
 			(void)f.button(ButtonId::Scale, true, 1000);
 			(void)f.button(ButtonId::Scale, false, 1050);
 			expect(f.screen.keys_shown).to_equal(1);
-			expect(popups.last_popup()).to_equal(std::string{});
+			expect(popups.last_popup()).to_equal(std::string{"C MAJOR"}); // the scene shows the key the port names
 		}
 		{
 			deluge::ui::scenes::spec::PopupCapture popups;

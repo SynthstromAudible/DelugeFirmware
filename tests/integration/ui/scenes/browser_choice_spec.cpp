@@ -38,7 +38,9 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -48,6 +50,7 @@
 #include "model/model_stack.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
+#include "support/outcome_capture.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -85,7 +88,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/sound_target.h"
 #include "model/note/note_row.h"
@@ -1455,10 +1457,10 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(CancelSpy::cancels).to_equal(2);
 	});
 
-	it("starts legacy's horizontal scroll with the waveform in the image store, the main columns left to it", _ {
+	it("slides the waveform in on the guest's own pads, the main columns never held from the browser", _ {
 		// Main's `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) with a
-		// move: `PadLEDs::horizontal::setupScroll` from the image store, in `UI_MODE_HORIZONTAL_SCROLL`; the guest
-		// sends no main column until `scrollFinished`.
+		// move: the waveform scrolls in (`PadLEDs::horizontal::setupScroll`). The browser scene draws each step into
+		// the guest's grid, which sends it as it sends any frame.
 		CleanBrowser clean;
 		ClaimSpy spy;
 		ScratchCard card;
@@ -1483,26 +1485,24 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		sample->addReason();
 		preview->sampleHolder.audioFile = sample;
 		browser::browser_scene().preview_settled(true);
-		for (int32_t i = 0; i < 4 && currentUIMode != UI_MODE_HORIZONTAL_SCROLL; i++) {
+		for (int32_t i = 0; i < 4 && !browser::browser_scene().sliding(); i++) {
 			(void)shellHostUI.timerCallback();
 		}
-		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_HORIZONTAL_SCROLL));
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_true();
+		expect(browser::browser_scene().sliding()).to_be_true();
+		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
+		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
+		browser::browser_scene().finish_slide();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		(void)shellHostUI.timerCallback();
 		const deluge::ui::gfx::grid::PadGrid& grid = shellHostUI.surfaces().grid().grid();
-		int32_t differ = 0;
 		int32_t lit = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
-				const Color c = grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-				differ += PadLEDs::imageStore[y][x] == c ? 0 : 1;
-				lit += c == Color{} ? 0 : 1;
+				lit += grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == Color{} ? 0 : 1;
 			}
 		}
-		expect(lit).to_be_greater_than(0);
-		expect(differ).to_equal(0);
-		shellHostUI.scrollFinished();
+		expect(lit).to_be_greater_than(0); // the waveform, whole
 		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
-		expect(currentUIMode).not_().to_equal(UI_MODE_HORIZONTAL_SCROLL);
 		preview->sampleHolder.audioFile = nullptr;
 		currentUIMode = UI_MODE_NONE;
 	});
@@ -1522,23 +1522,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(r.fake.leds().desired_declared[back]).to_be_true(); // the browser's own blink
 	});
 
-	it("hands the main columns back when nothing scrolls or is about to", _ {
-		// The browser left between asking for a scroll and drawing it: no `scrollFinished` will come.
-		CleanBrowser clean;
-		ClaimSpy spy;
-		ScratchCard card;
-		currentUIMode = UI_MODE_NONE;
-		shellHostUI.surfaces().hold_main_columns(true);
-		deluge::gui::ui::pollShellBrowserHost();
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
-		currentUIMode = UI_MODE_HORIZONTAL_SCROLL; // legacy's scroll still running keeps them
-		shellHostUI.surfaces().hold_main_columns(true);
-		deluge::gui::ui::pollShellBrowserHost();
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		shellHostUI.surfaces().hold_main_columns(false);
-	});
-
 	it("deletes the file the delete menu accepts, and drops it from the list once the card has", _ {
 		// `DeleteFile::acceptCurrentOption` then `Browser::currentFileDeleted`; a refusal leaves the list alone.
 		CleanBrowser clean;
@@ -1553,15 +1536,40 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(DeleteSpy::paths.size()).to_equal(size_t(1));
 		expect(DeleteSpy::paths.empty() ? std::string{} : DeleteSpy::paths[0]).to_equal(std::string{kChosenPath});
 		const std::string before{browser::browser_scene().entered_text()};
+		uitest::present_outcomes(); // what the examples before left
+		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Failed);
+		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).to_equal(before);
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE)});
+		const std::size_t said = popups.events().size();
+		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Missing);
+		uitest::present_outcomes();
+		expect(popups.events().size()).to_equal(said); // not on the card: nothing to say
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
+		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).not_().to_equal(before);
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
 		for (int32_t i = 0; i < browser::browser_scene().entry_count(); ++i) {
 			expect(std::string{"SAMPLES/OSC_A/"} + std::string{browser::browser_scene().entry_at(i)->name})
 			    .not_()
 			    .to_equal(std::string{kChosenPath});
 		}
+	});
+
+	it("says a deletion the card answers after the browser has closed", _ {
+		// The card answers on its own channel: `main`'s popup comes whatever screen is up by then.
+		CleanBrowser clean;
+		ClaimSpy spy;
+		ScratchCard card;
+		uitest::present_outcomes();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
+		uitest::present_outcomes();
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
 	});
 
 	it("claims RECORD from the global RECORD while the sample browser is frontmost", _ {

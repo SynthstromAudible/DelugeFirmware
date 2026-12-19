@@ -14,6 +14,7 @@
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -77,9 +78,9 @@ struct TickFacts final : bind::KeyboardFacts {
 /// @brief Note play that records each start and end.
 struct RecordingNotes final : bind::ClipNotes {
 	std::string log;
-	bool note_on(bind::PadNote note, uint8_t, std::array<int16_t, 3>, bind::NoteOnCause) override {
+	bind::NoteOnResult note_on(bind::PadNote note, uint8_t, std::array<int16_t, 3>, bind::NoteOnCause) override {
 		log += "on " + std::to_string(note.note) + ";";
-		return true;
+		return {.sounded = true};
 	}
 	void note_off(bind::PadNote note) override { log += "off " + std::to_string(note.note) + ";"; }
 	void select_drum(bind::PadNote) override {}
@@ -101,7 +102,9 @@ struct ViewEdits final : bind::ClipEdits {
 	bool cycle_scale() override { return false; }
 	bool set_scale(deluge::music::ScaleChoice) override { return false; }
 	bool change_device(deluge::project::ClipAddress, deluge::project::TrackKind) override { return false; }
-	bool add_kit_row(deluge::project::ClipAddress) override { return false; }
+	std::expected<bool, deluge::ui::scenes::bind::ErrorCode> add_kit_row(deluge::project::ClipAddress) override {
+		return false;
+	}
 	void set_affect_entire(deluge::project::ClipAddress, bool) override {}
 	void toggle_wrap_editing(deluge::project::ClipAddress, std::optional<deluge::project::RowAddress>) override {}
 	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}
@@ -114,16 +117,20 @@ struct ViewEdits final : bind::ClipEdits {
 		return {};
 	}
 	bool transpose_screen(deluge::project::ClipAddress, int32_t, int32_t, int8_t, bool) override { return false; }
-	bool create_drum(deluge::project::NoteRowAddress, deluge::project::DrumType) override { return false; }
-	std::optional<deluge::project::NoteRowAddress> create_drum_row(deluge::project::ClipAddress, bind::KitRowEnd,
-	                                                               deluge::project::DrumType) override {
+	std::expected<bool, bind::ErrorCode> create_drum(deluge::project::NoteRowAddress,
+	                                                 deluge::project::DrumType) override {
+		return false;
+	}
+	std::expected<std::optional<deluge::project::NoteRowAddress>, bind::ErrorCode>
+	create_drum_row(deluge::project::ClipAddress, bind::KitRowEnd, deluge::project::DrumType) override {
 		return std::nullopt;
 	}
 	bool delete_kit_row(deluge::project::NoteRowAddress) override { return false; }
-	bool delete_unused_kit_rows(deluge::project::ClipAddress) override { return false; }
+	bind::RowSweep delete_unused_kit_rows(deluge::project::ClipAddress) override { return bind::RowSweep::NotAKit; }
 	bool move_kit_row(deluge::project::NoteRowAddress, int32_t) override { return false; }
 	bool reorder_kit_row(deluge::project::NoteRowAddress, deluge::project::NoteRowAddress) override { return false; }
-	std::optional<deluge::project::KitRowId> flip_drum(deluge::project::NoteRowAddress, int8_t) override {
+	std::expected<std::optional<deluge::project::KitRowId>, bind::ErrorCode> flip_drum(deluge::project::NoteRowAddress,
+	                                                                                   int8_t) override {
 		return std::nullopt;
 	}
 	void remove_drum(deluge::project::ClipAddress, deluge::project::KitRowId) override {}

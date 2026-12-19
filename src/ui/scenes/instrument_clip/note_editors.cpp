@@ -36,7 +36,10 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_grid.h"
@@ -358,14 +361,14 @@ std::optional<Result> InstrumentClipScene::note_row_editor_horizontal(int8_t off
 			return std::nullopt; // the screen's scroll or zoom
 		}
 		else if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->rotate(selected->row, offset);
+			services::show_rotation(ports_->note_row_edits->rotate(selected->row, offset));
 		}
 		return repainted();
 	}
 	if (notes) {
 		if (ports_->note_edits != nullptr) {
-			ports_->note_edits->change_notes(s.note_targets(),
-			                                 {.param = project::NoteParam::VELOCITY, .offset = offset});
+			services::turn_notes(*ports_->note_edits, s, s.note_targets(),
+			                     {.param = project::NoteParam::VELOCITY, .offset = offset});
 		}
 		return repainted();
 	}
@@ -408,8 +411,8 @@ void InstrumentClipScene::silent_audition(project::ClipAddress clip, uint8_t y, 
 	// `main` takes the row up at velocity 1, silently
 	const services::AuditionOutcome done = auditions.press(
 	    {.clip = clip, .y = y, .on = on, .velocity = on ? std::optional<uint8_t>{1} : std::nullopt, .silent = true});
-	if (done.alert_session) {
-		ports_->audition_voices->alert_session();
+	if (done.alert_session && controls_ != nullptr) {
+		controls_->alert_session(now_ms_);
 	}
 	if (ports_->clip_notes != nullptr) {
 		ports_->clip_notes->set_auditioning(s->auditioning());

@@ -112,7 +112,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 
-		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false)).to_be_true();
+		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{4});
@@ -137,11 +137,11 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::pad(kAudition, 2, true)});
 
-		creator().replace_drum(current_clip(), project::DrumType::MIDI);
+		(void)creator().replace_drum(current_clip(), project::DrumType::MIDI);
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4m"});
 		expect(ne::undo_steps()).to_equal(1);
 
-		creator().replace_drum(current_clip(), project::DrumType::MIDI);
+		(void)creator().replace_drum(current_clip(), project::DrumType::MIDI);
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4m"});
 		expect(ne::undo_steps()).to_equal(1);
 	});
@@ -149,11 +149,11 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 	it("flips the auditioned row's drum and answers its pad row; with no audition, nothing", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		expect(creator().flip_auditioned(current_clip(), 1)).to_equal(std::optional<uint8_t>{});
+		expect(creator().flip_auditioned(current_clip(), 1).value_or(std::nullopt)).to_equal(std::optional<uint8_t>{});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 
 		run.feed({Step::pad(kAudition, 2, true)});
-		expect(creator().flip_auditioned(current_clip(), 1)).to_equal(std::optional<uint8_t>{2});
+		expect(creator().flip_auditioned(current_clip(), 1).value_or(std::nullopt)).to_equal(std::optional<uint8_t>{2});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
 	});
 

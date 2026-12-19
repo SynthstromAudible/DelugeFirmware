@@ -610,7 +610,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		closeGuest();
 	});
 
-	it("site 14 never falls back to the legacy recorder or browser: a refused guest says setup()'s refusal", _ {
+	it("site 14 never falls back to the legacy recorder or browser: a refused guest returns setup()'s refusal", _ {
 		// A boot numbers every node, so the only way to a refused guest is an id missing: numbered over the song root
 		// alone, neither the recorder item nor the file selector has one.
 		(void)quiet_audio();
@@ -628,11 +628,11 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 			const menu::Node* const neither[] = {&nodes::root_song};
 			(void)menu::assign_node_ids(neither);
 			popups.clear();
-			(void)deluge::gui::shell_host::enter_drum_creator(*row.address, take);
+			const Error refused = deluge::gui::shell_host::enter_drum_creator(*row.address, take);
 			(void)menu::assign_node_ids(nodes::kAllRoots);
 			expect(isUIOpen(&shellHostUI)).to_be_false();
-			expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE))
-			    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::UNSPECIFIED))});
+			// The caller says the refusal
+			expect(refused).to_equal(Error::UNSPECIFIED);
 			nullifyUIs();
 		}
 	});

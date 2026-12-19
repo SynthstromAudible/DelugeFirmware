@@ -396,16 +396,14 @@ cartridge read) and `preview` a `PreviewRequest`. Until one is installed (`Brows
 `null_browser_host()`, which performs nothing. `gui::ui::wireShellBrowserHost`, which `wireShellGuestServices()`
 calls, installs the application's `ShellBrowserHost` (`gui/ui/browser_host.cpp`); it performs each request
 when the browser makes it. How a request ended comes back through the scene's answer methods (`deferred_load_done`,
-`long_press_done`, `slice_ready`, `file_deleted`, `preview_settled`). An answer produced while its request is still
+`long_press_done`, `slice_ready`, `file_delete_done`, `preview_settled`). An answer produced while its request is still
 being performed (a refusal, a claim that ends in its first pass, the preview's stop) is held, and
 `gui::ui::pollShellBrowserHost` delivers it after the tick, so no answer reaches a scene from inside the hook that
 asked; `ShellHostUI::closeGuest` and `ShellHostUI::uisTakenDown` deliver what their stack's exits left. A new
 preview drops an older preview's held answer, which would otherwise end the new one's wait. Any other answer (an
 asynchronous load ending, the `.syx` read, the preview's load) is delivered when it arrives.
 
-Two more outboxes stay beside `take_action()`. `BrowserScene::take_scroll()` parks the scroll-in the host runs
-from the image store (see the file browser below); `gui::ui::pollShellBrowserHost` takes it as its last step, after
-the held answers, so a scroll an answer asks for starts before the next render. The automation view's is `MenuScene::take_transition()`: it parks one
+One more outbox stays beside `take_action()`, the automation view's `MenuScene::take_transition()`: it parks one
 change of the value node per tick with its cause (a select release, BACK, a column button, a pad's jump;
 `menu/transition.h`), and `gui::ui::dispatchMenuTransitions` (`gui/ui/shell_automation_glue.{h,cpp}`) does to
 `automationView` what `main`'s sound editor does for that change. The buttons and encoders the view takes from under
@@ -568,17 +566,17 @@ menu tree reaches: `BrowserId::Sample`, `BrowserId::MidiDeviceDefinition` and `B
   open (the drum creator's door has none), surviving the open's own preview; stopped by a later preview, a move off a
   shown preview and a pad's or turn's keyboard reveal; re-armed at 400 ms when a preview clears. It flashes over
   whatever the pads show.
-* **The scroll-in.** Where `SampleBrowser` calls `PadLEDs::horizontal::setupScroll`, the scene files a
-  `ScrollRequest` in `take_scroll()`; the host runs legacy's own animation from the image store (the root view, or
-  the guest grid's main columns once the waveform is drawn there), leaving the guest's main columns to it until
-  `ShellHostUI::scrollFinished`.
+* **The scroll-in.** Where `SampleBrowser` calls `PadLEDs::horizontal::setupScroll`, the scene slides its main pads
+  itself (`widgets::grid::Slides`): the root view the shell drew beneath it, black, or a landed waveform as it is
+  first drawn, one column every `kScrollStepMs`. While they slide the buttons and pads wait, as they wait in
+  `UI_MODE_HORIZONTAL_SCROLL`; Select's turns do not.
 * **The buttons.** LOAD's release toggles auto-load (not for an audio clip): each landed preview is claimed with
   `BrowserChoice::keep_open`, which neither closes the browser nor re-roots the menu. RECORD opens the recorder in
   the browser's place when no UI mode is up (a held audition pad is one), and the host answers it `DEALT_WITH` so the global RECORD stays out. Shift+SAVE on a file asks
   the card actions port to free it (`CardActions::release_sample_file`), refusing with `main`'s popup when the song
   uses it, and
   otherwise opens the DELETE? menu, whose OK the browser host performs before the file leaves the list
-  (`BrowserScene::file_deleted`). The vertical encoder goes to the instrument clip view beneath
+  (`BrowserScene::file_delete_done`). The vertical encoder goes to the instrument clip view beneath
   (`forwardBrowserVertical`), or recolours the current favourite with SHIFT.
 * **The favourites.** While the keyboard shows, row 7 (row 6 with banks, which take row 7) draws the "SAMPLES"
   favourites through the favourites port (`bind::Favourites`, over `favouritesManager` on the host): a press recalls
@@ -959,7 +957,7 @@ note editor is the instrument clip's alone.
     arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
   - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.
   - `AutomationScene::open_on` (the entry a root switch carries), `set_controls`, `sliding()` and `finish_slides()`.
-  - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::cc_rename_asked` and `view_resumed`;
+  - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::view_resumed`;
     `AutomationArrangement::row_audition_changed`.
   - `edits::HoldExpressionSet` (`model/edits/expression_set.h`), with `bridge::hold_expression_set` and
     `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.

@@ -18,10 +18,10 @@
 #include "gui/ui/shell_host/drum_creator.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/clip_screen.h"
+#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/note_edits.h"
 
 #include "definitions_cxx.hpp"
@@ -31,10 +31,8 @@
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/create_drum.h"
@@ -52,13 +50,13 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "storage/load/randomize_drums.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "util/menu_entry.h"
-#include "util/notify.h"
 
 #include "base/error.h"
-#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
@@ -119,7 +117,7 @@ bool open_synth_file(::InstrumentClip& clip) {
 	if (counting_in()) {
 		return false;
 	}
-	if (isUIModeActive(UI_MODE_AUDITIONING)) {
+	if (gui::ui::ui_mode_held(UI_MODE_AUDITIONING)) {
 		auditions().cancel_all(current_audition_clip());
 	}
 	return deluge::gui::ui::openMenu(&clip, /*sourceIndex=*/0, /*performanceView=*/false,
@@ -127,9 +125,18 @@ bool open_synth_file(::InstrumentClip& clip) {
 	                                 /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);
 }
 
+/// @return What opening the creator's guest came to: the creator closes, with the error it ran into, if any (none for
+///         a row on no current kit clip).
+std::expected<bool, bind::ErrorCode> opened(Error e) {
+	if (e == Error::NONE || e == Error::NO_ERROR_BUT_GET_OUT) {
+		return true;
+	}
+	return std::unexpected(error_code(e));
+}
+
 class HostDrumCreator final : public bind::DrumCreator {
 public:
-	[[nodiscard]] bool may_open() const override { return instrumentClipIs(getCurrentUI()); }
+	[[nodiscard]] bool may_open() const override { return gui::ui::clip_view_current(); }
 
 	[[nodiscard]] std::optional<project::KitRowId>
 	next_unused_drum(project::ClipAddress clip, std::optional<project::KitRowId> from, int8_t offset) const override {
@@ -141,17 +148,10 @@ public:
 		    shell_host::next_unused_drum(static_cast<::Kit&>(*ic->output), *ic, drum_of(*ic, from), offset));
 	}
 
-	void show_drum(project::ClipAddress clip, std::optional<project::KitRowId> id) override {
+	[[nodiscard]] bind::DrumShown drum(project::ClipAddress clip, std::optional<project::KitRowId> id) const override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		::Drum* drum = ic != nullptr ? drum_of(*ic, id) : nullptr;
-		const std::string name = drum != nullptr ? drum->getDrumName() : std::string{"NONE"};
-		shell_host::own_note_popup(deluge::base::notify::notice_popup(name.c_str(), 0, true));
-		if (drum != nullptr && drum->type == DrumType::MIDI) {
-			indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);
-		}
-		else if (drum != nullptr && drum->type == DrumType::GATE) {
-			indicator_leds::blinkLed(IndicatorLED::CV, 1, 1);
-		}
+		return drum != nullptr ? drum_shown(*drum) : bind::DrumShown{.name = "NONE"};
 	}
 
 	void release(project::ClipAddress clip, int16_t y, std::optional<project::KitRowId> id) override {
@@ -164,47 +164,66 @@ public:
 			bridge::set_row_drum(*currentSong, *ic, *row, drum);
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 		}
-		// The name its press showed goes with the release.
-		if (shell_host::note_popup_up()) {
-			deluge::base::notify::notice_cancel_popup();
-		}
 	}
 
-	bool create_drum(project::ClipAddress clip, int16_t y, project::DrumType type) override {
+	std::expected<bind::DrumMade, bind::ErrorCode> create_drum(project::ClipAddress clip, int16_t y,
+	                                                           project::DrumType type) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in() || (type != DrumType::SOUND && !ic->output->id())) {
-			return false;
+			return bind::DrumMade{.closes = false, .shown = std::nullopt};
 		}
-		currentUIMode = UI_MODE_AUDITIONING;
+		std::optional<project::NoteRowAddress> given;
+		gui::ui::set_ui_mode(UI_MODE_AUDITIONING);
 		// The row with no drum the pad shows, or a new one at that end of the rows
 		const ::NoteRow* shown = ic->getNoteRowOnScreen(y, currentSong);
 		const std::optional<project::NoteRowAddress> empty =
 		    shown != nullptr && shown->drum == nullptr ? bridge::address_of(*ic, *shown) : std::nullopt;
 		if (empty.has_value()) {
-			if (!shell_host::create_drum(*empty, type)) {
-				return true;
+			const std::expected<bool, bind::ErrorCode> made = shell_host::create_drum(*empty, type);
+			if (!made.has_value()) {
+				return std::unexpected(made.error());
 			}
+			if (!*made) {
+				return bind::DrumMade{.closes = true, .shown = std::nullopt};
+			}
+			given = empty;
 		}
 		else {
 			const bind::KitRowEnd end = y < -ic->yScroll ? bind::KitRowEnd::Lowest : bind::KitRowEnd::Highest;
-			if (!shell_host::create_drum_row({.clip_id = ic->id()}, end, type).has_value()) {
-				return true;
+			const std::expected<std::optional<project::NoteRowAddress>, bind::ErrorCode> made =
+			    shell_host::create_drum_row({.clip_id = ic->id()}, end, type);
+			if (!made.has_value()) {
+				return std::unexpected(made.error());
 			}
+			if (!made->has_value()) {
+				return bind::DrumMade{.closes = true, .shown = std::nullopt};
+			}
+			given = *made;
 			reselect_shown_row(); // a new lowest row moves every row up
 		}
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-		redraw_clip_grid(0, 1u << static_cast<uint32_t>(y));
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		select_shown_row(static_cast<uint8_t>(y));
 		if (y < kDisplayHeight) {
 			resume_shown_row(static_cast<uint8_t>(y));
 		}
-		return true;
+		return bind::DrumMade{.closes = true, .shown = type != DrumType::SOUND ? drum_at(*given) : std::nullopt};
 	}
 
-	void replace_drum(project::ClipAddress clip, project::DrumType type) override {
+	/// @return The drum @p row plays, as the creator names it; none for no row or no drum.
+	[[nodiscard]] static std::optional<bind::DrumShown> drum_at(project::NoteRowAddress row) {
+		const ::NoteRow* played = bridge::row_at(*currentSong, row);
+		if (played == nullptr || played->drum == nullptr) {
+			return std::nullopt;
+		}
+		return drum_shown(*played->drum);
+	}
+
+	std::expected<std::optional<bind::DrumShown>, bind::ErrorCode> replace_drum(project::ClipAddress clip,
+	                                                                            project::DrumType type) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in() || (type != DrumType::SOUND && !ic->output->id())) {
-			return;
+			return std::nullopt;
 		}
 		auditions().cut_to_one(current_audition_clip());
 		// The held audition's row: none when an undo has taken it away under the audition
@@ -213,39 +232,42 @@ public:
 		::NoteRow* row = address != nullptr ? bridge::row_at(*currentSong, *address) : nullptr;
 		const std::optional<uint8_t> y = ui::note_edit::selected_y();
 		if (row == nullptr || !y.has_value()) {
-			return;
+			return std::nullopt;
 		}
 		if (row->drum != nullptr) {
 			if (type != DrumType::SOUND && row->drum->type == type) {
-				return; // already that kind of drum
+				return std::nullopt; // already that kind of drum
 			}
 			row->drum->drumWontBeRenderedForAWhile();
 		}
 		ui::note_edit::audition_release(*y);
 		auditions().reassess(current_audition_clip(), *y);
-		if (!shell_host::create_drum(*address, type)) {
-			return;
+		const std::expected<bool, bind::ErrorCode> made = shell_host::create_drum(*address, type);
+		if (!made.has_value()) {
+			return std::unexpected(made.error());
+		}
+		if (!*made) {
+			return std::nullopt;
 		}
 		resume_shown_row(*y);
+		return type != DrumType::SOUND ? drum_at(*address) : std::nullopt;
 	}
 
-	bool open(project::ClipAddress clip, int16_t y, bool record, bool quiet) override {
+	std::expected<bool, bind::ErrorCode> open(project::ClipAddress clip, int16_t y, bool record, bool quiet) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || (record && (counting_in() || !may_record()))) {
 			return false;
 		}
 		const std::optional<project::NoteRowAddress> row = shell_host::empty_kit_row(y);
 		if (!row.has_value()) {
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-			return false;
+			return std::unexpected(error_code(Error::INSUFFICIENT_RAM));
 		}
 		instrumentClipSetFileBrowserShouldNotPreview(quiet);
-		redraw_clip_grid(0, 1u << static_cast<uint32_t>(y));
-		(void)shell_host::enter_drum_creator(*row, record);
-		return true;
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		return opened(shell_host::enter_drum_creator(*row, record));
 	}
 
-	bool open_on_audition(project::ClipAddress clip, bool record) override {
+	std::expected<bool, bind::ErrorCode> open_on_audition(project::ClipAddress clip, bool record) override {
 		if (!record) {
 			if (::InstrumentClip* synth = current_synth_clip(clip); synth != nullptr) {
 				return open_synth_file(*synth);
@@ -265,22 +287,24 @@ public:
 		if (record && row->drum != nullptr) {
 			row->drum->drumWontBeRenderedForAWhile();
 		}
-		if (isUIModeActive(UI_MODE_AUDITIONING)) {
+		if (gui::ui::ui_mode_held(UI_MODE_AUDITIONING)) {
 			auditions().cancel_all(current_audition_clip());
 		}
 		if (!record && row->drum != nullptr) {
 			row->drum->drumWontBeRenderedForAWhile();
 		}
 		if (const std::optional<project::NoteRowAddress> address = bridge::address_of(*ic, *row)) {
-			(void)shell_host::enter_drum_creator(*address, record);
+			return opened(shell_host::enter_drum_creator(*address, record));
 		}
 		return true;
 	}
 
-	[[nodiscard]] bool loading() const override { return isUIModeActive(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES); }
+	[[nodiscard]] bool loading() const override {
+		return gui::ui::ui_mode_held(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
+	}
 
 	bool randomize(project::ClipAddress clip) override {
-		if (current_kit_clip(clip) == nullptr || currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
+		if (current_kit_clip(clip) == nullptr || gui::ui::ui_mode_is(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES)) {
 			return false;
 		}
 		return randomize_drum_samples() == ActionResult::DEALT_WITH;
@@ -292,22 +316,23 @@ public:
 		if (!delete_kit_row(row)) {
 			return;
 		}
-		currentUIMode = UI_MODE_NONE;
+		gui::ui::set_ui_mode(UI_MODE_NONE);
 	}
 
 	void hold_mode(bind::KitRowMode mode, bool held) override {
 		if (mode == bind::KitRowMode::DraggingRow) {
-			held ? enterUIMode(UI_MODE_DRAGGING_KIT_NOTEROW) : exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
+			gui::ui::publish_ui_mode(UI_MODE_DRAGGING_KIT_NOTEROW, held);
 		}
 		else if (held) {
-			currentUIMode = UI_MODE_ADDING_DRUM_NOTEROW;
+			gui::ui::set_ui_mode(UI_MODE_ADDING_DRUM_NOTEROW);
 		}
-		else if (currentUIMode == UI_MODE_ADDING_DRUM_NOTEROW) {
-			currentUIMode = UI_MODE_NONE;
+		else if (gui::ui::ui_mode_is(UI_MODE_ADDING_DRUM_NOTEROW)) {
+			gui::ui::set_ui_mode(UI_MODE_NONE);
 		}
 	}
 
-	std::optional<uint8_t> flip_auditioned(project::ClipAddress clip, int8_t offset) override {
+	std::expected<std::optional<uint8_t>, bind::ErrorCode> flip_auditioned(project::ClipAddress clip,
+	                                                                       int8_t offset) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in()) {
 			return std::nullopt;
@@ -326,25 +351,29 @@ public:
 		}
 		ui::note_edit::audition_release(*y);
 		auditions().reassess(current_audition_clip(), *y);
-		(void)shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
+		const std::expected<std::optional<project::KitRowId>, bind::ErrorCode> flipped =
+		    shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
 		// The audition taken up again on the drum the row now plays
 		resume_shown_row(*y);
-		redraw_clip_grid(1u << *y, 1u << *y);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		if (!flipped.has_value()) {
+			return std::unexpected(flipped.error());
+		}
 		return y;
 	}
 };
 
 } // namespace
 
-bool enter_drum_creator(project::NoteRowAddress address, bool record) {
+Error enter_drum_creator(project::NoteRowAddress address, bool record) {
 	const std::optional<bridge::RowTarget> target = bridge::row_target(*currentSong, address);
 	::InstrumentClip* ic = target.has_value() ? current_kit_clip({.clip_id = target->clip->id()}) : nullptr;
 	if (ic == nullptr) {
-		return false;
+		return Error::NO_ERROR_BUT_GET_OUT;
 	}
 	if (const Error error = model::create_drum(*currentSong, *ic, *target->row, record); error != Error::NONE) {
-		deluge::base::notify::notice(error);
-		return false;
+		return error;
 	}
 	auto* drum = static_cast<::SoundDrum*>(target->row->drum);
 	select_drum(drum);
@@ -352,9 +381,9 @@ bool enter_drum_creator(project::NoteRowAddress address, bool record) {
 	ui::clearMenuKitGlobalFx();
 	// The ported browser, or for a take the ported recorder, on the new drum (`gui/ui/shell_drum_creator.h`)
 	if (!(record ? ui::openShellDrumRecorder(ic) : ui::openShellDrumCreator(ic, drum))) {
-		deluge::base::notify::notice(Error::UNSPECIFIED);
+		return Error::UNSPECIFIED;
 	}
-	return true;
+	return Error::NONE;
 }
 
 std::optional<project::NoteRowAddress> empty_kit_row(int32_t y) {

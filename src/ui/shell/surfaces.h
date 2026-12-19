@@ -228,6 +228,12 @@ public:
 	///        this index -- see the ordering note on that enum).
 	/// @param indicator The levels to send.
 	virtual void set_indicator(uint8_t which, const widgets::core::KnobIndicator& indicator) = 0;
+	/// @return Whether another writer drew indicator @p which after `set_indicator` last did, so the shell sends its
+	///         indicator again even if unchanged. False by default: the shell is the only writer.
+	[[nodiscard]] virtual bool indicator_overwritten(uint8_t which) {
+		(void)which;
+		return false;
+	}
 	/// @brief Push everything queued by the calls above to the hardware.
 	virtual void flush() = 0;
 	/// @}

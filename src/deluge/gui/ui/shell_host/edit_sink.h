@@ -39,7 +39,8 @@ class HostEditSink final : public deluge::ui::scenes::bind::WriteSink, public de
 public:
 	bool write(const deluge::ui::scenes::bind::WriteRequest& request) override;
 	bool delete_automation(const project::ParamAddress& address) override;
-	bool reset_param_values(const project::OwnerKey& set) override;
+	std::expected<void, deluge::ui::scenes::bind::ResetRefusal>
+	reset_param_values(const project::OwnerKey& set) override;
 	bool
 	write_text(const deluge::ui::scenes::bind::Target& target, const deluge::ui::scenes::bind::Addresses& where,
 	           std::string_view text,
@@ -62,7 +63,8 @@ public:
 	bool grab_region(const deluge::ui::controls::KnobFocus& focus, uint32_t pos) override;
 	bool write_effect(const deluge::ui::scenes::bind::EffectOwner& owner, std::string_view path,
 	                  const serialization::Value& value) override;
-	bool midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32_t knob, bool on) override;
+	std::optional<deluge::ui::controls::MidiCcChoice> midi_cc_select(const deluge::ui::controls::KnobFocus& focus,
+	                                                                 int32_t knob, bool on) override;
 	bool delete_knob_automation(const project::ParamAddress& address) override;
 	bool instrument_edited(const deluge::ui::controls::KnobFocus& focus) override;
 

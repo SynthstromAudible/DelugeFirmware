@@ -11,7 +11,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/kit.h"
@@ -32,7 +31,6 @@
 
 #include "gui/ui/shell_host/audition_voices.h"
 #include "project/clip_address.h"
-#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 import std.compat;
 
@@ -61,7 +59,8 @@ bool sequenced(Instrument& instrument, int32_t note) {
 
 /// @brief A kit row's audition, as its audition pad's (its drum selection, recording and render), with the clip
 ///        scrolled so the row is on screen for it and the scroll put back.
-void kit_audition(InstrumentClip& clip, int32_t velocity, int32_t row) {
+/// @return Whether the press alerts SESSION: its clip could not be made its instrument's active one.
+bool kit_audition(InstrumentClip& clip, int32_t velocity, int32_t row) {
 	const int32_t y_scroll = clip.yScroll;
 	clip.yScroll = (row / 8) * 8;
 	const deluge::ui::scenes::bind::AuditionPress press{
@@ -71,29 +70,27 @@ void kit_audition(InstrumentClip& clip, int32_t velocity, int32_t row) {
 	    .velocity = velocity == USE_DEFAULT_VELOCITY ? std::nullopt : std::optional{static_cast<uint8_t>(velocity)},
 	};
 	const deluge::ui::scenes::services::AuditionOutcome done = auditions().press(press);
-	if (done.alert_session) {
-		audition_voices().alert_session();
-	}
 	clip.yScroll = y_scroll;
+	return done.alert_session;
 }
+
+using deluge::ui::scenes::bind::NoteOnResult;
 
 class HostClipNotes final : public deluge::ui::scenes::bind::ClipNotes {
 public:
-	bool note_on(PadNote note, uint8_t velocity, std::array<int16_t, 3> mpe, NoteOnCause cause) override {
+	NoteOnResult note_on(PadNote note, uint8_t velocity, std::array<int16_t, 3> mpe, NoteOnCause cause) override {
 		InstrumentClip* clip = instrument_clip_at(note.clip);
 		if (clip == nullptr || clip->output == nullptr) {
-			return false;
+			return {};
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, currentSong);
 		const bool active_on_instrument = InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(stack);
 		auto& instrument = *static_cast<Instrument*>(clip->output);
 
+		// SESSION alerts if another clip of the same instrument is playing.
+		NoteOnResult out{.alert_session = cause != NoteOnCause::Retrigger && !active_on_instrument};
 		if (cause != NoteOnCause::Retrigger) {
-			// Flash the song button if another clip of the same instrument is playing.
-			if (!active_on_instrument) {
-				indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW);
-			}
 			if (cause == NoteOnCause::SolePress && instrument.type == OutputType::SYNTH
 			    && deluge::gui::ui::rangePickerOpen()) {
 				deluge::gui::ui::changeRangeForNote(note.note
@@ -103,10 +100,11 @@ public:
 
 		// The pad does not sound a row its sequence is playing (legacy looks the row up by the note for a kit too).
 		if (sequenced(instrument, note.note)) {
-			return false;
+			return out;
 		}
 		if (note.kit) {
-			kit_audition(*clip, velocity, note.note);
+			// A kit row's press alerts after its drum's selection, a retrigger's too.
+			out.alert_session = kit_audition(*clip, velocity, note.note) || out.alert_session;
 		}
 		else {
 			deluge::model::live_note::NoteOn on{.velocity = velocity,
@@ -123,7 +121,8 @@ public:
 			deluge::recording::beginOutputRecording();
 			Buttons::recordButtonPressUsedUp = true;
 		}
-		return true;
+		out.sounded = true;
+		return out;
 	}
 
 	void note_off(PadNote note) override {
@@ -136,7 +135,7 @@ public:
 			return; // The note was started by the sequence, not this pad.
 		}
 		if (note.kit) {
-			kit_audition(*clip, 0, note.note);
+			(void)kit_audition(*clip, 0, note.note);
 			return;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

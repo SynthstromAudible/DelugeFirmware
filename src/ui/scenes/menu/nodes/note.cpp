@@ -4,6 +4,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 
 #include "base/notify/notice_queue.h"
 #include "project/iterance.h"
@@ -112,14 +113,15 @@ void change_notes(const MenuContext& ctx, project::NoteParamChange change) {
 		return;
 	}
 	ctx.ports.note_session->mark_turned();
-	ctx.ports.note_edits->change_notes(ctx.ports.note_session->note_targets(), change);
+	services::turn_notes(*ctx.ports.note_edits, *ctx.ports.note_session, ctx.ports.note_session->note_targets(),
+	                     change);
 }
 
 /// @brief Change the selected row as @p change says.
 void change_row(const MenuContext& ctx, project::RowParamChange change) {
 	const std::optional<project::RowAddress> target = row_address(ctx);
-	if (target.has_value() && ctx.ports.note_edits != nullptr) {
-		ctx.ports.note_edits->change_row(*target, change);
+	if (target.has_value() && ctx.ports.note_edits != nullptr && ctx.ports.note_session != nullptr) {
+		services::turn_row(*ctx.ports.note_edits, *ctx.ports.note_session, *target, change);
 	}
 }
 

@@ -13,6 +13,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
 
@@ -61,6 +62,13 @@ struct ScaleOutcome {
 	bool operator==(const ScaleOutcome&) const = default;
 };
 
+/// @brief What SHIFT + KIT + SAVE's sweep of a kit clip's empty rows did.
+enum class RowSweep : uint8_t {
+	NotAKit, ///< no current kit clip: nothing done, nothing said
+	NoNotes, ///< no row has notes, so none went ("AT LEAST ONE ROW NEEDS TO HAVE NOTES")
+	Deleted, ///< the rows with no notes went, one kept ("DELETED UNUSED ROWS")
+};
+
 /// @brief Applies a scene's clip-screen edits. The app applies each; a spec records them.
 class ClipEdits {
 public:
@@ -74,11 +82,10 @@ public:
 	///        ScalePresentation::Scene, on the same notes).
 	virtual bool exit_scale_mode(project::ClipAddress clip, ScalePresentation presentation) = 0;
 	/// @brief SCALE pressed with no other arm taking it: the UI's scale-button mode, which the sidebar's audition pads
-	///        draw under, and the default root note (the song's key root) taken now and flashing on them, toggled by
-	///        its timer from here on. Acts only while @p clip is the current instrument clip.
+	///        draw under, and the default root note (the song's key root) taken now, which the scene flashes on them
+	///        while SCALE is held. Acts only while @p clip is the current instrument clip.
 	virtual bool hold_scale_button(project::ClipAddress clip) = 0;
-	/// @brief SCALE let go: the scale-button mode ended. The flash's timer runs on; the sidebar draws it only under the
-	///        mode.
+	/// @brief SCALE let go: the scale-button mode ended, and with it the scene's flash of the default root.
 	virtual void release_scale_button() = 0;
 	/// @brief Pad row @p y's pitch the song's root, that row kept where it is, the auditions ended: one undo step, the
 	///        device hook told.
@@ -98,7 +105,8 @@ public:
 	virtual bool change_device(project::ClipAddress clip, project::TrackKind kind) = 0;
 	/// @brief Start a new kit row on @p clip from its selected drum: the drum creator (the caller ends its audition
 	///        first).
-	virtual bool add_kit_row(project::ClipAddress clip) = 0;
+	/// @return Whether the creator opened; the error that made no drum or kept the creator shut.
+	virtual std::expected<bool, ErrorCode> add_kit_row(project::ClipAddress clip) = 0;
 	/// @brief Whether @p clip's knobs reach its whole kit rather than its selected drum.
 	virtual void set_affect_entire(project::ClipAddress clip, bool on) = 0;
 	/// @brief CROSS SCREEN's toggle of @p clip's wrap editing: off when on; otherwise on, at the clip navigation's
@@ -138,23 +146,24 @@ public:
 	virtual bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset,
 	                              bool in_octave) = 0;
 
-	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected and named on the
-	///        display. A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that
+	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected (the scene names
+	///        it). A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that
 	///        type is refused; a sound drum ends in the synth preset browser for the row, which clears the history.
 	///        The row's old drum is the caller's to silence first, as its audition ends before the drum changes.
-	/// @return Whether the drum was made or the browser opened.
-	virtual bool create_drum(project::NoteRowAddress row, project::DrumType type) = 0;
+	/// @return Whether the drum was made or the browser opened; the error when no drum could be made.
+	virtual std::expected<bool, ErrorCode> create_drum(project::NoteRowAddress row, project::DrumType type) = 0;
 	/// @brief The drum creator's result for a new row at @p end of @p clip, a kit clip: the row made, then its drum as
 	///        `create_drum` makes it, the row in the drum's undo step.
-	/// @return The row made; none when refused.
-	virtual std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, KitRowEnd end,
-	                                                               project::DrumType type) = 0;
+	/// @return The row made; none when refused; the error when no row or no drum could be made.
+	virtual std::expected<std::optional<project::NoteRowAddress>, ErrorCode>
+	create_drum_row(project::ClipAddress clip, KitRowEnd end, project::DrumType type) = 0;
 	/// @brief A kit row deleted (a held note's SAVE): one undo step, its drum staying in the kit; the rows' scroll
 	///        kept on the rows that stay, no drum selected. Refused for a clip's only row.
 	virtual bool delete_kit_row(project::NoteRowAddress row) = 0;
 	/// @brief @p clip's rows with no notes deleted, one kept (SHIFT + KIT + SAVE): one undo step, the rows scrolled to
-	///        the lowest; a popup says so, or that a row needs notes when none has any.
-	virtual bool delete_unused_kit_rows(project::ClipAddress clip) = 0;
+	///        the lowest. Nothing when no row has notes.
+	/// @return What the sweep did, for `services::show_row_sweep`.
+	virtual RowSweep delete_unused_kit_rows(project::ClipAddress clip) = 0;
 	/// @brief A kit row dragged one place up (@p rows > 0) or down, the clip's rows scrolled by @p rows with it (the
 	///        whole turn, so the row stays under the finger): one undo step a turn, which a redo scrolls back to.
 	virtual bool move_kit_row(project::NoteRowAddress row, int32_t rows) = 0;
@@ -162,8 +171,9 @@ public:
 	virtual bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto) = 0;
 	/// @brief @p row's drum changed to the kit's next (@p offset >= 0) or previous drum no row of the clip plays, or to
 	///        none, wrapping back to its own when there is no other: one undo step; the drum it plays selected.
-	/// @return The kit row it now plays; none for no drum, or when refused.
-	virtual std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) = 0;
+	/// @return The kit row it now plays; none for no drum, or when refused; the error when the change failed.
+	virtual std::expected<std::optional<project::KitRowId>, ErrorCode> flip_drum(project::NoteRowAddress row,
+	                                                                             int8_t offset) = 0;
 	/// @brief The kit row @p drum of @p clip's kit removed with its drum (the drum creator's discarded drum): the row
 	///        that played it plays the kit's first drum no row plays, and goes when that leaves it with no drum and
 	///        no notes (the clip keeping a row). Recorded in no undo step.

@@ -312,8 +312,7 @@ It reaches the host one of three ways:
    after the tick, so a refusal cannot re-enter a scene from inside the hook that asked; any
    other answer is delivered when it arrives.
 3. **A scene-owned one-slot outbox**, when the host acts after the frame: `MenuScene::take_action()`
-   (drained by `dispatchShellActions`), `MenuScene::take_transition()` (`dispatchMenuTransitions`)
-   and `BrowserScene::take_scroll()` (taken by `pollShellBrowserHost`, after the held answers). An
+   (drained by `dispatchShellActions`) and `MenuScene::take_transition()` (`dispatchMenuTransitions`). An
    outbox announces nothing and overwrites, so the host drains each **after `Shell::tick`** (actions
    are filed in step 7) and **before any early return** (the close on an empty stack), or the
    closing tick's request strands.

@@ -33,7 +33,7 @@ struct SaveOutcome {
 /// @brief Why a save did not start.
 enum class SaveRefusal : uint8_t {
 	InFlight,        ///< another save (the song's or a preset's) is in flight
-	OverdubsPending, ///< the song has overdubs pending; the popup is shown
+	OverdubsPending, ///< the song has overdubs pending, which the save browser says
 };
 
 /// @brief The song saver, as the save browser drives it.

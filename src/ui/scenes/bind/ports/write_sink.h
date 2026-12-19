@@ -8,6 +8,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/target.h"
 
 import std.compat;
@@ -32,6 +33,14 @@ struct WriteRequest {
 /// @brief Whose effect settings a write names: a sound's slot, or a chain.
 using ui::controls::EffectOwner;
 
+/// @brief Why Reset Param Values was refused: the arrangement records (the reset could not be undone), or the error it
+///        ran into (none for no song).
+struct ResetRefusal {
+	bool recording = false;
+	std::optional<ErrorCode> error;
+	bool operator==(const ResetRefusal&) const = default;
+};
+
 /// @brief Who made a write: the user's gesture, an undo step of its own; or a scene's setup (the recorder naming the
 /// row it records into), which folds into the newest step.
 enum class WriteCause : uint8_t { Gesture, Setup };
@@ -48,9 +57,8 @@ public:
 	virtual bool delete_automation(const project::ParamAddress& address) = 0;
 	/// @brief Return the values of @p set to its owner's baselines (#5425's Reset Param Values): one undo step, or
 	/// nothing where they are there already.
-	/// @return Whether it was taken: false where the app refused it (the arrangement records, no room), which it shows,
-	/// leaving the song as it was.
-	virtual bool reset_param_values(const project::OwnerKey& set) = 0;
+	/// @return Nothing when taken; why it was refused (the arrangement records, no room), the song left as it was.
+	virtual std::expected<void, ResetRefusal> reset_param_values(const project::OwnerKey& set) = 0;
 	/// @brief Write @p text to the TEXT row @p target names (a MODEL target: a clip's, track's or lane's name, a MIDI
 	/// track's device definition file) on the owner @p where names.
 	/// @param cause Who made it.

@@ -7,7 +7,6 @@
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
 #include "board_layout.hpp"
-#include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/clip_edits.h"
@@ -25,7 +24,6 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -243,7 +241,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 
 		const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::clip_edits().create_drum_row(
-		    current_clip(), bind::KitRowEnd::Highest, project::DrumType::MIDI);
+		    current_clip(), bind::KitRowEnd::Highest, project::DrumType::MIDI).value_or(std::nullopt);
 
 		expect(made.has_value()).to_be_true();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4m"});
@@ -422,12 +420,12 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 		const project::NoteRowAddress r3 = address_at(2);
 
-		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE)).to_be_true();
+		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE).value_or(false)).to_be_true();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4g"});
 		expect(ne::undo_steps()).to_equal(1);
 		expect(newest_step_type()).to_equal(kKitRowStep);
 
-		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE)).to_be_false();
+		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE).value_or(true)).to_be_false();
 		expect(ne::undo_steps()).to_equal(1);
 
 		undo();
@@ -440,7 +438,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		const project::NoteRowAddress gone{.clip = project::ClipId{current_clip().clip_id},
 		                                   .row = project::NoteRowId{99}};
 
-		expect(deluge::gui::shell_host::clip_edits().create_drum(gone, project::DrumType::MIDI)).to_be_false();
+		expect(deluge::gui::shell_host::clip_edits().create_drum(gone, project::DrumType::MIDI).value_or(true)).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(ne::undo_steps()).to_equal(0);
 	});
@@ -502,13 +500,13 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 		const project::NoteRowAddress r3 = address_at(2);
 
-		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1)).to_equal(std::optional<project::KitRowId>{});
+		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1).value_or(std::nullopt)).to_equal(std::optional<project::KitRowId>{});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{});
-		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1)).to_equal(std::optional{project::KitRowId{3}});
+		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1).value_or(std::nullopt)).to_equal(std::optional{project::KitRowId{3}});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{3});
-		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, -1)).to_equal(std::optional<project::KitRowId>{});
+		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, -1).value_or(std::nullopt)).to_equal(std::optional<project::KitRowId>{});
 		expect(ne::undo_steps()).to_equal(3);
 		expect(newest_step_type()).to_equal(kKitRowStep);
 
@@ -532,7 +530,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 	});
 
-	it("deletes the rows with no notes in one step, the rows scrolled to the lowest, and says so", _ {
+	it("deletes the rows with no notes in one step, the rows scrolled to the lowest, and reports it", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
@@ -540,14 +538,14 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		getCurrentInstrumentClip()->yScroll = 1;
 		(void)run.popups();
 
-		expect(deluge::gui::shell_host::clip_edits().delete_unused_kit_rows(current_clip())).to_be_true();
+		expect(std::to_underlying(deluge::gui::shell_host::clip_edits().delete_unused_kit_rows(current_clip())))
+		    .to_equal(std::to_underlying(bind::RowSweep::Deleted));
 
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(getCurrentInstrumentClip()->yScroll).to_equal(0);
 		expect(ne::undo_steps()).to_equal(2);
 		expect(newest_step_type()).to_equal(kKitRowStep);
-		expect(run.popups()).to_equal(std::vector<std::string>{
-		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS)});
+		expect(run.popups()).to_equal(std::vector<std::string>{}, "the scene says it");
 	});
 
 	it("removes a drum in no step: its row plays no drum, and a row with no notes goes", _ {
@@ -655,7 +653,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("has the drum creator's discard on leaving with no file remove its new drum", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::pad(kAudition, 2, true), Step::pad(kAudition, 2, false)});
-		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip())).to_be_true();
+		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip()).value_or(false)).to_be_true();
 		const std::optional<uint32_t> made = selected_drum();
 		RecordingClipEdits fake;
 		const Routed routed{fake};

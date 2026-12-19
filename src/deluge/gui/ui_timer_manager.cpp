@@ -17,8 +17,6 @@
 
 #include "gui/ui_timer_manager.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/scale_commands.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -65,14 +63,6 @@ void UITimerManager::routine() {
 
 				case TimerName::TAP_TEMPO_SWITCH_OFF:
 					playbackHandler.tapTempoAutoSwitchOff();
-					break;
-
-				case TimerName::DEFAULT_ROOT_NOTE:
-					// The keyboard never arms this timer (its root-note flash was never wired).
-					if (getCurrentUI() != &keyboardScreen
-					    && getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-						deluge::gui::shell_host::scale_commands::toggle_root_flash();
-					}
 					break;
 
 				case TimerName::DISPLAY: {

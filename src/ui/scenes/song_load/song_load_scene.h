@@ -12,6 +12,7 @@
 /// the load, and comes back to browsing if the stage fails (its error shown). Once the loader has begun, it takes
 /// every UI down, this one with it; the rest of the load has no browser.
 
+#include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
@@ -90,9 +91,13 @@ public:
 	[[nodiscard]] bool is_open() const { return ctx_.ports.song_load != nullptr; }
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();
-	/// @brief The card removed @p path: it leaves the list and the neighbour is selected, the preview left as it is
-	///        (`Browser::currentFileDeleted`'s `currentFileChanged(0)`). Ignored while closed.
-	void file_deleted(std::string_view path);
+	/// @brief The card ended the deletion of @p path as @p outcome says: a removed file leaves the list and the
+	/// neighbour
+	///        is selected, the preview left as it is (`Browser::currentFileDeleted`'s `currentFileChanged(0)`). Ignored
+	///        while closed.
+	/// @param path The deleted file's full path.
+	/// @param outcome How the deletion ended.
+	void file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome);
 
 private:
 	/// @brief Answer the browse core: close on a failed listing; preview the song a listing or a move lands on.

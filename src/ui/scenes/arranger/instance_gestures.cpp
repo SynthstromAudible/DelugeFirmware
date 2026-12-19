@@ -9,6 +9,8 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/services/track_notices.h"
 
 #include "project/song.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -194,8 +196,9 @@ void ArrangerScene::press_time(project::TrackId track, uint8_t x, uint8_t y, con
 		    clip ? clip_length(*clip).value_or(0)
 			     : deluge::base::increase_magnitude(
 		               kDefaultInstanceLength, model_ != nullptr ? model_->transport.inside_world_tick_magnitude : 0);
-		const std::expected<project::InstanceId, bind::EditRefusal> added =
+		const std::expected<project::InstanceId, bind::InstanceRefusal> added =
 		    e->add_instance({.track = track, .pos = start}, clip, length);
+		services::show_instance_refusal(added);
 		return added ? instance_now(track, *added) : std::nullopt;
 	};
 	std::optional<bind::ArrangementInstance> under = instance_before(track, column_pos(x + 1));
@@ -228,7 +231,8 @@ void ArrangerScene::clone_white(project::TrackId track, uint8_t x, uint8_t y, co
 	}
 	// Refused silently for an empty instance and an arrangement-only or recording clip. The clone's release does
 	// nothing: the press is the clone.
-	if (!e->clone_to_white(track, under->instance)) {
+	if (const auto cloned = e->clone_to_white(track, under->instance); !cloned) {
+		services::show_instance_refusal(cloned);
 		return;
 	}
 	if (const std::optional<bind::ArrangementInstance> cloned = instance_now(track, under->instance)) {
@@ -267,9 +271,12 @@ void ArrangerScene::release_held(const UiContext& ctx) {
 	// An empty instance gets its clip as its pad is let go.
 	if (!last_.section && last_.track && last_.instance) {
 		if (const std::optional<bind::ArrangementInstance> touched = instance_now(*last_.track, *last_.instance);
-		    touched && !touched->clip && !e->give_clip(*last_.track, *last_.instance)) {
-			end_held_instance();
-			return;
+		    touched && !touched->clip) {
+			if (const auto given = e->give_clip(*last_.track, *last_.instance); !given) {
+				services::show_instance_refusal(given);
+				end_held_instance();
+				return;
+			}
 		}
 	}
 	const HeldInstance held = *held_instance_;
@@ -289,7 +296,8 @@ void ArrangerScene::release_held(const UiContext& ctx) {
 		return;
 	}
 	if (!instance->clip) {
-		if (!e->give_clip(held.track, held.instance)) {
+		if (const auto given = e->give_clip(held.track, held.instance); !given) {
+			services::show_instance_refusal(given);
 			end_held_instance();
 			return;
 		}

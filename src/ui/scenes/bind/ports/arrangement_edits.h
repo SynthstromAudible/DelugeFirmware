@@ -7,6 +7,7 @@
 
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
 import std.compat;
@@ -20,14 +21,25 @@ struct InstancePlace {
 	bool operator==(const InstancePlace&) const = default;
 };
 
+/// @brief Why an instance edit was refused, and the error it ran into (the arranger shows it).
+struct InstanceRefusal {
+	EditRefusal why = EditRefusal::NothingThere;
+	std::optional<ErrorCode> error;
+	// Implicit: a plain refusal is an instance refusal with no error.
+	// NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+	constexpr InstanceRefusal(EditRefusal why, std::optional<ErrorCode> error = std::nullopt)
+	    : why{why}, error{error} {}
+	bool operator==(const InstanceRefusal&) const = default;
+};
+
 /// @brief The arrangement's edits, by id. Each is one undo step as `main` files it (a hold's drag and resize extend
-///        their open step). A refusal names why; the host has shown its popup or error where `main` shows one, and
-///        shows nothing for one `main` takes silently.
+///        their open step). A refusal names why, and the arranger says it where `main` says one; one `main` takes
+///        silently says nothing.
 class ArrangementEdits {
 public:
 	virtual ~ArrangementEdits() = default;
 	/// @brief An instance of @p clip (none: an empty instance) at @p at, @p length ticks, cut short of the next.
-	virtual std::expected<project::InstanceId, EditRefusal>
+	virtual std::expected<project::InstanceId, InstanceRefusal>
 	add_instance(InstancePlace at, std::optional<project::ClipId> clip, int32_t length) = 0;
 	/// @brief The instance removed, its arrangement-only clip with it when no other instance plays it.
 	virtual std::expected<void, EditRefusal> remove_instance(project::TrackId track, project::InstanceId id) = 0;
@@ -44,15 +56,16 @@ public:
 	virtual std::expected<void, EditRefusal> set_instance_clip(project::TrackId track, project::InstanceId id,
 	                                                           std::optional<project::ClipId> clip) = 0;
 	/// @brief The instance plays a unique arrangement-only clone of its clip (SHIFT + press).
-	virtual std::expected<project::ClipId, EditRefusal> clone_to_white(project::TrackId track,
-	                                                                   project::InstanceId id) = 0;
+	virtual std::expected<project::ClipId, InstanceRefusal> clone_to_white(project::TrackId track,
+	                                                                       project::InstanceId id) = 0;
 	/// @brief An empty instance given a new arrangement-only clip of its length, before it is entered.
-	virtual std::expected<project::ClipId, EditRefusal> give_clip(project::TrackId track, project::InstanceId id) = 0;
+	virtual std::expected<project::ClipId, InstanceRefusal> give_clip(project::TrackId track,
+	                                                                  project::InstanceId id) = 0;
 	/// @brief The instance's clip in the session, the rows layout scrolled to show it on the arranger's row @p row: an
 	///        arrangement-only clip moved in at that row (the session's ends clamp it), in the lowest section where its
-	///        track has no session clip; a session clip only scrolled to; an empty instance refused (`NothingThere`).
-	virtual std::expected<project::ClipAddress, EditRefusal> move_to_session(project::TrackId track,
-	                                                                         project::InstanceId id, uint8_t row) = 0;
+	///        track has no session clip; a session clip only scrolled to; an empty instance refused (`EmptyInstance`).
+	virtual std::expected<project::ClipAddress, InstanceRefusal>
+	move_to_session(project::TrackId track, project::InstanceId id, uint8_t row) = 0;
 	/// @brief Time inserted (@p amount > 0) or deleted at @p from, over every track's instances and the song's
 	///        automation; an insert that would carry the arrangement past its limit is refused silently
 	///        (`BreachesMaxLength`), nothing changed.

@@ -30,6 +30,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/knob_indicators.h"
 #include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
 #include "support/received_midi.h"
@@ -38,6 +39,8 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_readout.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -101,7 +104,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/note_popup.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
@@ -640,7 +642,7 @@ describe automation_differential("scenes/automation the automation view against 
 		run.feed(Steps{}.down(kAudition, other));
 		expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
 		run.settle();
-		expect(deluge::gui::shell_host::note_popup_up()).to_be_true("the drum's name up while the pad is held: " + run.popups);
+		expect(deluge::gui::ui::shared_note_edit_session().readout().up()).to_be_true("the drum's name up while the pad is held: " + run.popups);
 		const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
 		expect(interpolation_flashes_at(t0)).to_equal(0, "no interpolation flash after the drum change");
 		expect(interpolation_flashes_at(t0 + 3000)).to_equal(0, "nor 3 s on");
@@ -725,8 +727,8 @@ describe automation_differential("scenes/automation the automation view against 
 		const auto rings = [] {
 			std::string out;
 			for (int32_t k = 0; k < 2; ++k) {
-				out += std::format("{}{} ", indicator_leds::knobIndicatorLevels[k],
-				                   indicator_leds::knobIndicatorBipolar[k] ? "b" : "");
+				out += std::format("{}{} ", deluge::ui::test::indicator_level(k),
+				                   deluge::ui::test::indicator_shown(k).bipolar ? "b" : "");
 			}
 			return out;
 		};

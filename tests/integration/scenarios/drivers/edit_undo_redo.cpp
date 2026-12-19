@@ -16,6 +16,7 @@
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/clip_writes.h"
@@ -183,6 +184,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
@@ -2520,8 +2522,9 @@ void noteValueTarget(Song* song) {
 	const auto turn_notes = [&](deluge::project::NoteParam param, int32_t offset, int32_t detents = 2) {
 		cancel_popups();
 		for (int32_t detent = 0; detent < detents; detent++) {
-			deluge::gui::shell_host::change_notes({&span, 1},
-			                                      deluge::project::NoteParamChange{.param = param, .offset = offset});
+			deluge::ui::scenes::services::turn_notes(
+			    deluge::gui::shell_host::note_edits(), deluge::gui::ui::shared_note_edit_session(), {&span, 1},
+			    deluge::project::NoteParamChange{.param = param, .offset = offset});
 		}
 		cancel_popups();
 	};
@@ -2588,8 +2591,10 @@ void noteValueTarget(Song* song) {
 	const deluge::project::RowParamChange row_turn{.param = deluge::project::RowParam::PROBABILITY,
 	                                               .offset = (row_default & 127) > 10 ? -1 : 1};
 	cancel_popups();
-	deluge::gui::shell_host::change_row(*address, row_turn);
-	deluge::gui::shell_host::change_row(*address, row_turn);
+	deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
+	                                       deluge::gui::ui::shared_note_edit_session(), *address, row_turn);
+	deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
+	                                       deluge::gui::ui::shared_note_edit_session(), *address, row_turn);
 	cancel_popups();
 	const uint8_t row_turned = row()->probabilityValue;
 	check(row_turned != row_default, "row probability: the row's default changes");
@@ -2623,9 +2628,13 @@ void noteValueTarget(Song* song) {
 		const deluge::project::PitchRow at{.clip = address->clip, .pitch = pitch};
 		const deluge::project::RowParamChange up{.param = deluge::project::RowParam::PROBABILITY, .offset = -1};
 		cancel_popups();
-		deluge::gui::shell_host::change_row(at, up);
-		deluge::gui::shell_host::change_row(at, up);
-		deluge::gui::shell_host::change_row(at, up); // a further turn, on the row the last one made
+		deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
+		                                       deluge::gui::ui::shared_note_edit_session(), at, up);
+		deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
+		                                       deluge::gui::ui::shared_note_edit_session(), at, up);
+		deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
+		                                       deluge::gui::ui::shared_note_edit_session(), at,
+		                                       up); // a further turn, on the row the last one made
 		cancel_popups();
 		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: the row is made");
 		check(undo_steps() == 1, "pitch row value: the run is one step");
@@ -5455,11 +5464,13 @@ void pasteTarget(Song* song) {
 	const deluge::ui::scenes::bind::ClipWindow pasted{.clip = copied.clip, .start = 0, .end = width / 2};
 
 	deluge::ui::scenes::bind::NoteClipboard& clipboard = deluge::gui::shell_host::note_clipboard();
-	check(clipboard.copy_notes(copied, false), "paste: the host copies the window");
+	check(clipboard.copy_notes(copied, false) == deluge::ui::scenes::bind::CopyResult::Copied,
+	      "paste: the host copies the window");
 	check(clipboard.holds_notes(), "paste: the clipboard holds the window's rows");
 	const std::vector<std::pair<int32_t, int32_t>> before = clipNotes(clip);
 	actionLogger.deleteAllLogs();
-	check(clipboard.paste_notes(pasted, true), "paste: the host pastes over the window");
+	check(clipboard.paste_notes(pasted, true) == deluge::ui::scenes::bind::PasteResult::Pasted,
+	      "paste: the host pastes over the window");
 	checkLanesPublished(__LINE__);
 	const std::vector<std::pair<int32_t, int32_t>> after = clipNotes(clip);
 	check(actionLogger.firstAction[BEFORE] != nullptr
@@ -5553,9 +5564,11 @@ void kitRowGesturesTarget(Song* song) {
 	// A MIDI drum on a new row above the others: the row and its kit row one step
 	const auto rows = std::ssize(clip->noteRows);
 	const auto drums = std::ranges::distance(kit->drums());
-	const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::clip_edits().create_drum_row(
-	    deluge::project::ClipAddress{.clip_id = clip->id()}, deluge::ui::scenes::bind::KitRowEnd::Highest,
-	    DrumType::MIDI);
+	const std::optional<deluge::project::NoteRowAddress> made =
+	    deluge::gui::shell_host::clip_edits()
+	        .create_drum_row(deluge::project::ClipAddress{.clip_id = clip->id()},
+			                 deluge::ui::scenes::bind::KitRowEnd::Highest, DrumType::MIDI)
+	        .value_or(std::nullopt);
 	check(made.has_value() && std::ssize(clip->noteRows) == rows + 1
 	          && std::ranges::distance(kit->drums()) == drums + 1,
 	      "drum-row: a row and its drum");

@@ -317,6 +317,19 @@ bool isKnobIndicatorBlinking(int32_t whichKnob) {
 	return (levelIndicatorBlinksLeft && whichLevelIndicatorBlinking == whichKnob);
 }
 
+namespace {
+/// The shadow level of an indicator another writer drew: above any level (0-128), so no set matches it.
+constexpr uint8_t kHandedOverLevel = 255;
+} // namespace
+
+void handOverKnobIndicator(uint8_t whichKnob) {
+	knobIndicatorLevels[whichKnob] = kHandedOverLevel;
+}
+
+bool knobIndicatorOverwritten(uint8_t whichKnob) {
+	return knobIndicatorLevels[whichKnob] != kHandedOverLevel;
+}
+
 void clearKnobIndicatorLevels() {
 	for (int32_t i = 0; i < NUM_LEVEL_INDICATORS; i++) {
 		setKnobIndicatorLevel(i, 0);

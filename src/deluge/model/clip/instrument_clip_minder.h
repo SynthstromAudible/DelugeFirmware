@@ -114,7 +114,6 @@ public:
 	                                // scale-mode button and releasing it
 	static bool toggleScaleModeOnButtonRelease;
 	static uint32_t scaleButtonPressTime;
-	static bool flashDefaultRootNoteOn;
 
 	static uint8_t editingMIDICCForWhichModKnob;
 };

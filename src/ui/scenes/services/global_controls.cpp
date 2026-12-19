@@ -41,6 +41,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
@@ -712,6 +713,10 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		(void)frame.set(led(ButtonId::Play),
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
 	}
+	if (alerting(session_alert_until_ms_)) {
+		(void)frame.set(led(ButtonId::Session),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
+	}
 }
 
 // -- Time ------------------------------------------------------------------------------------------
@@ -759,7 +764,13 @@ void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 		}
 	}
 
-	for (std::optional<uint32_t>* until : {&clip_view_alert_until_ms_, &play_alert_until_ms_}) {
+	// A named drum's MIDI or CV flash, which the clip screens declare.
+	if (ports_ != nullptr && ports_->note_session != nullptr) {
+		ports_->note_session->drum_alert().tick(now_ms);
+	}
+
+	for (std::optional<uint32_t>* until :
+	     {&clip_view_alert_until_ms_, &play_alert_until_ms_, &session_alert_until_ms_}) {
 		if (until->has_value() && static_cast<int32_t>(now_ms - **until) >= 0) {
 			until->reset();
 		}
@@ -783,6 +794,12 @@ std::optional<uint32_t> GlobalControls::next_timer() const {
 	consider_deadline(clip_arm_flash_deadline_ms_);
 	consider_deadline(clip_view_alert_until_ms_);
 	consider_deadline(play_alert_until_ms_);
+	consider_deadline(session_alert_until_ms_);
+	if (ports_ != nullptr && ports_->note_session != nullptr) {
+		if (const std::optional<uint32_t> in = ports_->note_session->drum_alert().due_in(now_ms_)) {
+			consider(*in);
+		}
+	}
 	// The two blinks it declares need no wake of their own: a declared blink is one of the shell's.
 	return next;
 }

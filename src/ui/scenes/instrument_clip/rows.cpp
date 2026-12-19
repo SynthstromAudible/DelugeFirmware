@@ -27,6 +27,8 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -196,6 +198,10 @@ Result InstrumentClipScene::audition(project::ClipAddress clip, uint8_t y, uint8
 		ports_->clip_notes->set_auditioning(s->auditioning());
 	}
 	auditions.show(press, done, /*again=*/false);
+	// After the drum's selection, which resets the LEDs.
+	if (done.alert_session && controls_ != nullptr) {
+		controls_->alert_session(ctx.now_ms);
+	}
 	return repainted();
 }
 
@@ -205,7 +211,7 @@ bool InstrumentClipScene::audition_horizontal(int8_t offset, const UiContext& ct
 		return false;
 	}
 	if (ctx.held.has(ButtonId::XEnc)) {
-		ports_->note_row_edits->rotate(*row, offset);
+		services::show_rotation(ports_->note_row_edits->rotate(*row, offset));
 	}
 	else if (!sliding()) {
 		// `main` takes the length turn only while auditioning is its one UI mode: while the screen slides to the row's
@@ -222,7 +228,7 @@ void InstrumentClipScene::change_row_length(const project::RowAddress& row, int8
 	// The host scrolls the song's view to the row's end, or back from past it: the screen follows
 	const int32_t before_scroll = timeline_.x_scroll;
 	const uint32_t before_zoom = timeline_.x_zoom;
-	ports_->note_row_edits->change_length(row, offset, now_ms);
+	services::show_row_steps(ports_->note_row_edits->change_length(row, offset, now_ms));
 	adopt_navigation();
 	(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
 }
@@ -232,7 +238,7 @@ bool InstrumentClipScene::audition_vertical(int8_t offset, const UiContext& ctx)
 		return false;
 	}
 	if (const std::optional<project::RowAddress> row = auditioned_row(); row && ports_->note_row_edits != nullptr) {
-		ports_->note_row_edits->change_euclidean_events(*row, offset);
+		services::show_events(ports_->note_row_edits->change_euclidean_events(*row, offset));
 	}
 	return true;
 }
@@ -242,10 +248,11 @@ bool InstrumentClipScene::audition_select(int8_t offset, const UiContext& ctx) {
 		return false;
 	}
 	const std::optional<project::RowAddress> row = auditioned_row();
-	if (row && ports_->automation_edits != nullptr && ports_->note_edits != nullptr) {
-		if (const std::optional<project::RowParam> param =
-		        ports_->automation_edits->row_probability_or_iterance(offset)) {
-			ports_->note_edits->change_row(*row, {.param = *param, .offset = offset, .through_custom = false});
+	services::NoteEditSession* s = session();
+	if (row && s != nullptr && ports_->note_edits != nullptr) {
+		if (const std::optional<project::RowParam> param = s->readout().row_probability_or_iterance(offset)) {
+			services::turn_row(*ports_->note_edits, *s, *row,
+			                   {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	return true;
@@ -277,7 +284,7 @@ bool InstrumentClipScene::audition_button(ButtonId button, bool on, const UiCont
 		else if (const std::optional<project::RowAddress> row = auditioned_row();
 		         row && ports_->note_row_edits != nullptr) {
 			// The count shown; nothing changes.
-			ports_->note_row_edits->change_euclidean_events(*row, 0);
+			services::show_events(ports_->note_row_edits->change_euclidean_events(*row, 0));
 		}
 		return true;
 	}

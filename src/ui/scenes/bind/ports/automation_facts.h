@@ -147,6 +147,14 @@ public:
 	[[nodiscard]] virtual std::string cc_label(const LaneOwner& owner, uint8_t cc) const = 0;
 };
 
+/// @brief The gold knobs' indicators as `indicator_leds::setKnobIndicatorLevel` takes them: each a level 0-128 (the
+///        knob position offset by 64; a cable's depth folded about its middle), drawn centred for a bipolar param.
+struct KnobIndicators {
+	std::array<uint8_t, 2> levels{}; ///< the left (lower) knob's, then the right (upper) knob's
+	bool bipolar = false;
+	bool operator==(const KnobIndicators&) const = default;
+};
+
 /// @brief Where the scene's param selection goes: the clip's (or the song's) last selected param, which
 ///        `AutomationFacts::selected` reads back.
 class AutomationSelection {
@@ -166,21 +174,19 @@ public:
 	///        them: what the knobs' writes and the screen's value read. Nothing moves where the knobs are on another
 	///        owner.
 	virtual void point_knobs(const project::ParamAddress& address, int32_t pos) = 0;
-	/// @brief The gold knobs' indicators on @p address's lane: the left on @p left, the right on @p right (knob
-	///        positions; a range's two ends, else one value on both), as `main`'s editor shows the value it writes or
-	///        points at. Left alone while a ring blinks or the knobs act on another timeline, and, with
-	///        @p unless_played, while the song plays the lane's automation (the playhead moves the knobs' value
-	///        there). None by default.
-	virtual void show_knobs(const project::ParamAddress& address, int32_t left, int32_t right, bool unless_played) {
+	/// @return The gold knobs' indicators for @p address's lane with the left knob on @p left and the right on @p right
+	///         (knob positions; a range's two ends, else one value on both), as `main`'s editor shows the value it
+	///         writes or points at. None to leave the indicators alone: while an indicator blinks or the knobs act on
+	///         another timeline, and, with @p unless_played, while the song plays the lane's automation (the playhead
+	///         moves the knobs' value there). None by default.
+	[[nodiscard]] virtual std::optional<KnobIndicators>
+	knob_indicators(const project::ParamAddress& address, int32_t left, int32_t right, bool unless_played) const {
 		(void)address;
 		(void)left;
 		(void)right;
 		(void)unless_played;
+		return std::nullopt;
 	}
-	/// @brief SHIFT + the name shortcut asked for a CC's rename, whether it opens or not: the view's own UI timer
-	///        stopped and the normal-rate LED blink restarted, lit now, as `main`'s `openUI` restarts them on the way
-	///        into `RenameMidiCCUI`. Nothing by default.
-	virtual void cc_rename_asked() {}
 	/// @brief The view back on top after a scene over it closed: the mod LEDs set again, the CLIP LED's blink starting
 	///        over, as `main`'s `focusRegained` sets them. Nothing by default.
 	virtual void view_resumed() {}

@@ -23,6 +23,7 @@ using deluge::ui::scenes::bind::AuditionFacts;
 using deluge::ui::scenes::bind::AuditionPress;
 using deluge::ui::scenes::bind::AuditionTarget;
 using deluge::ui::scenes::bind::AuditionVoices;
+using deluge::ui::scenes::bind::ShownNote;
 
 namespace {
 
@@ -65,13 +66,14 @@ public:
 	void preview(bool allowed) override { log += allowed ? "" : "no_preview "; }
 	void enter_auditioning() override {}
 	void pressed(ClipAddress, uint8_t, bool row_changed) override { log += row_changed ? "menus " : ""; }
-	void show(ClipAddress, uint8_t y) override { log += "show(" + std::to_string(y) + ") "; }
-	void cancel_popup() override {}
+	ShownNote shown(ClipAddress, uint8_t y) override {
+		log += "show(" + std::to_string(y) + ") ";
+		return std::nullopt;
+	}
 	void auditions_ended() override { log += "ended "; }
 	void close_row_edits() override {}
 	void auditions_cancelled() override { log += "cancelled "; }
 	void render_sidebar(uint32_t) override {}
-	void alert_session() override { log += "alert "; }
 
 private:
 	NoteEditSession* session_;
@@ -117,7 +119,7 @@ describe auditions_service("services::Auditions", ${
 		expect(out.alert_session).to_be_true();
 		v.log.clear();
 		a.show(p, out, false);
-		expect(v.log).to_equal(std::string{"alert "});
+		expect(v.log).to_equal(std::string{});
 	});
 
 	it("holds a SHIFT press silent: nothing sounds and the preview stops", _ {

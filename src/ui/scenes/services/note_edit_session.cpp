@@ -1,6 +1,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "base/fixed_vector.h"
 #include "project/note_params.h"
+#include "ui/scenes/services/note_readout.h"
 
 import std.compat;
 
@@ -317,7 +318,10 @@ std::optional<NoteSurface> NoteEditSession::root_surface() const {
 }
 
 void NoteEditSession::reset() {
+	// A popup up across a song change is still its owner's
+	const NoteReadout readout = readout_;
 	*this = NoteEditSession{};
+	readout_ = readout;
 }
 
 } // namespace deluge::ui::scenes::services

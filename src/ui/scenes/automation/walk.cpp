@@ -11,6 +11,7 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -78,7 +79,7 @@ Result AutomationScene::select_turn(int8_t detents, const UiContext& ctx) {
 	// A MIDI clip's gold knob held on the overview: the turn chooses that knob's CC.
 	bind::ClipScreen* screen = ports_ != nullptr ? ports_->clip_screen : nullptr;
 	if (screen != nullptr && screen->selecting_midi_cc()) {
-		screen->turn_midi_cc(static_cast<int8_t>(offset), ctx.held.has(ButtonId::SelectEnc));
+		services::show_midi_cc(screen->turn_midi_cc(static_cast<int8_t>(offset), ctx.held.has(ButtonId::SelectEnc)));
 		return handled();
 	}
 	// An arrangement row's audition held: the walk waits.

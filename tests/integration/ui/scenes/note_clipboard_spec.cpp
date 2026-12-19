@@ -69,6 +69,9 @@
 #include <expected>
 #include <span>
 
+#include "storage/load/pattern_io.h"
+#include "ui/scenes/services/clipboard_notices.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -259,6 +262,13 @@ struct PatternScope {
 	}
 };
 
+/// @return The open pattern document read over the clip view's shown window as @p paste says, through the read the
+///         pattern loader makes, which also says what it pasted: the read's error.
+Error read_as_loader(const host::PatternPaste& paste) {
+	return deluge::storage::load::pattern_io().read(*activeDeserializer, paste.overwrite, paste.no_scaling,
+	                                                paste.preview_only, paste.selected_drum_only);
+}
+
 /// @return PAT001 read into a synth clip holding notes of its own (pitch 62 at 12, pitch 60 at 300) at a square of
 ///         @p zoom ticks, pasted as @p paste says: the read's error, the clip's notes, the undo steps and the newest's
 ///         type, the zoom and the clip's length after.
@@ -269,7 +279,7 @@ std::string read_pat001(PatternScope& scope, uint32_t zoom, host::PatternPaste p
 	if (StorageManager::openDocumentSynchronously("PATTERNS/MELODIC/PAT001.XML", "pattern", "") != Error::NONE) {
 		return "not opened";
 	}
-	const Error error = host::read_pattern(*activeDeserializer, host::shown_clip_window(), paste);
+	const Error error = read_as_loader(paste);
 	(void)activeDeserializer->closeWriter();
 	StorageManager::releaseDocumentStaging();
 	return std::format("{} | {} | {} {} | z{} len{}", static_cast<int32_t>(error), fx::notes_of(&clip),
@@ -300,7 +310,7 @@ void zoom_to(uint32_t zoom) {
 ///        @p selected_drum_only.
 void write_shown(const std::string& path, bool selected_drum_only) {
 	fx::write_document(path, [selected_drum_only](Serializer& w) {
-		host::write_pattern(w, host::shown_clip_window(), selected_drum_only);
+		(void)host::write_pattern(w, host::shown_clip_window(), selected_drum_only);
 	});
 }
 
@@ -309,11 +319,39 @@ int32_t read_shown(const char* path, host::PatternPaste paste) {
 	if (StorageManager::openDocumentSynchronously(path, "pattern", "") != Error::NONE) {
 		return -1;
 	}
-	const Error error = host::read_pattern(*activeDeserializer, host::shown_clip_window(), paste);
+	const Error error = read_as_loader(paste);
 	(void)activeDeserializer->closeWriter();
 	StorageManager::releaseDocumentStaging();
 	return static_cast<int32_t>(error);
 }
+
+/// @brief The host's clipboard as a scene uses it: each copy and paste then says what it did, through the scenes'
+///        presenter.
+struct SayingClipboard {
+	bind::NoteClipboard& clipboard;
+	bind::CopyResult copy_notes(bind::ClipWindow w, bool selected_drum_only) {
+		const bind::CopyResult r = clipboard.copy_notes(w, selected_drum_only);
+		deluge::ui::scenes::services::show_copy(r, deluge::ui::scenes::services::ClipboardWhat::Notes);
+		return r;
+	}
+	bind::PasteResult paste_notes(bind::ClipWindow w, bool overwrite) {
+		const bind::PasteResult r = clipboard.paste_notes(w, overwrite);
+		deluge::ui::scenes::services::show_paste(r, deluge::ui::scenes::services::ClipboardWhat::Notes);
+		return r;
+	}
+	bind::CopyResult copy_automation(bind::ClipWindow w, uint8_t mod_encoder) {
+		const bind::CopyResult r = clipboard.copy_automation(w, mod_encoder);
+		deluge::ui::scenes::services::show_copy(r, deluge::ui::scenes::services::ClipboardWhat::Automation);
+		return r;
+	}
+	bind::PasteResult paste_automation(bind::ClipWindow w, uint8_t mod_encoder) {
+		const bind::PasteResult r = clipboard.paste_automation(w, mod_encoder);
+		deluge::ui::scenes::services::show_paste(r, deluge::ui::scenes::services::ClipboardWhat::Automation);
+		return r;
+	}
+	[[nodiscard]] bool holds_notes() const { return clipboard.holds_notes(); }
+	[[nodiscard]] bool holds_automation() const { return clipboard.holds_automation(); }
+};
 
 /// @return The drum on the current kit clip's row @p index.
 Drum* drum_on_row(int32_t index) {
@@ -327,13 +365,13 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 	it("copies a window's notes and pastes them over one twice as wide, scaled to it, in one step undo takes away", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		bind::NoteClipboard& clipboard = host::note_clipboard();
+		SayingClipboard clipboard{host::note_clipboard()};
 
-		expect(clipboard.copy_notes(window(0, 192), false)).to_be_true();
+		expect(clipboard.copy_notes(window(0, 192), false)).to_equal(bind::CopyResult::Copied);
 		expect(clipboard.holds_notes()).to_be_true();
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Notes copied"});
 
-		expect(clipboard.paste_notes(window(0, 384), true)).to_be_true();
+		expect(clipboard.paste_notes(window(0, 384), true)).to_equal(bind::PasteResult::Pasted);
 		// Each note's position and length doubled; the window cleared first, r1's last note and r3's with it
 		expect(notes()).to_equal(std::string{"62:96+48@60 62:144+48@60 65:240+48@80"});
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Notes pasted"});
@@ -347,10 +385,10 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 	it("pastes on top of the window's notes without overwriting", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		bind::NoteClipboard& clipboard = host::note_clipboard();
+		SayingClipboard clipboard{host::note_clipboard()};
 
-		expect(clipboard.copy_notes(window(0, 96), false)).to_be_true();
-		expect(clipboard.paste_notes(window(0, 192), false)).to_be_true();
+		expect(clipboard.copy_notes(window(0, 96), false)).to_equal(bind::CopyResult::Copied);
+		expect(clipboard.paste_notes(window(0, 192), false)).to_equal(bind::PasteResult::Pasted);
 		expect(notes()).to_equal(std::string{
 		    "62:48+24@60 62:72+24@60 62:96+48@60 62:144+48@60 62:336+24@60 65:120+24@80 65:288+24@80 69:216+24@100"});
 		expect(ne::undo_steps()).to_equal(1);
@@ -362,14 +400,14 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 	it("pastes nothing and files no step with nothing copied", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		bind::NoteClipboard& clipboard = host::note_clipboard();
+		SayingClipboard clipboard{host::note_clipboard()};
 
 		// A window with no notes copies no rows, and says it copied
-		expect(clipboard.copy_notes(window(0, 16), false)).to_be_true();
+		expect(clipboard.copy_notes(window(0, 16), false)).to_equal(bind::CopyResult::Copied);
 		expect(clipboard.holds_notes()).to_be_false();
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Notes copied"});
 
-		expect(clipboard.paste_notes(window(0, 384), true)).to_be_false();
+		expect(clipboard.paste_notes(window(0, 384), true)).to_equal(bind::PasteResult::NothingToPaste);
 		expect(notes()).to_equal(std::string{kSynthNotes});
 		expect(run.popups()).to_equal(std::vector<std::string>{});
 		expect(ne::undo_steps()).to_equal(0);
@@ -381,13 +419,13 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		expect(lane(1)).to_equal(std::string{kLpfLane});
 		expect(lane(0)).to_equal(std::string{"-"});
 		const int32_t painted = ne::undo_steps();
-		bind::NoteClipboard& clipboard = host::note_clipboard();
+		SayingClipboard clipboard{host::note_clipboard()};
 
-		expect(clipboard.copy_automation(window(0, 384), 1)).to_be_true();
+		expect(clipboard.copy_automation(window(0, 384), 1)).to_equal(bind::CopyResult::Copied);
 		expect(clipboard.holds_automation()).to_be_true();
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation copied"});
 
-		expect(clipboard.paste_automation(window(0, 192), 0)).to_be_true();
+		expect(clipboard.paste_automation(window(0, 192), 0)).to_equal(bind::PasteResult::Pasted);
 		expect(lane(0)).to_equal(std::string{kResonancePasted});
 		expect(lane(1)).to_equal(std::string{kLpfLane});
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation pasted"});
@@ -403,13 +441,13 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 	it("PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing", _ {
 		KnobRun run;
 		run.paint_frequency();
-		bind::NoteClipboard& clipboard = host::note_clipboard();
-		expect(clipboard.copy_automation(window(0, 384), 1)).to_be_true();
+		SayingClipboard clipboard{host::note_clipboard()};
+		expect(clipboard.copy_automation(window(0, 384), 1)).to_equal(bind::CopyResult::Copied);
 		(void)run.popups();
 		getCurrentInstrumentClip()->setLoopLength(360);
 		const std::string before = lane(1);
 		const int32_t steps = ne::undo_steps();
-		expect(clipboard.paste_automation(window(384, 768), 1)).to_be_false();
+		expect(clipboard.paste_automation(window(384, 768), 1)).to_equal(bind::PasteResult::Refused);
 		expect(std::tuple{lane(1), ne::undo_steps()}).to_equal(std::tuple{before, steps});
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Can't paste automation"});
 	});
@@ -424,18 +462,27 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		constexpr deluge::ui::scenes::bind::LaneWindow kWhole{.x_scroll = 0, .x_zoom = 24};
 		constexpr deluge::ui::scenes::bind::LaneWindow kHalf{.x_scroll = 0, .x_zoom = 12};
 		deluge::ui::scenes::bind::AutomationEdits& editor = host::automation_edits();
+		// Each of the editor's answers said as the automation view says it.
+		const auto said_copy = [](bind::CopyResult r) {
+			deluge::ui::scenes::services::show_copy(r, deluge::ui::scenes::services::ClipboardWhat::Automation);
+			return r;
+		};
+		const auto said_paste = [](bind::PasteResult r) {
+			deluge::ui::scenes::services::show_paste(r, deluge::ui::scenes::services::ClipboardWhat::Automation);
+			return r;
+		};
 
-		expect(editor.copy(*resonance, kWhole)).to_be_false();
+		expect(said_copy(editor.copy(*resonance, kWhole))).to_equal(bind::CopyResult::NothingToCopy);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: No automation to copy"});
-		expect(host::note_clipboard().copy_automation(window(0, 384), 1)).to_be_true();
+		expect(SayingClipboard{host::note_clipboard()}.copy_automation(window(0, 384), 1)).to_equal(bind::CopyResult::Copied);
 		(void)run.popups();
-		expect(editor.paste(*resonance, kHalf)).to_be_false();
+		expect(said_paste(editor.paste(*resonance, kHalf))).to_equal(bind::PasteResult::NothingToPaste);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: No automation to paste"});
 		expect(lane(0)).to_equal(std::string{"-"});
 
-		expect(editor.copy(*frequency, kWhole)).to_be_true();
+		expect(said_copy(editor.copy(*frequency, kWhole))).to_equal(bind::CopyResult::Copied);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation copied"});
-		expect(editor.paste(*resonance, kHalf)).to_be_true();
+		expect(said_paste(editor.paste(*resonance, kHalf))).to_equal(bind::PasteResult::Pasted);
 		expect(lane(0)).to_equal(std::string{kResonancePasted});
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation pasted"});
 		expect(newest_step_type()).to_equal(kAutomationPaste);
@@ -448,7 +495,7 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		fx::add_note(&clip, 64, 48, 12);
 
 		fx::write_document("PATTERNS/MELODIC/WRITTEN.XML", [](Serializer& w) {
-			host::write_pattern(w, host::shown_clip_window(), false);
+			(void)host::write_pattern(w, host::shown_clip_window(), false);
 		});
 
 		expect(file_bytes("PATTERNS/MELODIC/WRITTEN.XML")).to_equal(std::string{kPat000Bytes});
@@ -476,10 +523,10 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 	it("pastes over a window that does not start at the view's scroll, from the window's start", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		bind::NoteClipboard& clipboard = host::note_clipboard();
+		SayingClipboard clipboard{host::note_clipboard()};
 
-		expect(clipboard.copy_notes(window(0, 96), false)).to_be_true();
-		expect(clipboard.paste_notes(window(192, 288), true)).to_be_true();
+		expect(clipboard.copy_notes(window(0, 96), false)).to_equal(bind::CopyResult::Copied);
+		expect(clipboard.paste_notes(window(192, 288), true)).to_equal(bind::PasteResult::Pasted);
 		// r1's 48 and 72 land at 192 + 48 and 192 + 72; r3's 216, inside the window, is cleared
 		expect(notes()).to_equal(std::string{
 		    "62:48+24@60 62:72+24@60 62:240+24@60 62:264+24@60 62:336+24@60 65:120+24@80 65:288+24@80"});
@@ -489,12 +536,12 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		fx::write_card();
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		bind::NoteClipboard& clipboard = host::note_clipboard();
+		SayingClipboard clipboard{host::note_clipboard()};
 
 		zoom_to(12);
-		expect(clipboard.copy_notes(host::shown_clip_window(), false)).to_be_true();
+		expect(clipboard.copy_notes(host::shown_clip_window(), false)).to_equal(bind::CopyResult::Copied);
 		zoom_to(24);
-		expect(clipboard.paste_notes(host::shown_clip_window(), true)).to_be_true();
+		expect(clipboard.paste_notes(host::shown_clip_window(), true)).to_equal(bind::PasteResult::Pasted);
 		expect(clip_state(run))
 		    .to_equal(std::string{"-32768:96+48@60 -32768:144+48@60 -32768:240+48@80 | 1 13 open1 | z24 len384 | "
 		                          "[popup: Notes copied][popup: Notes pasted]"});

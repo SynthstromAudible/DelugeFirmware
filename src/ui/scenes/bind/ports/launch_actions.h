@@ -32,7 +32,8 @@ public:
 	/// @brief Launch @p section, at once when @p immediate (the grid's section column).
 	virtual void start_section(uint8_t section, bool immediate) = 0;
 	/// @brief Move @p clip to the next section in use, or the first unused one after the last in use.
-	virtual void cycle_clip_section(project::ClipAddress clip) = 0;
+	/// @return False, moving nothing, while the song records to the arrangement.
+	virtual bool cycle_clip_section(project::ClipAddress clip) = 0;
 	/// @brief Set @p section's repeats, clamped to legacy's -2 to 9999.
 	virtual void set_section_repeats(uint8_t section, int32_t repeats) = 0;
 	/// @brief A SELECT turn with nothing held while the session plays: with a launch queued, change its repeats till
