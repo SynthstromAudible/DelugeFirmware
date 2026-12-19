@@ -21,8 +21,6 @@ namespace deluge::serialization::schema {
 /// The chunk a text is read in when the caller names none: the whole text at once.
 inline constexpr std::size_t kWholeText = std::numeric_limits<std::size_t>::max();
 
-namespace detail {
-
 /// @brief The walk's outcome, unless @p in finds the text is not JSON when read to its end: then Malformed, at where
 /// it stops being JSON, whatever the walk returned.
 template <typename R>
@@ -33,8 +31,6 @@ template <typename R>
 	}
 	return walked;
 }
-
-} // namespace detail
 
 /// @brief The JSON text of @p record, laid out as write_json() lays out its tree.
 template <typename R>
@@ -67,7 +63,7 @@ template <typename R>
                                                               std::size_t chunk = kWholeText) {
 	TextSource source{text, chunk};
 	JsonReader in{source};
-	return detail::unless_malformed(decode(schema, static_cast<Reader&>(in), std::move(onto)), in);
+	return unless_malformed(decode(schema, static_cast<Reader&>(in), std::move(onto)), in);
 }
 
 /// @brief Read a record of @p schema from the JSON @p text onto @p onto, its codecs and plugins reading @p caller.
@@ -77,7 +73,7 @@ requires(!std::same_as<C, R>)
                                                               R onto = R{}, std::size_t chunk = kWholeText) {
 	TextSource source{text, chunk};
 	JsonReader in{source};
-	return detail::unless_malformed(decode(schema, static_cast<Reader&>(in), caller, std::move(onto)), in);
+	return unless_malformed(decode(schema, static_cast<Reader&>(in), caller, std::move(onto)), in);
 }
 
 } // namespace deluge::serialization::schema

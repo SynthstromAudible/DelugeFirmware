@@ -18,7 +18,9 @@
 #include "project/clean_header.h"
 
 #include "serialization/schema/report.h"
+#include "serialization/schema/value_writer.h"
 #include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
@@ -30,19 +32,27 @@ namespace sch = serialization::schema;
 using serialization::Value;
 
 Value make_clean_document(std::string_view kind, std::string_view firmware, Value body) {
-	Value header = Value::make_map();
-	header.set("kind", Value::make_text(std::string{kind}));
-	header.set("schema", Value::make_integer(kSchemaRevision));
-	header.set("firmware", Value::make_text(std::string{firmware}));
-	Value root = Value::make_map();
-	root.set(std::string{kCleanHeaderKey}, std::move(header));
-	root.set(std::string{kind}, std::move(body));
-	return root;
+	sch::ValueWriter out;
+	write_clean_document(out, kind, firmware, [&](sch::Writer& into) { into.value(body); });
+	return std::move(out).take();
 }
 
-std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::string_view kind,
-                                                       sch::WalkContext& walk) {
-	const Value* head = root.is_map() ? root.find(kCleanHeaderKey) : nullptr;
+namespace detail {
+
+void write_clean_header(sch::Writer& out, std::string_view kind, std::string_view firmware) {
+	out.begin_record();
+	out.key(kCleanHeaderKey);
+	out.begin_record();
+	out.key("kind");
+	out.text(kind);
+	out.key("schema");
+	out.integer(kSchemaRevision);
+	out.key("firmware");
+	out.text(firmware);
+	out.end_record();
+}
+
+std::expected<void, sch::LoadError> check_header(const Value* head, std::string_view kind, sch::WalkContext& walk) {
 	if (head == nullptr || !head->is_map()) {
 		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = {}});
 	}
@@ -57,11 +67,9 @@ std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::s
 		walk.leave();
 		walk.leave();
 	}
-	const Value* body = root.find(kind);
-	if (body == nullptr) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = std::string{kind}});
-	}
-	return body;
+	return {};
 }
+
+} // namespace detail
 
 } // namespace deluge::project
