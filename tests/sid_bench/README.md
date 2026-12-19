@@ -47,6 +47,22 @@ In the tables below, each figure is instructions per output sample (the `per smp
 | `va_saw_square` | 17.6 | 29.4 |
 | `va_saw_sync` | 11.8 | 28.9 |
 
+**The SID synth mode's oscillators** (`sid::render_pair()`, one voice's unison part), before and after the plain
+waves moved onto the VA engine's driver (`src/dsp/fixed/osc/sid/cores.h`). Noise and the combined waves
+(`sid_pst_8580`) still use the SID's own renderer, so they don't change. Both versions render the same audio: the
+largest difference between them is 96 dB below the signal.
+
+| Render | 110 Hz before | 110 Hz after | 1760 Hz before | 1760 Hz after |
+|---|---:|---:|---:|---:|
+| `sid_saw` | 37.1 | 5.7 | 38.0 | 8.6 |
+| `sid_pulse` | 37.6 | 6.0 | 39.3 | 11.8 |
+| `sid_triangle` | 24.1 | 5.2 | 24.1 | 5.2 |
+| `sid_saw_pulse` (both heard) | 75.6 | 12.2 | 79.0 | 23.9 |
+| `sid_saw_sync` | 74.3 | 7.8 | 76.1 | 14.7 |
+| `sid_triangle_ring` | 83.7 | 9.0 | 85.5 | 11.3 |
+| `sid_noise` | 55.2 | 55.2 | 71.9 | 71.9 |
+| `sid_pst_8580` | 166.8 | 166.9 | 171.0 | 171.1 |
+
 **reSID parts for one Deluge voice**
 
 | Render | 110 Hz | 1760 Hz |

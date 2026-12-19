@@ -32,6 +32,9 @@
 ///  - Ring modulation: an oscillator's triangle is flipped while the other's top bit is set (voice 1 by voice 3, voice
 ///    2 by voice 1). Only the waves read from the triangle change (rings())
 ///
+/// The plain waves but noise (cores.h's has_core()) are rendered by the complex engine's driver (analog/driver.h), its
+/// sync too; the rest by the SID's own renderer here. Either way the same: the band limiting and DC below.
+///
 /// Then what the chip doesn't do, for a synth's oscillator:
 ///  - Band limiting: each jump in the output (the saw's wrap, the pulse's edges, a sync's restart, a ring's flip) is
 ///    smoothed with a polyBLEP, its size read from the wave itself, so the combined waves have it too. The noise has
@@ -88,6 +91,10 @@ enum class Output : uint8_t {
 struct Scratch {
 	std::array<float, kMaxBlock + 1> samples;  ///< The held sample, then the block's
 	std::array<uint32_t, kMaxBlock> phases[2]; ///< Each oscillator's phases, for the other's sync or ring
+	/// A ringed core's ±1 for each output sample, and the one after the block (oscillator.cpp's RingFlips)
+	alignas(16) std::array<float, kMaxBlock + 8> multipliers;
+	/// A block whose length isn't a multiple of 4, rendered here with room for the driver's last vector
+	alignas(16) std::array<int32_t, kMaxBlock + 4> padded;
 };
 
 /// Render one unison part's block: both oscillators at their gains into @p out (Q31)

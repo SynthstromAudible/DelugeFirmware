@@ -17,6 +17,9 @@
 
 #include "dsp/fixed/osc/sid/oscillator.h"
 
+#include "dsp/fixed/osc/analog/driver.h"
+#include "dsp/fixed/osc/analog/warps/sync.h"
+#include "dsp/fixed/osc/sid/cores.h"
 #include <algorithm>
 
 namespace deluge::dsp::fixed::sid {
@@ -360,52 +363,250 @@ bool heard(const OscillatorSetup& setup) {
 	return setup.gain_start != 0.f || setup.gain_end != 0.f;
 }
 
+// ---- The plain waves, through the complex engine's driver ----
+
+/// Another oscillator's phase before the block and its increment: a sync master or ring modulator rendered by the
+/// driver, which is only a ramp, so where its top bit changes is known before the block
+struct Ramp {
+	uint32_t phase;
+	uint32_t increment;
+};
+
+/// A ring's flips on core @p C (the triangle): the output's sign follows the modulator's top bit, as the chip's
+/// ring flips the triangle there. Each output sample is multiplied by its ±1 (analog::Multiplied), the band limiting
+/// corrections included, and each flip, a jump of twice the wave where it flipped, gets a polyBLEP of its own.
+///
+/// By output sample, one sample late: output sample j is the core's sample j − 1, read where the modulator was at
+/// phase + j · increment (the held sample, j = 0, where it was before the block)
+class RingFlips {
+public:
+	RingFlips(const Ramp& modulator, int32_t n, float* multipliers) : modulator_{modulator}, multipliers_{multipliers} {
+		// The top bit as the sign: 1.0f's bits with the phase's top bit, 4 samples at a time, past n to the next 4 and
+		// one more (the sample after the block, for a correction held for it)
+		const analog::Vec4<uint32_t> step{modulator.increment * 4};
+		analog::Vec4<uint32_t> phases =
+		    analog::Vec4<uint32_t>{modulator.phase}.MultiplyAdd(analog::Vec4<uint32_t>::Iota(0), modulator.increment);
+		const analog::Vec4<uint32_t> top{0x80000000u};
+		const analog::Vec4<uint32_t> one{0x3F800000u};
+		for (int32_t j = 0; j <= n; j += 4) {
+			((phases & top) | one).As<float>().StoreTo(multipliers + j);
+			phases = phases + step;
+		}
+	}
+	[[nodiscard]] const float* multipliers() const { return multipliers_; }
+
+	/// The flips' polyBLEPs, after the block's rendered into @p out at @p gain, for core @p C read from @p carrier
+	/// (its phase before the block) at @p increment. One on the core's last sample goes into @p held, which goes out
+	/// next block multiplied by the sign after the block: so it's taken back to the core's own sign first
+	template <analog::OscillatorCore C>
+	void band_limit(const typename C::Coeffs& coeffs, uint32_t carrier, uint32_t increment, int32_t* out, int32_t n,
+	                analog::OutputGain gain, float& held) const {
+		if (modulator_.increment == 0) {
+			return; // never flips
+		}
+		const analog::Vec4<float> per = analog::driver_internal::reciprocals(modulator_.increment, 1u);
+		const float reciprocal = analog::scalar_lane<0>(per);
+		const uint32_t per_increment = analog::driver_internal::per_increment_estimate(per);
+		auto add = [&](int32_t sample, float value) {
+			const int32_t at = sample + 1; // where it went out
+			if (at >= n) {
+				held += value * multipliers_[n];
+				return;
+			}
+			out[at] += static_cast<int32_t>(value * gain.at(at));
+		};
+		for (const uint32_t edge : {0u, 0x80000000u}) {
+			// Past 0 the top bit's clear, the sign +; past half way, −
+			const float after = edge == 0 ? 1.f : -1.f;
+			analog::driver_internal::for_each_crossing(
+			    n, modulator_.phase, edge, modulator_.increment, per_increment, [&](int32_t k, uint32_t past) {
+				    const float t = std::min(static_cast<float>(past) * reciprocal, 1.f);
+				    // The carrier where the modulator flipped, t of a sample before sample k's read
+				    const uint32_t at_flip = carrier + (static_cast<uint32_t>(k + 1) * increment)
+				                             - static_cast<uint32_t>(t * static_cast<float>(increment));
+				    const float jump = 2.f * after * C::at(coeffs, at_flip);
+				    const float u = 1.f - t;
+				    add(k - 1, 0.5f * jump * t * t);
+				    add(k, -0.5f * jump * u * u);
+			    });
+		}
+	}
+
+private:
+	Ramp modulator_;
+	float* multipliers_;
+};
+
+/// One oscillator's block by core @p C into @p out: on its own ramp, restarted where @p sync's top bit rises, or
+/// flipped by @p ring's (not both: the caller sends those to render_wave()). Its state moves on as render_wave()'s
+/// does: the phase it read its last sample at, and that sample, held
+template <analog::OscillatorCore C>
+void render_core(const OscillatorSetup& setup, const Ramp* sync, const Ramp* ring, int32_t* out, int32_t n, bool add,
+                 Scratch& scratch) {
+	OscillatorState& state = *setup.state;
+	const uint32_t pulse_width = setup.pulse_width & 0xFFF;
+	const analog::BlockParams params = core_params(pulse_width, wave_mean(setup.wave, setup.chip, pulse_width));
+	const analog::OutputGain gain =
+	    analog::OutputGain::from({setup.gain_start, setup.gain_end}, 1.f / static_cast<float>(n));
+	const uint32_t carrier = state.phase;
+	analog::UnitState unit{.phase = state.phase, .read_phase = state.phase, .held = state.held};
+	auto render = [&](auto& source) {
+		if (add) {
+			analog::render_unit_into<C, true>(out, n, setup.increment, params, gain, setup.band_limit, source, unit);
+		}
+		else {
+			analog::render_unit_into<C, false>(out, n, setup.increment, params, gain, setup.band_limit, source, unit);
+		}
+	};
+	if (ring != nullptr) {
+		const RingFlips flips{*ring, n, scratch.multipliers.data()};
+		analog::Multiplied source{flips.multipliers()};
+		render(source);
+		// (Only the triangle rings: rings())
+		if constexpr (std::is_same_v<C, TriangleCore>) {
+			if (setup.band_limit) {
+				flips.band_limit<C>(C::coeffs(params), carrier, setup.increment, out, n, gain, unit.held);
+			}
+		}
+	}
+	else if (sync != nullptr) {
+		// The chip restarts as the master's top bit rises; the driver's sync, as its phase wraps: so the master's
+		// phase is taken half a cycle on
+		const analog::UnitState master = analog::UnitState::starting_at(sync->phase + kTopBit);
+		analog::SyncedPhase source{n, master, sync->increment, unit.phase, setup.increment};
+		render(source);
+	}
+	else {
+		analog::PlainRamp source;
+		render(source);
+	}
+	state.phase = unit.phase;
+	state.held = unit.held;
+}
+
+/// render_core() for @p setup's wave (has_core())
+void render_by_core(const OscillatorSetup& setup, const Ramp* sync, const Ramp* ring, int32_t* out, int32_t n, bool add,
+                    Scratch& scratch) {
+	switch (setup.wave) {
+	case Wave::SAW:
+		return render_core<SawCore>(setup, sync, ring, out, n, add, scratch);
+	case Wave::PULSE:
+		return render_core<PulseCore>(setup, sync, ring, out, n, add, scratch);
+	default:
+		return render_core<TriangleCore>(setup, sync, ring, out, n, add, scratch);
+	}
+}
+
+/// A ramp's phases this block into @p phases, for render_wave()'s sync or ring, and a Master reading them
+Master ramp_master(const Ramp& ramp, uint32_t* phases, int32_t n) {
+	for (int32_t i = 0; i < n; i++) {
+		phases[i] = ramp.phase + ((static_cast<uint32_t>(i) + 1) * ramp.increment);
+	}
+	return {.phases = phases,
+	        .before = ramp.phase,
+	        .reciprocal = ramp.increment != 0 ? 1.f / static_cast<float>(ramp.increment) : 0.f};
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void render_piece(const std::array<const OscillatorSetup*, 2>& oscillators, bool sync, int32_t* out, int32_t n,
                   Output output, Scratch& scratch) {
 	const OscillatorSetup* first = oscillators[0];
 	const OscillatorSetup* second = oscillators[1];
 	bool add = output == Output::ADD;
 
-	// Oscillator 0 is never restarted, so its phases are its own: made up front if oscillator 1 reads them
-	Master master{};
+	// Oscillator 1 may read oscillator 0 (its sync master, or its ring modulator), and oscillator 0 oscillator 1 (its
+	// ring modulator). Oscillator 0 is never restarted, so it's always a ramp; oscillator 1 is one unless it's synced
 	const bool second_reads_first = first != nullptr && second != nullptr && (sync || second->ring);
-	if (second_reads_first) {
-		const uint32_t start = first->state->phase;
-		uint32_t* const phases = scratch.phases[0].data();
-		for (int32_t i = 0; i < n; i++) {
-			phases[i] = start + (static_cast<uint32_t>(i) + 1) * first->increment;
+	const bool first_reads_second = first != nullptr && second != nullptr && first->ring;
+	const bool second_synced = second_reads_first && sync;
+	const Ramp first_ramp = first != nullptr ? Ramp{first->state->phase, first->increment} : Ramp{};
+	const Ramp second_ramp = second != nullptr ? Ramp{second->state->phase, second->increment} : Ramp{};
+
+	// Which a core renders. Not oscillator 1 both synced and ringed (the driver's sources do one or the other), nor a
+	// ring from a synced oscillator 1 (it's no ramp then): render_wave() takes those, and the synced oscillator 1
+	// then too, as only it records the phases such a ring reads
+	const bool ring_from_synced = first_reads_second && second_synced;
+	const bool second_by_core = second != nullptr && has_core(second->wave)
+	                            && !(second_synced && second_reads_first && second->ring) && !ring_from_synced;
+	const bool first_by_core = first != nullptr && has_core(first->wave) && !ring_from_synced;
+
+	// Oscillator 1 first, as oscillator 0's ring may read its phases from before the block
+	if (second != nullptr) {
+		const Ramp* sync_by = second_synced ? &first_ramp : nullptr;
+		const Ramp* ring_by = (second_reads_first && second->ring) ? &first_ramp : nullptr;
+		if (second_by_core && !heard(*second) && sync_by == nullptr) {
+			// Not heard and on its own ramp: only its phase moves (for oscillator 0's ring, next block)
+			second->state->phase += second->increment * static_cast<uint32_t>(n);
+			second->state->held = 0.f;
 		}
-		master = {.phases = scratch.phases[0].data(),
-		          .before = start,
-		          .reciprocal = first->increment != 0 ? 1.f / static_cast<float>(first->increment) : 0.f};
+		else if (second_by_core) {
+			render_by_core(*second, sync_by, ring_by, out, n, add, scratch);
+			add = true;
+		}
+		else {
+			Master master{};
+			if (second_reads_first) {
+				master = ramp_master(first_ramp, scratch.phases[0].data(), n);
+			}
+			render_wave(*second, sync_by != nullptr ? &master : nullptr, ring_by != nullptr ? &master : nullptr,
+			            ring_from_synced ? scratch.phases[1].data() : nullptr, scratch.samples.data(), n);
+			if (heard(*second)) {
+				mix(*second, scratch.samples.data(), out, n, add);
+				add = true;
+			}
+		}
 	}
 
-	// Then oscillator 1, which oscillator 0's ring may read
-	Master modulator{};
-	const bool first_reads_second = first != nullptr && second != nullptr && first->ring;
-	if (second != nullptr) {
-		const uint32_t before = second->state->phase;
-		render_wave(*second, (second_reads_first && sync) ? &master : nullptr,
-		            (second_reads_first && second->ring) ? &master : nullptr,
-		            first_reads_second ? scratch.phases[1].data() : nullptr, scratch.samples.data(), n);
-		modulator = {.phases = scratch.phases[1].data(),
-		             .before = before,
-		             .reciprocal = second->increment != 0 ? 1.f / static_cast<float>(second->increment) : 0.f};
-		if (heard(*second)) {
-			mix(*second, scratch.samples.data(), out, n, add);
+	if (first != nullptr) {
+		const Ramp* ring_by = first_reads_second ? &second_ramp : nullptr;
+		if (first_by_core && !heard(*first)) {
+			first->state->phase += first->increment * static_cast<uint32_t>(n);
+			first->state->held = 0.f;
+		}
+		else if (first_by_core) {
+			render_by_core(*first, nullptr, ring_by, out, n, add, scratch);
 			add = true;
 		}
-	}
-	if (first != nullptr) {
-		render_wave(*first, nullptr, first_reads_second ? &modulator : nullptr, nullptr, scratch.samples.data(), n);
-		if (heard(*first)) {
-			mix(*first, scratch.samples.data(), out, n, add);
-			add = true;
+		else {
+			Master modulator{};
+			if (first_reads_second) {
+				if (ring_from_synced) {
+					// Oscillator 1's phases as render_wave() recorded them, restarts and all
+					modulator = {.phases = scratch.phases[1].data(),
+					             .before = second_ramp.phase,
+					             .reciprocal =
+					                 second->increment != 0 ? 1.f / static_cast<float>(second->increment) : 0.f};
+				}
+				else {
+					modulator = ramp_master(second_ramp, scratch.phases[1].data(), n);
+				}
+			}
+			render_wave(*first, nullptr, first_reads_second ? &modulator : nullptr, nullptr, scratch.samples.data(), n);
+			if (heard(*first)) {
+				mix(*first, scratch.samples.data(), out, n, add);
+				add = true;
+			}
 		}
 	}
 	if (!add) {
 		std::fill_n(out, n, 0); // nothing heard, and told to overwrite
 	}
+}
+
+/// render_piece() into @p out, which has room for exactly @p n: the driver writes its last vector whole, past n, so a
+/// piece whose length isn't a multiple of 4 is rendered into the scratch, with room, and copied over
+void render_piece_exactly(const std::array<const OscillatorSetup*, 2>& oscillators, bool sync, int32_t* out, int32_t n,
+                          Output output, Scratch& scratch) {
+	if ((n & 3) == 0) {
+		render_piece(oscillators, sync, out, n, output, scratch);
+		return;
+	}
+	int32_t* const padded = scratch.padded.data();
+	if (output == Output::ADD) {
+		std::copy_n(out, n, padded);
+	}
+	render_piece(oscillators, sync, padded, n, output, scratch);
+	std::copy_n(padded, n, out);
 }
 
 } // namespace
@@ -417,7 +618,7 @@ void render_pair(const std::array<const OscillatorSetup*, 2>& oscillators, bool 
 	for (int32_t done = 0; done < total;) {
 		const int32_t n = std::min<int32_t>(static_cast<int32_t>(kMaxBlock), total - done);
 		if (n == total) {
-			render_piece(oscillators, sync, out.data(), n, output, scratch);
+			render_piece_exactly(oscillators, sync, out.data(), n, output, scratch);
 			return;
 		}
 		std::array<OscillatorSetup, 2> pieces{};
@@ -433,7 +634,7 @@ void render_pair(const std::array<const OscillatorSetup*, 2>& oscillators, bool 
 				pointers[s] = &pieces[s];
 			}
 		}
-		render_piece(pointers, sync, out.data() + done, n, output, scratch);
+		render_piece_exactly(pointers, sync, out.data() + done, n, output, scratch);
 		done += n;
 	}
 }

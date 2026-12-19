@@ -148,6 +148,13 @@ struct Pair {
 	[[nodiscard]] Pair ShiftLeft() const {
 		return {a.template ShiftLeft<kBits>(), b.template ShiftLeft<kBits>()};
 	}
+	template <int kBits>
+	[[nodiscard]] Pair ShiftRight() const {
+		return {a.template ShiftRight<kBits>(), b.template ShiftRight<kBits>()};
+	}
+	friend Pair operator&(Pair x, Pair y) { return {x.a & y.a, x.b & y.b}; }
+	friend Pair operator|(Pair x, Pair y) { return {x.a | y.a, x.b | y.b}; }
+	friend Pair operator^(Pair x, Pair y) { return {x.a ^ y.a, x.b ^ y.b}; }
 };
 
 /// 4 samples (one Argon vector) and 8 (a Pair of them): the two widths a core is evaluated at
