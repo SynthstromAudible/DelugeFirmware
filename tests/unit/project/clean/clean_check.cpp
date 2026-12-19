@@ -1,4 +1,5 @@
 #include "clean/clean_check.h"
+#include "support/tree_of.h"
 
 #include "controls_test_plugins.h"
 #include "instruments/classic/deluge_synth.h"
@@ -11,7 +12,6 @@
 #include "project/preset_document.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
-#include "serialization/parse_xml.h"
 #include "serialization/schema/report.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
@@ -164,7 +164,7 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 } // namespace
 
 std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool is_json, const CleanFaults& faults) {
-	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
+	auto parsed = deluge::test::tree_of(text, is_json);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -219,7 +219,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 }
 
 std::expected<CleanSummary, std::string> check_clean_preset(std::string_view text, bool is_json) {
-	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
+	auto parsed = deluge::test::tree_of(text, is_json);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}

@@ -1,22 +1,27 @@
 #pragma once
 
 #include "serialization/value.h"
-import std;
+import std.compat;
 
 namespace deluge::serialization {
 
-/// @brief Parse a JSON document into a format-agnostic Value tree.
+/// @brief Where a text stops being JSON.
+struct ParseError {
+	uint32_t line{1}; ///< 1-based
+	uint32_t column{
+	    1}; ///< 1-based, in bytes: the first byte that cannot be read, or one past the end of a text cut short
+	bool operator==(const ParseError&) const = default;
+};
+
+/// @brief Parse a JSON document into a format-agnostic Value tree, through a JsonReader.
 ///
-/// Objects become an ordered Map (document order preserved); arrays become an
-/// Array; strings/numbers/bools/null all become a Scalar holding the *raw
-/// token text* -- strings are unescaped and have their surrounding quotes
-/// stripped, but numbers/true/false/null are stored verbatim. This lets the
-/// resulting text round-trip through the same readTagOrAttributeValue*
-/// parsing the XML/file-loading path uses.
+/// Objects become an ordered Map (document order preserved, a repeated key kept); arrays become an Array;
+/// strings/numbers/bools/null all become a Scalar holding the *raw token text* -- strings are unescaped and have their
+/// surrounding quotes stripped, but numbers/true/false/null are stored verbatim.
 ///
 /// @param json The JSON text.
-/// @return The tree, or std::nullopt on any malformed input (unterminated structures,
-///         missing ':'/',', trailing garbage, invalid escapes, etc).
-[[nodiscard]] std::optional<Value> parse_json(std::string_view json);
+/// @return The tree, or where the text stops being JSON (unterminated structures, missing ':'/',', trailing text,
+///         invalid escapes, etc).
+[[nodiscard]] std::expected<Value, ParseError> parse_json(std::string_view json);
 
 } // namespace deluge::serialization

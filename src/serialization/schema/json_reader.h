@@ -4,6 +4,7 @@
 /// @brief A Reader that reads JSON text from a Source as it goes, holding the open containers, their keys and the
 /// token in hand, never the document.
 
+#include "serialization/parse_json.h"
 #include "serialization/schema/reader.h"
 #include "serialization/source.h"
 #include "serialization/value.h"
@@ -34,6 +35,18 @@ public:
 	[[nodiscard]] std::optional<std::string> text() override;
 	[[nodiscard]] Value value() override;
 
+	/// @brief Where the text stopped being JSON, once it has (or where reading stopped, when the source failed).
+	/// Once set, peek() is End, every scalar nothing, next_key() nothing and next_item() false.
+	[[nodiscard]] std::optional<ParseError> error() const { return error_; }
+
+	/// @brief Whether the document was read whole and is JSON: no error, the root value consumed, and nothing after it
+	/// but whitespace. It reads to the end of the source to see; text after the root sets the error at its first byte.
+	[[nodiscard]] bool done();
+
+	/// @brief The most the reader has held at once, in bytes: its frames' and buffers' capacities. The source's chunk
+	/// is the source's, and a value() tree the caller's.
+	[[nodiscard]] std::size_t peak_bytes() const { return peak_; }
+
 private:
 	/// A record or list entered.
 	struct Frame {
@@ -50,9 +63,12 @@ private:
 	void skip_whitespace();
 	[[nodiscard]] bool expect(char wanted);
 	void fail();
+	/// Note what the reader holds now, for peak_bytes().
+	void note_held();
 
 	/// Read the start of the value at the reading position: a container's bracket, or a scalar whole.
 	void position();
+	void read_value_start();
 	void open(bool list, Token wanted);
 	/// Step to a container's next entry: past the unread value, then the separator or the close.
 	[[nodiscard]] bool step(char close);
@@ -74,7 +90,8 @@ private:
 	bool source_over_{false};
 	uint32_t line_{1};
 	uint32_t column_{1};
-	bool failed_{false};
+	std::optional<ParseError> error_;
+	std::size_t peak_{0};
 
 	Token pending_{Token::End};
 	std::string token_;

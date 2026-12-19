@@ -1,4 +1,5 @@
 #include "serialization/schema/json_reader.h"
+#include "serialization/parse_json.h"
 #include "serialization/schema/reader.h"
 #include "serialization/source.h"
 #include "serialization/value.h"
@@ -79,7 +80,7 @@ JsonReader::JsonReader(Source& source) : source_{source} {
 
 int JsonReader::byte() {
 	while (at_ == chunk_.size()) {
-		if (source_over_ || failed_) {
+		if (source_over_ || error_) {
 			return kEnd;
 		}
 		chunk_ = source_.next();
@@ -131,8 +132,29 @@ bool JsonReader::expect(char wanted) {
 }
 
 void JsonReader::fail() {
-	failed_ = true;
+	if (!error_) {
+		error_ = ParseError{.line = line_, .column = column_};
+	}
 	pending_ = Token::End;
+}
+
+void JsonReader::note_held() {
+	std::size_t held = (frames_.capacity() * sizeof(Frame)) + token_.capacity();
+	for (const std::string& key : keys_) {
+		held += sizeof(std::string) + key.capacity();
+	}
+	peak_ = std::max(peak_, held);
+}
+
+bool JsonReader::done() {
+	if (error_ || !frames_.empty() || pending_ != Token::End) {
+		return false;
+	}
+	skip_whitespace();
+	if (byte() != kEnd) {
+		fail();
+	}
+	return !error_;
 }
 
 Token JsonReader::peek() const {
@@ -140,8 +162,13 @@ Token JsonReader::peek() const {
 }
 
 void JsonReader::position() {
+	read_value_start();
+	note_held();
+}
+
+void JsonReader::read_value_start() {
 	pending_ = Token::End;
-	if (failed_) {
+	if (error_) {
 		return;
 	}
 	skip_whitespace();
@@ -198,6 +225,7 @@ void JsonReader::open(bool list, Token wanted) {
 	while (keys_.size() < frames_.size()) {
 		keys_.emplace_back();
 	}
+	note_held();
 }
 
 void JsonReader::enter_record() {
@@ -213,7 +241,7 @@ bool JsonReader::step(char close) {
 		skip();
 	}
 	Frame& frame = frames_.back();
-	if (frame.over || failed_) {
+	if (frame.over || error_) {
 		frames_.pop_back();
 		return false;
 	}
@@ -241,7 +269,7 @@ std::optional<std::string_view> JsonReader::next_key() {
 	std::string& key = keys_[frames_.size() - 1];
 	key.clear();
 	if (byte() != '"' || !read_string(key)) {
-		if (!failed_) {
+		if (!error_) {
 			fail();
 		}
 		frames_.pop_back();
@@ -253,7 +281,7 @@ std::optional<std::string_view> JsonReader::next_key() {
 		return std::nullopt;
 	}
 	position();
-	if (failed_) {
+	if (error_) {
 		frames_.pop_back();
 		return std::nullopt;
 	}
@@ -265,7 +293,7 @@ bool JsonReader::next_item() {
 		return false;
 	}
 	position();
-	if (failed_) {
+	if (error_) {
 		frames_.pop_back();
 		return false;
 	}

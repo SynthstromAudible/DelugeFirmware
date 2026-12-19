@@ -34,5 +34,5 @@ std::optional<deluge::serialization::Value> ValueSerializer::finish() {
 	    deluge::serialization::parse_json(std::string_view(getBufferPtr(), static_cast<size_t>(bytesWritten())));
 	reset();
 	write(opening());
-	return tree;
+	return tree ? std::optional<deluge::serialization::Value>{std::move(*tree)} : std::nullopt;
 }

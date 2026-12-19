@@ -1,3 +1,4 @@
+#include "allocation_count.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/json_reader.h"
 #include "serialization/schema/reader.h"
@@ -5,6 +6,8 @@
 #include "serialization/source.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
+#include "support/printers/optional_printer.h"
+#include "support/printers/parse_error_printer.h"
 #include "support/schema/generator.h"
 #include "test_schemas.h"
 
@@ -15,14 +18,18 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using deluge::serialization::parse_json;
+using deluge::serialization::ParseError;
 using deluge::serialization::TextSource;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
+using deluge::serialization::test::allocations;
 using namespace deluge::serialization::schema;
 using namespace deluge::serialization::schema::test;
 
@@ -94,6 +101,36 @@ std::string stream_dump(std::string_view text, std::size_t chunk) {
 	std::string out;
 	dump(in, out);
 	return out;
+}
+
+/// Malformed texts, and where each stops being JSON.
+const std::vector<std::pair<std::string_view, ParseError>>& malformed() {
+	static const std::vector<std::pair<std::string_view, ParseError>> kMalformed{
+	    {R"({"a":1)", {1, 7}},     {R"({"a" 1})", {1, 6}}, {"[1,]", {1, 4}},
+	    {R"({"a":01})", {1, 7}},   {"\"\x01\"", {1, 2}},   {R"("\q")", {1, 3}},
+	    {R"("\ud800")", {1, 8}},   {"tru", {1, 4}},        {"{} x", {1, 4}},
+	    {"{\n\"a\":\n}", {3, 1}},  {"", {1, 1}},           {R"({"a":1,})", {1, 8}},
+	    {R"(["\udc00"])", {1, 9}}, {"-", {1, 2}},          {"1.", {1, 3}},
+	};
+	return kMalformed;
+}
+
+/// A record of @p count keys, each 30 characters, every value 1.
+std::string record_of(std::size_t count) {
+	std::string text = "{";
+	for (std::size_t key = 0; key < count; ++key) {
+		text += std::format(R"({}"{:030}": 1)", key == 0 ? "" : ",", key);
+	}
+	return text + "}";
+}
+
+/// A list of @p count records like those a song's lists hold.
+std::string list_of(std::size_t count) {
+	std::string text = "[";
+	for (std::size_t item = 0; item < count; ++item) {
+		text += std::format(R"({}{{"id": {}, "name": "track {}", "on": true}})", item == 0 ? "" : ",", item, item);
+	}
+	return text + "]";
 }
 } // namespace
 
@@ -178,6 +215,85 @@ describe json_reader("the streaming JSON reader", ${
 			expect(in.integer()).to_equal(std::optional<int64_t>{5});
 			expect(in.next_key()).to_equal(std::optional<std::string_view>{});
 		}
+	});
+
+	it("reads a subtree as parse_json reads it", _ {
+		for (uint32_t seed = 1; seed <= 200; ++seed) {
+			const std::string text = write_json(Generator{seed, {.unknown_keys = true, .plugin_nodes = true}}.record(kPanelDesc));
+			for (const std::size_t chunk : kChunks) {
+				TextSource source{text, chunk};
+				JsonReader in{source};
+				expect(in.value()).to_equal(*parse_json(text));
+				expect(in.done()).to_equal(true);
+			}
+		}
+	});
+
+	it("reports where malformed text stops being JSON", _ {
+		for (const auto& [text, where] : malformed()) {
+			for (const std::size_t chunk : kChunks) {
+				TextSource source{text, chunk};
+				JsonReader in{source};
+				std::string out;
+				dump(in, out);
+				expect(in.done()).to_equal(false);
+				expect(in.error()).to_equal(std::optional<ParseError>{where});
+			}
+		}
+	});
+
+	it("is done only after the whole document and trailing whitespace", _ {
+		for (const std::size_t chunk : kChunks) {
+			TextSource whole{"{\"a\":1}\n\t ", chunk};
+			JsonReader in{whole};
+			(void)in.value();
+			expect(in.done()).to_equal(true);
+			expect(in.error()).to_equal(std::optional<ParseError>{});
+
+			TextSource trailing{R"({"a":1} {})", chunk};
+			JsonReader again{trailing};
+			(void)again.value();
+			expect(again.done()).to_equal(false);
+			expect(again.error()).to_equal(std::optional<ParseError>{ParseError{1, 9}});
+
+			TextSource part{R"({"a":1})", chunk};
+			JsonReader unread{part};
+			unread.enter_record();
+			expect(unread.done()).to_equal(false);
+		}
+	});
+
+	it("reads a document 64 deep, past its reserved depth", _ {
+		const std::string text = std::string(64, '[') + "1" + std::string(64, ']');
+		for (const std::size_t chunk : kChunks) {
+			expect(stream_dump(text, chunk)).to_equal(tree_dump(text));
+		}
+	});
+
+	it("allocates no more for many keys than for two", _ {
+		const auto walked = [](const std::string& text) {
+			TextSource source{text};
+			const std::size_t before = allocations();
+			JsonReader in{source};
+			in.enter_record();
+			while (in.next_key()) {
+				(void)in.integer();
+			}
+			return allocations() - before;
+		};
+		expect(walked(record_of(40))).to_equal(walked(record_of(2)));
+	});
+
+	it("holds no more for a long list than a short one", _ {
+		const auto peak = [](const std::string& text) {
+			TextSource source{text, 7};
+			JsonReader in{source};
+			std::string out;
+			dump(in, out);
+			return in.peak_bytes();
+		};
+		expect(peak(list_of(1000))).to_equal(peak(list_of(10)));
+		expect(peak(list_of(10))).not_().to_equal(std::size_t{0});
 	});
 });
 // clang-format on

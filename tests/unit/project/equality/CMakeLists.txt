@@ -5,6 +5,6 @@ deluge_test_directory(TREES host arm)
 add_executable(model_equality model_equality.cpp equality.cpp
                ${DELUGE_REPO_ROOT}/tests/support/mocks/model_hooks_for_tests.cpp)
 target_link_libraries(model_equality PRIVATE deluge_project deluge_instruments_classic deluge_host_chains deluge_effects)
-target_include_directories(model_equality PRIVATE ${CMAKE_CURRENT_LIST_DIR}/.. ${DELUGE_REPO_ROOT}/tests/support/mocks)
+target_include_directories(model_equality PRIVATE ${CMAKE_CURRENT_LIST_DIR}/.. ${DELUGE_REPO_ROOT}/tests ${DELUGE_REPO_ROOT}/tests/support/mocks)
 add_test(NAME model_equality_synthetic COMMAND model_equality ${DELUGE_REPO_ROOT}/tests/golden/songs/synthetic
                                                              ${CMAKE_CURRENT_LIST_DIR}/model_records.XML)

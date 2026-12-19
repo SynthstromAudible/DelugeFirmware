@@ -431,7 +431,7 @@ private:
 			}
 			text.append(chunk.data(), static_cast<std::size_t>(read));
 		}
-		const std::optional<serialization::Value> document = serialization::parse_json(text);
+		const auto document = serialization::parse_json(text);
 		const serialization::Value* state = document ? document->find("state") : nullptr;
 		if (state == nullptr || !decode(*state, CodecContext{})) {
 			return false;

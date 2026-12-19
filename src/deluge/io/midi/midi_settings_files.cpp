@@ -492,7 +492,7 @@ template <typename Decode>
 		}
 		return std::nullopt;
 	}
-	const std::optional<serialization::Value> root = serialization::parse_json(document.bytes);
+	const auto root = serialization::parse_json(document.bytes);
 	if (root.has_value()) {
 		auto loaded = decode(*root);
 		if (loaded.has_value()) {
@@ -724,7 +724,7 @@ void save_map(MappingsFile& file) {
 			return;
 		}
 		if (read.result == Result::Ok) {
-			const std::optional<serialization::Value> root = serialization::parse_json(read.bytes);
+			const auto root = serialization::parse_json(read.bytes);
 			if (root.has_value()) {
 				if (auto theirs = project::decode_midi_mappings(*root); theirs.has_value()) {
 					found->mappings.bindings = merged(std::move(theirs->value.bindings), found->mappings.bindings);
