@@ -17,7 +17,11 @@
 
 #include "project/clean_header.h"
 
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/traversal.h"
+#include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
@@ -66,6 +70,58 @@ std::expected<void, sch::LoadError> check_header(const Value* head, std::string_
 		walk.note(sch::LoadNote::Kind::SchemaRevisionDiffers);
 		walk.leave();
 		walk.leave();
+	}
+	return {};
+}
+
+std::expected<void, sch::LoadError> read_clean_root(sch::Reader& in, std::string_view kind, const sch::RecordDesc& desc,
+                                                    void* record, sch::WalkContext& walk) {
+	const auto not_a_document = [](std::string path) {
+		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = std::move(path)});
+	};
+	if (in.peek() != sch::Token::Record) {
+		(void)in.value();
+		return not_a_document({});
+	}
+	const auto read_body = [&](sch::Reader& body) {
+		walk.enter(kind);
+		auto done = sch::decode_record(desc, record, body, walk);
+		walk.leave();
+		return done;
+	};
+	bool header = false;
+	bool body = false;
+	std::optional<Value> held; // a body read before its header
+	in.enter_record();
+	while (const auto key = in.next_key()) {
+		if (!header && *key == kCleanHeaderKey) {
+			const Value head = in.value();
+			if (auto checked = check_header(&head, kind, walk); !checked) {
+				return std::unexpected(std::move(checked.error()));
+			}
+			header = true;
+			if (held) {
+				sch::ValueReader from{*held};
+				if (auto done = read_body(from); !done) {
+					return std::unexpected(std::move(done.error()));
+				}
+			}
+		}
+		else if (!body && *key == kind) {
+			body = true;
+			if (!header) {
+				held = in.value();
+			}
+			else if (auto done = read_body(in); !done) {
+				return std::unexpected(std::move(done.error()));
+			}
+		}
+	}
+	if (!header) {
+		return not_a_document({});
+	}
+	if (!body) {
+		return not_a_document(std::string{kind});
 	}
 	return {};
 }

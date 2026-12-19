@@ -26,7 +26,6 @@
 #include "serialization/schema/json_writer.h"
 #include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
-#include "serialization/schema/traversal.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
@@ -91,6 +90,17 @@ template <typename Body>
 	return std::move(sink).take();
 }
 
+namespace detail {
+
+/// @brief Read a clean document of @p kind from @p in, its body through @p desc onto @p record: the work of
+/// read_clean_document, one copy for every record type.
+/// @return Nothing; or NotADocument (no header, or no body), WrongKind, or the body's own error.
+[[nodiscard]] std::expected<void, serialization::schema::LoadError>
+read_clean_root(serialization::schema::Reader& in, std::string_view kind, const serialization::schema::RecordDesc& desc,
+                void* record, serialization::schema::WalkContext& walk);
+
+} // namespace detail
+
 /// @brief A clean document of @p kind read as @p R through @p schema, from @p in.
 ///
 /// The root record's keys are read in order: the first `deluge` key is the header, the first key named @p kind the
@@ -105,56 +115,11 @@ template <typename R>
 [[nodiscard]] std::expected<serialization::schema::Loaded<R>, serialization::schema::LoadError>
 read_clean_document(serialization::schema::Reader& in, std::string_view kind, serialization::schema::Schema<R> schema,
                     serialization::schema::WalkContext walk = {}) {
-	namespace sch = serialization::schema;
-	const auto not_a_document = [](std::string path) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = std::move(path)});
-	};
-	if (in.peek() != sch::Token::Record) {
-		(void)in.value();
-		return not_a_document({});
-	}
 	R record;
-	const auto read_body = [&](sch::Reader& body) {
-		walk.enter(kind);
-		auto done = sch::decode_record(*schema.desc, &record, body, walk);
-		walk.leave();
-		return done;
-	};
-	bool header = false;
-	bool body = false;
-	std::optional<serialization::Value> held; // a body read before its header
-	in.enter_record();
-	while (const auto key = in.next_key()) {
-		if (!header && *key == kCleanHeaderKey) {
-			const serialization::Value head = in.value();
-			if (auto checked = detail::check_header(&head, kind, walk); !checked) {
-				return std::unexpected(std::move(checked.error()));
-			}
-			header = true;
-			if (held) {
-				sch::ValueReader from{*held};
-				if (auto done = read_body(from); !done) {
-					return std::unexpected(std::move(done.error()));
-				}
-			}
-		}
-		else if (!body && *key == kind) {
-			body = true;
-			if (!header) {
-				held = in.value();
-			}
-			else if (auto done = read_body(in); !done) {
-				return std::unexpected(std::move(done.error()));
-			}
-		}
+	if (auto done = detail::read_clean_root(in, kind, *schema.desc, &record, walk); !done) {
+		return std::unexpected(std::move(done.error()));
 	}
-	if (!header) {
-		return not_a_document({});
-	}
-	if (!body) {
-		return not_a_document(std::string{kind});
-	}
-	return sch::Loaded<R>{std::move(record), std::move(walk).take_report()};
+	return serialization::schema::Loaded<R>{std::move(record), std::move(walk).take_report()};
 }
 
 /// @brief A clean document of @p kind read from the tree @p root.
