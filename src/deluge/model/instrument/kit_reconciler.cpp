@@ -126,6 +126,10 @@ bool DrumHibernation::holds(project::KitRowId id) const {
 	return std::ranges::contains(drums_, id, &std::pair<project::KitRowId, Drum*>::first);
 }
 
+bool DrumHibernation::held(project::KitRowId id) const {
+	return std::ranges::contains(holds_, id, &std::pair<project::KitRowId, int32_t>::first);
+}
+
 void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records follow a drum the history lets go

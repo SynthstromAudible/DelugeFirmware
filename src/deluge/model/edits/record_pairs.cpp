@@ -97,6 +97,9 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::FxChain>& version) {
 	return version ? sizeof(project::FxChain) + version->slots.capacity() * sizeof(project::FxSlot) : 0;
 }
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::TrackOrder>& version) {
+	return version ? sizeof(project::TrackOrder) + version->capacity() * sizeof(project::TrackId) : 0;
+}
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::MappingTable::Entries>& version) {
 	return version ? sizeof(project::MappingTable::Entries) + version->capacity() * sizeof(project::Mapping) : 0;
 }
@@ -201,6 +204,7 @@ RecordPairs::RecordPairs(project::CapturedVersions pairs, ::Song* song) : pairs_
 	count();
 	if (song != nullptr) {
 		hold_rows(*song);
+		hold_outputs(*song);
 	}
 }
 
@@ -208,6 +212,23 @@ RecordPairs::~RecordPairs() {
 	for (const project::KitRowId id : held_) {
 		song_->live.drum_hibernation.release(*song_, id);
 	}
+	for (const project::TrackId id : held_outputs_) {
+		song_->live.parked.release(*song_, id);
+	}
+}
+
+void RecordPairs::hold_outputs(::Song& song) {
+	project::model_vector<project::TrackId> named;
+	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
+		if (!pair.before != !pair.after && !std::ranges::contains(named, pair.key)) {
+			named.push_back(pair.key);
+		}
+	}
+	song.live.parked.hold(named);
+	for (const project::TrackId id : held_outputs_) {
+		song.live.parked.release(song, id);
+	}
+	held_outputs_ = std::move(named);
 }
 
 void RecordPairs::hold_rows(::Song& song) {
@@ -318,6 +339,10 @@ std::size_t RecordPairs::memory_bytes() const noexcept {
 	for (const project::KitRowId id : held_) {
 		bytes += sizeof(id) + song_->live.drum_hibernation.memory_bytes(id);
 	}
+	// An output a track it makes or erases names: it stays while this does
+	for (const project::TrackId id : held_outputs_) {
+		bytes += sizeof(id) + song_->live.parked.memory_bytes(id);
+	}
 	return bytes;
 }
 
@@ -340,6 +365,7 @@ void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
 	                        [&]<class S>(S /*store*/) { fold_into(pairs_.of<S>(), newer.of<S>()); });
 	count();
 	hold_rows(song);
+	hold_outputs(song);
 }
 
 } // namespace deluge::edits

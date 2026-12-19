@@ -558,7 +558,7 @@ void bind_all_clipless(::Song& song) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		bind_output(*output);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		bind_output(*output);
 	}
 }
@@ -584,7 +584,7 @@ void drop_clip_keyed_params(::Song& song) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		add_output(*output);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		add_output(*output);
 	}
 	for (const ParamOwner& owner : owners) {
@@ -679,7 +679,7 @@ void for_each_tree_manager(::Song& song, deluge::base::function_ref<void(const P
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		frame_output(*output);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		frame_output(*output);
 	}
 }

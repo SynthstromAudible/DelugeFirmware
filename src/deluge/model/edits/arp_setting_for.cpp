@@ -78,8 +78,7 @@ void arpSettingFor(::ArpeggiatorSettings& arp, std::string_view path, serializat
 			return;
 		}
 	}
-	for (::Output* first : {currentSong->live.media.first_output,
-	                        static_cast<::Output*>(currentSong->live.media.first_hibernating_instrument)}) {
+	for (::Output* first : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
 		for (::Output* output = first; output != nullptr; output = output->next) {
 			if (output->type != OutputType::KIT) {
 				continue;

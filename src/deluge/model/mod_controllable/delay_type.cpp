@@ -152,7 +152,7 @@ void forEachChain(Song& song, const std::function<void(EffectsOwner, ParamManage
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		clipless_of(*output);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		clipless_of(*output);
 	}
 	// Each set an owner holds for a clip

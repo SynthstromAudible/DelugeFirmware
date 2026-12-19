@@ -13,6 +13,8 @@
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/track_audition.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
@@ -296,15 +298,18 @@ void complete_new_track(const storage::PresetRequest& request, const storage::Ac
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	instrument->setupWithoutActiveClip(setupModelStackWithSong(memory, currentSong));
 
-	// A place between two tracks moves every track from it on up one; first or last, only the new track joins. The
-	// first place scrolls the arrangement a row, so the tracks already there stay still.
-	const int32_t place = request.track_place;
-	const int32_t count = currentSong->getNumOutputs();
-	const bool between = place > 0 && place < count;
+	// The new track goes at its place, one undo step; the first place scrolls the arrangement a row, so the tracks
+	// already there stay still.
 	if (!acquired.alreadyInSong) {
-		currentSong->addOutput(instrument, place <= 0);
-		for (int32_t at = count; between && at > place; --at) {
-			currentSong->moveOutput(instrument, -1);
+		const int32_t place = request.track_place;
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::CreateTrack create{edits::park_new_output(*currentSong, *instrument), place};
+		Action* step = nullptr;
+		if (edits::apply(ctx, create, edits::kTrackStep, &step) == Error::NONE && place <= 0) {
+			currentSong->persistentView.arrangementYScroll++;
+			if (step != nullptr) {
+				actionLogger.updateAction(step); // a redo scrolls as the gesture did
+			}
 		}
 	}
 	raise_tracks_changed();
@@ -476,7 +481,9 @@ bool move_track(project::TrackId track, int8_t direction) {
 	if (output == nullptr || (direction != 1 && direction != -1)) {
 		return false;
 	}
-	if (direction > 0 ? output->next == nullptr : currentSong->live.media.first_output == output) {
+	// The bounds are the records' order, which the list follows
+	const auto tracks = currentSong->project.topology.tracks();
+	if (tracks.empty() || (direction > 0 ? tracks.back().id == track : tracks.front().id == track)) {
 		return false;
 	}
 	actionLogger.deleteAllLogs();
@@ -501,16 +508,19 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 		return std::unexpected{EditRefusal::TrackHasSessionClips};
 	}
 
-	// Undo records can still point at this output (the deletion of a clip instance, or of an arrangement-only clip,
-	// that was on it), so they can't outlive it. As with the other track deletions, this isn't undoable.
-	actionLogger.deleteAllLogs();
-	{
-		const project::DefaultWriteScope scope{project::LaneWrite::Unrecorded}; // the history is cleared above
-		edits::Context ctx{*currentSong, currentSong->project};
-		edits::writes::clear(ctx, *output); // none of its instances has a clip, so none is lost
-	}
+	// One undo step: the track's output waits in the song's pool while the step holds it
 	output->cutAllSound();
-	currentSong->deleteOrHibernateOutput(output);
+	const int32_t place = currentSong->getOutputIndex(output);
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::DeleteTrack remove{track};
+	Action* step = nullptr;
+	if (edits::apply(ctx, remove, edits::kTrackStep, &step) != Error::NONE) {
+		return std::unexpected{EditRefusal::NothingThere};
+	}
+	currentSong->scrollArrangementAfterTrackLeft(place);
+	if (step != nullptr) {
+		actionLogger.updateAction(step); // a redo scrolls as the gesture did
+	}
 
 	raise_tracks_changed();
 	return {};

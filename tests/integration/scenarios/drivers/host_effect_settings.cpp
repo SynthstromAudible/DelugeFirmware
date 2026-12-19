@@ -443,7 +443,7 @@ void hibernationLeg(Song& song) {
 	}
 	kit->editedByUser = true;
 	song.deleteOrHibernateOutput(kit);
-	if (song.live.media.first_hibernating_instrument != kit) {
+	if (song.live.parked.parked().head() != kit) {
 		fail(owner, "-", Value::make_text("-"), "did not hibernate");
 		return;
 	}

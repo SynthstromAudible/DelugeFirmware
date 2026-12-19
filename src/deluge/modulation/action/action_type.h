@@ -55,4 +55,5 @@ enum class ActionType {
 	KIT_ROW_EDIT,   ///< A kit-row gesture: rows of a kit or its clip added, removed, moved or relinked.
 	CLIP_EDIT,      ///< A session clip gesture: a clip cloned, moved in the session or into it from the arrangement.
 	SETTING_EDIT,   ///< A setting's write from a menu: a run of turns on one setting joins one step.
+	TRACK_EDIT,     ///< A track gesture: a track created or deleted, its type changed or its preset replaced.
 };

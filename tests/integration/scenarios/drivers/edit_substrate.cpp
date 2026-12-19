@@ -1270,7 +1270,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 	deluge::bridge::hold_params(*newSynth, nullptr, &newParams, true);
 	oldSynth->editedByUser = true; // so it hibernates, keeping its record
 	ctx.song.replaceInstrument(oldSynth, newSynth);
-	check(ctx.song.live.media.first_hibernating_instrument == oldSynth, "handover: the old synth hibernates");
+	check(ctx.song.live.parked.parked().head() == oldSynth, "handover: the old synth hibernates");
 	check(deluge::harness::soundIncoherence(*static_cast<SoundInstrument*>(newSynth), ctx.song).empty(),
 	      "handover: the new synth's record holds the knob");
 	if (const auto newAddress = deluge::bridge::controlsAddressOf(*static_cast<SoundInstrument*>(newSynth))) {
@@ -1883,11 +1883,40 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	second->setId(first->id().value_or(0));
 	deluge::bridge::mark_topology_dirty(); // a later id changes no list: the test notes it to republish
 	const model::TopologySnapshot* whole = model::published_topology();
-	const uint32_t incomplete_before = model::incomplete_publishes();
 	deluge::bridge::refresh_topology_if_dirty();
-	check(model::render_topology(ctx.song) == whole && model::incomplete_publishes() == incomplete_before + 1,
-	      "render topology: a snapshot naming one output twice and another not at all is not published");
+	// The records keep both tracks (they, not the list, are the song's tracks): the second names an id no output holds
+	// now, so no snapshot is built, and the render keeps the whole one
+	check(model::render_topology(ctx.song) == whole,
+	      "render topology: a snapshot whose track names no output the song holds is not published");
 	second->setId(second_id);
+	deluge::bridge::mark_topology_dirty();
+	deluge::bridge::refresh_topology_if_dirty();
+	// A list spliced behind the records (the two kits swapped): every track resolves, but not to the list's objects in
+	// its order, so the snapshot is built incomplete, counted, and not published
+	std::vector<Output*> order;
+	for (Output* output = ctx.song.live.media.first_output; output != nullptr; output = output->next) {
+		order.push_back(output);
+	}
+	const auto relink = [&](const std::vector<Output*>& outputs) {
+		Output** at = &ctx.song.live.media.first_output;
+		for (Output* output : outputs) {
+			*at = output;
+			at = &output->next;
+		}
+		*at = nullptr;
+	};
+	std::vector<Output*> swapped = order;
+	std::ranges::iter_swap(std::ranges::find(swapped, first), std::ranges::find(swapped, second));
+	const model::TopologySnapshot* in_order = model::published_topology();
+	const uint32_t incomplete_before = model::incomplete_publishes();
+	relink(swapped);
+	deluge::bridge::mark_topology_dirty();
+	deluge::bridge::refresh_topology_if_dirty();
+	check(model::render_topology(ctx.song) == in_order && model::incomplete_publishes() == incomplete_before + 1,
+	      "render topology: a snapshot whose tracks are not the list's objects in its order is not published");
+	relink(order);
+	deluge::bridge::mark_topology_dirty();
+	deluge::bridge::refresh_topology_if_dirty();
 	for (Instrument* instrument : {first, second}) {
 		ctx.song.removeOutputFromMainList(instrument);
 	}

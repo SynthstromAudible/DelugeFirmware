@@ -168,6 +168,22 @@ void AudioOutput::projectRecord(Song& song) {
 	deluge::model::followRecord(*effectsOwner());
 }
 
+void AudioOutput::letGoOfSource() {
+	releaseMonitoringClaim();
+	if (doc() != nullptr) {
+		outputRecordingFrom = nullptr; // the record keeps it, by id
+	}
+}
+
+void AudioOutput::takeUpSource(Song& song) {
+	if (doc() != nullptr) {
+		const std::optional<uint32_t> id = doc()->audio->recording_from_output_id;
+		Output* const source = id ? song.outputForId(*id) : nullptr;
+		outputRecordingFrom = source != nullptr && canRecordFrom(source) ? source : nullptr;
+	}
+	updateMonitoringClaim();
+}
+
 void AudioOutput::cloneFrom(AudioOutput* other) {
 	bool originalBecomesPlayer = false;
 	{

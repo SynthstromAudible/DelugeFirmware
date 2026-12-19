@@ -158,6 +158,13 @@ public:
 		}
 	}
 
+	/// @brief Off the song's list: the monitoring duty given back, and the track recorded from kept by its record's id
+	///        alone, since that track may leave the song while this one is off the list.
+	void letGoOfSource();
+	/// @brief Back on @p song's list: the track recorded from is the one the record names, monitored again in a looper
+	///        or sampler mode.
+	void takeUpSource(Song& song);
+
 	/// @brief The mode @p offset steps from this one, wrapping.
 	[[nodiscard]] AudioOutputMode scrolledMode(int offset) const {
 		auto modeInt = (util::to_underlying(mode) + offset) % kNumAudioOutputModes;

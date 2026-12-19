@@ -1266,6 +1266,9 @@ void editLeg() {
 		// The kit row deleted through its Edits while the kit plays (its row first plays no drum, then the kit row
 		// goes, with no undo, which lets go of its drum): the drum's automation stores leave the song's backed params.
 		g_step = "removeKitRow";
+		// No step may hold the drum: the kit track's create is a step whose records name it, and a drum a step holds
+		// waits parked rather than going
+		actionLogger.deleteAllLogs();
 		const deluge::project::OwnerId owner = deluge::project::OwnerId::drum(g_drum->id().value_or(0));
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		if (g_row != nullptr && g_row->row_id()) {

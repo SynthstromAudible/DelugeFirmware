@@ -421,8 +421,6 @@ public:
 	Clip* getLongestActiveClipWithMultipleOrFactorLength(int32_t targetLength, bool revertToAnyActiveClipIfNone = true,
 	                                                     Clip* excludeClip = nullptr);
 	int32_t getOutputIndex(Output* output);
-	void setHibernatingMIDIInstrument(MIDIInstrument* newInstrument);
-	void deleteHibernatingMIDIInstrument();
 	MIDIInstrument* grabHibernatingMIDIInstrument(int32_t newSlot, int32_t newSubSlot);
 	/// @brief The first row of @p kit's clips playing @p drum now (InstrumentClip::row_playing): the one holding its
 	/// params.
@@ -498,11 +496,21 @@ public:
 	/// @return The new Instrument, or nullptr when the acquisition failed (its error shown).
 	Instrument* applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired);
 	AudioOutput* getFirstAudioOutput();
-	AudioOutput* createNewAudioOutput(Output* replaceOutput = nullptr);
+	/// @brief A new audio output named after the song's highest AUDIOn, listed in @p replaceOutput's place, or first;
+	///        unlisted when @p list is false (a new track's, which a CreateTrack lists).
+	AudioOutput* createNewAudioOutput(Output* replaceOutput = nullptr, bool list = true);
 	/// buffer must have at least 5 characters on 7seg, or 30 for OLED
 	void getNoteLengthName(etl::istring& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const;
 	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput);
+	/// @brief The engine half of @p output leaving the list: no auditioning (unless @p stopAuditioning is false: a read
+	///        dropping invalid data), and a kit's rows its own.
+	void releaseFromList(Output& output, bool stopAuditioning);
+	/// @brief Sets up @p output, woken from the pool onto the list, with no active clip, its synced LFOs resynced.
+	void setupWokenOutput(Output& output);
+	/// @brief The records follow a replacement the list holds already: @p replacement's track goes to @p place,
+	///        @p old's goes. Nothing while the song is read (its records are seeded from its list at its end).
+	void followReplacement(Output& old, Output& replacement, int32_t place);
 	/// @param undoable A gesture's delete: one undo step (a RemoveClip) when the clip has no arrangement instances and
 	///                 its track keeps another clip; otherwise, and for a delete the song makes itself, no undo.
 	void removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAboveToMoveVertically = false,
@@ -524,6 +532,9 @@ public:
 	void cullAudioClipVoice();
 	int32_t getYScrollSongViewWithoutPendingOverdubs();
 	int32_t removeOutputFromMainList(Output* output, bool stopAnyAuditioningFirst = true);
+	/// @brief The arrangement's rows after the track at @p outputIndex left the list: the scroll moves a row where the
+	///        track sat nearer the bottom of what the rows show, so the tracks nearer the edge stay still.
+	void scrollArrangementAfterTrackLeft(int32_t outputIndex);
 	void swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex);
 	Clip* replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex);
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);
@@ -636,6 +647,12 @@ private:
 };
 
 extern Song* currentSong;
+
+/// @brief Report a splice of @p song's output list or pool to the structural-edit probe. Every splice runs inside an
+/// AudioExcludedSection, so the render never walks a half-relinked list. Only the current song's lists are walked by
+/// the render, so a splice to any other song (one being built by a load, or torn down at reclaim) is not counted. The
+/// MIDI mapping index offers only playing outputs' bindings, so a splice marks it stale.
+void noteOutputListEdit(const Song* song);
 
 /// @brief Pins the colour seed (see `deluge::pin_colour_seed`) and gives it to the current song, if there is one.
 ///        Apart from `deluge_seed_noise`, so varying the audio's seed never moves a colour.

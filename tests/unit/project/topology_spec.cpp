@@ -4,6 +4,7 @@
 #include "project/topology/topology.h"
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -11,6 +12,37 @@
 #include <cppspec.hpp>
 
 using namespace deluge::project;
+
+namespace {
+
+/// @return A topology holding the synth tracks @p ids, in order.
+Topology with_tracks(std::initializer_list<uint32_t> ids) {
+	Topology t;
+	for (const uint32_t id : ids) {
+		(void)t.add_track(Track{.id = TrackId{id}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+	}
+	return t;
+}
+
+/// @return @p t's track ids, in order.
+std::vector<uint32_t> track_ids(const Topology& t) {
+	std::vector<uint32_t> ids;
+	for (const Track& track : t.tracks()) {
+		ids.push_back(std::to_underlying(track.id));
+	}
+	return ids;
+}
+
+/// @return The ids @p order names, in order.
+std::vector<uint32_t> order_ids(const Shared<TrackOrder>& order) {
+	std::vector<uint32_t> ids;
+	for (const TrackId id : *order) {
+		ids.push_back(std::to_underlying(id));
+	}
+	return ids;
+}
+
+} // namespace
 
 // clang-format off
 describe topology("the song's topology records", ${
@@ -134,6 +166,40 @@ describe topology("the song's topology records", ${
 		expect(a == b).to_equal(true);
 		a.session_clips.push_back(ClipId{1});
 		expect(a == b).to_equal(false);
+	});
+
+	it("adds a track at a place and the order names it there", _ {
+		Topology t = with_tracks({1, 2, 3});
+		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 1);
+		expect(order_ids(t.order_version())).to_equal(std::vector<uint32_t>{1, 9, 2, 3});
+		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 9, 2, 3});
+	});
+
+	it("restores an order taken before a remove", _ {
+		Topology t = with_tracks({1, 2, 3});
+		const Shared<TrackOrder> order = t.order_version();
+		const Shared<Track> two = t.track_version(TrackId{2});
+		t.remove_track(TrackId{2});
+		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 3});
+		t.restore_track(TrackId{2}, two);
+		t.restore_order(order);
+		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 2, 3});
+		expect(order_ids(t.order_version())).to_equal(std::vector<uint32_t>{1, 2, 3});
+	});
+
+	it("moves a track to a place", _ {
+		Topology t = with_tracks({1, 2, 3});
+		t.move_track(TrackId{3}, 0);
+		expect(track_ids(t)).to_equal(std::vector<uint32_t>{3, 1, 2});
+		expect(order_ids(t.order_version())).to_equal(std::vector<uint32_t>{3, 1, 2});
+	});
+
+	it("keeps a track an order omits last, in its place among the others", _ {
+		Topology t = with_tracks({1, 2});
+		const Shared<TrackOrder> order = t.order_version();
+		(void)t.add_track(Track{.id = TrackId{5}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 0);
+		t.restore_order(order);
+		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 2, 5});
 	});
 
 	it("holds a kit's rows in order", _ {

@@ -18,17 +18,13 @@
 #pragma once
 
 class Output;
-class Instrument;
-class MIDIInstrument;
 
 namespace deluge::bridge {
 
-/// @brief A song's outputs (the head of the intrusive output list) plus the hibernating-instrument pools.
+/// @brief A song's outputs: the head of the intrusive output list. The outputs off it are the song's pool
+///        (SongLive::parked).
 struct MediaPool {
 	Output* first_output{nullptr};
-	/// All Instruments here have inValidState set to false when added to this list.
-	Instrument* first_hibernating_instrument{nullptr};
-	MIDIInstrument* hibernating_midi_instrument{nullptr};
 };
 
 } // namespace deluge::bridge

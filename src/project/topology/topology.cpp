@@ -16,6 +16,7 @@
  */
 
 #include "project/topology/topology.h"
+#include "base/panic.h"
 #include "project/edit_guard.h"
 #include "project/record_store.h"
 #include "project/shared.h"
@@ -57,18 +58,45 @@ std::optional<RecordWriter<Track>> Topology::write_track(TrackId id) {
 void Topology::restore_track(TrackId id, Shared<Track> version) {
 	const auto found = find_track(tracks_, id);
 	note(id, found == tracks_.end() ? Shared<Track>{} : found->version());
-	if (found != tracks_.end()) {
-		if (version) {
-			found->restore(std::move(version));
-		}
-		else {
-			const EditGuard guard{ModelEdit::Records};
+	if (found != tracks_.end() && version) {
+		found->restore(std::move(version));
+		return;
+	}
+	if (found == tracks_.end() && !version) {
+		return;
+	}
+	{
+		const EditGuard guard{ModelEdit::Records};
+		if (found != tracks_.end()) {
 			tracks_.erase(found);
 		}
+		else {
+			tracks_.emplace_back(std::move(version));
+		}
 	}
-	else if (version) {
+	write_order_unnoted(); // the order names every track; the order's own restore puts them in place
+}
+
+void Topology::restore_order(Shared<TrackOrder> version) {
+	note_order();
+	const TrackOrder& order = *version;
+	const auto rank = [&](const Record<Track>& track) {
+		const auto named = std::ranges::find(order, track.get()->id);
+		return static_cast<std::size_t>(named - order.begin()); // an id the order omits ranks after every one it names
+	};
+#ifndef NDEBUG
+	if (!std::ranges::all_of(order, [&](TrackId id) { return find_track(tracks_, id) != tracks_.end(); })) {
+		FREEZE_WITH_ERROR("E487"); // an order naming a track the topology lacks: its track's restore did not run first
+	}
+#endif
+	{
 		const EditGuard guard{ModelEdit::Records};
-		tracks_.emplace_back(std::move(version));
+		std::ranges::stable_sort(tracks_, {}, rank);
+	}
+	order_.restore(std::move(version));
+	if (!std::ranges::equal(*order_.get(), tracks_, {}, {},
+	                        [](const Record<Track>& track) { return track.get()->id; })) {
+		write_order_unnoted(); // the version omitted a track: the record names every one
 	}
 }
 
@@ -78,9 +106,70 @@ void Topology::note(TrackId id, const Shared<Track>& before) const {
 	}
 }
 
-RecordWriter<Track> Topology::add_track(Track track) {
-	Record<Track>& added = tracks_.emplace_back(Shared<Track>::make(std::move(track)));
-	return added.write();
+void Topology::note_order() const {
+	if (order_noted_.hook.note != nullptr) {
+		order_noted_.hook.note(std::monostate{}, order_.version(), order_noted_.hook.context);
+	}
+}
+
+void Topology::write_order_unnoted() {
+	const auto order = order_.write();
+	order->clear();
+	for (const Record<Track>& track : tracks_) {
+		order->push_back(track.get()->id);
+	}
+}
+
+RecordWriter<Track> Topology::add_track(Track track, std::size_t place) {
+	note(track.id, Shared<Track>{});
+	note_order();
+	place = std::min(place, tracks_.size());
+	const TrackId id = track.id;
+	Shared<Track> made = Shared<Track>::make(std::move(track));
+	{
+		const auto order = order_.write();
+		order->insert(order->begin() + static_cast<std::ptrdiff_t>(place), id);
+	}
+	Record<Track>* added = nullptr;
+	{
+		const EditGuard guard{ModelEdit::Records};
+		added = &*tracks_.emplace(tracks_.begin() + static_cast<std::ptrdiff_t>(place), std::move(made));
+	}
+	return added->write();
+}
+
+void Topology::remove_track(TrackId id) {
+	const auto found = find_track(tracks_, id);
+	if (found == tracks_.end()) {
+		return;
+	}
+	note(id, found->version());
+	note_order();
+	const auto order = order_.write();
+	order->erase(std::ranges::find(*order, id));
+	const EditGuard guard{ModelEdit::Records};
+	tracks_.erase(found);
+}
+
+void Topology::move_track(TrackId id, std::size_t place) {
+	const auto found = find_track(tracks_, id);
+	if (found == tracks_.end()) {
+		return;
+	}
+	note_order();
+	place = std::min(place, tracks_.size() - 1);
+	const auto from = found - tracks_.begin();
+	const auto to = static_cast<std::ptrdiff_t>(place);
+	{
+		const EditGuard guard{ModelEdit::Records};
+		if (from < to) {
+			std::rotate(found, found + 1, tracks_.begin() + to + 1);
+		}
+		else {
+			std::rotate(tracks_.begin() + to, found, found + 1);
+		}
+	}
+	write_order_unnoted();
 }
 
 std::optional<TrackId> Topology::track_of(ClipId clip) const {
@@ -127,7 +216,11 @@ void Topology::assign_lists(Topology&& other) {
 			read = *held;
 		}
 	}
-	tracks_ = std::move(other.tracks_);
+	{
+		const EditGuard guard{ModelEdit::Records};
+		tracks_ = std::move(other.tracks_);
+	}
+	write_order_unnoted();
 	session_clips = std::move(other.session_clips);
 	arrangement_only_clips = std::move(other.arrangement_only_clips);
 	clips = std::move(other.clips);
