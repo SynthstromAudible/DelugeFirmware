@@ -80,6 +80,16 @@ struct TrackRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief The topology's track order. It has no parts: a change behind the step is a clash.
+struct TrackOrderRecord {
+	using Key = std::monostate;
+	using Record = TrackOrder;
+	using Noted = Topology::OrderNoted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
 /// @brief The kit rows' drum records, by drum id.
 struct DrumRecords {
 	using Key = uint32_t;
@@ -110,8 +120,8 @@ struct MappingRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
-/// @brief The stores a song's undo steps hold versions of.
-using CapturedStores =
-    StoreList<OutputRecords, BaselineRecords, TrackRecords, DrumRecords, MasterChainRecord, MappingRecords>;
+/// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names.
+using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords,
+                                 MasterChainRecord, MappingRecords>;
 
 } // namespace deluge::project

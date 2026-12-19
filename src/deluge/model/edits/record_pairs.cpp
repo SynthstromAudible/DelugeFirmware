@@ -97,6 +97,9 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::FxChain>& version) {
 	return version ? sizeof(project::FxChain) + version->slots.capacity() * sizeof(project::FxSlot) : 0;
 }
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::TrackOrder>& version) {
+	return version ? sizeof(project::TrackOrder) + version->capacity() * sizeof(project::TrackId) : 0;
+}
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::MappingTable::Entries>& version) {
 	return version ? sizeof(project::MappingTable::Entries) + version->capacity() * sizeof(project::Mapping) : 0;
 }

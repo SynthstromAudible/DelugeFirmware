@@ -59,6 +59,16 @@ TrackRecords::Noted TrackRecords::on_noted(Song& song, Noted noted) {
 	return song.topology.on_track_noted(noted);
 }
 
+Shared<TrackOrder> TrackOrderRecord::live(const Song& song, const Key& /*key*/) {
+	return song.topology.order_version();
+}
+void TrackOrderRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
+	song.topology.restore_order(std::move(version));
+}
+TrackOrderRecord::Noted TrackOrderRecord::on_noted(Song& song, Noted noted) {
+	return song.topology.on_order_noted(noted);
+}
+
 Shared<DocDrum> DrumRecords::live(const Song& song, const Key& key) {
 	return song.drum_structure.version(key);
 }
