@@ -308,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--save-stream",
         default=None,
         metavar="PATH",
-        help="also write the raw RTT bytes (an event stream: tools/deluge-events decodes it) to this file",
+        help="also write the event stream, as the decoder reads it, to this file (tools/deluge-events decodes it)",
     )
     ap.add_argument(
         "--paint",
@@ -563,22 +563,6 @@ def main() -> int:
     )
 
 
-class _Tee:
-    """A socket whose received bytes are also written to a file."""
-
-    def __init__(self, sock, file):
-        self.sock, self.file = sock, file
-
-    def recv(self, n):
-        data = self.sock.recv(n)
-        self.file.write(data)
-        self.file.flush()
-        return data
-
-    def __getattr__(self, name):
-        return getattr(self.sock, name)
-
-
 def run(args: argparse.Namespace) -> int:
     res = Result(elf=args.elf, chip=args.device)
     started = time.time()
@@ -611,13 +595,16 @@ def run(args: argparse.Namespace) -> int:
     save = open(args.save_stream, "wb") if args.save_stream else None  # noqa: SIM115 - closed below
 
     def connect():
-        sock = socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
-        return _Tee(sock, save) if save else sock
+        return socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
 
     rtt = None
     try:
         # An image that writes the event stream is read through its decoder, as the text lines it parses.
-        rtt = deluge_events.open_link(connect(), args.elf, DEFAULT_NM)
+        rtt = deluge_events.open_link(connect(), args.elf, DEFAULT_NM, save=save)
+        if save and not isinstance(rtt, deluge_events.DecodingLink):
+            res.probe_log.append(
+                "deluge_jlink: --save-stream: the image writes text, not an event stream"
+            )
         buf = ""
         while time.time() < deadline and len(res.rtt) < args.max_lines:
             try:

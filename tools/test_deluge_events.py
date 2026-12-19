@@ -12,6 +12,7 @@ Gate deluge-events-link:
 
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from unittest import mock
@@ -80,15 +81,73 @@ class DecodingLinkTest(unittest.TestCase):
         self.assertEqual(self.link([b""]).recv(4096), b"")
 
     def test_sendall_and_other_calls_go_to_the_socket(self):
-        link = self.link([])
+        sock = FakeSocket([])
+        link = deluge_events.DecodingLink(sock, "x.elf", argv=UPPER)
+        self.addCleanup(link.close)
         link.sendall(b"S\n")
         link.settimeout(1.0)
-        self.assertEqual(link.sock.sent, [b"S\n"])
+        self.assertEqual(sock.sent, [b"S\n"])
 
     def test_reattach_keeps_the_decoder(self):
         link = self.link([])
         link.reattach(FakeSocket([b"more\n"]))
         self.assertEqual(recv_within(link), b"MORE\n")
+
+    def test_the_banner_of_each_connection_never_reaches_the_decoder(self):
+        link = self.link([BANNER[:20], BANNER[20:] + b"one\n"])
+        self.assertEqual(recv_within(link), b"ONE\n")
+        link.reattach(FakeSocket([BANNER + b"two\n"]))
+        self.assertEqual(recv_within(link), b"TWO\n")
+
+    def test_save_writes_the_stream_without_the_banners(self):
+        with tempfile.TemporaryFile() as save:
+            link = deluge_events.DecodingLink(
+                FakeSocket([BANNER + b"one\n"]), "x.elf", argv=UPPER, save=save
+            )
+            self.addCleanup(link.close)
+            recv_within(link)
+            link.reattach(FakeSocket([BANNER, b"two\n"]))
+            recv_within(link)
+            save.seek(0)
+            self.assertEqual(save.read(), b"one\ntwo\n")
+
+
+# What J-Link's GDB server sends first on each connection to its RTT port.
+BANNER = (
+    b"SEGGER J-Link V10.10 - Real time terminal output\r\n"
+    b"SEGGER J-Trace Pro V3.0, SN=933001354\r\n"
+    b"Process: JLinkGDBServerCLExe\r\n"
+)
+
+
+class StripBannerTest(unittest.TestCase):
+    def read(self, chunks):
+        sock = deluge_events.StripBanner(FakeSocket(chunks))
+        out = []
+        while True:
+            try:
+                data = sock.recv(4096)
+            except TimeoutError:
+                return b"".join(out)
+            if not data:
+                return b"".join(out)
+            out.append(data)
+
+    def test_the_banner_is_dropped_however_it_is_split(self):
+        stream = b"\x2c\x00\x93frame"
+        whole = BANNER + stream
+        for cut in range(1, len(whole)):
+            with self.subTest(cut=cut):
+                self.assertEqual(self.read([whole[:cut], whole[cut:]]), stream)
+
+    def test_a_stream_with_no_banner_is_untouched(self):
+        self.assertEqual(self.read([b"S", b"tream\n"]), b"Stream\n")
+
+    def test_a_banner_line_after_the_stream_has_begun_is_data(self):
+        self.assertEqual(self.read([b"\x05x", BANNER]), b"\x05x" + BANNER)
+
+    def test_a_connection_closed_inside_the_banner_reads_empty(self):
+        self.assertEqual(self.read([BANNER[:10], b""]), b"")
 
 
 class StreamsEventsTest(unittest.TestCase):

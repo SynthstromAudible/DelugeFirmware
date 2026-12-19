@@ -55,11 +55,50 @@ def streams_events(elf, nm: str = "llvm-nm") -> bool:
     )
 
 
+# J-Link's GDB server opens each connection to its RTT port with lines of its own: itself, the probe, its process.
+BANNER_LINES = (b"SEGGER J-", b"Process: ")
+
+
+class StripBanner:
+    """A J-Link RTT socket without the banner lines its server sends before the channel's bytes on each connection."""
+
+    def __init__(self, sock):
+        self.sock = sock
+        # The bytes held while they may still be a banner line; None once the channel's bytes have begun.
+        self.head: bytes | None = b""
+
+    def _maybe_banner(self) -> bool:
+        return any(p.startswith(self.head[: len(p)]) for p in BANNER_LINES)
+
+    def recv(self, n: int) -> bytes:
+        if self.head is None:
+            return self.sock.recv(n)
+        while True:
+            data = self.sock.recv(n)
+            if not data:
+                # Closed: a partial banner line is the server's, not the channel's.
+                head = b"" if self._maybe_banner() else self.head
+                self.head = None
+                return head
+            self.head += data
+            # A head with a newline that may be a banner line starts with a whole one.
+            while self.head and self._maybe_banner() and b"\n" in self.head:
+                self.head = self.head[self.head.index(b"\n") + 1 :]
+            if self.head and not self._maybe_banner():
+                head, self.head = self.head, None
+                return head
+
+    def __getattr__(self, name):
+        return getattr(self.sock, name)
+
+
 class DecodingLink:
     """A socket-like link whose recv gives the decoded text of the event stream the socket carries."""
 
-    def __init__(self, sock, elf, argv: list[str] | None = None):
-        self.sock = sock
+    def __init__(self, sock, elf, argv: list[str] | None = None, save=None):
+        """@p save, a binary file, receives the stream as the decoder reads it: the channel's bytes, no banner."""
+        self.sock = StripBanner(sock)
+        self.save = save
         self.proc = subprocess.Popen(
             argv or [str(binary()), "--elf", str(elf)],
             stdin=subprocess.PIPE,
@@ -92,6 +131,9 @@ class DecodingLink:
         raw = self.sock.recv(n)
         if not raw:
             return b""
+        if self.save:
+            self.save.write(raw)
+            self.save.flush()
         self.proc.stdin.write(raw)
         self.proc.stdin.flush()
         decoded = self._take(DECODE_WAIT_S)
@@ -108,7 +150,7 @@ class DecodingLink:
             self.sock.close()
         except OSError:
             pass
-        self.sock = sock
+        self.sock = StripBanner(sock)
 
     def close(self) -> None:
         try:
@@ -130,6 +172,6 @@ class DecodingLink:
         return getattr(self.sock, name)
 
 
-def open_link(sock, elf, nm: str = "llvm-nm"):
-    """@p sock decoded when @p elf writes an event stream, else as it is."""
-    return DecodingLink(sock, elf) if streams_events(elf, nm) else sock
+def open_link(sock, elf, nm: str = "llvm-nm", save=None):
+    """@p sock decoded when @p elf writes an event stream, else as it is; @p save as DecodingLink's."""
+    return DecodingLink(sock, elf, save=save) if streams_events(elf, nm) else sock

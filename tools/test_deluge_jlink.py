@@ -268,13 +268,23 @@ class FakeSocket:
 
 
 class FakeDecodingLink(deluge_events.DecodingLink):
-    """A DecodingLink without the decoder: it gives its socket's bytes back upper-cased, and records reattaches."""
+    """A DecodingLink without the decoder: it gives its socket's bytes back upper-cased, saves them raw, and records
+    reattaches."""
 
-    def __init__(self, sock, elf):
-        self.sock, self.elf, self.reattached, self.closed = sock, elf, [], False
+    def __init__(self, sock, elf, save):
+        self.sock, self.elf, self.save, self.reattached, self.closed = (
+            sock,
+            elf,
+            save,
+            [],
+            False,
+        )
 
     def recv(self, n):
-        return self.sock.recv(n).upper()
+        raw = self.sock.recv(n)
+        if self.save:
+            self.save.write(raw)
+        return raw.upper()
 
     def reattach(self, sock):
         self.reattached.append(sock)
@@ -291,8 +301,8 @@ class RunDecodesTests(unittest.TestCase):
         )
         made = []
 
-        def open_link(sock, elf, nm):
-            made.append(FakeDecodingLink(sock, elf))
+        def open_link(sock, elf, nm, save=None):
+            made.append(FakeDecodingLink(sock, elf, save))
             return made[-1]
 
         args = deluge_jlink.build_parser().parse_args(
