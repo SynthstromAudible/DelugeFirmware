@@ -78,8 +78,8 @@ typedef struct DelugeEventsValue {
 	int64_t i;         ///< DELUGE_EVENTS_I8 … DELUGE_EVENTS_I64.
 	double f;          ///< DELUGE_EVENTS_F32, DELUGE_EVENTS_F64.
 	bool b;            ///< DELUGE_EVENTS_BOOL.
-	const char* str;   ///< DELUGE_EVENTS_STR: points into the caller's args bytes; not NUL-terminated.
-	size_t str_len;    ///< Bytes in str.
+	const char* text;  ///< DELUGE_EVENTS_STR: points into the caller's args bytes; not NUL-terminated.
+	size_t text_len;   ///< Bytes in text.
 } DelugeEventsValue;
 
 /// [task] Render @p site's format with the arguments in @p args as text, snprintf-style: at most @p capacity - 1 bytes

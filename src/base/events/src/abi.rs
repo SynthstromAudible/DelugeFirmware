@@ -29,8 +29,8 @@ pub struct DelugeEventsValue {
     pub i: i64,
     pub f: f64,
     pub b: bool,
-    pub str: *const c_char,
-    pub str_len: usize,
+    pub text: *const c_char,
+    pub text_len: usize,
 }
 
 /// SAFETY: @p p points at @p len readable bytes, or @p len is 0.
@@ -131,8 +131,8 @@ pub unsafe extern "C" fn deluge_events_field(
         i: 0,
         f: 0.0,
         b: false,
-        str: core::ptr::null(),
-        str_len: 0,
+        text: core::ptr::null(),
+        text_len: 0,
     };
     let found = match field(&site, unsafe { bytes(args, args_len) }, name) {
         Some(Value::U(n)) => {
@@ -157,8 +157,8 @@ pub unsafe extern "C" fn deluge_events_field(
         }
         Some(Value::Str(std::borrow::Cow::Borrowed(t))) => {
             v.type_code = ArgType::Str as u8;
-            v.str = t.as_ptr().cast();
-            v.str_len = t.len();
+            v.text = t.as_ptr().cast();
+            v.text_len = t.len();
             true
         }
         Some(Value::Str(std::borrow::Cow::Owned(_))) | None => false,
