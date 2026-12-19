@@ -198,7 +198,8 @@ pub fn start() -> ! {
     unsafe { crate::peripherals::flash::seal_xip_window() };
     // The cycle counter the app measures its render with, before anything reads it.
     crate::services::enable_cycle_counter();
-    // The event ring writes from now on: the MMU is on (until then an unaligned copy faults) and the counter runs.
+    // The event ring writes from now on: the MMU is on (until then an unaligned copy faults) and embassy-time, its
+    // clock, runs (`rza1_hal::init` started it).
     #[cfg(feature = "rtt")]
     crate::trace::ready();
 
@@ -325,11 +326,9 @@ pub fn start() -> ! {
         // SAFETY: the audio executor it drives has started.
         unsafe { typelevel::SGI8::enable() };
 
-        let stream = STREAM_EXEC.start(STREAM_SGI);
-        stream.spawn(stream_bootstrap().unwrap());
-        // The heartbeat runs above thread mode, so a thread-mode spin cannot hold it past the cycle counter's wrap.
-        #[cfg(feature = "rtt")]
-        stream.spawn(heartbeat_task().unwrap());
+        STREAM_EXEC
+            .start(STREAM_SGI)
+            .spawn(stream_bootstrap().unwrap());
         // SAFETY: the stream executor it drives has started.
         unsafe { typelevel::SGI9::enable() };
     }
@@ -350,9 +349,8 @@ pub fn start() -> ! {
         // Applies the host's script gestures on the rig.
         #[cfg(feature = "rig-harness")]
         spawner.spawn(crate::peripherals::rig_harness::input_task().unwrap());
-        // The event stream's heartbeat, in thread mode where the stream executor is not started: a bench image's
-        // thread mode only runs the bench and parks.
-        #[cfg(all(feature = "rtt", dsp_bench))]
+        // The event stream's heartbeat.
+        #[cfg(feature = "rtt")]
         spawner.spawn(heartbeat_task().unwrap());
         // A bench image never starts the app (the bench always runs in one): this task blanks the
         // panel and the pads, then parks. It owns the panel, so `oled_render` is not spawned, and
@@ -438,8 +436,8 @@ async fn app_task() {
     core::future::pending::<()>().await
 }
 
-/// Every 4 s, a heartbeat: a late reader checks its ELF and re-anchors its clock, the 32-bit counter's wrap
-/// (10.8 s) is crossed with a frame each side, and a quiet stream still reports drops.
+/// Every 4 s, a heartbeat: a late reader checks its ELF and re-anchors its clock, and a quiet stream still reports
+/// drops.
 #[cfg(feature = "rtt")]
 #[embassy_executor::task]
 async fn heartbeat_task() {

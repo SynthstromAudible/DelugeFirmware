@@ -13,8 +13,8 @@ pub const PANIC: u64 = 3;
 pub const TEXT: u64 = 4;
 /// The first record's offset in `.deluge.sites`: ids below it are the reserved sites.
 pub const FIRST_RECORD: usize = 16;
-/// The cycle counter's rate until a heartbeat gives it: the Deluge's 13.225625 MHz crystal × 30.
-pub const DEFAULT_TICK_HZ: u32 = 396_768_750;
+/// The stream clock's rate until a heartbeat gives it: the device's embassy-time clock, in microseconds.
+pub const DEFAULT_TICK_HZ: u32 = 1_000_000;
 
 /// A LEB128 value at the start of @p bytes, and its length.
 pub fn read_leb(bytes: &[u8]) -> Option<(u64, usize)> {

@@ -45,32 +45,8 @@ pub fn frame(body: &[u8], delta: u64, out: &mut [u8; MAX_FRAME]) -> Option<usize
     Some(end)
 }
 
-/// The cycle counter widened to 64 bits. Right while it is read at least once per wrap (10.8 s at 396.8 MHz), which
-/// the 4 s heartbeat ensures: in an app image it runs on the stream executor, above thread mode, so no thread-mode
-/// wait delays it; a bench image runs it in thread mode, which only benches and parks.
-pub struct Clock {
-    last: u32,
-    high: u64,
-}
-
-impl Clock {
-    pub const fn new() -> Self {
-        Self { last: 0, high: 0 }
-    }
-
-    /// The 64-bit tick count at counter value @p now.
-    pub fn extend(&mut self, now: u32) -> u64 {
-        if now < self.last {
-            self.high += 1 << 32;
-        }
-        self.last = now;
-        self.high | u64::from(now)
-    }
-}
-
-/// The stream's state: its clock, the time of the last frame written, and the frames dropped.
+/// The stream's state: the time of the last frame written, and the frames dropped.
 pub struct Writer {
-    clock: Clock,
     written_at: u64,
     pending_drops: u32,
     /// A text frame is among the pending drops: the reader's line in progress lost a piece.
@@ -82,7 +58,6 @@ pub struct Writer {
 impl Writer {
     pub const fn new() -> Self {
         Self {
-            clock: Clock::new(),
             written_at: 0,
             pending_drops: 0,
             pending_text: false,
@@ -96,11 +71,6 @@ impl Writer {
         self.ready = true;
     }
 
-    /// The 64-bit tick count at counter value @p cycles.
-    pub fn now(&mut self, cycles: u32) -> u64 {
-        self.clock.extend(cycles)
-    }
-
     /// Frames dropped since boot.
     pub fn total_drops(&self) -> u32 {
         self.total_drops
@@ -109,13 +79,19 @@ impl Writer {
     /// Writes @p body's frame through @p sink, which takes a whole frame or none and says which. Frames dropped
     /// before it are reported first, in a drop frame: `[count u32][text u8]`, text 1 when a text frame was among them.
     /// A frame that is not taken is counted. Δt runs from the last frame written, so the reader's time stays right
-    /// across drops.
-    pub fn emit(&mut self, cycles: u32, body: &[u8], sink: &mut dyn FnMut(&[u8]) -> bool) {
-        let now = self.clock.extend(cycles);
+    /// across drops. @p now, the stream's clock, is read only once frames are written.
+    pub fn emit(
+        &mut self,
+        now: impl FnOnce() -> u64,
+        body: &[u8],
+        sink: &mut dyn FnMut(&[u8]) -> bool,
+    ) {
         if !self.ready {
             self.drop_one(body);
             return;
         }
+        // The clock is monotonic; the max keeps Δt from underflowing should it ever read behind the last frame.
+        let now = now().max(self.written_at);
         let mut buf = [0u8; MAX_FRAME];
         if self.pending_drops > 0 {
             let mut drop_body = [0u8; 6];
@@ -186,9 +162,9 @@ pub fn text_body(out: &mut [u8; 2 + TEXT_CHUNK], chunk: &[u8]) -> usize {
 mod tests {
     use super::*;
 
-    fn collect(w: &mut Writer, cycles: u32, body: &[u8], take: bool) -> Vec<Vec<u8>> {
+    fn collect(w: &mut Writer, now: u64, body: &[u8], take: bool) -> Vec<Vec<u8>> {
         let mut seen = Vec::new();
-        w.emit(cycles, body, &mut |f| {
+        w.emit(|| now, body, &mut |f| {
             seen.push(f.to_vec());
             take
         });
@@ -210,10 +186,10 @@ mod tests {
     }
 
     #[test]
-    fn the_clock_carries_across_the_wrap() {
-        let mut c = Clock::new();
-        assert_eq!(c.extend(0xffff_fff0), 0xffff_fff0);
-        assert_eq!(c.extend(0x10), (1 << 32) | 0x10);
+    fn the_clock_is_not_read_before_frames_are_written() {
+        let mut w = Writer::new();
+        w.emit(|| panic!("read before ready"), &[20, 1], &mut |_| true);
+        assert_eq!(w.total_drops(), 1);
     }
 
     #[test]

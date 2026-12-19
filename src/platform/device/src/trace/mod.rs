@@ -59,13 +59,13 @@ mod tests {
     use super::writer::{MESSAGE_MAX, TEXT_CHUNK, Writer, heartbeat_body, text_body};
 
     /// Runs @p emit's frames through a writer into bytes; frames @p refuse names (by order) are not taken.
-    fn stream(refuse: &[usize], emit: impl FnOnce(&mut dyn FnMut(u32, &[u8]))) -> Vec<u8> {
+    fn stream(refuse: &[usize], emit: impl FnOnce(&mut dyn FnMut(u64, &[u8]))) -> Vec<u8> {
         let mut w = Writer::new();
         w.set_ready();
         let mut out = Vec::new();
         let mut n = 0;
-        emit(&mut |cycles, body| {
-            w.emit(cycles, body, &mut |frame: &[u8]| {
+        emit(&mut |now, body| {
+            w.emit(|| now, body, &mut |frame: &[u8]| {
                 let take = !refuse.contains(&n);
                 n += 1;
                 if take {
@@ -95,10 +95,10 @@ mod tests {
             let n = super::panic_body(&mut panic, &"lost");
             emit(500, &panic[..n]);
             let n = super::panic_body(&mut panic, &"boom");
-            emit(u32::MAX, &panic[..n]);
-            // Past the counter's wrap: time runs on.
+            // Far on: a Δt of many LEB128 bytes.
+            emit(1 << 40, &panic[..n]);
             let n = text_body(&mut text, b"z\n");
-            emit(9, &text[..n]);
+            emit((1 << 40) + 9, &text[..n]);
         });
         let events = Decoder::new().feed(&bytes);
         assert_eq!(
@@ -124,15 +124,15 @@ mod tests {
                     message: "n=3".into()
                 },
                 Event::Drop {
-                    ticks: u64::from(u32::MAX),
+                    ticks: 1 << 40,
                     count: 1
                 },
                 Event::Panic {
-                    ticks: u64::from(u32::MAX),
+                    ticks: 1 << 40,
                     message: "boom".into()
                 },
                 Event::Text {
-                    ticks: (1 << 32) + 9,
+                    ticks: (1 << 40) + 9,
                     line: "z".into()
                 },
             ]

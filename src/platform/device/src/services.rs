@@ -223,7 +223,8 @@ pub extern "C" fn deluge_trace_emit(body: *const u8, length: usize) {
     crate::trace::emit(unsafe { core::slice::from_raw_parts(body, length) });
 }
 
-/// The event stream's clock: the cycle counter widened to 64 bits. `[task]` `[audio]` `[isr]`
+/// The event stream's clock: embassy-time's monotonic tick count (OSTM, 1 MHz), which runs while the core sleeps.
+/// `[task]` `[audio]` `[isr]`
 #[cfg(target_os = "none")]
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_trace_now() -> u64 {
