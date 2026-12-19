@@ -29,6 +29,7 @@ target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
 add_library(deluge_base_site STATIC)
 target_sources(deluge_base_site PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     site.cppm
+    site/assembly.cppm
     site/encode.cppm
     site/record.cppm
     site/text.cppm
@@ -37,6 +38,15 @@ target_sources(deluge_base_site PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CU
 target_include_directories(deluge_base_site PUBLIC ${CMAKE_CURRENT_LIST_DIR}/events/include
     ${CMAKE_CURRENT_LIST_DIR}/../../include)
 target_compile_features(deluge_base_site PUBLIC cxx_std_23)
+# Where a site's record lives: host (a static record per site; its address is the id) or device (asm in the call site
+# writes it into the unloaded .deluge.sites; its offset is the id). The device image sets device.
+set(DELUGE_SITE_RECORDS host CACHE STRING "Call-site record form: host or device")
+set_property(CACHE DELUGE_SITE_RECORDS PROPERTY STRINGS host device)
+if(NOT DELUGE_SITE_RECORDS MATCHES "^(host|device)$")
+  message(FATAL_ERROR "DELUGE_SITE_RECORDS is '${DELUGE_SITE_RECORDS}': host or device")
+endif()
+target_compile_definitions(deluge_base_site PUBLIC
+  DELUGE_SITE_DEVICE_RECORDS=$<STREQUAL:${DELUGE_SITE_RECORDS},device>)
 
 add_subdirectory(notify)
 

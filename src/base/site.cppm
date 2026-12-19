@@ -4,4 +4,5 @@
 export module deluge.base.site;
 export import :text;
 export import :encode;
+export import :assembly;
 export import :record;

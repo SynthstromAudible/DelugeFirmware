@@ -3,6 +3,7 @@
 //! The format grammar and the wire encoding are the ones `deluge.base.site` writes (C++): see `format` and `args`.
 
 pub mod args;
+pub mod device_site;
 pub mod format;
 pub mod render;
 
