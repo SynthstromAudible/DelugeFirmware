@@ -287,7 +287,7 @@ struct BrowserChoice {
 		ImportKit,          ///< The kit menu's LOAD ALL (`FolderImportKind::Kit`).
 		ImportMultisamples, ///< The synth menu's MULTISAMPLES (`FolderImportKind::Multisamples`).
 		Slice,              ///< The kit menu's SLICE, or Shift+Select in a fresh kit: open `SlicerScene` on the file.
-		DeleteFile, ///< The delete-file menu's OK: delete the file from the card (`BrowserScene::file_deleted`).
+		DeleteFile, ///< The delete-file menu's OK: delete the file from the card (`BrowserScene::file_delete_done`).
 	};
 	/// @brief `ClaimRequest`'s three detection choices: 0 no, 1 auto, 2 definitely.
 	struct ClaimArgs {
@@ -317,9 +317,9 @@ struct BrowserChoice {
 ///        reach objects this layer may not name (`Descriptor::accept`).
 ///
 /// A request is performed when the browser makes it. How it ends comes back through `BrowserScene`'s answer methods
-/// (`deferred_load_done`, `long_press_done`, `slice_ready`, `file_deleted`, `preview_settled`), never from inside the
-/// call: an answer the request produces before it returns is held by the host and delivered after the shell's tick, so
-/// no answer reaches a scene from inside the hook that asked.
+/// (`deferred_load_done`, `long_press_done`, `slice_ready`, `file_delete_done`, `preview_settled`), never from inside
+/// the call: an answer the request produces before it returns is held by the host and delivered after the shell's tick,
+/// so no answer reaches a scene from inside the hook that asked.
 class BrowserHost {
 public:
 	virtual ~BrowserHost() = default;
@@ -556,9 +556,9 @@ public:
 	///        is out.
 	/// @param opened Whether `slicing::slicer_scene()` holds the file now.
 	void slice_ready(bool opened);
-	/// @brief The host ended the deletion of @p path as @p outcome says: the open browser says how; if the
-	///        file is gone and is still the selected file it leaves the list, the
-	///        selection moving on as `Browser::currentFileDeleted` moves it, and the new selection is previewed.
+	/// @brief The card ended the deletion of @p path as @p outcome says: a removed file that is still the selected one
+	///        leaves the list, the selection moving on as `Browser::currentFileDeleted` moves it, and the new
+	///        selection is previewed.
 	/// @param path The deleted file's full path.
 	/// @param outcome How the deletion ended.
 	void file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome);

@@ -22,8 +22,8 @@ public:
 	///        sample browser's Shift+SAVE, before it offers to delete the file.
 	/// @return False when the song uses the file, which may then not be deleted.
 	[[nodiscard]] virtual bool release_sample_file(std::string_view path) = 0;
-	/// @brief Delete the file @p path from the card, as the delete menu's OK does; the host tells the browsers how it
-	///        ended (`file_delete_done`), and the open one says so.
+	/// @brief Delete the file @p path from the card, as the delete menu's OK does; how it ended is shown whatever is up
+	///        when the card answers, and the browser still open drops a removed file (`file_delete_done`).
 	virtual void remove_file(std::string_view path) = 0;
 };
 

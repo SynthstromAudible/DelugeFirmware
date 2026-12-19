@@ -1,6 +1,5 @@
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/bind/ports/card_actions.h"
-#include "ui/scenes/services/card_notices.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
@@ -241,7 +240,6 @@ void PatternLoadScene::file_delete_done(std::string_view path, bind::FileDeleteO
 	if (!is_open()) {
 		return;
 	}
-	services::show_file_delete(outcome);
 	if (outcome != bind::FileDeleteOutcome::Removed) {
 		return;
 	}

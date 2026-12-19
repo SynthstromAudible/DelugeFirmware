@@ -1,6 +1,5 @@
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/bind/ports/card_actions.h"
-#include "ui/scenes/services/card_notices.h"
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
@@ -356,7 +355,6 @@ void PresetLoadScene::file_delete_done(std::string_view path, bind::FileDeleteOu
 	if (!is_open()) {
 		return;
 	}
-	services::show_file_delete(outcome);
 	if (outcome != bind::FileDeleteOutcome::Removed) {
 		return;
 	}

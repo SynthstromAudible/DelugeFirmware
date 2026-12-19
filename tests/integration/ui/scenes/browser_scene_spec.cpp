@@ -3336,28 +3336,6 @@ describe browser_scroll("scenes::browser::BrowserScene sliding its main pads sid
 	});
 });
 describe browser_answers_said("scenes::browser::BrowserScene saying how the host's work ended", $ {
-	it("says how a deletion ended, and says nothing for a file that was not on the card", _ {
-		// `DeleteFile::acceptCurrentOption`'s popups: "FILE DELETED", or "ERROR DELETING FILE".
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::SongFixture f = spec::make_synth_song();
-		Rig r;
-		r.open_and_land(sound_context(f), BrowserId::Sample);
-		deluge::ui::scenes::spec::PopupCapture popups;
-		const std::string path = std::string{"SAMPLES/"} + std::string{browser_scene().entered_text()} + ".WAV";
-		browser_scene().file_delete_done(path, deluge::ui::scenes::bind::FileDeleteOutcome::Failed);
-		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE)});
-		const std::size_t said = popups.events().size();
-		browser_scene().file_delete_done(path, deluge::ui::scenes::bind::FileDeleteOutcome::Missing);
-		expect(popups.events().size()).to_equal(said);
-		browser_scene().file_delete_done(path, deluge::ui::scenes::bind::FileDeleteOutcome::Removed);
-		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
-		deluge::base::notify::Notice n;
-		while (deluge::base::notify::notices().pop(n)) {}
-	});
-
 	it("says a MIDI device definition loaded on the console, or the error its load ran into", _ {
 		// `LoadMidiDeviceDefinitionUI::definitionLoaded`.
 		CleanBrowser clean;

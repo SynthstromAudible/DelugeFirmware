@@ -43,7 +43,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/recorder/recorder_scene.h"
-#include "ui/scenes/services/card_notices.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/slicing/slicer_scene.h"
@@ -1609,7 +1608,6 @@ void BrowserScene::file_delete_done(std::string_view path, bind::FileDeleteOutco
 	if (ctx_.ports.lister == nullptr) {
 		return;
 	}
-	services::show_file_delete(outcome);
 	if (outcome != bind::FileDeleteOutcome::Removed) {
 		return;
 	}

@@ -38,7 +38,9 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -48,6 +50,7 @@
 #include "model/model_stack.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
+#include "support/outcome_capture.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -1533,15 +1536,40 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(DeleteSpy::paths.size()).to_equal(size_t(1));
 		expect(DeleteSpy::paths.empty() ? std::string{} : DeleteSpy::paths[0]).to_equal(std::string{kChosenPath});
 		const std::string before{browser::browser_scene().entered_text()};
+		uitest::present_outcomes(); // what the examples before left
+		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Failed);
+		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).to_equal(before);
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE)});
+		const std::size_t said = popups.events().size();
+		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Missing);
+		uitest::present_outcomes();
+		expect(popups.events().size()).to_equal(said); // not on the card: nothing to say
 		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
+		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).not_().to_equal(before);
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
 		for (int32_t i = 0; i < browser::browser_scene().entry_count(); ++i) {
 			expect(std::string{"SAMPLES/OSC_A/"} + std::string{browser::browser_scene().entry_at(i)->name})
 			    .not_()
 			    .to_equal(std::string{kChosenPath});
 		}
+	});
+
+	it("says a deletion the card answers after the browser has closed", _ {
+		// The card answers on its own channel: `main`'s popup comes whatever screen is up by then.
+		CleanBrowser clean;
+		ClaimSpy spy;
+		ScratchCard card;
+		uitest::present_outcomes();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		deluge::gui::ui::shellFileDeleteDone(kChosenPath, deluge::gui::ui::FileDeleteOutcome::Removed);
+		uitest::present_outcomes();
+		expect(popups.last_popup())
+		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
 	});
 
 	it("claims RECORD from the global RECORD while the sample browser is frontmost", _ {

@@ -22,6 +22,7 @@
 #include "gui/ui/browser_host.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_slice_ops.h"
@@ -65,6 +66,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "util/menu_entry.h"
+#include "util/outcome.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
@@ -670,9 +672,13 @@ void deliverSampleClaimDone(bool success) {
 	}
 }
 
-/// @brief The card answered a deletion: whichever browser is up asked, says how it ended, and drops a removed file
-///        from its list; a closed one ignores it.
+/// @brief The card answered a deletion: its end is an outcome, which shows whatever is up by then, and whichever
+///        browser is still up drops a removed file from its list; a closed one ignores it.
 void deliverFileDeleteDone(std::string_view path, FileDeleteOutcome deleted) {
+	if (deleted != FileDeleteOutcome::Missing) {
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::FileDeleteEnded,
+		                       deluge::base::notify::FlagOutcome{deleted == FileDeleteOutcome::Removed});
+	}
 	using Said = deluge::ui::scenes::bind::FileDeleteOutcome;
 	const Said outcome = deleted == FileDeleteOutcome::Removed   ? Said::Removed
 	                     : deleted == FileDeleteOutcome::Missing ? Said::Missing

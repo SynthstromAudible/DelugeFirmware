@@ -396,7 +396,7 @@ cartridge read) and `preview` a `PreviewRequest`. Until one is installed (`Brows
 `null_browser_host()`, which performs nothing. `gui::ui::wireShellBrowserHost`, which `wireShellGuestServices()`
 calls, installs the application's `ShellBrowserHost` (`gui/ui/browser_host.cpp`); it performs each request
 when the browser makes it. How a request ended comes back through the scene's answer methods (`deferred_load_done`,
-`long_press_done`, `slice_ready`, `file_deleted`, `preview_settled`). An answer produced while its request is still
+`long_press_done`, `slice_ready`, `file_delete_done`, `preview_settled`). An answer produced while its request is still
 being performed (a refusal, a claim that ends in its first pass, the preview's stop) is held, and
 `gui::ui::pollShellBrowserHost` delivers it after the tick, so no answer reaches a scene from inside the hook that
 asked; `ShellHostUI::closeGuest` and `ShellHostUI::uisTakenDown` deliver what their stack's exits left. A new
@@ -576,7 +576,7 @@ menu tree reaches: `BrowserId::Sample`, `BrowserId::MidiDeviceDefinition` and `B
   the card actions port to free it (`CardActions::release_sample_file`), refusing with `main`'s popup when the song
   uses it, and
   otherwise opens the DELETE? menu, whose OK the browser host performs before the file leaves the list
-  (`BrowserScene::file_deleted`). The vertical encoder goes to the instrument clip view beneath
+  (`BrowserScene::file_delete_done`). The vertical encoder goes to the instrument clip view beneath
   (`forwardBrowserVertical`), or recolours the current favourite with SHIFT.
 * **The favourites.** While the keyboard shows, row 7 (row 6 with banks, which take row 7) draws the "SAMPLES"
   favourites through the favourites port (`bind::Favourites`, over `favouritesManager` on the host): a press recalls

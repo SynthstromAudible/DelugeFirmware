@@ -105,8 +105,8 @@ public:
 	void clone_chosen();
 	/// @brief The delete menu's OK, when this browser opened it: the host deletes the selected file.
 	void delete_selected();
-	/// @brief The card ended the deletion of @p path as @p outcome says: the open browser says so, and a removed file
-	/// leaves the list, and the neighbour is selected. Ignored while closed.
+	/// @brief The card ended the deletion of @p path as @p outcome says: a removed file leaves the list, and the
+	///        neighbour is selected. Ignored while closed.
 	/// @param path The deleted file's full path.
 	/// @param outcome How the deletion ended.
 	void file_delete_done(std::string_view path, bind::FileDeleteOutcome outcome);
