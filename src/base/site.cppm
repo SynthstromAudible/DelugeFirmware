@@ -3,3 +3,5 @@
 
 export module deluge.base.site;
 export import :text;
+export import :encode;
+export import :record;

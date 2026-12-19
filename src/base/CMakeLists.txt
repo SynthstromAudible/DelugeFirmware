@@ -29,8 +29,13 @@ target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
 add_library(deluge_base_site STATIC)
 target_sources(deluge_base_site PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     site.cppm
+    site/encode.cppm
+    site/record.cppm
     site/text.cppm
 )
+# The record is the renderer's C struct (deluge_base_events.h), whose header includes libdeluge/abi.h.
+target_include_directories(deluge_base_site PUBLIC ${CMAKE_CURRENT_LIST_DIR}/events/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../include)
 target_compile_features(deluge_base_site PUBLIC cxx_std_23)
 
 add_subdirectory(notify)
