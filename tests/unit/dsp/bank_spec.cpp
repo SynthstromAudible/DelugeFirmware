@@ -5,6 +5,7 @@
 // and state act on one lane; configure between blocks takes effect at the next block.
 
 #include "dsp/core/bank.h"
+#include "dsp/core/concepts.h"
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
@@ -389,6 +390,10 @@ void bank_specs(auto& self) {
 } // namespace
 
 // clang-format off
+// One signal into the copies, their mix out: a block processor.
+static_assert(block_processor<Bank<fp::Svf, 4, mix::Sum>>);
+static_assert(block_processor<Bank<fp::Svf, 4, mix::Weighted>>);
+
 describe bank_spec_body("Bank<K, N, Mix>", ${
 	context("at N = 2", _ { bank_specs<2>(self); });
 	context("at N = 4", _ { bank_specs<4>(self); });

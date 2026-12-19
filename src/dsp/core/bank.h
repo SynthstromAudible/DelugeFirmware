@@ -67,6 +67,7 @@ class Bank : public detail::Copies<K, N> {
 	using typename Base::PackedState;
 
 public:
+	using value_type = f32; ///< The sample type of its input and output blocks.
 	using Base::configure;
 	using Base::kStepsInPlace; ///< Whether a block steps the lanes' coefficients and state in place.
 	using Base::on;

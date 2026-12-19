@@ -1,9 +1,5 @@
-# The DSP library: the clean L0 DSP library (synth untangling, Phase 1).
-#
-# Strangler-fig replacement for the app's DSP: primitives migrate here one at a
-# time, callers switch under golden-master cover, the old impl is deleted. Built
-# as two q31/f32 backends behind a header-only numeric-agnostic core.
-# See docs/dev/synth_phase1_l0_plan.md.
+# The DSP library: core/ (the vocabulary, the kernel framework and its drivers) and the two backends built on it,
+# fixed/ (the q31 kernels) and float/ (the f32 kernels).
 
 add_subdirectory(core)
 

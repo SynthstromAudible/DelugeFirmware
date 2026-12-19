@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"        // q31, f32, SampleType
+#include "dsp/core/sample.h"        // q31, f32
 #include "dsp/core/stereo_sample.h" // StereoSample
 import std;
 
@@ -27,10 +27,6 @@ import std;
 /// block it consumes. The fixed-point backend's sample is q31, fixed_point.h's Q<31>: layout-compatible with the
 /// app's int32 buffers, which buffer_view.h views as it. Stereo blocks are spans of @ref StereoSample frames.
 namespace deluge::dsp {
-
-/// @brief A single audio/control sample of type @p T.
-template <typename T>
-using Sample = T;
 
 /// @brief A writable, contiguous block of samples (a component's output region).
 template <typename T>
@@ -43,7 +39,6 @@ using Signal = std::span<const T>;
 /// @brief Concrete aliases for the bit-exact q31 backend (the Deluge core) — the same
 /// namespace its kernels live in (deluge::dsp::fixed::sine, ::TableOscillator, ...).
 namespace fixed {
-using Sample = dsp::Sample<q31>;
 using Buffer = dsp::Buffer<q31>;
 using Signal = dsp::Signal<q31>;
 /// @brief A read-only block of interleaved stereo frames (Q31 left, Q31 right).
@@ -55,7 +50,6 @@ using StereoBuffer = std::span<StereoSample>;
 /// @brief Concrete aliases for the float32 edge backend (engines/CLAP, later). `fp`
 /// because `float` is a C++ keyword.
 namespace fp {
-using Sample = dsp::Sample<f32>;
 using Buffer = dsp::Buffer<f32>;
 using Signal = dsp::Signal<f32>;
 } // namespace fp

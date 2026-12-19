@@ -18,9 +18,8 @@
 
 #include "dsp/core/fixed_point.h"
 
-// Numeric vocabulary for the DSP library. The library is numeric-agnostic at the
-// interface (decision 1): a primitive is written once against a SampleType and
-// realised in the q31 (fixed/) and f32 (float/) backends.
+// Numeric vocabulary for the DSP library: the fixed-point sample and the float sample. Each backend's kernels are
+// written against its own type (fixed/ against q31, float/ against f32).
 namespace deluge::dsp {
 
 // q31 fixed-point sample: Q<31>, where Q<31>::max() (2^31 - 1) represents +1.0.

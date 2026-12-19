@@ -1,6 +1,6 @@
-# libdeluge-dsp core — numeric-agnostic interfaces, std::span block types, strong
-# numeric aliases, and q31<->f32 conversion. Header-only, so an INTERFACE target.
-# See docs/dev/synth_phase1_l0_plan.md.
+# deluge_dsp_core — the DSP library's vocabulary (the fixed-point formats, samples, block spans, stereo frames), the
+# kernel framework and the drivers that run kernels (Mono, Linked, Stereo, Control, Chain, Poly, Bank). Header-only,
+# so an INTERFACE target. Rules: README.md.
 add_library(deluge_dsp_core INTERFACE)
 
 target_include_directories(deluge_dsp_core INTERFACE

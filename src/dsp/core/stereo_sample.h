@@ -26,9 +26,7 @@ namespace deluge::dsp {
 ///
 /// A trivial value type (an aggregate of two Q<31>). It deliberately carries only value semantics — a named
 /// mono constructor and frame addition; everything that *operates on* frames (panning, VCA, mixing) is a free
-/// function or a dedicated component, not a member, so the data frame stays decoupled from the DSP. (Successor to
-/// the legacy app `::StereoSample`, which had accumulate/pan helpers bolted on; those become the free functions
-/// below + plain `+=`.)
+/// function or a dedicated component, not a member, so the data frame stays decoupled from the DSP.
 struct StereoSample {
 	Q<31> l; ///< The left channel.
 	Q<31> r; ///< The right channel.
