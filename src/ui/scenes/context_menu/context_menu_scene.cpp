@@ -40,6 +40,7 @@
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/scenes/services/write_notices.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
 #include "ui/shell/input_lowering.h"
@@ -647,11 +648,11 @@ AfterAccept accept_launch_style(const menu::MenuContext& /*ctx*/, uint8_t /*opti
 }
 
 /// @brief #5425's `context_menu::ResetParamValues::acceptCurrentOption`: the set the menu edits returns to its owner's
-///        baselines, through the write port (which shows a refusal); the menu closes either way.
+///        baselines, through the write port, its refusal said; the menu closes either way.
 AfterAccept accept_reset_param_values(const menu::MenuContext& ctx, uint8_t /*option*/) {
 	if (const std::optional<project::OwnerKey> set = bind::param_set(ctx.addresses);
 	    set && ctx.ports.writes != nullptr) {
-		(void)ctx.ports.writes->reset_param_values(*set);
+		services::show_reset(ctx.ports.writes->reset_param_values(*set));
 	}
 	return AfterAccept::Close;
 }

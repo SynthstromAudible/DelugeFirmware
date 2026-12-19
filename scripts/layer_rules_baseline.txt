@@ -16,8 +16,6 @@ src/deluge/gui/ui/shell_host/automation_frame.cpp	adapters-no-presentation	3
 src/deluge/gui/ui/shell_host/automation_frame.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/automation_frame.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/clip_commands.cpp	host-drives-clip-root	2
-src/deluge/gui/ui/shell_host/clip_edits.cpp	adapters-no-presentation	5
-src/deluge/gui/ui/shell_host/clip_edits.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/clip_edits.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/clip_edits.cpp	interaction-model-stacks	6
 src/deluge/gui/ui/shell_host/clip_facts.cpp	adapters-no-ui-stack	3
@@ -28,8 +26,6 @@ src/deluge/gui/ui/shell_host/clip_writes.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/control_facts.cpp	interaction-model-stacks	3
 src/deluge/gui/ui/shell_host/device_settings.cpp	adapters-no-presentation	2
 src/deluge/gui/ui/shell_host/drum_creator.cpp	host-drives-clip-root	1
-src/deluge/gui/ui/shell_host/edit_sink.cpp	adapters-no-presentation	3
-src/deluge/gui/ui/shell_host/edit_sink.cpp	adapters-no-ui-stack	4
 src/deluge/gui/ui/shell_host/engine_host.cpp	host-drives-clip-root	5
 src/deluge/gui/ui/shell_host/indicators.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/instrument_clip_frame.cpp	adapters-no-ui-stack	1

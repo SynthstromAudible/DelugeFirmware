@@ -284,8 +284,12 @@ bool InstrumentClipScene::creator_button(bind::DrumCreator& creator, project::Cl
 	if (!type.has_value() || ctx.held.has(ButtonId::Save) || ctx.held.has(ButtonId::Load)) {
 		return false;
 	}
-	if (on && creator.create_drum(clip, made.y, *type)) {
-		set_creator(std::nullopt);
+	if (on) {
+		const std::expected<bool, bind::ErrorCode> closes = creator.create_drum(clip, made.y, *type);
+		services::show_error(closes);
+		if (closes.value_or(true)) {
+			set_creator(std::nullopt);
+		}
 	}
 	return true;
 }
@@ -326,7 +330,7 @@ bool InstrumentClipScene::audition_kit_button(bind::DrumCreator& creator, projec
 		return false;
 	}
 	if (on && kit) {
-		creator.replace_drum(clip, *type);
+		services::show_error(creator.replace_drum(clip, *type));
 	}
 	return true;
 }
@@ -354,7 +358,9 @@ bool InstrumentClipScene::kit_row_select(int8_t offset, const UiContext& ctx) {
 		return false;
 	}
 	// The row's new drum named, as an audition names its row's
-	if (const std::optional<uint8_t> y = creator->flip_auditioned(clip, offset);
+	const std::expected<std::optional<uint8_t>, bind::ErrorCode> flipped = creator->flip_auditioned(clip, offset);
+	services::show_error(flipped);
+	if (const std::optional<uint8_t> y = flipped.value_or(std::nullopt);
 	    y.has_value() && ports_->audition_voices != nullptr && session() != nullptr) {
 		services::show_shown(*session(), ports_->audition_voices->shown(clip, *y));
 	}
@@ -394,7 +400,7 @@ bool InstrumentClipScene::kit_row_delete(bool on, const UiContext& ctx) {
 	    && bind::read_device_flag(ports_->device,
 	                              project::device_path::feature(project::Feature::DELETE_UNUSED_KIT_ROWS))) {
 		if (on) {
-			(void)ports_->clip_edits->delete_unused_kit_rows(clip);
+			services::show_row_sweep(ports_->clip_edits->delete_unused_kit_rows(clip));
 		}
 		return true;
 	}

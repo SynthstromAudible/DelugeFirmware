@@ -7,6 +7,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/error_code.h"
 
@@ -69,6 +70,20 @@ inline void show_double(const bind::DoubleResult& doubled) {
 		return;
 	case bind::DoubleRefusal::Failed:
 		base::notify::notice_error_code(doubled.error().error.code);
+		return;
+	}
+}
+
+/// @brief What SHIFT + KIT + SAVE's sweep of empty rows did, said: nothing when it was no kit's.
+inline void show_row_sweep(bind::RowSweep sweep) {
+	switch (sweep) {
+	case bind::RowSweep::NotAKit:
+		return;
+	case bind::RowSweep::NoNotes:
+		detail::clip_popup(l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES);
+		return;
+	case bind::RowSweep::Deleted:
+		detail::clip_popup(l10n::String::STRING_FOR_DELETED_UNUSED_ROWS);
 		return;
 	}
 }

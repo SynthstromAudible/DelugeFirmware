@@ -14,12 +14,14 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/ui.h"
@@ -62,7 +64,6 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/error_code.h"
-#include "util/notify.h"
 #include "util/synth_noise.h"
 
 import std.compat;
@@ -297,7 +298,7 @@ public:
 		if (!current_instrument_clip(clip)) {
 			return false;
 		}
-		currentUIMode = UI_MODE_SCALE_MODE_BUTTON_PRESSED;
+		deluge::gui::ui::set_ui_mode(UI_MODE_SCALE_MODE_BUTTON_PRESSED);
 		scale_commands::hold_root();
 		return true;
 	}
@@ -501,7 +502,7 @@ public:
 		}
 		const Error error = enter_drum_creator(*address, false);
 		if (error != Error::NONE && error != Error::NO_ERROR_BUT_GET_OUT) {
-			return std::unexpected(bind::ErrorCode{.code = static_cast<int16_t>(std::to_underlying(error))});
+			return std::unexpected(error_code(error));
 		}
 		return error == Error::NONE;
 	}
@@ -556,7 +557,7 @@ public:
 		}
 	}
 
-	bool create_drum(project::NoteRowAddress row, project::DrumType type) override {
+	std::expected<bool, bind::ErrorCode> create_drum(project::NoteRowAddress row, project::DrumType type) override {
 		const std::optional<deluge::bridge::RowTarget> target = current_kit_row(row);
 		if (!target.has_value()) {
 			return false;
@@ -571,11 +572,11 @@ public:
 			return open_sound_drum_browser(kit, *target->clip, *target->row);
 		}
 		KitRowStep step{clip_of(row)};
-		return give_new_drum(step, kit, row, type);
+		return give_new_drum(step, kit, row, type).transform([] { return true; });
 	}
 
-	std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, bind::KitRowEnd end,
-	                                                       project::DrumType type) override {
+	std::expected<std::optional<project::NoteRowAddress>, bind::ErrorCode>
+	create_drum_row(project::ClipAddress clip, bind::KitRowEnd end, project::DrumType type) override {
 		InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr) {
 			return std::nullopt;
@@ -592,11 +593,11 @@ public:
 			    lowest ? std::optional{static_cast<int16_t>(ic->colourOffset() - 1)} : std::nullopt};
 		};
 		// Its address once applied, the rows scrolled up one under a new lowest row
-		const auto placed = [&](Error error,
-		                        const deluge::edits::AddNoteRow& add) -> std::optional<project::NoteRowAddress> {
+		const auto placed =
+		    [&](Error error,
+			    const deluge::edits::AddNoteRow& add) -> std::expected<project::NoteRowAddress, bind::ErrorCode> {
 			if (error != Error::NONE || !add.id()) {
-				deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-				return std::nullopt;
+				return std::unexpected(error_code(Error::INSUFFICIENT_RAM));
 			}
 			if (lowest) {
 				ic->yScroll++;
@@ -608,19 +609,22 @@ public:
 			// The history goes; the row plays the kit's first drum no row plays, which the preset browser loads over
 			actionLogger.deleteAllLogs();
 			deluge::edits::AddNoteRow add = new_row(kit_row_of(kit.getFirstUnassignedDrum(ic)));
-			const std::optional<project::NoteRowAddress> made = placed(apply_unrecorded(add), add);
-			if (NoteRow* row = made ? deluge::bridge::row_at(*currentSong, *made) : nullptr; row != nullptr) {
+			const std::expected<project::NoteRowAddress, bind::ErrorCode> made = placed(apply_unrecorded(add), add);
+			if (!made.has_value()) {
+				return std::unexpected(made.error());
+			}
+			if (NoteRow* row = deluge::bridge::row_at(*currentSong, *made); row != nullptr) {
 				(void)open_sound_drum_browser(kit, *ic, *row);
 			}
-			return made;
+			return *made;
 		}
 		KitRowStep step{clip};
 		deluge::edits::AddNoteRow add = new_row(std::nullopt);
-		const std::optional<project::NoteRowAddress> made = placed(step.apply(add), add);
-		if (!made.has_value() || !give_new_drum(step, kit, *made, type)) {
-			return std::nullopt;
+		const std::expected<project::NoteRowAddress, bind::ErrorCode> made = placed(step.apply(add), add);
+		if (!made.has_value()) {
+			return std::unexpected(made.error());
 		}
-		return made;
+		return give_new_drum(step, kit, *made, type).transform([&] { return std::optional{*made}; });
 	}
 
 	bool delete_kit_row(project::NoteRowAddress row) override {
@@ -652,15 +656,13 @@ public:
 		return true;
 	}
 
-	bool delete_unused_kit_rows(project::ClipAddress clip) override {
+	bind::RowSweep delete_unused_kit_rows(project::ClipAddress clip) override {
 		InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr) {
-			return false;
+			return bind::RowSweep::NotAKit;
 		}
 		if (!ic->containsAnyNotes()) {
-			(void)deluge::base::notify::notice_popup(
-			    deluge::l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES, 0, false);
-			return false;
+			return bind::RowSweep::NoNotes;
 		}
 		// One undo step, from the highest row down, keeping one row
 		KitRowStep step{clip};
@@ -681,8 +683,7 @@ public:
 		select_drum(nullptr, true);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		redraw_clip_grid();
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS, 0, false);
-		return true;
+		return bind::RowSweep::Deleted;
 	}
 
 	bool move_kit_row(project::NoteRowAddress row, int32_t rows) override {
@@ -729,7 +730,8 @@ public:
 		return true;
 	}
 
-	std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) override {
+	std::expected<std::optional<project::KitRowId>, bind::ErrorCode> flip_drum(project::NoteRowAddress row,
+	                                                                           int8_t offset) override {
 		const std::optional<deluge::bridge::RowTarget> target = current_kit_row(row);
 		if (!target.has_value()) {
 			return std::nullopt;
@@ -743,8 +745,7 @@ public:
 		if (new_drum != old_drum) {
 			KitRowStep step{clip_of(row)};
 			if (step.apply(deluge::edits::SetNoteRowKitRow{row.clip, row.row, kit_row_of(new_drum)}) != Error::NONE) {
-				deluge::base::notify::notice(Error::BUG);
-				return std::nullopt;
+				return std::unexpected(error_code(Error::BUG));
 			}
 		}
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
@@ -786,8 +787,9 @@ public:
 private:
 	/// @brief Give @p row, on @p kit's clip, a new drum of @p type (MIDI or gate) as @p step's next parts: a kit row of
 	///        that type and the row playing it; the drum named on the display and selected.
-	/// @return Whether it was made; a failure says so on the display, and what was done stays in the step.
-	static bool give_new_drum(KitRowStep& step, Kit& kit, project::NoteRowAddress row, project::DrumType type) {
+	/// @return The error when it could not be made; what was done stays in the step.
+	static std::expected<void, bind::ErrorCode> give_new_drum(KitRowStep& step, Kit& kit, project::NoteRowAddress row,
+	                                                          project::DrumType type) {
 		deluge::edits::AddKitRow add{
 		    project::TrackId{*kit.id()}, std::numeric_limits<int32_t>::max(),
 		    project::DocDrum{.drum_type = type, .channel = static_cast<uint8_t>(type == DrumType::GATE ? 2 : 0)}};
@@ -797,12 +799,11 @@ private:
 			made = kit.drumWithId(std::to_underlying(*add.id()));
 		}
 		if (made == nullptr) {
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-			return false;
+			return std::unexpected(error_code(Error::INSUFFICIENT_RAM));
 		}
 		show_drum_name(made);
 		select_drum(made, true);
-		return true;
+		return {};
 	}
 
 	/// @brief The synth preset browser opened to load a sound into @p row of @p kit's @p clip: over its sound drum, or
@@ -844,12 +845,12 @@ bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int
 	return edits().transpose_screen(clip, start, end, offset, in_octave);
 }
 
-bool create_drum(project::NoteRowAddress row, project::DrumType type) {
+std::expected<bool, bind::ErrorCode> create_drum(project::NoteRowAddress row, project::DrumType type) {
 	return edits().create_drum(row, type);
 }
 
-std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, bind::KitRowEnd end,
-                                                       project::DrumType type) {
+std::expected<std::optional<project::NoteRowAddress>, bind::ErrorCode>
+create_drum_row(project::ClipAddress clip, bind::KitRowEnd end, project::DrumType type) {
 	return edits().create_drum_row(clip, end, type);
 }
 
@@ -857,7 +858,7 @@ bool delete_kit_row(project::NoteRowAddress row) {
 	return edits().delete_kit_row(row);
 }
 
-bool delete_unused_kit_rows(project::ClipAddress clip) {
+bind::RowSweep delete_unused_kit_rows(project::ClipAddress clip) {
 	return edits().delete_unused_kit_rows(clip);
 }
 
@@ -869,7 +870,7 @@ bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto) 
 	return edits().reorder_kit_row(row, onto);
 }
 
-std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) {
+std::expected<std::optional<project::KitRowId>, bind::ErrorCode> flip_drum(project::NoteRowAddress row, int8_t offset) {
 	return edits().flip_drum(row, offset);
 }
 

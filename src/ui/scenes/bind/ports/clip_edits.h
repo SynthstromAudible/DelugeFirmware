@@ -62,6 +62,13 @@ struct ScaleOutcome {
 	bool operator==(const ScaleOutcome&) const = default;
 };
 
+/// @brief What SHIFT + KIT + SAVE's sweep of a kit clip's empty rows did.
+enum class RowSweep : uint8_t {
+	NotAKit, ///< no current kit clip: nothing done, nothing said
+	NoNotes, ///< no row has notes, so none went ("AT LEAST ONE ROW NEEDS TO HAVE NOTES")
+	Deleted, ///< the rows with no notes went, one kept ("DELETED UNUSED ROWS")
+};
+
 /// @brief Applies a scene's clip-screen edits. The app applies each; a spec records them.
 class ClipEdits {
 public:
@@ -144,19 +151,20 @@ public:
 	///        display. A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that
 	///        type is refused; a sound drum ends in the synth preset browser for the row, which clears the history.
 	///        The row's old drum is the caller's to silence first, as its audition ends before the drum changes.
-	/// @return Whether the drum was made or the browser opened.
-	virtual bool create_drum(project::NoteRowAddress row, project::DrumType type) = 0;
+	/// @return Whether the drum was made or the browser opened; the error when no drum could be made.
+	virtual std::expected<bool, ErrorCode> create_drum(project::NoteRowAddress row, project::DrumType type) = 0;
 	/// @brief The drum creator's result for a new row at @p end of @p clip, a kit clip: the row made, then its drum as
 	///        `create_drum` makes it, the row in the drum's undo step.
-	/// @return The row made; none when refused.
-	virtual std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, KitRowEnd end,
-	                                                               project::DrumType type) = 0;
+	/// @return The row made; none when refused; the error when no row or no drum could be made.
+	virtual std::expected<std::optional<project::NoteRowAddress>, ErrorCode>
+	create_drum_row(project::ClipAddress clip, KitRowEnd end, project::DrumType type) = 0;
 	/// @brief A kit row deleted (a held note's SAVE): one undo step, its drum staying in the kit; the rows' scroll
 	///        kept on the rows that stay, no drum selected. Refused for a clip's only row.
 	virtual bool delete_kit_row(project::NoteRowAddress row) = 0;
 	/// @brief @p clip's rows with no notes deleted, one kept (SHIFT + KIT + SAVE): one undo step, the rows scrolled to
-	///        the lowest; a popup says so, or that a row needs notes when none has any.
-	virtual bool delete_unused_kit_rows(project::ClipAddress clip) = 0;
+	///        the lowest. Nothing when no row has notes.
+	/// @return What the sweep did, for `services::show_row_sweep`.
+	virtual RowSweep delete_unused_kit_rows(project::ClipAddress clip) = 0;
 	/// @brief A kit row dragged one place up (@p rows > 0) or down, the clip's rows scrolled by @p rows with it (the
 	///        whole turn, so the row stays under the finger): one undo step a turn, which a redo scrolls back to.
 	virtual bool move_kit_row(project::NoteRowAddress row, int32_t rows) = 0;
@@ -164,8 +172,9 @@ public:
 	virtual bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto) = 0;
 	/// @brief @p row's drum changed to the kit's next (@p offset >= 0) or previous drum no row of the clip plays, or to
 	///        none, wrapping back to its own when there is no other: one undo step; the drum it plays selected.
-	/// @return The kit row it now plays; none for no drum, or when refused.
-	virtual std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) = 0;
+	/// @return The kit row it now plays; none for no drum, or when refused; the error when the change failed.
+	virtual std::expected<std::optional<project::KitRowId>, ErrorCode> flip_drum(project::NoteRowAddress row,
+	                                                                             int8_t offset) = 0;
 	/// @brief The kit row @p drum of @p clip's kit removed with its drum (the drum creator's discarded drum): the row
 	///        that played it plays the kit's first drum no row plays, and goes when that leaves it with no drum and
 	///        no notes (the clip keeping a row). Recorded in no undo step.

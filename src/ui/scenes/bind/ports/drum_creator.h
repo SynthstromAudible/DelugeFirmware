@@ -43,12 +43,14 @@ public:
 	/// @brief MIDI, CV or SYNTH with the creator open on pad row @p y: a new drum of @p type for the row there (or a
 	///        new row at that end), the row selected and its audition resumed while it is on the screen.
 	/// @return Whether the creator closes: false, with nothing done, for a MIDI or gate drum on a kit with no id or
-	///         during a count-in.
-	virtual bool create_drum(project::ClipAddress clip, int16_t y, project::DrumType type) = 0;
+	///         during a count-in. The error when no row or no drum could be made (the creator closes).
+	virtual std::expected<bool, ErrorCode> create_drum(project::ClipAddress clip, int16_t y,
+	                                                   project::DrumType type) = 0;
 	/// @brief MIDI, CV or SYNTH with kit rows auditioned: every audition but the selected row's ended, that row's drum
 	///        replaced by a new one of @p type (refused for one already of that type, but SYNTH) and its audition
 	///        resumed. Nothing during a count-in.
-	virtual void replace_drum(project::ClipAddress clip, project::DrumType type) = 0;
+	/// @return The error when no drum could be made.
+	virtual std::expected<void, ErrorCode> replace_drum(project::ClipAddress clip, project::DrumType type) = 0;
 	/// @brief LOAD or KIT (the sample browser) or RECORD (@p record: the recorder) with the creator open on pad row
 	///        @p y: the row with no drum there, or a new row at that end, gets a new sound drum and the guest opens on
 	///        it. @p quiet (SHIFT held at the creator's press) keeps the browser from previewing samples.
@@ -67,8 +69,9 @@ public:
 	///        row's sounding note and audition stopped, its drum flipped to the next (@p offset > 0) or previous
 	///        unused drum (`ClipEdits::flip_drum`), then its audition resumed. Nothing during a count-in.
 	/// @return The pad row whose drum flipped, for the caller to show its name (`AuditionVoices::shown`); none when
-	///         nothing was done.
-	virtual std::optional<uint8_t> flip_auditioned(project::ClipAddress clip, int8_t offset) = 0;
+	///         nothing was done; the error when the drum could not change (its audition is resumed all the same).
+	virtual std::expected<std::optional<uint8_t>, ErrorCode> flip_auditioned(project::ClipAddress clip,
+	                                                                         int8_t offset) = 0;
 	/// @brief LOAD held with the randomizer's pad: the Drum Randomizer over every unmuted row with notes (AFFECT_ENTIRE
 	///        held), the auditioned rows, or else the selected drum, each landing on a random file from its sample's
 	///        folder. Nothing while a randomize still walks.

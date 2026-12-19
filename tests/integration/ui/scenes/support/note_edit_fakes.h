@@ -530,12 +530,12 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		                            in_octave ? " octave" : ""));
 		return done;
 	}
-	bool create_drum(project::NoteRowAddress row, project::DrumType type) override {
+	std::expected<bool, bind::ErrorCode> create_drum(project::NoteRowAddress row, project::DrumType type) override {
 		calls.push_back(std::format("create_drum {} {}", describe(project::RowAddress{row}), drum_type_name(type)));
 		return done;
 	}
-	std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, bind::KitRowEnd end,
-	                                                       project::DrumType type) override {
+	std::expected<std::optional<project::NoteRowAddress>, bind::ErrorCode>
+	create_drum_row(project::ClipAddress clip, bind::KitRowEnd end, project::DrumType type) override {
 		calls.push_back(std::format("create_drum_row {} {} {}", clip.clip_id,
 		                            end == bind::KitRowEnd::Lowest ? "lowest" : "highest", drum_type_name(type)));
 		return done ? std::optional{made} : std::nullopt;
@@ -544,10 +544,11 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back("delete_kit_row " + describe(project::RowAddress{row}));
 		return done;
 	}
-	bool delete_unused_kit_rows(project::ClipAddress clip) override {
+	bind::RowSweep delete_unused_kit_rows(project::ClipAddress clip) override {
 		calls.push_back(std::format("delete_unused_kit_rows {}", clip.clip_id));
-		return done;
+		return sweep;
 	}
+	bind::RowSweep sweep = bind::RowSweep::Deleted; ///< What `delete_unused_kit_rows` answers.
 	bool move_kit_row(project::NoteRowAddress row, int32_t rows) override {
 		calls.push_back(std::format("move_kit_row {} {:+}", describe(project::RowAddress{row}), rows));
 		return done;
@@ -557,7 +558,8 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		                            describe(project::RowAddress{onto})));
 		return done;
 	}
-	std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) override {
+	std::expected<std::optional<project::KitRowId>, bind::ErrorCode> flip_drum(project::NoteRowAddress row,
+	                                                                           int8_t offset) override {
 		calls.push_back(std::format("flip_drum {} {:+}", describe(project::RowAddress{row}), offset));
 		return flipped;
 	}
@@ -764,13 +766,22 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 		calls.push_back(drum ? std::format("release y{} drum {}", y, std::to_underlying(*drum))
 		                     : std::format("release y{}", y));
 	}
-	bool create_drum(project::ClipAddress, int16_t y, project::DrumType type) override {
+	std::expected<bool, bind::ErrorCode> create_drum(project::ClipAddress, int16_t y, project::DrumType type) override {
 		calls.push_back(std::format("create_drum y{} type {}", y, std::to_underlying(type)));
+		if (error.has_value()) {
+			return std::unexpected(*error);
+		}
 		return done;
 	}
-	void replace_drum(project::ClipAddress, project::DrumType type) override {
+	std::expected<void, bind::ErrorCode> replace_drum(project::ClipAddress, project::DrumType type) override {
 		calls.push_back(std::format("replace_drum type {}", std::to_underlying(type)));
+		if (error.has_value()) {
+			return std::unexpected(*error);
+		}
+		return {};
 	}
+	/// The error `create_drum`, `replace_drum` and `flip_auditioned` answer; none to answer as told.
+	std::optional<bind::ErrorCode> error;
 	std::expected<bool, bind::ErrorCode> open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
 		calls.push_back(std::format("open y{}{}{}", y, record ? " record" : "", quiet ? " quiet" : ""));
 		return done;
@@ -779,8 +790,12 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 		calls.push_back(record ? "open_on_audition record" : "open_on_audition");
 		return done;
 	}
-	std::optional<uint8_t> flip_auditioned(project::ClipAddress, int8_t offset) override {
+	std::expected<std::optional<uint8_t>, bind::ErrorCode> flip_auditioned(project::ClipAddress,
+	                                                                       int8_t offset) override {
 		calls.push_back(std::format("flip_auditioned {:+}", offset));
+		if (error.has_value()) {
+			return std::unexpected(*error);
+		}
 		return flipped;
 	}
 	std::optional<uint8_t> flipped; ///< The pad row `flip_auditioned` answers.

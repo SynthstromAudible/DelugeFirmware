@@ -33,5 +33,9 @@ void end_save_hold();
 /// @return Whether a gold knob's indicator blinks (`indicator_leds::isKnobIndicatorBlinking`): the automation editor's
 ///         indicators are left alone while one does.
 [[nodiscard]] bool knob_indicator_blinking();
+/// @return Whether the automation view is the root UI.
+[[nodiscard]] bool automation_root_current();
+/// @return Whether the performance view is the root UI.
+[[nodiscard]] bool performance_root_current();
 
 } // namespace deluge::gui::ui

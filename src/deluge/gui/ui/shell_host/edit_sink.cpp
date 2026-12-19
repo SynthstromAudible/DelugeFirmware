@@ -4,8 +4,10 @@
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/control_facts.h"
+#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -74,7 +76,6 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
-#include "util/notify.h"
 
 #include "base/error.h"
 #include "effects/state.h"
@@ -94,6 +95,7 @@
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/target.h"
+#include <etl/string.h>
 import std.compat;
 
 // The input a new audio track starts on: unsaved song state (`model/song/song.cpp`), set by the audio-source menu.
@@ -335,9 +337,8 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 }
 
 void HostEditSink::learned_written(const project::ParamAddress& address, int32_t knob_pos) {
-	RootUI* root_ui = getRootUI();
-	const bool on_automation = automation_is(root_ui);
-	if (currentSong == nullptr || (!on_automation && root_ui != &performanceView)) {
+	const bool on_automation = gui::ui::automation_root_current();
+	if (currentSong == nullptr || (!on_automation && !gui::ui::performance_root_current())) {
 		return;
 	}
 	const bool of_song = address.owner.kind == project::OwnerId::Kind::SONG;
@@ -398,24 +399,20 @@ bool HostEditSink::delete_automation(const project::ParamAddress& address) {
 	return counted_apply(edit);
 }
 
-bool HostEditSink::reset_param_values(const project::OwnerKey& set) {
+std::expected<void, deluge::ui::scenes::bind::ResetRefusal>
+HostEditSink::reset_param_values(const project::OwnerKey& set) {
 	if (currentSong == nullptr) {
-		return false;
+		return std::unexpected(deluge::ui::scenes::bind::ResetRefusal{});
 	}
 	edits::Context ctx{*currentSong, currentSong->project};
 	const Error error = edits::reset_param_values(ctx, set);
 	if (error == Error::NONE) {
-		return true;
+		return {};
 	}
 	refusals_++;
 	// #5425's refusal: a reset that could not be undone (the arrangement records) says why
-	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_RECORDING_IN_PROGRESS, 0, false);
-	}
-	else {
-		deluge::base::notify::notice(error);
-	}
-	return false;
+	return std::unexpected(deluge::ui::scenes::bind::ResetRefusal{
+	    .recording = playbackHandler.recording == RecordingMode::ARRANGEMENT, .error = shell_host::error_code(error)});
 }
 
 bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, const Addresses& where,
@@ -676,27 +673,27 @@ bool HostEditSink::write_effect(const deluge::ui::scenes::bind::EffectOwner& own
 	return counted_apply(edit);
 }
 
-bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32_t knob, bool on) {
+std::optional<deluge::ui::controls::MidiCcChoice>
+HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32_t knob, bool on) {
 	if (!on) {
 		// Another mode may be held over the choice (a held horizontal encoder): end only this one
-		if (isUIModeActive(UI_MODE_SELECTING_MIDI_CC)) {
+		if (gui::ui::ui_mode_held(UI_MODE_SELECTING_MIDI_CC)) {
 			exitUIMode(UI_MODE_SELECTING_MIDI_CC);
-			deluge::base::notify::notice_cancel_popup(); // the CC's name, up while the push was held
 		}
-		return false;
+		return std::nullopt;
 	}
 	const auto* midi = std::get_if<deluge::ui::scenes::bind::MidiFocus>(&focus.owner);
-	if (currentSong == nullptr || midi == nullptr || !midi->clip || currentUIMode != UI_MODE_NONE
-	    || getCurrentUI()->toClipMinder() == nullptr) {
-		return false;
+	if (currentSong == nullptr || midi == nullptr || !midi->clip || !gui::ui::ui_mode_is(UI_MODE_NONE)
+	    || !gui::ui::clip_minder_current()) {
+		return std::nullopt;
 	}
 	const project::DocOutput* output = currentSong->project.output_structure.find(midi->track.output_id);
 	if (output == nullptr) {
-		return false;
+		return std::nullopt;
 	}
 	// A clip the song does not hold has no CC to choose: legacy's push needs the clip's lanes.
 	if (!bridge::knobLaneAt(*currentSong, focus)) {
-		return false;
+		return std::nullopt;
 	}
 	const size_t at =
 	    (static_cast<size_t>(deluge::ui::scenes::bind::knob_mode(currentSong->project, focus, kDelugeControls))
@@ -709,10 +706,12 @@ bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, 
 		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, *lane);
 		automated = found && found->auto_param != nullptr && !bridge::doc_of(*found)->nodes().empty();
 	}
-	currentUIMode = UI_MODE_SELECTING_MIDI_CC;
+	gui::ui::set_ui_mode(UI_MODE_SELECTING_MIDI_CC);
 	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);
-	InstrumentClipMinder::drawMIDIControlNumber(MIDIInstrument::engineCcOf(cc), automated);
-	return true;
+	// The CC as the current MIDI output's device names it, as legacy's `drawMIDIControlNumber` names it
+	etl::string<30> name;
+	(void)static_cast<MIDIInstrument*>(getCurrentOutput())->appendCCName(name, MIDIInstrument::engineCcOf(cc));
+	return deluge::ui::controls::MidiCcChoice{.name = std::string{name.c_str()}, .automated = automated};
 }
 
 bool HostEditSink::delete_knob_automation(const project::ParamAddress& address) {

@@ -21,6 +21,7 @@
 #include "board_layout.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/note_edits.h"
 
 #include "definitions_cxx.hpp"
@@ -124,11 +125,6 @@ bool open_synth_file(::InstrumentClip& clip) {
 	                                 /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);
 }
 
-/// @return @p e as the scenes say it.
-bind::ErrorCode error_code(Error e) {
-	return {.code = static_cast<int16_t>(std::to_underlying(e))};
-}
-
 /// @return What opening the creator's guest came to: the creator closes, with the error it ran into, if any (none for
 ///         a row on no current kit clip).
 std::expected<bool, bind::ErrorCode> opened(Error e) {
@@ -170,7 +166,8 @@ public:
 		}
 	}
 
-	bool create_drum(project::ClipAddress clip, int16_t y, project::DrumType type) override {
+	std::expected<bool, bind::ErrorCode> create_drum(project::ClipAddress clip, int16_t y,
+	                                                 project::DrumType type) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in() || (type != DrumType::SOUND && !ic->output->id())) {
 			return false;
@@ -181,13 +178,22 @@ public:
 		const std::optional<project::NoteRowAddress> empty =
 		    shown != nullptr && shown->drum == nullptr ? bridge::address_of(*ic, *shown) : std::nullopt;
 		if (empty.has_value()) {
-			if (!shell_host::create_drum(*empty, type)) {
+			const std::expected<bool, bind::ErrorCode> made = shell_host::create_drum(*empty, type);
+			if (!made.has_value()) {
+				return std::unexpected(made.error());
+			}
+			if (!*made) {
 				return true;
 			}
 		}
 		else {
 			const bind::KitRowEnd end = y < -ic->yScroll ? bind::KitRowEnd::Lowest : bind::KitRowEnd::Highest;
-			if (!shell_host::create_drum_row({.clip_id = ic->id()}, end, type).has_value()) {
+			const std::expected<std::optional<project::NoteRowAddress>, bind::ErrorCode> made =
+			    shell_host::create_drum_row({.clip_id = ic->id()}, end, type);
+			if (!made.has_value()) {
+				return std::unexpected(made.error());
+			}
+			if (!made->has_value()) {
 				return true;
 			}
 			reselect_shown_row(); // a new lowest row moves every row up
@@ -201,10 +207,10 @@ public:
 		return true;
 	}
 
-	void replace_drum(project::ClipAddress clip, project::DrumType type) override {
+	std::expected<void, bind::ErrorCode> replace_drum(project::ClipAddress clip, project::DrumType type) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in() || (type != DrumType::SOUND && !ic->output->id())) {
-			return;
+			return {};
 		}
 		auditions().cut_to_one(current_audition_clip());
 		// The held audition's row: none when an undo has taken it away under the audition
@@ -213,20 +219,24 @@ public:
 		::NoteRow* row = address != nullptr ? bridge::row_at(*currentSong, *address) : nullptr;
 		const std::optional<uint8_t> y = ui::note_edit::selected_y();
 		if (row == nullptr || !y.has_value()) {
-			return;
+			return {};
 		}
 		if (row->drum != nullptr) {
 			if (type != DrumType::SOUND && row->drum->type == type) {
-				return; // already that kind of drum
+				return {}; // already that kind of drum
 			}
 			row->drum->drumWontBeRenderedForAWhile();
 		}
 		ui::note_edit::audition_release(*y);
 		auditions().reassess(current_audition_clip(), *y);
-		if (!shell_host::create_drum(*address, type)) {
-			return;
+		const std::expected<bool, bind::ErrorCode> made = shell_host::create_drum(*address, type);
+		if (!made.has_value()) {
+			return std::unexpected(made.error());
 		}
-		resume_shown_row(*y);
+		if (*made) {
+			resume_shown_row(*y);
+		}
+		return {};
 	}
 
 	std::expected<bool, bind::ErrorCode> open(project::ClipAddress clip, int16_t y, bool record, bool quiet) override {
@@ -307,7 +317,8 @@ public:
 		}
 	}
 
-	std::optional<uint8_t> flip_auditioned(project::ClipAddress clip, int8_t offset) override {
+	std::expected<std::optional<uint8_t>, bind::ErrorCode> flip_auditioned(project::ClipAddress clip,
+	                                                                       int8_t offset) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in()) {
 			return std::nullopt;
@@ -326,11 +337,15 @@ public:
 		}
 		ui::note_edit::audition_release(*y);
 		auditions().reassess(current_audition_clip(), *y);
-		(void)shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
+		const std::expected<std::optional<project::KitRowId>, bind::ErrorCode> flipped =
+		    shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
 		// The audition taken up again on the drum the row now plays
 		resume_shown_row(*y);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		if (!flipped.has_value()) {
+			return std::unexpected(flipped.error());
+		}
 		return y;
 	}
 };

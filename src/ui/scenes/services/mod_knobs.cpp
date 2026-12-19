@@ -20,6 +20,7 @@
 
 #include "ui/scenes/services/mod_knobs.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "effects/state.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/cables.h"
@@ -51,6 +52,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/page_sources.h"
 #include "ui/scenes/bind/param_facts.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/knob_holds.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/played_automation.h"
@@ -64,6 +66,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/knob_push.h"
 #include "ui/scenes/services/mod_target.h"
@@ -555,8 +558,8 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 
-	// A MIDI track choosing its knob's CC: a mod button's press changes nothing, and its release ends the choice, the
-	// sink taking down the CC's name as it ends it.
+	// A MIDI track choosing its knob's CC: a mod button's press changes nothing, and its release ends the choice and
+	// takes down the CC's name.
 	if (selecting_cc_) {
 		if (on) {
 			return;
@@ -564,6 +567,7 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 		if (sink != nullptr) {
 			(void)sink->midi_cc_select(focus_, selecting_knob_, false);
 		}
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 		selecting_cc_ = false;
 		return;
 	}
@@ -630,9 +634,19 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 	// table, sent to the sink.
 	const KnobPush push = knob_push(*model_, focus_, which_encoder, on, push_inputs(ctx.mode_held));
 	if (push.midi_cc_select) {
-		// The instrument takes it from a clip minder with no UI mode active; a release ends it.
-		selecting_cc_ = sink != nullptr && sink->midi_cc_select(focus_, which_encoder, on) && on;
+		// The instrument takes it from a clip minder with no UI mode active, its CC's name shown; a release ends it
+		// and takes the name down.
+		const bool was_selecting = selecting_cc_;
+		const std::optional<ui::controls::MidiCcChoice> chosen =
+		    sink != nullptr ? sink->midi_cc_select(focus_, which_encoder, on) : std::nullopt;
+		selecting_cc_ = chosen.has_value() && on;
 		selecting_knob_ = which_encoder;
+		if (chosen.has_value()) {
+			show_midi_cc(bind::MidiCcTurn{bind::MidiCcName{.name = chosen->name, .automated = chosen->automated}});
+		}
+		else if (!on && was_selecting) {
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		}
 	}
 	// A push that edited the instrument marks it, on a clip.
 	bind::WriteSink* const writes = port_of(ports_, &Ports::writes);

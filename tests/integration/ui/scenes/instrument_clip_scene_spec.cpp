@@ -2,6 +2,9 @@
 /// @brief `InstrumentClipScene` on fake ports: what it claims, what it draws opened on a clip, and what its edit pads
 ///        and the held notes' encoders ask of the model.
 
+#include "base/error.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
@@ -13,6 +16,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/shell/profile.h"
@@ -695,6 +699,35 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		held.set(ButtonId::Kit, true);
 		expect(f.button(ButtonId::Save, true, 1000, held)).to_be_true();
 		expect(f.clip_edits.calls).to_equal(std::vector<std::string>{"delete_unused_kit_rows 0"});
+	});
+
+	it("says what SHIFT, KIT and SAVE's sweep did: the rows deleted, that a row needs notes, or nothing", _ {
+		const auto said = [](bind::RowSweep sweep) {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			EditFixture f;
+			f.rows.kit = true;
+			f.clip_edits.sweep = sweep;
+			ButtonSet held = holding(ButtonId::Shift);
+			held.set(ButtonId::Kit, true);
+			(void)f.button(ButtonId::Save, true, 1000, held);
+			return popups.seen();
+		};
+		expect(said(bind::RowSweep::Deleted)).to_equal(std::vector<std::string>{
+		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS)});
+		expect(said(bind::RowSweep::NoNotes)).to_equal(std::vector<std::string>{
+		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES)});
+		expect(said(bind::RowSweep::NotAKit)).to_equal(std::vector<std::string>{});
+	});
+
+	it("shows the error the creator's new drum ran into, and closes the creator", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		EditFixture f;
+		f.rows.kit = true;
+		f.creator.error = bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)};
+		f.pad(ic::kAuditionColumn, true, 1000, {}, 1);
+		expect(f.button(ButtonId::Midi, true, 1050)).to_be_true();
+		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
+		expect(f.creator.calls.back()).to_equal(std::string{"adding off"});
 	});
 
 	it("starts the Drum Randomizer from its pad with LOAD held, and leaves the press to the edit pads otherwise", _ {

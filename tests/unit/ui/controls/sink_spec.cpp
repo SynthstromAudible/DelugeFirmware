@@ -83,9 +83,9 @@ public:
 		stuttering = begin;
 		return true;
 	}
-	bool midi_cc_select(const KnobFocus&, int32_t knob, bool on) override {
+	std::optional<MidiCcChoice> midi_cc_select(const KnobFocus&, int32_t knob, bool on) override {
 		selecting = on ? knob : -1;
-		return true;
+		return MidiCcChoice{};
 	}
 
 	project::ParamAddress written{};
@@ -152,7 +152,7 @@ describe sink("the controls' sink and facts", ${
 		expect(int{recording.mode_set}).to_equal(3);
 		expect(sink.stutter(KnobFocus{}, true)).to_be_true();
 		expect(recording.stuttering).to_be_true();
-		expect(sink.midi_cc_select(KnobFocus{}, 2, true)).to_be_true();
+		expect(sink.midi_cc_select(KnobFocus{}, 2, true).has_value()).to_be_true();
 		expect(recording.selecting).to_equal(2);
 	});
 	it("takes a learned knob's follow, take and absolute notice through the interface", _{

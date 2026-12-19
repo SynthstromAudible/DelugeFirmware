@@ -58,6 +58,7 @@
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
 #include "synth/modulation/cable.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/menu/context.h"
@@ -1321,6 +1322,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		(void)rig.knobs.handle(push, c.ctx);
 		expect(currentUIMode).to_equal(UI_MODE_SELECTING_MIDI_CC);
 		drain_notices();
+		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::PERSISTENT).has_value())
+		    .to_be_true("the CC's name, up while the push is held");
 		popups.clear();
 
 		rig.knobs.mod_button_action(3, true);
@@ -1331,6 +1334,39 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.mod_button_action(3, false);
 		expect(currentUIMode).to_equal(UI_MODE_NONE);
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
+		currentUIMode = UI_MODE_NONE;
+		deluge::test::make_current(nullptr);
+	});
+
+	it("takes the CC's name down when the knob's push is released", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		setRootUILowLevel(&instrumentClipRootView());
+		spec::SongFixture f = spec::make_midi_song();
+		deluge::test::make_current(f.song);
+		KnobRig rig;
+		rig.set_song(f.song);
+		rig.set_target_with_timeline(f.clip, false);
+		DirectCtx c{1000};
+		UiEvent push{};
+		push.kind = UiEvent::Kind::EncoderButton;
+		push.button = ButtonId::ModEnc1;
+		push.on = true;
+		(void)rig.knobs.handle(push, c.ctx);
+		drain_notices();
+		popups.clear();
+
+		push.on = false;
+		(void)rig.knobs.handle(push, c.ctx);
+		drain_notices();
+		expect(currentUIMode).to_equal(UI_MODE_NONE);
+		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
+
+		// A release with no select running takes nothing down.
+		popups.clear();
+		(void)rig.knobs.handle(push, c.ctx);
+		drain_notices();
+		expect(popups.seen()).to_equal(std::vector<std::string>{});
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
 	});
@@ -1355,23 +1391,23 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
-		expect(sink.midi_cc_select(focus, 1, true)).to_be_true();
+		expect(sink.midi_cc_select(focus, 1, true).has_value()).to_be_true();
 		expect(currentUIMode).to_equal(UI_MODE_SELECTING_MIDI_CC);
 		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
 		// A select already running takes no second press.
-		expect(sink.midi_cc_select(focus, 0, true)).to_be_false();
+		expect(sink.midi_cc_select(focus, 0, true).has_value()).to_be_false();
 		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
-		expect(sink.midi_cc_select(focus, 1, false)).to_be_false();
+		expect(sink.midi_cc_select(focus, 1, false).has_value()).to_be_false();
 		expect(currentUIMode).to_equal(UI_MODE_NONE);
 		// A release with no select running leaves a menu's mode alone.
 		currentUIMode = UI_MODE_HORIZONTAL_SCROLL;
-		expect(sink.midi_cc_select(focus, 1, false)).to_be_false();
+		expect(sink.midi_cc_select(focus, 1, false).has_value()).to_be_false();
 		expect(currentUIMode).to_equal(UI_MODE_HORIZONTAL_SCROLL);
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
 	});
 
-	it("draws the CC a knob sends and whether its lane is automated, for a CC, bend, aftertouch and the Y axis", _ {
+	it("names the CC a knob sends and whether its lane is automated, for a CC, bend, aftertouch and the Y axis", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		setRootUILowLevel(&instrumentClipRootView());
@@ -1419,17 +1455,20 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				if (pressed == automated) {
 					expected += "\n(automated)";
 				}
-				popups.clear();
-				expect(sink.midi_cc_select(focus, lane.knob, true)).to_be_true();
-				expect(popups.last_popup()).to_equal(expected);
-				expect(sink.midi_cc_select(focus, lane.knob, false)).to_be_false();
+				const std::optional<deluge::ui::controls::MidiCcChoice> chosen =
+				    sink.midi_cc_select(focus, lane.knob, true);
+				expect(chosen.has_value()).to_be_true();
+				if (chosen.has_value()) {
+					expect(chosen->name + (chosen->automated ? "\n(automated)" : "")).to_equal(expected);
+				}
+				expect(sink.midi_cc_select(focus, lane.knob, false).has_value()).to_be_false();
 			}
 		}
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
 	});
 
-	it("draws a CC whose lane is not made, and a knob that sends nothing, unautomated, and makes no lane", _ {
+	it("names a CC whose lane is not made, and a knob that sends nothing, unautomated, and makes no lane", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		setRootUILowLevel(&instrumentClipRootView());
@@ -1452,10 +1491,11 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		for (const auto& [knob, cc] : {std::pair{0, Cc{.kind = Cc::Kind::NUMBER, .number = 75}}, std::pair{1, Cc{}}}) {
 			etl::string<30> name;
 			instrument->appendCCName(name, MIDIInstrument::engineCcOf(cc));
-			popups.clear();
-			expect(sink.midi_cc_select(focus, knob, true)).to_be_true();
-			expect(popups.last_popup()).to_equal(std::string{name.c_str()});
-			expect(sink.midi_cc_select(focus, knob, false)).to_be_false();
+			const deluge::ui::controls::MidiCcChoice chosen =
+			    sink.midi_cc_select(focus, knob, true).value_or(deluge::ui::controls::MidiCcChoice{.name = "(none)"});
+			expect(chosen.name).to_equal(std::string{name.c_str()});
+			expect(chosen.automated).to_be_false();
+			expect(sink.midi_cc_select(focus, knob, false).has_value()).to_be_false();
 		}
 		if (ccs != nullptr) {
 			expect(ccs->params.getParamFromCC(75)).to_be_null("CC 75's param");
@@ -1464,7 +1504,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// A clip the song does not hold starts nothing.
 		deluge::ui::scenes::bind::KnobFocus elsewhere = focus;
 		std::get<deluge::ui::scenes::bind::MidiFocus>(elsewhere.owner).clip = deluge::project::ClipAddress{f.clip->id() + 1000};
-		expect(sink.midi_cc_select(elsewhere, 0, true)).to_be_false();
+		expect(sink.midi_cc_select(elsewhere, 0, true).has_value()).to_be_false();
 		expect(currentUIMode).to_equal(UI_MODE_NONE);
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);
@@ -1491,9 +1531,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// A held horizontal encoder over the choice: the release ends the choice and keeps the encoder's mode
 		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
-		expect(sink.midi_cc_select(focus, 1, true)).to_be_true();
+		expect(sink.midi_cc_select(focus, 1, true).has_value()).to_be_true();
 		enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
-		expect(sink.midi_cc_select(focus, 1, false)).to_be_false();
+		expect(sink.midi_cc_select(focus, 1, false).has_value()).to_be_false();
 		expect(currentUIMode).to_equal(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
 		currentUIMode = UI_MODE_NONE;
 		deluge::test::make_current(nullptr);

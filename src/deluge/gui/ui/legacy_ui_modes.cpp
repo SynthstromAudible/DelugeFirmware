@@ -4,6 +4,7 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
+#include "gui/views/performance_root.h"
 #include "hid/led/indicator_leds.h"
 
 import std.compat;
@@ -48,6 +49,14 @@ bool clip_minder_current() {
 
 bool clip_view_current() {
 	return instrumentClipIs(getCurrentUI());
+}
+
+bool automation_root_current() {
+	return automation_is(getRootUI());
+}
+
+bool performance_root_current() {
+	return getRootUI() == &performanceView;
 }
 
 bool knob_indicator_blinking() {
