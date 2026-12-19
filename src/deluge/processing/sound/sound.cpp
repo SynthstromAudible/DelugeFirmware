@@ -809,6 +809,9 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				range->sampleHolder.endMSec += reader.readTagOrAttributeValueInt();
 				reader.exitTag("endMilliseconds");
 			}
+			else {
+				reader.exitTag(tagName);
+			}
 		}
 		reader.exitTag("zone", true);
 	}

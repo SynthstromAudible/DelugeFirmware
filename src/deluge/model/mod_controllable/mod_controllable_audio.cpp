@@ -831,6 +831,9 @@ bool ModControllableAudio::readParamTagFromFile(Deserializer& reader, char const
 				                           readAutomationUpToPos);
 				reader.exitTag("trebleFrequency");
 			}
+			else {
+				reader.exitTag(tagName);
+			}
 		}
 		reader.exitTag("equalizer", true);
 	}
@@ -1054,6 +1057,9 @@ Error ModControllableAudio::readTagFromFile(Deserializer& reader, char const* ta
 				int32_t contents = reader.readTagOrAttributeValueInt();
 				stutterConfig.pingPong = static_cast<bool>(std::clamp(contents, 0_i32, 1_i32));
 				reader.exitTag("pingPong");
+			}
+			else {
+				reader.exitTag(tagName);
 			}
 		}
 		reader.exitTag("stutter", true);

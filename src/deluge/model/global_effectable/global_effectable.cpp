@@ -941,6 +941,9 @@ bool GlobalEffectable::readParamTagFromFile(Deserializer& reader, char const* ta
 				                           readAutomationUpToPos);
 				reader.exitTag("feedback");
 			}
+			else {
+				reader.exitTag(tagName);
+			}
 		}
 		reader.exitTag("delay", true);
 	}
@@ -964,6 +967,9 @@ bool GlobalEffectable::readParamTagFromFile(Deserializer& reader, char const* ta
 				                           readAutomationUpToPos);
 				reader.exitTag("morph");
 			}
+			else {
+				reader.exitTag(tagName);
+			}
 		}
 		reader.exitTag("lpf", true);
 	}
@@ -986,6 +992,9 @@ bool GlobalEffectable::readParamTagFromFile(Deserializer& reader, char const* ta
 				unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_HPF_MORPH,
 				                           readAutomationUpToPos);
 				reader.exitTag("morph");
+			}
+			else {
+				reader.exitTag(tagName);
 			}
 		}
 		reader.exitTag("hpf", true);
