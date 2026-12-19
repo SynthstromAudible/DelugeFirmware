@@ -335,6 +335,34 @@ ENGINE_UI_RE = (
 )
 NOTICE_RAISE_RE = r"\bnotify::notice(?:_\w+)?\("
 
+# The mixed shell-host adapters implement their `bind::` ports and nothing else: a popup, an LED, a timer, a redraw,
+# a UI open or a read of the UI stack is the calling scene's or a shell service's. The excludes are the shell-host glue
+# step A deletes (its root views, guest opens, composition root, the engine host), named file by file so that a new
+# file is counted; a file leaves the list when step A deletes it.
+SHELL_HOST_GLUE = (
+    "src/deluge/gui/ui/shell_host/engine_host.cpp",
+    "src/deluge/gui/ui/shell_host/engine_host.h",
+    "src/deluge/gui/ui/shell_host/guest_scenes.cpp",
+    "src/deluge/gui/ui/shell_host/host_ports.h",
+    "src/deluge/gui/ui/shell_host/load_browsers.cpp",
+    "src/deluge/gui/ui/shell_host/performance_root.cpp",
+    "src/deluge/gui/ui/shell_host/ports.cpp",
+    "src/deluge/gui/ui/shell_host/root_views.cpp",
+    "src/deluge/gui/ui/shell_host/save_browsers.cpp",
+    "src/deluge/gui/ui/shell_host/song_browsers.cpp",
+    "src/deluge/gui/ui/shell_host/song_menus.cpp",
+    "src/deluge/gui/ui/shell_host/view_actions.cpp",
+)
+# A notice raised, the display or the OLED driven, an LED, the pads, a UI timer, a redraw asked for.
+ADAPTER_PRESENTATION_RX = (
+    r"\bnotify::notice\w*\(|\bdisplay->|\bOLED::|\bindicator_leds::|\bPadLEDs::(?!flashCursor\b)"
+    r"|\buiTimerManager\.|\buiNeedsRendering\(|\brenderUIsForOled\("
+)
+# The UI stack read or changed, or the legacy UI mode read or written.
+ADAPTER_UI_STACK_RX = (
+    r"\b(?:getRootUI|getCurrentUI|openUI|changeRootUI)\(|\bcurrentUIMode\b"
+)
+
 RULES = [
     (
         # Lane (c): the engines hold no presentation and read no UI state; they raise outcomes.
@@ -1110,6 +1138,34 @@ RULES = [
         "symbol-or-include",
         r"^(?:extern\s+)?View\s+view\b|^class View\b|gui/views/view\.h\b",
         "2026-12-15-view-dissolve-design.md",
+    ),
+    (
+        "adapters-no-presentation",
+        ("src/deluge/gui/ui/shell_host/**", *SHELL_HOST_GLUE),
+        "symbol",
+        ADAPTER_PRESENTATION_RX,
+        "2026-12-16-gui-lane-b-adapters-design.md",
+    ),
+    (
+        "adapters-no-presentation",
+        ("src/deluge/gui/ui/browser_host.*",),
+        "symbol",
+        ADAPTER_PRESENTATION_RX,
+        "2026-12-16-gui-lane-b-adapters-design.md",
+    ),
+    (
+        "adapters-no-ui-stack",
+        ("src/deluge/gui/ui/shell_host/**", *SHELL_HOST_GLUE),
+        "symbol",
+        ADAPTER_UI_STACK_RX,
+        "2026-12-16-gui-lane-b-adapters-design.md",
+    ),
+    (
+        "adapters-no-ui-stack",
+        ("src/deluge/gui/ui/browser_host.*",),
+        "symbol",
+        ADAPTER_UI_STACK_RX,
+        "2026-12-16-gui-lane-b-adapters-design.md",
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.

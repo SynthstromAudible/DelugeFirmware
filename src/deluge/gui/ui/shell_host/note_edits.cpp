@@ -10,7 +10,6 @@
 
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "base/error.h"
-#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -22,13 +21,12 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -48,11 +46,12 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_readout.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 
 #include "base/error.h"
-#include "base/notify/notice_queue.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/note_edits.h"
@@ -152,28 +151,9 @@ struct SpanNotes {
 	return note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
 }
 
-/// @brief The readout a note turn last raised: its token and type, so the next detent finds whether it is still up.
-struct NotePopup {
-	deluge::base::notify::PopupToken token = 0;
-	PopupType type = PopupType::GENERAL;
-};
-NotePopup g_note_popup;
-
-/// @brief A readout raised, up until something takes it down.
-template <typename Text>
-void show_note_popup(Text text, PopupType type) {
-	g_note_popup = {.token = deluge::base::notify::notice_popup(text, static_cast<uint8_t>(type), true), .type = type};
-}
-
-/// @brief Whether the clip view's note popup is still up, and of @p type.
-[[nodiscard]] bool note_popup_of(PopupType type) {
-	return shell_host::note_popup_type() == static_cast<uint8_t>(type);
-}
-
-/// @brief Whether a probability, iterance or fill popup is up: a turn while one is changes the value it shows.
-[[nodiscard]] bool param_popup_up() {
-	return note_popup_of(PopupType::PROBABILITY) || note_popup_of(PopupType::ITERANCE)
-	       || note_popup_of(PopupType::FILL);
+/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
+[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
+	return deluge::gui::ui::shared_note_edit_session().readout();
 }
 
 /// @brief What a turn acts on, one entry per span it was given: a copy of the held press that reaches the span, or the
@@ -307,39 +287,6 @@ held_press_turn(::InstrumentClip& clip, std::span<const std::optional<note_edit:
 	                                      held == 1, change, changes);
 }
 
-/// @name The readouts: the popups a turn raises, each of its own type so the next detent finds it up
-/// @{
-void show_probability(int32_t probability, bool latched) {
-	std::array<char, 29> buffer{};
-	// a latched probability's value is its low seven bits
-	const int32_t percent = (probability > project::kProbabilityValueCount ? probability & 127 : probability) * 5;
-	(void)snprintf(buffer.data(), buffer.size(), latched ? "Probability %d%% latching" : "Probability %d%%",
-	               static_cast<int>(percent));
-	show_note_popup(std::string_view{buffer.data()}, PopupType::PROBABILITY);
-}
-
-void show_iterance(project::Iterance iterance) {
-	std::array<char, 29> buffer{};
-	(void)project::format_preset(iterance.preset_index(), buffer, "Iterance: ", " of ", project::Iterance::Label::LONG);
-	show_note_popup(std::string_view{buffer.data()}, PopupType::ITERANCE);
-}
-
-/// @return The word the fill popup shows for @p fill.
-[[nodiscard]] const char* fill_word(int32_t fill) {
-	if (fill == std::to_underlying(project::FillMode::FILL)) {
-		return "FILL";
-	}
-	if (fill == std::to_underlying(project::FillMode::NOT_FILL)) {
-		return "NOT FILL";
-	}
-	return "OFF";
-}
-
-void show_fill(int32_t fill) {
-	show_note_popup(std::string_view{fill_word(fill)}, PopupType::FILL);
-}
-/// @}
-
 /// @brief A velocity turn of @p offset detents on the notes @p notes reach: shown on its first detent, changed (one
 ///        SetNoteParams) while a popup shows or where the turn's surface shows the velocity as it changes. The held
 ///        presses take the velocity their notes now have, so a held note auditions at it, and the instrument's
@@ -347,7 +294,7 @@ void show_fill(int32_t fill) {
 void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	Targets targets = targets_for(notes);
 	// the automation view and the menu's editors show the velocity as it changes, so their first detent changes it
-	const bool changes = note_popup_up() || automation_current() || menu_note_editor_owns();
+	const bool changes = readout().up() || automation_current() || menu_note_editor_owns();
 	if (changes) {
 		deluge::edits::SetNoteParams edit{notes, {.param = project::NoteParam::VELOCITY, .offset = offset}};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -430,7 +377,7 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 	}
 	::InstrumentClip* clip = getCurrentInstrumentClip();
 	const bool in_note_editor = menu_note_editor_owns();
-	const bool changes = in_note_editor || param_popup_up();
+	const bool changes = in_note_editor || readout().param_showing();
 	std::optional<deluge::edits::NoteParamTurn> turn = deluge::edits::note_param_turn(*clip, notes, change, changes);
 	if (!turn) {
 		turn = held_press_turn(*clip, targets.presses, change, changes);
@@ -482,13 +429,13 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 	}
 	switch (change.param) {
 	case project::NoteParam::PROBABILITY:
-		show_probability(turn->shown, turn->latched);
+		readout().show_probability(turn->shown, turn->latched);
 		break;
 	case project::NoteParam::ITERANCE:
-		show_iterance(project::Iterance::from_packed(turn->shown));
+		readout().show_iterance(project::Iterance::from_packed(turn->shown));
 		break;
 	case project::NoteParam::FILL:
-		show_fill(turn->shown);
+		readout().show_fill(turn->shown);
 		break;
 	case project::NoteParam::VELOCITY:
 		break;
@@ -501,7 +448,7 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 /// @return The row's value after it; none for a row the clip does not hold and cannot make, or a refused change.
 std::optional<int32_t> turn_row(const project::RowAddress& row, const project::RowParamChange& change) {
 	const bool in_row_editor = menu_row_editor_owns();
-	const bool changes = in_row_editor || param_popup_up();
+	const bool changes = in_row_editor || readout().param_showing();
 	const std::optional<deluge::bridge::RowTarget> existing = row_for_edit(row, /*create=*/false);
 	const auto* pitch = std::get_if<project::PitchRow>(&row);
 	const ::InstrumentClip* clip = currentSong != nullptr ? getCurrentInstrumentClip() : nullptr;
@@ -550,13 +497,13 @@ std::optional<int32_t> turn_row(const project::RowAddress& row, const project::R
 	if (!in_row_editor) {
 		switch (change.param) {
 		case project::RowParam::PROBABILITY:
-			show_probability(value, false);
+			readout().show_probability(value, false);
 			break;
 		case project::RowParam::ITERANCE:
-			show_iterance(project::Iterance::from_packed(value));
+			readout().show_iterance(project::Iterance::from_packed(value));
 			break;
 		case project::RowParam::FILL:
-			show_fill(value);
+			readout().show_fill(value);
 			break;
 		}
 	}
@@ -651,23 +598,6 @@ public:
 
 } // namespace
 
-void own_note_popup(deluge::base::notify::PopupToken token) {
-	if (token != 0) {
-		g_note_popup = {.token = token, .type = PopupType::GENERAL};
-	}
-}
-
-bool note_popup_up() {
-	return deluge::base::notify::popup_up(g_note_popup.token);
-}
-
-std::optional<uint8_t> note_popup_type() {
-	if (!note_popup_up()) {
-		return std::nullopt;
-	}
-	return static_cast<uint8_t>(g_note_popup.type);
-}
-
 bind::NoteEdits& note_edits() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
 	static constinit HostNoteEdits host;
@@ -697,16 +627,16 @@ void show_velocity(ShownVelocity shown, int32_t change) {
 	const auto* velocity = std::get_if<uint8_t>(&*shown);
 	if (velocity == nullptr) {
 		// several notes of other velocities: no one value to show, only which way they went
-		show_note_popup(change >= 0 ? deluge::l10n::String::STRING_FOR_VELOCITY_INCREASED
-		                            : deluge::l10n::String::STRING_FOR_VELOCITY_DECREASED,
-		                PopupType::GENERAL);
+		readout().show(static_cast<uint16_t>(change >= 0 ? deluge::l10n::String::STRING_FOR_VELOCITY_INCREASED
+		                                                 : deluge::l10n::String::STRING_FOR_VELOCITY_DECREASED),
+		               deluge::ui::scenes::services::ReadoutKind::General);
 		return;
 	}
 	// the automation view's velocity editor draws the value itself
 	if (!automation_current()) {
 		std::array<char, 22> buffer{};
 		(void)snprintf(buffer.data(), buffer.size(), "Velocity: %d", static_cast<int>(*velocity));
-		show_note_popup(std::string_view{buffer.data()}, PopupType::GENERAL);
+		readout().show(std::string_view{buffer.data()}, deluge::ui::scenes::services::ReadoutKind::General);
 	}
 }
 
@@ -724,23 +654,11 @@ bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits:
 }
 
 std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset) {
-	const bool probability_up = note_popup_of(PopupType::PROBABILITY);
-	const bool iterance_up = note_popup_of(PopupType::ITERANCE);
-	if (probability_up || (!iterance_up && offset < 0)) {
-		return project::NoteParam::PROBABILITY;
-	}
-	if (iterance_up || offset > 0) {
-		return project::NoteParam::ITERANCE;
-	}
-	return std::nullopt;
+	return readout().probability_or_iterance(offset);
 }
 
 std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset) {
-	const std::optional<project::NoteParam> param = probability_or_iterance_turn(offset);
-	if (!param.has_value()) {
-		return std::nullopt;
-	}
-	return *param == project::NoteParam::PROBABILITY ? project::RowParam::PROBABILITY : project::RowParam::ITERANCE;
+	return readout().row_probability_or_iterance(offset);
 }
 
 void read_press_squares(::NoteRow& row, int32_t length, uint8_t y) {

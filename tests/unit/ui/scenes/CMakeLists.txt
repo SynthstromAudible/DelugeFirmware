@@ -5,6 +5,7 @@ deluge_specs_driver(scenes_specs TREES host
   SOURCES ${DELUGE_REPO_ROOT}/src/ui/scenes/browser/naming.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/automation/fold.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/note_edit_session.cpp
+          ${DELUGE_REPO_ROOT}/src/ui/scenes/services/note_readout.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/auditions.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/follow.cpp
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/load_save_presenter.cpp

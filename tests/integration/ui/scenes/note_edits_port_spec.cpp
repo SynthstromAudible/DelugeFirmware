@@ -33,6 +33,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_readout.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_root.h"
@@ -309,7 +310,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
 		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		display->popupText("Velocity: 90");
+		deluge::gui::ui::shared_note_edit_session().readout().show("Velocity: 90", deluge::ui::scenes::services::ReadoutKind::General);
 		const int32_t steps = undo_steps();
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
@@ -339,7 +340,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const project::NoteRowAddress high = row_with_notes(1, {{0, 100}});
 		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		display->popupText("Velocity: 80");
+		deluge::gui::ui::shared_note_edit_session().readout().show("Velocity: 80", deluge::ui::scenes::services::ReadoutKind::General);
 		const std::array spans{project::NoteSpan{.row = low, .pos = 0, .length = 0},
 		                       project::NoteSpan{.row = high, .pos = 0, .length = 0}};
 
@@ -404,7 +405,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
 		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		display->popupText("Probability 100%", PopupType::PROBABILITY);
+		deluge::gui::ui::shared_note_edit_session().readout().show("Probability 100%", deluge::ui::scenes::services::ReadoutKind::Probability);
 		const int32_t steps = undo_steps();
 		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
 
@@ -453,7 +454,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		row->fillValue = std::to_underlying(project::FillMode::FILL);
 		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		display->popupText("FILL", PopupType::FILL);
+		deluge::gui::ui::shared_note_edit_session().readout().show("FILL", deluge::ui::scenes::services::ReadoutKind::Fill);
 
 		deluge::gui::shell_host::change_row(one, {.param = project::RowParam::FILL, .offset = 1});
 

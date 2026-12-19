@@ -5,6 +5,7 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
+#include "ui/scenes/services/note_readout.h"
 
 import std.compat;
 
@@ -171,7 +172,15 @@ public:
 	[[nodiscard]] std::optional<NoteSurface> root_surface() const;
 	/// @}
 
-	/// @brief Everything back to its first state (a song loaded or cleared).
+	/// @name The readout
+	/// @{
+	/// @brief The note readout every note surface shows a held value in and asks about (`services/note_readout.h`).
+	[[nodiscard]] NoteReadout& readout() { return readout_; }
+	[[nodiscard]] const NoteReadout& readout() const { return readout_; }
+	/// @}
+
+	/// @brief Everything back to its first state (a song loaded or cleared), but the readout: the popup slot's, not
+	///        the song's.
 	void reset();
 
 private:
@@ -193,6 +202,7 @@ private:
 	base::FixedVector<EditPress, kMaxEditPresses> remembered_{};
 	std::optional<NoteSurface> root_{};
 	std::optional<NoteSurface> menu_{};
+	NoteReadout readout_{};
 };
 
 } // namespace deluge::ui::scenes::services

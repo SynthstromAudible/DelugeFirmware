@@ -27,11 +27,11 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/led/indicator_leds.h"
@@ -54,6 +54,8 @@
 #include "storage/load/randomize_drums.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_readout.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
@@ -68,6 +70,11 @@ import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {
+
+/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
+[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
+	return deluge::gui::ui::shared_note_edit_session().readout();
+}
 
 namespace bind = deluge::ui::scenes::bind;
 
@@ -145,7 +152,7 @@ public:
 		::InstrumentClip* ic = current_kit_clip(clip);
 		::Drum* drum = ic != nullptr ? drum_of(*ic, id) : nullptr;
 		const std::string name = drum != nullptr ? drum->getDrumName() : std::string{"NONE"};
-		shell_host::own_note_popup(deluge::base::notify::notice_popup(name.c_str(), 0, true));
+		readout().own(deluge::base::notify::notice_popup(name.c_str(), 0, true));
 		if (drum != nullptr && drum->type == DrumType::MIDI) {
 			indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);
 		}
@@ -165,7 +172,7 @@ public:
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 		}
 		// The name its press showed goes with the release.
-		if (shell_host::note_popup_up()) {
+		if (readout().up()) {
 			deluge::base::notify::notice_cancel_popup();
 		}
 	}

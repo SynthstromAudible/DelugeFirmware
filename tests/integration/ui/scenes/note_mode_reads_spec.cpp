@@ -37,12 +37,13 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_readout.h"
 #include "util/note_editor_open.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_pad_forward.h"
@@ -596,7 +597,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
-		expect(deluge::gui::shell_host::note_popup_up()).to_be_true();
+		expect(deluge::gui::ui::shared_note_edit_session().readout().up()).to_be_true();
 	});
 });
 
@@ -985,8 +986,8 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                   {.param = deluge::project::NoteParam::PROBABILITY, .offset = -1});
 		expect(edits.probability(*target)).to_equal(before);
-		expect(deluge::gui::shell_host::note_popup_type())
-		    .to_equal(std::optional<uint8_t>{static_cast<uint8_t>(PopupType::PROBABILITY)});
+		expect(deluge::gui::ui::shared_note_edit_session().readout().kind())
+		    .to_equal(std::optional{deluge::ui::scenes::services::ReadoutKind::Probability});
 	});
 
 	it("instrument_clip_view.cpp: a mute pad on another drum's row selects that row's drum", _ {
@@ -1057,8 +1058,8 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 
 		(void)root_input::button(deluge::hid::button::SYNC_SCALING, true);
 		expect(currentSong->isFillModeActive()).to_be_false();
-		expect(deluge::gui::shell_host::note_popup_type())
-		    .to_equal(std::optional<uint8_t>{static_cast<uint8_t>(PopupType::FILL)});
+		expect(deluge::gui::ui::shared_note_edit_session().readout().kind())
+		    .to_equal(std::optional{deluge::ui::scenes::services::ReadoutKind::Fill});
 		(void)root_input::button(deluge::hid::button::SYNC_SCALING, false);
 	});
 

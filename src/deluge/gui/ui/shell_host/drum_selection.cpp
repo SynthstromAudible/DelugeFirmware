@@ -9,7 +9,7 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/note_popup.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -20,6 +20,8 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_readout.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 import std;
@@ -27,6 +29,11 @@ import std;
 namespace deluge::gui::shell_host {
 
 namespace {
+
+/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
+[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
+	return deluge::gui::ui::shared_note_edit_session().readout();
+}
 
 namespace note_edit = deluge::gui::ui::note_edit;
 
@@ -98,7 +105,7 @@ void apply_midi_drum_selections() {
 }
 
 void show_drum_name(Drum* drum) {
-	own_note_popup(deluge::base::notify::notice_popup(drum != nullptr ? drum->getDrumName().c_str() : "NONE", 0, true));
+	readout().own(deluge::base::notify::notice_popup(drum != nullptr ? drum->getDrumName().c_str() : "NONE", 0, true));
 	// A MIDI or gate drum blinks its LED once
 	if (drum != nullptr && drum->type == DrumType::MIDI) {
 		indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);

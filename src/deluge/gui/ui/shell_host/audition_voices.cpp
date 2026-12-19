@@ -8,7 +8,6 @@
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
@@ -39,6 +38,8 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_readout.h"
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
@@ -54,6 +55,11 @@ import deluge.music.western;
 namespace deluge::gui::shell_host {
 
 namespace {
+
+/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
+[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
+	return deluge::gui::ui::shared_note_edit_session().readout();
+}
 
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
@@ -320,7 +326,7 @@ public:
 	void auditions_ended() override {
 		exitUIMode(UI_MODE_AUDITIONING);
 		// The clip view's note popup goes with the auditions, unless the automation view's held notes keep it.
-		if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED)) && note_popup_up()) {
+		if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED)) && readout().up()) {
 			deluge::base::notify::notice_cancel_popup();
 		}
 	}
@@ -504,7 +510,7 @@ void show_note_code(uint8_t y) {
 	}
 	::InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip->output->type != OutputType::KIT) {
-		own_note_popup(
+		readout().own(
 		    InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))));
 	}
 	else if (Drum* drum = static_cast<Kit*>(clip->output)->selected_drum(); drum != nullptr) {
