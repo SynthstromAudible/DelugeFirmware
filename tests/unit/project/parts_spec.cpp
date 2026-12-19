@@ -1,6 +1,8 @@
 // Records of shared parts: a record's copy shares every part and a write copies only the part it changes, and an undo
 // puts back, part by part, what a step changed, refusing where a part it changed has changed since.
 #include "project/containers.h"
+#include "project/controller_mapping.h"
+#include "project/doc_drum.h"
 #include "project/parts.h"
 
 #include "model_hooks_for_tests.h"
@@ -181,6 +183,29 @@ describe parts_spec_body("a record of shared parts", ${
 		R current = after;
 		current.id = 9;
 		expect(restore3(before, after, current).has_value()).to_be_false();
+	});
+
+	it("a write to a drum's name shares its instrument and controls", _ {
+		deluge::project::DocDrum drum;
+		drum.instrument.write().emplace();
+		const deluge::project::DocDrum copy = drum;
+		drum.identity.write().name = "KICK";
+		expect(&*drum.instrument).to_equal(&*copy.instrument);
+		expect(&*drum.controls).to_equal(&*copy.controls);
+		expect(copy.identity->name).to_equal(std::string{});
+	});
+
+	it("restores a drum part by part", _ {
+		deluge::project::DocDrum before;
+		before.identity.write().name = "A";
+		deluge::project::DocDrum after = before;
+		after.identity.write().name = "B";
+		deluge::project::DocDrum current = after;
+		current.controls.write().push_back(deluge::project::ControllerMapping{});
+		const auto restored = restore3(before, after, current);
+		expect(restored.has_value()).to_be_true();
+		expect(restored->identity->name).to_equal(std::string{"A"});
+		expect(&*restored->controls).to_equal(&*current.controls);
 	});
 
 	it("restores a map by key", _ {

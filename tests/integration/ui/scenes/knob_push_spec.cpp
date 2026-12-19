@@ -113,7 +113,7 @@ Outcome outcome_of(const Side& side, std::string text) {
 			}
 			if (slot->kind == deluge::project::SlotAddress::Kind::DRUM) {
 				if (const deluge::project::DocDrum* drum = model.drum_structure.find(slot->id)) {
-					out.controls = drum->controls;
+					out.controls = *drum->controls;
 				}
 			}
 			else if (const deluge::project::DocOutput* output = model.output_structure.find(slot->id)) {

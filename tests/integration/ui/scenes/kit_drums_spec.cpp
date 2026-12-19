@@ -93,7 +93,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		GateDrum* a = spec::add_drum<GateDrum>(f);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::AddKitRow add{deluge::project::TrackId{kit->id().value_or(0)}, 99,
-		                             deluge::project::DocDrum{.drum_type = deluge::project::DrumType::GATE}};
+		                             deluge::project::DocDrum::with_identity({.drum_type = deluge::project::DrumType::GATE})};
 		const Error applied = deluge::edits::apply(
 		    ctx, add,
 		    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED});
@@ -143,7 +143,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 			deluge::model::RecordOperation operation{f.song}; // the reconciler builds the drum at its end
 			const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			const auto added = deluge::edits::writes::add_kit_row(
-			    ctx, *kit, 1, deluge::project::DocDrum{.drum_type = DrumType::GATE});
+			    ctx, *kit, 1, deluge::project::DocDrum::with_identity({.drum_type = DrumType::GATE}));
 			expect(added.has_value()).to_be_true();
 			expect(kit->row_count()).to_equal(3);
 			expect(kit->drum_at(1)).to_be_null();

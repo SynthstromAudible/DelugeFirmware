@@ -5527,8 +5527,9 @@ void kitRowGesturesTarget(Song* song) {
 	// The flip of row 0 to the next drum no row plays: a spare one, added with no undo step
 	auto* kit = static_cast<Kit*>(clip->output);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::AddKitRow spare{deluge::project::TrackId{kit->id().value_or(0)}, INT32_MAX,
-	                               deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 3}};
+	deluge::edits::AddKitRow spare{
+	    deluge::project::TrackId{kit->id().value_or(0)}, INT32_MAX,
+	    deluge::project::DocDrum::with_identity({.drum_type = DrumType::GATE, .channel = 3})};
 	check(deluge::edits::apply(ctx, spare, nullptr) == Error::NONE && spare.id(), "row-flip: a spare drum");
 	const Drum* before = clip->noteRows[0].drum;
 	if (spare.id()) {
@@ -6715,8 +6716,9 @@ void kitRowEditsTarget(Song* song) {
 		return std::nullopt;
 	};
 
-	deluge::edits::AddKitRow addKit{track, INT32_MAX,
-	                                deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "ED"}};
+	deluge::edits::AddKitRow addKit{
+	    track, INT32_MAX,
+	    deluge::project::DocDrum::with_identity({.drum_type = DrumType::GATE, .channel = 2, .name = "ED"})};
 	check(deluge::edits::apply(ctx, addKit, kStep) == Error::NONE && addKit.id().has_value(), "kit-add: applies");
 	if (!addKit.id()) {
 		return;
@@ -6836,7 +6838,8 @@ void kitRowWritesTarget(Song* song) {
 	const int32_t before = drumCount(kit);
 
 	const auto added = deluge::edits::writes::add_kit_row(
-	    ctx, *kit, before, deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "WR"});
+	    ctx, *kit, before,
+	    deluge::project::DocDrum::with_identity({.drum_type = DrumType::GATE, .channel = 2, .name = "WR"}));
 	check(added.has_value(), "kit-row-writes: the row is added");
 	if (!added) {
 		return;
@@ -6949,7 +6952,8 @@ void kitSaveTarget(Song* song) {
 	auto* kit = static_cast<Kit*>(clip->output);
 	deluge::edits::Context ctx{*song, song->project};
 	const auto added = deluge::edits::writes::add_kit_row(
-	    ctx, *kit, 0, deluge::project::DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "UNUSED"});
+	    ctx, *kit, 0,
+	    deluge::project::DocDrum::with_identity({.drum_type = DrumType::GATE, .channel = 2, .name = "UNUSED"}));
 	check(added.has_value() && kit->drum_at(0) != nullptr && kit->drum_at(0)->id() == std::to_underlying(*added),
 	      "kit-save: an unplayed row leads the kit");
 	if (!added) {

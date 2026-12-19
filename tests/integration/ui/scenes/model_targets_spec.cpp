@@ -223,7 +223,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		auto* drum = spec::add_drum<MIDIDrum>(f);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			drum->writeDoc()->arp.reset(); // as a lane the song never recorded an arp for
+			drum->writeDoc()->arp.write().reset(); // as a lane the song never recorded an arp for
 		}
 		drum->arpSettings.numOctaves = 3;
 		const MenuContext ctx = clip_root(*f.song, f.clip);

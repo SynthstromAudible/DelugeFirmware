@@ -140,27 +140,29 @@ template <auto Project>
 [[nodiscard]] constexpr sch::FieldDesc drum_scalar(std::string_view key, sch::ScalarRule rule = {}) {
 	return sch::scalar_at<ConstDrumView, DrumView, Project>(key, rule);
 }
-inline constexpr auto kDrumControls = [](auto& view) -> auto& { return view.drum->controls; };
+inline constexpr auto kDrumControls = [](auto& view) -> auto& { return payload_of(view.drum->controls); };
 
 inline constexpr std::array kDrumCommonFields{
     drum_scalar<[](auto& view) -> auto& { return view.entry->id; }>("id"),
-    drum_scalar<[](auto& view) -> auto& { return view.drum->name; }>("name"),
+    drum_scalar<[](auto& view) -> auto& { return payload_of(view.drum->identity).name; }>("name"),
 };
 inline constexpr std::array kDrumArpField{
-    sch::optional_at<ConstDrumView, DrumView, [](auto& view) -> auto& { return view.drum->arp; }>("arp", kArp),
+    sch::optional_at<ConstDrumView, DrumView, [](auto& view) -> auto& { return payload_of(view.drum->arp); }>("arp",
+	                                                                                                          kArp),
 };
 inline constexpr std::array kSoundDrumOwnFields{
-    drum_scalar<[](auto& view) -> auto& { return view.drum->path; }>("folder"),
-    sch::optional_at<ConstDrumView, DrumView, [](auto& view) -> auto& { return view.drum->instrument; }>("instrument",
-	                                                                                                     kSlot),
+    drum_scalar<[](auto& view) -> auto& { return payload_of(view.drum->identity).path; }>("folder"),
+    sch::optional_at<ConstDrumView, DrumView, [](auto& view) -> auto& { return payload_of(view.drum->instrument); }>(
+        "instrument", kSlot),
     sch::list_with("controls", sch::kProjectedAccess<ConstDrumView, DrumView, kDrumControls>,
 	               *sch::kList<std::vector<ControllerMapping>>, kControl),
 };
 inline constexpr std::array kChannelDrumFields{
-    drum_scalar<[](auto& view) -> auto& { return view.drum->channel; }>("channel"),
+    drum_scalar<[](auto& view) -> auto& { return payload_of(view.drum->identity).channel; }>("channel"),
 };
 inline constexpr std::array kNoteDrumFields{
-    drum_scalar<[](auto& view) -> auto& { return view.drum->note; }>("note", {.min = 0, .max = 127}),
+    drum_scalar<[](auto& view) -> auto& { return payload_of(view.drum->identity).note; }>("note",
+	                                                                                      {.min = 0, .max = 127}),
 };
 
 /// A sound drum's param state, read after its id (a plugin field is read after the record's other keys).
@@ -176,7 +178,7 @@ inline constexpr auto kGateDrumFields = sch::join(kDrumCommonFields, kChannelDru
 static_assert(sch::keys_unique(kSoundDrumFields) && sch::keys_unique(kMidiDrumFields)
               && sch::keys_unique(kGateDrumFields));
 
-inline constexpr auto kDrumExtras = [](auto& view) -> auto& { return view.drum->extras; };
+inline constexpr auto kDrumExtras = [](auto& view) -> auto& { return payload_of(view.drum->extras); };
 
 } // namespace output_detail
 
@@ -199,7 +201,7 @@ inline constexpr std::array kDrumAlternatives{sch::Alternative{"sound", &kSoundD
 inline constexpr std::array kDrumTypes{DrumType::SOUND, DrumType::MIDI, DrumType::GATE};
 
 [[nodiscard]] inline std::size_t drum_kind(const ConstDrumView& view) {
-	return static_cast<std::size_t>(view.drum->drum_type);
+	return static_cast<std::size_t>(std::to_underlying(view.drum->identity->drum_type));
 }
 
 inline void for_each_drum(const ConstOutputView& kit, sch::FunctionRef<void(const ConstDrumView&)> visit) {
@@ -218,7 +220,7 @@ inline void clear_drums(OutputView& kit) {
 inline sch::Appended append_drum(OutputView& kit, std::size_t /*index*/, std::size_t kind,
                                  sch::FunctionRef<void(DrumView&)> fill) {
 	SongDocument::DrumEntry entry{.element = std::string{kDrumAlternatives[kind].word}};
-	DocDrum drum{.drum_type = kDrumTypes[kind]};
+	DocDrum drum = DocDrum::with_identity({.drum_type = kDrumTypes[kind]});
 	DrumView view{.entry = &entry, .drum = &drum, .sets = kit.sets, .baselines = kit.baselines};
 	fill(view);
 	if (kit.drums->contains(entry.id)) {

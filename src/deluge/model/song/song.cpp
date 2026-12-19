@@ -1462,13 +1462,14 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	drum->bindModel(project);
 	{
 		// The DocDrum is the authoritative store for name/channel/note: bound before the drum's tags are read
-		// (Kit::readDrumFromFile adopts first), so the name/channel/note tag reads write straight in. DocDrum's member
-		// initializers supply the MIDI/Sound defaults (channel 0, note 0); a gate drum's default of channel 2 is set
-		// here (the file's channel tag overwrites it for loaded gate drums; a runtime-created gate drum keeps 2).
+		// (Kit::readDrumFromFile adopts first), so the name/channel/note tag reads write straight in. DrumIdentity's
+		// member initializers supply the MIDI/Sound defaults (channel 0, note 0); a gate drum's default of channel 2 is
+		// set here (the file's channel tag overwrites it for loaded gate drums; a runtime-created gate drum keeps 2).
 		auto d = drum->writeDoc();
-		d->drum_type = drum->type;
+		deluge::project::DrumIdentity& identity = d->identity.write();
+		identity.drum_type = drum->type;
 		if (drum->type == DrumType::GATE) {
-			d->channel = 2;
+			identity.channel = 2;
 		}
 	}
 	drum->take_unbound_name(); // a preset read before the song held it
@@ -1477,7 +1478,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	}
 	if (!drum->doc()->arp) {
 		auto arp = deluge::bridge::arpRecordOf(drum->arpSettings, drum->type != DrumType::SOUND);
-		drum->writeDoc()->arp = std::move(arp);
+		drum->writeDoc()->arp.write() = std::move(arp);
 	}
 	// A sound drum binds its own state once it is part of the song. The double static_cast lands on the Sound base
 	// subobject of the SoundDrum.
@@ -1487,7 +1488,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		deluge::bridge::adoptSoundState(
 		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, *this);
 		auto controls = deluge::bridge::controlsOf(*sound);
-		drum->writeDoc()->controls = std::move(controls); // its knobs are its record's from now on
+		drum->writeDoc()->controls.write() = std::move(controls); // its knobs are its record's from now on
 	}
 	drum->projectRecord();
 	if (arrive) {
@@ -1503,7 +1504,7 @@ bool Song::bind_drum_record(Drum& drum) {
 	drum.bindModel(project);
 	if (!drum.doc()->arp) {
 		auto arp = deluge::bridge::arpRecordOf(drum.arpSettings, drum.type != DrumType::SOUND); // as adoptDrum
-		drum.writeDoc()->arp = std::move(arp);
+		drum.writeDoc()->arp.write() = std::move(arp);
 	}
 	if (drum.type == DrumType::SOUND && drum.doc()->instrument
 	    && drum.doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() != nullptr) {

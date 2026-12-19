@@ -86,9 +86,9 @@ describe owner_records("the engine's owner records", ${
 		const auto held = f.song->project.drum_structure.version(*drum->id());
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			drum->writeDoc()->note = static_cast<uint8_t>(before + 1);
+			drum->writeDoc()->identity.write().note = static_cast<uint8_t>(before + 1);
 		}
-		expect(std::pair{drum->note(), held->note}).to_equal(std::pair{static_cast<uint8_t>(before + 1), before});
+		expect(std::pair{drum->note(), held->identity->note}).to_equal(std::pair{static_cast<uint8_t>(before + 1), before});
 		spec::make_current(nullptr);
 	});
 
@@ -99,9 +99,9 @@ describe owner_records("the engine's owner records", ${
 		const auto held = f.song->project.drum_structure.version(*drum->id());
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			drum->writeDoc()->channel = static_cast<uint8_t>(before + 1);
+			drum->writeDoc()->identity.write().channel = static_cast<uint8_t>(before + 1);
 		}
-		expect(std::pair{drum->channel(), held->channel}).to_equal(std::pair{static_cast<uint8_t>(before + 1), before});
+		expect(std::pair{drum->channel(), held->identity->channel}).to_equal(std::pair{static_cast<uint8_t>(before + 1), before});
 		spec::make_current(nullptr);
 	});
 
@@ -189,7 +189,7 @@ describe owner_records("the engine's owner records", ${
 		{
 			// A write the drum is told of before it lands, as a row no kit of the song's lists holds is never told
 			const LaneWriteScope scope{LaneWrite::Undo};
-			f.song->project.drum_structure.writable(*drum->id())->note = note;
+			f.song->project.drum_structure.writable(*drum->id())->identity.write().note = note;
 		}
 		f.song->adoptDrum(drum);
 		expect(drum->note()).to_equal(note);
@@ -204,12 +204,12 @@ describe owner_records("the engine's owner records", ${
 		expect(outgoing->id()).to_equal(current->id(), "the two songs' rows share an id");
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			current->writeDoc()->name = "kept";
+			current->writeDoc()->identity.write().name = "kept";
 		}
 		spec::make_current(b.song);
 		a.song->removeDocDrum(outgoing);
 		expect(a.song->project.drum_structure.find(*outgoing->id())).to_be_null();
-		expect(b.song->project.drum_structure.find(*current->id())->name).to_equal(std::string{"kept"});
+		expect(b.song->project.drum_structure.find(*current->id())->identity->name).to_equal(std::string{"kept"});
 		spec::make_current(nullptr);
 	});
 

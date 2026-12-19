@@ -39,13 +39,13 @@ uint8_t NonAudioDrum::channel() const {
 }
 
 void NonAudioDrum::setChannel(uint8_t newChannel) {
-	writeDoc()->channel = newChannel;
+	writeDoc()->identity.write().channel = newChannel;
 	channel_ = newChannel;
 }
 
 void NonAudioDrum::projectRecord() {
 	if (const deluge::project::DocDrum* record = doc()) {
-		channel_ = record->channel;
+		channel_ = record->identity->channel;
 	}
 }
 
@@ -59,7 +59,7 @@ void NonAudioDrum::killAllVoices() {
 bool NonAudioDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder) {
 	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
 	    && whichModEncoder == 0) {
-		return modChange(modelStack, offset, &channelEncoderCurrentOffset, &deluge::project::DocDrum::channel,
+		return modChange(modelStack, offset, &channelEncoderCurrentOffset, &deluge::project::DrumIdentity::channel,
 		                 getNumChannels());
 	}
 	return false;
@@ -68,7 +68,7 @@ bool NonAudioDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, i
 extern int16_t zeroMPEValues[];
 
 bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
-                             uint8_t deluge::project::DocDrum::* field, int32_t numValues) {
+                             uint8_t deluge::project::DrumIdentity::* field, int32_t numValues) {
 	*encoderOffset += offset;
 
 	int32_t valueChange;
@@ -89,7 +89,7 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 
 	*encoderOffset = 0;
 
-	int32_t newValue = static_cast<int32_t>(doc()->*field) + valueChange;
+	int32_t newValue = static_cast<int32_t>((*doc()->identity).*field) + valueChange;
 	if (newValue < 0) {
 		newValue += numValues;
 	}
@@ -101,7 +101,7 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 		// A knob turn on a drum's channel or note: no Edit records it yet, and the history stays
 		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 		auto record = writeDoc();
-		(*record).*field = static_cast<uint8_t>(newValue);
+		record->identity.write().*field = static_cast<uint8_t>(newValue);
 	}
 	projectRecord();
 
@@ -137,7 +137,7 @@ bool NonAudioDrum::readDrumTagFromFile(Deserializer& reader, char const* tagName
 		}
 		reader.match('}'); // End arpeggiator value object.
 		if (doc() != nullptr) {
-			writeDoc()->arp = deluge::bridge::arpRecordOf(arpSettings, true);
+			writeDoc()->arp.write() = deluge::bridge::arpRecordOf(arpSettings, true);
 		}
 	}
 	else if (Drum::readDrumTagFromFile(reader, tagName)) {}

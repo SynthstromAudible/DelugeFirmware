@@ -169,7 +169,8 @@ project::TrackId kit_track() {
 
 /// @brief Adds a gate drum's row to the current kit, at its top, in a step of its own. @return Its id.
 project::KitRowId add_gate_row() {
-	deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum{.drum_type = project::DrumType::GATE}};
+	deluge::edits::AddKitRow add{kit_track(), 99,
+	                             project::DocDrum::with_identity({.drum_type = project::DrumType::GATE})};
 	(void)in_new_step(add);
 	return add.id().value_or(project::KitRowId{0});
 }
@@ -389,7 +390,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("the reconciler's writes in a recorded edit hold no version", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum{.drum_type = project::DrumType::GATE}};
+		deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum::with_identity({.drum_type = project::DrumType::GATE})};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		project::VersionCapture frame{currentSong->project};
 		{

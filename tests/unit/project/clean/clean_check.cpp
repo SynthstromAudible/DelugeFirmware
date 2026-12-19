@@ -131,7 +131,7 @@ R held_by_a_format(R document) {
 		forget_recall(output.instrument.write());
 	}
 	for (auto& [id, drum] : document.drums) {
-		forget_recall(drum.instrument);
+		forget_recall(drum.instrument.write());
 	}
 	return document;
 }

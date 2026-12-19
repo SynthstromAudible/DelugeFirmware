@@ -46,16 +46,16 @@ import std.compat;
 #include <cstring>
 
 const std::string& SoundDrum::path() const {
-	return doc() != nullptr ? doc()->path : unbound_path_;
+	return doc() != nullptr ? doc()->identity->path : unbound_path_;
 }
 
 void SoundDrum::set_path(std::string path) {
-	(doc() != nullptr ? writeDoc()->path : unbound_path_) = std::move(path);
+	(doc() != nullptr ? writeDoc()->identity.write().path : unbound_path_) = std::move(path);
 }
 
 void SoundDrum::take_unbound_path() {
-	if (doc() != nullptr && doc()->path.empty() && !unbound_path_.empty()) {
-		writeDoc()->path = std::move(unbound_path_);
+	if (doc() != nullptr && doc()->identity->path.empty() && !unbound_path_.empty()) {
+		writeDoc()->identity.write().path = std::move(unbound_path_);
 	}
 	unbound_path_.clear();
 }
@@ -164,7 +164,7 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 	// Main's keys of a drum (its choke group) belong to it in a kit, never to the row saved on its own as a synth
 	if (doc() != nullptr) {
 		auto attributes = deluge::serialization::Value::make_map();
-		deluge::project::write_main_keys(doc()->extras, deluge::project::MainKeyHome::Drum, attributes, attributes);
+		deluge::project::write_main_keys(*doc()->extras, deluge::project::MainKeyHome::Drum, attributes, attributes);
 		writer.writeValue(attributes);
 	}
 
@@ -189,13 +189,13 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	const Error error = Sound::readFromFile(reader, modelStack, readAutomationUpToPos, &arpSettings);
 	if (error == Error::NONE && doc() != nullptr && element != nullptr) {
-		deluge::project::keep_main_keys(*element, deluge::project::MainKeyHome::Drum, writeDoc()->extras);
+		deluge::project::keep_main_keys(*element, deluge::project::MainKeyHome::Drum, writeDoc()->extras.write());
 	}
 	if (error == Error::NONE && doc() != nullptr) {
 		// Adopted before it was read, so its record takes what the read settled now.
 		deluge::bridge::adoptSoundState(
 		    *this, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *id()}, *song);
-		writeDoc()->arp = deluge::bridge::arpRecordOf(arpSettings, false);
+		writeDoc()->arp.write() = deluge::bridge::arpRecordOf(arpSettings, false);
 	}
 	return error;
 }
