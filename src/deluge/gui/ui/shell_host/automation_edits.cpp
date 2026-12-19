@@ -11,7 +11,6 @@
 
 #include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/note_edits.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
 
@@ -57,7 +56,6 @@
 #include "processing/players/playing_value.h"
 #include "project/clip_address.h"
 #include "project/interpolation.h"
-#include "project/note_params.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
@@ -534,14 +532,6 @@ public:
 		edits::trackSettingFor(*clip->output, "ccLabels/" + std::to_string(cc),
 		                       serialization::Value::make_text(std::string{name}));
 		return true;
-	}
-
-	[[nodiscard]] std::optional<project::NoteParam> probability_or_iterance(int32_t offset) const override {
-		return probability_or_iterance_turn(offset);
-	}
-
-	[[nodiscard]] std::optional<project::RowParam> row_probability_or_iterance(int32_t offset) const override {
-		return probability_or_iterance_row_turn(offset);
 	}
 
 	/// The clipboard emptied.

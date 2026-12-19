@@ -134,6 +134,8 @@ add_library(deluge_ui_scenes STATIC
     services/note_edit_session.cpp
     # The note popup the note-editing scenes show a held value in. See services/note_readout.h.
     services/note_readout.cpp
+    # The note and row param turns every note surface takes. See services/note_turns.h.
+    services/note_turns.cpp
     # The tempo encoder's quantize gesture. See `services/quantize_gesture.h`.
     services/quantize_gesture.cpp
     services/track_ops.cpp

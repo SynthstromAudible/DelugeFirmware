@@ -112,12 +112,15 @@ struct RecordingNoteEdits final : bind::NoteEdits {
 		calls.push_back("fill " + describe(notes));
 		return find(fills, notes);
 	}
-	void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change) override {
-		std::string line = std::format("change_notes {}", param_name(change.param));
-		for (const project::NoteSpan& span : notes) {
-			line += " " + describe(span);
-		}
-		calls.push_back(line + " " + describe_change(change));
+	bind::SeenVelocity turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset,
+	                                 bind::TurnWrite write) override {
+		record_notes(notes, {.param = project::NoteParam::VELOCITY, .offset = offset}, write);
+		return std::nullopt;
+	}
+	std::optional<bind::TurnValue> change_notes(std::span<const project::NoteSpan> notes,
+	                                            project::NoteParamChange change, bind::TurnWrite write) override {
+		record_notes(notes, change, write);
+		return std::nullopt;
 	}
 	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowAddress row) const override {
 		calls.push_back("row_probability " + describe(row));
@@ -135,15 +138,29 @@ struct RecordingNoteEdits final : bind::NoteEdits {
 		calls.push_back("row_direction " + describe(row));
 		return find(row_directions, row);
 	}
-	void change_row(project::RowAddress row, project::RowParamChange change) override {
-		calls.push_back(
-		    std::format("change_row {} {} {}", row_param_name(change.param), describe(row), describe_change(change)));
+	std::expected<std::optional<bind::TurnValue>, bind::TurnError>
+	change_row(project::RowAddress row, project::RowParamChange change, bind::TurnWrite write) override {
+		calls.push_back(std::format("change_row {} {} {}{}", row_param_name(change.param), describe(row),
+		                            describe_change(change), write_name(write)));
+		return std::optional<bind::TurnValue>{};
 	}
 	void set_row_direction(project::RowAddress row, project::SequenceDirection direction) override {
 		calls.push_back(std::format("set_row_direction {} {}", describe(row), project::to_string(direction)));
 	}
 
 private:
+	/// @return " read" or " change", the tail of a turn's line.
+	[[nodiscard]] static std::string_view write_name(bind::TurnWrite write) {
+		return write == bind::TurnWrite::Change ? " change" : " read";
+	}
+	void record_notes(std::span<const project::NoteSpan> notes, const project::NoteParamChange& change,
+	                  bind::TurnWrite write) {
+		std::string line = std::format("change_notes {}", param_name(change.param));
+		for (const project::NoteSpan& span : notes) {
+			line += " " + describe(span);
+		}
+		calls.push_back(line + " " + describe_change(change) + std::string{write_name(write)});
+	}
 	template <typename Key, typename Value>
 	[[nodiscard]] static std::optional<Value> find(const std::map<Key, Value>& map, const Key& key) {
 		const auto it = map.find(key);

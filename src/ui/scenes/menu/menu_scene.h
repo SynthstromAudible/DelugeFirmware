@@ -217,6 +217,8 @@ public:
 	/// @brief Whether, this visit, a scene the menu pushed for an item refused its enter (the browser or the recorder):
 	///        legacy's failed `openUI(...)`, after which the drum creator opens the editor. Reset by `open`.
 	[[nodiscard]] bool pushed_scene_refused() const { return pushed_scene_refused_; }
+	/// @brief Whether the menu is on the scene stack: from an accepted `on_enter` (or a resume) to `on_exit`.
+	[[nodiscard]] bool on_stack() const { return stacked_; }
 	/// @brief Whether AFFECT ENTIRE is this menu's hold rather than the clip's toggle: a kit row's menu
 	///        (`editingKitRow()`) on an item that uses it (`menu::uses_affect_entire`).
 	bool takes_affect_entire() const;

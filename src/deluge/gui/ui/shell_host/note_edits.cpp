@@ -1,9 +1,7 @@
 /// @file
-/// @brief The host's NoteEdits: reads by address from the song's rows and notes, and the note and row value gestures
-///        whole. Every caller of a note's or a row's value change (the clip views' held-note and held-audition
-///        encoders, the fill button, the menu's note and note-row editors through the port) comes here, so each turn
-///        has this one body: the first-turn gate, the value from the model's turn queries, the Edit, the readout, and
-///        the held presses following their notes.
+/// @brief The host's NoteEdits: reads by address from the song's rows and notes, and the note and row value turns.
+///        A turn reads or changes as its caller says (`services/note_turns.h` decides, and shows what it reads): the
+///        value from the model's turn queries, the Edit, and the held presses following their notes.
 ///
 /// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
 /// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
@@ -16,17 +14,12 @@
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
-#include "gui/ui/shell_host/velocity_edits.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
-#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -46,10 +39,7 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-#include "ui/scenes/services/note_edit_session.h"
-#include "ui/scenes/services/note_readout.h"
 #include "util/note_editor_open.h"
-#include "util/notify.h"
 
 #include "base/error.h"
 #include "project/topology/ids.h"
@@ -140,20 +130,9 @@ struct SpanNotes {
 	return std::nullopt;
 }
 
-/// @brief Whether the menu's note editor or note-row editor lies over the root.
-[[nodiscard]] bool menu_note_editor_owns() {
-	const std::optional<note_edit::Surface> owner = note_edit::owner();
-	return owner == note_edit::Surface::MENU_NOTE || owner == note_edit::Surface::MENU_NOTE_ROW;
-}
-
 /// @brief Whether the menu's note-row editor lies over the root.
 [[nodiscard]] bool menu_row_editor_owns() {
 	return note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
-}
-
-/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
-[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
-	return deluge::gui::ui::shared_note_edit_session().readout();
 }
 
 /// @brief What a turn acts on, one entry per span it was given: a copy of the held press that reaches the span, or the
@@ -287,14 +266,23 @@ held_press_turn(::InstrumentClip& clip, std::span<const std::optional<note_edit:
 	                                      held == 1, change, changes);
 }
 
-/// @brief A velocity turn of @p offset detents on the notes @p notes reach: shown on its first detent, changed (one
-///        SetNoteParams) while a popup shows or where the turn's surface shows the velocity as it changes. The held
-///        presses take the velocity their notes now have, so a held note auditions at it, and the instrument's
-///        default velocity follows the one shown.
-void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
+/// @return @p seen once the turn has also seen a note of @p velocity: that velocity when it had seen none, the same
+///         when equal, else mixed.
+[[nodiscard]] bind::SeenVelocity seen_velocity(bind::SeenVelocity seen, uint8_t velocity) {
+	if (!seen.has_value()) {
+		return bind::SeenVelocity{velocity};
+	}
+	const auto* one = std::get_if<uint8_t>(&*seen);
+	return one != nullptr && *one == velocity ? seen : bind::SeenVelocity{bind::MixedVelocities{}};
+}
+
+/// @brief A velocity turn of @p offset detents on the notes @p notes reach: read, or changed (one SetNoteParams) when
+///        @p write says. The held presses take the velocity their notes now have, so a held note auditions at it, and
+///        the instrument's default velocity follows the one read.
+/// @return The velocity read.
+bind::SeenVelocity turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset, bind::TurnWrite write) {
 	Targets targets = targets_for(notes);
-	// the automation view and the menu's editors show the velocity as it changes, so their first detent changes it
-	const bool changes = readout().up() || automation_current() || menu_note_editor_owns();
+	const bool changes = write == bind::TurnWrite::Change;
 	if (changes) {
 		deluge::edits::SetNoteParams edit{notes, {.param = project::NoteParam::VELOCITY, .offset = offset}};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -303,11 +291,11 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 		                                                    .addition = ActionAddition::ALLOWED,
 		                                                    .require_step = true})
 		    != Error::NONE) {
-			return;
+			return std::nullopt;
 		}
 	}
 
-	ShownVelocity shown;
+	bind::SeenVelocity shown;
 	for (size_t i = 0; i < note_edit::kSlots; i++) {
 		if (!targets.presses[i].has_value()) {
 			continue;
@@ -323,7 +311,7 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 				int32_t index = found->first;
 				for (Note* note = found->row->notes.tryGet(index);
 				     note != nullptr && note_edit::in_span(note->pos, span); note = found->row->notes.tryGet(++index)) {
-					shown = shown_velocity(shown, static_cast<uint8_t>(note->getVelocity()));
+					shown = seen_velocity(shown, static_cast<uint8_t>(note->getVelocity()));
 					sum += note->getVelocity();
 					++count;
 				}
@@ -336,7 +324,7 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 			if (changes) {
 				press.velocity = static_cast<uint8_t>(std::clamp<int32_t>(press.velocity + offset, 1, 127));
 			}
-			shown = shown_velocity(shown, press.velocity);
+			shown = seen_velocity(shown, press.velocity);
 		}
 		// A read square shows the turned notes' velocity; an unread one stays unread
 		if (const std::optional<uint8_t> slot = targets.slots[i]; slot && press_squares[*slot].velocity) {
@@ -346,12 +334,6 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	}
 	store(targets);
 
-	if (deluge::gui::ui::noteModeVelocityShown()) {
-		deluge::gui::ui::noteModeReadValueAgain(); // the menu's velocity value shows it
-	}
-	else {
-		show_velocity(shown, offset);
-	}
 	// new notes take the velocity shown; a turn that saw no note leaves the default at 0, as main's does
 	if (!shown.has_value()) {
 		getCurrentInstrument()->setDefaultVelocity(0);
@@ -360,15 +342,17 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 		getCurrentInstrument()->setDefaultVelocity(*velocity);
 	}
 	auditions().reassess_all(current_audition_clip());
+	return shown;
 }
 
-/// @brief A probability, iterance or fill turn on the notes @p notes reach: shown on its first detent, changed (one
-///        SetNoteParams) while its popup shows or in the menu's editor. Held presses whose notes are gone turn their
-///        own values, in a step of no change.
-void turn_note_params(std::span<const project::NoteSpan> notes, const project::NoteParamChange& change) {
+/// @brief A probability, iterance or fill turn on the notes @p notes reach: read, or changed (one SetNoteParams) when
+///        @p write says. Held presses whose notes are gone turn their own values, in a step of no change.
+/// @return The value read after the turn; none with no held press to turn, or a refused change.
+std::optional<bind::TurnValue> turn_note_params(std::span<const project::NoteSpan> notes,
+                                                const project::NoteParamChange& change, bind::TurnWrite write) {
 	Targets targets = targets_for(notes);
 	if (std::ranges::none_of(targets.presses, [](const auto& target) { return target.has_value(); })) {
-		return;
+		return std::nullopt;
 	}
 	for (auto& target : targets.presses) {
 		if (target.has_value()) {
@@ -376,19 +360,18 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 		}
 	}
 	::InstrumentClip* clip = getCurrentInstrumentClip();
-	const bool in_note_editor = menu_note_editor_owns();
-	const bool changes = in_note_editor || readout().param_showing();
+	const bool changes = write == bind::TurnWrite::Change;
 	std::optional<deluge::edits::NoteParamTurn> turn = deluge::edits::note_param_turn(*clip, notes, change, changes);
 	if (!turn) {
 		turn = held_press_turn(*clip, targets.presses, change, changes);
 		if (!turn) {
 			store(targets);
-			return;
+			return std::nullopt;
 		}
 		if (changes) {
 			if (actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED) == nullptr) {
 				store(targets);
-				return;
+				return std::nullopt;
 			}
 			for (auto& target : targets.presses) {
 				if (target.has_value()) {
@@ -406,7 +389,7 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 		                                                    .require_step = true})
 		    != Error::NONE) {
 			store(targets);
-			return;
+			return std::nullopt;
 		}
 		// the presses take their notes' values, which the menu's editor and the next turn read
 		for (auto& target : targets.presses) {
@@ -424,31 +407,18 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 		}
 	}
 	store(targets);
-	if (in_note_editor) {
-		return; // the editor shows the value
-	}
-	switch (change.param) {
-	case project::NoteParam::PROBABILITY:
-		readout().show_probability(turn->shown, turn->latched);
-		break;
-	case project::NoteParam::ITERANCE:
-		readout().show_iterance(project::Iterance::from_packed(turn->shown));
-		break;
-	case project::NoteParam::FILL:
-		readout().show_fill(turn->shown);
-		break;
-	case project::NoteParam::VELOCITY:
-		break;
-	}
+	return bind::TurnValue{.value = turn->shown, .latched = turn->latched};
 }
 
-/// @brief A row param turn on @p row: shown on its first detent, changed (one SetRowParams, which makes a pitch's row)
-///        while its popup shows or in the menu's row editor, where a held turn extends its step; elsewhere a turn
-///        joins the step only while no time has passed.
-/// @return The row's value after it; none for a row the clip does not hold and cannot make, or a refused change.
-std::optional<int32_t> turn_row(const project::RowAddress& row, const project::RowParamChange& change) {
+/// @brief A row param turn on @p row: read, or changed (one SetRowParams, which makes a pitch's row) when @p write
+///        says. In the menu's row editor a held turn extends its step; elsewhere a turn joins the step only while no
+///        time has passed.
+/// @return The row's value after it; none for a row the clip does not hold and cannot make, or a refused change; the
+///         error when the change ran out of memory.
+std::expected<std::optional<int32_t>, Error> turn_row(const project::RowAddress& row,
+                                                      const project::RowParamChange& change, bind::TurnWrite write) {
 	const bool in_row_editor = menu_row_editor_owns();
-	const bool changes = in_row_editor || readout().param_showing();
+	const bool changes = write == bind::TurnWrite::Change;
 	const std::optional<deluge::bridge::RowTarget> existing = row_for_edit(row, /*create=*/false);
 	const auto* pitch = std::get_if<project::PitchRow>(&row);
 	const ::InstrumentClip* clip = currentSong != nullptr ? getCurrentInstrumentClip() : nullptr;
@@ -467,7 +437,7 @@ std::optional<int32_t> turn_row(const project::RowAddress& row, const project::R
 		    .require_step = true};
 		if (const Error error = deluge::edits::apply(ctx, edit, opening); error != Error::NONE) {
 			if (error == Error::INSUFFICIENT_RAM) {
-				deluge::base::notify::notice(error);
+				return std::unexpected{error};
 			}
 			return std::nullopt;
 		}
@@ -494,32 +464,7 @@ std::optional<int32_t> turn_row(const project::RowAddress& row, const project::R
 		}
 		value = deluge::edits::row_param_turn(current, change, /*changes=*/false);
 	}
-	if (!in_row_editor) {
-		switch (change.param) {
-		case project::RowParam::PROBABILITY:
-			readout().show_probability(value, false);
-			break;
-		case project::RowParam::ITERANCE:
-			readout().show_iterance(project::Iterance::from_packed(value));
-			break;
-		case project::RowParam::FILL:
-			readout().show_fill(value);
-			break;
-		}
-	}
 	return value;
-}
-
-/// @brief @p change as its caller's surface takes it: the menu's editors stop a fill at its last mode.
-[[nodiscard]] project::NoteParamChange note_change_here(project::NoteParamChange change) {
-	change.wraps = !menu_note_editor_owns();
-	return change;
-}
-
-/// @brief @p change as its caller's surface takes it: the menu's row editor stops a fill at its last mode.
-[[nodiscard]] project::RowParamChange row_change_here(project::RowParamChange change) {
-	change.wraps = !menu_row_editor_owns();
-	return change;
 }
 
 class HostNoteEdits final : public bind::NoteEdits {
@@ -548,12 +493,17 @@ public:
 		return note != nullptr ? std::optional{static_cast<project::FillMode>(note->getFill())} : std::nullopt;
 	}
 
-	void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change) override {
+	bind::SeenVelocity turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset,
+	                                 bind::TurnWrite write) override {
+		return shell_host::turn_velocity(notes, offset, write);
+	}
+
+	std::optional<bind::TurnValue> change_notes(std::span<const project::NoteSpan> notes,
+	                                            project::NoteParamChange change, bind::TurnWrite write) override {
 		if (change.param == project::NoteParam::VELOCITY) {
-			turn_velocity(notes, change.offset);
-			return;
+			return std::nullopt; // a velocity turn is `turn_velocity`'s
 		}
-		turn_note_params(notes, note_change_here(change));
+		return turn_note_params(notes, change, write);
 	}
 
 	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowAddress row) const override {
@@ -576,12 +526,20 @@ public:
 		return found != nullptr ? std::optional{found->sequenceDirectionMode()} : std::nullopt;
 	}
 
-	void change_row(project::RowAddress row, project::RowParamChange change) override {
-		// the row editor's fill: a row's fill changes which of its notes fill mode plays, which the grid shows
-		if (turn_row(row, row_change_here(change)).has_value() && change.param == project::RowParam::FILL
-		    && currentSong->isFillModeActive()) {
+	std::expected<std::optional<bind::TurnValue>, bind::TurnError>
+	change_row(project::RowAddress row, project::RowParamChange change, bind::TurnWrite write) override {
+		const std::expected<std::optional<int32_t>, Error> value = turn_row(row, change, write);
+		if (!value.has_value()) {
+			return std::unexpected{bind::TurnError{.code = static_cast<int16_t>(value.error())}};
+		}
+		if (!value->has_value()) {
+			return std::optional<bind::TurnValue>{};
+		}
+		// a row's fill changes which of its notes fill mode plays, which the grid shows
+		if (change.param == project::RowParam::FILL && currentSong->isFillModeActive()) {
 			redraw_clip_grid();
 		}
+		return std::optional{bind::TurnValue{.value = **value}};
 	}
 
 	void set_row_direction(project::RowAddress row, project::SequenceDirection direction) override {
@@ -604,42 +562,6 @@ bind::NoteEdits& note_edits() {
 	return host;
 }
 
-void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change) {
-	note_edits().change_notes(notes, change);
-}
-
-void change_row(project::RowAddress row, project::RowParamChange change) {
-	(void)turn_row(row, row_change_here(change));
-}
-
-ShownVelocity shown_velocity(ShownVelocity shown, uint8_t velocity) {
-	if (!shown.has_value()) {
-		return ShownVelocity{velocity};
-	}
-	const auto* seen = std::get_if<uint8_t>(&*shown);
-	return seen != nullptr && *seen == velocity ? shown : ShownVelocity{MixedVelocities{}};
-}
-
-void show_velocity(ShownVelocity shown, int32_t change) {
-	if (!shown.has_value()) {
-		return;
-	}
-	const auto* velocity = std::get_if<uint8_t>(&*shown);
-	if (velocity == nullptr) {
-		// several notes of other velocities: no one value to show, only which way they went
-		readout().show(static_cast<uint16_t>(change >= 0 ? deluge::l10n::String::STRING_FOR_VELOCITY_INCREASED
-		                                                 : deluge::l10n::String::STRING_FOR_VELOCITY_DECREASED),
-		               deluge::ui::scenes::services::ReadoutKind::General);
-		return;
-	}
-	// the automation view's velocity editor draws the value itself
-	if (!automation_current()) {
-		std::array<char, 22> buffer{};
-		(void)snprintf(buffer.data(), buffer.size(), "Velocity: %d", static_cast<int>(*velocity));
-		readout().show(std::string_view{buffer.data()}, deluge::ui::scenes::services::ReadoutKind::General);
-	}
-}
-
 bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits::SetNoteVelocities::Entry>&& entries) {
 	if (currentSong == nullptr) {
 		return false;
@@ -651,14 +573,6 @@ bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits:
 	                                                       .addition = ActionAddition::ALLOWED,
 	                                                       .require_step = true})
 	       == Error::NONE;
-}
-
-std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset) {
-	return readout().probability_or_iterance(offset);
-}
-
-std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset) {
-	return readout().row_probability_or_iterance(offset);
 }
 
 void read_press_squares(::NoteRow& row, int32_t length, uint8_t y) {

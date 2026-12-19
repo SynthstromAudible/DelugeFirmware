@@ -53,6 +53,7 @@
 #include "processing/engines/audio_engine.h"
 
 #include "support/global_guest_menu.h"
+#include "support/host_note_turns.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
@@ -200,7 +201,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const int32_t steps = undo_steps();
 		const std::array spans{project::NoteSpan{.row = two, .pos = 0, .length = 2 * square()}};
 
-		deluge::gui::shell_host::note_edits().change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 
 		expect(note_at(two, 0)->getVelocity()).to_equal(81);
 		expect(note_at(two, 1)->getVelocity()).to_equal(101);
@@ -224,7 +225,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteEditor)).to_be_true();
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
 
-		deluge::gui::shell_host::note_edits().change_notes(
+		deluge::ui::scenes::spec::turn_notes(
 		    spans, {.param = project::NoteParam::ITERANCE, .iterance = project::Iterance{2, 0b01}});
 
 		expect(note_at(one, 0)->getIterance().packed()).to_equal(project::Iterance{2, 0b01}.packed());
@@ -244,7 +245,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const int32_t steps = undo_steps();
 		deluge::ui::scenes::spec::PopupCapture popups;
 
-		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = project::NoteParam::VELOCITY, .offset = 1});
 
 		expect(deluge::gui::shell_host::note_edits().velocity(*target)).to_equal(std::optional<uint8_t>{80});
@@ -276,11 +277,11 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
 
-		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                   {.param = project::NoteParam::ITERANCE, .offset = 1, .through_custom = false});
 		expect(popups.last_popup()).to_equal(std::string{"Iterance: OFF"});
 
-		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                   {.param = project::NoteParam::PROBABILITY, .offset = -1, .through_custom = false});
 		expect(popups.last_popup()).to_equal(std::string{"Probability 95%"});
 		const std::optional<uint8_t> slot = deluge::gui::ui::note_edit::leftmost();
@@ -315,11 +316,11 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
 
-		edits.change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 		expect(note_at(one, 0)->getVelocity()).to_equal(91);
 		expect(popups.last_popup()).to_equal(std::string{"Velocity: 91"});
 		expect(undo_steps()).to_equal(steps + 1);
-		edits.change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 
 		expect(note_at(one, 0)->getVelocity()).to_equal(92);
 		expect(popups.last_popup()).to_equal(std::string{"Velocity: 92"});
@@ -344,9 +345,9 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const std::array spans{project::NoteSpan{.row = low, .pos = 0, .length = 0},
 		                       project::NoteSpan{.row = high, .pos = 0, .length = 0}};
 
-		deluge::gui::shell_host::note_edits().change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 		expect(popups.last_popup()).to_equal(std::string{"Velocity increased"});
-		deluge::gui::shell_host::note_edits().change_notes(spans,
+		deluge::ui::scenes::spec::turn_notes(spans,
 		                                                   {.param = project::NoteParam::VELOCITY, .offset = -1});
 		expect(popups.last_popup()).to_equal(std::string{"Velocity decreased"});
 
@@ -366,7 +367,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::PopupCapture popups;
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
 
-		deluge::gui::shell_host::change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		deluge::ui::scenes::spec::turn_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
 		deluge::gui::ui::note_edit::give_up(deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES);
 
 		expect(note_at(one, 0)->getVelocity()).to_equal(91);
@@ -385,10 +386,10 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
 		const project::NoteParamChange down{.param = project::NoteParam::PROBABILITY, .offset = -1};
 
-		deluge::gui::shell_host::change_notes(spans, down);
+		deluge::ui::scenes::spec::turn_notes(spans, down);
 		expect(popups.last_popup()).to_equal(std::string{"Probability 100%"});
 		expect(note_at(one, 0)->getProbability()).to_equal(project::kProbabilityValueCount);
-		deluge::gui::shell_host::change_notes(spans, down);
+		deluge::ui::scenes::spec::turn_notes(spans, down);
 
 		expect(popups.last_popup()).to_equal(std::string{"Probability 95%"});
 		expect(note_at(one, 0)->getProbability()).to_equal(project::kProbabilityValueCount - 1);
@@ -409,11 +410,11 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const int32_t steps = undo_steps();
 		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
 
-		deluge::gui::shell_host::change_row(one, down);
-		deluge::gui::shell_host::change_row(one, down);
+		deluge::ui::scenes::spec::turn_row(one, down);
+		deluge::ui::scenes::spec::turn_row(one, down);
 		expect(undo_steps()).to_equal(steps + 1);
 		AudioEngine::audioSampleTimer += 1;
-		deluge::gui::shell_host::change_row(one, down);
+		deluge::ui::scenes::spec::turn_row(one, down);
 
 		expect(undo_steps()).to_equal(steps + 2);
 		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
@@ -434,9 +435,9 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const int32_t steps = undo_steps();
 		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
 
-		deluge::gui::shell_host::note_edits().change_row(one, down);
+		deluge::ui::scenes::spec::turn_row(one, down);
 		AudioEngine::audioSampleTimer += 1;
-		deluge::gui::shell_host::note_edits().change_row(one, down);
+		deluge::ui::scenes::spec::turn_row(one, down);
 
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
@@ -456,7 +457,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::gui::ui::shared_note_edit_session().readout().show("FILL", deluge::ui::scenes::services::ReadoutKind::Fill);
 
-		deluge::gui::shell_host::change_row(one, {.param = project::RowParam::FILL, .offset = 1});
+		deluge::ui::scenes::spec::turn_row(one, {.param = project::RowParam::FILL, .offset = 1});
 
 		expect(static_cast<int32_t>(row->fillValue)).to_equal(std::to_underlying(project::FillMode::OFF));
 		expect(note_at(one, 0)->getFill()).to_equal(std::to_underlying(project::FillMode::OFF));
@@ -514,7 +515,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const int32_t steps = undo_steps();
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
 
-		edits.change_row(pitch, {.param = project::RowParam::PROBABILITY, .offset = 1});
+		deluge::ui::scenes::spec::turn_row(pitch, {.param = project::RowParam::PROBABILITY, .offset = 1});
 
 		expect(std::ssize(f.clip->noteRows)).to_equal(rows + 1);
 		NoteRow* made = f.clip->getNoteRowForYNote(pitch.pitch);
@@ -530,7 +531,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 			return;
 		}
 		expect(std::holds_alternative<project::NoteRowAddress>(*selected)).to_be_true();
-		edits.change_row(*selected, {.param = project::RowParam::PROBABILITY, .offset = -1});
+		deluge::ui::scenes::spec::turn_row(*selected, {.param = project::RowParam::PROBABILITY, .offset = -1});
 		expect(static_cast<int32_t>(made->probabilityValue)).to_equal(project::kProbabilityValueCount - 1);
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(display->hasPopup()).to_be_false();
@@ -577,6 +578,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const project::NoteRowAddress selected{.clip = project::ClipId{1}, .row = project::NoteRowId{3}};
 		(void)session.press(EditPress{.x = 3, .y = 1, .row = held, .pos = 48, .delete_on_release = true});
 		session.audition_press(2, selected);
+		session.take(deluge::ui::scenes::services::NoteSurface::MENU_NOTE_ROW); // as the menu stacked at its root
 		const project::NoteSpan target{.row = held, .pos = 48, .length = 0};
 		edits.velocities[target] = 77;
 		edits.row_iterances[project::RowAddress{selected}] = project::Iterance{2, 0b01};
@@ -591,7 +593,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		menu::bindings::write_sequence_direction(ctx, static_cast<int32_t>(project::SequenceDirection::REVERSE));
 
 		expect(edits.calls).to_equal(std::vector<std::string>{
-		    "velocity 1.2@48", "change_notes VELOCITY 1.2@48 +2", "row_iterance 1.3", "set_row_direction 1.3 reverse"});
+		    "velocity 1.2@48", "change_notes VELOCITY 1.2@48 +2 change", "row_iterance 1.3", "set_row_direction 1.3 reverse"});
 		// the turn marked the held note turned, so its release keeps it
 		expect(session.presses()[0].has_value()).to_be_true();
 		if (session.presses()[0].has_value()) {

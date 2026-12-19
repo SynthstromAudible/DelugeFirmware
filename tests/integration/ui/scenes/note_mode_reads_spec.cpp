@@ -77,6 +77,7 @@
 
 #include "support/feature_setting.h"
 #include "support/global_guest_menu.h"
+#include "support/host_note_turns.h"
 #include "support/popup_capture.h"
 #include "support/root_input.h"
 #include "support/song_fixture.h"
@@ -555,7 +556,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(menu_scene().state().edit_int).to_equal(int32_t{80});
 		LegacyViewGuard::drain_notices();
 
-		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(popup_raised()).to_be_false();
@@ -574,7 +575,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		LegacyViewGuard::drain_notices();
 		(void)deluge::base::notify::dirty().drain();
 
-		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(popup_raised()).to_be_false();
@@ -594,7 +595,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		deluge::hid::display::OLED::removePopup();
 
-		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(deluge::gui::ui::shared_note_edit_session().readout().up()).to_be_true();
@@ -983,7 +984,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		    deluge::gui::ui::shared_note_edit_session().leftmost_target();
 		expect(target.has_value()).to_be_true();
 		const std::optional<uint8_t> before = edits.probability(*target);
-		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
+		deluge::ui::scenes::spec::turn_notes(deluge::gui::ui::note_edit::note_targets(),
 		                   {.param = deluge::project::NoteParam::PROBABILITY, .offset = -1});
 		expect(edits.probability(*target)).to_equal(before);
 		expect(deluge::gui::ui::shared_note_edit_session().readout().kind())

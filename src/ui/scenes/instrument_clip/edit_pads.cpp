@@ -20,7 +20,6 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
-#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/note_writes.h"
@@ -30,6 +29,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
@@ -330,7 +330,8 @@ bool InstrumentClipScene::held_horizontal(int8_t offset, const UiContext& ctx) {
 	if (!state_.x_mode) {
 		if (!s->turns_blocked(services::TurnAxis::HORIZONTAL) && ports_->note_edits != nullptr) {
 			const auto targets = s->note_targets();
-			ports_->note_edits->change_notes(targets, {.param = project::NoteParam::VELOCITY, .offset = offset});
+			services::turn_notes(*ports_->note_edits, *s, targets,
+			                     {.param = project::NoteParam::VELOCITY, .offset = offset});
 		}
 		return true;
 	}
@@ -477,11 +478,11 @@ bool InstrumentClipScene::held_select(int8_t offset) {
 	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || state_.x_mode) {
 		return false;
 	}
-	bind::AutomationEdits* edits = ports_->automation_edits;
-	if (edits != nullptr && ports_->note_edits != nullptr) {
-		if (const std::optional<project::NoteParam> param = edits->probability_or_iterance(offset)) {
+	if (ports_->note_edits != nullptr) {
+		if (const std::optional<project::NoteParam> param = s->readout().probability_or_iterance(offset)) {
 			const auto targets = s->note_targets();
-			ports_->note_edits->change_notes(targets, {.param = *param, .offset = offset, .through_custom = false});
+			services::turn_notes(*ports_->note_edits, *s, targets,
+			                     {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	return true;

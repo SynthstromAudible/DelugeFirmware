@@ -21,7 +21,6 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -33,6 +32,7 @@
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -486,9 +486,8 @@ void AutomationScene::end_note_presses(const UiContext& /*ctx*/) {
 
 Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
 	services::NoteEditSession* s = edit_session();
-	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
 	bind::NoteEdits* notes = ports_ != nullptr ? ports_->note_edits : nullptr;
-	if (s == nullptr || edits == nullptr || notes == nullptr || fold_press_count() != 0) {
+	if (s == nullptr || notes == nullptr || fold_press_count() != 0) {
 		return handled();
 	}
 	const bool pressed = s->count() != 0;
@@ -498,14 +497,14 @@ Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
 		return handled();
 	}
 	if (pressed) {
-		if (const std::optional<project::NoteParam> param = edits->probability_or_iterance(offset)) {
+		if (const std::optional<project::NoteParam> param = s->readout().probability_or_iterance(offset)) {
 			const auto targets = s->note_targets();
-			notes->change_notes(targets, {.param = *param, .offset = offset, .through_custom = false});
+			services::turn_notes(*notes, *s, targets, {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	else if (const std::optional<services::SelectedRow> row = selected_row()) {
-		if (const std::optional<project::RowParam> param = edits->row_probability_or_iterance(offset)) {
-			notes->change_row(row->row, {.param = *param, .offset = offset, .through_custom = false});
+		if (const std::optional<project::RowParam> param = s->readout().row_probability_or_iterance(offset)) {
+			services::turn_row(*notes, *s, row->row, {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	// The popup comes and goes over the screen: a press's velocity stays drawn beneath it, as the view draws nothing
@@ -568,7 +567,8 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 		// The held notes' velocities, a step a detent.
 		if (!s->turns_blocked(services::TurnAxis::HORIZONTAL) && ports_->note_edits != nullptr) {
 			const auto targets = s->note_targets();
-			ports_->note_edits->change_notes(targets, {.param = project::NoteParam::VELOCITY, .offset = offset});
+			services::turn_notes(*ports_->note_edits, *s, targets,
+			                     {.param = project::NoteParam::VELOCITY, .offset = offset});
 			// The turn draws the screen again with the default velocity.
 			if (NoteEditor* editor = note_editor()) {
 				editor->shown.reset();

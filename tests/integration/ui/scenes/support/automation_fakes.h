@@ -210,20 +210,6 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 		    std::format("rename {}:{} cc{} {}", std::to_underlying(owner.owner.kind), owner.owner.id, cc, name));
 		return renames;
 	}
-	/// The clip views' choice, with no popup up: probability down, iterance up.
-	[[nodiscard]] std::optional<project::NoteParam> probability_or_iterance(int32_t offset) const override {
-		if (offset == 0) {
-			return std::nullopt;
-		}
-		return offset < 0 ? project::NoteParam::PROBABILITY : project::NoteParam::ITERANCE;
-	}
-	/// The same choice for an auditioned row.
-	[[nodiscard]] std::optional<project::RowParam> row_probability_or_iterance(int32_t offset) const override {
-		if (offset == 0) {
-			return std::nullopt;
-		}
-		return offset < 0 ? project::RowParam::PROBABILITY : project::RowParam::ITERANCE;
-	}
 
 private:
 	[[nodiscard]] static std::string text(const project::ParamAddress& address) {

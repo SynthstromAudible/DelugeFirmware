@@ -18,14 +18,6 @@ class VelocityFacts;
 
 namespace deluge::gui::shell_host {
 
-/// @brief Several notes of other velocities: no one value to show, only which way a turn moved them.
-struct MixedVelocities {
-	bool operator==(const MixedVelocities&) const = default;
-};
-
-/// @brief What a velocity turn shows: none before it has seen a note, the one velocity its notes share, or mixed.
-using ShownVelocity = std::optional<std::variant<uint8_t, MixedVelocities>>;
-
 /// @brief The velocity editor's reads of a row's squares (`shell_host/velocity_edits.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::VelocityFacts& velocity_facts();
 

@@ -465,7 +465,7 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
 		f.pad(2, true, 1000);
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 2, 1050)).to_be_true();
-		expect(f.edits.calls.back()).to_equal(std::string{"change_notes VELOCITY 0.3@96 +2"});
+		expect(f.edits.calls.back()).to_equal(std::string{"change_notes VELOCITY 0.3@96 +2 read"});
 		(void)f.button(ButtonId::XEnc, true, 1090, holding(ButtonId::XEnc));
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 3, 1100, holding(ButtonId::XEnc)))
 		    .to_be_true();

@@ -38,6 +38,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_grid.h"
@@ -362,8 +363,8 @@ std::optional<Result> InstrumentClipScene::note_row_editor_horizontal(int8_t off
 	}
 	if (notes) {
 		if (ports_->note_edits != nullptr) {
-			ports_->note_edits->change_notes(s.note_targets(),
-			                                 {.param = project::NoteParam::VELOCITY, .offset = offset});
+			services::turn_notes(*ports_->note_edits, s, s.note_targets(),
+			                     {.param = project::NoteParam::VELOCITY, .offset = offset});
 		}
 		return repainted();
 	}

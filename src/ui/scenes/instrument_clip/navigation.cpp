@@ -38,6 +38,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
@@ -376,7 +377,7 @@ bool InstrumentClipScene::tempo_button() {
 }
 
 bool InstrumentClipScene::sync_scaling_fill(bool on, const UiContext& ctx) {
-	const services::NoteEditSession* s = session();
+	services::NoteEditSession* s = session();
 	if (!on || s == nullptr || ports_ == nullptr || ports_->note_edits == nullptr
 	    || s->owner() == services::NoteSurface::MENU_NOTE || s->owner() == services::NoteSurface::MENU_NOTE_ROW
 	    || bind::read_device<project::SyncScalingAction>(
@@ -386,12 +387,12 @@ bool InstrumentClipScene::sync_scaling_fill(bool on, const UiContext& ctx) {
 	}
 	if (s->count() != 0) {
 		const auto held = s->note_targets();
-		ports_->note_edits->change_notes(std::span{held.begin(), held.end()},
-		                                 {.param = project::NoteParam::FILL, .offset = 1});
+		services::turn_notes(*ports_->note_edits, *s, std::span{held.begin(), held.end()},
+		                     {.param = project::NoteParam::FILL, .offset = 1});
 		return true;
 	}
 	if (const std::optional<project::RowAddress> row = auditioning_only(ctx) ? auditioned_row() : std::nullopt) {
-		ports_->note_edits->change_row(*row, {.param = project::RowParam::FILL, .offset = 1});
+		services::turn_row(*ports_->note_edits, *s, *row, {.param = project::RowParam::FILL, .offset = 1});
 		return true;
 	}
 	return false;

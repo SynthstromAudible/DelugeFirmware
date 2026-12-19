@@ -27,6 +27,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -242,10 +243,11 @@ bool InstrumentClipScene::audition_select(int8_t offset, const UiContext& ctx) {
 		return false;
 	}
 	const std::optional<project::RowAddress> row = auditioned_row();
-	if (row && ports_->automation_edits != nullptr && ports_->note_edits != nullptr) {
-		if (const std::optional<project::RowParam> param =
-		        ports_->automation_edits->row_probability_or_iterance(offset)) {
-			ports_->note_edits->change_row(*row, {.param = *param, .offset = offset, .through_custom = false});
+	services::NoteEditSession* s = session();
+	if (row && s != nullptr && ports_->note_edits != nullptr) {
+		if (const std::optional<project::RowParam> param = s->readout().row_probability_or_iterance(offset)) {
+			services::turn_row(*ports_->note_edits, *s, *row,
+			                   {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
 	return true;

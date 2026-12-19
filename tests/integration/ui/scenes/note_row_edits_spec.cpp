@@ -19,7 +19,6 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
-#include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
@@ -36,6 +35,7 @@
 #include "model/song/song.h"
 
 #include "support/differential/differential.h"
+#include "support/host_note_turns.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
@@ -563,7 +563,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 
 		// the first turn shows the value, the second changes it
 		for (int turn = 0; turn < 2; ++turn) {
-			deluge::gui::shell_host::note_edits().change_row(
+			deluge::ui::scenes::spec::turn_row(
 			    project::PitchRow{.clip = project::ClipId{clip->id()}, .pitch = static_cast<int16_t>(in_scale + 1)},
 			    {.param = project::RowParam::PROBABILITY, .offset = -1});
 		}

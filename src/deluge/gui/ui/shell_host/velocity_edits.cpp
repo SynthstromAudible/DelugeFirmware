@@ -9,6 +9,7 @@
 #include "gui/ui/shell_host/velocity_edits.h"
 #include "base/error.h"
 #include "board_layout.hpp"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -16,6 +17,10 @@
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
+#include "gui/views/automation_root.h"
+#include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/note_turns.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
@@ -69,6 +74,13 @@ namespace {
 
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
+
+/// @brief A velocity set or scaled, on the note readout: no value under the automation view, whose velocity editor
+///        draws it.
+void show_velocity(const bind::SeenVelocity& seen) {
+	deluge::ui::scenes::services::show_velocity(deluge::gui::ui::shared_note_edit_session().readout(), seen, 0,
+	                                            automation_current());
+}
 using deluge::ui::scenes::automation::RelativeScale;
 
 /// @brief The instrument clip @p clip names in the current song, or null.
@@ -321,7 +333,7 @@ public:
 		for_each_note(*target->row, note, [&](Note& n) { entries.push_back({.pos = n.pos, .velocity = velocity}); });
 		const bool changed = apply_velocities(note.row, std::move(entries));
 		if (changed) {
-			show_velocity(velocity != 0 ? ShownVelocity{velocity} : std::nullopt, 0);
+			show_velocity(velocity != 0 ? bind::SeenVelocity{velocity} : std::nullopt);
 			auditions().reassess_all(current_audition_clip());
 		}
 		return changed;
@@ -338,7 +350,9 @@ public:
 			return std::nullopt;
 		}
 		const uint8_t mean = note_edit::mean_velocity(s.sum, count);
-		show_velocity(count > 1 ? ShownVelocity{MixedVelocities{}} : mean != 0 ? ShownVelocity{mean} : std::nullopt, 0);
+		show_velocity(count > 1   ? bind::SeenVelocity{bind::MixedVelocities{}}
+		              : mean != 0 ? bind::SeenVelocity{mean}
+		                          : std::nullopt);
 		auditions().reassess_all(current_audition_clip());
 		return mean;
 	}
