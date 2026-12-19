@@ -10,5 +10,5 @@
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/arm-linux-clang.cmake)
 
-# Signal to src/platform/host/CMakeLists.txt to take the native-NEON path (no SIMDe, no -m32, real arm_neon.h).
+# Signal to src/platform/host/CMakeLists.txt to take the native-NEON path (no SIMDe, real arm_neon.h).
 set(DELUGE_SIM_ARM ON)

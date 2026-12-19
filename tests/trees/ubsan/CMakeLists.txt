@@ -5,8 +5,8 @@
 # The host tree builds the same specs, and on the host a plain signed `+` gives the values wrapping_add gives, so an
 # overflow there passes unseen. Here the overflow itself fails the spec. A float-to-int conversion out of range is
 # likewise undefined, and the targets differ (x86 gives INT32_MIN where the A9's VCVT saturates): here it fails the
-# spec on the host, where the host tree would see only a host-only value. The -m32 flags match tests/trees/host, so
-# these are the same specs at the same word size. An index outside an array of known size (a lookup table indexed
+# spec on the host, where the host tree would see only a host-only value. Its flags match tests/trees/host's, so these
+# are the same specs at the same word size. An index outside an array of known size (a lookup table indexed
 # with a negative note within the octave, say) quietly reads a neighbour's bytes in the host tree; here it fails the
 # spec.
 #
@@ -26,11 +26,10 @@ project(DelugeDspUbsan)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 
 if(NOT (UNIX AND NOT APPLE))
-  message(FATAL_ERROR "the dsp UBSan tree is Linux only: the specs assume the -m32 host build tests/trees/host uses")
+  message(FATAL_ERROR "the dsp UBSan tree is Linux only: its UBSan runtime is the toolchain's Linux one")
 endif()
 
-add_compile_options(-Wno-unknown-warning-option -m32 -mfpmath=sse -msse2 -Og -ggdb3)
-add_link_options(-m32)
+add_compile_options(-Wno-unknown-warning-option -Og -ggdb3)
 
 set(DELUGE_TEST_TREE ubsan)
 # Every compile checks the standard library's preconditions (span and container bounds among them), so a read past an

@@ -1,7 +1,7 @@
 # Gate unit:
 #     every test directory under tests/unit that names the host tree (tests/support/cmake/specs.cmake): the CppSpec
 #     drivers and the model-equality driver on the committed songs; the DSP library specs and the synth library's link
-#     closure (tests/unit/dsp); and the gfx-layer and layer-rules checks, on the -m32 host: policies,
+#     closure (tests/unit/dsp); and the gfx-layer and layer-rules checks, on the host: policies,
 #     parsers, storage state machines, the UI's pure steps, DSP kernels against scalar references.
 #     Pass extra ctest arguments after --, e.g. `dbt test unit -- -R stitch_spec`
 
@@ -35,15 +35,8 @@ FetchContent_MakeAvailable(etl)
 link_libraries(etl::etl)
 
 add_compile_options(-Wno-unknown-warning-option)
-#needs to support -m32 since the allocator conformance assumes a 32 bit architecture
-if (UNIX AND NOT APPLE)
-    # -mfpmath=sse -msse2: do double math in SSE (64-bit IEEE) rather than the x87 stack (80-bit). x87 excess precision
-    # makes exact float comparisons depend on when intermediates spill to memory, which sanitizer instrumentation
-    # perturbs (it caused a spurious failure in the Time double-conversion test). SSE has no excess precision and so
-    # also matches the ARM target's VFP behaviour, making host float results a better proxy for the firmware's.
-    add_compile_options(-m32 -mfpmath=sse -msse2 -Og -ggdb3)
-    add_link_options(-m32)
-endif ()
+# The host's own word size, as the host app's: the device's 32-bit facts are the ARM tree's (tests/trees/arm).
+add_compile_options(-Og -ggdb3)
 
 set(DELUGE_TEST_TREE host)
 # Every compile checks the standard library's preconditions (span and container bounds among them), so a read past an
@@ -64,78 +57,20 @@ set(RUST_STREAM ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/stream)
 set(RUST_CONVERT ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/sample/convert)
 set(RUST_TEST_RUST ${CMAKE_CURRENT_LIST_DIR}/rust)
 
-if (UNIX AND NOT APPLE)
-    # Build the deluge_test_rust umbrella staticlib (i686) ONCE and share it across the
-    # conformance specs (it re-exports both the allocator and resource-manager C
-    # ABIs). Defining the build here avoids two subdirs emitting colliding rules for
-    # the same output.
-    # Built from the root workspace with its host-test profile (opt 3, LTO, panic=abort: the C++ binaries abort on
-    # panic), into this tree's own target dir.
-    set(RUST_WS ${CMAKE_CURRENT_LIST_DIR}/../../..)
-    set(RUST_TARGET i686-unknown-linux-gnu)
-    set(RUST_LIB ${RUST_WS}/target/tests-host/${RUST_TARGET}/host-test/libdeluge_test_rust.a)
-    file(GLOB_RECURSE RUST_SOURCES CONFIGURE_DEPENDS
-        ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs ${RUST_TEST_RUST}/src/*.rs)
-    add_custom_command(
-        OUTPUT ${RUST_LIB}
-        # The target dir is named, as RUST_LIB is: `dbt test` sets CARGO_TARGET_DIR for its own cargo builds, and a
-        # build that followed it would leave RUST_LIB as it was, so the specs would link a stale decoder.
-        COMMAND cargo build -p deluge_test_rust --profile host-test --target ${RUST_TARGET}
-            --target-dir ${RUST_WS}/target/tests-host
-        WORKING_DIRECTORY ${RUST_WS}
-        DEPENDS ${RUST_SOURCES}
-            ${RUST_WS}/Cargo.lock
-            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml
-            ${RUST_RESOURCE}/Cargo.toml ${RUST_TEST_RUST}/Cargo.toml
-        COMMENT "Building Rust deluge_test_rust staticlib (${RUST_TARGET})"
-        VERBATIM)
-    add_custom_target(deluge_rust_rs_build DEPENDS ${RUST_LIB})
-    add_library(deluge_rust_rs STATIC IMPORTED GLOBAL)
-    set_target_properties(deluge_rust_rs PROPERTIES IMPORTED_LOCATION ${RUST_LIB})
-    add_dependencies(deluge_rust_rs deluge_rust_rs_build)
-
-    # A second umbrella build, with `sample_abi` on, for the sample_reader spec: the sample
-    # crates export their C ABI on a host build only with their `c_abi` feature, which
-    # `sample_abi` turns on. Its own --target-dir keeps the two feature sets' outputs apart.
-    set(RUST_LIB_SIM ${RUST_WS}/target/tests-host-sim/${RUST_TARGET}/host-test/libdeluge_test_rust.a)
-    # Own glob (not layered on RUST_SOURCES -- GLOB_RECURSE patterns are wildcards, not a list of
-    # already-resolved paths to re-glob), mirroring src/platform/host/CMakeLists.txt's own SIM_RUST_SOURCES.
-    file(GLOB_RECURSE RUST_SOURCES_SIM CONFIGURE_DEPENDS
-        ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs
-        ${RUST_SAMPLE_READER}/src/*.rs ${RUST_SAMPLE_PEAKS}/src/*.rs ${RUST_SAMPLE_FILL}/src/*.rs
-        ${RUST_SAMPLE_SOURCE}/src/*.rs ${RUST_STREAM}/src/*.rs ${RUST_CONVERT}/src/*.rs ${RUST_CONVERT}/build.rs
-        ${RUST_TEST_RUST}/src/*.rs)
-    add_custom_command(
-        OUTPUT ${RUST_LIB_SIM}
-        COMMAND cargo build -p deluge_test_rust --profile host-test --target ${RUST_TARGET} --features sample_abi
-            --target-dir ${RUST_WS}/target/tests-host-sim
-        WORKING_DIRECTORY ${RUST_WS}
-        DEPENDS ${RUST_SOURCES_SIM}
-            ${RUST_WS}/Cargo.lock
-            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml
-            ${RUST_RESOURCE}/Cargo.toml ${RUST_TEST_RUST}/Cargo.toml
-            ${RUST_SAMPLE_READER}/Cargo.toml ${RUST_SAMPLE_PEAKS}/Cargo.toml ${RUST_SAMPLE_FILL}/Cargo.toml
-            ${RUST_SAMPLE_SOURCE}/Cargo.toml ${RUST_STREAM}/Cargo.toml ${RUST_CONVERT}/Cargo.toml
-        COMMENT "Building Rust deluge_test_rust staticlib with the sim feature (${RUST_TARGET})"
-        VERBATIM)
-    add_custom_target(deluge_rust_rs_sim_build DEPENDS ${RUST_LIB_SIM})
-    add_library(deluge_rust_rs_sim STATIC IMPORTED GLOBAL)
-    set_target_properties(deluge_rust_rs_sim PROPERTIES IMPORTED_LOCATION ${RUST_LIB_SIM})
-    add_dependencies(deluge_rust_rs_sim deluge_rust_rs_sim_build)
-elseif (APPLE)
-    # macOS gets the umbrella staticlib too, because deluge_spec needs it: audio_file_format.cpp's
-    # header parse IS the Rust decoder (deluge-sdk's deluge-audio-format). Built for the DEFAULT host
-    # target rather than i686 -- the specs are 64-bit native here (no -m32 above), and letting cargo
-    # pick the host beats guessing an apple-darwin triple. The alloc/resource conformance specs stay
-    # Linux-only; this branch defines nothing but the shared archive.
+if (UNIX)
+    # The deluge_test_rust umbrella staticlib, built ONCE for the host's own target and shared across the specs that
+    # link it (it re-exports the allocator and resource-manager C ABIs, and deluge_spec needs it: audio_file_format.cpp's
+    # header parse is its Rust decoder). Defining the build here keeps two subdirectories from emitting colliding rules
+    # for the same output. Built from the root workspace with its host-test profile (opt 3, LTO, panic=abort: the C++
+    # binaries abort on panic), into this tree's own target dir.
     set(RUST_WS ${CMAKE_CURRENT_LIST_DIR}/../../..)
     set(RUST_LIB ${RUST_WS}/target/tests-host/host-test/libdeluge_test_rust.a)
     file(GLOB_RECURSE RUST_SOURCES CONFIGURE_DEPENDS
         ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs ${RUST_TEST_RUST}/src/*.rs)
     add_custom_command(
         OUTPUT ${RUST_LIB}
-        # The target dir is named for the reason the Linux branch gives: `dbt test` sets CARGO_TARGET_DIR, and a
-        # build that followed it would leave RUST_LIB stale.
+        # The target dir is named, as RUST_LIB is: `dbt test` sets CARGO_TARGET_DIR for its own cargo builds, and a
+        # build that followed it would leave RUST_LIB as it was, so the specs would link a stale decoder.
         COMMAND cargo build -p deluge_test_rust --profile host-test --target-dir ${RUST_WS}/target/tests-host
         WORKING_DIRECTORY ${RUST_WS}
         DEPENDS ${RUST_SOURCES}
@@ -148,9 +83,38 @@ elseif (APPLE)
     add_library(deluge_rust_rs STATIC IMPORTED GLOBAL)
     set_target_properties(deluge_rust_rs PROPERTIES IMPORTED_LOCATION ${RUST_LIB})
     add_dependencies(deluge_rust_rs deluge_rust_rs_build)
+
+    # A second umbrella build, with `sample_abi` on, for the sample_reader spec: the sample
+    # crates export their C ABI on a host build only with their `c_abi` feature, which
+    # `sample_abi` turns on. Its own --target-dir keeps the two feature sets' outputs apart.
+    set(RUST_LIB_SIM ${RUST_WS}/target/tests-host-sim/host-test/libdeluge_test_rust.a)
+    # Own glob (not layered on RUST_SOURCES -- GLOB_RECURSE patterns are wildcards, not a list of
+    # already-resolved paths to re-glob), mirroring src/platform/host/CMakeLists.txt's own SIM_RUST_SOURCES.
+    file(GLOB_RECURSE RUST_SOURCES_SIM CONFIGURE_DEPENDS
+        ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs
+        ${RUST_SAMPLE_READER}/src/*.rs ${RUST_SAMPLE_PEAKS}/src/*.rs ${RUST_SAMPLE_FILL}/src/*.rs
+        ${RUST_SAMPLE_SOURCE}/src/*.rs ${RUST_STREAM}/src/*.rs ${RUST_CONVERT}/src/*.rs ${RUST_CONVERT}/build.rs
+        ${RUST_TEST_RUST}/src/*.rs)
+    add_custom_command(
+        OUTPUT ${RUST_LIB_SIM}
+        COMMAND cargo build -p deluge_test_rust --profile host-test --features sample_abi
+            --target-dir ${RUST_WS}/target/tests-host-sim
+        WORKING_DIRECTORY ${RUST_WS}
+        DEPENDS ${RUST_SOURCES_SIM}
+            ${RUST_WS}/Cargo.lock
+            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml
+            ${RUST_RESOURCE}/Cargo.toml ${RUST_TEST_RUST}/Cargo.toml
+            ${RUST_SAMPLE_READER}/Cargo.toml ${RUST_SAMPLE_PEAKS}/Cargo.toml ${RUST_SAMPLE_FILL}/Cargo.toml
+            ${RUST_SAMPLE_SOURCE}/Cargo.toml ${RUST_STREAM}/Cargo.toml ${RUST_CONVERT}/Cargo.toml
+        COMMENT "Building Rust deluge_test_rust staticlib with the sim feature (host)"
+        VERBATIM)
+    add_custom_target(deluge_rust_rs_sim_build DEPENDS ${RUST_LIB_SIM})
+    add_library(deluge_rust_rs_sim STATIC IMPORTED GLOBAL)
+    set_target_properties(deluge_rust_rs_sim PROPERTIES IMPORTED_LOCATION ${RUST_LIB_SIM})
+    add_dependencies(deluge_rust_rs_sim deluge_rust_rs_sim_build)
 else ()
-    # The app's specs link the umbrella staticlib (audio_file_format.cpp's header parse is its Rust decoder), and only
-    # the two branches above build it.
+    # The app's specs link the umbrella staticlib (audio_file_format.cpp's header parse is its Rust decoder), built
+    # above for Linux and macOS only.
     message(FATAL_ERROR "the host tree needs the deluge_test_rust staticlib (deluge_rust_rs), "
                         "built here for Linux and macOS only")
 endif ()

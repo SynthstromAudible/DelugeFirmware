@@ -1,5 +1,5 @@
 # `import std;` and `import std.compat;` for every C++ compile. CMake builds the two modules itself for every target
-# that scans for modules, once for each set of compile options that changes the language (Thumb and ARM, -m32, the
+# that scans for modules, once for each set of compile options that changes the language (Thumb and ARM, the
 # sanitizers, -fsigned-char), since a module's BMI loads only into a compile with its own options. It takes their
 # sources from CMAKE_CXX_STDLIB_MODULES_JSON, which each tree sets before project() to the manifest written here: the
 # standard library's own sources, fixed by scripts/std_module_source.py (in the build tree's std_module/, each module's
@@ -44,7 +44,7 @@ function(_deluge_std_module_sources out)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   # The flags that choose the standard library: CMAKE_CXX_FLAGS, the compiler target and sysroot, and the
   # directory's compile options that apply to C++ (the device toolchain file adds --target and --sysroot as
-  # `$<$<COMPILE_LANGUAGE:C,CXX>:…>`; the host tree adds -m32).
+  # `$<$<COMPILE_LANGUAGE:C,CXX>:…>`).
   separate_arguments(flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
   if(CMAKE_CXX_COMPILER_TARGET)
     list(APPEND flags "--target=${CMAKE_CXX_COMPILER_TARGET}")

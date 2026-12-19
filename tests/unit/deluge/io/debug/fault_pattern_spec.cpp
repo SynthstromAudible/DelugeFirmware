@@ -3,12 +3,18 @@
 #include "libdeluge/build_identity.h"
 #include "libdeluge/fault.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <span>
 #include <string>
 #include <vector>
+
+#if defined(__linux__)
+#include <sys/mman.h>
+#endif
 
 #include "cppspec.hpp"
 
@@ -110,6 +116,27 @@ Drawn commit(std::vector<ColumnPair> const& pairs) {
 	return read(std::span{pairs}.subspan(8, 1));
 }
 
+/// Stack words at addresses the pattern can hold: it walks the stack through 32-bit addresses, as the device's are.
+/// Where pointers are wider (a 64-bit Linux host), the words live in a page mapped below 4 GiB.
+std::span<uint32_t> deviceStack(std::initializer_list<uint32_t> words) {
+	constexpr size_t kCapacity = 64;
+#if defined(__linux__) && defined(MAP_32BIT)
+	static auto* const words_at = [] {
+		void* page = mmap(nullptr, kCapacity * sizeof(uint32_t), PROT_READ | PROT_WRITE,
+		                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+		return page == MAP_FAILED ? nullptr : static_cast<uint32_t*>(page);
+	}();
+#else
+	static std::array<uint32_t, kCapacity> storage{};
+	static auto* const words_at = storage.data();
+#endif
+	if (words_at == nullptr || words.size() > kCapacity) {
+		return {};
+	}
+	std::ranges::copy(words, words_at);
+	return {words_at, words.size()};
+}
+
 uint32_t address(uint32_t& word) {
 	return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&word));
 }
@@ -162,9 +189,8 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 	before_each([] { reset(); });
 
 	it("draws the faulting instruction, the caller and the stack's return addresses, then the commit", _{
-		std::array<uint32_t, 8> words{0x3001, 0, 0, 0x4001, 0, 0, 0, 0};
-		stack = words;
-		deluge_fault_pattern_draw(0x1234, DELUGE_CPU_FAULT_UNDEFINED, 0x2001, address(words[0]));
+		stack = deviceStack({0x3001, 0, 0, 0x4001, 0, 0, 0, 0});
+		deluge_fault_pattern_draw(0x1234, DELUGE_CPU_FAULT_UNDEFINED, 0x2001, address(stack[0]));
 
 		auto pairs = columnPairs();
 		expect(pairs.size()).to_equal(size_t{9});
@@ -190,10 +216,9 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 	});
 
 	it("draws a data abort's data address in white, after the faulting instruction", _{
-		std::array<uint32_t, 8> words{0x3001, 0, 0, 0x4001, 0, 0, 0, 0};
-		stack = words;
+		stack = deviceStack({0x3001, 0, 0, 0x4001, 0, 0, 0, 0});
 		dataAddress = 0x20001000;
-		deluge_fault_pattern_draw(0x1234, DELUGE_CPU_FAULT_DATA_ABORT, 0x2001, address(words[0]));
+		deluge_fault_pattern_draw(0x1234, DELUGE_CPU_FAULT_DATA_ABORT, 0x2001, address(stack[0]));
 
 		auto pairs = columnPairs();
 		expect(pointerAt(pairs, 0).value).to_equal(uint32_t{0x1234});
@@ -259,9 +284,8 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 	});
 
 	it("skips a stack word that repeats the last return address found", _{
-		std::array<uint32_t, 12> words{0x3001, 0, 0, 0x4001, 0, 0, 0x4001, 0x5001, 0, 0, 0, 0};
-		stack = words;
-		deluge_fault_pattern_draw(0, DELUGE_CPU_FAULT_UNDEFINED, 0, address(words[0]));
+		stack = deviceStack({0x3001, 0, 0, 0x4001, 0, 0, 0x4001, 0x5001, 0, 0, 0, 0});
+		deluge_fault_pattern_draw(0, DELUGE_CPU_FAULT_UNDEFINED, 0, address(stack[0]));
 
 		auto pairs = columnPairs();
 		expect(pointerAt(pairs, 0).value).to_equal(uint32_t{0x2fff});
@@ -271,9 +295,8 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 	});
 
 	it("draws return addresses in the second code range, and none past either range", _{
-		std::array<uint32_t, 8> words{0x8001, 0x18001, 0x10101, 0, 0, 0x17ff1, 0, 0};
-		stack = words;
-		deluge_fault_pattern_draw(0x10201, DELUGE_CPU_FAULT_UNDEFINED, 0, address(words[0]));
+		stack = deviceStack({0x8001, 0x18001, 0x10101, 0, 0, 0x17ff1, 0, 0});
+		deluge_fault_pattern_draw(0x10201, DELUGE_CPU_FAULT_UNDEFINED, 0, address(stack[0]));
 
 		auto pairs = columnPairs();
 		expect(pointerAt(pairs, 0).value).to_equal(uint32_t{0x10201});
@@ -283,9 +306,8 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 	});
 
 	it("skips stack words that are the caller or the faulting instruction, already drawn", _{
-		std::array<uint32_t, 8> words{0x2001, 0x1234, 0x3001, 0, 0, 0, 0, 0};
-		stack = words;
-		deluge_fault_pattern_draw(0x1234, DELUGE_CPU_FAULT_UNDEFINED, 0x2001, address(words[0]));
+		stack = deviceStack({0x2001, 0x1234, 0x3001, 0, 0, 0, 0, 0});
+		deluge_fault_pattern_draw(0x1234, DELUGE_CPU_FAULT_UNDEFINED, 0x2001, address(stack[0]));
 
 		auto pairs = columnPairs();
 		expect(pointerAt(pairs, 2).value).to_equal(uint32_t{0x2fff});

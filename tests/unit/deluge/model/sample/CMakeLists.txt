@@ -8,7 +8,7 @@
 # tests/unit/deluge/storage/audio/stream links them. The same driver specs the sample's transpose snapping
 # (sample_transpose.cpp).
 #
-# Linux only: the i686 umbrella staticlib these specs link is built there alone.
+# Linux only, where CI runs them: macOS builds the umbrella staticlib too, but these specs have not run there.
 if(NOT (UNIX AND NOT APPLE))
   return()
 endif()

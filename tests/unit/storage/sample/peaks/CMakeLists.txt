@@ -1,7 +1,7 @@
 # Specs for the peak index's C ABI (src/storage/sample/peaks), driven from C++ as the app calls it. They link the
 # sample_abi build of the Rust umbrella (deluge_rust_rs_sim), which builds the crate with c_abi and test_support.
 #
-# Linux only: the i686 umbrella staticlib these specs link is built there alone.
+# Linux only, where CI runs them: macOS builds the umbrella staticlib too, but these specs have not run there.
 if(NOT (UNIX AND NOT APPLE))
   return()
 endif()
