@@ -1,8 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/frame.h"
@@ -18,6 +14,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -191,7 +191,7 @@ void legacy_loop_point(Canvas& image, bool start) {
 		image.draw_pixel(line_x, y);
 	}
 	const int32_t icon_x = start ? line_x + 4 : kStartX - 2;
-	image.draw_icon(deluge::ui::gfx::oled::icons::loopPoint, icon_x, kStartY + kSlotYOffset, !start);
+	image.draw_icon(deluge::ui::gfx::oled::icons::loop_point, icon_x, kStartY + kSlotYOffset, !start);
 }
 
 /// `audio_clip::SampleMarkerEditor::renderInHorizontalMenu`
@@ -201,7 +201,7 @@ void legacy_clip_end(Canvas& image) {
 	for (int32_t y = kStartY + 1; y <= kStartY + kHeight - 5; y += 2) {
 		image.draw_pixel(line_x, y);
 	}
-	image.draw_icon(deluge::ui::gfx::oled::icons::loopPoint, kStartX + 5, kStartY + kSlotYOffset, true);
+	image.draw_icon(deluge::ui::gfx::oled::icons::loop_point, kStartX + 5, kStartY + kSlotYOffset, true);
 }
 
 /// `EqMenu::renderMenuItems` with `drawControlIndicator` (`origin/main:src/deluge/gui/menu_item/eq/eq_menu.h`), on the

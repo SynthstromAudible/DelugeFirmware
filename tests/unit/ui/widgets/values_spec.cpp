@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
@@ -21,6 +18,9 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

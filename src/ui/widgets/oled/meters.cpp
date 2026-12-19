@@ -1,13 +1,14 @@
 #include "ui/widgets/oled/meters.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -63,7 +64,7 @@ void percent(OledFrame& f, Rect slot, int32_t value) {
 void knob_arc(OledFrame& f, Rect slot, float norm) {
 	// Ports legacy `Number::drawKnob`.
 	// Background arc: a bitmap, easier to keep pixel-perfect than a drawn arc.
-	f.icon_centered(gfx::oled::icons::knobArc, slot.x, slot.w, slot.y - 1);
+	f.icon_centered(gfx::oled::icons::knob_arc, slot.x, slot.w, slot.y - 1);
 
 	// Calculate current value angle
 	constexpr int32_t knob_radius = 10;

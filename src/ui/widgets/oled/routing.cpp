@@ -1,8 +1,5 @@
 #include "ui/widgets/oled/routing.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
@@ -13,6 +10,10 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -79,7 +80,7 @@ void routing_chain(OledFrame& f, Rect rect, std::span<const std::string_view> st
 
 		// The drop to the destination, and its arrowhead.
 		f.vline(left + 3, y + 2, y + 5);
-		f.icon(gfx::oled::icons::arrowDown, left + 1, y + 6);
+		f.icon(gfx::oled::icons::arrow_down, left + 1, y + 6);
 		y += 16;
 
 		stage_label(f, rect, left, y, stages[1]); // The destination label.
@@ -98,7 +99,7 @@ void routing_chain(OledFrame& f, Rect rect, std::span<const std::string_view> st
 	const int32_t elbow_y = y + (y_spacing << 1);
 	f.vline(left + 4, y + 1, elbow_y);
 	f.hline(elbow_y, left + 4, left + spacing_x * 2 + 4);
-	f.icon(gfx::oled::icons::arrowRight, left + 3 + spacing_x, elbow_y - 2);
+	f.icon(gfx::oled::icons::arrow_right, left + 3 + spacing_x, elbow_y - 2);
 	y += y_spacing - 1;
 
 	stage_label(f, rect, left + spacing_x * 2, y - 3, stages[1]); // The middle stage label.
@@ -106,7 +107,7 @@ void routing_chain(OledFrame& f, Rect rect, std::span<const std::string_view> st
 
 	// The drop from stage 1 to the destination.
 	f.vline(left + spacing_x * 2 + 4, y - 2, y + 2);
-	f.icon(gfx::oled::icons::arrowDown, left + spacing_x * 2 + 2, y);
+	f.icon(gfx::oled::icons::arrow_down, left + spacing_x * 2 + 2, y);
 	y += y_spacing;
 
 	stage_label(f, rect, left, y, stages[2]); // The destination label.

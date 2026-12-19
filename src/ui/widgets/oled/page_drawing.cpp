@@ -1,10 +1,10 @@
 #include "ui/widgets/oled/page_drawing.h"
 
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::widgets::oled {
 

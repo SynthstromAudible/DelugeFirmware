@@ -1,13 +1,11 @@
 // NDEBUG on, deliberately and before every include: gfx's preconditions use deluge::base::expects, which must
 // survive the define every shipped build sets; the trap examples below would stop trapping if it did not.
-#include "ui/gfx/oled/geometry.h"
 #include <signal.h>
 #include <stdlib.h>
 #ifndef NDEBUG
 #define NDEBUG 1
 #endif
 
-#include "ui/gfx/oled/canvas.h"
 #include <cassert>
 #include <cstdint>
 #include <span>
@@ -24,6 +22,7 @@
 
 import deluge.base.contract;
 import deluge.ui.gfx.grid.tween;
+import deluge.ui.gfx.oled.canvas;
 
 using deluge::ui::gfx::Color;
 

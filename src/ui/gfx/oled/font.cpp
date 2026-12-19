@@ -1,25 +1,61 @@
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/fonts/fonts.h"
-
+module deluge.ui.gfx.oled.font;
 import std.compat;
+
+import :faces;
 
 namespace deluge::ui::gfx::oled {
 
 namespace {
-// Px5 also serves heights 5 and 6 -- there's no separate 6px table -- so drawChar and
-// getCharWidthInPixels agree on height 6: both use Px5. No live caller passes textHeight 6, so the
+// Px5 also serves heights 5 and 6 -- there's no separate 6px table -- so Canvas::draw_char
+// and char_width_px agree on height 6: both use Px5. No live caller passes text height 6, so the
 // difference is unobservable either way.
-constexpr Font kPx5{FontId::Px5, font_5px, font_5px_desc, 5, 5, 0, false};
-constexpr Font kApple7{FontId::Apple7, font_apple, font_apple_desc, 8, 7, 0, true};
-constexpr Font kApple7Up{FontId::Apple7, font_apple, font_apple_desc, 8, 7, 1, true};
-constexpr Font kMetric9{FontId::MetricBold9, font_metric_bold_9px, font_metric_bold_9px_desc, 9, 9, 0, false};
-constexpr Font kMetric13{FontId::MetricBold13, font_metric_bold_13px, font_metric_bold_13px_desc, 13, 13, 0, false};
+constexpr Font kPx5{.id = FontId::Px5,
+                    .bitmap = faces::kPx5Bitmap,
+                    .glyphs = faces::kPx5Glyphs,
+                    .native_height = 5,
+                    .render_height = 5,
+                    .y_adjust = 0,
+                    .monospaced = false};
+constexpr Font kApple7{.id = FontId::Apple7,
+                       .bitmap = faces::kAppleBitmap,
+                       .glyphs = faces::kAppleGlyphs,
+                       .native_height = 8,
+                       .render_height = 7,
+                       .y_adjust = 0,
+                       .monospaced = true};
+constexpr Font kApple7Up{.id = FontId::Apple7,
+                         .bitmap = faces::kAppleBitmap,
+                         .glyphs = faces::kAppleGlyphs,
+                         .native_height = 8,
+                         .render_height = 7,
+                         .y_adjust = 1,
+                         .monospaced = true};
+constexpr Font kMetric9{.id = FontId::MetricBold9,
+                        .bitmap = faces::kMetricBold9Bitmap,
+                        .glyphs = faces::kMetricBold9Glyphs,
+                        .native_height = 9,
+                        .render_height = 9,
+                        .y_adjust = 0,
+                        .monospaced = false};
+constexpr Font kMetric13{.id = FontId::MetricBold13,
+                         .bitmap = faces::kMetricBold13Bitmap,
+                         .glyphs = faces::kMetricBold13Glyphs,
+                         .native_height = 13,
+                         .render_height = 13,
+                         .y_adjust = 0,
+                         .monospaced = false};
 // render_height 0: see Font::render_height for the sentinel's meaning.
-constexpr Font kMetric20{FontId::MetricBold20, font_metric_bold_20px, font_metric_bold_20px_desc, 20, 0, 0, false};
+constexpr Font kMetric20{.id = FontId::MetricBold20,
+                         .bitmap = faces::kMetricBold20Bitmap,
+                         .glyphs = faces::kMetricBold20Glyphs,
+                         .native_height = 20,
+                         .render_height = 0,
+                         .y_adjust = 0,
+                         .monospaced = false};
 } // namespace
 
-const Font& font_for_text_height(int32_t textHeight) {
-	switch (textHeight) {
+const Font& font_for_text_height(int32_t text_height) {
+	switch (text_height) {
 	case 5:
 	case 6:
 		return kPx5;
@@ -70,10 +106,7 @@ int32_t char_width_px(uint8_t the_char, int32_t text_height) {
 		return kTextSpacingX;
 	}
 
-	lv_font_glyph_dsc_t const* descriptor = font_for_text_height(text_height).glyphs;
-
-	descriptor += char_index;
-	return descriptor->w_px;
+	return font_for_text_height(text_height).glyphs[char_index].width;
 }
 
 int32_t char_spacing_px(uint8_t the_char, int32_t text_height, bool is_last_char) {

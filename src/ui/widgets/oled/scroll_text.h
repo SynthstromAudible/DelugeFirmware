@@ -1,10 +1,11 @@
 #pragma once
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 

@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 
@@ -13,6 +10,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.canvas;
 
 using namespace deluge::ui::widgets::oled;
 using deluge::ui::gfx::oled::Point;

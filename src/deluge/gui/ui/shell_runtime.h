@@ -23,7 +23,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -34,6 +33,7 @@ import std.compat;
 
 import deluge.midi.device;
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 class UI;
 

@@ -1,14 +1,31 @@
-# deluge_ui_gfx_oled / deluge_ui_gfx_grid
+# ui/gfx: the deluge.ui.gfx modules
 
-Pure drawing primitives for the Deluge UI stack.
+Pure drawing primitives for the Deluge UI stack, as eight modules in two CMake libraries (`deluge_ui_gfx_grid` holds
+color and the grid, `deluge_ui_gfx_oled` the OLED half):
 
-Rules (the includes enforced by `scripts/check_layers.py`, as the `ui-gfx`, `ui-gfx-oled`, `ui-gfx-color`,
-`ui-gfx-grid-pad-grid` and `ui-gfx-grid-tween` libraries in `scripts/layers.toml`):
-- May include only `ui/gfx/**`, the C/C++ standard library, `deluge.base.contract`, `deluge.base.bits` and
-  `base/small_tables.h`.
+| module | interface | holds |
+|---|---|---|
+| `deluge.ui.gfx.color` | `color.cppm` | `Color` and, as `:palette`, `colors` |
+| `deluge.ui.gfx.grid.pad_grid` | `grid/pad_grid.cppm` | `GridDimensions`, `PadGrid` and, as `:rect`, `Rect` |
+| `deluge.ui.gfx.grid.tween` | `grid/tween.cppm` | the grid's tweens and, as `:composite`, `composite` |
+| `deluge.ui.gfx.oled.metrics` | `oled/metrics.cppm` | the text spacing and size constants, `kFlatGlyph` |
+| `deluge.ui.gfx.oled.geometry` | `oled/geometry.cppm` | `Geometry`, `kDelugeOled`, `Point`, `Size`, `Insets`, `Rect` |
+| `deluge.ui.gfx.oled.font` | `oled/font.cppm` | `Font`, measuring and, as `:glyph`, `Glyph`; `:faces` (not exported) the faces' data |
+| `deluge.ui.gfx.oled.canvas` | `oled/canvas.cppm` | `Icon`, `Canvas`, `OwnedCanvas` |
+| `deluge.ui.gfx.oled.icons` | `oled/icons.cppm` | the icon set |
+
+Each re-exports what its interface's types are built from: `pad_grid` re-exports `color`, `tween` re-exports
+`pad_grid`, `font` re-exports `metrics`, `canvas` re-exports `geometry`. `canvas` imports `font` only in its
+implementation, and `icons` imports `canvas`.
+
+Rules (the imports enforced by `scripts/check_layers.py`, as the `ui-gfx`, `ui-gfx-oled`, `ui-gfx-oled-font`,
+`ui-gfx-color`, `ui-gfx-grid-pad-grid` and `ui-gfx-grid-tween` libraries in `scripts/layers.toml`):
+- May import only `deluge.ui.gfx.*`, the C++ standard library, `deluge.base.contract` and `deluge.base.bits`, and
+  include `base/small_tables.h`.
 - No mutable globals. No heap allocation in drawing paths.
 - No knowledge of the board: geometry, dimensions and style arrive as values.
-- `ui/gfx/oled` and `ui/gfx/grid` do not include each other.
+- The OLED modules and the grid modules do not import each other.
+- `deluge.ui.gfx.oled.font` does not import the canvas: measuring a string needs no framebuffer.
 - The sine and exp lookup tables and their linear readers are `base/small_tables.h`'s, shared with DSP.
 
 Run the check locally with `python3 scripts/check_layers.py`; it is also the `layers` ctest.
@@ -29,7 +46,7 @@ runtime -- clipping, an out-of-range value arriving from the model, a full queue
 
 ## `ui::gfx::oled::Canvas`: the clip rect
 
-`Canvas::set_clip(Rect)`/`clear_clip()`/`clip() -> optional<Rect>` (`ui/gfx/oled/canvas.h`) bound
+`Canvas::set_clip(Rect)`/`clear_clip()`/`clip() -> optional<Rect>` (`deluge.ui.gfx.oled.canvas`) bound
 *every* drawing routine to a rectangle, pixel for pixel: a glyph, an icon or a rounded invert that
 straddles the boundary draws only the part that is inside. The clip is resolved once, into a
 private `ClipBox` of four inclusive ints intersected with the canvas, so no drawing loop reads a
@@ -44,7 +61,7 @@ icons) clip vertically with one precomputed bit mask per page rather than a per-
 
 `split_rows(at)`/`split_cols(at)` (`deluge.ui.gfx.grid.pad_grid`'s `Rect`) split into a `(before, after)` pair at a
 single row/column position `at` -- the same two-way-at-a-position shape as `ui::gfx::oled::Rect`'s
-siblings (`split_rows`/`split_cols`, `oled/geometry.h`, used in `vu` (`ui/widgets/oled/misc.cpp`) as
+siblings (`split_rows`/`split_cols`, `deluge.ui.gfx.oled.geometry`, used in `vu` (`ui/widgets/oled/misc.cpp`) as
 `rect.split_rows(rect.h / 2)`) and the SDK's `deluge-grid-toolkit::Frame::split_rows`/`split_cols`
 (the `imode` module of `deluge-grid-toolkit`). There is no `(n, i)` n-way form (slice `i` of `n` equal
 bands): neither sibling has one, and no call site needs it. `inset(int32_t)`

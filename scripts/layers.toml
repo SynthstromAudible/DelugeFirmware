@@ -436,7 +436,12 @@ name = "ui-gfx-oled"
 root = "src/ui/gfx/oled"
 prefix = "ui/gfx/oled/"
 may_include = ["base/contract/"]
-system = ["stdint.h"]
+
+[[library]]
+name = "ui-gfx-oled-font"
+root = "src/ui/gfx/oled/font"
+prefix = "ui/gfx/oled/font/"
+may_include = ["ui/gfx/oled/metrics/"]
 
 [[library]]
 name = "ui-gfx-color"

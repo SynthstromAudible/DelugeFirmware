@@ -209,6 +209,15 @@ class LibraryImports(unittest.TestCase):
     def test_accepts_a_partition_of_its_own_module(self):
         self.assertEqual(self.found("module lib.m;\nimport :part;\n"), [])
 
+    def test_an_implementation_partition_declares_and_does_not_import(self):
+        self.assertEqual(
+            self.found("module lib.m:impl;\n", rel="src/lib/impl.cppm"), []
+        )
+
+    def test_accepts_an_implementation_partition_of_its_own_module(self):
+        self.repo.plant("src/lib/m_impl.cppm", "module lib.m:impl;\n")
+        self.assertEqual(self.found("module lib.m;\nimport :impl;\n"), [])
+
     def test_rejects_a_module_its_library_may_not_include(self):
         self.assertEqual(
             self.found("import app.gui;\n"),
@@ -1024,17 +1033,29 @@ class RealTable(unittest.TestCase):
             1,
         )
 
+    def test_the_oled_font_measures_without_a_canvas(self):
+        self.assertEqual(
+            len(
+                self.library_found(
+                    "ui-gfx-oled-font", "import deluge.ui.gfx.oled.canvas;\n"
+                )
+            ),
+            1,
+        )
+
     def test_gfx_oled_and_grid_never_include_each_other(self):
         self.assertEqual(
             len(
-                self.library_found("ui-gfx-oled", '#include "ui/gfx/grid/pad_grid.h"\n')
+                self.library_found(
+                    "ui-gfx-oled", "import deluge.ui.gfx.grid.pad_grid;\n"
+                )
             ),
             1,
         )
         self.assertEqual(
             len(
                 self.library_found(
-                    "ui-gfx-grid-tween", '#include "ui/gfx/oled/canvas.h"\n'
+                    "ui-gfx-grid-tween", "import deluge.ui.gfx.oled.canvas;\n"
                 )
             ),
             1,

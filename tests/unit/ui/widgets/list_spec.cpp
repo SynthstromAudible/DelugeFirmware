@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
@@ -15,6 +12,9 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -435,7 +435,7 @@ describe list_w("ui::widgets::oled::list", $ {
 
 	it("shows five rows on 128x64 with an icon column", _ {
 		uitest::Rig64 r; widgets::core::ListState st; widgets::core::ScrollText sc;
-		const ListRow with_icon[] = {{"A", {}, &icons::checkedBox}, {"B"}, {"C"}, {"D"}, {"E"}, {"F"}};
+		const ListRow with_icon[] = {{"A", {}, &icons::checked_box}, {"B"}, {"C"}, {"D"}, {"E"}, {"F"}};
 		list(r.frame, menu_rect(r.frame), st, with_icon, sc);
 		expect(st.rows_last).to_equal(int16_t(6));
 		expect(st.scroll).to_equal(int16_t(0));
@@ -463,7 +463,7 @@ describe list_w("ui::widgets::oled::list", $ {
 			const int end_x = (o == 0) ? 128 - 14 : 128;
 			r.reference.draw_string(labels[o], 6, y, 6, 9, 0, end_x);
 			if (o == 0) {
-				r.reference.draw_graphic_multi_line(icons::checkedBox.data, 118, y, 7, 8, 1);
+				r.reference.draw_graphic_multi_line(icons::checked_box.data, 118, y, 7, 8, 1);
 				r.reference.invert_area_rounded(0, 128, y, y + 8, BorderRadius::Small, true);
 			}
 		}
@@ -478,30 +478,30 @@ describe list_w("ui::widgets::oled::list", $ {
 		// uncheckedBoxIcon / submenuArrowIcon.
 		uitest::Rig64 r; widgets::core::ListState st; widgets::core::ScrollText sc;
 		const ListRow with_icons[] = {{"A"},
-		                              {"B", {}, &icons::checkedBox},
-		                              {"C", {}, &icons::uncheckedBox},
-		                              {"D", {}, &icons::submenuArrow},
+		                              {"B", {}, &icons::checked_box},
+		                              {"C", {}, &icons::unchecked_box},
+		                              {"D", {}, &icons::submenu_arrow},
 		                              {"E"},
 		                              {"F"}};
 		list(r.frame, menu_rect(r.frame), st, with_icons, sc);
 		// Rows 1/2/3 span canvas 24..32, 33..41 and 42..50; each icon is 7 columns from
 		// x = 118 and 8 rows tall, bit 0 of each column byte being its top row.
-		// checkedBox column 0 is 0b11111110: y+0 off, y+1..y+7 on.
+		// checked_box column 0 is 0b11111110: y+0 off, y+1..y+7 on.
 		expect(r.lit(118, 24)).to_be_false();
 		for (int y = 25; y <= 31; y++) {
 			expect(r.lit(118, y)).to_be_true();
 		}
 		expect(r.lit(117, 25)).to_be_false();   // nothing left of the icon start
 		expect(r.lit(125, 25)).to_be_false();   // ... nor right of its 7th column
-		// uncheckedBox column 2 is 0b10000010 -- a hollow box, unlike checkedBox's 0b10011010.
+		// unchecked_box column 2 is 0b10000010 -- a hollow box, unlike checked_box's 0b10011010.
 		expect(r.lit(120, 33)).to_be_false();
 		expect(r.lit(120, 34)).to_be_true();
 		expect(r.lit(120, 36)).to_be_false();
 		expect(r.lit(120, 40)).to_be_true();
-		// checkedBox's column 2 is 0b10011010 -- lit at the same offset (+3) where
-		// uncheckedBox's 0b10000010 is hollow, which is the whole difference between them.
+		// checked_box's column 2 is 0b10011010 -- lit at the same offset (+3) where
+		// unchecked_box's 0b10000010 is hollow, which is the whole difference between them.
 		expect(r.lit(120, 27)).to_be_true();
-		// submenuArrow columns 0 and 1 are blank; column 2 is 0b01000100.
+		// submenu_arrow columns 0 and 1 are blank; column 2 is 0b01000100.
 		for (int y = 42; y <= 49; y++) {
 			expect(r.lit(118, y)).to_be_false();
 			expect(r.lit(119, y)).to_be_false();
@@ -536,7 +536,7 @@ describe list_w("ui::widgets::oled::list", $ {
 
 	it("stacks a value and an icon on the same row", _ {
 		uitest::Rig48 r; widgets::core::ListState st; widgets::core::ScrollText sc;
-		const ListRow rows[] = {{"ONE"}, {"TWO", "ON", &icons::checkedBox}, {"THREE"}};
+		const ListRow rows[] = {{"ONE"}, {"TWO", "ON", &icons::checked_box}, {"THREE"}};
 		list(r.frame, menu_rect(r.frame), st, rows, sc);
 		// content_end = 128 - 14 = 114 for the icon, so the 12px value ends there: columns
 		// 102..113. The icon still sits at 118, and the 4px legacy gap between the two stays
@@ -553,7 +553,7 @@ describe list_w("ui::widgets::oled::list", $ {
 				expect(r.lit(x, y)).to_be_false();  // the gap
 			}
 		}
-		expect(r.lit(118, 28)).to_be_false();       // checkedBox column 0, bit 0
+		expect(r.lit(118, 28)).to_be_false();       // checked_box column 0, bit 0
 		expect(r.lit(118, 29)).to_be_true();
 	});
 

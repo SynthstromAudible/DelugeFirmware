@@ -3,8 +3,6 @@
 
 #include "ui/views/oled/menu_dx.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
@@ -12,6 +10,9 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::views::oled {
 

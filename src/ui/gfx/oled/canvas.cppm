@@ -15,16 +15,25 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief `Canvas`: a 1-bpp page-major drawing surface over caller-provided storage, and `OwnedCanvas`, one that
+///        owns its framebuffer.
 
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
-
+export module deluge.ui.gfx.oled.canvas;
 import std.compat;
 
+export import deluge.ui.gfx.oled.geometry;
 import deluge.base.contract;
 
-namespace deluge::ui::gfx::oled {
+export namespace deluge::ui::gfx::oled {
+
+/// @brief 1-bpp column-major bitmap: `width` columns of `num_bytes_tall` bytes, bit 0 = top row.
+struct Icon {
+	const uint8_t* data;
+	uint8_t width;
+	uint8_t height;
+	uint8_t num_bytes_tall;
+};
 
 enum class BorderRadius : uint8_t {
 	Small = 0, //< 1px
@@ -61,7 +70,7 @@ public:
 	/// @pre `storage.size() >= g.bytes()`. A shorter span is a programming error, not a runtime
 	///      condition to recover from -- the canvas would index off the end of it on the first
 	///      draw call. Enforced below via `deluge::base::expects`.
-	Canvas(std::span<uint8_t> storage, Geometry g) : geometry_(g) {
+	constexpr Canvas(std::span<uint8_t> storage, Geometry g) : geometry_(g) {
 		// Body form rather than a member initialiser so the check runs FIRST: `storage.first(n)`
 		// with n > storage.size() is itself undefined, so it must not happen before the check.
 		// `expects`, not assert: this survives -DNDEBUG.
@@ -72,7 +81,7 @@ public:
 
 	/// @brief The geometry this canvas was built with.
 	/// @return The canvas's geometry.
-	Geometry geometry() const { return geometry_; }
+	[[nodiscard]] constexpr Geometry geometry() const { return geometry_; }
 
 	/// @{
 	/// @name Clipping
@@ -105,25 +114,25 @@ public:
 	/// Unclamped -- this returns what was passed in, so a caller (\ref
 	/// deluge::ui::widgets::oled::ClipScope) can save and restore it.
 	/// @return The current clip rectangle, or `std::nullopt`.
-	std::optional<Rect> clip() const { return clip_; }
+	[[nodiscard]] constexpr std::optional<Rect> clip() const { return clip_; }
 	/// @}
 
 	/// @brief The framebuffer, page-major (see class documentation for the byte layout).
 	/// @return The framebuffer bytes.
-	std::span<uint8_t> bytes() { return bytes_; }
+	constexpr std::span<uint8_t> bytes() { return bytes_; }
 	/// @copydoc bytes()
-	std::span<const uint8_t> bytes() const { return bytes_; }
+	[[nodiscard]] constexpr std::span<const uint8_t> bytes() const { return bytes_; }
 
 	/// @brief The first byte of page \p p (i.e. of pixel rows `p * 8` to `p * 8 + 7`).
 	/// @param p Page index.
 	/// @return Pointer into the framebuffer at the start of that page.
-	uint8_t* page(uint32_t p) { return &bytes_[p * geometry_.width]; }
+	constexpr uint8_t* page(uint32_t p) { return &bytes_[p * geometry_.width]; }
 
 	/// @{
 	/// @name Rendering routines
 
 	/// @brief Clear the entire image -- or, when a clip is set, the clipped part of it.
-	void clear() {
+	constexpr void clear() {
 		if (clip_.has_value()) {
 			clear_area_exact(clip_box_.min_x, clip_box_.min_y, clip_box_.max_x, clip_box_.max_y);
 			return;
@@ -339,7 +348,9 @@ private:
 		int32_t min_x, min_y, max_x, max_y;
 	};
 
-	ClipBox whole_canvas() const { return ClipBox{0, 0, geometry_.width - 1, geometry_.height - 1}; }
+	[[nodiscard]] constexpr ClipBox whole_canvas() const {
+		return ClipBox{.min_x = 0, .min_y = 0, .max_x = geometry_.width - 1, .max_y = geometry_.height - 1};
+	}
 
 	/// Which bits of \p page the clip lets through, bit `b` being row `page * 8 + b`. 0xFF when
 	/// the whole page is inside, 0 when none of it is. This is how the blitting routines --
@@ -362,7 +373,7 @@ private:
 ///
 /// == CACHE_LINE_SIZE in board_config.h (RZ/A1, 32-byte line); gfx must not include that header.
 /// Revisit for a board with a 64-byte line.
-constexpr size_t kFramebufferAlignment = 32;
+inline constexpr size_t kFramebufferAlignment = 32;
 
 /// @brief A \ref Canvas that owns its (statically sized, aligned) storage.
 ///

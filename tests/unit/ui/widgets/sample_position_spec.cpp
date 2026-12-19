@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
@@ -12,6 +9,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -249,12 +250,12 @@ describe sample_position_widget("ui::widgets::oled sample_position & title_badge
 	it("draws the lock badge at the panel's right edge with its ninth row filled", _ {
 		uitest::Rig48 r;
 		title(r.frame, "LOOP START");
-		title_badge(r.frame, deluge::ui::gfx::oled::icons::markerLock);
+		title_badge(r.frame, deluge::ui::gfx::oled::icons::marker_lock);
 
 		r.reference.draw_screen_title("LOOP START");
 		// `SampleMarkerEditor::renderOLED`'s lock icon (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`), with
 		// OLED_MAIN_TOPMOST_PIXEL = 5 on this geometry.
-		r.reference.draw_icon(deluge::ui::gfx::oled::icons::markerLock, 128 - 10, 5 + 1);
+		r.reference.draw_icon(deluge::ui::gfx::oled::icons::marker_lock, 128 - 10, 5 + 1);
 		r.reference.invert_area(128 - 10, 7, 5 + 9, 5 + 9);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
@@ -271,7 +272,7 @@ describe sample_position_widget("ui::widgets::oled sample_position & title_badge
 		// panels are 128 wide, so only a narrowed frame can tell the two apart.
 		uitest::Rig48 r;
 		r.frame.region(Rect{0, 0, 100, 48}, [](OledFrame& f) {
-			title_badge(f, deluge::ui::gfx::oled::icons::markerLock);
+			title_badge(f, deluge::ui::gfx::oled::icons::marker_lock);
 		});
 		expect(r.lit(100 - 10, 5 + 9)).to_be_true();
 		expect(r.lit(128 - 10, 5 + 9)).to_be_false();

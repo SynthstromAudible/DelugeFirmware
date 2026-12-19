@@ -1,8 +1,5 @@
 #include "ui/widgets/oled/columns.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
@@ -13,6 +10,10 @@
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -598,7 +599,7 @@ void submenu_column(OledFrame& slot_frame, bool /*focused*/, void* /*ctx*/) {
 	const Rect b = slot_frame.bounds();
 	const int32_t arrow_y = b.y + core::kHorizontalSlotYOffset;
 	const int32_t arrow_x = b.x + (b.w - core::kSubmenuIconSpacingX) / 2 - 1;
-	slot_frame.icon(gfx::oled::icons::submenuArrowBold, arrow_x, arrow_y);
+	slot_frame.icon(gfx::oled::icons::submenu_arrow_bold, arrow_x, arrow_y);
 }
 
 void toggle_column(OledFrame& slot_frame, bool /*focused*/, void* ctx) {
@@ -608,7 +609,7 @@ void toggle_column(OledFrame& slot_frame, bool /*focused*/, void* ctx) {
 	}
 	// Matches legacy's drawIconCentered call, one row above the region.
 	const Rect b = slot_frame.bounds();
-	slot_frame.icon_centered(data->on ? gfx::oled::icons::switcherOn : gfx::oled::icons::switcherOff, b.x, b.w,
+	slot_frame.icon_centered(data->on ? gfx::oled::icons::switcher_on : gfx::oled::icons::switcher_off, b.x, b.w,
 	                         b.y - 1);
 }
 

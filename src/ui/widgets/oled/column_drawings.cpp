@@ -1,7 +1,4 @@
 #include "ui/widgets/oled/column_drawings.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
@@ -13,6 +10,9 @@
 #include "ui/widgets/oled/waveform.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -449,7 +449,7 @@ void clip_end(OledFrame& f, gfx::oled::Rect slot) {
 	for (int32_t y = slot_y + 1; y <= slot_y + slot.h - 5; y += 2) {
 		image.draw_pixel(line_x, y);
 	}
-	image.draw_icon(gfx::oled::icons::loopPoint, slot_x + 5, slot_y + core::kHorizontalSlotYOffset, true);
+	image.draw_icon(gfx::oled::icons::loop_point, slot_x + 5, slot_y + core::kHorizontalSlotYOffset, true);
 }
 
 } // namespace

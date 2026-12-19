@@ -167,13 +167,10 @@ src/ui/gfx/grid/tween.cpp	modernize-avoid-c-arrays	14
 src/ui/gfx/oled/canvas.cpp	cppcoreguidelines-macro-usage	1
 src/ui/gfx/oled/canvas.cpp	modernize-avoid-c-arrays	2
 src/ui/gfx/oled/canvas.cpp	readability-identifier-naming	1
-src/ui/gfx/oled/canvas.h	modernize-avoid-c-arrays	1
+src/ui/gfx/oled/canvas.cppm	modernize-avoid-c-arrays	1
 src/ui/gfx/oled/font.cpp	readability-identifier-naming	2
-src/ui/gfx/oled/font.h	readability-identifier-naming	1
-src/ui/gfx/oled/fonts/fonts.h	modernize-avoid-c-arrays	10
-src/ui/gfx/oled/fonts/fonts.h	readability-identifier-naming	10
-src/ui/gfx/oled/icons.cpp	modernize-avoid-c-arrays	48
-src/ui/gfx/oled/icons.h	readability-identifier-naming	48
+src/ui/gfx/oled/font.cppm	readability-identifier-naming	1
+src/ui/gfx/oled/icons.cppm	readability-identifier-naming	48
 src/ui/scenes/bind/page_sources.cpp	readability-identifier-naming	1
 src/ui/scenes/bind/ports/arrangement_rows.h	house-enumerator-case	2
 src/ui/scenes/bind/ports/arrangement_rows.h	readability-identifier-naming	1

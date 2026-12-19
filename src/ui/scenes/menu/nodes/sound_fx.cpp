@@ -27,7 +27,6 @@
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/sync.h"
 #include "project/song.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -40,6 +39,8 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu::nodes {
 

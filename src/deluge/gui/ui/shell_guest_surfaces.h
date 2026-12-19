@@ -19,7 +19,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "libdeluge/board.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
@@ -30,6 +29,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::gui::ui {
 
@@ -57,7 +57,7 @@ void copyOledPage(std::span<const uint8_t> src, std::span<uint8_t> dest, int32_t
 ///    a span, and `PadGrid`'s doc says so in as many words: `row(y)` is the seam for *copying* a
 ///    single row to or from that legacy buffer, never for reinterpreting the whole array.
 ///  - The **OLED could alias but must not.** `OLED::main` is an `OwnedCanvas`
-///    (`ui/gfx/oled/canvas.h`) over its own 768-byte store, and `OLED::clearMainImage`
+///    (`deluge.ui.gfx.oled.canvas`) over its own 768-byte store, and `OLED::clearMainImage`
 ///    (`hid/display/oled.cpp`) zeroes it -- from seventeen legacy call sites (grep
 ///    `clearMainImage()` across `src/deluge`, less its declaration and its definition), including
 ///    `doAnyPendingOLEDRendering` (`gui/ui/ui.cpp`), which clears it immediately before

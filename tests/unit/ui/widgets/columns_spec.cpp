@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/core/style.h"
@@ -24,6 +21,9 @@
 #include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -106,7 +106,7 @@ bool isSubmenu(const Item& item) {
 
 /// `Number::drawKnob`.
 void drawKnob(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, float norm) {
-	image.draw_icon_centered(icons::knobArc, slot_x, slot_w, slot_y - 1);
+	image.draw_icon_centered(icons::knob_arc, slot_x, slot_w, slot_y - 1);
 
 	constexpr uint8_t knob_radius = 10;
 	const uint8_t center_x = slot_x + slot_w / 2;
@@ -167,7 +167,7 @@ void drawSubmenuArrow(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slo
 
 /// `Toggle::renderInHorizontalMenu`.
 void drawToggle(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, bool on) {
-	image.draw_icon_centered(on ? icons::switcherOn : icons::switcherOff, slot_x, slot_w, slot_y - 1);
+	image.draw_icon_centered(on ? icons::switcher_on : icons::switcher_off, slot_x, slot_w, slot_y - 1);
 }
 
 void renderInHorizontalMenu(Canvas& image, const Item& item, int32_t start_x, int32_t start_y, int32_t width) {

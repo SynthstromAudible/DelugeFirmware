@@ -1,9 +1,9 @@
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/glyphs.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.font;
 
 using namespace deluge::ui::gfx::oled;
 

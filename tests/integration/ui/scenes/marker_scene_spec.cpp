@@ -52,7 +52,6 @@
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -153,6 +152,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.geometry;
 
 using deluge::ui::gfx::Color;
 

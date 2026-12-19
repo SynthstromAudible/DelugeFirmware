@@ -1,18 +1,13 @@
-#pragma once
-#include "ui/gfx/oled/fonts/fonts.h"
+/// @file
+/// @brief The OLED fonts: `Font`, the face for a text height, and the glyph metrics that lay out a string.
+
+export module deluge.ui.gfx.oled.font;
 import std.compat;
 
-namespace deluge::ui::gfx::oled {
+export import :glyph;
+export import deluge.ui.gfx.oled.metrics;
 
-// Text-layout metric constants used by the UI toolkit.
-constexpr int32_t kTextSpacingX = 6; // 5px glyph + 1px gap
-constexpr int32_t kTextSpacingY = 9; // 7px glyph + 1px above and below
-constexpr int32_t kTextSizeYUpdated = 7;
-constexpr int32_t kTextTitleSpacingX = 9;
-constexpr int32_t kTextTitleSizeY = 10;
-constexpr int32_t kTextBigSizeY = 13;
-constexpr int32_t kTextHugeSpacingX = 18;
-constexpr int32_t kTextHugeSizeY = 20;
+export namespace deluge::ui::gfx::oled {
 
 /// @brief Which glyph bitmap/table pair a Font uses.
 enum class FontId : uint8_t { Px5, Apple7, MetricBold9, MetricBold13, MetricBold20 };
@@ -21,8 +16,8 @@ enum class FontId : uint8_t { Px5, Apple7, MetricBold9, MetricBold13, MetricBold
 /// drawChar and the metric helpers below need to lay it out.
 struct Font {
 	FontId id;
-	const uint8_t* bitmap;
-	const lv_font_glyph_dsc_t* glyphs;
+	std::span<const uint8_t> bitmap;
+	std::span<const Glyph> glyphs;
 	uint8_t native_height; ///< Rows in the bitmap.
 	/// Rows actually drawn.
 	///
@@ -35,10 +30,10 @@ struct Font {
 };
 
 /// @brief Look up the Font that renders at a given text height.
-/// @param textHeight Requested pixel height (5/6/7/8/9/10/13/20). Any other height falls back
+/// @param text_height Requested pixel height (5/6/7/8/9/10/13/20). Any other height falls back
 ///        to the 20px face.
 /// @return The matching Font.
-const Font& font_for_text_height(int32_t textHeight);
+const Font& font_for_text_height(int32_t text_height);
 
 /// @brief Glyph table index for a character.
 ///

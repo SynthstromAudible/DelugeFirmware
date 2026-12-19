@@ -36,7 +36,6 @@
 #include "libdeluge/scheduler.h"             // getSystemTime()
 #include "processing/engines/audio_engine.h" // audioSampleTimer
 #include "storage/flash_storage.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/profile.h"
@@ -49,6 +48,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.geometry;
 
 using deluge::ui::gfx::Color;
 

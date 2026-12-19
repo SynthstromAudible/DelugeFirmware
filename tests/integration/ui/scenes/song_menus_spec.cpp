@@ -23,7 +23,6 @@
 #include "model/song/song.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -44,6 +43,7 @@
 #include "support/spec_main.h"
 
 import deluge.music.core;
+import deluge.ui.gfx.oled.geometry;
 
 namespace {
 

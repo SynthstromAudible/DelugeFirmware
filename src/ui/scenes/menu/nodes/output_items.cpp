@@ -21,7 +21,6 @@
 #include "ui/scenes/menu/nodes/output_items.h"
 
 #include "serialization/value.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -40,13 +39,15 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
-#include "ui/gfx/oled/icons.h" // MidiDeviceLinkedItem::row_icon -- the two checkbox icons
-// `ui/gfx/oled/font.h` above carries `string_width_px` -- `stringLengthPixels <= OLED_MAIN_WIDTH_PIXELS`
+// `deluge.ui.gfx.oled.font` carries `string_width_px` -- `stringLengthPixels <= OLED_MAIN_WIDTH_PIXELS`
 
 #include "project/setting_group.h"
 #include "project/track_kind.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -260,7 +261,7 @@ std::string_view MidiDeviceLinkedItem::row_note(const MenuContext& ctx, std::spa
 const deluge::ui::gfx::oled::Icon* MidiDeviceLinkedItem::row_icon(const MenuContext& ctx) const {
 	// Main's `Linked::renderSubmenuItemTypeForOled`, icon half: `getToggleValue()` is
 	// `readCurrentValue`'s answer, which `linked()` above already is.
-	return linked(ctx) ? &deluge::ui::gfx::oled::icons::checkedBox : &deluge::ui::gfx::oled::icons::uncheckedBox;
+	return linked(ctx) ? &deluge::ui::gfx::oled::icons::checked_box : &deluge::ui::gfx::oled::icons::unchecked_box;
 }
 
 void MidiDeviceLinkedItem::on_focus(const MenuContext& ctx, MenuState& state) const {

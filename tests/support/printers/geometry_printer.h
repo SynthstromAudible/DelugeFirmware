@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "ui/gfx/oled/geometry.h"
-
 #include <format>
 #include <ostream>
+
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief Prints an OLED point and rectangle in a failed CppSpec comparison, alone or as container elements.

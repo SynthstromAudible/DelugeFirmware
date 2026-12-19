@@ -1,7 +1,5 @@
 #pragma once
 #include "base/notify/notice_queue.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
@@ -11,6 +9,8 @@
 #include "ui/widgets/oled/popup.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::shell {
 

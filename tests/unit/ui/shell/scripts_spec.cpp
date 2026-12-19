@@ -1,7 +1,5 @@
 #include "base/notify/dirty_set.h"
 #include "libdeluge/board.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -29,6 +27,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

@@ -1,14 +1,15 @@
 #include "ui/scenes/browser/core/file_browse.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/views/oled/browser.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::scenes::browser {
 

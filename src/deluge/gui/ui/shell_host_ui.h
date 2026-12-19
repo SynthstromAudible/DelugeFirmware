@@ -24,7 +24,6 @@
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
@@ -33,6 +32,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::gui::ui {
 

@@ -15,26 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief `Glyph`: one glyph of a face. Its own partition, because both the font's interface (which exports it) and
+///        the faces' data partition need it.
 
-#include <stdint.h>
+export module deluge.ui.gfx.oled.font:glyph;
+import std.compat;
 
-typedef struct {
-	uint16_t glyph_index;
-	uint8_t w_px;
-} lv_font_glyph_dsc_t;
+export namespace deluge::ui::gfx::oled {
 
-extern const uint8_t font_metric_bold_20px[];
-extern const lv_font_glyph_dsc_t font_metric_bold_20px_desc[];
+/// @brief One glyph of a face: where its columns start in the face's bitmap, and its width in pixels.
+struct Glyph {
+	uint16_t bitmap_index;
+	uint8_t width;
+};
 
-extern const uint8_t font_metric_bold_9px[];
-extern const lv_font_glyph_dsc_t font_metric_bold_9px_desc[];
-
-extern const uint8_t font_apple[];
-extern const lv_font_glyph_dsc_t font_apple_desc[];
-
-extern const uint8_t font_5px[];
-extern const lv_font_glyph_dsc_t font_5px_desc[];
-
-extern const uint8_t font_metric_bold_13px[];
-extern const lv_font_glyph_dsc_t font_metric_bold_13px_desc[];
+} // namespace deluge::ui::gfx::oled

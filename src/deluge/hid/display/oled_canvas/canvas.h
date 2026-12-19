@@ -16,19 +16,18 @@
  */
 
 #pragma once
-// FACADE (remove after UI phase 5): the firmware's OLED canvas is ui/gfx/oled/canvas.h plus four pieces of policy
+// FACADE (remove after UI phase 5): the firmware's OLED canvas is deluge.ui.gfx.oled.canvas plus four pieces of policy
 // (rounded-corner and menu-highlighting settings, the highlighting primitive, an etl
 // overload) and the 2-D image-store accessor that hid/display/oled.cpp still composites
 // with. New code must call the gfx (snake_case) names directly; the camelCase forwarders
 // below exist only so the legacy call sites compile unchanged.
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 
 #include <etl/string.h>
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::hid::display {
 class OLED;

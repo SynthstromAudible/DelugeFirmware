@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/routing.h"
@@ -18,6 +15,9 @@
 #include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -83,7 +83,7 @@ void legacy_diagram(Canvas& c, int32_t topmost, std::span<const std::string_view
 		const int32_t horizontalLineY = y + (ySpacing << 1);
 		c.draw_vertical_line(leftPadding + 4, y + 1, horizontalLineY);
 		c.draw_horizontal_line(horizontalLineY, leftPadding + 4, leftPadding + 6 * 2 + 4);
-		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrowRight.data, leftPadding + 3 + 6,
+		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrow_right.data, leftPadding + 3 + 6,
 		                          horizontalLineY - 2, 3);
 		y += ySpacing - 1;
 
@@ -91,12 +91,12 @@ void legacy_diagram(Canvas& c, int32_t topmost, std::span<const std::string_view
 		y += ySpacing;
 
 		c.draw_vertical_line(leftPadding + 6 * 2 + 4, y - 2, y + 2);
-		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrowDown.data, leftPadding + 6 * 2 + 2, y, 5);
+		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrow_down.data, leftPadding + 6 * 2 + 2, y, 5);
 		y += ySpacing;
 	}
 	else {
 		c.draw_vertical_line(leftPadding + 3, y + 2, y + 5);
-		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrowDown.data, leftPadding + 1, y + 6, 5);
+		c.draw_graphic_multi_line(deluge::ui::gfx::oled::icons::arrow_down.data, leftPadding + 1, y + 6, 5);
 		y += 16;
 	}
 

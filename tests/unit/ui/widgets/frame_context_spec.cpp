@@ -1,7 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/metrics.h"
@@ -31,6 +29,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 using deluge::ui::gfx::Color;
 

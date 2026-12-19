@@ -13,6 +13,8 @@ deluge_specs_driver(audio_stream_specs TREES host NEON ONLY_ARM convert_simd_neo
     ${_app}/storage/audio/stream/convert.cpp
     ${_app}/storage/audio/stream/stitch.cpp
     ${_app}/util/audio_format_helpers.cpp
+  LIBRARIES
+    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
   INCLUDES
     ${DELUGE_REPO_ROOT}/include  # libdeluge/types.h
     ${DELUGE_REPO_ROOT}/src      # definitions_cxx.hpp

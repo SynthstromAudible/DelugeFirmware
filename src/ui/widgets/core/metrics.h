@@ -1,6 +1,7 @@
 #pragma once
-#include "ui/gfx/oled/font.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::core {
 using gfx::oled::kTextBigSizeY;
@@ -90,7 +91,7 @@ constexpr int32_t kMidiCommandRowY64 = 20; // 20 - 0
 ///
 /// The Apple ][ face has two legacy heights that are *not* interchangeable (`text_height_of`
 /// above): `font_for_text_height` returns `kApple7` for heights 7-8 and `kApple7Up` for 9, and
-/// `kApple7Up` draws the same glyphs one row lower (`ui/gfx/oled/font.h`'s `y_adjust`).
+/// `kApple7Up` draws the same glyphs one row lower (`deluge.ui.gfx.oled.font`'s `Font::y_adjust`).
 /// `FontId::Apple7` -- the only Apple enumerator this toolkit has, and what every `Style::row_font`
 /// is set to -- means the height-9 one. So a port of a legacy call site that passed
 /// `kTextSizeYUpdated` lands one row low unless its rect is laid one row high; this is that row.

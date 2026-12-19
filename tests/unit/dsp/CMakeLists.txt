@@ -24,8 +24,9 @@ deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
   SOURCES alloc_seams.cpp reference_patcher.cpp matrix_rules_model.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/processing/metronome/metronome.cpp
           ${DELUGE_DSP_SPEC_ASM}
+  # deluge_ui_gfx_oled: the references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
   LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_float deluge_test_dsp_closure
-            etl::etl
+            deluge_ui_gfx_oled etl::etl
   INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
   DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_specs)

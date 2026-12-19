@@ -25,7 +25,6 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/surfaces.h"
@@ -35,6 +34,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 using deluge::ui::gfx::Color;
 

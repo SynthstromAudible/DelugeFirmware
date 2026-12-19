@@ -1,7 +1,8 @@
 #pragma once
-#include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::core {
 

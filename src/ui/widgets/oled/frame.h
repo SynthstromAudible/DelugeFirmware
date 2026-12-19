@@ -1,10 +1,9 @@
 #pragma once
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/style.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::widgets::oled {
 

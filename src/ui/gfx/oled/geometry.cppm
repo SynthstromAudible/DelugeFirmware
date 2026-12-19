@@ -1,7 +1,10 @@
-#pragma once
+/// @file
+/// @brief OLED panel geometry and the integer layout types: `Geometry`, `Point`, `Size`, `Insets`, `Rect`.
+
+export module deluge.ui.gfx.oled.geometry;
 import std.compat;
 
-namespace deluge::ui::gfx::oled {
+export namespace deluge::ui::gfx::oled {
 
 /// @brief Panel geometry.
 ///
@@ -16,7 +19,7 @@ struct Geometry {
 	constexpr int32_t visible_height() const { return height - visible_top; }
 };
 
-constexpr Geometry kDelugeOled{128, 48, 5};
+inline constexpr Geometry kDelugeOled{.width = 128, .height = 48, .visible_top = 5};
 
 /// @{
 /// @name Canvas-relative x sentinels
@@ -28,8 +31,8 @@ constexpr Geometry kDelugeOled{128, 48, 5};
 /// *compute* -1 as an x coordinate (`width - render_length` on a panel narrower than the
 /// content), and that arithmetic result would then be silently reinterpreted as "use the
 /// whole width". Nothing computes INT32_MIN, so these can only be passed on purpose.
-constexpr int32_t kEdge = std::numeric_limits<int32_t>::min();
-constexpr int32_t kCentre = std::numeric_limits<int32_t>::min() + 1;
+inline constexpr int32_t kEdge = std::numeric_limits<int32_t>::min();
+inline constexpr int32_t kCentre = std::numeric_limits<int32_t>::min() + 1;
 /// @}
 
 /// @brief A 2D point.

@@ -1,7 +1,5 @@
 #include "ui/widgets/oled/values.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/blink.h"
 
 #include "ui/widgets/core/metrics.h"
@@ -16,6 +14,9 @@
 #include "ui/widgets/oled/value_steps.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 

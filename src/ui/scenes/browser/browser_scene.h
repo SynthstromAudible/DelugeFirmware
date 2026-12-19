@@ -58,7 +58,6 @@
 ///
 #include "base/error.h"
 #include "base/int_limits.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -89,6 +88,8 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::scenes::browser {
 

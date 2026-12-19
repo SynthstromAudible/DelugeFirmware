@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/meters.h"
 
@@ -15,6 +12,9 @@
 #include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -103,7 +103,7 @@ void drawPercent(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, 
 }
 
 void drawKnob(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, float norm) {
-	image.draw_icon_centered(icons::knobArc, slot_x, slot_w, slot_y - 1);
+	image.draw_icon_centered(icons::knob_arc, slot_x, slot_w, slot_y - 1);
 
 	constexpr uint8_t knob_radius = 10;
 	const uint8_t center_x = slot_x + slot_w / 2;

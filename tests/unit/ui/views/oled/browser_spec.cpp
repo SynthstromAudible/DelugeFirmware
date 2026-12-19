@@ -1,4 +1,3 @@
-#include "ui/gfx/oled/icons.h"
 #include "ui/views/oled/browser.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
@@ -19,6 +18,8 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.oled.icons;
+
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;
 using namespace deluge::ui::views::oled::test;
@@ -36,7 +37,7 @@ constexpr std::array<BrowserRow, 4> kRows{{
 /// The list over @p rows, as many as @p menu_rows has room for, with "SNARE" being edited.
 BrowserList list_of(std::span<const BrowserRow> rows, int32_t menu_rows, std::string_view entered = "SNARE") {
 	return {.title = "Audio files",
-	        .file_icon = &gfx::oled::icons::browserWave,
+	        .file_icon = &gfx::oled::icons::browser_wave,
 	        .file_icon_pt2 = nullptr,
 	        .entered = entered,
 	        .rows = rows.first(std::min(rows.size(), static_cast<size_t>(menu_rows)))};

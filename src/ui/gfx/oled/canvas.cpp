@@ -15,13 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/fonts/fonts.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
-
+module deluge.ui.gfx.oled.canvas;
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 using deluge::ui::gfx::oled::Canvas;
 
@@ -283,35 +280,39 @@ void Canvas::draw_rectangle_rounded(int32_t min_x, int32_t min_y, int32_t max_x,
 	}
 }
 
+namespace {
+/// @brief Plots the eight points of a circle symmetric about (@p cx, @p cy) at offset (@p x, @p y), or, when
+///        @p fill, the four horizontal spans between them.
+void plot_circle_points(Canvas& canvas, bool fill, int32_t cx, int32_t cy, int32_t x, int32_t y) {
+	if (fill) {
+		// Fill horizontally between symmetric points
+		canvas.draw_horizontal_line(cy + y, cx - x, cx + x);
+		canvas.draw_horizontal_line(cy - y, cx - x, cx + x);
+		canvas.draw_horizontal_line(cy + x, cx - y, cx + y);
+		canvas.draw_horizontal_line(cy - x, cx - y, cx + y);
+	}
+	else {
+		// Just outline
+		canvas.draw_pixel(cx + x, cy + y);
+		canvas.draw_pixel(cx - x, cy + y);
+		canvas.draw_pixel(cx + x, cy - y);
+		canvas.draw_pixel(cx - x, cy - y);
+		canvas.draw_pixel(cx + y, cy + x);
+		canvas.draw_pixel(cx - y, cy + x);
+		canvas.draw_pixel(cx + y, cy - x);
+		canvas.draw_pixel(cx - y, cy - x);
+	}
+}
+} // namespace
+
 void Canvas::draw_circle(int32_t center_x, int32_t center_y, int32_t radius, bool fill) {
 	int32_t x = 0;
 	int32_t y = radius;
 	// Add a small bias for small radii — helps round out edges
 	int32_t d = 1 - radius + (radius <= 6 ? 1 : 0);
 
-	auto plot_circle_points = [&](int32_t cx, int32_t cy, int32_t x, int32_t y) {
-		if (fill) {
-			// Fill horizontally between symmetric points
-			draw_horizontal_line(cy + y, cx - x, cx + x);
-			draw_horizontal_line(cy - y, cx - x, cx + x);
-			draw_horizontal_line(cy + x, cx - y, cx + y);
-			draw_horizontal_line(cy - x, cx - y, cx + y);
-		}
-		else {
-			// Just outline
-			draw_pixel(cx + x, cy + y);
-			draw_pixel(cx - x, cy + y);
-			draw_pixel(cx + x, cy - y);
-			draw_pixel(cx - x, cy - y);
-			draw_pixel(cx + y, cy + x);
-			draw_pixel(cx - y, cy + x);
-			draw_pixel(cx + y, cy - x);
-			draw_pixel(cx - y, cy - x);
-		}
-	};
-
 	while (x <= y) {
-		plot_circle_points(center_x, center_y, x, y);
+		plot_circle_points(*this, fill, center_x, center_y, x, y);
 
 		// normal midpoint update
 		if (d < 0) {
@@ -539,17 +540,15 @@ void Canvas::draw_char(uint8_t the_char, int32_t pixel_x, int32_t pixel_y, int32
 		text_height = f.render_height;
 	}
 	pixel_y += f.y_adjust;
-	lv_font_glyph_dsc_t const* descriptor = f.glyphs;
-	uint8_t const* font = f.bitmap;
+	const Glyph& glyph = f.glyphs[char_index];
+	const uint8_t* font = f.bitmap.data();
 	[[maybe_unused]] int32_t font_native_height = f.native_height;
-
-	descriptor += char_index;
 
 #if DO_CHARACTER_SCALING
 	int32_t scaled_font_width =
-	    (uint16_t)(descriptor->w_px * text_height + (font_native_height >> 1) - 1) / (uint8_t)font_native_height;
+	    (uint16_t)(glyph.width * text_height + (font_native_height >> 1) - 1) / (uint8_t)font_native_height;
 #else
-	int32_t scaled_font_width = descriptor->w_px;
+	int32_t scaled_font_width = glyph.width;
 #endif
 	pixel_x += (spacing_x - scaled_font_width) >> 1;
 
@@ -561,11 +560,11 @@ void Canvas::draw_char(uint8_t the_char, int32_t pixel_x, int32_t pixel_y, int32
 	int32_t bytes_per_col = ((text_height - 1) >> 3) + 1;
 
 	// Clip glyphs to the same exclusive right edge that the side scroller clears.
-	int32_t text_width = std::min<int32_t>(descriptor->w_px - scroll_pos, end_x - pixel_x);
+	int32_t text_width = std::min<int32_t>(glyph.width - scroll_pos, end_x - pixel_x);
 	if (text_width <= 0) {
 		return;
 	}
-	draw_graphic_multi_line(&font[descriptor->glyph_index + scroll_pos * bytes_per_col], pixel_x, pixel_y, text_width,
+	draw_graphic_multi_line(&font[glyph.bitmap_index + scroll_pos * bytes_per_col], pixel_x, pixel_y, text_width,
 	                        text_height, bytes_per_col);
 }
 

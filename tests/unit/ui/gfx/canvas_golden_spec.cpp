@@ -1,10 +1,7 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "support/pbm.h"
-#include "ui/gfx/oled/canvas.h"
 
 #include "support/printers/geometry_printer.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 
 #include <cstdint>
 #include <span>
@@ -14,6 +11,8 @@
 #include "support/golden.h"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.canvas;
 
 using deluge::hid::display::Icon;
 using deluge::hid::display::oled_canvas::Canvas;

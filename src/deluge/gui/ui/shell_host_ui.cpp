@@ -45,7 +45,6 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -61,6 +60,7 @@ import std.compat;
 
 import deluge.midi.device;
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 using deluge::ui::gfx::Color;
 

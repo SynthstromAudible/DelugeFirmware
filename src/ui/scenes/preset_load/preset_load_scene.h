@@ -30,10 +30,11 @@
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
 
-#include "ui/gfx/oled/icon.h"
 #include "ui/views/grid/keyboard.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::scenes::preset_load {
 

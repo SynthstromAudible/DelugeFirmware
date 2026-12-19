@@ -47,7 +47,6 @@
 #include "support/shortcut_layout.h"
 #include "support/song_fixture.h"
 #include "ui/controls/sink.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
@@ -110,6 +109,7 @@ import deluge.serialization.display_version;
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.icons;
 
 using deluge::ui::gfx::Color;
 
@@ -541,7 +541,7 @@ describe menu_scene_row_icons("scenes::menu::row_icon", $ {
 		Rig r;
 		const MenuContext ctx = r.open(settings_root);
 		for (const Node* n : {&int_leaf, &decimal_leaf, &enum_leaf, &sync_leaf, &lpf_page}) {
-			expect(menu::row_icon(*n, ctx)).to_equal(&deluge::ui::gfx::oled::icons::submenuArrow);
+			expect(menu::row_icon(*n, ctx)).to_equal(&deluge::ui::gfx::oled::icons::submenu_arrow);
 		}
 	});
 
@@ -551,9 +551,9 @@ describe menu_scene_row_icons("scenes::menu::row_icon", $ {
 		const MenuContext ctx = r.open(settings_root);
 		constexpr Node toggle_enum = menu::with_selection_is_toggle(enum_leaf);
 		g_enum = 0;
-		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::uncheckedBox);
+		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::unchecked_box);
 		g_enum = 1;
-		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::checkedBox);
+		expect(menu::row_icon(toggle_enum, ctx)).to_equal(&deluge::ui::gfx::oled::icons::checked_box);
 	});
 
 	it("marks the arpeggiator's mode and kit-arp rows toggle-style, as their isToggle() does", _ {

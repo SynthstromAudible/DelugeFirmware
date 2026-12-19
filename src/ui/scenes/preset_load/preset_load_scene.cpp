@@ -4,7 +4,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -28,6 +27,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::preset_load {
 
@@ -47,7 +47,7 @@ constexpr std::array<PresetLoadDescriptor, std::to_underlying(bind::PresetLoadRo
     // `LoadInstrumentPresetUI::setupForOutputType`, by the type loaded: title, icon, `filePrefix` (a kit's for MIDI,
     // which has no slots), and the LED that blinks.
     {.title = "Load synth",
-	 .file_icon = &gfx::oled::icons::browserSynth,
+	 .file_icon = &gfx::oled::icons::browser_synth,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "SYNT",
 	 .default_dir = "SYNTHS",
@@ -55,7 +55,7 @@ constexpr std::array<PresetLoadDescriptor, std::to_underlying(bind::PresetLoadRo
 	 .song_instruments = bind::SongInstruments::SYNTH,
 	 .blink_leds = {ButtonId::Synth, std::nullopt}},
     {.title = "Load kit",
-	 .file_icon = &gfx::oled::icons::browserKit,
+	 .file_icon = &gfx::oled::icons::browser_kit,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "KIT",
 	 .default_dir = "KITS",
@@ -63,8 +63,8 @@ constexpr std::array<PresetLoadDescriptor, std::to_underlying(bind::PresetLoadRo
 	 .song_instruments = bind::SongInstruments::KIT,
 	 .blink_leds = {ButtonId::Kit, std::nullopt}},
     {.title = "Load midi preset",
-	 .file_icon = &gfx::oled::icons::browserMidi,
-	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .file_icon = &gfx::oled::icons::browser_midi,
+	 .file_icon_edge = &gfx::oled::icons::browser_midi_edge,
 	 .slot_prefix = "KIT",
 	 .default_dir = "MIDI",
 	 .type = bind::PresetType::Midi,
@@ -72,7 +72,7 @@ constexpr std::array<PresetLoadDescriptor, std::to_underlying(bind::PresetLoadRo
 	 .blink_leds = {ButtonId::Midi, std::nullopt}},
     // A synth into a kit row: SYNTH and KIT blink.
     {.title = "Synth to row",
-	 .file_icon = &gfx::oled::icons::browserSynth,
+	 .file_icon = &gfx::oled::icons::browser_synth,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "SYNT",
 	 .default_dir = "SYNTHS",

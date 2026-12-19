@@ -70,11 +70,12 @@
 
 #include "gui/l10n/l10n.h"
 #include "plugin/types/arp.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -194,17 +195,17 @@ inline std::optional<deluge::ui::widgets::oled::ArtColumn> arp_preset_art(const 
 		                                            .face = deluge::ui::widgets::oled::ArtColumn::Face::Title,
 		                                            .dy = 5};
 	case int32_t{plugin::kArpPresetDown}:
-		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arpModeUp, .reversed = true, .dy = 1};
+		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arp_mode_up, .reversed = true, .dy = 1};
 	case int32_t{plugin::kArpPresetBoth}:
-		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arpModeUpDown, .dy = 1};
+		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arp_mode_up_down, .dy = 1};
 	case int32_t{plugin::kArpPresetRandom}:
 		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::dice, .dy = 1};
 	case int32_t{plugin::kArpPresetWalk}:
-		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arpModeWalk, .dy = 1};
+		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arp_mode_walk, .dy = 1};
 	case int32_t{plugin::kArpPresetCustom}:
-		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arpModeCustom, .dy = 1};
+		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arp_mode_custom, .dy = 1};
 	default:
-		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arpModeUp, .dy = 1};
+		return deluge::ui::widgets::oled::ArtColumn{.icon = &icons::arp_mode_up, .dy = 1};
 	}
 }
 

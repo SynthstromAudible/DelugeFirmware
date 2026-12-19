@@ -1,8 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/misc.h"
 
@@ -14,6 +10,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -331,16 +331,16 @@ describe misc_oled_w("ui::widgets::oled::misc", $ {
 
 	it("passes a graphic and an icon straight through to the canvas", _ {
 		uitest::Rig48 r;
-		icon(r.frame, Point{10, 10}, icons::knobArc);
-		r.reference.draw_icon(icons::knobArc, 10, 15); // + the frame's origin
+		icon(r.frame, Point{10, 10}, icons::knob_arc);
+		r.reference.draw_icon(icons::knob_arc, 10, 15); // + the frame's origin
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 g;
-		const Rect at{10, 10, icons::knobArc.width, icons::knobArc.height};
-		graphic(g.frame, at, icons::knobArc.data, icons::knobArc.width, icons::knobArc.height,
-		        icons::knobArc.num_bytes_tall);
-		g.reference.draw_graphic_multi_line(icons::knobArc.data, 10, 15, icons::knobArc.width, icons::knobArc.height,
-		                                    icons::knobArc.num_bytes_tall);
+		const Rect at{10, 10, icons::knob_arc.width, icons::knob_arc.height};
+		graphic(g.frame, at, icons::knob_arc.data, icons::knob_arc.width, icons::knob_arc.height,
+		        icons::knob_arc.num_bytes_tall);
+		g.reference.draw_graphic_multi_line(icons::knob_arc.data, 10, 15, icons::knob_arc.width, icons::knob_arc.height,
+		                                    icons::knob_arc.num_bytes_tall);
 		expect(g.pbm()).to_equal(g.reference_pbm());
 		expect(g.pbm()).to_equal(r.pbm()); // draw_icon is draw_graphic_multi_line
 	});
