@@ -207,9 +207,11 @@ layer is model-only.
   part and refused only where a part it changed has changed since (1b-ii). The render reads only publications (1c-i):
   the topology is published at each operation's end and at a song swap, the lanes, bases and baselines before a player
   binds them, a kit's rows in the track table; model payloads are freed two render blocks after they are let go of,
-  and the param managers find their stores by id. Lane and param-store edits run with the render live (1c-ii); the end
-  state is one published model root swapped at each operation's end. The other records stay exact inverses per edit until
-  they join the parts.
+  and the param managers find their stores by id. Lane and param-store edits run with the render live (1c-ii). One
+  capture walks every record store that is a version (2a): an output's record, an owner's baselines, a topology track,
+  a kit row's drum, the master effects chain and the mapping table, each declared once by its traits; a menu's setting
+  writes and the MIDI learns undo by it. The param stores are 2b's. The end state is one published model root swapped
+  at each operation's end. The other records stay exact inverses per edit until they join the parts.
 
 ---
 

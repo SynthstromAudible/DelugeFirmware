@@ -21,6 +21,7 @@
 #include "hid/led/indicator_leds.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/action/action_logger.h"
 #include "processing/engines/audio_engine.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
@@ -559,6 +560,17 @@ struct CcCase {
 	bool labelled = false;
 };
 
+/// @brief The differences from legacy's frozen frames the cases show for a named reason.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // A CC's label, confirmed, is the user's setting write: an undo step here (P5-5 2a), which main's rename was not
+    {.run = "cc74_typed_and_confirmed",
+	 .step = 13,
+	 .field = "model",
+	 .legacy = "undo=0 redo=0",
+	 .scene = "undo=1 redo=0",
+	 .steps_added = 1},
+});
+
 /// @brief The cases: the rename opened on a labelled and an unlabelled CC 74, a name typed and confirmed, a name typed
 ///        and cancelled, and pitch bend's lane, which is no real CC, refusing it; then a refused and an accepted open
 ///        each read a while after, where the view's blinks have run on from wherever the open left them.
@@ -662,6 +674,7 @@ public:
 			const deluge::ui::scenes::bind::LaneOwner owner =
 			    deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
 			(void)deluge::gui::shell_host::automation_edits().rename_cc(owner, kCc, kLabel);
+			actionLogger.deleteAllLogs(); // the case's seed, which legacy's labelled CC recorded no step for
 		}
 	}
 	void feed(const diff::Step& s, uint32_t at_ms) override { side_.feed(s, at_ms); }
@@ -1898,7 +1911,7 @@ describe rename_cc_oracle("scenes::rename a MIDI CC's rename against RenameMidiC
 				continue; // reported above
 			}
 			diff::FrozenSide legacy{*frames};
-			expect(diff::report(cc.c, diff::run(cc.c, legacy, live))).to_equal(std::string{});
+			expect(diff::report_named(cc.c, diff::run_named(cc.c, legacy, live, cc_oracle::kNamed))).to_equal(std::string{});
 		}
 	});
 });

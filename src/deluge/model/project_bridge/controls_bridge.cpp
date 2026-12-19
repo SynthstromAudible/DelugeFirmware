@@ -199,7 +199,7 @@ void refreshControls(::Song& song) {
 				auto& sound = *static_cast<SoundDrum*>(drum);
 				if (song.project.drum_structure.find(*drum->id()) != nullptr) {
 					auto controls = controlsOf(sound);
-					song.project.drum_structure.write(*drum->id())->controls = std::move(controls);
+					song.project.drum_structure.write(*drum->id())->controls.write() = std::move(controls);
 				}
 			}
 			break;

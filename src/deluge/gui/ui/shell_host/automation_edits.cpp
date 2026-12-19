@@ -39,6 +39,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/edits/shift_lane.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -532,7 +533,8 @@ public:
 		}
 		// The label's Edit marks the track edited, so the label is saved with the song or preset.
 		edits::trackSettingFor(*clip->output, "ccLabels/" + std::to_string(cc),
-		                       serialization::Value::make_text(std::string{name}));
+		                       serialization::Value::make_text(std::string{name}),
+		                       edits::setting_step(edits::next_setting_run())); // the user's rename: a step of its own
 		return true;
 	}
 

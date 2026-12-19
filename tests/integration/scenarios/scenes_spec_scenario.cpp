@@ -47,8 +47,8 @@ namespace {
 /// The callers of lane or record writes made in no LaneWriteScope, by the first frames of their stacks, while a file
 /// runs.
 struct UnscopedWrites {
-	static constexpr int kFrames = 9;
-	static constexpr std::size_t kMaxSites = 15;
+	static constexpr int kFrames = 24;
+	static constexpr std::size_t kMaxSites = 40;
 	std::vector<std::array<void*, kFrames>> sites;
 };
 
@@ -85,6 +85,15 @@ void note_unscoped_write() {
 
 void note_unscoped_record_write() {
 	note_site(unscoped_record_write_sites());
+}
+
+UnscopedWrites& unheld_record_edit_sites() {
+	static UnscopedWrites writes;
+	return writes;
+}
+
+void note_unheld_record_edit() {
+	note_site(unheld_record_edit_sites());
 }
 
 /// Prints each of @p writes' sites, one line each, under @p tag.
@@ -158,6 +167,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	deluge::project::reset_unscoped_record_writes();
 	unscoped_record_write_sites().sites.clear();
 	deluge::project::set_unscoped_record_write_hook(note_unscoped_record_write);
+	// And every edit of a captured record is held by a step (or folded into the newest)
+	deluge::project::reset_unheld_record_edits();
+	unheld_record_edit_sites().sites.clear();
+	deluge::project::set_unheld_record_edit_hook(note_unheld_record_edit);
 	try {
 		g_exit = entry->run(2, argv);
 	} catch (const std::exception& e) {
@@ -201,6 +214,14 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		g_exit = 1;
 	}
 	print_sites(unscoped_record_write_sites(), "RECORD-WRITE-SITE");
+	deluge::project::set_unheld_record_edit_hook(nullptr);
+	const uint32_t unheld = deluge::project::unheld_record_edits();
+	std::printf("RECORD-EDIT-AUDIT %s unheld=%u\n", id, static_cast<unsigned>(unheld));
+	// An edit no step holds strands the steps that hold its record: each is a step, or folds into the newest
+	if (unheld != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	print_sites(unheld_record_edit_sites(), "RECORD-EDIT-SITE");
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

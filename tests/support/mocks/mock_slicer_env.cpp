@@ -21,6 +21,7 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/lane_change.h"
 #include "model/project_bridge/param_held.h"
@@ -32,6 +33,7 @@
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_source_ranges.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
@@ -524,6 +526,9 @@ Error setUnslottedSetting(::Sound& /*sound*/, std::string_view /*path*/, const d
 
 namespace deluge::edits {
 Error apply(Context& /*ctx*/, Edit& /*edit*/) {
+	return Error::NONE;
+}
+Error apply(Context& /*ctx*/, Edit& /*edit*/, const std::optional<StepOpening>& /*step*/) {
 	return Error::NONE;
 }
 Error SetEngineSetting::apply(Context& /*ctx*/) {

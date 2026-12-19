@@ -1,6 +1,9 @@
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "gui/ui/shell_host/learn_sink.h"
 #include "gui/ui/shell_host/ports.h"
+#include "model/action/action_logger.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/setting_step.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
@@ -68,6 +71,8 @@ void learns_changed() {
 	base::notify::raise(base::notify::Dirty::GridSidebar);
 }
 
+using edits::kLearnStep;
+
 /// The learns, applied to the current song.
 class HostLearnSink final : public deluge::ui::scenes::bind::LearnSink {
 public:
@@ -80,7 +85,7 @@ public:
 			// `MenuItemWithCCLearning::unlearnAction`: the menu unlearns only a param's knob, which marks the current
 			// instrument edited (`SoundEditor::markInstrumentAsEdited`), as `learn_knob` does for the learn.
 			edits::UnlearnMapping edit{std::move(target)};
-			if (!applied(edit)) {
+			if (!applied(edit, kLearnStep)) {
 				return false;
 			}
 			if (Instrument* instrument = getCurrentInstrument()) {
@@ -96,7 +101,7 @@ public:
 		}
 		edits::LearnMapping edit{project::Mapping{.source = std::move(*command), .target = std::move(target)},
 		                         std::nullopt, learned_input};
-		if (!applied(edit)) {
+		if (!applied(edit, kLearnStep)) {
 			return false;
 		}
 		learns_changed();

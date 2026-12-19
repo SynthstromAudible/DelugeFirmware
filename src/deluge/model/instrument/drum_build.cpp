@@ -51,16 +51,16 @@ std::expected<Drum*, Error> build_drum(::Song& song, ::Kit& kit, project::KitRow
 	if (record == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	Drum* drum = StorageManager::createNewDrum(record->drum_type);
+	Drum* drum = StorageManager::createNewDrum(record->identity->drum_type);
 	if (drum == nullptr) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	drum->setId(std::to_underlying(id));
 	drum->kit = &kit;
 	if (record->arp) {
-		bridge::applyArpRecord(drum->arpSettings, *record->arp, record->drum_type != DrumType::SOUND);
+		bridge::applyArpRecord(drum->arpSettings, *record->arp, record->identity->drum_type != DrumType::SOUND);
 	}
-	if (record->drum_type == DrumType::SOUND && record->instrument) {
+	if (record->identity->drum_type == DrumType::SOUND && record->instrument) {
 		auto& sound = static_cast<Sound&>(*static_cast<SoundDrum*>(drum));
 		const auto* state = record->instrument->state.as<instruments::classic::DelugeSynth>();
 		if (state != nullptr) {
@@ -69,7 +69,7 @@ std::expected<Drum*, Error> build_drum(::Song& song, ::Kit& kit, project::KitRow
 				return std::unexpected(error);
 			}
 		}
-		bridge::applyControls(sound, record->controls);
+		bridge::applyControls(sound, *record->controls);
 	}
 	if (!song.bind_drum_record(*drum)) {
 		discard(drum);

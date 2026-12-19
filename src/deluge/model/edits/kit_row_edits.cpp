@@ -177,8 +177,8 @@ namespace {
 
 /// The heap a kit row's record holds beyond its own bytes: its strings, its controls and what its arp generated.
 [[nodiscard]] std::size_t record_heap_bytes(const project::DocDrum& drum) noexcept {
-	std::size_t bytes =
-	    drum.name.capacity() + drum.path.capacity() + drum.controls.capacity() * sizeof(project::ControllerMapping);
+	std::size_t bytes = drum.identity->name.capacity() + drum.identity->path.capacity()
+	                    + drum.controls->capacity() * sizeof(project::ControllerMapping);
 	if (drum.arp && drum.arp->generated.has_value()) {
 		bytes += sizeof(project::ArpGenerated);
 	}
@@ -230,7 +230,7 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	// What its arp generated as it played reaches its record, which stays with the hibernated drum
 	if (const Drum* drum = kit->drumWithId(std::to_underlying(id_)); drum != nullptr && record->arp) {
 		const project::LaneWriteScope scope{project::LaneWrite::Load}; // the record follows its drum
-		ctx.model.drum_structure.write(std::to_underlying(id_))->arp->generated =
+		ctx.model.drum_structure.write(std::to_underlying(id_))->arp.write()->generated =
 		    bridge::generatedOf(drum->arpSettings);
 	}
 	writes::remove_kit_row(ctx, *kit, id_);

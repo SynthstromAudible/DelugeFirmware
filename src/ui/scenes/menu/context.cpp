@@ -62,6 +62,7 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 
@@ -126,7 +127,7 @@ bool ensure_first_range(MenuContext& ctx) {
 			                   .tuning = {}}};
 		if (ctx.ports.sound_writes == nullptr
 		    || !ctx.ports.sound_writes->write_ranges(*ctx.addresses.slot, static_cast<uint8_t>(ctx.source_index), first,
-		                                             {})) {
+		                                             {.kind = bind::RangesCause::Kind::Setup})) {
 			return false;
 		}
 		if (range_count(ctx) == 0) {

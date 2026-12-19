@@ -118,6 +118,19 @@ std::string first_reference_difference(const std::string& got, const std::string
 
 // clang-format off
 describe composed_state("a sound's flat record as the state it plays and what it keeps for a switch back", ${
+	it("counts the heap a sound's sample ranges hold, playing and recalled, and none for a new synth", _ {
+		expect(SoundState{}.heap_bytes()).to_equal(std::size_t{0});
+		const std::string path = "SAMPLES/" + std::string(400, 'x') + ".WAV";
+		deluge::synth::SampleState sample;
+		sample.ranges.push_back({.top_note = 127, .file_path = path});
+		SoundState sound;
+		sound.plays.engine = deluge::synth::SubtractiveState{.oscillators = {.slots = {sample, deluge::synth::VaState{}}}};
+		const std::size_t playing = sound.heap_bytes();
+		expect(playing).to_be_greater_than(path.size() + sizeof(deluge::synth::SourceRange) - 1);
+		sound.recall.slots[1].ranges = sample.ranges;
+		expect(sound.heap_bytes()).to_be_greater_than(playing + path.size());
+	});
+
 	it("composes a new synth into the components' defaults, with nothing to recall", _ {
 		const auto [state, recall] = compose(FlatSoundState{});
 		expect(state).to_equal(ComposedState{});

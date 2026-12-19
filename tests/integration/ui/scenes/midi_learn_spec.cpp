@@ -48,8 +48,10 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/control_surface.h"
+#include "model/action/action.h"
 #include "model/edits/edit.h"
 #include "model/model_stack.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
@@ -1540,8 +1542,113 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		deluge::test::make_current(saved);
 	});
 
-	it("an input learn's velocity cable and bend range record no undo step", _ {
-		// Both are written as setup writes (`AutoParam::setBase`): learning is no edit to undo.
+	it("undoes a learn: the table and the track hold nothing they did not before", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		deluge::test::make_current(fixture.song);
+		const deluge::project::TrackInputTarget target{*fixture.instrument->id()};
+		actionLogger.deleteAllLogs();
+
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), true);
+		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 9, 50, 127);
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), false);
+		expect(held(*fixture.song, target)).to_equal(command(cables().a, 9, 50));
+
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(fixture.song->project.mappings.find(target)).to_be_null();
+		expect(fixture.instrument->midiInput.containsSomething()).to_be_false();
+		deluge::test::make_current(saved);
+	});
+
+	it("undoes an unlearn: the table and the track hold the learn again", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		deluge::test::make_current(fixture.song);
+		const deluge::project::TrackInputTarget target{*fixture.instrument->id()};
+
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), true);
+		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 9, 50, 127);
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), false);
+		actionLogger.deleteAllLogs();
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), true);
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), false);
+		expect(fixture.song->project.mappings.find(target)).to_be_null();
+
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(held(*fixture.song, target)).to_equal(command(cables().a, 9, 50));
+		expect(fixture.instrument->midiInput.containsSomething()).to_be_true();
+		deluge::test::make_current(saved);
+	});
+
+	it("records no step for a bare press and release on a thing with nothing learned", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		deluge::test::make_current(fixture.song);
+		actionLogger.deleteAllLogs();
+
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), true);
+		rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), false);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		deluge::test::make_current(saved);
+	});
+
+	it("records no step for learning again the note a thing has learned", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		deluge::test::make_current(fixture.song);
+
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		const auto learn = [&] {
+			rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), true);
+			rig.ml.note_on_received(deluge::midi::id_of(cables().b), 5, 61, 127);
+			rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), false);
+		};
+		learn();
+		actionLogger.deleteAllLogs();
+		learn();
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		deluge::test::make_current(saved);
+	});
+
+	it("redoes a learn", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		deluge::test::make_current(fixture.song);
+		const deluge::project::ClipMuteTarget target{fixture.clip->id()};
+		actionLogger.deleteAllLogs();
+
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), true);
+		rig.ml.note_on_received(deluge::midi::id_of(cables().b), 5, 61, 127);
+		rig.ml.thing_pressed(LearnTarget::clip(deluge::project::ClipAddress{fixture.clip->id()}), false);
+
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(fixture.song->project.mappings.find(target)).to_be_null();
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(held(*fixture.song, target)).to_equal(command(cables().b, 5, 61));
+		deluge::test::make_current(saved);
+	});
+
+	it("an input learn's velocity cable and bend range record no undo step of their own", _ {
+		// Both are written as setup writes (`AutoParam::setBase`): the learn is the one step to undo.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
@@ -1559,11 +1666,15 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(recorded_velocity_cable(*fixture.song, deluge::project::OwnerId::instrument(*fixture.instrument->id()),
 		                               fixture.clip->id()))
 		    .to_equal(std::optional<int32_t>{0x18000000});
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null(); // the learn's own step, and only it
+		if (actionLogger.firstAction[BEFORE] != nullptr) {
+			expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::SETTING_EDIT);
+			expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null();
+		}
 		deluge::test::make_current(saved);
 	});
 
-	it("a drum-input learn records the row's bend range and velocity cable, and no undo step", _ {
+	it("a drum-input learn records the row's bend range and velocity cable, and no undo step of their own", _ {
 		static spec::SongFixture fixture = spec::make_kit_song();
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
@@ -1587,7 +1698,11 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		                    *deluge::bridge::address_of(*fixture.clip, *fixture.clip->getNoteRowForDrum(drum)),
 		                    "bendRange"))
 		    .to_equal(std::string{"5"});
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null(); // the learn's own step, and only it
+		if (actionLogger.firstAction[BEFORE] != nullptr) {
+			expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::SETTING_EDIT);
+			expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null();
+		}
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
 		deluge::test::make_current(saved);
@@ -1617,7 +1732,11 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::CLIP_VALUES,
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRangeMPE"))
 		    .to_equal(std::string{"24"});
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null(); // the learn's own step, and only it
+		if (actionLogger.firstAction[BEFORE] != nullptr) {
+			expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::SETTING_EDIT);
+			expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null();
+		}
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
 		deluge::test::make_current(saved);

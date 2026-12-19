@@ -40,12 +40,12 @@ ModelFixture::ModelFixture() {
 	}
 	(void)song.audio_clip_structure.getOrCreate(kAudioClip.clip_id);
 	(void)(*song.output_structure.write(kKit));
-	(*song.drum_structure.write(kSoundLane.drum_id)).arp.emplace();
+	(*song.drum_structure.write(kSoundLane.drum_id)).arp.write().emplace();
 	for (const auto& [lane, type] :
 	     {std::pair{kMidiLane, project::DrumType::MIDI}, std::pair{kGateLane, project::DrumType::GATE}}) {
 		project::DocDrum& drum = (*song.drum_structure.write(lane.drum_id));
-		drum.drum_type = type;
-		drum.arp.emplace();
+		drum.identity.write().drum_type = type;
+		drum.arp.write().emplace();
 	}
 	project::DocNoteRow& row = song.clip_structure.getOrCreate(kKitClip.clip_id).note_rows.emplace_back();
 	row.kit_row = project::KitRowId{kDrum.id};
@@ -62,7 +62,7 @@ void ModelFixture::set_state(project::SlotAddress slot, const instruments::class
 		(*song.output_structure.write(slot.id)).instrument.write() = std::move(made);
 	}
 	else {
-		(*song.drum_structure.write(slot.id)).instrument = std::move(made);
+		(*song.drum_structure.write(slot.id)).instrument.write() = std::move(made);
 	}
 }
 

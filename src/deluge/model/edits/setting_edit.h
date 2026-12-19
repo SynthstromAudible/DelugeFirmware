@@ -22,11 +22,13 @@
 #include "io/debug/log.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_controls.h"
 #include "model/edits/set_dx_patch.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_setting.h"
 #include "model/edits/set_source_ranges.h"
+#include "model/edits/setting_step.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
@@ -108,13 +110,15 @@ inline void effectSettingFor(deluge::model::LaneOwner owner, std::string_view pa
 /// @param sound  The sound being edited.
 /// @param s      Source (oscillator) index.
 /// @param ranges The source's new ranges.
+/// @param step   The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
 /// @return Error::NONE when the ranges landed, else why not (INSUFFICIENT_RAM for a range that could not be made).
-inline Error rangesFor(::Sound& sound, int32_t s, std::vector<synth::SourceRange> ranges) {
+inline Error rangesFor(::Sound& sound, int32_t s, std::vector<synth::SourceRange> ranges,
+                       const std::optional<StepOpening>& step = std::nullopt) {
 	Error error = Error::NONE;
 	if (const std::optional<deluge::project::SlotAddress> slot = songSlotOf(sound)) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::SetSourceRanges edit{*slot, static_cast<uint8_t>(s), std::move(ranges)};
-		error = deluge::edits::apply(ctx, edit);
+		error = deluge::edits::apply(ctx, edit, step);
 	}
 	else {
 		error = deluge::bridge::applyRanges(sound, s, ranges);
@@ -150,11 +154,13 @@ inline void recordRanges(::Sound& sound, int32_t s) {
 /// the current song, the patch alone for a sound with no slot in it.
 /// @param sound The DX7-mode sound being edited.
 /// @param patch The new DX7 patch state.
-inline void dxPatchFor(::Sound& sound, const deluge::instruments::classic::DxPatchState& patch) {
+/// @param step  The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
+inline void dxPatchFor(::Sound& sound, const deluge::instruments::classic::DxPatchState& patch,
+                       const std::optional<StepOpening>& step = std::nullopt) {
 	if (const std::optional<deluge::project::SlotAddress> slot = songSlotOf(sound)) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::SetDxPatch edit{*slot, patch};
-		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+		if (deluge::edits::apply(ctx, edit, step) != Error::NONE) {
 			D_PRINTLN("dx patch refused");
 		}
 		return;
@@ -168,7 +174,9 @@ inline void dxPatchFor(::Sound& sound, const deluge::instruments::classic::DxPat
 /// Edit on its controller mappings when it is one of the current song's outputs or kit rows; nothing for one outside
 /// it (a MIDI or CV track's, which has no knob mappings) nor for the song, whose mod knobs hold no record.
 /// @param owner The owner whose knob mappings changed.
-inline void recordControlsOf(const deluge::model::LaneOwner& owner) {
+/// @param step  The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
+inline void recordControlsOf(const deluge::model::LaneOwner& owner,
+                             const std::optional<StepOpening>& step = std::nullopt) {
 	const std::optional<deluge::project::ControlsAddress> address =
 	    deluge::bridge::controlsAddressOf(owner, *currentSong);
 	if (!address || address->kind == deluge::project::ControlsAddress::Kind::SONG) {
@@ -181,7 +189,7 @@ inline void recordControlsOf(const deluge::model::LaneOwner& owner) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetControls edit{*address, sound != nullptr ? deluge::bridge::controlsOf(*sound)
 	                                                           : std::vector<deluge::project::ControllerMapping>{}};
-	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+	if (deluge::edits::apply(ctx, edit, step) != Error::NONE) {
 		D_PRINTLN("controls refused");
 	}
 }
@@ -191,15 +199,17 @@ inline void recordControlsOf(const deluge::model::LaneOwner& owner) {
 /// @param address The group and owner.
 /// @param path    The setting's path.
 /// @param value   The new value, in its file form.
+/// @param step    The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
 inline void applySettingEdit(const deluge::project::SettingAddress& address, std::string_view path,
-                             deluge::serialization::Value value) {
+                             deluge::serialization::Value value,
+                             const std::optional<StepOpening>& step = std::nullopt) {
 	if (currentSong == nullptr) {
 		D_PRINTLN("setting refused, no song: %.*s", static_cast<int>(path.size()), path.data());
 		return;
 	}
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetSetting edit{address, std::string(path), value};
-	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+	if (deluge::edits::apply(ctx, edit, step) != Error::NONE) {
 		D_PRINTLN("setting refused: %.*s = %s", static_cast<int>(path.size()), path.data(), value.str().c_str());
 	}
 }
@@ -269,14 +279,16 @@ inline void songSettingFromMenu(std::string_view path, int32_t user) {
 /// @param output The track's output.
 /// @param path   The setting's path in the track or instrument-device group.
 /// @param value  The new value, in its file form.
-inline void trackSettingFor(::Output& output, std::string_view path, deluge::serialization::Value value) {
+/// @param step   The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
+inline void trackSettingFor(::Output& output, std::string_view path, deluge::serialization::Value value,
+                            const std::optional<StepOpening>& step = std::nullopt) {
 	if (currentSong == nullptr) {
 		D_PRINTLN("setting refused, no song: %.*s", static_cast<int>(path.size()), path.data());
 		return;
 	}
 	if (const std::optional<deluge::project::TrackAddress> track =
 	        deluge::bridge::trackAddressOf(output, *currentSong)) {
-		applySettingEdit({deluge::bridge::trackGroupOf(path), *track}, path, std::move(value));
+		applySettingEdit({deluge::bridge::trackGroupOf(path), *track}, path, std::move(value), step);
 		return;
 	}
 	if (settingRefused(deluge::bridge::trackGroupOf(path), path, value)) {

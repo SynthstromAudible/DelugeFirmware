@@ -108,6 +108,57 @@ struct OwnHook {
 	~OwnHook() = default;
 };
 
+/// @brief A song's one record of a kind (the master chain, the mapping table): a Record whose writes and restores a
+/// capture frame (version_capture.h) is told of first, with the version it holds, as a RecordStore's are. Its key is
+/// std::monostate: there is one.
+template <class T>
+class NotedRecord {
+public:
+	/// @brief What runs before the record is written or restored, with the version it holds.
+	struct Noted {
+		void (*note)(const std::monostate& key, const Shared<T>& before, void* context){nullptr};
+		void* context{nullptr};
+	};
+
+	NotedRecord() = default;
+	explicit NotedRecord(Shared<T> version) noexcept : record_{std::move(version)} {}
+
+	/// @return The payload, to read, or nullptr when the record holds none. Valid until the record's next write.
+	[[nodiscard]] const T* get() const { return record_.get(); }
+	/// @return The record's version, shared.
+	[[nodiscard]] Shared<T> version() const { return record_.version(); }
+	/// @return Whether something else holds the record's version, so that a write copies it.
+	[[nodiscard]] bool held() const { return record_.held(); }
+
+	/// @brief The payload, to write (Record::write).
+	[[nodiscard]] RecordWriter<T> write() {
+		note();
+		return record_.write();
+	}
+	/// @brief The record holds @p version (Record::restore).
+	void restore(Shared<T> version) {
+		note();
+		record_.restore(std::move(version));
+	}
+
+	/// @brief @p noted runs before each write and restore. A copy of the record carries none.
+	/// @return The hook it replaces.
+	Noted on_noted(Noted noted) noexcept { return std::exchange(noted_.hook, noted); }
+
+private:
+	void note() const {
+		if (noted_.hook.note != nullptr) {
+			noted_.hook.note(std::monostate{}, record_.version(), noted_.hook.context);
+		}
+		else {
+			note_unheld_record_edit();
+		}
+	}
+
+	Record<T> record_;
+	OwnHook<Noted> noted_;
+};
+
 /// @brief Owner records by key. A copy shares every record (a trial copy costs counts, not payloads); a copy or a
 /// move tells no owner of its writes until on_written() names one.
 template <class Key, class T>
@@ -261,6 +312,9 @@ private:
 	void note(const Key& key, const Shared<T>& before) const {
 		if (noted_.hook.note != nullptr) {
 			noted_.hook.note(key, before, noted_.hook.context);
+		}
+		else {
+			note_unheld_record_edit();
 		}
 	}
 	void tell(const Key& key) const {

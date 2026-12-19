@@ -86,7 +86,7 @@ bool rebuild(::Song& song, Kit& kit, Drum* old) {
 	}
 	// What its arp generated as it played reaches its record, as a removal takes it
 	if (song.project.drum_structure.find(id)->arp) {
-		song.project.drum_structure.write(id)->arp->generated = bridge::generatedOf(old->arpSettings);
+		song.project.drum_structure.write(id)->arp.write()->generated = bridge::generatedOf(old->arpSettings);
 	}
 	const project::DocDrum record = *song.project.drum_structure.find(id);
 	const auto mappings = song.project.mappings;

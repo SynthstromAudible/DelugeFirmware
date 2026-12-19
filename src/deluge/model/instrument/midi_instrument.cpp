@@ -31,6 +31,7 @@
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_mod_knob_cc.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/preset_rebase.h"
@@ -844,8 +845,11 @@ int32_t MIDIInstrument::changeControlNumberForModKnob(int32_t offset, int32_t wh
 	const int32_t knob = modKnobMode * kNumPhysicalModKnobs + whichModEncoder;
 	const int32_t newCC = getNextSelectableCC(modKnobCCAssignments[knob], offset, true);
 	if (currentSong != nullptr && doc() != nullptr) {
-		(void)deluge::edits::modKnobCCFor(deluge::project::TrackAddress{currentSong->outputIdFor(*this)},
-		                                  static_cast<uint8_t>(knob), modKnobCcOf(static_cast<int8_t>(newCC)));
+		// The user's turn of the knob's CC: a run of turns on one knob is one undo step
+		const deluge::project::TrackAddress track{currentSong->outputIdFor(*this)};
+		(void)deluge::edits::modKnobCCFor(
+		    track, static_cast<uint8_t>(knob), modKnobCcOf(static_cast<int8_t>(newCC)),
+		    deluge::edits::setting_step(deluge::edits::setting_run(std::pair{track, knob})));
 	}
 	else { // an instrument no song holds: adoption records it
 		modKnobCCAssignments[knob] = static_cast<int8_t>(newCC);

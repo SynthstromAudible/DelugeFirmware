@@ -8,6 +8,7 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/control_surface.h"
+#include "modulation/action/action_type.h"
 #include "project/instrument_slot.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -194,7 +195,7 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(std::string{dx::lfo_shape(200)}).to_equal(std::string{"s-hold"});
 	});
 
-	it("makes the source's patch the one written, with no undo record", _ {
+	it("makes the source's patch the one written, as an undo step with a menu up", _ {
 		DxRig r;
 		actionLogger.deleteAllLogs();
 		deluge::instruments::classic::DxPatchState want = r.sound->dx7Patch.state().value();
@@ -206,7 +207,8 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(r.sound->dx7Patch.state()).to_equal(std::optional{want});
 		expect(static_cast<int32_t>(r.patch().engineMode)).to_equal(2);
 		expect(r.patch().random_detune).to_equal(42);
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::SETTING_EDIT);
 	});
 
 	// main's page leaves the engine an auto patch had when its algorithm changes, so an auto patch on algorithm 4 or 6

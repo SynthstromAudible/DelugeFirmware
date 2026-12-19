@@ -47,15 +47,15 @@ EffectsBinding::EffectsBinding() {
 }
 
 void EffectsBinding::store(const deluge::effects::EffectStates& next) {
-	bound_ = nullptr;
+	source_ = {};
 	own_ = next;
 }
 
-void EffectsBinding::bind(const deluge::effects::EffectStates* record) {
-	if (record == nullptr && bound_ != nullptr) {
-		own_ = *bound_; // the record goes: its settings stay here
+void EffectsBinding::bind(Source source) {
+	if (source.read == nullptr && bound()) {
+		own_ = effects(); // the record goes: its settings stay here
 	}
-	bound_ = record;
+	source_ = source;
 }
 
 void EffectsBinding::project(deluge::effects::ChainCore& core, std::size_t delayReserve,

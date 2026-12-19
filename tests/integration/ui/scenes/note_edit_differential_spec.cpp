@@ -1114,6 +1114,20 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     {.run = "walk 4 kit (stopped)", .step = 197, .field = "popups", .scene = "cancel"},
     {.run = "walk 8 kit (stopped)", .step = 94, .field = "popups", .scene = "cancel"},
     {.run = "walk 8 kit (playing)", .step = 94, .field = "popups", .scene = "cancel"},
+    // The note-row editor's sequence direction is a menu's setting write, which is an undo step here (P5-5 2a): main
+    // recorded none, so the scene's history holds one more step from it on.
+    {.run = "walk 7 synth (stopped)",
+	 .step = 129,
+	 .field = "model",
+	 .legacy = "undo=1",
+	 .scene = "undo=2 last=32",
+	 .steps_added = 1},
+    {.run = "walk 7 synth (playing)",
+	 .step = 129,
+	 .field = "model",
+	 .legacy = "undo=1",
+	 .scene = "undo=2 last=32",
+	 .steps_added = 1},
     // A velocity turn's first detent edits only while the note's own popup is up, not under any popup as main's
     // `display->hasPopup()` read has it: here a knob's popup is up, so the detent shows the velocity.
     {.run = "walk 1 synth (stopped)", .step = 3, .field = "pads", .lasts = true},

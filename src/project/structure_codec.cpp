@@ -536,16 +536,17 @@ std::string_view drum_element(DrumType type) {
 }
 
 Value encode_identity(const DocDrum& drum) {
+	const DrumIdentity& identity = *drum.identity;
 	auto map = Value::make_map();
-	map.set("name", text(drum.name));
-	if (drum.drum_type == DrumType::SOUND && !drum.path.empty()) {
-		map.set("path", text(drum.path));
+	map.set("name", text(identity.name));
+	if (identity.drum_type == DrumType::SOUND && !identity.path.empty()) {
+		map.set("path", text(identity.path));
 	}
-	if (drum.drum_type != DrumType::SOUND) {
-		map.set("channel", Value::make_integer(drum.channel));
+	if (identity.drum_type != DrumType::SOUND) {
+		map.set("channel", Value::make_integer(identity.channel));
 	}
-	if (drum.drum_type == DrumType::MIDI) {
-		map.set("note", Value::make_integer(drum.note));
+	if (identity.drum_type == DrumType::MIDI) {
+		map.set("note", Value::make_integer(identity.note));
 	}
 	return map;
 }
@@ -554,25 +555,30 @@ std::expected<void, LoadError> decode_identity(const Value& drumElement, std::st
 	if (!drumElement.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
-	drum.drum_type = element == "midiOutput"   ? DrumType::MIDI
-	                 : element == "gateOutput" ? DrumType::GATE
-	                                           : DrumType::SOUND;
+	DrumIdentity& identity = drum.identity.write();
+	identity.drum_type = DrumType::SOUND;
+	if (element == "midiOutput") {
+		identity.drum_type = DrumType::MIDI;
+	}
+	else if (element == "gateOutput") {
+		identity.drum_type = DrumType::GATE;
+	}
 	if (const std::string* name = text_of(drumElement.find("name"))) {
-		drum.name = *name;
+		identity.name = *name;
 	}
-	if (drum.drum_type == DrumType::SOUND) {
+	if (identity.drum_type == DrumType::SOUND) {
 		if (const std::string* path = text_of(drumElement.find("path"))) {
-			drum.path = *path;
+			identity.path = *path;
 		}
 	}
-	if (drum.drum_type != DrumType::SOUND) {
+	if (identity.drum_type != DrumType::SOUND) {
 		if (auto v = int_of(drumElement.find("channel"))) {
-			drum.channel = static_cast<uint8_t>(*v);
+			identity.channel = static_cast<uint8_t>(*v);
 		}
 	}
-	if (drum.drum_type == DrumType::MIDI) {
+	if (identity.drum_type == DrumType::MIDI) {
 		if (auto v = int_of(drumElement.find("note"))) {
-			drum.note = static_cast<uint8_t>(*v);
+			identity.note = static_cast<uint8_t>(*v);
 		}
 	}
 	return {};

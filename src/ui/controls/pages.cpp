@@ -52,7 +52,7 @@ struct Publisher {
 const std::vector<project::ControllerMapping>* sound_controls(const project::Song& song, project::SlotAddress slot) {
 	if (slot.kind == project::SlotAddress::Kind::DRUM) {
 		const project::DocDrum* drum = song.drum_structure.find(slot.id);
-		return drum != nullptr ? &drum->controls : nullptr;
+		return drum != nullptr ? &drum->controls.value() : nullptr;
 	}
 	const project::DocOutput* output = song.output_structure.find(slot.id);
 	return output != nullptr ? &output->controls.value() : nullptr;

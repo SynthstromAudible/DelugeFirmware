@@ -77,11 +77,12 @@ inline std::ostream& operator<<(std::ostream& os, const InstrumentSlot& s) {
 inline std::ostream& operator<<(std::ostream& os, const DocDrum& d) {
 	using deluge::test::printers::print_list;
 	using deluge::test::printers::print_optional;
-	os << std::format("{{drum_type {}, channel {}, note {}, name \"{}\", instrument ", std::to_underlying(d.drum_type),
-	                  d.channel, d.note, d.name);
-	print_optional(os, d.instrument) << ", controls ";
-	print_list(os, std::span{d.controls}) << ", arp ";
-	return print_optional(os, d.arp) << "}";
+	os << std::format("{{drum_type {}, channel {}, note {}, name \"{}\", instrument ",
+	                  std::to_underlying(d.identity->drum_type), d.identity->channel, d.identity->note,
+	                  d.identity->name);
+	print_optional(os, d.instrument.value()) << ", controls ";
+	print_list(os, std::span{*d.controls}) << ", arp ";
+	return print_optional(os, d.arp.value()) << "}";
 }
 
 /// @brief Prints an output's record field by field, the ones its `operator==` compares, an enum as its number and

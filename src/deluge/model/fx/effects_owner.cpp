@@ -48,15 +48,11 @@ void storeEffects(EffectsOwner owner, const effects::EffectStates& next) {
 	// left them
 	if (owner.binding->bound() && owner.sound != nullptr) {
 		const ::Sound::RecordWriter record = owner.sound->writeRecord();
-		effects::EffectStates& effects = instruments::classic::sound_effects(record.state());
-		effects = next;
-		owner.binding->bind(&effects);
+		instruments::classic::sound_effects(record.state()) = next;
 	}
 	else if (std::optional<project::ChainWriter> chain =
 	             owner.binding->bound() && owner.view != nullptr ? owner.view->writeChain() : std::nullopt) {
-		effects::EffectStates* effects = chain->chain().effects.as<effects::DelugeEffects>();
-		*effects = next;
-		owner.binding->bind(effects);
+		*chain->chain().effects.as<effects::DelugeEffects>() = next;
 	}
 	else {
 		owner.binding->store(next);
@@ -64,23 +60,27 @@ void storeEffects(EffectsOwner owner, const effects::EffectStates& next) {
 	projectEffects(owner);
 }
 
-void bindEffects(EffectsOwner owner, const effects::EffectStates* record) {
-	owner.binding->bind(record);
+void bindEffects(EffectsOwner owner, EffectsBinding::Source source) {
+	owner.binding->bind(source);
 	projectEffects(owner);
 }
 
-void followChainRecord(EffectsOwner owner) {
-	const project::FxChain* chain = owner.view != nullptr ? owner.view->bound() : nullptr;
-	const effects::EffectStates* held = chain != nullptr ? chain->effects.as<effects::DelugeEffects>() : nullptr;
-	if (held != nullptr && &owner.effects() != held) {
-		bindEffects(owner, held);
+EffectsBinding::Source chainSource(const ChainView& view) {
+	return {.read = [](const void* owner) -> const effects::EffectStates* {
+		        const project::FxChain* chain = static_cast<const ChainView*>(owner)->bound();
+		        return chain != nullptr ? chain->effects.as<effects::DelugeEffects>() : nullptr;
+	        },
+	        .owner = &view};
+}
+
+void followRecord(EffectsOwner owner) {
+	if (owner.binding->bound() && owner.binding->renderEffects() != owner.effects()) {
+		projectEffects(owner);
 	}
 }
 
 void setChainView(EffectsOwner owner, ModFXParam param, FilterType type) {
 	owner.view->write(param, type);
-	// A write behind a step that holds the owner's record copied the chain's part: the binding follows the live one
-	followChainRecord(owner);
 	projectEffects(owner);
 }
 
@@ -93,17 +93,20 @@ void bindChain(EffectsOwner owner, project::Song& model, project::ChainAddress a
 	}
 	const effects::EffectStates played = owner.effects();
 	owner.view->bind(model, address);
-	std::optional<project::ChainWriter> chain = owner.view->writeChain();
-	chain->chain().effects = plugin::StateHandle::of<effects::DelugeEffects>(played);
-	bindEffects(owner, chain->chain().effects.as<effects::DelugeEffects>());
+	{
+		std::optional<project::ChainWriter> chain = owner.view->writeChain();
+		chain->chain().effects = plugin::StateHandle::of<effects::DelugeEffects>(played);
+	}
+	bindEffects(owner, chainSource(*owner.view));
 }
 
 void unbindChain(EffectsOwner owner) {
 	if (owner.view->model() == nullptr) {
 		return;
 	}
+	owner.binding->bind({}); // copies the record's effects in, while the view still finds the record
 	owner.view->unbind();
-	bindEffects(owner, nullptr); // copies the record's effects in
+	projectEffects(owner);
 }
 
 void clearModFXMemory(EffectsOwner owner) {

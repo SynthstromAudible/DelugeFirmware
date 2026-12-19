@@ -31,8 +31,6 @@
 76020  button Back up
 77000  button Back down
 77020  button Back up
-78000  button Back down
-78020  button Back up
 79000  snapshot clip-linked
 87000  encoder GoldUpper +6
 88000  snapshot turned

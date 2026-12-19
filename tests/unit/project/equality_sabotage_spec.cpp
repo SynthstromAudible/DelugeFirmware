@@ -201,7 +201,7 @@ describe equality_sabotage("the model-equality gate", ${
 		faults.on_decoded = [](SongDocument& document) {
 			for (auto& [id, drum] : document.drums) {
 				if (drum.instrument) {
-					deluge::test::set(*drum.instrument->state.as<deluge::instruments::classic::DelugeSynth>(), "mode",
+					deluge::test::set(*drum.instrument.write()->state.as<deluge::instruments::classic::DelugeSynth>(), "mode",
 					                  deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 					return;
 				}

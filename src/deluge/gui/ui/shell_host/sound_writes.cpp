@@ -11,10 +11,12 @@
 #include "io/midi/device_registry.h"
 #include "model/edits/attach_recorded_sample.h"
 #include "model/edits/edit.h"
+#include "model/edits/set_dx_patch.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/edits/set_velocity_to_level.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/setting_apply.h"
@@ -56,10 +58,14 @@ public:
 			return false;
 		}
 		edits::SetSourceRanges edit{slot, source, {ranges.begin(), ranges.end()}};
-		if (!applied(edit)) {
+		const bool took =
+		    cause.kind == deluge::ui::scenes::bind::RangesCause::Kind::Setup
+		        ? applied(edit)
+		        : setting_applied(edit, setting_run(std::tuple{slot, source, std::string_view{"ranges"}}));
+		if (!took) {
 			return false;
 		}
-		if (cause.kind == deluge::ui::scenes::bind::RangesCause::Kind::MARKER) {
+		if (cause.kind == deluge::ui::scenes::bind::RangesCause::Kind::Marker) {
 			// A marker moved: the sounding voices follow the zone, and the instrument counts as edited.
 			::Sound* sound = bridge::soundAt(*currentSong, slot);
 			bridge::zoneMoved(*sound, source, static_cast<MarkerType>(std::to_underlying(cause.marker)), *currentSong);
@@ -101,7 +107,9 @@ public:
 		if (previous_top && at > 0) {
 			ranges[at - 1].top_note = *previous_top;
 		}
-		const Error error = edits::rangesFor(*sound, source, std::move(ranges));
+		// The user's add: a step of its own
+		const Error error =
+		    edits::rangesFor(*sound, source, std::move(ranges), edits::setting_step(edits::next_setting_run()));
 		if (error == Error::INSUFFICIENT_RAM) {
 			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		}
@@ -125,7 +133,9 @@ public:
 		if (lower_top && index > 0) {
 			ranges[index - 1].top_note = *lower_top;
 		}
-		return edits::rangesFor(*sound, source, std::move(ranges)) == Error::NONE;
+		// The user's delete: a step of its own
+		return edits::rangesFor(*sound, source, std::move(ranges), edits::setting_step(edits::next_setting_run()))
+		       == Error::NONE;
 	}
 
 	bool attach_recording(project::SlotAddress slot, uint8_t source, uint16_t range, std::string_view path) override {
@@ -133,7 +143,7 @@ public:
 			return false;
 		}
 		edits::AttachRecordedSample edit{slot, source, range, std::string{path}};
-		return applied(edit);
+		return applied(edit, edits::setting_step(edits::next_setting_run())); // the user's take: a step of its own
 	}
 
 	bool write_dx_patch(project::SlotAddress slot, const instruments::classic::DxPatchState& patch) override {
@@ -142,9 +152,15 @@ public:
 			return false;
 		}
 		// The `SetDxPatch` Edit legacy's DX7 pages write through (`DxParam::setValue`,
-		// `origin/main:src/deluge/gui/menu_item/dx/param.cpp`), which records no undo.
-		edits::dxPatchFor(*sound, patch);
-		return true;
+		// `origin/main:src/deluge/gui/menu_item/dx/param.cpp`), as an undo step
+		// A run of turns on one of the patch's params is one step; a turn of another param, its own
+		const std::optional<instruments::classic::DxPatchState> held = sound->dx7Patch.state();
+		size_t param = 0;
+		while (held && param < patch.params.size() && held->params[param] == patch.params[param]) {
+			param++;
+		}
+		edits::SetDxPatch edit{slot, patch};
+		return setting_applied(edit, setting_run(std::tuple{slot, std::string_view{"dx"}, param}));
 	}
 
 	bool load_dx_program(project::SlotAddress slot, int32_t program) override {
@@ -154,7 +170,7 @@ public:
 		    || program >= bank->numPatches()) {
 			return false;
 		}
-		loadDxProgram(*sound, *bank, program);
+		loadDxProgram(*sound, *bank, program, edits::setting_step(edits::next_setting_run())); // the user's load
 		return true;
 	}
 
@@ -168,6 +184,7 @@ public:
 		const int32_t semitones = (current + 50) / 100;
 		const int32_t cents = current - semitones * 100;
 		const int32_t transpose = semitones - 256;
+		const uint64_t run = setting_run(std::tuple{where, source, range});
 		// One sound: a sample source with ranges (not FM) in its range, any other source in its own setting.
 		const auto one = [&](project::SlotAddress slot, std::optional<uint16_t> in_range) {
 			::Sound* sound = sound_at(slot);
@@ -184,13 +201,13 @@ public:
 				ranges[r].tuning.transpose = static_cast<int16_t>(transpose);
 				ranges[r].tuning.cents = static_cast<int8_t>(cents);
 				edits::SetSourceRanges edit{slot, source, std::move(ranges)};
-				return applied(edit);
+				return setting_applied(edit, run);
 			}
 			const std::string osc = "osc" + std::to_string(source + 1) + "/";
 			edits::SetEngineSetting semis{slot, osc + "transpose", serialization::Value::make_integer(transpose)};
 			edits::SetEngineSetting fine{slot, osc + "cents", serialization::Value::make_integer(cents)};
-			const bool took = applied(semis);
-			return applied(fine) && took;
+			const bool took = setting_applied(semis, run);
+			return setting_applied(fine, run) && took;
 		};
 		if (where.affect_entire && where.kit_output) {
 			// Every sound row of the kit, each in its range 0

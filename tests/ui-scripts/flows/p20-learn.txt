@@ -12,8 +12,6 @@
 1720  snapshot param_learned
 2720  button Back down
 2840  button Back up
-3090  button Back down
-3210  button Back up
 3460  encoder GoldUpper +1
 3710  snapshot param_knob
 4710  button Mod2 down
@@ -37,8 +35,6 @@
 9180  button Back up
 9430  button Back down
 9550  button Back up
-9800  button Back down
-9920  button Back up
 10170 encoder GoldLower +1
 10420 snapshot cable_knob
 11420 button Mod1 down
@@ -61,8 +57,6 @@
 22650 snapshot entire_learned
 23650 button Back down
 23770 button Back up
-24020 button Back down
-24140 button Back up
 24390 encoder GoldUpper +1
 24640 snapshot entire_knob
 25640 quit

@@ -14,6 +14,8 @@ struct WritePath {
 	LaneWriteScope* render_innermost{nullptr}; ///< the render's
 	uint32_t unscoped{0};
 	uint32_t unscoped_records{0};
+	uint32_t unheld_record_edits{0};
+	void (*unheld_record_edit_hook)(){nullptr};
 	void (*unrecorded_hook)(){nullptr};
 	void (*unscoped_hook)(){nullptr};
 	void (*unscoped_record_hook)(){nullptr};
@@ -82,6 +84,33 @@ void note_record_write() noexcept {
 	if (path.unscoped_record_hook != nullptr) {
 		path.unscoped_record_hook();
 	}
+}
+
+void note_unheld_record_edit() noexcept {
+	WritePath& path = write_path();
+	if (path.on_render_tier != nullptr && path.on_render_tier()) {
+		return;
+	}
+	const std::optional<LaneWrite> kind = current_lane_write();
+	if (kind != LaneWrite::Edit && kind != LaneWrite::RecordingCommit) {
+		return;
+	}
+	++path.unheld_record_edits;
+	if (path.unheld_record_edit_hook != nullptr) {
+		path.unheld_record_edit_hook();
+	}
+}
+
+uint32_t unheld_record_edits() noexcept {
+	return write_path().unheld_record_edits;
+}
+
+void reset_unheld_record_edits() noexcept {
+	write_path().unheld_record_edits = 0;
+}
+
+void set_unheld_record_edit_hook(void (*hook)()) noexcept {
+	write_path().unheld_record_edit_hook = hook;
 }
 
 uint32_t unscoped_record_writes() noexcept {

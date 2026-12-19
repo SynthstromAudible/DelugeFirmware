@@ -51,14 +51,14 @@ uint8_t MIDIDrum::note() const {
 }
 
 void MIDIDrum::setNote(uint8_t newNote) {
-	writeDoc()->note = newNote;
+	writeDoc()->identity.write().note = newNote;
 	note_ = newNote;
 }
 
 void MIDIDrum::projectRecord() {
 	NonAudioDrum::projectRecord();
 	if (const deluge::project::DocDrum* record = doc()) {
-		note_ = record->note;
+		note_ = record->identity->note;
 	}
 }
 
@@ -176,7 +176,7 @@ bool MIDIDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_
 	}
 	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
 	    && whichModEncoder == 1) {
-		return modChange(modelStack, offset, &noteEncoderCurrentOffset, &deluge::project::DocDrum::note, 128);
+		return modChange(modelStack, offset, &noteEncoderCurrentOffset, &deluge::project::DrumIdentity::note, 128);
 	}
 	return false;
 }

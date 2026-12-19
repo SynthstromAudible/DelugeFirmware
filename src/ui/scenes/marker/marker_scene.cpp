@@ -434,7 +434,7 @@ void MarkerScene::write_value(int64_t value, std::optional<SampleMarker> marker)
 		range.zone.end = static_cast<uint64_t>(value);
 	}
 	(void)ctx_.ports.sound_writes->write_ranges(where_.slot, where_.source, ranges,
-	                                            {.kind = bind::RangesCause::Kind::MARKER, .marker = which});
+	                                            {.kind = bind::RangesCause::Kind::Marker, .marker = which});
 }
 
 // ---------------------------------------------------------------------------------------------

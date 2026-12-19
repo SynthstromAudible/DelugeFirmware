@@ -90,9 +90,9 @@ void expectFailure(std::string_view text, bool isJson, OutputType type, const ch
 constexpr size_t kThrowingAllocation = 384;
 
 /// An allocation that throws when it fails while a kit preset is read: the song's drum record a drum's adoption makes
-/// (`Song::adoptDrum`), its shared payload of 328 bytes (its retire link included). Found as kThrowingAllocation was,
-/// on kTwoDrumKit; a read that stops making it fails the leg on `consumed`.
-constexpr size_t kThrowingKitReadAllocation = 328;
+/// (`Song::adoptDrum`), its shared payload of 72 bytes: its retire link and count, then its five parts. Found as
+/// kThrowingAllocation was, on kTwoDrumKit; a read that stops making it fails the leg on `consumed`.
+constexpr size_t kThrowingKitReadAllocation = 72;
 
 /// A kit preset of two subtractive drums, in JSON.
 constexpr std::string_view kTwoDrumKit =
@@ -220,7 +220,7 @@ int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		if (drum != nullptr) {
 			check(drum->name() == "BASS", "a kit row read from a named preset keeps its name before it is adopted");
 			currentSong->adoptDrum(drum);
-			check(drum->doc() != nullptr && drum->doc()->name == "BASS",
+			check(drum->doc() != nullptr && drum->doc()->identity->name == "BASS",
 			      "a kit row read from a named preset gives its name to its record");
 		}
 	}

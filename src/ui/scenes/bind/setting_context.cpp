@@ -50,7 +50,7 @@ plugin::SettingContext setting_context(const project::Song& model, const project
 	// A kit lane is played by its drum, which its record names.
 	const auto lane_of = [&](uint32_t drum_id) -> plugin::SettingContext {
 		const project::DocDrum* drum = model.drum_structure.find(drum_id);
-		const project::DrumType type = drum != nullptr ? drum->drum_type : project::DrumType::SOUND;
+		const project::DrumType type = drum != nullptr ? drum->identity->drum_type : project::DrumType::SOUND;
 		Instrument drum_instrument = Instrument::SoundDrum;
 		if (type == project::DrumType::MIDI) {
 			drum_instrument = Instrument::MidiDrum;

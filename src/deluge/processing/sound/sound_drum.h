@@ -80,6 +80,9 @@ public:
 	void setupPatchingForAllParamManagers(Song* song) override;
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
 	deluge::storage::Walk walkSampleDemands(deluge::storage::SampleLoadVisitor& visitor) override;
+	/// @brief Play the record as it stands now (an undo may have put another version in place): its arp, and the sound
+	/// its slot holds (Sound::followSlot), loading the samples of ranges built again.
+	void projectRecord() override;
 	void writeToFile(Serializer& writer, bool savingSong, ParamManager* paramManager, Song* song) override;
 	void writeToFileAsInstrument(bool savingSong, ParamManager* paramManager);
 	std::string getDrumName() override;

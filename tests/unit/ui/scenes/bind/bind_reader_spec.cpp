@@ -87,7 +87,7 @@ describe bind_reader("a sound's settings read through its slot's address", ${
 
 	it("resolves nothing once the slot is gone", _ {
 		ModelFixture fixture;
-		fixture.song.drum_structure.write(kDrum.id)->instrument.reset();
+		fixture.song.drum_structure.write(kDrum.id)->instrument.write().reset();
 		const SlotReader reader{fixture.song, kDrum, fixture.host.sound};
 		expect(reader.resolved()).to_be_false();
 		expect(reader.read("polyphonic").has_value()).to_be_false();

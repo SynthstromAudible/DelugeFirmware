@@ -63,6 +63,10 @@ struct InstrumentSlot {
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 	bool operator==(const InstrumentSlot&) const = default;
+	/// @return The bytes a copy of the slot allocates: the plugin's state, and the plugin id beyond its own storage.
+	[[nodiscard]] std::size_t heap_bytes() const {
+		return state.heap_bytes() + (plugin.capacity() > sizeof(std::string) ? plugin.capacity() : 0);
+	}
 };
 
 /// @brief How the model reads and writes a sound element's instrument without understanding it: the host supplies it.
