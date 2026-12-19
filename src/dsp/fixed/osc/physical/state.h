@@ -153,11 +153,12 @@ struct ResonatorState {
 	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
 	/// (part.cpp's string_stretch())
 	float stretch;
-	/// A string's loudest (as level) over its last whole period: a block can be shorter than a period, and how loud
-	/// that is depends on which part of the string's going past (part.cpp's string_stretch())
-	float period_peak;
-	float period_rising; ///< Its loudest so far over the period it's in
-	float period_left;   ///< Samples left of that period
+	/// A string's energy, which pulls it tight (part.cpp's string_stretch()): the squares of the samples in flight in
+	/// its line, its last window of them (0: not yet summed), summed as blocks come and go, and summed afresh every
+	/// kResumBlocks blocks (resum counts them down) so rounding never builds up
+	float window_squares;
+	uint32_t window;
+	uint32_t resum;
 	/// A stiff string's allpass's state (string.h's render_string()): its last input less a times its last output; 0
 	/// while it has none
 	float allpass;

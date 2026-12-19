@@ -411,24 +411,96 @@ template <class F>
 	return exciter == Exciter::NOISE ? 0.f : kStringPitchDrop;
 }
 
-/// A string's stretch for its next block, from how loud it's been over its last whole @p period (with this block's
-/// @p loudest, of @p n samples, in it): its energy E, that level², pulls it tighter, so sharper, as a string's
-/// stretching does. depth · 2E / (E + kStringStretchLevel²): @p depth there, never past twice it. A level, not the
-/// slope a real string's stretch goes by, so a bright pluck goes no sharper than a dull one as loud: it costs nothing
-/// in the loop
-[[gnu::always_inline]] inline void string_stretch(ResonatorState& resonator, float loudest, int32_t n, float period,
-                                                  float depth) {
-	resonator.period_rising = std::max(resonator.period_rising, loudest);
-	resonator.period_left -= static_cast<float>(n);
-	if (resonator.period_left <= 0.f) {
-		resonator.period_peak = resonator.period_rising;
-		resonator.period_rising = 0.f;
-		resonator.period_left = period;
+/// The squares of @p count samples of a string's @p line, from @p at on its ring, summed
+[[gnu::always_inline]] inline float ring_squares(const float* line, uint32_t at, uint32_t count) {
+	float total = 0.f;
+	while (count > 0) {
+		const uint32_t run = std::min(count, static_cast<uint32_t>(kStringLength) - at);
+		Argon<float> sum{0.f};
+		uint32_t i = 0;
+		for (; i + 4 <= run; i += 4) {
+			const Argon<float> y = Argon<float>::Load(line + at + i);
+			sum = sum.MultiplyAdd(y, y);
+		}
+		const ArgonHalf<float> half = sum.GetLow().PairwiseAdd(sum.GetHigh());
+		total += half.PairwiseAdd(half).GetLane<0>();
+		for (; i < run; i++) {
+			total += line[at + i] * line[at + i];
+		}
+		count -= run;
+		at = 0;
 	}
-	const float peak = std::max(resonator.period_peak, resonator.period_rising);
-	const float energy = peak * peak;
+	return total;
+}
+
+/// How often a string's energy's summed afresh, in blocks (ResonatorState::window_squares)
+constexpr uint32_t kResumBlocks = 32;
+
+/// Whether a string's energy's to be summed afresh for this block of @p n samples, its window to be @p window samples,
+/// rather than moved on: now and then, or when there's no window yet, or either window's no longer than the block
+[[gnu::always_inline]] inline bool resum_energy(const ResonatorState& resonator, int32_t n, uint32_t window) {
+	const auto samples = static_cast<uint32_t>(n);
+	return resonator.window == 0 || resonator.resum == 0 || window <= samples || resonator.window <= samples;
+}
+
+/// A string's energy before its block of @p n samples, to go from @p start in its @p line, is played: the samples
+/// leaving its window (ResonatorState::window_squares) taken out, as it moves on to the block's end and to @p window
+/// samples (its taps' whole period). Before, as the block's samples will write over some of them: they're at most
+/// kMaxStringPeriod back from start, inside the ring. If it's to be summed afresh instead (resum_energy()), nothing
+[[gnu::always_inline]] inline void string_energy_before(ResonatorState& resonator, const float* line, uint32_t start,
+                                                        int32_t n, uint32_t window) {
+	if (resum_energy(resonator, n, window)) {
+		return;
+	}
+	const auto samples = static_cast<uint32_t>(n);
+	const uint32_t was = resonator.window;
+	// The window was [start − was, start); it's to be [start + n − window, start + n)
+	float drop = ring_squares(line, ring_back(start, was), samples); // the n oldest go
+	if (window > was) {
+		drop -= ring_squares(line, ring_back(start, window - samples), window - was); // older ones come in
+	}
+	else if (window < was) {
+		drop += ring_squares(line, ring_back(start, was - samples), was - window); // and more go
+	}
+	resonator.window_squares = std::max(resonator.window_squares - drop, 0.f);
+}
+
+/// And after it: its new samples counted in, or the whole window summed afresh (resum_energy()). Returns the string's
+/// energy: its window's, the sample just past it in as much as the period's @p fraction past the window (or a bright
+/// string's pulse, crossing the window's end as the period's fraction carries it round, comes and goes by a sample's
+/// worth), and its allpass's (its state q's q² / (1 − @p allpass²): energy it's holding, which with the line's is what
+/// the loop keeps, losses aside, however a stiff string's dispersion reshapes its period)
+[[gnu::always_inline]] inline float string_energy_after(ResonatorState& resonator, const float* line, uint32_t start,
+                                                        int32_t n, uint32_t window, float fraction, float allpass) {
+	const uint32_t end = ring_wrap(start + static_cast<uint32_t>(n));
+	if (resum_energy(resonator, n, window)) {
+		resonator.window_squares = ring_squares(line, ring_back(end, window), window);
+		resonator.resum = kResumBlocks;
+	}
+	else {
+		resonator.window_squares += ring_squares(line, start, static_cast<uint32_t>(n));
+		resonator.resum--;
+	}
+	resonator.window = window;
+	const float edge = line[ring_back(end, window + 1)];
+	const float q = resonator.allpass;
+	return resonator.window_squares + (fraction * edge * edge)
+	       + (q * q * neon::reciprocal<2>(Argon<float>{1.f - (allpass * allpass)}).GetLane<0>());
+}
+
+/// A string's stretch for its next block, from its @p energy (string_energy_after()) over its @p period: its mean
+/// square E. That pulls it tighter, so sharper, as a string's stretching does: depth · 2E / (E + kStringStretchLevel²),
+/// @p depth at that level, never past twice it. The energy the loop holds, not its peak or its squares over a period
+/// or a block: a stiff string's overtones go round faster than its fundamental, so the shape of its period, its peak
+/// and its squares over any stretch of samples keep changing where that doesn't (the stretch they set wandered by
+/// cents from one period to the next), and a low string's ring is a pulse a period, which a block catches or misses.
+/// Its displacement, not the slope a real string's stretch goes by, so a bright pluck goes no sharper than a dull one
+/// as loud
+[[gnu::always_inline]] inline void string_stretch(ResonatorState& resonator, float energy, float period, float depth) {
+	const float mean_square = energy * neon::reciprocal<2>(Argon<float>{period}).GetLane<0>();
 	constexpr float kEnergy = kStringStretchLevel * kStringStretchLevel;
-	resonator.stretch = 2.f * depth * energy * neon::reciprocal<2>(Argon<float>{energy + kEnergy}).GetLane<0>();
+	resonator.stretch =
+	    2.f * depth * mean_square * neon::reciprocal<2>(Argon<float>{mean_square + kEnergy}).GetLane<0>();
 }
 
 /// The most whole periods a string's glide passes in a block: past that (a new note, a jump in pitch) it steps
@@ -609,7 +681,11 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			reach = std::max(reach, runs[r].to.period + 3);
 		}
 		clear_unwritten(setup.line, resonator, reach);
-		// Its peak says when it's quiet; its swing pulls it sharp (string_stretch())
+		const uint32_t start = resonator.write; // where this block's samples go in the line
+		if (depth > 0.f) {
+			string_energy_before(resonator, setup.line, start, n, coeffs.period);
+		}
+		// Its peak says when it's quiet
 		StringLevel loudest{.swing = 0.f, .peak = 0.f};
 		const auto play = [&]<bool kInput, bool kAdd, bool kStiff>() {
 			if (glides == 0) {
@@ -646,10 +722,14 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
 		measure(resonator, loudest.peak, input, n, coeffs.loop_samples);
 		if (depth > 0.f) {
-			string_stretch(resonator, loudest.swing, n, coeffs.loop_samples, depth);
+			const float energy =
+			    string_energy_after(resonator, setup.line, start, n, coeffs.period,
+			                        coeffs.period_samples - static_cast<float>(coeffs.period), coeffs.allpass);
+			string_stretch(resonator, energy, coeffs.loop_samples, depth);
 		}
 		else {
 			resonator.stretch = 0.f;
+			resonator.window = 0; // summed afresh if it's needed again
 		}
 		return true;
 	}

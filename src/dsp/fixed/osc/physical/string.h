@@ -71,8 +71,10 @@ static_assert(alignof(StringCoeffs) <= 8);
 /// and it settles back as it rings out (part.cpp's string_stretch()). Never past twice this. Noise, which drives it
 /// evenly, leaves it at pitch. To be tuned by ear
 inline constexpr float kStringPitchDrop = 0.005f;
-/// The level (half its swing, full scale 1) at which a string's stretched kStringPitchDrop
-inline constexpr float kStringStretchLevel = 0.02f;
+/// The level (the RMS of the energy its loop holds, full scale 1) at which a string's stretched kStringPitchDrop. A
+/// pluck at the default osc volume's gain (2^26 in Q31) is a little louder, about 0.008, and starts about 11 cents
+/// sharp; a strike about 6
+inline constexpr float kStringStretchLevel = 0.006f;
 
 [[gnu::always_inline]] inline float legal_string_period(float period) {
 	return Argon<float>{period}
