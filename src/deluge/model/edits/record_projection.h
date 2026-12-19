@@ -22,6 +22,8 @@
 
 #include "model/edits/edit.h"
 #include "project/capture_stores.h"
+#include "project/doc_drum.h"
+#include "project/shared.h"
 #include "project/version_capture.h"
 
 namespace deluge::edits {
@@ -37,6 +39,17 @@ struct FollowDefault {
 	}
 	/// @brief The runtime follows @p restored, each record's version before (before) and now (after).
 	static void restored(Context& /*ctx*/, const project::PairsOf<S>& /*restored*/) {}
+	/// @return Whether @p key may go back to @p back: false refuses the step.
+	static bool admits(const Context& /*ctx*/, const S::Key& /*key*/,
+	                   const project::Shared<typename S::Record>& /*back*/) {
+		return true;
+	}
+	/// @return What @p key holds once it goes back to @p back from @p current.
+	static project::Shared<typename S::Record> settled(const Context& /*ctx*/, const S::Key& /*key*/,
+	                                                   project::Shared<typename S::Record> back,
+	                                                   const project::Shared<typename S::Record>& /*current*/) {
+		return back;
+	}
 };
 
 /// @brief How store @p S's restores are put back and followed.
@@ -60,6 +73,16 @@ struct Follow<project::BaselineRecords> : FollowDefault<project::BaselineRecords
 template <>
 struct Follow<project::TrackRecords> : FollowDefault<project::TrackRecords> {
 	static void restore(Context& ctx, const project::PairsOf<project::TrackRecords>& pairs);
+};
+
+/// A drum's record lives as long as its drum (in a kit, or kept by the hibernation): an undo erases none whose drum
+/// is still there, and refuses to bring one back whose drum is gone.
+template <>
+struct Follow<project::DrumRecords> : FollowDefault<project::DrumRecords> {
+	static bool admits(const Context& ctx, const uint32_t& key, const project::Shared<project::DocDrum>& back);
+	static project::Shared<project::DocDrum> settled(const Context& ctx, const uint32_t& key,
+	                                                 project::Shared<project::DocDrum> back,
+	                                                 const project::Shared<project::DocDrum>& current);
 };
 
 /// @brief Puts back every record of @p restored (each its after version), store by store in the list's order, and has

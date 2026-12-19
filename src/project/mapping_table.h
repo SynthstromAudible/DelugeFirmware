@@ -167,13 +167,19 @@ public:
 
 	bool operator==(const MappingTable& other) const { return std::ranges::equal(entries(), other.entries()); }
 
+	/// @brief What runs before the entries are written or restored (NotedRecord::Noted).
+	using Noted = NotedRecord<Entries>::Noted;
+	/// @brief @p noted runs before each write and restore of the entries. A copy of the table carries none.
+	/// @return The hook it replaces.
+	Noted on_noted(Noted noted) noexcept { return entries_.on_noted(noted); }
+
 private:
 	/// @return The list: none, after the table was moved from, reads as an empty one.
 	[[nodiscard]] const Entries& list() const;
 
 	/// Holds a list, but for a table moved from, whose next write makes one. A copy of the table shares it until either
 	/// side writes it; a reference into it (learn, relearn) is good until the table is next written.
-	Record<Entries> entries_{Shared<Entries>::make()};
+	NotedRecord<Entries> entries_{Shared<Entries>::make()};
 };
 
 } // namespace deluge::project

@@ -152,8 +152,8 @@ public:
 	MappingTable mappings;
 	/// The song master's effects: refreshed from the runtime at load, written by its Edits. Always holds a chain.
 	/// Public, as every other part of the song.
-	Record<FxChain> master_effects{// NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
-	                               Shared<FxChain>::make()};
+	NotedRecord<FxChain> master_effects{// NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+	                                    Shared<FxChain>::make()};
 	ClipParams clip_params;     // per-clip automation stores, keyed by Clip::id (id-addressable node storage)
 	BackedParams backed_params; // instrument-shared automation, keyed by (owner, clip) — persistent form of ParamBackup
 	/// Each owner's baselines: the values its sets' lanes are offsets from (project/baselines.h). Public, as every

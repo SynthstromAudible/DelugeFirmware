@@ -20,7 +20,10 @@
 /// its record, how a capture frame reaches it); the capture (version_capture.h) and the step's pairs walk the list.
 
 #include "project/baselines.h"
+#include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "project/record_store.h"
 #include "project/shared.h"
@@ -77,7 +80,38 @@ struct TrackRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief The kit rows' drum records, by drum id.
+struct DrumRecords {
+	using Key = uint32_t;
+	using Record = DocDrum;
+	using Noted = RecordStore<Key, Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief The song master's effects. It has no parts: a change behind the step to any of it is a clash.
+struct MasterChainRecord {
+	using Key = std::monostate;
+	using Record = FxChain;
+	using Noted = NotedRecord<Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief The song's MIDI-learned mappings, as one list. It has no parts: a change behind the step is a clash.
+struct MappingRecords {
+	using Key = std::monostate;
+	using Record = MappingTable::Entries;
+	using Noted = MappingTable::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
 /// @brief The stores a song's undo steps hold versions of.
-using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords>;
+using CapturedStores =
+    StoreList<OutputRecords, BaselineRecords, TrackRecords, DrumRecords, MasterChainRecord, MappingRecords>;
 
 } // namespace deluge::project

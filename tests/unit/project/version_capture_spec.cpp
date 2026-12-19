@@ -8,6 +8,7 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
 #include "project/record_store.h"
 #include "project/shared.h"
 #include "project/song.h"
@@ -94,6 +95,29 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		expect(std::pair{got.of<TestRecords>()[0].before->value, got.of<TestRecords>()[0].after->value})
 		    .to_equal(std::pair{1, 2});
 		expect(got.of<deluge::project::OutputRecords>().empty()).to_equal(true);
+	});
+
+	it("notes a drum's, the master chain's and the mapping table's version before a recorded write", _ {
+		deluge::project::Song song;
+		{
+			const LaneWriteScope seed{LaneWrite::Fresh};
+			song.drum_structure.write(5)->identity.write().name = "A";
+		}
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			song.drum_structure.write(5)->identity.write().name = "B";
+			song.master_effects.write()->filter_type = 2;
+			(void)song.mappings.learn(deluge::project::Mapping{});
+			got = frame.take();
+		}
+		const auto& drums = got.of<deluge::project::DrumRecords>();
+		expect(drums.size()).to_equal(1UZ);
+		expect(std::pair{drums[0].before->identity->name, drums[0].after->identity->name})
+		    .to_equal(std::pair{std::string{"A"}, std::string{"B"}});
+		expect(std::pair{got.of<deluge::project::MasterChainRecord>().size(), got.of<deluge::project::MappingRecords>().size()})
+		    .to_equal(std::pair{1UZ, 1UZ});
 	});
 
 	it("notes the version a record held before its first write in the frame", _ {

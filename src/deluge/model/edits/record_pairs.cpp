@@ -11,7 +11,9 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/containers.h"
+#include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "project/parts.h"
 #include "project/shared.h"
@@ -25,6 +27,10 @@ import std.compat;
 namespace deluge::edits {
 
 namespace {
+
+/// @brief A record of parts (parts.h): one restore3 and changed_bytes take.
+template <class T>
+concept has_parts = requires(const T& record) { record.parts(); };
 
 /// @return What a record holding @p live goes back to by @p before and @p after: @p before where it holds @p after
 ///         (or already holds @p before), by value, else @p live with the parts the step changed taken back; none for a
@@ -42,11 +48,16 @@ outcome(const project::Shared<T>& before, const project::Shared<T>& after, const
 	if (!before || !after || !live) {
 		return std::nullopt; // made or erased by the step, and changed since
 	}
-	std::expected<T, project::RestoreClash> restored = project::restore3(*before, *after, *live);
-	if (!restored) {
-		return std::nullopt;
+	if constexpr (has_parts<T>) {
+		std::expected<T, project::RestoreClash> restored = project::restore3(*before, *after, *live);
+		if (!restored) {
+			return std::nullopt;
+		}
+		return project::Shared<T>::make(std::move(*restored));
 	}
-	return project::Shared<T>::make(std::move(*restored));
+	else {
+		return std::nullopt; // a record of no parts: any change since clashes
+	}
 }
 
 /// @brief Each pair of @p pairs, its outcome in @p ctx: the version the record goes back to, and the one it holds
@@ -57,10 +68,11 @@ template <class S>
 	for (const auto& pair : pairs) {
 		project::Shared<typename S::Record> now = S::live(ctx.model, pair.key);
 		std::optional<project::Shared<typename S::Record>> back = outcome(pair.before, pair.after, now);
-		if (!back) {
+		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
 			return false;
 		}
-		out.push_back({.key = pair.key, .before = std::move(now), .after = std::move(*back)});
+		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
+		out.push_back({.key = pair.key, .before = std::move(now), .after = std::move(settled)});
 	}
 	return true;
 }
@@ -71,23 +83,37 @@ template <class S>
 [[nodiscard]] bool judge(const Context& ctx, const project::PairsOf<S>& pairs, RecordStates& states) {
 	for (const auto& pair : pairs) {
 		const project::Shared<typename S::Record>* held = states.find<S>(pair.key);
-		const std::optional<project::Shared<typename S::Record>> back =
-		    outcome(pair.before, pair.after, held != nullptr ? *held : S::live(ctx.model, pair.key));
-		if (!back) {
+		const project::Shared<typename S::Record> current = held != nullptr ? *held : S::live(ctx.model, pair.key);
+		std::optional<project::Shared<typename S::Record>> back = outcome(pair.before, pair.after, current);
+		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
 			return false;
 		}
-		states.set<S>(pair.key, *back);
+		states.set<S>(pair.key, Follow<S>::settled(ctx, pair.key, std::move(*back), current));
 	}
 	return true;
+}
+
+/// @return The bytes a version of a record of no parts holds: the record, and the entries its list holds.
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::FxChain>& version) {
+	return version ? sizeof(project::FxChain) + version->slots.capacity() * sizeof(project::FxSlot) : 0;
+}
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::MappingTable::Entries>& version) {
+	return version ? sizeof(project::MappingTable::Entries) + version->capacity() * sizeof(project::Mapping) : 0;
 }
 
 /// @return The bytes @p pair holds that its two versions do not share.
 template <class Key, class T>
 [[nodiscard]] std::size_t pair_bytes(const project::VersionPair<Key, T>& pair) {
-	if (pair.before && pair.after) {
-		return project::changed_bytes(*pair.before, *pair.after);
+	if constexpr (has_parts<T>) {
+		if (pair.before && pair.after) {
+			return project::changed_bytes(*pair.before, *pair.after);
+		}
+		return pair.before || pair.after ? sizeof(T) : 0;
 	}
-	return pair.before || pair.after ? sizeof(T) : 0;
+	else {
+		// A record of no parts: each version is whole
+		return whole_bytes(pair.before) + whole_bytes(pair.after);
+	}
 }
 
 /// @brief Takes @p newer into @p into: a record in both keeps @p into's before and takes @p newer's after.
@@ -201,6 +227,12 @@ void RecordPairs::hold_rows(::Song& song) {
 					named.push_back(row.id);
 				}
 			}
+		}
+	}
+	// A drum whose record a pair holds stays while the step does: its record goes back with it there
+	for (const auto& pair : pairs_.of<project::DrumRecords>()) {
+		if (const project::KitRowId id{pair.key}; !std::ranges::contains(named, id)) {
+			named.push_back(id);
 		}
 	}
 	song.live.drum_hibernation.hold(named);

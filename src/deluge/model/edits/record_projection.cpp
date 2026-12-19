@@ -19,11 +19,15 @@
 
 #include "model/baselines.h"
 #include "model/edits/edit.h"
+#include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 #include "project/capture_stores.h"
+#include "project/doc_drum.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
 #include "project/version_capture.h"
 
 namespace deluge::edits {
@@ -53,6 +57,26 @@ void Follow<project::TrackRecords>::restore(Context& ctx, const project::PairsOf
 	}
 	model::RecordOperation operation{ctx.song}; // at its end the kits follow their rows, and the table republishes
 	FollowDefault<project::TrackRecords>::restore(ctx, pairs);
+}
+
+namespace {
+
+/// @return Whether the drum @p id is there: in a kit of @p ctx's song, or kept by its hibernation.
+[[nodiscard]] bool drum_there(const Context& ctx, uint32_t id) {
+	return ctx.song.drumForId(id) != nullptr || ctx.song.live.drum_hibernation.holds(project::KitRowId{id});
+}
+
+} // namespace
+
+bool Follow<project::DrumRecords>::admits(const Context& ctx, const uint32_t& key,
+                                          const project::Shared<project::DocDrum>& back) {
+	return !back || drum_there(ctx, key);
+}
+
+project::Shared<project::DocDrum>
+Follow<project::DrumRecords>::settled(const Context& ctx, const uint32_t& key, project::Shared<project::DocDrum> back,
+                                      const project::Shared<project::DocDrum>& current) {
+	return back || !drum_there(ctx, key) ? back : current;
 }
 
 void restore_and_follow(Context& ctx, const project::CapturedVersions& restored) {

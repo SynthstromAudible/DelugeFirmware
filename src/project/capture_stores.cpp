@@ -17,7 +17,10 @@
 #include "project/capture_stores.h"
 
 #include "project/baselines.h"
+#include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/mapping_table.h"
 #include "project/shared.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
@@ -54,6 +57,36 @@ void TrackRecords::restore(Song& song, const Key& key, Shared<Record> version) {
 }
 TrackRecords::Noted TrackRecords::on_noted(Song& song, Noted noted) {
 	return song.topology.on_track_noted(noted);
+}
+
+Shared<DocDrum> DrumRecords::live(const Song& song, const Key& key) {
+	return song.drum_structure.version(key);
+}
+void DrumRecords::restore(Song& song, const Key& key, Shared<Record> version) {
+	song.drum_structure.restore(key, std::move(version));
+}
+DrumRecords::Noted DrumRecords::on_noted(Song& song, Noted noted) {
+	return song.drum_structure.by_id.on_noted(noted);
+}
+
+Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {
+	return song.master_effects.version();
+}
+void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
+	song.master_effects.restore(std::move(version));
+}
+MasterChainRecord::Noted MasterChainRecord::on_noted(Song& song, Noted noted) {
+	return song.master_effects.on_noted(noted);
+}
+
+Shared<MappingTable::Entries> MappingRecords::live(const Song& song, const Key& /*key*/) {
+	return song.mappings.version();
+}
+void MappingRecords::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
+	song.mappings.restore_version(std::move(version));
+}
+MappingRecords::Noted MappingRecords::on_noted(Song& song, Noted noted) {
+	return song.mappings.on_noted(noted);
 }
 
 } // namespace deluge::project

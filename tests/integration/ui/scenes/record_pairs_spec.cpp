@@ -29,10 +29,12 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/controller_mapping.h"
 #include "project/cv_mode.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
 #include "project/parts.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
@@ -404,6 +406,81 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
 		expect(undo()).to_equal(true);
 		expect(static_cast<const void*>(&sound.effects())).to_equal(bound);
+	});
+
+	it("undoes a drum record's name and redoes it", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		const ViewUp view;
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		actionLogger.deleteAllLogs();
+		const std::string was = drum->name();
+		Run run{[&](deluge::edits::Context& ctx) { ctx.model.drum_structure.write(*drum->id())->identity.write().name = "KICK"; }};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		expect(drum->name()).to_equal(was);
+		expect(redo()).to_equal(true);
+		expect(drum->name()).to_equal(std::string{"KICK"});
+	});
+
+	it("takes back a drum's slot and keeps its controls changed since", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		const ViewUp view;
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *drum->id();
+		const auto slot_was = f.song->project.drum_structure.find(id)->instrument.version();
+		Run run{[&](deluge::edits::Context& ctx) { ctx.model.drum_structure.write(id)->instrument.write()->tick_magnitude += 1; }};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime};
+			f.song->project.drum_structure.write(id)->controls.write().push_back(deluge::project::ControllerMapping{});
+		}
+		const std::size_t controls = f.song->project.drum_structure.find(id)->controls->size();
+		expect(undo()).to_equal(true);
+		const deluge::project::DocDrum& now = *f.song->project.drum_structure.find(id);
+		expect(std::pair{now.instrument.version().get(), now.controls->size()}).to_equal(std::pair{slot_was.get(), controls});
+	});
+
+	it("refuses a drum pair whose drum is gone and unheld", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		constexpr uint32_t kNoDrum = 4242; // a record no kit's drum and no kept drum is there for
+		const auto named = [&](const char* name) {
+			const LaneWriteScope scope{LaneWrite::Fresh};
+			f.song->project.drum_structure.write(kNoDrum)->identity.write().name = name;
+			return f.song->project.drum_structure.version(kNoDrum);
+		};
+		const auto before = named("A");
+		const auto after = named("B");
+		deluge::project::CapturedVersions pairs;
+		pairs.of<deluge::project::DrumRecords>().push_back({.key = kNoDrum, .before = before, .after = after});
+		const deluge::edits::RecordPairs undo_of{std::move(pairs)};
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(undo_of.refusal(ctx)).not_().to_equal(Error::NONE);
+	});
+
+	it("undoes the master chain", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint8_t was = f.song->project.master_effects.get()->filter_type;
+		Run run{[&](deluge::edits::Context& ctx) { ctx.model.master_effects.write()->filter_type = static_cast<uint8_t>(was + 1); }};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		expect(f.song->project.master_effects.get()->filter_type).to_equal(was);
+	});
+
+	it("undoes the mapping table", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::size_t was = f.song->project.mappings.entries().size();
+		Run run{[&](deluge::edits::Context& ctx) { (void)ctx.model.mappings.learn(deluge::project::Mapping{}); }};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(f.song->project.mappings.entries().size()).to_equal(was + 1);
+		expect(undo()).to_equal(true);
+		expect(f.song->project.mappings.entries().size()).to_equal(was);
+		expect(redo()).to_equal(true);
+		expect(f.song->project.mappings.entries().size()).to_equal(was + 1);
 	});
 
 	it("a restored track's kit rows reach the kit", _ {
