@@ -47,6 +47,12 @@ def _outputs(tree: Path) -> dict[str, Path]:
     return {path.name: path for path in sorted((tree / "dsp-diff").glob("*.txt"))}
 
 
+def _first_line(path: Path) -> str:
+    """What `path` shows of itself in a difference: its first line, or END when it is empty."""
+    lines = path.read_text().splitlines()
+    return lines[0] if lines else END
+
+
 def differences(host: Path, arm: Path) -> list[Difference]:
     """The first difference of each output the two trees wrote, by name."""
     host_outputs, arm_outputs = _outputs(host), _outputs(arm)
@@ -57,12 +63,10 @@ def differences(host: Path, arm: Path) -> list[Difference]:
                 Difference(
                     name,
                     0,
-                    host_outputs[name].read_text().splitlines()[0]
+                    _first_line(host_outputs[name])
                     if name in host_outputs
                     else MISSING,
-                    arm_outputs[name].read_text().splitlines()[0]
-                    if name in arm_outputs
-                    else MISSING,
+                    _first_line(arm_outputs[name]) if name in arm_outputs else MISSING,
                 )
             )
             continue
@@ -86,6 +90,8 @@ def run_ctests(tree: Path, config: list[str]) -> int:
         *config,
         "-R",
         "^dsp_diff_",
+        # A tree without the ctests fails here rather than leaving an earlier run's outputs to be compared.
+        "--no-tests=error",
         "--output-on-failure",
     ]
     return subprocess.run(command, check=False).returncode

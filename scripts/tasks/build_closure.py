@@ -2,9 +2,11 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Builds the targets behind a configured tree's link closures (link_closure.targets), plus any targets named, as wide
-as CMAKE_BUILD_PARALLEL_LEVEL says, holding the tree's build lock as every build of a test tree does. A build step a test product plans before its tree is configured runs this, so the
-closure is read once it exists.
+"""Builds the targets behind a configured tree's link closures, plus any targets named.
+
+It reads each closure's targets (link_closure.targets), builds as wide as CMAKE_BUILD_PARALLEL_LEVEL says and holds the
+tree's build lock, as every build of a test tree does. A test product plans this step before its tree is configured, so
+the closure is read when the step runs, once it exists.
 
 Usage: build_closure.py <tree> [--config C] [--closures NAME...] [--targets T...]
 """
@@ -46,6 +48,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if not args.closures and not args.targets:
         parser.error("name a closure or a target")
+    if not (args.tree / "CMakeCache.txt").is_file():
+        parser.error(f"{args.tree} is not a configured CMake tree: configure it first")
     lock = ["flock", str(args.tree / ".build.lock")] if shutil.which("flock") else []
     # A closure the tree's last configure did not write (one added since): configure it again, from its cache.
     if any(

@@ -1,8 +1,8 @@
 """Tests for check_build_paths.py: only CMake compiles our C++.
 
 Gate build-paths-selftest:
-    a build script that compiles C++ with cc::Build (but for the allowlisted frozen oracle) and a script that runs a C++
-    compiler on a source under src/ or tests/ are refused
+    the tree holds no build script that compiles C++ with cc::Build (but for the allowlisted frozen oracle) and no
+    script that runs a C++ compiler on a source under src/ or tests/, and the checker refuses both
 """
 
 from __future__ import annotations
@@ -26,6 +26,9 @@ class BuildPaths(unittest.TestCase):
         path = self.root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
+
+    def test_the_tree_compiles_no_cpp_outside_cmake(self):
+        self.assertEqual(cbp.findings(), [])
 
     def test_build_rs_compiling_cpp_is_refused(self):
         self.plant(

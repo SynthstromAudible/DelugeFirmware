@@ -1182,6 +1182,15 @@ class BuildsTest(unittest.TestCase):
         self.assertEqual(argv[argv.index("--target") + 1 :], ["a", "b", "c"])
         self.assertEqual(argv[3:5], ["--config", "Debug"])
 
+    def test_a_closure_build_of_an_unconfigured_tree_says_to_configure(self):
+        with (
+            tempfile.TemporaryDirectory() as tree,
+            mock.patch("sys.stderr", new_callable=io.StringIO) as err,
+            self.assertRaises(SystemExit),
+        ):
+            build_closure.main([tree, "--closures", "app"])
+        self.assertIn("configure it first", err.getvalue())
+
     def test_order_puts_dependencies_first_and_each_once(self):
         known = tb.products(Path("/repo"))
         self.assertEqual(

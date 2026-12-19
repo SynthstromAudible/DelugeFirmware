@@ -106,14 +106,6 @@ def atfe_bin(root: Path) -> Path:
     return toolchain_dir(root) / "atfe/bin"
 
 
-def toolchain_remap_flags(root: Path) -> list[str]:
-    """The `-fmacro-prefix-map` for a toolchain kept outside the repo (DBT_TOOLCHAIN_PATH), else nothing."""
-    tc_root = toolchain_dir(root).parent.parent
-    if tc_root.resolve().is_relative_to(root.resolve()):
-        return []
-    return [f"-fmacro-prefix-map={tc_root}/=toolchain/"]
-
-
 def path_remap_flags(root: Path) -> list[str]:
     """rustc flags that keep the build machine's paths out of the image.
 
@@ -142,26 +134,16 @@ def path_remap_flags(root: Path) -> list[str]:
     return flags
 
 
-def gnu_runtime_flags(root: Path) -> tuple[list[str], list[str], list[str]]:
-    """The compile, C++ include and link flags that take the runtimes from the toolchain's GCC sysroot: newlib, libstdc++ and
-    libgcc, from the hard-float NEON multilib."""
+def gnu_runtime_link_flags(root: Path) -> list[str]:
+    """The link flags that take the runtimes from the toolchain's GCC sysroot: newlib, libstdc++ and libgcc, from the
+    hard-float NEON multilib."""
     gcc = toolchain_dir(root) / "arm-none-eabi-gcc"
     sysroot = gcc / "arm-none-eabi"
     # The GCC version dir moves with toolchain bumps; discover it.
-    cxx_inc = sorted((sysroot / "include/c++").glob("*"))
-    if not cxx_inc:
-        raise SystemExit(f"no libstdc++ headers under {sysroot / 'include/c++'}")
     gcc_lib = sorted((gcc / "lib/gcc/arm-none-eabi").glob("*"))
     if not gcc_lib:
         raise SystemExit(f"no libgcc under {gcc / 'lib/gcc/arm-none-eabi'}")
-    compile_flags = [
-        "-stdlib=libstdc++",
-        f"--sysroot={sysroot}",
-        f"--gcc-toolchain={gcc}",
-    ]
-    # bits/c++config.h is per-multilib, and the fallback copy is soft-float.
-    include_flags = [f"-isystem{cxx_inc[0]}/arm-none-eabi/{MULTILIB}"]
-    link_flags = [
+    return [
         f"--sysroot={sysroot}",
         f"--gcc-toolchain={gcc}",
         "-stdlib=libstdc++",
@@ -175,54 +157,29 @@ def gnu_runtime_flags(root: Path) -> tuple[list[str], list[str], list[str]]:
         f"-L{sysroot}/lib/{MULTILIB}",
         f"-L{gcc_lib[0]}/{MULTILIB}",
     ]
-    return compile_flags, include_flags, link_flags
 
 
-def llvm_runtime_flags(root: Path) -> tuple[list[str], list[str], list[str]]:
-    """The compile, C++ include and link flags that take the runtimes from the toolchain's llvm-runtimes/: picolibc, compiler-rt's
-    builtins, libunwind, libc++abi and libc++, built for exactly these target flags and installed flat."""
+def llvm_runtime_link_flags(root: Path) -> list[str]:
+    """The link flags that take the runtimes from the toolchain's llvm-runtimes/: picolibc, compiler-rt's builtins,
+    libunwind, libc++abi and libc++, built for exactly these target flags and installed flat."""
     sysroot = toolchain_dir(root) / "llvm-runtimes"
     if not (sysroot / "include/c++/v1").is_dir():
         raise SystemExit(
             f"no libc++ headers under {sysroot}: the toolchain predates the LLVM runtimes"
         )
-    compile_flags = ["-stdlib=libc++", f"--sysroot={sysroot}"]
-    link_flags = [f"--sysroot={sysroot}", f"-L{sysroot}/lib"]
-    return compile_flags, [], link_flags
+    return [f"--sysroot={sysroot}", f"-L{sysroot}/lib"]
 
 
 def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
-    """Env for the pieces of the build that shell out to a C++ compiler themselves.
-
-    sample_convert's build.rs compiles a device shim directly rather than through
-    cmake, so it needs the same compiler and flags — a GCC-built shim would not
-    link against a clang-built app (see the int32_t mangling note above).
-    """
+    """Env for the device link: the C++ tree it reads its closure from, the linker and its flags, and the archiver
+    device.rs indexes the archives with."""
     if runtimes == "llvm":
-        runtime_compile, runtime_include, runtime_link = llvm_runtime_flags(root)
+        runtime_link = llvm_runtime_link_flags(root)
     else:
-        runtime_compile, runtime_include, runtime_link = gnu_runtime_flags(root)
+        runtime_link = gnu_runtime_link_flags(root)
 
-    flags = [
-        "--target=armv7a-none-eabihf",
-        "-mcpu=cortex-a9",
-        # neon-fp16, not neon: -mfpu=neon DISABLES fp16, which rustc leaves on by
-        # the cortex-a9 default, and that mismatch blocks cross-language inlining.
-        "-mfpu=neon-fp16",
-        "-mfloat-abi=hard",
-        "-mthumb",
-        "-mlittle-endian",
-        # The app's ARCH_FLAGS carry it, and the runtimes are built with it: the shim must not access memory
-        # unaligned either.
-        "-mno-unaligned-access",
-        *runtime_compile,
-        # __FILE__ names repo-relative paths, as the app's own objects do (CMakeLists.txt).
-        f"-fmacro-prefix-map={root}/=",
-        *toolchain_remap_flags(root),
-        *runtime_include,
-    ]
-    # Absolute paths, not bare names: the build scripts check is_file() on these. Resolved as the toolchain file
-    # resolves clang (DELUGE_LLVM_ROOT, else the toolchain's), so the link uses the compiler that built the objects.
+    # Resolved as the toolchain file resolves clang (DELUGE_LLVM_ROOT, else the toolchain's), so the link uses the
+    # compiler that built the objects.
     clangxx = llvm_root.llvm_tool("clang++", atfe_bin(root))
     # The archiver must read the compiler's bitcode to index it: one that cannot writes an archive whose symbol
     # index is empty for every member, and the linker then pulls in none of them.
@@ -260,8 +217,6 @@ def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
     return {
         "DELUGE_BUILD_DIR": str(root / BUILD_DIR),
         "DELUGE_BUILD_CONFIG": config,
-        "DELUGE_DEVICE_CXX": clangxx,
-        "DELUGE_DEVICE_CXXFLAGS": " ".join(flags),
         "DELUGE_DEVICE_AR": llvm_ar,
         "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_LINKER": clangxx,
         "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_RUSTFLAGS": " ".join(rustflags),
@@ -561,7 +516,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         **os.environ,
         **device_cxx_env(root, config, runtimes),
         **build_identity.identity_env(root, root / "build"),
-        # The link libraries (device.rs) and the sample-convert shim's flags follow the tree's runtimes.
+        # The link libraries (device.rs) follow the tree's runtimes.
         "DELUGE_RUNTIMES": runtimes,
     }
     result = subprocess.run(cargo_args, cwd=root, env=env, check=False).returncode

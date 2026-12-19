@@ -41,7 +41,7 @@ FetchContent_MakeAvailable(etl)
 link_libraries(etl::etl)
 
 add_compile_options(-Wno-unknown-warning-option)
-# The host's own word size, as the host app's: the device's 32-bit facts are the ARM tree's (tests/trees/arm).
+# Optimised as far as debugging allows, with full debug information: the specs run fast enough and still step cleanly.
 add_compile_options(-Og -ggdb3)
 
 set(DELUGE_TEST_TREE host)

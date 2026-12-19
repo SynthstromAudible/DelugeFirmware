@@ -12,9 +12,8 @@
 # $<LINK_ONLY:...> CMake wraps a static library's private links in. It lists no imported archive (a Rust staticlib is
 # linked by its own crate) and no system library.
 #
-# The links take the list as one group, so its order resolves nothing; it decides which copy of an inline function
-# that several libraries compile the link keeps, the first it loads. Dependencies first, the lowest layer's copy is the
-# one kept, whatever libraries are added above it.
+# Order matters only where several libraries compile the same inline function: the device link keeps the copy it loads
+# first. Dependencies first, that is the lowest layer's copy, however many libraries are added above it.
 #
 # The writing is deferred to the end of the top-level directory, so every target the roots reach exists by then,
 # whichever directory defines it.
@@ -22,13 +21,18 @@ include_guard(GLOBAL)
 
 # The target an entry of a link list names, or "" when it names none: CMake marks a link made from another directory
 # with a ::@(directory-id) suffix and brackets such links between ::@ entries, and wraps some in generator expressions
-# that name a target whatever the configuration.
+# that name a target whatever the configuration. $<COMPILE_ONLY:...> links nothing; any other generator expression
+# (a configuration's link, say) would hide a library from the walk, so it is refused.
 function(_deluge_closure_entry entry out)
   set(name "${entry}")
   string(REGEX REPLACE "::@\\([^)]*\\)$" "" name "${name}")
   while(name MATCHES "^\\$<(LINK_ONLY|BUILD_INTERFACE|BUILD_LOCAL_INTERFACE|TARGET_NAME_IF_EXISTS):(.*)>$")
     set(name "${CMAKE_MATCH_2}")
   endwhile()
+  if(name MATCHES "^\\$<" AND NOT name MATCHES "^\\$<COMPILE_ONLY:")
+    message(FATAL_ERROR "deluge_link_closure: cannot follow the link '${entry}': name the library outright, or extend "
+                        "_deluge_closure_entry")
+  endif()
   if(name MATCHES "^::@" OR NOT TARGET "${name}")
     set(name "")
   endif()

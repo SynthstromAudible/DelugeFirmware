@@ -77,7 +77,8 @@ pub fn read_closure(build_dir: &Path, name: &str, config: Option<&str>) -> Vec<P
 ///
 /// The archives go out as libraries, not link arguments: cargo gives a build script's link arguments to its own
 /// crate's targets only, and the tests of every crate above this one link them too. Unbundled, each final link takes
-/// them where they are.
+/// them where they are. They go out dependents first, the reverse of the closure: a linker that reads archives once
+/// each, in order (GNU ld), then finds a library's definitions after the references to them.
 pub fn link_test_closure(name: &str) {
     println!("cargo:rerun-if-env-changed=DELUGE_CPP_TREE");
     println!("cargo:rerun-if-env-changed=DELUGE_CPP_CONFIG");
@@ -94,7 +95,10 @@ pub fn link_test_closure(name: &str) {
         .join(name)
         .join(format!("{config}.txt"))
         .is_file();
-    for archive in read_closure(&tree, name, multi_config.then_some(config.as_str())) {
+    for archive in read_closure(&tree, name, multi_config.then_some(config.as_str()))
+        .into_iter()
+        .rev()
+    {
         let library = archive
             .file_name()
             .and_then(|n| n.to_str())

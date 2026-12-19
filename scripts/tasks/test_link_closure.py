@@ -54,6 +54,26 @@ class Closure(unittest.TestCase):
             )
         )
 
+    def test_a_link_only_one_configuration_makes_is_refused(self):
+        with tempfile.TemporaryDirectory() as tree:
+            result = subprocess.run(
+                [
+                    "cmake",
+                    "-S",
+                    str(PROBE),
+                    "-B",
+                    tree,
+                    "-G",
+                    "Ninja",
+                    "-DPROBE_CONFIG_LINK=ON",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot follow the link", result.stderr)
+
     def test_targets_name_roots_then_archives(self):
         self.assertEqual(
             link_closure.targets(self.tree, "probe"), ["root", "c", "b", "a"]

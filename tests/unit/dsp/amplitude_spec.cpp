@@ -20,7 +20,7 @@
 // x86-vs-NEON cross-check. Bit-exact equivalence with the legacy
 // applyAmplitudeVectorToBuffer is covered by the golden harness for whole vectors, and by the
 // "blocks that are not a lane multiple" cases here, whose values were recorded from the legacy
-// function (which rounds the block up to whole vectors) at -m32 and -m64.
+// function (which rounds the block up to whole vectors).
 
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/fixed_point.h"

@@ -55,6 +55,13 @@ class Compare(unittest.TestCase):
             [compare.Difference("dsp_diff-O0.txt", 2, "2", compare.END)],
         )
 
+    def test_an_empty_output_one_tree_lacks_shows_as_ended(self):
+        self.write(self.arm, "dsp_diff-O0.txt", "")
+        self.assertEqual(
+            compare.differences(self.host, self.arm),
+            [compare.Difference("dsp_diff-O0.txt", 0, compare.MISSING, compare.END)],
+        )
+
     def test_no_outputs_at_all_fails(self):
         self.assertNotEqual(compare.main([str(self.host), str(self.arm)]), 0)
 
