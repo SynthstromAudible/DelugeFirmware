@@ -372,3 +372,47 @@ TEST(ParameterIOTests, XmlParameterTablesUseTheSameReaderAndPreserveSiblings) {
 	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
 	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
 }
+
+// A caller which reads an XML attribute name it doesn't know and neither reads its value nor exits it (as songs from
+// other firmwares hit, e.g. a song-level <delay regen="..."/>) gets the next attribute, then the tag's children and
+// siblings, as if it had exited it. This used to freeze alpha builds (E365), and desync the rest of the file otherwise.
+TEST(ParameterIOTests, XmlAttributeLeftUnreadIsSkipped) {
+	std::string xml = "<delay rate=\"5\" regen=\"0x80000001\" feedback=\"7\" /><next>17</next>";
+	XMLDeserializer reader;
+	reader.fileClusterBuffer = xml.data();
+	reader.fileReadBufferCurrentPos = 0;
+	reader.currentReadBufferEndPos = xml.size();
+	STRCMP_EQUAL("delay", reader.readNextTagOrAttributeName());
+	STRCMP_EQUAL("rate", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(5, reader.readTagOrAttributeValueInt());
+	reader.exitTag("rate");
+	STRCMP_EQUAL("regen", reader.readNextTagOrAttributeName());
+	// Left unread and not exited
+	STRCMP_EQUAL("feedback", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(7, reader.readTagOrAttributeValueInt());
+	reader.exitTag("feedback");
+	STRCMP_EQUAL("", reader.readNextTagOrAttributeName());
+	reader.exitTag("delay", true);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// The same when the unread attribute is the tag's last one and the tag has children.
+TEST(ParameterIOTests, XmlLastAttributeLeftUnreadIsSkipped) {
+	std::string xml = "<delay rate=\"5\" regen=\"1\"><child>3</child></delay><next>17</next>";
+	XMLDeserializer reader;
+	reader.fileClusterBuffer = xml.data();
+	reader.fileReadBufferCurrentPos = 0;
+	reader.currentReadBufferEndPos = xml.size();
+	STRCMP_EQUAL("delay", reader.readNextTagOrAttributeName());
+	STRCMP_EQUAL("rate", reader.readNextTagOrAttributeName());
+	reader.exitTag("rate");
+	STRCMP_EQUAL("regen", reader.readNextTagOrAttributeName());
+	STRCMP_EQUAL("child", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(3, reader.readTagOrAttributeValueInt());
+	reader.exitTag("child");
+	STRCMP_EQUAL("", reader.readNextTagOrAttributeName());
+	reader.exitTag("delay", true);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}

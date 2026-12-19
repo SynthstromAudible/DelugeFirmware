@@ -239,17 +239,21 @@ char const* XMLDeserializer::readNextTagOrAttributeName() {
 	switch (xmlArea) {
 
 	default:
-#if ALPHA_OR_BETA_VERSION
-		// Can happen with invalid files, though I'm implementing error checks whenever a user alerts me to a scenario.
-		// Fraser got this, Nov 2021.
-		FREEZE_WITH_ERROR("E365");
-#endif
-		// PAST_ATTRIBUTE_NAME / PAST_EQUALS_SIGN: the caller read an attribute name but never consumed its value.
-		// IN_ATTRIBUTE_NAME: the file ended part-way through an attribute name.
-		// Either way, an attribute has no children: skip its value if there is one, and report no more contents.
+		// PAST_ATTRIBUTE_NAME / PAST_EQUALS_SIGN: the caller read an attribute name it didn't recognise and neither
+		// consumed its value nor called exitTag(). This happens whenever a file has an attribute this firmware doesn't
+		// know, e.g. one saved by a newer or forked firmware. Treat it as if the caller had called exitTag(): skip the
+		// value, bring the caller depth back in line, and carry on with the next attribute. This used to be
+		// FREEZE_WITH_ERROR("E365") on alpha/beta builds, and on release builds it ended the tag early with the depths
+		// out of sync, which then misread the rest of the file.
 		if (xmlArea == PAST_ATTRIBUTE_NAME || xmlArea == PAST_EQUALS_SIGN) {
-			readAttributeValue();
+			D_PRINTLN("skipping unread attribute value");
+			exitTag();
+			if (xmlArea == IN_TAG_PAST_NAME) {
+				tagDepthStart = tagDepthFile;
+				goto inTagPastName;
+			}
 		}
+		// IN_ATTRIBUTE_NAME: the file ended part-way through an attribute name. Report no more contents.
 		return "";
 
 	case IN_ATTRIBUTE_VALUE: // Could have been left here during a char-at-a-time read
@@ -258,6 +262,7 @@ char const* XMLDeserializer::readNextTagOrAttributeName() {
 		// No break
 
 	case IN_TAG_PAST_NAME:
+inTagPastName:
 		toReturn = readNextAttributeName();
 		// If depth has changed, this means we met a /> and must get out
 		if (*toReturn || tagDepthFile != tagDepthStart) {
