@@ -41,3 +41,5 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/libs.cmake)
 enable_testing()
 # Every test directory under tests/unit that names this tree (tests/support/cmake/specs.cmake).
 deluge_spec_directories(${DELUGE_REPO_ROOT}/tests/unit)
+# dsp-diff's ARM half: the A9 fast paths' outputs, which its gate compares with the host tree's.
+add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/dsp-diff ${CMAKE_BINARY_DIR}/dsp-diff-build)

@@ -364,14 +364,15 @@ after the rest, one at a time, each with every CPU.
 
 Placement follows coupling to the BSP source tree, not language or purpose.
 
-- **`tests/component/differential/`** — harnesses whose subject is a Rust library crate under `src/` or
-  `cc`-compiled application C++, rather than the BSP itself.
+- **`tests/component/differential/`** — harnesses whose subject is a Rust library crate under `src/` or application
+  C++ the host test tree builds, rather than the BSP itself.
 
   One of these, `fs_differential`, also uses the BSP: its `tests/efatfs_core.rs` drives the BSP
   library's storage-generic `storage::efatfs::portable` over the harness's host filesystem. It stays
   here because its subject is the `embedded-fatfs` stack (deluge-sdk's published fork), not the BSP.
-- **`tests/component/stress/`, `tests/component/dsp-diff/`** — standalone C++ rigs with their own `run.sh`, deliberately
-  not ctest-driven.
+- **`tests/component/stress/`** — a standalone C++ rig with its own `run.sh`, deliberately not ctest-driven.
+- **`tests/component/dsp-diff/`** — the DSP primitives built in both the host and ARM test trees, whose ctests write
+  what each prints; its `compare.py` diffs the two.
 - **`tests/harness/golden_vt_render/`, `tests/harness/preemptive_race_tsan/`** — harnesses built on the BSP
   library. `golden_vt_render` runs the BSP under its own executor and virtual clock; its build script links the
   host app through `src/platform/host/link`. `src/platform/device/HOST_HARNESS.md` documents both.

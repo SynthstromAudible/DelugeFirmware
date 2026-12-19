@@ -265,10 +265,14 @@ class HostAppCov(Product):
 TEST_HOST_TREE = Path("build") / "test-host"
 # The closures of the host test tree that Cargo tests link (DELUGE_CPP_TREE, the sample-convert crate's build.rs).
 TEST_HOST_CLOSURES = ["sample_convert", "region_fill"]
+TEST_ARM_TREE = Path("build") / "test-arm"
+# dsp-diff's programs, which each test tree builds and its ctests run (tests/component/dsp-diff).
+DSP_DIFF_TARGETS = ["dsp_diff_O0", "dsp_diff_O2"]
 
 
 class TestHost(Product):
-    """The host test tree's libraries that Cargo tests link, configured as the unit gate configures the tree."""
+    """The host test tree's libraries that Cargo tests link and dsp-diff's host programs, configured as the unit gate
+    configures the tree."""
 
     def steps(self, root: Path) -> list[Step]:
         tree = root / TEST_HOST_TREE
@@ -303,6 +307,41 @@ class TestHost(Product):
                     "Debug",
                     "--closures",
                     *TEST_HOST_CLOSURES,
+                    "--targets",
+                    *DSP_DIFF_TARGETS,
+                ],
+                root,
+            )
+        )
+        return steps
+
+
+class TestArm(Product):
+    """dsp-diff's ARM programs, from the ARM test tree configured as the unit-arm gate configures it."""
+
+    def steps(self, root: Path) -> list[Step]:
+        tree = root / TEST_ARM_TREE
+        steps = []
+        # The tree's toolchain file takes DELUGE_LLVM_ROOT's clang++ as host_compilers does.
+        if needs_configure(
+            tree, root / "tests/trees/arm", llvm_root.host_compilers()["CXX"]
+        ):
+            steps.append(
+                Step(
+                    "configure",
+                    ["cmake", "-S", "tests/trees/arm", "-B", str(tree), "-G", "Ninja"],
+                    root,
+                )
+            )
+        steps.append(
+            Step(
+                "build",
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("build_closure.py")),
+                    str(tree),
+                    "--targets",
+                    *DSP_DIFF_TARGETS,
                 ],
                 root,
             )
@@ -487,6 +526,9 @@ def products(root: Path) -> dict[str, Product]:
                 "DELUGE_CPP_TREE": str(root / TEST_HOST_TREE),
                 "DELUGE_CPP_CONFIG": "Debug",
             },
+        ),
+        "test-arm": TestArm(
+            "test-arm", [], ["cmake", "clang", "arm-linux-gnueabihf-gcc"], {}
         ),
         "host-app-arm": HostAppArm(
             "host-app-arm", [], ["cmake", "clang", "arm-linux-gnueabihf-gcc"], {}

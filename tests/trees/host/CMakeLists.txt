@@ -9,7 +9,7 @@
 #     every one of the 2^32 stored words converts to the same knob position and menu number through each plugin
 #     mapping kind as through the reference arithmetic kept verbatim in tests/unit/plugin/param_mapping_reference.h,
 #     under UBSan; the unit-tier param_mapping spec covers the knob and menu positions exhaustively and a spread of
-#     words, this covers every word. It is the tree's one test labelled nightly, which the unit gate leaves out.
+#     words, this covers every word. Its ctest is labelled nightly, which the unit gate leaves out.
 
 cmake_minimum_required(VERSION 3.24)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
@@ -60,6 +60,9 @@ deluge_link_closure(sample_convert ROOTS deluge_storage_sample_convert_cc)
 add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/differential/region_fill_differential
                  ${CMAKE_BINARY_DIR}/region_fill_differential EXCLUDE_FROM_ALL)
 deluge_link_closure(region_fill ROOTS region_fill_differential_cc)
+
+# dsp-diff's host half: the portable DSP primitives' outputs, which its gate compares with the ARM tree's.
+add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/dsp-diff ${CMAKE_BINARY_DIR}/dsp-diff-build)
 
 # The allocator, resource and sample crates, members of the root Cargo workspace.
 set(RUST_ALLOC ${CMAKE_CURRENT_LIST_DIR}/../../../src/base/alloc)

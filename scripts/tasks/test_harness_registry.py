@@ -2801,7 +2801,6 @@ class ExplanationTest(unittest.TestCase):
             "region-source-differential",
             "recorder-roundtrip",
             "snapshot-primitive-tsan",
-            "dsp-diff",
         }
     )
 

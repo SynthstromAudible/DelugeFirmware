@@ -511,9 +511,10 @@ status = "gate"
 gates = "the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback"
 areas = ["dsp"]
 build = []
-run = ["./run.sh"]
-builds = ["host-app"]
-requires = ["clang", "arm-linux-gnueabihf-gcc", "qemu-arm"]
+# Each tree's dsp_diff ctests write their program's output; compare.py diffs the two trees'.
+run = ["python3", "compare.py", "--run-ctests"]
+builds = ["test-host", "test-arm"]
+requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm"]
 tier = "nightly"
 job = "unit"
 runtime_s = 300
@@ -1759,6 +1760,7 @@ areas = ["all"]
 source = "tests/trees/host"
 tree = "build/test-host"
 configure = ["-G", "Ninja Multi-Config"]
+# The ctests labelled nightly (the mapping sweep, dsp-diff's) are their own gates'.
 ctest_args = ["-C", "Debug", "-LE", "nightly"]
 requires = ["cmake", "clang"]
 baseline = [
@@ -1788,6 +1790,8 @@ areas = ["dsp", "synth", "effects", "model", "ui", "bench", "test-support"]
 source = "tests/trees/arm"
 tree = "build/test-arm"
 configure = ["-G", "Ninja"]
+# dsp-diff's ctests are labelled nightly: its own gate runs them.
+ctest_args = ["-LE", "nightly"]
 requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm", "llvm-objdump"]
 baseline = ["tests/unit/dsp/dx7_asm_pin_records.h"]
 tier = "pr"
