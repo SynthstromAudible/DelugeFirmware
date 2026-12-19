@@ -70,10 +70,10 @@ renderer: they're in the next table.
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
 | `sid_noise` | 55.2 | 71.9 |
-| `sid_st_6581` | 137.5 | 137.5 |
-| `sid_pt_8580` | 223.9 | 228.8 |
-| `sid_ps_8580` | 166.9 | 171.2 |
-| `sid_pst_8580` | 166.9 | 171.1 |
+| `sid_st_6581` | 84.9 | 85.1 |
+| `sid_pt_8580` | 151.7 | 151.9 |
+| `sid_ps_8580` | 99.5 | 99.7 |
+| `sid_pst_8580` | 99.5 | 99.7 |
 
 **reSID parts for one Deluge voice**
 

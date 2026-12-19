@@ -181,18 +181,6 @@ Integral integrate_high(const CombinedWaves& waves, Position at, uint32_t pulse_
 	return integrate_wave<W>(waves, at, ring);
 }
 
-/// @p W's output integrated over the stretch of phase from @p from to @p to (under a cycle, maybe across its wrap)
-template <Wave W>
-Integral integrate_stretch(const CombinedWaves& waves, uint32_t from, uint32_t to, uint32_t pulse_width, bool ring) {
-	const Integral end = integrate_high<W>(waves, Position::of(to), pulse_width, ring);
-	const Integral start = integrate_high<W>(waves, Position::of(from), pulse_width, ring);
-	if (to >= from) {
-		return end - start;
-	}
-	return integrate_high<W>(waves, {4096, 0.f}, pulse_width, ring) - start + end
-	       - integrate_high<W>(waves, {0, 0.f}, pulse_width, ring);
-}
-
 /// One oscillator's block into @p samples: [0] is the sample held from the last block, then the block's, all less
 /// the DC and in the 12 bits' units. Its own phases into @p phases_out, if wanted
 template <Wave W>
@@ -211,6 +199,37 @@ void render_one(const OscillatorSetup& setup, const Master* sync, const Master* 
 	if constexpr (!rings(W)) {
 		ring = nullptr;
 	}
+
+	// A combined wave's average over each stretch is its integral's difference across it. Each stretch starts where
+	// the last ended, so the integral there, read for the last, is carried over rather than read again: a stretch's
+	// two ends cost one read
+	const CombinedWaves& table = *reading.waves;
+	auto integral_at = [&](uint32_t at_phase, bool ringed) {
+		return integrate_high<W>(table, Position::of(at_phase), pulse_width, ringed);
+	};
+	// The integral over a whole cycle, for a stretch across the wrap: as the ring flips the triangle or not
+	Integral whole_cycle[2]{};
+	if (average) {
+		for (int r = 0; r < 2; r++) {
+			whole_cycle[r] = integrate_high<W>(table, {4096, 0.f}, pulse_width, r != 0)
+			                 - integrate_high<W>(table, {0, 0.f}, pulse_width, r != 0);
+		}
+	}
+	Integral carried{};
+	uint32_t carried_phase = 0;
+	bool carried_ring = false;
+	bool carrying = false;
+	// The integral over the stretch of phase from @p from to @p to (under a cycle, maybe across its wrap)
+	auto stretch = [&](uint32_t from, uint32_t to, bool ringed) {
+		const Integral start =
+		    (carrying && from == carried_phase && ringed == carried_ring) ? carried : integral_at(from, ringed);
+		const Integral end = integral_at(to, ringed);
+		carried = end;
+		carried_phase = to;
+		carried_ring = ringed;
+		carrying = true;
+		return to >= from ? end - start : whole_cycle[ringed ? 1 : 0] - start + end;
+	};
 
 	samples[0] = state.held;
 	uint32_t phase = state.phase;
@@ -253,18 +272,17 @@ void render_one(const OscillatorSetup& setup, const Master* sync, const Master* 
 
 		float value;
 		if (average) {
-			const CombinedWaves& waves = *reading.waves;
 			Integral sum{};
 			if (restarted) {
-				sum = integrate_stretch<W>(waves, previous, at_restart, pulse_width, ring_bit != 0)
-				      + integrate_stretch<W>(waves, 0, phase, pulse_width, ring_bit != 0);
+				sum = stretch(previous, at_restart, ring_bit != 0);
+				sum = sum + stretch(0, phase, ring_bit != 0);
 			}
 			else if (flipped) {
-				sum = integrate_stretch<W>(waves, previous, at_flip, pulse_width, ring_before != 0)
-				      + integrate_stretch<W>(waves, at_flip, phase, pulse_width, ring_bit != 0);
+				sum = stretch(previous, at_flip, ring_before != 0);
+				sum = sum + stretch(at_flip, phase, ring_bit != 0);
 			}
 			else {
-				sum = integrate_stretch<W>(waves, previous, phase, pulse_width, ring_bit != 0);
+				sum = stretch(previous, phase, ring_bit != 0);
 			}
 			value = sum.value() * per_stretch;
 		}
