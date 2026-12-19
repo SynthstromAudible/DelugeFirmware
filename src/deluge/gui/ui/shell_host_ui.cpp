@@ -1308,8 +1308,8 @@ void ShellHostUI::closeGuest() {
 	// the close would blank indicators nothing then refreshes.
 	//
 	// **One residual, main's own.** The session's root view skips that refresh while a clip's pad is held, and the
-	// arranger's while an instance's is, so a guest closed during either leaves the rings dark until the next thing
-	// that sets levels.
+	// arranger's while an instance's is, so a guest closed during either leaves the indicators dark until the next
+	// thing that sets levels.
 	//
 	// This function is the body of both of the guest's own close paths -- `exitUI`'s long-press Back and
 	// `timerCallback`'s close once nothing stacked takes input. A `closeUI(&shellHostUI)` from elsewhere has no hook to

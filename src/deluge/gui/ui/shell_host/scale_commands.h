@@ -18,7 +18,7 @@ int32_t default_root();
 [[nodiscard]] bool refused(const InstrumentClip& clip);
 
 /// @brief @p clip into scale mode on pad row @p pad_row's pitch, that row kept where it is, or on the default root
-///        pinned where it shows: one undo step. The flash of the default root stops.
+///        pinned where it shows: one undo step.
 /// @return The clip's new scroll, not applied: a view animating the entry moves its rows from the old one.
 [[nodiscard]] int32_t enter(InstrumentClip& clip, Song& song, std::optional<uint8_t> pad_row);
 

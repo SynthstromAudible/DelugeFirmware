@@ -156,7 +156,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("reads a blurred square's highest velocity, not its mean", _ {
 		OnView rig{K::SYNTH};
 		const bind::VelocityRow before = squares_on(ne::kNoteRows[0]);
-		expect(deluge::gui::shell_host::velocity_edits().set(before.squares[3].notes, 30).has_value()).to_be_true();
+		expect(deluge::gui::shell_host::velocity_edits().set(before.squares[3].notes, 30)).to_have_value();
 		deluge::gui::shell_host::velocity_edits().end_step();
 		zoom_out(2);
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
@@ -169,7 +169,7 @@ describe velocity_edits("velocity editor ports", ${
 		OnView rig{K::SYNTH};
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
 		const int32_t steps = ne::undo_steps();
-		expect(deluge::gui::shell_host::velocity_edits().set(row.squares[2].notes, 110).has_value()).to_be_true();
+		expect(deluge::gui::shell_host::velocity_edits().set(row.squares[2].notes, 110)).to_have_value();
 		deluge::gui::shell_host::velocity_edits().end_step();
 		expect(highest_on(ne::kNoteRows[0])[2]).to_equal(110);
 		expect(highest_on(ne::kNoteRows[0])[3]).to_equal(60);
@@ -241,7 +241,7 @@ describe velocity_edits("velocity editor ports", ${
 		const int x = heads.front();
 		int32_t undo = ne::undo_steps();
 		const bind::SeenVelocity seen = edits.set(squares_on(y).squares[x].notes, 110).value_or(std::nullopt);
-		expect(seen.has_value()).to_be_true("the velocity set, to show");
+		expect(seen).to_have_value("the velocity set, to show");
 		if (seen.has_value()) {
 			expect(static_cast<int>(std::get<uint8_t>(*seen))).to_equal(110);
 		}

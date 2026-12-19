@@ -1291,7 +1291,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.gc.tick(40'000 + GlobalControls::kAlertMs, GlobalControls::kAlertMs);
 		deluge::ui::widgets::core::LedFrame f2;
 		rig.gc.leds(f2);
-		expect(led_state(f2, ButtonId::Session).has_value()).to_be_false();
+		expect(led_state(f2, ButtonId::Session)).not_().to_have_value();
 		expect(rig.gc.session_alerting()).to_be_false();
 	});
 

@@ -457,7 +457,7 @@ private:
 	NotePulse pulse_{};
 	/// The note-row editor's selected row blinking (legacy's `NOTE_ROW_BLINK` timer).
 	services::RowBlink row_blink_{services::kRowBlinkMs};
-	/// SCALE held: the default root note's flash (legacy's `DEFAULT_ROOT_NOTE` timer).
+	/// SCALE held: the default root note's flash (`main`'s `DEFAULT_ROOT_NOTE` timer).
 	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	widgets::core::ScrollText name_scroll_{};
 	widgets::core::ScrollText info_scroll_{};

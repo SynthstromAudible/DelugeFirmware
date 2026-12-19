@@ -409,7 +409,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(ne::model_digest()).to_contain(std::string{"[r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0: "
 		                                                  "120/24/80/20/0/0 288/24/80/20/0/0]"});
 
-		expect(deluge::gui::shell_host::clip_commands().double_length(current_clip()).has_value()).to_be_true();
+		expect(deluge::gui::shell_host::clip_commands().double_length(current_clip())).to_have_value();
 
 		expect(clip->loopLength()).to_equal(length * 2);
 		expect(ne::model_digest())
@@ -654,7 +654,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		fake.learn_mute_pad(row, true);
 		fake.learn_audition_pad(project::PitchRow{.clip = project::ClipId{3}, .pitch = 60}, false);
 		(void)fake.stop_quantize({.clip_id = 3});
-		expect(fake.double_length({.clip_id = 3}).has_value()).to_be_false();
+		expect(fake.double_length({.clip_id = 3})).not_().to_have_value();
 		expect(fake.calls).to_equal(std::vector<std::string>{"transpose_key 3 +2", "save_kit_row 3.4",
 		                                                     "learn_mute_pad 3.4 on", "learn_audition_pad 3:p60 off",
 		                                                     "stop_quantize 3", "double_length 3"});

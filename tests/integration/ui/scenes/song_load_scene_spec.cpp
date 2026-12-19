@@ -220,7 +220,7 @@ describe song_load_scene("the song browser", $ {
 		Opened o;
 		o.preview.answer = std::unexpected(static_cast<int16_t>(deluge::Error::FILE_NOT_FOUND));
 		o.run(100);
-		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE).has_value()).to_be_true();
+		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE)).to_have_value();
 	});
 
 	it("goes into a folder and back out with the preview drawn in place, not slid", _ {

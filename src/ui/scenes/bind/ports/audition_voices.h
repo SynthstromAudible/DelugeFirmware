@@ -87,8 +87,7 @@ public:
 	/// @brief After a press: the menus follow another melodic row (@p row_changed), RECORD held starts recording the
 	///        output, a kit selects the row's drum.
 	virtual void pressed(project::ClipAddress clip, uint8_t y, bool row_changed) = 0;
-	/// @return What row @p y's audition names: its note, or its kit's selected drum. A MIDI or gate drum's LED blinks
-	///         once as it is read.
+	/// @return What row @p y's audition names: its note, or its kit's selected drum.
 	virtual ShownNote shown(project::ClipAddress clip, uint8_t y) = 0;
 	/// @brief The last audition let go: the auditioning mode left.
 	virtual void auditions_ended() = 0;

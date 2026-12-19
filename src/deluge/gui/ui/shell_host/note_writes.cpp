@@ -57,7 +57,6 @@
 #include "ui/scenes/bind/ports/error_code.h"
 
 #include "base/error.h"
-#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
@@ -66,8 +65,6 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/note_writes.h"
-#include "ui/scenes/services/note_edit_session.h"
-#include "ui/scenes/services/note_readout.h"
 import std.compat;
 
 import deluge.music.western;
@@ -78,11 +75,6 @@ namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
 namespace {
-
-/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
-[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
-	return deluge::gui::ui::shared_note_edit_session().readout();
-}
 
 /// @brief Where a press places its note and how long: the square's start, or 0 where a time-synced sample's note on
 ///        an empty row first makes the row (or the clip) its length.

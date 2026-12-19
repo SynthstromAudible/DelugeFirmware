@@ -40,8 +40,6 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/services/auditions.h"
-#include "ui/scenes/services/note_edit_session.h"
-#include "ui/scenes/services/note_readout.h"
 #include "util/sound_menu_open.h"
 
 #include "board_layout.hpp"
@@ -56,11 +54,6 @@ import deluge.music.western;
 namespace deluge::gui::shell_host {
 
 namespace {
-
-/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
-[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
-	return deluge::gui::ui::shared_note_edit_session().readout();
-}
 
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;

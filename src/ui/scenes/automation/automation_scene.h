@@ -652,7 +652,7 @@ private:
 	/// When a plain SCALE press came in, kept while SCALE is held (the scale-button mode, under which the editors' and
 	/// the sidebar's pads take no press): its release toggles scale mode if it comes within the hold time.
 	std::optional<uint32_t> scale_pressed_ms_;
-	/// SCALE held: the default root note's flash (legacy's `DEFAULT_ROOT_NOTE` timer).
+	/// SCALE held: the default root note's flash (`main`'s `DEFAULT_ROOT_NOTE` timer).
 	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	/// When SCALE pressed on a kit began KIT's alert blink: it blinks for `services::GlobalControls::kAlertMs`, as
 	/// `indicator_leds::indicateAlertOnLed` blinks it.
