@@ -29,10 +29,7 @@
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
 #include "runtime/app_loop.h"
-#include "serialization/parse_json.h"
 #include "serialization/release_version.h"
-#include "serialization/value.h"
-#include "serialization/write_json.h"
 #include "storage/byte_channel.h"
 #include "storage/directory_open.h"
 #include "storage/temp_swap.h"
@@ -482,7 +479,7 @@ void read_document(std::string path, std::function<void(const Document&)> then) 
 /// The value @p document holds, decoded by @p decode; none, with a notice naming the file, when it holds none.
 template <typename Decode>
 [[nodiscard]] auto decoded(const Document& document, Decode decode)
-    -> std::optional<decltype(decode(std::declval<const serialization::Value&>())->value)> {
+    -> std::optional<decltype(decode(std::declval<std::string_view>())->value)> {
 	if (document.result == Result::Failed) {
 		g_job.ok = false;
 	}
@@ -492,12 +489,8 @@ template <typename Decode>
 		}
 		return std::nullopt;
 	}
-	const auto root = serialization::parse_json(document.bytes);
-	if (root.has_value()) {
-		auto loaded = decode(*root);
-		if (loaded.has_value()) {
-			return std::move(loaded->value);
-		}
+	if (auto loaded = decode(std::string_view{document.bytes}); loaded.has_value()) {
+		return std::move(loaded->value);
 	}
 	notice_unreadable(document.path);
 	return std::nullopt;
@@ -549,7 +542,7 @@ void load_maps() {
 	for (const std::string& name : names) {
 		read_document(map_path(name), [name](const Document& document) {
 			MappingsFile file{.name = name, .mappings = {}};
-			if (auto mappings = decoded(document, &project::decode_midi_mappings); mappings.has_value()) {
+			if (auto mappings = decoded(document, &project::decode_midi_mappings_json); mappings.has_value()) {
 				file.mappings = std::move(*mappings);
 				file.state = FileState::Loaded;
 			}
@@ -587,7 +580,7 @@ void load_devices() {
 		}
 		for (const std::string& label : device_labels(listed.names)) {
 			read_document(device_path(label), [label](const Document& document) {
-				if (auto device = decoded(document, &project::decode_midi_device); device.has_value()) {
+				if (auto device = decoded(document, &project::decode_midi_device_json); device.has_value()) {
 					g_job.store->devices.push_back(
 					    DeviceFile{.label = label, .settings = std::move(*device), .state = FileState::Loaded});
 				}
@@ -617,7 +610,7 @@ void check_legacy(size_t index) {
 void load_follow() {
 	read_document(std::string{kFollowPath}, [](const Document& document) {
 		MidiSettings& store = *g_job.store;
-		if (auto follow = decoded(document, &project::decode_midi_follow); follow.has_value()) {
+		if (auto follow = decoded(document, &project::decode_midi_follow_json); follow.has_value()) {
 			store.follow = std::move(*follow);
 			store.follow_state = FileState::Loaded;
 		}
@@ -641,8 +634,7 @@ void save_follow(MidiSettings& store) {
 		return;
 	}
 	store.follow_dirty = false;
-	std::string text =
-	    serialization::write_json(project::encode_midi_follow(store.follow, serialization::kReleaseShortString));
+	std::string text = project::encode_midi_follow_json(store.follow, serialization::kReleaseShortString);
 	write_file(std::string{kFollowPath}, std::move(text), [](bool ok) {
 		MidiSettings& s = *g_job.store;
 		if (ok) {
@@ -690,10 +682,8 @@ void save_device(DeviceFile& file) {
 		});
 		return;
 	}
-	write_file(
-	    device_path(label),
-	    serialization::write_json(project::encode_midi_device(file.settings, serialization::kReleaseShortString)),
-	    ended(FileState::Loaded));
+	write_file(device_path(label), project::encode_midi_device_json(file.settings, serialization::kReleaseShortString),
+	           ended(FileState::Loaded));
 }
 
 /// @p ours over @p theirs: the card's bindings, less any whose target one of ours binds, then ours.
@@ -724,12 +714,9 @@ void save_map(MappingsFile& file) {
 			return;
 		}
 		if (read.result == Result::Ok) {
-			const auto root = serialization::parse_json(read.bytes);
-			if (root.has_value()) {
-				if (auto theirs = project::decode_midi_mappings(*root); theirs.has_value()) {
-					found->mappings.bindings = merged(std::move(theirs->value.bindings), found->mappings.bindings);
-					g_job.took = true;
-				}
+			if (auto theirs = project::decode_midi_mappings_json(std::string_view{read.bytes}); theirs.has_value()) {
+				found->mappings.bindings = merged(std::move(theirs->value.bindings), found->mappings.bindings);
+				g_job.took = true;
 			}
 		}
 		write_map(*found);
@@ -738,22 +725,20 @@ void save_map(MappingsFile& file) {
 
 void write_map(MappingsFile& file) {
 	std::string name = file.name;
-	write_file(
-	    map_path(name),
-	    serialization::write_json(project::encode_midi_mappings(file.mappings, serialization::kReleaseShortString)),
-	    [name](bool ok) {
-		    auto& library = g_job.store->library;
-		    const auto found = std::ranges::find(library, name, &MappingsFile::name);
-		    if (found == library.end()) {
-			    return;
-		    }
-		    if (ok) {
-			    found->state = FileState::Loaded;
-			    return;
-		    }
-		    g_job.ok = false;
-		    found->dirty = true;
-	    });
+	write_file(map_path(name), project::encode_midi_mappings_json(file.mappings, serialization::kReleaseShortString),
+	           [name](bool ok) {
+		           auto& library = g_job.store->library;
+		           const auto found = std::ranges::find(library, name, &MappingsFile::name);
+		           if (found == library.end()) {
+			           return;
+		           }
+		           if (ok) {
+			           found->state = FileState::Loaded;
+			           return;
+		           }
+		           g_job.ok = false;
+		           found->dirty = true;
+	           });
 }
 
 /// @}
