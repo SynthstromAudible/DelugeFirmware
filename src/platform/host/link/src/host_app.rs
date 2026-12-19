@@ -189,7 +189,13 @@ fn link_closure(build_dir: &Path, archive: &Path) {
 
 /// Re-adds the C and C++ runtime, which rustc's `-nodefaultlibs` leaves out, grouped for the
 /// libstdc++ ↔ libc ↔ libgcc cycle. glibc's libstdc++ brings libsupc++ with it.
+///
+/// libstdc++ also goes out as a library, which rustc places before every link argument and so before the app's
+/// archives: the host app takes the C++ runtime's global `operator new`. The scenes spec library carries the app's
+/// objects, `memory/operators.cpp`'s replacement among them, and a link that reached that archive with `operator new`
+/// still undefined would take the replacement, which allocates from the emulated SDRAM heap the model shares.
 fn link_runtime() {
+    println!("cargo:rustc-link-lib=dylib=stdc++");
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     for l in ["-lstdc++", "-lm", "-lc", "-lgcc"] {
         println!("cargo:rustc-link-arg={l}");
