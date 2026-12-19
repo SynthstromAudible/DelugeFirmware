@@ -25,6 +25,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import build_identity
+import link_closure
 import llvm_root
 import memory_routines
 import stage_uf2
@@ -32,38 +33,9 @@ import util
 import zero_sections
 
 # The C++ targets the Rust build script archives + links (mirrors its panic message).
-CPP_TARGETS = [
-    "deluge_app",
-    "eyalroz_printf",
-    "deluge_platform_mem",
-    "deluge_dsp_fixed",
-    "deluge_dsp_float",
-    "deluge_instruments_float",
-    "deluge_synth",
-    "deluge_base",
-    "deluge_base_modules",
-    "deluge_serialization",
-    "deluge_music",
-    "deluge_midi",
-    "deluge_control",
-    "deluge_project",
-    "deluge_ui_controls",
-    "deluge_instruments_classic",
-    "deluge_effects",
-    "deluge_host_chains",
-    "deluge_ui_gfx_oled",
-    "deluge_ui_gfx_grid",
-    "deluge_ui_widgets_core",
-    "deluge_ui_widgets_oled",
-    "deluge_ui_widgets_grid",
-    "deluge_ui_views_oled",
-    "deluge_ui_views_grid",
-    "deluge_ui_shell",
-    "deluge_base_notify",
-    "deluge_ui_scenes",
-    "deluge_ui_scenes_bind",
-    "deluge_l10n",
-]
+# The C++ the device link takes is what the tree's link closure lists (cmake/deluge_link_closure.cmake): its
+# targets.txt names the targets that build it.
+CLOSURE = "app"
 
 RUST_BSP_DIR = Path("src/platform/device")
 # The device crate, selected from the root workspace.
@@ -520,6 +492,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     # ── Step 1: build the C++ app objects (bitcode under Release) ────────────
+    targets = link_closure.targets(Path(BUILD_DIR), CLOSURE)
     cmake_args = [
         "cmake",
         "--build",
@@ -527,7 +500,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--config",
         config,
         "--target",
-        *CPP_TARGETS,
+        *targets,
     ]
     if args.verbose:
         cmake_args += ["--verbose"]
@@ -538,6 +511,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = util.run(cmake_args)
     if result != 0:
         return result
+    # A build that reconfigured the tree may have changed its closure: build what it names now.
+    added = [
+        target
+        for target in link_closure.targets(Path(BUILD_DIR), CLOSURE)
+        if target not in targets
+    ]
+    if added:
+        result = util.run(
+            ["cmake", "--build", BUILD_DIR, "--config", config, "--target", *added]
+        )
+        if result != 0:
+            return result
     # Step 1 reconfigures a tree whose CMake inputs changed, and a cache that lacked DELUGE_RUNTIMES then takes the
     # default: the link must follow what the objects were just compiled against.
     runtimes = util.configured_runtimes(Path(BUILD_DIR))

@@ -12,7 +12,7 @@ use std::process::Command;
 
 use crate::link::{
     EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots, hash_objs_content,
-    live_outputs,
+    live_outputs, read_closure,
 };
 
 /// A closure with fewer objects than this is incomplete: an interrupted `ninja`, or a build tree
@@ -176,57 +176,13 @@ fn emit_staleness_hash(app_objs_dir: &Path, hash: &str, prev: Option<&str>, stam
     println!("cargo:rustc-env=DELUGE_APP_OBJS_HASH={hash}");
 }
 
-/// Links the app archive and its static libraries as one group, because the C++ and Rust sides
-/// call each other. The host tree's layout differs from the device tree's: the legacy DSP library
-/// sits under `app/`, and the DSP library's archives under `dsp/`.
+/// Links the app archive and the static libraries its CMake tree's link closure lists (`app`, written by
+/// src/platform/host/CMakeLists.txt) as one group, because the C++ and Rust sides call each other.
 fn link_closure(build_dir: &Path, archive: &Path) {
-    const DEPS: [(&str, &str); 33] = [
-        ("printf", "libeyalroz_printf.a"),
-        ("dsp", "libdeluge-dsp-fixed.a"),
-        ("dsp", "libdeluge-dsp-float.a"),
-        ("instruments-float", "libdeluge_instruments_float.a"),
-        ("synth", "libdeluge_synth.a"),
-        ("base", "libdeluge_base.a"),
-        ("base", "libdeluge_base_modules.a"),
-        ("serialization", "libdeluge_serialization.a"),
-        ("music", "libdeluge_music.a"),
-        ("midi", "libdeluge_midi.a"),
-        ("control", "libdeluge_control.a"),
-        ("project", "libdeluge_project.a"),
-        ("ui/controls", "libdeluge_ui_controls.a"),
-        ("instruments-classic", "libdeluge_instruments_classic.a"),
-        ("effects", "libdeluge_effects.a"),
-        ("host-chains", "libdeluge_host_chains.a"),
-        ("ui/gfx", "libdeluge_ui_gfx_oled.a"),
-        ("ui/gfx", "libdeluge_ui_gfx_grid.a"),
-        ("ui/widgets", "libdeluge_ui_widgets_core.a"),
-        ("ui/widgets", "libdeluge_ui_widgets_oled.a"),
-        ("ui/widgets", "libdeluge_ui_widgets_grid.a"),
-        ("ui/views/oled", "libdeluge_ui_views_oled.a"),
-        ("ui/views/grid", "libdeluge_ui_views_grid.a"),
-        ("ui/shell", "libdeluge_ui_shell.a"),
-        ("base/notify", "libdeluge_base_notify.a"),
-        ("ui/scenes", "libdeluge_ui_scenes.a"),
-        ("ui/scenes/bind", "libdeluge_ui_scenes_bind.a"),
-        ("app/gui/l10n", "libdeluge_l10n.a"),
-        ("level3", "libdeluge_ui_level3.a"),
-        ("scenes_spec", "libdeluge_ui_scenes_spec.a"),
-        // tests/integration/ui/scenes adds the fakes (guarded) first, so their binary dir is under scenes_spec.
-        ("scenes_spec/scenes_fakes", "libdeluge_ui_scenes_fakes.a"),
-        // The scenes' specs enter through deluge_spec_main and run on CppSpec's compiled library.
-        // tests/integration/ui/scenes is the first in this tree to include spec_main.cmake, so the archive is
-        // built in its binary dir.
-        ("scenes_spec", "libdeluge_spec_main.a"),
-        ("_deps/cppspec-build", "libc++spec.a"),
-    ];
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     println!("cargo:rustc-link-arg={}", archive.display());
-    for (dir, lib) in DEPS {
-        let p = build_dir.join(dir).join(lib);
-        assert!(p.is_file(), "missing host library {}", p.display());
-        println!("cargo:rustc-link-arg={}", p.display());
-        // A change confined to one of these libraries must relink: cargo tracks only what it is told to.
-        println!("cargo:rerun-if-changed={}", p.display());
+    for library in read_closure(build_dir, "app", None) {
+        println!("cargo:rustc-link-arg={}", library.display());
     }
     println!("cargo:rustc-link-arg=-Wl,--end-group");
 }

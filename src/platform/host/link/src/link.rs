@@ -25,6 +25,51 @@ pub const EFATFS_ROOTS: [&str; 3] = [
     "deluge_efatfs_cluster_size",
 ];
 
+/// The static archives a CMake tree's link closure lists (cmake/deluge_link_closure.cmake), in link order: in the
+/// tree at `build_dir`, closure `name`'s `<config>.txt` for a multi-config tree, its `closure.txt` otherwise.
+///
+/// Each archive, and the list, is a `rerun-if-changed` input: a change confined to one library must relink, and cargo
+/// tracks only what it is told to. Panics, naming the tree to configure or build, when the list is missing or empty or
+/// names an archive that is not there: there is no list to fall back on.
+pub fn read_closure(build_dir: &Path, name: &str, config: Option<&str>) -> Vec<PathBuf> {
+    let file = build_dir
+        .join("link_closure")
+        .join(name)
+        .join(match config {
+            Some(config) => format!("{config}.txt"),
+            None => "closure.txt".to_string(),
+        });
+    println!("cargo:rerun-if-changed={}", file.display());
+    let text = fs::read_to_string(&file).unwrap_or_else(|e| {
+        panic!(
+            "{}: {e}; configure {} first",
+            file.display(),
+            build_dir.display()
+        )
+    });
+    let archives: Vec<PathBuf> = text
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(PathBuf::from)
+        .collect();
+    assert!(
+        !archives.is_empty(),
+        "{} lists no archive; reconfigure {}",
+        file.display(),
+        build_dir.display()
+    );
+    for archive in &archives {
+        assert!(
+            archive.is_file(),
+            "missing archive {}; build {} first",
+            archive.display(),
+            build_dir.display()
+        );
+        println!("cargo:rerun-if-changed={}", archive.display());
+    }
+    archives
+}
+
 /// Emits `-Wl,-u,SYM` for each symbol, forcing it as a link root. Each symbol is listed on its own,
 /// not one per object, because `--gc-sections` prunes unreached function sections individually.
 pub fn force_link_roots(syms: &[&str]) {

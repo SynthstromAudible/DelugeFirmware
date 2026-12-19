@@ -372,6 +372,11 @@ set(DELUGE_ANALYZER_SOURCE_DIRS "memory;util/container"
 # Deluge sources
 add_subdirectory(src)
 
+# The static archives the device link takes (build/link_closure/app/<config>.txt), which
+# src/platform/device/build/device.rs links and scripts/tasks/task-build.py builds.
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/deluge_link_closure.cmake)
+deluge_link_closure(app ROOTS deluge_app deluge_platform_mem)
+
 # DELUGE_UBSAN / DELUGE_ANALYZER apply their target-scoped properties here, after add_subdirectory(src) has
 # created deluge_app (src/deluge/CMakeLists.txt) -- target_compile_definitions() and set_source_files_properties()
 # TARGET_DIRECTORY both require the target to already exist.

@@ -2617,6 +2617,15 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_module_layout"]
 
 [[harness]]
+name = "link-closure-selftest"
+template = "unittest"
+path = "scripts/tasks"
+gates = "a tree's link closure lists every static library its roots reach, each after what it links, and no imported or system library"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_link_closure"]
+requires = ["cmake"]
+
+[[harness]]
 name = "scale-ids"
 template = "unittest"
 path = "scripts"

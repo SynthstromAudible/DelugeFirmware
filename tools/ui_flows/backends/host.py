@@ -411,8 +411,13 @@ def build_worktree(rev: str, jobs: int, store: Path) -> Path:
             env=env,
             check=True,
         )
+    # The app's targets: its tree's link closure, or, in a base from before the closure, the list test_builds kept.
+    if hasattr(test_builds, "host_app_targets"):
+        targets = test_builds.host_app_targets(tree)
+    else:
+        targets = test_builds.HOST_APP_TARGETS
     subprocess.run(
-        ["ninja", "-j", str(jobs), "-C", str(tree), *test_builds.HOST_APP_TARGETS],
+        ["ninja", "-j", str(jobs), "-C", str(tree), *targets],
         cwd=root,
         env=env,
         check=True,

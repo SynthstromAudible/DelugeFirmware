@@ -36,6 +36,7 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import build_closure
 import corpus_gate as cg
 import harness_registry as hr
 import llvm_root
@@ -1117,39 +1118,69 @@ class BuildsTest(unittest.TestCase):
         self.assertIsNotNone(cases["fails"].find("failure"))
         self.assertIn("is not built", cases["blocked"].find("failure").get("message"))
 
-    def test_host_app_builds_take_the_build_parallel_level(self):
-        # A bare ninja builds on every core, which no memory cap fits: the host-app trees take the width cmake --build
-        # takes, CMAKE_BUILD_PARALLEL_LEVEL, and ninja's own default without it
+    def test_host_app_builds_build_their_trees_link_closure(self):
+        # The build step is planned before its tree is configured, so it names the closure and build_closure.py reads
+        # the closure's targets when it runs
         root = Path("/repo")
-        names = ["host-app", "host-app-asan", "host-app-arm"]
-        with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": "6"}):
-            for name in names:
-                build = next(
-                    s for s in tb.products(root)[name].steps(root) if s.what == "build"
-                )
-                self.assertEqual(
-                    build.argv[:5],
-                    ["ninja", "-C", str(root / f"build/{name}"), "-j", "6"],
-                    name,
-                )
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
-            for name in names:
-                build = next(
-                    s for s in tb.products(root)[name].steps(root) if s.what == "build"
-                )
-                self.assertNotIn("-j", build.argv, name)
+        for name in ["host-app", "host-app-asan", "host-app-arm"]:
+            build = next(
+                s for s in tb.products(root)[name].steps(root) if s.what == "build"
+            )
+            self.assertEqual(Path(build.argv[1]).name, "build_closure.py", name)
+            self.assertEqual(
+                build.argv[2:],
+                [str(root / f"build/{name}"), "--closures", tb.HOST_APP_CLOSURE],
+                name,
+            )
 
-    def test_host_app_builds_ignore_a_parallel_level_not_a_count(self):
-        root = Path("/repo")
-        for bad in ["", "0", "-2", "lots"]:
-            with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": bad}):
-                build = next(
-                    s
-                    for s in tb.products(root)["host-app"].steps(root)
-                    if s.what == "build"
+    def test_a_closure_build_takes_the_build_parallel_level(self):
+        # A build on every core fits no memory cap: the closure build takes the width cmake --build takes,
+        # CMAKE_BUILD_PARALLEL_LEVEL, and the generator's own default without it
+        tree = Path("/repo/build/host-app")
+        with mock.patch.object(
+            build_closure.link_closure, "targets", return_value=["a", "b"]
+        ):
+            with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": "6"}):
+                self.assertEqual(
+                    build_closure.command(tree, ["app"], [], None),
+                    [
+                        "cmake",
+                        "--build",
+                        str(tree),
+                        "--parallel",
+                        "6",
+                        "--target",
+                        "a",
+                        "b",
+                    ],
                 )
-                self.assertNotIn("-j", build.argv, bad)
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
+                self.assertNotIn(
+                    "--parallel", build_closure.command(tree, ["app"], [], None)
+                )
+
+    def test_a_closure_build_ignores_a_parallel_level_not_a_count(self):
+        tree = Path("/repo/build/host-app")
+        with mock.patch.object(
+            build_closure.link_closure, "targets", return_value=["a"]
+        ):
+            for bad in ["", "0", "-2", "lots"]:
+                with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": bad}):
+                    self.assertNotIn(
+                        "--parallel",
+                        build_closure.command(tree, ["app"], [], None),
+                        bad,
+                    )
+
+    def test_a_closure_build_names_each_target_once(self):
+        tree = Path("/repo/build/test-host")
+        with mock.patch.object(
+            build_closure.link_closure, "targets", return_value=["a", "b"]
+        ):
+            argv = build_closure.command(tree, ["one", "two"], ["b", "c"], "Debug")
+        self.assertEqual(argv[argv.index("--target") + 1 :], ["a", "b", "c"])
+        self.assertEqual(argv[3:5], ["--config", "Debug"])
 
     def test_order_puts_dependencies_first_and_each_once(self):
         known = tb.products(Path("/repo"))
