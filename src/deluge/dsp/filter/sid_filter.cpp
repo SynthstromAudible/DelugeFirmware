@@ -198,9 +198,9 @@ float SidFilter::cutoffHz(Chip chip, float fc) {
 	return chip == Chip::MOS8580 ? interpolate8580(fc) : straight(k6581Points, fc);
 }
 
-SidFilter::Resistor SidFilter::resistorAt(float hz) {
+SidFilter::Resistor SidFilter::resistorAt(float hz, float g) {
 	const float v = kV / std::sqrt(std::sqrt(std::max(hz, 1.f) / 1000.f));
-	return {.halfInverseV = 0.5f / v, .inverseLimit = 1.f / (kSoft * v)};
+	return {.gHalfInverseV = 0.5f * g / v, .inverseLimit = 1.f / (kSoft * v)};
 }
 
 float SidFilter::resonanceQ(Chip chip, float amount) {
@@ -246,28 +246,30 @@ q31_t SidFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode lpfMode,
 	const float outputGain = distorts_ ? kOutputGain / kDrive : kOutputGain;
 	// The chip's outputs: its lowpass and highpass come out inverted, its bandpass not (reSID: Vhp = Vbp / Q − Vlp −
 	// Vi, with Vbp' = −w0 · Vhp and Vlp' = −w0 · Vbp). All taken inverted again here, so the lowpass isn't
+	const float scale = 1.f / (1.f + (damping * g) + (g * g));
 	c_ = {.g = g,
-	      .damping = damping + g,
-	      .scale = 1.f / (1.f + (damping * g) + (g * g)),
+	      .scale = scale,
+	      .dampingScale = (damping + g) * scale,
 	      .low = mix.low * outputGain,
 	      .band = -mix.band * outputGain,
 	      .high = mix.high * outputGain,
-	      .resistor = distorts ? resistorAt(hz) : Resistor{}};
+	      .resistor = distorts ? resistorAt(hz, g) : Resistor{}};
 	return filterGain;
 }
 
 template <bool kDistorts>
 [[gnu::always_inline]] inline float SidFilter::step(float input, State& state, const Coeffs& c) {
 	if constexpr (kDistorts) {
-		input = inputStage(input * kDrive);
+		input = inputStage(input);
 	}
-	// The highpass as the linear filter solves it, then on the 6581 each integrator's input through its resistor.
-	// Bending the inputs, not the states, distorts without making the integrators leak
-	const float high = (input - (c.damping * state.s1) - state.s2) * c.scale;
-	const float v1 = c.g * (kDistorts ? resistor(high, c.resistor) : high);
+	// The highpass as the linear filter solves it, (input − (1 / Q + g) · s1 − s2) · scale, multiplied out so the
+	// states' two products are worked out side by side; then on the 6581 each integrator's input through its
+	// resistor. Bending the inputs, not the states, distorts without making the integrators leak
+	const float high = (input * c.scale) - (c.dampingScale * state.s1) - (c.scale * state.s2);
+	const float v1 = kDistorts ? gainedResistor(high, c.g, c.resistor) : c.g * high;
 	const float band = v1 + state.s1;
 	state.s1 = band + v1;
-	const float v2 = c.g * (kDistorts ? resistor(band, c.resistor) : band);
+	const float v2 = kDistorts ? gainedResistor(band, c.g, c.resistor) : c.g * band;
 	const float low = v2 + state.s2;
 	state.s2 = low + v2;
 	const float output = (c.low * low) + (c.band * band) + (c.high * high);

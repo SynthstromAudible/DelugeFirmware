@@ -102,16 +102,22 @@ renderer: they're in the next table.
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
 | `sid_saw_f8580` | 25.0 | 27.9 |
-| `sid_saw_f6581` | 46.0 | 48.9 |
+| `sid_saw_f6581` | 46.1 | 49.0 |
 | `sid_saw_pulse_f6581` (both oscillators) | 52.5 | 64.2 |
 | `sid_saw_f8580_cfg` (set up every block) | 27.8 | 30.7 |
 | `sid_saw_f6581_cfg` (set up every block) | 49.0 | 51.8 |
 
-Setting the filter up (`configure()`) costs 318 instructions a call on the 6581 and 306 on the 8580 (it was 500 and 610
+Setting the filter up (`configure()`) costs 319 instructions a call on the 6581 and 306 on the 8580 (it was 500 and 610
 with the library's log2, tan and pow, and a search along the 8580's curve). A voice's filter is set up again in each
 block where one of its settings has changed (`FilterSet::setConfig` skips it otherwise): with an envelope, LFO or knob
 moving the cutoff, every block. Then it costs more the shorter the blocks: about 2.5 instructions a sample at the
 128-sample blocks here, and twice that at 64. With the filter's settings still, nothing.
+
+Instruction counts miss most of what the filter costs on a Deluge. Its sums run one after another, each waiting for
+the last, and the A9's floating-point unit takes several cycles over each. Timed on a Deluge with its cycle counter
+(8 voices, the audio routine's calls 12 to 16 samples long), the 6581's filter took 168 cycles a sample with its sums
+as they were before and 143 with them as they are now, though both are 42 instructions here. The 8580's takes about 62.
+Of the 6581's 168 cycles, its two divides took 23. A reciprocal estimate (NEON) in their place was slower, at 191.
 
 **A whole reSIDfp chip**
 

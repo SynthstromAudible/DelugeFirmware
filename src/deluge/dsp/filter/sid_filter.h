@@ -84,21 +84,24 @@ public:
 	/// @p chip's Q at resonance @p amount (0 to 1: the chip's res 0 to 15)
 	static float resonanceQ(Chip chip, float amount);
 
-	/// The 6581's integrator resistor at a cutoff: what bends an integrator's input (resistor())
+	/// The 6581's integrator resistor at a cutoff: what bends an integrator's input (gainedResistor())
 	struct Resistor {
-		float halfInverseV; ///< 1 / 2V
-		float inverseLimit; ///< 1 / (kSoft · V)
+		float gHalfInverseV; ///< g / 2V, g the integrators' gain at that cutoff
+		float inverseLimit;  ///< 1 / (kSoft · V)
 	};
-	/// The resistor for a cutoff of @p hz: V = kV · (hz / 1 kHz)^−¼
-	static Resistor resistorAt(float hz);
-	/// An integrator's input @p x through the 6581's resistor: limited softly to kSoft · V (x / (1 + |x| / kSoft V)),
-	/// then x − x² / 2V. Slope 1 at 0; it compresses one side and stretches the other, staying bounded and rising
-	[[gnu::always_inline]] static float resistor(float x, const Resistor& r) {
-		x = x / (1.f + (std::abs(x) * r.inverseLimit));
-		return x - (x * x * r.halfInverseV);
+	/// The resistor for a cutoff of @p hz, where the integrators' gain is @p g: V = kV · (hz / 1 kHz)^−¼
+	static Resistor resistorAt(float hz, float g);
+	/// An integrator's input @p x through the 6581's resistor, times the integrators' gain @p g: limited softly to
+	/// kSoft · V (u = x / (1 + |x| / kSoft V)), then u − u² / 2V. Slope 1 at 0; it compresses one side and stretches
+	/// the other, staying bounded and rising. Worked out as u · (g − (g / 2V) · u): on the A9 each step waits for the
+	/// one before, so the fewer in a row, the quicker
+	[[gnu::always_inline]] static float gainedResistor(float x, float g, const Resistor& r) {
+		const float u = x / (1.f + (std::abs(x) * r.inverseLimit));
+		return u * (g - (r.gHalfInverseV * u));
 	}
-	/// The 6581's input stage: a little bend, x + kEven · x²
-	static float inputStage(float x) { return x + (kEven * x * x); }
+	/// The 6581's input stage on an input @p x before kDrive: a little bend, d + kEven · d² for d = kDrive · x, worked
+	/// out as x · (kDrive + kEven · kDrive² · x)
+	static float inputStage(float x) { return x * (kDrive + (kEven * kDrive * kDrive * x)); }
 
 	/// What the 6581 multiplies its input by first, and divides its output by after: a full-level SID oscillator
 	/// (peaks at about 0.016 of full scale, going in) reaches 0.5, a full voice's level on the chip in reSIDfp's terms
@@ -118,10 +121,10 @@ private:
 		float dcOut;
 	};
 	struct Coeffs {
-		float g;       ///< tan(π · cutoff / sample rate)
-		float damping; ///< 1 / Q + g, for the highpass's feedback
-		float scale;   ///< 1 / (1 + g / Q + g²)
-		float low;     ///< Each output's level in the output, signs and gain included
+		float g;            ///< tan(π · cutoff / sample rate)
+		float scale;        ///< 1 / (1 + g / Q + g²)
+		float dampingScale; ///< (1 / Q + g) · scale, for the highpass's feedback
+		float low;          ///< Each output's level in the output, signs and gain included
 		float band;
 		float high;
 		Resistor resistor; ///< The 6581's, at this cutoff
