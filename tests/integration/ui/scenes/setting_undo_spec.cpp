@@ -37,6 +37,7 @@
 #include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -348,6 +349,21 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(master_effects(*r.f.song).delay.type).to_equal(before);
 	});
 
+	it("undoes a mod FX type's push and the view it moves as one step", _ {
+		const ViewUp view{false};
+		SynthRig r;
+		const ChainAddress master{ChainAddress::Kind::SONG, 0};
+		const deluge::effects::ModFxType before = master_effects(*r.f.song).mod_fx.type;
+		actionLogger.deleteAllLogs();
+		deluge::ui::controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		expect(sink.write_effect(master, "modFXType", deluge::serialization::Value::make_text("flanger"))).to_be_true();
+		expect(sink.chain_view(master, "modFXCurrentParam", "offset")).to_be_true(); // selection: no step of its own
+		expect(steps()).to_equal(std::size_t{1});
+		expect(undo()).to_be_true();
+		expect(master_effects(*r.f.song).mod_fx.type).to_equal(before);
+		expect(steps()).to_equal(std::size_t{0});
+	});
+
 	it("folds a menu's first range, a setup write, into the newest step", _ {
 		const ViewUp view;
 		SynthRig r;
@@ -369,6 +385,26 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(undo()).to_be_true();
 		expect(sound_effects(*r.f.song, r.slot).delay.type).to_equal(before);
 		expect(spec::first_ranges(r.slot)[0].zone.end).to_equal(ranges_before[0].zone.end);
+	});
+
+	it("drops what there is to redo when a setup write folds with no step before it", _ {
+		const ViewUp view;
+		SynthRig r;
+		auto& sound = *static_cast<SoundInstrument*>(r.f.instrument);
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
+		(void)sound.getOrCreateFirstRange(0);
+		deluge::edits::recordRanges(sound, 0);
+		actionLogger.deleteAllLogs();
+		expect(delay_type(r.where, "digital")).to_be_true();
+		expect(undo()).to_be_true();
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		std::vector<deluge::synth::SourceRange> ranges = spec::first_ranges(r.slot);
+		ranges[0].zone.end += 1000;
+		expect(deluge::gui::shell_host::host_ports().sound_writes->write_ranges(
+		           r.slot, 0, ranges, {.kind = bind::RangesCause::Kind::Setup}))
+		    .to_be_true();
+		// The redo would find the instrument's record changed behind it and be refused for good.
+		expect(actionLogger.firstAction[AFTER]).to_be_null();
 	});
 
 	it("records an added range as a step of its own", _ {

@@ -112,12 +112,14 @@ events become writes to the note records, and an undo applies a transaction's in
       a gold knob's push, the audio clip's select encoder. The writes of one setting in a row (`setting_run(id)`, by
       the setting's address and path) are one step, so ten detents undo at once; a menu's exit ends the run. Adding,
       deleting or recording into a range, a DX patch's turn, toggle or load, a CC's label and a knob's CC turn are
-      steps too. A MIDI learn or unlearn (a pad's or a knob's) is a step of its own wherever it is made, and one that
+      steps too. Which page the gold knobs show (the knob
+      mode, a chain's filter or mod FX page) is selection: it folds, so a push that changes a type and moves the page
+      is one step. A MIDI learn or unlearn (a pad's or a knob's) is a step of its own wherever it is made, and one that
       changes nothing records none. BACK at the view undoes the newest of these as of any other step.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the
-  menu writes still applied with no step: a patch cable's target, a controller's mappings (`write_controls`), deleting
+  menu writes still applied with no step: a patch cable's target, a controller's mappings (`write_controls`, folded into the newest step), deleting
   a param's automation, attaching a recorded sample, and velocity-to-level everywhere. It goes once every menu edit is
   recorded.
 - **A take's step is its recording pass's, kept linear.**

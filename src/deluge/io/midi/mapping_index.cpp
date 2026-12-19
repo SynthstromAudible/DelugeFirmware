@@ -24,6 +24,7 @@
 #include "base/int_limits.h"
 #include "model/clip/clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -237,8 +238,9 @@ void rebuildMappingIndex(::Song& song) {
 	static std::array<size_t, 3> lastSizes{};
 	MappingSnapshot snapshot;
 	snapshot.reserveLike(lastSizes);
-	// The writes the render held so far land with it going (an overflow's reconcile excludes it only where it must).
-	bridge::applyPendingMappingOps(song);
+	// The writes the render held so far land with it going (an overflow's reconcile excludes it only where it must),
+	// folded into the newest step as no gesture's edits.
+	(void)edits::land_render_mapping_writes(song);
 	{
 		// The song's tick (on the audio tier) can splice the lists the snapshot copies: an auto-overdub's output, say.
 		// Only the copy holds the render off; the index is built from it after.
@@ -246,6 +248,7 @@ void rebuildMappingIndex(::Song& song) {
 		// Any it held since land in this section: the render cannot hold another before the stale mark is cleared, so
 		// the mark never clears over a held write. A loss found here is reconciled by the next rebuild's first drain,
 		// with the render going, so the mark stays for it.
+		// Plain, with no frame: a fold allocates, which the section holding the render off keeps out.
 		const bool reconcileOwed = bridge::applyPendingMappingOps(song, bridge::OverflowReconcile::DEFER);
 		// Cleared before the copy, so a change marked after it is not lost.
 		if (!reconcileOwed) {
@@ -266,7 +269,7 @@ void refreshMappingIndex() {
 	if (!mappingIndexStale() || currentSong == nullptr) {
 		return; // with no song, the marks wait for the next one
 	}
-	bridge::applyPendingMappingOps(*currentSong);
+	(void)edits::land_render_mapping_writes(*currentSong); // no gesture's edits: they fold into the newest step
 	// Cleared before the projection, so a mark made during it is not lost. A device entry the projection makes marks
 	// again, and the next refresh projects once more: that one finds every entry and makes none, so it marks nothing.
 	if (mapping_index_detail::mapping_devices_changed.exchange(false, std::memory_order_acq_rel)) {

@@ -139,14 +139,17 @@ public:
 	BasicVersionCapture& operator=(BasicVersionCapture&&) = delete;
 
 	/// @return Each record noted since the frame opened (or since the last take), with its version as it stands now;
-	///         a record that holds the version it held before is left out. The frame then notes afresh.
+	///         a record that holds the version it held before, or a copy of its value, is left out: a step it opened
+	///         would undo nothing, and a held step's undo judges by value. The frame then notes afresh.
 	[[nodiscard]] Taken take() {
 		for_each_store(List{}, [&]<class S>(S /*store*/) {
 			PairsOf<S>& pairs = noted_.template of<S>();
 			for (auto& pair : pairs) {
 				pair.after = S::live(model_, pair.key);
 			}
-			std::erase_if(pairs, [](const auto& pair) { return pair.before == pair.after; });
+			std::erase_if(pairs, [](const auto& pair) {
+				return pair.before == pair.after || (pair.before && pair.after && *pair.before == *pair.after);
+			});
 		});
 		return std::exchange(noted_, Taken{});
 	}

@@ -119,11 +119,26 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 	}
 	Action* const newest = actionLogger.firstAction[BEFORE];
 	if (newest == nullptr) {
+		actionLogger.deleteLog(AFTER);                  // a redo would find the records changed behind it
 		song.live.drum_hibernation.let_go_unheld(song); // no step holds what it replaced
 		return;
 	}
 	actionLogger.deleteLog(AFTER);
 	record_pairs(*newest, song, std::move(captured));
+}
+
+bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcile) {
+	if (project::capture_open() || project::current_lane_write()) {
+		return bridge::applyPendingMappingOps(song, reconcile);
+	}
+	project::VersionCapture frame{song.project};
+	bool owed = false;
+	{
+		const project::LaneWriteScope scope{project::LaneWrite::Edit};
+		owed = bridge::applyPendingMappingOps(song, reconcile);
+	}
+	fold_into_newest(song, frame.take());
+	return owed;
 }
 
 void record_inverse(Action& step, Inverse inverse) {
@@ -300,14 +315,7 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
 	// The table writes the render queued are no gesture's: they land before the step's frame, folding into the newest
-	if (!project::capture_open()) {
-		project::VersionCapture frame{ctx.model};
-		{
-			const project::LaneWriteScope scope{project::LaneWrite::Edit};
-			(void)deluge::bridge::applyPendingMappingOps(ctx.song);
-		}
-		fold_into_newest(ctx.song, frame.take());
-	}
+	(void)land_render_mapping_writes(ctx.song);
 	if (opening.require_step && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
 		if (step != nullptr) {
 			*step = nullptr;

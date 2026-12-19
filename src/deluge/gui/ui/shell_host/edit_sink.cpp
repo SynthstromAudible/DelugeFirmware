@@ -660,7 +660,9 @@ bool HostEditSink::chain_view(project::ChainAddress chain, std::string_view key,
 		return false;
 	}
 	edits::SetChainView edit{chain, std::string{key}, serialization::Value::make_text(std::string{word})};
-	return counted_setting(edit, setting_run(std::pair{chain, std::string{key}}));
+	// Which page the knobs show is selection, as the knob mode is: it folds into the newest step, the push's own when
+	// its type write opened one, so one push is one undo
+	return counted_apply(edit);
 }
 
 bool HostEditSink::write_controls(project::ControlsAddress owner, std::vector<project::ControllerMapping> controls) {

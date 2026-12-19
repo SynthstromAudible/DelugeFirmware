@@ -4,6 +4,7 @@
 #include "memory/heaps.h"
 #include "model/action/step_owner.h"
 #include "model/edits/edit.h"
+#include "model/project_bridge/mapping_bridge.h"
 #include "modulation/action/action_type.h"
 #include "util/exceptions.h"
 import std.compat;
@@ -177,8 +178,15 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 /// @brief Folds @p captured, the versions owner records held either side of an edit made with no step of its own (a
 ///        write no gesture made: a menu's setup, a take's name, the render's queued table writes), into the newest
 ///        step, so the history holds every edit of a captured record and no held step finds its record changed behind
-///        it. The redo history ends, as any edit's does. With no step, nothing holds the records.
+///        it. The redo history ends, as any edit's does, with no step or with one. With no step, nothing holds the
+///        records.
 void fold_into_newest(::Song& song, project::CapturedVersions captured);
+
+/// @brief Lands the mapping table writes the render queued for @p song (`bridge::applyPendingMappingOps`), which no
+///        gesture made: in a frame of their own as edits, folded into the newest step, unless a frame is open (they are
+///        part of its edit) or a lane write scope says how the history holds them.
+/// @return What applyPendingMappingOps returns: whether a deferred reconcile is owed.
+bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcile = bridge::OverflowReconcile::NOW);
 
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {

@@ -574,6 +574,28 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		deluge::test::make_current(saved);
 	});
 
+	it("records no step for learning a menu's knob again to the CC it has, and keeps what there is to redo", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Song* const saved = currentSong;
+		deluge::test::make_current(f.song);
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
+		const deluge::modulation::KnobTarget pan = deluge::modulation::knobParam(params::LOCAL_PAN);
+		actionLogger.deleteAllLogs();
+		expect(deluge::edits::learnKnobFor(&sound, volume, &MIDIDeviceManager::dinMIDIPorts, 74, 1)).to_be_true();
+		expect(deluge::edits::learnKnobFor(&sound, pan, &MIDIDeviceManager::dinMIDIPorts, 75, 1)).to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true(); // the pan learn, to redo
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		(void)deluge::edits::learnKnobFor(&sound, volume, &MIDIDeviceManager::dinMIDIPorts, 74, 1);
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		if (actionLogger.firstAction[BEFORE] != nullptr) {
+			expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null(); // the volume learn's, alone
+		}
+		actionLogger.deleteAllLogs();
+		deluge::test::make_current(saved);
+	});
+
 	it("rebinds a menu's knob heard again from another device while inputs are not told apart", _ {
 		const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
 		MIDIDeviceManager::differentiatingInputsByDevice = false;
