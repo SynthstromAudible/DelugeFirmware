@@ -29,6 +29,7 @@
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/row_edit_notices.h"
@@ -603,13 +604,13 @@ Result AutomationScene::knob_push(bool on, const UiContext& ctx) {
 	}
 	const bool learn = ctx.held.has(ButtonId::Learn);
 	if (learn && !ctx.shift) {
-		(void)edits->copy(editor->address, window());
+		services::show_copy(edits->copy(editor->address, window()), services::ClipboardWhat::Automation);
 	}
 	else if (learn) {
-		(void)edits->paste(editor->address, window());
+		services::show_paste(edits->paste(editor->address, window()), services::ClipboardWhat::Automation);
 	}
 	else if (ctx.shift) {
-		edits->clear(editor->address);
+		services::show_lane_cleared(edits->clear(editor->address));
 	}
 	return repainted();
 }
@@ -635,10 +636,12 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		// LEARN copies the lane; with SHIFT it pastes.
 		if (const ParamEditor* editor = param_editor(); editor != nullptr && ports_->automation_edits != nullptr) {
 			if (ctx.shift) {
-				(void)ports_->automation_edits->paste(editor->address, window());
+				services::show_paste(ports_->automation_edits->paste(editor->address, window()),
+				                     services::ClipboardWhat::Automation);
 			}
 			else {
-				(void)ports_->automation_edits->copy(editor->address, window());
+				services::show_copy(ports_->automation_edits->copy(editor->address, window()),
+				                    services::ClipboardWhat::Automation);
 			}
 		}
 		return repainted();
@@ -724,10 +727,10 @@ Result AutomationScene::clear_button(bool on) {
 		return handled();
 	}
 	if (mode() == Mode::Overview) {
-		edits->clear_all(context_.owner);
+		services::show_lanes_cleared(edits->clear_all(context_.owner));
 	}
 	else if (const ParamEditor* editor = param_editor()) {
-		edits->clear(editor->address);
+		services::show_lane_cleared(edits->clear(editor->address));
 	}
 	else if (const std::optional<services::SelectedRow> selected = selected_row();
 	         selected && ports_->velocity_edits != nullptr) {

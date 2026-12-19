@@ -462,18 +462,27 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		constexpr deluge::ui::scenes::bind::LaneWindow kWhole{.x_scroll = 0, .x_zoom = 24};
 		constexpr deluge::ui::scenes::bind::LaneWindow kHalf{.x_scroll = 0, .x_zoom = 12};
 		deluge::ui::scenes::bind::AutomationEdits& editor = host::automation_edits();
+		// Each of the editor's answers said as the automation view says it.
+		const auto said_copy = [](bind::CopyResult r) {
+			deluge::ui::scenes::services::show_copy(r, deluge::ui::scenes::services::ClipboardWhat::Automation);
+			return r;
+		};
+		const auto said_paste = [](bind::PasteResult r) {
+			deluge::ui::scenes::services::show_paste(r, deluge::ui::scenes::services::ClipboardWhat::Automation);
+			return r;
+		};
 
-		expect(editor.copy(*resonance, kWhole)).to_be_false();
+		expect(said_copy(editor.copy(*resonance, kWhole))).to_equal(bind::CopyResult::NothingToCopy);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: No automation to copy"});
 		expect(SayingClipboard{host::note_clipboard()}.copy_automation(window(0, 384), 1)).to_equal(bind::CopyResult::Copied);
 		(void)run.popups();
-		expect(editor.paste(*resonance, kHalf)).to_be_false();
+		expect(said_paste(editor.paste(*resonance, kHalf))).to_equal(bind::PasteResult::NothingToPaste);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: No automation to paste"});
 		expect(lane(0)).to_equal(std::string{"-"});
 
-		expect(editor.copy(*frequency, kWhole)).to_be_true();
+		expect(said_copy(editor.copy(*frequency, kWhole))).to_equal(bind::CopyResult::Copied);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation copied"});
-		expect(editor.paste(*resonance, kHalf)).to_be_true();
+		expect(said_paste(editor.paste(*resonance, kHalf))).to_equal(bind::PasteResult::Pasted);
 		expect(lane(0)).to_equal(std::string{kResonancePasted});
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation pasted"});
 		expect(newest_step_type()).to_equal(kAutomationPaste);

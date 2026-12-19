@@ -13,6 +13,7 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
@@ -193,17 +194,21 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 	void shift(const project::ParamAddress& address, int32_t ticks) override {
 		calls.push_back(std::format("shift {} {}", text(address), ticks));
 	}
-	void clear(const project::ParamAddress& address) override { calls.push_back("clear " + text(address)); }
-	void clear_all(const bind::LaneOwner& owner) override {
+	bool clear(const project::ParamAddress& address) override {
+		calls.push_back("clear " + text(address));
+		return false;
+	}
+	bool clear_all(const bind::LaneOwner& owner) override {
 		calls.push_back(std::format("clear_all {}:{}", std::to_underlying(owner.owner.kind), owner.owner.id));
+		return false;
 	}
-	bool copy(const project::ParamAddress& address, bind::LaneWindow window) override {
+	bind::CopyResult copy(const project::ParamAddress& address, bind::LaneWindow window) override {
 		calls.push_back(std::format("copy {} {}/{}", text(address), window.x_scroll, window.x_zoom));
-		return copies;
+		return copies ? bind::CopyResult::Copied : bind::CopyResult::Skipped;
 	}
-	bool paste(const project::ParamAddress& address, bind::LaneWindow window) override {
+	bind::PasteResult paste(const project::ParamAddress& address, bind::LaneWindow window) override {
 		calls.push_back(std::format("paste {} {}/{}", text(address), window.x_scroll, window.x_zoom));
-		return pastes;
+		return pastes ? bind::PasteResult::Pasted : bind::PasteResult::Skipped;
 	}
 	bool rename_cc(const bind::LaneOwner& owner, uint8_t cc, std::string_view name) override {
 		calls.push_back(

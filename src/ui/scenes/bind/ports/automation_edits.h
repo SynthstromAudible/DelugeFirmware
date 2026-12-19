@@ -11,6 +11,7 @@
 #include "project/interpolation.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 
 import std.compat;
 
@@ -68,14 +69,19 @@ public:
 	/// @brief The lane shifted by @p ticks (Y_ENC + a horizontal turn), wrapping at the effective length.
 	virtual void shift(const project::ParamAddress& address, int32_t ticks) = 0;
 	/// @brief The lane's automation cleared, its current value kept (BACK + X_ENC in the editor, SHIFT + a gold
-	///        knob's push); "Automation deleted".
-	virtual void clear(const project::ParamAddress& address) = 0;
-	/// @brief Every lane @p owner has, cleared (BACK + X_ENC on the overview); "Automation cleared".
-	virtual void clear_all(const LaneOwner& owner) = 0;
-	/// @return Whether anything was copied ("Automation copied" / "No automation to copy").
-	virtual bool copy(const project::ParamAddress& address, LaneWindow window) = 0;
-	/// @return Whether anything was pasted ("No automation to paste" otherwise).
-	virtual bool paste(const project::ParamAddress& address, LaneWindow window) = 0;
+	///        knob's push).
+	/// @return Whether the lane holds no automation now: cleared, or not held yet where an edit could make it. False
+	///         for a lane none could make (a cable the full mod matrix refuses).
+	virtual bool clear(const project::ParamAddress& address) = 0;
+	/// @brief Every lane @p owner has, cleared (BACK + X_ENC on the overview).
+	/// @return Whether they were cleared: false for no song, or an owner with no clip.
+	virtual bool clear_all(const LaneOwner& owner) = 0;
+	/// @return What the copy did: `Copied`, `NothingToCopy` (no automation over the window), or `Skipped` (a window
+	///         of no width).
+	virtual CopyResult copy(const project::ParamAddress& address, LaneWindow window) = 0;
+	/// @return What the paste did: `Pasted`, `NothingToPaste` (nothing copied), `Refused` (a window past the lane's
+	///         end, or no lane to paste onto), or `Skipped` (a window of no width).
+	virtual PasteResult paste(const project::ParamAddress& address, LaneWindow window) = 0;
 	/// @brief A MIDI owner's name for @p cc set; false refuses it and keeps the editor open.
 	virtual bool rename_cc(const LaneOwner& owner, uint8_t cc, std::string_view name) = 0;
 };

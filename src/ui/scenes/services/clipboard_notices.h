@@ -78,4 +78,18 @@ inline void show_paste(bind::PasteResult result, ClipboardWhat what) {
 	}
 }
 
+/// @brief A lane's automation cleared (@p deleted): "Automation deleted"; nothing for a lane none could make.
+inline void show_lane_cleared(bool deleted) {
+	if (deleted) {
+		detail::clipboard_popup(l10n::String::STRING_FOR_AUTOMATION_DELETED);
+	}
+}
+
+/// @brief Every lane of an owner cleared (@p cleared): "Automation cleared".
+inline void show_lanes_cleared(bool cleared) {
+	if (cleared) {
+		detail::clipboard_popup(l10n::String::STRING_FOR_AUTOMATION_CLEARED);
+	}
+}
+
 } // namespace deluge::ui::scenes::services

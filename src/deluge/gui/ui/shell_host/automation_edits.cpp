@@ -10,12 +10,13 @@
 /// (`float`), and the view's columns divide only there.
 
 #include "gui/ui/shell_host/automation_edits.h"
+
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/cable_records.h"
 #include "instruments/classic/cables.h"
@@ -63,7 +64,7 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include "util/notify.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
@@ -289,10 +290,6 @@ std::optional<int32_t> column_at(const Columns& columns, int32_t pos) {
 	return std::nullopt;
 }
 
-void popup(l10n::String text) {
-	(void)deluge::base::notify::notice_popup(text, 0, false);
-}
-
 class HostAutomationEdits final : public bind::AutomationEdits {
 public:
 	void write_region(const ParamAddress& address, bind::LaneRegion region, int32_t knob,
@@ -381,22 +378,15 @@ public:
 		}
 	}
 
-	void begin_hold() override { enterUIMode(UI_MODE_NOTES_PRESSED); }
+	void begin_hold() override { gui::ui::publish_ui_mode(UI_MODE_NOTES_PRESSED, true); }
 
 	void end_hold() override {
 		deluge::gui::shell_host::set_mod_region();
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
-		exitUIMode(UI_MODE_NOTES_PRESSED);
+		gui::ui::publish_ui_mode(UI_MODE_NOTES_PRESSED, false);
 	}
 
-	void x_hold(bool held) override {
-		if (held) {
-			enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
-		}
-		else {
-			exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
-		}
-	}
+	void x_hold(bool held) override { gui::ui::publish_ui_mode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON, held); }
 
 	void shift(const ParamAddress& address, int32_t ticks) override {
 		const ParamAddress at = lane_address(address);
@@ -413,26 +403,23 @@ public:
 		                                      .join_same_scope_only = true});
 	}
 
-	void clear(const ParamAddress& address) override {
+	bool clear(const ParamAddress& address) override {
 		const ParamAddress at = lane_address(address);
 		if (!lane_as_is(at)) {
-			// A lane the owner does not hold yet holds no automation: nothing to delete, nothing made. The popup shows
-			// where an edit could make the lane, as main's lookup makes it and then deletes its empty automation; a
-			// lane none could make (a cable the full mod matrix refuses) shows none.
-			if (lane_makeable(at)) {
-				popup(l10n::String::STRING_FOR_AUTOMATION_DELETED);
-			}
-			return;
+			// A lane the owner does not hold yet holds no automation: nothing to delete, nothing made. It counts as
+			// cleared where an edit could make the lane, as main's lookup makes it and then deletes its empty
+			// automation; a lane none could make (a cable the full mod matrix refuses) does not.
+			return lane_makeable(at);
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
 		edits::DeleteParamAutomation edit{at, ActionAddition::NOT_ALLOWED, edits::SetParamValue::Resolve::EXACT};
 		(void)edits::apply(ctx, edit);
-		popup(l10n::String::STRING_FOR_AUTOMATION_DELETED);
+		return true;
 	}
 
-	void clear_all(const bind::LaneOwner& owner) override {
+	bool clear_all(const bind::LaneOwner& owner) override {
 		if (currentSong == nullptr) {
-			return;
+			return false;
 		}
 		if (owner.owner.kind == OwnerId::Kind::SONG) {
 			edits::Context ctx{*currentSong, currentSong->project};
@@ -446,7 +433,7 @@ public:
 			const std::optional<project::ClipAddress> address =
 			    clip != nullptr ? edits::clipAddressFor(*clip) : std::nullopt;
 			if (!address) {
-				return;
+				return false;
 			}
 			// The clip's automation, its notes and MPE (an audio clip's sample) kept.
 			edits::Context ctx{*currentSong, currentSong->project};
@@ -454,16 +441,16 @@ public:
 			(void)edits::apply(
 			    ctx, edit, edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
 		}
-		popup(l10n::String::STRING_FOR_AUTOMATION_CLEARED);
+		return true;
 	}
 
-	bool copy(const ParamAddress& address, bind::LaneWindow window) override {
+	bind::CopyResult copy(const ParamAddress& address, bind::LaneWindow window) override {
 		forget_copied();
 		const Columns columns = Columns::over(window);
 		const int32_t start = columns.pos(0);
 		const int32_t end = columns.pos(bind::kLaneColumns);
 		if (start == end) {
-			return false;
+			return bind::CopyResult::Skipped;
 		}
 		if (const std::optional<bridge::LaneTarget> lane = lane_as_is(lane_address(address))) {
 			// A cable's depth is kept as Q30 and copied as Q31, which its paste halves again; the param's descriptor
@@ -471,38 +458,33 @@ public:
 			deluge::automation::copy(*lane, start, end, &copied_, is_cable_lane(address),
 			                         deluge::automation::loop_length_of(*lane));
 			if (copied_.nodes != nullptr) {
-				popup(l10n::String::STRING_FOR_AUTOMATION_COPIED);
-				return true;
+				return bind::CopyResult::Copied;
 			}
 		}
-		popup(l10n::String::STRING_FOR_NO_AUTOMATION_TO_COPY);
-		return false;
+		return bind::CopyResult::NothingToCopy;
 	}
 
-	bool paste(const ParamAddress& address, bind::LaneWindow window) override {
+	bind::PasteResult paste(const ParamAddress& address, bind::LaneWindow window) override {
 		if (copied_.nodes == nullptr) {
-			popup(l10n::String::STRING_FOR_NO_AUTOMATION_TO_PASTE);
-			return false;
+			return bind::PasteResult::NothingToPaste;
 		}
 		const Columns columns = Columns::over(window);
 		const int32_t start = columns.pos(0);
 		const int32_t end = columns.pos(bind::kLaneColumns);
 		if (end == start) {
-			return false;
+			return bind::PasteResult::Skipped;
 		}
 		const ParamAddress at = lane_address(address);
 		// A page past the lane's end, which a longer row lets the grid scroll to, has no step to paste onto, as a pad
 		// there has none to write (#5425's f751ab258): nothing is made or pasted
 		if (start >= effective_length(at, lane_shown(at))) {
-			popup(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION);
-			return false;
+			return bind::PasteResult::Refused;
 		}
 		// PasteParamAutomation's own step, AUTOMATION_PASTE, opened here for a cable or a CC the paste makes
 		const std::optional<EditLane> lane =
 		    lane_for_edit(at, EditStep{.type = ActionType::AUTOMATION_PASTE, .addition = ActionAddition::NOT_ALLOWED});
 		if (!lane) {
-			popup(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION);
-			return false;
+			return bind::PasteResult::Refused;
 		}
 		const float scale = static_cast<float>(end - start) / static_cast<float>(copied_.width);
 		edits::Context ctx{*currentSong, currentSong->project};
@@ -515,11 +497,10 @@ public:
 		                                 edits::SetParamValue::Resolve::EXACT,
 		                                 lane->step_opened ? ActionAddition::ALLOWED : ActionAddition::NOT_ALLOWED};
 		(void)edits::apply(ctx, edit);
-		popup(l10n::String::STRING_FOR_AUTOMATION_PASTED);
 		if (playbackHandler.isEitherClockActive()) {
 			currentPlaybackMode->reversionDone(); // the playing lanes read again
 		}
-		return true;
+		return bind::PasteResult::Pasted;
 	}
 
 	bool rename_cc(const bind::LaneOwner& owner, uint8_t cc, std::string_view name) override {

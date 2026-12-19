@@ -65,6 +65,7 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -104,6 +105,8 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
 
+#include "ui/scenes/services/clipboard_notices.h"
+
 #include "support/automation_ledger.h"
 
 #include "cppspec.hpp"
@@ -120,6 +123,28 @@ using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
 namespace {
+
+/// @brief The host's lane edits as the automation view takes them: each then says what it did, through the scenes'
+///        presenter, and answers whether it did it.
+namespace said {
+namespace services = deluge::ui::scenes::services;
+bool copy(bind::AutomationEdits& edits, const project::ParamAddress& lane, bind::LaneWindow window) {
+	const bind::CopyResult r = edits.copy(lane, window);
+	services::show_copy(r, services::ClipboardWhat::Automation);
+	return r == bind::CopyResult::Copied;
+}
+bool paste(bind::AutomationEdits& edits, const project::ParamAddress& lane, bind::LaneWindow window) {
+	const bind::PasteResult r = edits.paste(lane, window);
+	services::show_paste(r, services::ClipboardWhat::Automation);
+	return r == bind::PasteResult::Pasted;
+}
+void clear(bind::AutomationEdits& edits, const project::ParamAddress& lane) {
+	services::show_lane_cleared(edits.clear(lane));
+}
+void clear_all(bind::AutomationEdits& edits, const bind::LaneOwner& owner) {
+	services::show_lanes_cleared(edits.clear_all(owner));
+}
+} // namespace said
 
 using K = am::SongKind;
 
@@ -278,8 +303,8 @@ project::ParamAddress selected_lane() {
 /// @brief @p lane's window copied, then pasted one window to the right; what each answered.
 std::string copy_then_paste_right(bind::AutomationEdits& edits, const project::ParamAddress& lane) {
 	const ClipColumns columns;
-	const bool copied = edits.copy(lane, columns.window());
-	const bool pasted = edits.paste(lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)));
+	const bool copied = said::copy(edits, lane, columns.window());
+	const bool pasted = said::paste(edits, lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)));
 	return std::format("copied={} pasted={}", copied ? 1 : 0, pasted ? 1 : 0);
 }
 
@@ -352,7 +377,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	    {"clear", K::SYNTH, editor().pad(4, 3),
 		 [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
 		 [](bind::AutomationEdits& edits) {
-		     edits.clear(lpf());
+		     said::clear(edits, lpf());
 		     return std::string{};
 	     }},
 	    {"clear_all_kit_affect_entire", K::KIT_AFFECT_ENTIRE,
@@ -360,7 +385,7 @@ const std::vector<OracleCase>& oracle_cases() {
 		 [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
 		 [](bind::AutomationEdits& edits) {
 		     const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
-		     edits.clear_all(owner);
+		     said::clear_all(edits, owner);
 		     return std::format("source={}", std::to_underlying(owner.source));
 	     },
 		 "source=2"},
@@ -406,7 +431,7 @@ const std::vector<OracleCase>& oracle_cases() {
 		 [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
 		 [](bind::AutomationEdits& edits) {
 		     const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, true);
-		     edits.clear_all(owner);
+		     said::clear_all(edits, owner);
 		     return std::format("source={}", std::to_underlying(owner.source));
 	     },
 		 "source=6"},
@@ -415,7 +440,7 @@ const std::vector<OracleCase>& oracle_cases() {
 		     run.feed(Steps{}.hold(ButtonId::Learn).chord(ButtonId::Shift, ButtonId::XEnc).release(ButtonId::Learn));
 	     },
 		 [](bind::AutomationEdits& edits) {
-		     return std::format("pasted={}", edits.paste(lpf(), ClipColumns{}.window()) ? 1 : 0);
+		     return std::format("pasted={}", said::paste(edits, lpf(), ClipColumns{}.window()) ? 1 : 0);
 	     },
 		 "pasted=1", true, false},
 	    {"write_region_makes_cable", K::SYNTH, Steps{}.pad(kCableX, kCableY),
@@ -1612,12 +1637,12 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
 		const ClipColumns columns;
 		draw_flat(lpf(), 0, 2);
-		expect(edits.copy(lpf(), columns.window())).to_be_true();
+		expect(said::copy(edits, lpf(), columns.window())).to_be_true();
 		getCurrentClip()->setLoopLength(15 * columns.zoom);
 		const std::vector<std::pair<int32_t, int64_t>> before = nodes_of(lpf());
 		run.settle();
 		run.forget_popups();
-		expect(edits.paste(lpf(), columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_false();
+		expect(said::paste(edits, lpf(), columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_false();
 		run.settle();
 		expect(nodes_of(lpf())).to_equal(before);
 		expect(edit_popups_only(run.popups)).to_equal(std::string{"popup Can't paste automation\n"});
@@ -1633,9 +1658,9 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
 		const ClipColumns columns;
 		draw_flat(lpf(), 0, 2);
-		expect(edits.copy(lpf(), columns.window())).to_be_true();
+		expect(said::copy(edits, lpf(), columns.window())).to_be_true();
 		getCurrentClip()->setLoopLength(15 * columns.zoom);
-		expect(edits.paste(lpf(), columns.window(8))).to_be_true();
+		expect(said::paste(edits, lpf(), columns.window(8))).to_be_true();
 		expect(last_node_pos(lpf())).to_be_less_than(15 * columns.zoom);
 	});
 
@@ -1689,10 +1714,10 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		row->setLoopLengthIfIndependent(columns.length * 3 / 2);
 		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
 		draw_flat(lane, 0, 2);
-		expect(edits.copy(lane, columns.window())).to_be_true();
-		expect(edits.paste(lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_true();
+		expect(said::copy(edits, lane, columns.window())).to_be_true();
+		expect(said::paste(edits, lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_true();
 		row->setLoopLengthIfIndependent(columns.length);
-		expect(edits.paste(lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_false();
+		expect(said::paste(edits, lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_false();
 	});
 
 	// The engine's paste does nothing for a region starting at or past the end, for any caller (#5425's
@@ -1728,8 +1753,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
 		const ClipColumns columns;
 		expect(lpf()).not_().to_equal(project::ParamAddress{});
-		expect(edits.copy(lpf(), columns.window())).to_be_false();
-		expect(edits.paste(lpf(), columns.window())).to_be_false();
+		expect(said::copy(edits, lpf(), columns.window())).to_be_false();
+		expect(said::paste(edits, lpf(), columns.window())).to_be_false();
 		run.settle();
 		expect(run.popups).to_equal(std::string{"popup No automation to copy\npopup No automation to paste\n"});
 	});
