@@ -3,7 +3,7 @@
 # Standard library only (plus base/panic.h); scripts/check_layers.py (its library in scripts/layers.toml) enforces that
 # with no allowlist.
 add_library(deluge_serialization STATIC value.cpp parse_xml.cpp parse_json.cpp semver.cpp firmware_version.cpp display_version.cpp write_json.cpp json_escape.cpp
-            schema/value_writer.cpp schema/value_reader.cpp schema/walk_context.cpp schema/plugin_node.cpp
+            schema/value_writer.cpp schema/value_reader.cpp schema/json_writer.cpp schema/walk_context.cpp schema/plugin_node.cpp
             schema/traversal.cpp schema/dump.cpp)
 # Module interfaces.
 target_sources(deluge_serialization PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
