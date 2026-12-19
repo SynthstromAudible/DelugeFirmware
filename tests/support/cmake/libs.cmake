@@ -71,6 +71,8 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   set(DELUGE_HOST ON)
 endif()
 FetchContent_MakeAvailable(etl)
+# The specs reach every log level.
+set(DELUGE_LOG_FLOOR trace CACHE STRING "" FORCE)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/base ${CMAKE_BINARY_DIR}/libs/base EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/libs/dsp EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EXCLUDE_FROM_ALL)

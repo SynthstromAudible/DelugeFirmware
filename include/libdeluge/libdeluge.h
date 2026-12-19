@@ -57,6 +57,7 @@
 #include "system.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
 #include "tier.h"   // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
 #include "timed_output.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "trace.h"     // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
 #include "types.h"     // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
 #include "usb.h"       // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
 #include "usb_audio.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
