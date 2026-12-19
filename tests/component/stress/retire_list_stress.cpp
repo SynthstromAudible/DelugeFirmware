@@ -25,7 +25,7 @@
 // published.h), which covers the one-block under-count `retire()`'s epoch read can hit -- not because this test
 // demonstrates `+ 1` is unsafe.
 //
-// Built and run by run.sh beside snapshot_primitive_stress.cpp and sound_registry_stress.cpp.
+// Built and run in the ThreadSanitizer tree (tests/trees/tsan) beside the other stress binaries.
 
 #include "deluge/util/retire_list.h"
 

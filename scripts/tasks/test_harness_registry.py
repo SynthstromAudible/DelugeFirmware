@@ -2773,7 +2773,8 @@ class ExplanationTest(unittest.TestCase):
             "upgrade-differential": "tests/integration/corpus/upgrade_run.py",
             "registry-selftest": "scripts/tasks/test_harness_registry.py",
             "ptm-trace-tool": "tools/deluge_trace/deluge_trace.py",
-            "snapshot-primitive-tsan": "tests/component/stress/run.sh",
+            "dsp-diff": "tests/component/dsp-diff/compare.py",
+            "snapshot-primitive-tsan": "tests/trees/tsan/CMakeLists.txt",
             "crates": "Cargo.toml",
             "unit": "tests/trees/host/CMakeLists.txt",
         }
@@ -2800,7 +2801,6 @@ class ExplanationTest(unittest.TestCase):
             "region-read-differential",
             "region-source-differential",
             "recorder-roundtrip",
-            "snapshot-primitive-tsan",
         }
     )
 

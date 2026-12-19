@@ -453,16 +453,18 @@ runtime_s = 1800
 
 [[harness]]
 name = "snapshot-primitive-tsan"
-path = "tests/component/stress"
 level = "component"
-runner = "script"
+runner = "ctest"
+source = "tests/trees/tsan"
+tree = "build/test-tsan"
+configure = ["-G", "Ninja"]
+# Each stress binary ten times, and the check that each carries TSan's runtime.
+ctest_args = ["--repeat", "until-fail:10"]
 kind = "sanitizer"
 status = "gate"
 gates = "Published<T> and SpscRing<E,N> must be race-free under concurrent stress"
-areas = ["platform"]
-build = []
-run = ["./run.sh", "10"]
-requires = ["clang-tsan"]
+areas = ["platform", "stress"]
+requires = ["cmake", "clang-tsan"]
 tier = "pr"
 job = "unit"
 runtime_s = 180
@@ -3023,6 +3025,9 @@ paths = ["src/deluge/bench/**"]
 paths = ["tools/deluge-upgrade/**", "tests/golden/upgrade/**"]
 [area.test-support]
 paths = ["tests/support/**", "tests/trees/**"]
+# The ThreadSanitizer stress binaries, which only the TSan tree's gate builds.
+[area.stress]
+paths = ["tests/component/stress/**"]
 # The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
 # shape gate checks.
 [area.libraries]
