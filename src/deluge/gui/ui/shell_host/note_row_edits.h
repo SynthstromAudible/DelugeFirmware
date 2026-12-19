@@ -39,15 +39,7 @@ std::optional<int32_t> shift_row_colour(project::RowAddress row, int32_t offset)
 /// @name The automation view's held-audition row edits, through `note_row_edits()`
 /// @{
 
-void change_note_row_length(project::RowAddress row, int32_t offset);
-
-void rotate_note_row(project::RowAddress row, int32_t offset);
-
-void change_euclidean_events(project::RowAddress row, int32_t offset);
-
-void change_note_repeat(project::RowAddress row, int32_t offset);
-
-/// @return The row made at @p at, or the one there; none when refused.
+/// @return The row made at @p at, or the one there; none when refused, after saying the error making it ran into.
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at);
 
 /// @brief The row @p row names on the current clip, a melodic pitch's made first when @p create asks (as a press on

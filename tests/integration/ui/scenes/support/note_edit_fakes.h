@@ -20,6 +20,7 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
@@ -138,7 +139,7 @@ struct RecordingNoteEdits final : bind::NoteEdits {
 		calls.push_back("row_direction " + describe(row));
 		return find(row_directions, row);
 	}
-	std::expected<std::optional<bind::TurnValue>, bind::TurnError>
+	std::expected<std::optional<bind::TurnValue>, bind::ErrorCode>
 	change_row(project::RowAddress row, project::RowParamChange change, bind::TurnWrite write) override {
 		calls.push_back(std::format("change_row {} {} {}{}", row_param_name(change.param), describe(row),
 		                            describe_change(change), write_name(write)));
@@ -197,19 +198,23 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	std::vector<std::string> calls;
 	std::map<project::PitchRow, project::NoteRowAddress> made_rows;
 
-	void change_length(project::RowAddress row, int32_t offset, uint32_t /*now_ms*/) override {
+	bind::RowEditRead<int32_t> change_length(project::RowAddress row, int32_t offset, uint32_t /*now_ms*/) override {
 		calls.push_back(std::format("change_length {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	void rotate(project::RowAddress row, int32_t offset) override {
+	bind::RowEditRead<int32_t> rotate(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("rotate {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	void change_euclidean_events(project::RowAddress row, int32_t offset) override {
+	bind::RowEditRead<bind::EventsTurn> change_euclidean_events(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("change_euclidean_events {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	void change_note_repeat(project::RowAddress row, int32_t offset) override {
+	bind::RowEditRead<int32_t> change_note_repeat(project::RowAddress row, int32_t offset) override {
 		calls.push_back(std::format("change_note_repeat {} {:+}", describe(row), offset));
+		return std::nullopt;
 	}
-	std::optional<project::NoteRowAddress> create_row(project::PitchRow at) override {
+	bind::RowEditRead<project::NoteRowAddress> create_row(project::PitchRow at) override {
 		calls.push_back("create_row " + describe(project::RowAddress{at}));
 		const auto it = made_rows.find(at);
 		return it != made_rows.end() ? std::optional{it->second} : std::nullopt;

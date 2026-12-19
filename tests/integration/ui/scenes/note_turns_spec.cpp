@@ -10,6 +10,7 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
@@ -32,7 +33,7 @@ struct AnsweringNoteEdits final : bind::NoteEdits {
 	std::vector<bind::TurnWrite> writes;
 	bind::SeenVelocity seen;
 	std::optional<bind::TurnValue> value;
-	std::expected<std::optional<bind::TurnValue>, bind::TurnError> row_value = std::optional<bind::TurnValue>{};
+	std::expected<std::optional<bind::TurnValue>, bind::ErrorCode> row_value = std::optional<bind::TurnValue>{};
 
 	[[nodiscard]] std::optional<uint8_t> velocity(project::NoteSpan /*notes*/) const override { return std::nullopt; }
 	[[nodiscard]] std::optional<uint8_t> probability(project::NoteSpan /*notes*/) const override {
@@ -66,7 +67,7 @@ struct AnsweringNoteEdits final : bind::NoteEdits {
 	[[nodiscard]] std::optional<project::SequenceDirection> row_direction(project::RowAddress /*row*/) const override {
 		return std::nullopt;
 	}
-	std::expected<std::optional<bind::TurnValue>, bind::TurnError>
+	std::expected<std::optional<bind::TurnValue>, bind::ErrorCode>
 	change_row(project::RowAddress /*row*/, project::RowParamChange /*change*/, bind::TurnWrite write) override {
 		writes.push_back(write);
 		return row_value;
@@ -151,7 +152,7 @@ describe note_turns("services note turns", $ {
 		services::NoteEditSession session;
 		session.take(services::NoteSurface::CLIP_GRID);
 		AnsweringNoteEdits edits;
-		edits.row_value = std::unexpected{bind::TurnError{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)}};
+		edits.row_value = std::unexpected{bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)}};
 		services::turn_row(edits, session, kRow, {.param = project::RowParam::PROBABILITY, .offset = 1});
 		expect(pushed()).to_equal(std::vector<std::string>{
 		    "0::" + std::to_string(int(deluge::Error::INSUFFICIENT_RAM)) + ":0"});

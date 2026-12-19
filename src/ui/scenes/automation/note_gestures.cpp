@@ -34,6 +34,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/services/quantize_gesture.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
@@ -111,7 +112,8 @@ void AutomationScene::make_selected_row() {
 	if (pitch == nullptr) {
 		return;
 	}
-	if (const std::optional<project::NoteRowAddress> made = ports_->note_row_edits->create_row(*pitch)) {
+	if (const std::optional<project::NoteRowAddress> made =
+	        services::made_row(ports_->note_row_edits->create_row(*pitch))) {
 		s->select_row(selected->y, *made);
 	}
 }
@@ -548,7 +550,7 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	if ((idle() && ctx.held.has(ButtonId::YEnc)) || (x_held && ctx.held.has(ButtonId::Clip) && !pressed && !auditioning)
 	    || (x_held && auditioning && !pressed)) {
 		if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->rotate(selected->row, offset);
+			services::show_rotation(ports_->note_row_edits->rotate(selected->row, offset));
 		}
 		return repainted();
 	}
@@ -559,7 +561,7 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	if (auditioning && !pressed) {
 		// The auditioned row's length.
 		if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms);
+			services::show_row_steps(ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms));
 		}
 		return repainted();
 	}

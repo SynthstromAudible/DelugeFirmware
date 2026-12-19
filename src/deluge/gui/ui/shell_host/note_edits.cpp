@@ -39,6 +39,7 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "util/note_editor_open.h"
 
 #include "base/error.h"
@@ -526,11 +527,11 @@ public:
 		return found != nullptr ? std::optional{found->sequenceDirectionMode()} : std::nullopt;
 	}
 
-	std::expected<std::optional<bind::TurnValue>, bind::TurnError>
+	std::expected<std::optional<bind::TurnValue>, bind::ErrorCode>
 	change_row(project::RowAddress row, project::RowParamChange change, bind::TurnWrite write) override {
 		const std::expected<std::optional<int32_t>, Error> value = turn_row(row, change, write);
 		if (!value.has_value()) {
-			return std::unexpected{bind::TurnError{.code = static_cast<int16_t>(value.error())}};
+			return std::unexpected{bind::ErrorCode{.code = static_cast<int16_t>(value.error())}};
 		}
 		if (!value->has_value()) {
 			return std::optional<bind::TurnValue>{};

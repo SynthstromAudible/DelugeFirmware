@@ -4,6 +4,7 @@
 #include "gui/l10n/strings.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -138,7 +139,7 @@ void turn_row(bind::NoteEdits& edits, NoteEditSession& session, project::RowAddr
 	const bool in_editor = menu_row_editor(session);
 	change.wraps = !in_editor;
 	const bool changes = in_editor || session.readout().param_showing();
-	const std::expected<std::optional<bind::TurnValue>, bind::TurnError> value =
+	const std::expected<std::optional<bind::TurnValue>, bind::ErrorCode> value =
 	    edits.change_row(row, change, write_of(changes));
 	if (!value.has_value()) {
 		base::notify::notice_error_code(value.error().code);

@@ -31,6 +31,7 @@
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -808,7 +809,7 @@ Result AutomationScene::editor_horizontal_turn(int8_t offset, const UiContext& c
 	// A row auditioned with no pad held: the row's length, as the clip view's turn under an audition.
 	if (!pressed && !x_holding_ && s != nullptr && s->auditioning() && ports_->note_row_edits != nullptr) {
 		if (const std::optional<services::SelectedRow> selected = selected_row()) {
-			ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms);
+			services::show_row_steps(ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms));
 		}
 		return r;
 	}

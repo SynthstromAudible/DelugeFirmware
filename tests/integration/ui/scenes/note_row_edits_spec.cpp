@@ -63,6 +63,8 @@
 #include <cstdint>
 #include <variant>
 
+#include "ui/scenes/services/row_edit_notices.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -77,6 +79,38 @@ using deluge::ui::widgets::core::EncoderRole;
 using diff::Step;
 
 namespace {
+
+/// @brief The host's row edits as a scene takes them: each then says what it read, through the scenes' presenter.
+namespace said {
+namespace services = deluge::ui::scenes::services;
+using deluge::ui::scenes::bind::EventsTurn;
+using deluge::ui::scenes::bind::RowEditRead;
+
+RowEditRead<int32_t> change_length(project::RowAddress row, int32_t offset) {
+	RowEditRead<int32_t> read =
+	    deluge::gui::shell_host::note_row_edits().change_length(row, offset, deluge::gui::ui::note_edit::now_ms());
+	services::show_row_steps(read);
+	return read;
+}
+RowEditRead<int32_t> rotate(project::RowAddress row, int32_t offset) {
+	RowEditRead<int32_t> read = deluge::gui::shell_host::note_row_edits().rotate(row, offset);
+	services::show_rotation(read);
+	return read;
+}
+RowEditRead<EventsTurn> change_euclidean_events(project::RowAddress row, int32_t offset) {
+	RowEditRead<EventsTurn> read = deluge::gui::shell_host::note_row_edits().change_euclidean_events(row, offset);
+	services::show_events(read);
+	return read;
+}
+RowEditRead<int32_t> change_note_repeat(project::RowAddress row, int32_t offset) {
+	RowEditRead<int32_t> read = deluge::gui::shell_host::note_row_edits().change_note_repeat(row, offset);
+	services::show_note_repeats(read);
+	return read;
+}
+std::optional<project::NoteRowAddress> create_row(project::PitchRow at) {
+	return services::made_row(deluge::gui::shell_host::note_row_edits().create_row(at));
+}
+} // namespace said
 
 /// @brief The audition column.
 constexpr uint8_t kAudition = kDisplayWidth + 1;
@@ -204,8 +238,8 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 		expect(positions(row)).to_equal(squares({2, 3, 14}));
 
-		deluge::gui::shell_host::change_note_row_length(selected(), -1);
-		deluge::gui::shell_host::change_note_row_length(selected(), -1);
+		(void)said::change_length(selected(), -1);
+		(void)said::change_length(selected(), -1);
 
 		expect(row->loopLengthIfIndependent()).to_equal(14 * square());
 		expect(positions(row)).to_equal(squares({2, 3}));
@@ -218,9 +252,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(kAudition, kRow, true)});
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 
-		deluge::gui::shell_host::change_note_row_length(selected(), -1);
-		deluge::gui::shell_host::change_note_row_length(selected(), -1);
-		deluge::gui::shell_host::change_note_row_length(selected(), 1);
+		(void)said::change_length(selected(), -1);
+		(void)said::change_length(selected(), -1);
+		(void)said::change_length(selected(), 1);
 
 		expect(row->loopLengthIfIndependent()).to_equal(15 * square());
 		expect(positions(row)).to_equal(squares({2, 3, 14}));
@@ -236,8 +270,8 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const auto rows = std::ssize(clip->noteRows);
 		expect(std::holds_alternative<project::PitchRow>(selected())).to_be_true();
 
-		deluge::gui::shell_host::change_note_row_length(selected(), -1);
-		deluge::gui::shell_host::change_note_row_length(selected(), -1);
+		(void)said::change_length(selected(), -1);
+		(void)said::change_length(selected(), -1);
 
 		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
 		const NoteRow* made = clip->getNoteRowForYNote(pitch);
@@ -255,7 +289,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(kAudition, 0, true)});
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(0));
 
-		deluge::gui::shell_host::change_note_row_length(selected(), -1);
+		(void)said::change_length(selected(), -1);
 
 		expect(row->loopLengthIfIndependent()).to_equal(15 * square());
 		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT)});
@@ -267,7 +301,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 
-		deluge::gui::shell_host::note_row_edits().rotate(selected(), 1);
+		expect(said::rotate(selected(), 1)).to_equal(deluge::ui::scenes::bind::RowEditRead<int32_t>{1});
 
 		expect(positions(row)).to_equal(squares({3, 4, 15}));
 		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::NOTEROW_HORIZONTAL_SHIFT)});
@@ -280,7 +314,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 		const std::string before = ne::model_digest();
 
-		deluge::gui::shell_host::note_row_edits().rotate(selected(), -1);
+		(void)said::rotate(selected(), -1);
 
 		expect(ne::model_digest()).to_equal(before);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Rotated left"});
@@ -292,7 +326,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 
-		deluge::gui::shell_host::note_row_edits().change_euclidean_events(selected(), 3);
+		(void)said::change_euclidean_events(selected(), 3);
 
 		// six events over sixteen squares, each at the square `n * 16 / 6` rounds down to
 		expect(positions(row)).to_equal(squares({0, 2, 5, 8, 10, 13}));
@@ -306,7 +340,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 		const std::string before = ne::model_digest();
 
-		deluge::gui::shell_host::note_row_edits().change_euclidean_events(selected(), 0);
+		(void)said::change_euclidean_events(selected(), 0);
 
 		expect(ne::model_digest()).to_equal(before);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Events: 3 of 16"});
@@ -318,7 +352,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 		const std::string before = ne::model_digest();
 
-		deluge::gui::shell_host::note_row_edits().change_note_repeat(address_at(kRow), 0);
+		(void)said::change_note_repeat(address_at(kRow), 0);
 
 		expect(ne::model_digest()).to_equal(before);
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Note repeats: 1"});
@@ -330,7 +364,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 
-		deluge::gui::shell_host::note_row_edits().change_note_repeat(address_at(kRow), 1);
+		(void)said::change_note_repeat(address_at(kRow), 1);
 
 		expect(positions(row)).to_equal(std::vector<int32_t>{2 * square(), 2 * square() + square() / 2, 3 * square(),
 		                                                     14 * square()});
@@ -343,7 +377,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(2, kRow, true), Step::press(ButtonId::YEnc, true)});
 		const std::string before = ne::model_digest();
 
-		deluge::gui::shell_host::note_row_edits().change_note_repeat(address_at(3), 1);
+		(void)said::change_note_repeat(address_at(3), 1);
 
 		expect(ne::model_digest()).to_equal(before);
 	});
@@ -354,7 +388,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		(void)run.popups();
 		const std::string before = ne::model_digest();
 
-		deluge::gui::shell_host::note_row_edits().change_note_repeat(address_at(kRow), 1);
+		(void)said::change_note_repeat(address_at(kRow), 1);
 
 		expect(ne::model_digest()).to_equal(before);
 		expect(run.popups().empty()).to_be_true();
@@ -368,7 +402,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const auto rows = std::ssize(clip->noteRows);
 		const std::string before = ne::model_digest();
 
-		const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::note_row_edits().create_row(
+		const std::optional<project::NoteRowAddress> made = said::create_row(
 		    {.clip = project::ClipId{clip->id()}, .pitch = pitch});
 
 		expect(made.has_value()).to_be_true();
@@ -393,7 +427,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const auto pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(kRow, currentSong));
 		const std::string before = ne::model_digest();
 
-		const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::note_row_edits().create_row(
+		const std::optional<project::NoteRowAddress> made = said::create_row(
 		    {.clip = project::ClipId{clip->id()}, .pitch = pitch});
 
 		expect(made).to_equal(std::optional{address_at(kRow)});
@@ -406,8 +440,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		const std::string before = ne::model_digest();
 
-		expect(deluge::gui::shell_host::note_row_edits()
-		           .create_row({.clip = project::ClipId{clip->id() + 1000}, .pitch = 64})
+		expect(said::create_row({.clip = project::ClipId{clip->id() + 1000}, .pitch = 64})
 		           .has_value())
 		    .to_be_false();
 		expect(ne::model_digest()).to_equal(before);
@@ -415,8 +448,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		ne::TwinRun kit{ne::SongKind::KIT};
 		kit.begin();
 		const std::string kit_before = ne::model_digest();
-		expect(deluge::gui::shell_host::note_row_edits()
-		           .create_row({.clip = project::ClipId{getCurrentInstrumentClip()->id()}, .pitch = 64})
+		expect(said::create_row({.clip = project::ClipId{getCurrentInstrumentClip()->id()}, .pitch = 64})
 		           .has_value())
 		    .to_be_false();
 		expect(ne::model_digest()).to_equal(kit_before);
@@ -483,9 +515,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const uint32_t square = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 		(void)run.popups();
 
-		deluge::gui::shell_host::note_row_edits().rotate(off, 1);
+		(void)said::rotate(off, 1);
 		deluge::gui::shell_host::note_row_edits().mute_pad(off);
-		deluge::gui::shell_host::note_row_edits().change_euclidean_events(off, 0);
+		(void)said::change_euclidean_events(off, 0);
 
 		expect(row->notes.tryGet(0)->pos).to_equal(first + static_cast<int32_t>(square));
 		expect(row->muted()).to_be_true();
@@ -509,9 +541,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		NoteRow* shown = deluge::bridge::row_at(*currentSong, scale_row);
 		(void)run.popups();
 
-		deluge::gui::shell_host::note_row_edits().rotate(accidental, 1);
+		(void)said::rotate(accidental, 1);
 		deluge::gui::shell_host::note_row_edits().mute_pad(accidental);
-		deluge::gui::shell_host::note_row_edits().change_euclidean_events(accidental, 0);
+		(void)said::change_euclidean_events(accidental, 0);
 
 		expect(hidden->notes.tryGet(0)->pos).to_equal(9 * static_cast<int32_t>(square));
 		expect(shown->notes.tryGet(0)->pos).to_equal(4 * static_cast<int32_t>(square));
@@ -772,11 +804,11 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const project::PitchRow pitch{.clip = project::ClipId{1}, .pitch = 64};
 		edits.made_rows[pitch] = row;
 
-		edits.change_length(row, -1, 0);
-		edits.rotate(pitch, 2);
-		edits.change_euclidean_events(row, 0);
-		edits.change_note_repeat(row, 1);
-		expect(edits.create_row(pitch)).to_equal(std::optional{row});
+		(void)edits.change_length(row, -1, 0);
+		(void)edits.rotate(pitch, 2);
+		(void)edits.change_euclidean_events(row, 0);
+		(void)edits.change_note_repeat(row, 1);
+		expect(edits.create_row(pitch).value()).to_equal(std::optional{row});
 		edits.mute_pad(row);
 		edits.scroll_rows({.clip_id = 1}, -1);
 

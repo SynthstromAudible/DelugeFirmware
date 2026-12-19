@@ -30,6 +30,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/input_lowering.h"
@@ -1062,14 +1063,14 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 			if (pressed && !auditioning && ports_->note_row_edits != nullptr) {
 				for (const std::optional<services::EditPress>& press : s->presses()) {
 					if (press.has_value()) {
-						ports_->note_row_edits->change_note_repeat(press->row, offset);
+						services::show_note_repeats(ports_->note_row_edits->change_note_repeat(press->row, offset));
 						break;
 					}
 				}
 			}
 			else if (auditioning && !pressed && ports_->note_row_edits != nullptr) {
 				if (const std::optional<services::SelectedRow> selected = selected_row()) {
-					ports_->note_row_edits->change_euclidean_events(selected->row, offset);
+					services::show_events(ports_->note_row_edits->change_euclidean_events(selected->row, offset));
 				}
 			}
 		}

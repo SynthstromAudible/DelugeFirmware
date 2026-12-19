@@ -8,6 +8,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
+#include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
 
@@ -23,12 +24,6 @@ struct MixedVelocities {
 
 /// @brief A velocity turn's read: none before it has seen a note, the one velocity its notes share, or mixed.
 using SeenVelocity = std::optional<std::variant<uint8_t, MixedVelocities>>;
-
-/// @brief The error a row turn ran into, as `base::notify::notice_error_code` takes it.
-struct TurnError {
-	int16_t code = 0;
-	bool operator==(const TurnError&) const = default;
-};
 
 /// @brief A probability, iterance or fill turn's read, after the turn.
 struct TurnValue {
@@ -80,7 +75,7 @@ public:
 	///        `PitchRow` gets its row first.
 	/// @return The row's value after the turn; none for a row the clip does not hold and cannot make, or a refused
 	///         change; the error when the change ran out of memory.
-	virtual std::expected<std::optional<TurnValue>, TurnError>
+	virtual std::expected<std::optional<TurnValue>, ErrorCode>
 	change_row(project::RowAddress row, project::RowParamChange change, TurnWrite write) = 0;
 	/// @brief Set @p row's play direction; a `PitchRow` gets its row first.
 	virtual void set_row_direction(project::RowAddress row, project::SequenceDirection direction) = 0;

@@ -39,6 +39,7 @@
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_turns.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_grid.h"
@@ -357,7 +358,7 @@ std::optional<Result> InstrumentClipScene::note_row_editor_horizontal(int8_t off
 			return std::nullopt; // the screen's scroll or zoom
 		}
 		else if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->rotate(selected->row, offset);
+			services::show_rotation(ports_->note_row_edits->rotate(selected->row, offset));
 		}
 		return repainted();
 	}

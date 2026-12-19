@@ -30,6 +30,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_turns.h"
+#include "ui/scenes/services/row_edit_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
@@ -150,8 +151,8 @@ bool InstrumentClipScene::make_press_row(PressRow& at, uint32_t start, project::
 		ports_->note_holds->press_without_row(clip);
 		return false;
 	}
-	at.row = ports_->note_row_edits->create_row(
-	    project::PitchRow{.clip = project::ClipId{clip.clip_id}, .pitch = fact->note});
+	at.row = services::made_row(ports_->note_row_edits->create_row(
+	    project::PitchRow{.clip = project::ClipId{clip.clip_id}, .pitch = fact->note}));
 	return at.row.has_value();
 }
 
@@ -430,7 +431,7 @@ bool InstrumentClipScene::held_y_button(bool on) {
 		for (const std::optional<services::EditPress>& p : s->presses()) {
 			if (p) {
 				// The repeat shown; nothing changes.
-				ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, 0);
+				services::show_note_repeats(ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, 0));
 				break;
 			}
 		}
@@ -449,7 +450,8 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 		if ((row_editor || (!s->auditioning() && !state_.session_held)) && ports_->note_row_edits != nullptr) {
 			for (const std::optional<services::EditPress>& p : s->presses()) {
 				if (p) {
-					ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, offset);
+					services::show_note_repeats(
+					    ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, offset));
 					break;
 				}
 			}
