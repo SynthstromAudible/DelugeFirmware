@@ -143,6 +143,24 @@ constexpr SidJob kSidJobs[] = {
      .second_heard = false,
      .sync = false,
      .ring = false},
+    {.name = "sid_st_6581",
+     .wave = Wave::SAW_TRIANGLE,
+     .chip = Chip::MOS6581,
+     .second_heard = false,
+     .sync = false,
+     .ring = false},
+    {.name = "sid_pt_8580",
+     .wave = Wave::PULSE_TRIANGLE,
+     .chip = Chip::MOS8580,
+     .second_heard = false,
+     .sync = false,
+     .ring = false},
+    {.name = "sid_ps_8580",
+     .wave = Wave::PULSE_SAW,
+     .chip = Chip::MOS8580,
+     .second_heard = false,
+     .sync = false,
+     .ring = false},
     {.name = "sid_pst_8580",
      .wave = Wave::PULSE_SAW_TRIANGLE,
      .chip = Chip::MOS8580,
@@ -204,6 +222,7 @@ constexpr ChipJob kChipJobs[] = {
 struct FilteredSidJob {
 	SidJob job;
 	SidFilterMode filter;
+	bool configure_each_block = false; ///< As a voice does (render_sid())
 };
 constexpr FilteredSidJob kFilteredSidJobs[] = {
     {{.name = "sid_saw_f6581",
@@ -227,6 +246,22 @@ constexpr FilteredSidJob kFilteredSidJobs[] = {
       .sync = false,
       .ring = false},
      SidFilterMode::MOS6581},
+    {{.name = "sid_saw_f6581_cfg",
+      .wave = Wave::SAW,
+      .chip = Chip::MOS6581,
+      .second_heard = false,
+      .sync = false,
+      .ring = false},
+     SidFilterMode::MOS6581,
+     true},
+    {{.name = "sid_saw_f8580_cfg",
+      .wave = Wave::SAW,
+      .chip = Chip::MOS8580,
+      .second_heard = false,
+      .sync = false,
+      .ring = false},
+     SidFilterMode::MOS8580,
+     true},
 };
 
 constexpr FpChipJob kFpChipJobs[] = {
@@ -264,7 +299,7 @@ int main() {
 			report(job.name, pitch, hz, render_chip(job, hz));
 		}
 		for (const FilteredSidJob& job : kFilteredSidJobs) {
-			report(job.job.name, pitch, hz, render_sid(job.job, hz, job.filter));
+			report(job.job.name, pitch, hz, render_sid(job.job, hz, job.filter, job.configure_each_block));
 		}
 		for (const FpChipJob& job : kFpChipJobs) {
 			report(job.name, pitch, hz, render_fp_chip(job, hz));
@@ -283,6 +318,11 @@ int main() {
 	for (int i = 0; i < 4; i++) {
 		std::printf("  chip heap, %-22s  %7d bytes\n", names[i], chip_heap_bytes(samplings[i]));
 	}
+	std::printf("SID filter\n");
+	std::printf("  configure(), 6581                  %7lu instructions a call\n",
+	            static_cast<unsigned long>(sid_filter_configure_instructions(SidFilterMode::MOS6581)));
+	std::printf("  configure(), 8580                  %7lu instructions a call\n",
+	            static_cast<unsigned long>(sid_filter_configure_instructions(SidFilterMode::MOS8580)));
 	std::printf("reSIDfp\n");
 	std::printf("  sizeof(SID)                        %7d bytes\n", fp.sid_object_bytes);
 	std::printf("  first chip, with the shared tables %7d bytes\n", fp.first_heap_bytes);

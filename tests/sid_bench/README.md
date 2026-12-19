@@ -34,7 +34,9 @@ left out of the count.
 | `va_saw`, `va_saw_square`, `va_saw_sync` | The VA engine's oscillators only, band limited: `render_part()` as a voice's unison part calls it |
 | `parts_voice…` | One Deluge voice's share of reSID: one `Voice` (oscillator and envelope) clocked once per sample. Optionally its own `Filter`, and a second `Voice` as a sync master |
 | `chip_…` | A whole `SID`, using `SID::clock(delta_t, buf, n)` in each of reSID's four sampling methods |
+| `sid_…` | The SID synth mode's oscillators only, band limited: `sid::render_pair()` as a voice's unison part calls it. `st`, `pt`, `ps` and `pst` are the combined waves (saw+triangle, pulse+triangle, pulse+saw, all three), on the chip named |
 | `sid_saw_f6581`, `sid_saw_f8580`, `sid_saw_pulse_f6581` | One SID synth voice whole: its oscillators, then the SID filter (`dsp/filter/sid_filter.h`) at FC 512 and res 8, at the level a voice reaches the filter |
+| `sid_saw_f6581_cfg`, `sid_saw_f8580_cfg` | The same, the filter set up again every block (`configure()`) with its cutoff moving, as a voice's is while an envelope, LFO or knob moves its cutoff |
 | `fp…` | A whole chip in [reSIDfp](https://github.com/libsidplayfp/libresidfp) (libresidfp, December 2026), `SID::clock(buf, n)`, decimating (`dec`) or resampling (`res`) |
 
 ## Results
@@ -50,9 +52,9 @@ In the tables below, each figure is instructions per output sample (the `per smp
 | `va_saw_sync` | 11.8 | 28.9 |
 
 **The SID synth mode's oscillators** (`sid::render_pair()`, one voice's unison part), before and after the plain
-waves moved onto the VA engine's driver (`src/dsp/fixed/osc/sid/cores.h`). Noise and the combined waves
-(`sid_pst_8580`) still use the SID's own renderer, so they don't change. Both versions render the same audio: the
-largest difference between them is 96 dB below the signal.
+waves moved onto the VA engine's driver (`src/dsp/fixed/osc/sid/cores.h`). Both versions render the same audio: the
+largest difference between them is 96 dB below the signal. Noise and the combined waves still use the SID's own
+renderer: they're in the next table.
 
 | Render | 110 Hz before | 110 Hz after | 1760 Hz before | 1760 Hz after |
 |---|---:|---:|---:|---:|
@@ -62,8 +64,16 @@ largest difference between them is 96 dB below the signal.
 | `sid_saw_pulse` (both heard) | 75.6 | 12.2 | 79.0 | 23.9 |
 | `sid_saw_sync` | 74.3 | 7.8 | 76.1 | 14.7 |
 | `sid_triangle_ring` | 83.7 | 9.0 | 85.5 | 11.3 |
-| `sid_noise` | 55.2 | 55.2 | 71.9 | 71.9 |
-| `sid_pst_8580` | 166.8 | 166.9 | 171.0 | 171.1 |
+
+**Noise and the combined waves** (the SID's own renderer, `src/dsp/fixed/osc/sid/oscillator.cpp`)
+
+| Render | 110 Hz | 1760 Hz |
+|---|---:|---:|
+| `sid_noise` | 55.2 | 71.9 |
+| `sid_st_6581` | 137.5 | 137.5 |
+| `sid_pt_8580` | 223.9 | 228.8 |
+| `sid_ps_8580` | 166.9 | 171.2 |
+| `sid_pst_8580` | 166.9 | 171.1 |
 
 **reSID parts for one Deluge voice**
 
@@ -94,6 +104,13 @@ largest difference between them is 96 dB below the signal.
 | `sid_saw_f8580` | 25.0 | 27.9 |
 | `sid_saw_f6581` | 46.0 | 48.9 |
 | `sid_saw_pulse_f6581` (both oscillators) | 52.5 | 64.2 |
+| `sid_saw_f8580_cfg` (set up every block) | 29.8 | 32.7 |
+| `sid_saw_f6581_cfg` (set up every block) | 50.2 | 53.0 |
+
+Setting the filter up (`configure()`) costs 500 instructions a call on the 6581 and 610 on the 8580. A voice's filter
+is set up again in each block where one of its settings has changed (`FilterSet::setConfig` skips it otherwise): with
+an envelope, LFO or knob moving the cutoff, every block. Then it costs more the shorter the blocks: about 4–5
+instructions a sample at the 128-sample blocks here, and twice that at 64. With the filter's settings still, nothing.
 
 **A whole reSIDfp chip**
 

@@ -35,6 +35,14 @@ struct SidJob {
 /// The SID filter (dsp/filter/sid_filter.h) on the render, or none
 enum class SidFilterMode { NONE, MOS6581, MOS8580 };
 
-Run render_sid(const SidJob& job, float hz, SidFilterMode filter = SidFilterMode::NONE);
+/// @param configure_each_block Set the filter up again every block, its cutoff moving, as a voice's is while an
+/// envelope, LFO or knob moves its cutoff (FilterSet::setConfig sets it up again only when a setting has changed).
+/// Otherwise once, before the render
+Run render_sid(const SidJob& job, float hz, SidFilterMode filter = SidFilterMode::NONE,
+               bool configure_each_block = false);
+
+/// What one call to the SID filter's configure() costs, in instructions: the average over cutoffs, resonances and
+/// morphs across their ranges
+uint32_t sid_filter_configure_instructions(SidFilterMode filter);
 
 } // namespace sid_bench

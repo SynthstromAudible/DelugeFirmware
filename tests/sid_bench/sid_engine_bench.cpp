@@ -37,22 +37,34 @@ sid::Scratch scratch;
 
 } // namespace
 
-Run render_sid(const SidJob& job, float hz, SidFilterMode filter) {
+namespace {
+
+/// The frequency param's value at FC @p fc: the knob for it is fc / 2047 of 50, and the param there
+/// 4,000,000 · 2^((knob − 25) / 50 · 11.2)
+q31_t frequency_at(float fc) {
+	const float knob = fc / 2047.f * 50.f;
+	return static_cast<q31_t>(4000000.f * std::exp2((knob - 25.f) / 50.f * 11.2f));
+}
+
+FilterMode mode_of(SidFilterMode filter) {
+	return filter == SidFilterMode::MOS8580 ? FilterMode::SID_8580 : FilterMode::SID_6581;
+}
+
+} // namespace
+
+Run render_sid(const SidJob& job, float hz, SidFilterMode filter, bool configure_each_block) {
 	const auto increment = static_cast<uint32_t>(hz / kSampleRate * 0x1p32f);
 	// Through the filter, the level a full-level oscillator reaches it at in a voice (its peak about 0.0162 of full
 	// scale), which is what the 6581's distortion goes by; without, full scale as before
 	const bool filtered = filter != SidFilterMode::NONE;
+	constexpr auto kResonance = static_cast<q31_t>(8.f / 15.f * 0x1p29f);
 	const float gain = filtered ? 0.0162f * 0x1p31f : 0x1p29f;
 	deluge::dsp::filter::SidFilter sidFilter;
 	if (filtered) {
 		sidFilter.reset(false);
 		sidFilter.dryFade = 0.f;
-		// FC 512 and res 8, as the reSID renders: the knob for FC 512 is 512 / 2047 of 50, and the frequency param
-		// there 4,000,000 · 2^((knob − 25) / 50 · 11.2)
-		const float knob = 512.f / 2047.f * 50.f;
-		const auto frequency = static_cast<q31_t>(4000000.f * std::exp2((knob - 25.f) / 50.f * 11.2f));
-		sidFilter.configure(frequency, static_cast<q31_t>(8.f / 15.f * 0x1p29f),
-		                    filter == SidFilterMode::MOS8580 ? FilterMode::SID_8580 : FilterMode::SID_6581, 0, 0);
+		// FC 512 and res 8, as the reSID renders
+		sidFilter.configure(frequency_at(512.f), kResonance, mode_of(filter), 0, 0);
 	}
 	std::array<sid::OscillatorState, 2> states{sid::OscillatorState::starting_at(0),
 	                                           sid::OscillatorState::starting_at(0)};
@@ -92,6 +104,11 @@ Run render_sid(const SidJob& job, float hz, SidFilterMode filter) {
 		const uint32_t start = counter();
 		sid::render_pair(oscillators, job.sync, out, sid::Output::REPLACE, scratch);
 		if (filtered) {
+			if (configure_each_block) {
+				// FC 400 to 1196 and back down, a step a block
+				sidFilter.configure(frequency_at(400.f + (static_cast<float>(b % 200) * 4.f)), kResonance,
+				                    mode_of(filter), 0, 0);
+			}
 			sidFilter.filterMono(block, block + kBlock);
 		}
 		instructions += counter() - start;
@@ -102,6 +119,21 @@ Run render_sid(const SidJob& job, float hz, SidFilterMode filter) {
 		}
 	}
 	return {.instructions = instructions, .audio = audio};
+}
+
+uint32_t sid_filter_configure_instructions(SidFilterMode filter) {
+	deluge::dsp::filter::SidFilter sidFilter;
+	sidFilter.reset(false);
+	constexpr int kCalls = 1024;
+	uint32_t instructions = 0;
+	for (int i = 0; i < kCalls; i++) {
+		// FC, resonance and morph each across their ranges
+		const q31_t frequency = frequency_at(static_cast<float>(i * 2));
+		const uint32_t start = counter();
+		sidFilter.configure(frequency, i << 19, mode_of(filter), i << 21, 0);
+		instructions += counter() - start;
+	}
+	return instructions / kCalls;
 }
 
 } // namespace sid_bench
