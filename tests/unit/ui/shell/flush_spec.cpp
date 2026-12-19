@@ -1,8 +1,5 @@
 #include "base/notify/dirty_set.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -29,7 +26,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

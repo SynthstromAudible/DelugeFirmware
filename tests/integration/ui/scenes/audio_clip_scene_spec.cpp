@@ -66,7 +66,6 @@
 #include "support/audio_clip_answers.h"
 #include "support/card_access.h"
 #include "support/menu_context.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -105,7 +104,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

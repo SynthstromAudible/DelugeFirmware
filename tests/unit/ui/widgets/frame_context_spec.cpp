@@ -1,6 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/frame_context.h"
@@ -31,7 +30,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

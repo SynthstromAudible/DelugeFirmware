@@ -3,7 +3,6 @@
 /// @brief An instrument clip's sidebar as a clip view draws it (`InstrumentClipView::renderSidebar`), from what the
 ///        clip port says of the clip and what the note-edit session holds.
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -12,7 +11,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::services {
 

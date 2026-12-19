@@ -58,7 +58,6 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "libdeluge/board.h"
 #include "support/slicer_host_open.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -120,7 +119,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

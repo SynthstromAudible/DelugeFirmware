@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
@@ -15,7 +14,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

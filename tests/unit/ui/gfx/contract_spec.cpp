@@ -7,8 +7,6 @@
 #define NDEBUG 1
 #endif
 
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/gfx/oled/canvas.h"
 #include <cassert>
 #include <cstdint>
@@ -25,7 +23,7 @@
 #endif
 
 import deluge.base.contract;
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 using deluge::ui::gfx::Color;
 

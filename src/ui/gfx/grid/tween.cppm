@@ -1,10 +1,13 @@
-#pragma once
-#include "ui/gfx/grid/pad_grid.h"
+/// @file
+/// @brief The grid's tweens and transitions (fade, scroll, zoom, explode, expand/collapse) and `composite`.
+
+export module deluge.ui.gfx.grid.tween;
 import std.compat;
 
-import deluge.ui.gfx.color;
+export import :composite;
+export import deluge.ui.gfx.grid.pad_grid;
 
-namespace deluge::ui::gfx::grid {
+export namespace deluge::ui::gfx::grid {
 // Pure frame→frame transitions. The caller owns timing; `out` must share `dims()` with the inputs
 // -- a precondition, checked with `deluge::base::expects` in each function, because a
 // mismatch indexes one of the grids past its own extent.
@@ -161,7 +164,7 @@ void smear_scroll_vertical(const PadGrid& from, const PadGrid& incoming, int32_t
 /// @param to     The complementary frame -- see above.
 /// @param params Zoom parameters; see ZoomParams.
 /// @param out    Destination; must share `dims()` with `from` and `to`. Left fully dirty.
-constexpr int32_t kMaxZoomMagnitude = 5;
+inline constexpr int32_t kMaxZoomMagnitude = 5;
 struct ZoomParams {
 	/// Zoom level (ticks per square) `from` is at.
 	int32_t old_zoom;

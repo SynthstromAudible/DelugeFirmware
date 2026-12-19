@@ -1,8 +1,7 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/frame.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 /// @file
 /// @brief A snapshot of the main pads, painted back as it was taken.

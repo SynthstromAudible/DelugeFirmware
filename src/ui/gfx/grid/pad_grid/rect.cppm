@@ -1,7 +1,10 @@
-#pragma once
+/// @file
+/// @brief `Rect`: a rectangle of pads.
+
+export module deluge.ui.gfx.grid.pad_grid:rect;
 import std.compat;
 
-namespace deluge::ui::gfx::grid {
+export namespace deluge::ui::gfx::grid {
 /// @brief Rectangle in pad units (columns, rows).
 ///
 /// Same shape as ui::gfx::oled::Rect; kept separate so the two gfx libraries stay independent.

@@ -23,7 +23,6 @@
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
@@ -66,7 +65,6 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/views/grid/waveform.h"
 
@@ -74,6 +72,7 @@ import std.compat;
 
 import deluge.base.bits;
 import deluge.music.core;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::audio_clip {
 

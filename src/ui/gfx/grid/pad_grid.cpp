@@ -1,4 +1,4 @@
-#include "ui/gfx/grid/pad_grid.h"
+module deluge.ui.gfx.grid.pad_grid;
 import std.compat;
 
 import deluge.base.contract;

@@ -1,5 +1,4 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/frame_context.h"
@@ -13,6 +12,8 @@
 
 #include <cstdint>
 #include <string>
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::test {
 

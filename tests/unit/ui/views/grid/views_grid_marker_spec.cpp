@@ -1,4 +1,3 @@
-#include "ui/gfx/grid/rect.h"
 #include "ui/views/grid/marker.h"
 #include "ui/views/grid/waveform.h"
 #include "ui/widgets/grid/frame.h"
@@ -14,7 +13,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::views::oled::test::break_peaks;

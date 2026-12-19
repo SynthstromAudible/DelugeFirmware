@@ -76,9 +76,10 @@
 
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
-#include "ui/gfx/grid/pad_grid.h" // kMaxGridCols / kMaxGridRows -- the widest pad grid to sweep
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::menu {
 

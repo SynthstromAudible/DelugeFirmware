@@ -1,11 +1,10 @@
 #include "ui/widgets/grid/row_collapse.h"
 
-#include "ui/gfx/grid/tween.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 namespace deluge::ui::widgets::grid {
 

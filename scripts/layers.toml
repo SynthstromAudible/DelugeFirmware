@@ -445,10 +445,16 @@ prefix = "ui/gfx/color/"
 may_include = ["base/bits/", "base/small_tables.h"]
 
 [[library]]
-name = "ui-gfx-grid"
-root = "src/ui/gfx/grid"
-prefix = "ui/gfx/grid/"
-may_include = ["base/contract/", "base/bits/", "base/small_tables.h", "ui/gfx/color/"]
+name = "ui-gfx-grid-pad-grid"
+root = "src/ui/gfx/grid/pad_grid"
+prefix = "ui/gfx/grid/pad_grid/"
+may_include = ["base/contract/", "ui/gfx/color/"]
+
+[[library]]
+name = "ui-gfx-grid-tween"
+root = "src/ui/gfx/grid/tween"
+prefix = "ui/gfx/grid/tween/"
+may_include = ["base/contract/", "base/bits/", "base/small_tables.h", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
 
 # Rules: a forbidden include pattern, counted per file. A count above its baseline row (zero when there is none)
 # fails.

@@ -1,11 +1,10 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/markers.h"
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 /// @file
 /// @brief A sample's four markers over its waveform on the main pads.

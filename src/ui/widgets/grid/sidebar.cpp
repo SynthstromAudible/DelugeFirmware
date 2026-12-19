@@ -1,11 +1,10 @@
 #include "ui/widgets/grid/sidebar.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::widgets::grid {
 

@@ -84,7 +84,6 @@
 ///          its port is `InputLowering::set_sd_busy`, which is not an `Action` and is not this scene's to file.
 
 #include "project/sample_marker.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/peak_retry.h"
@@ -105,12 +104,11 @@
 
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 namespace deluge::synth {
 struct SourceRange;

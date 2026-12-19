@@ -4,7 +4,6 @@
 
 #include "project/device_settings.h"
 #include "project/setting_group.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "project/track_kind.h"
@@ -26,7 +25,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::audio_clip {
 

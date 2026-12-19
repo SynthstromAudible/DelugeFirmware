@@ -44,7 +44,6 @@
 #include "model/song/song.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -55,7 +54,7 @@
 #include "project/topology/ids.h"
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::gui::ui {
 

@@ -25,7 +25,6 @@
 #include "gui/ui/shell_host/lister.h"
 #include "model/song/song.h"
 #include "storage/load/song_browser_seams.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
@@ -69,7 +68,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace {
 

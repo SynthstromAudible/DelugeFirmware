@@ -1,8 +1,12 @@
-#pragma once
-#include "ui/gfx/grid/pad_grid.h"
+/// @file
+/// @brief `composite`: one grid drawn over another.
+
+export module deluge.ui.gfx.grid.tween:composite;
 import std.compat;
 
-namespace deluge::ui::gfx::grid {
+import deluge.ui.gfx.grid.pad_grid;
+
+export namespace deluge::ui::gfx::grid {
 
 /// @brief How composite() combines one `PadGrid` "overlay" onto another "base".
 ///

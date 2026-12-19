@@ -1,6 +1,5 @@
 #include "ui/views/grid/note_grid.h"
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
@@ -9,7 +8,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::views::grid {
 

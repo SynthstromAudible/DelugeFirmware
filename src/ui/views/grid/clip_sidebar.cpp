@@ -1,13 +1,12 @@
 #include "ui/views/grid/clip_sidebar.h"
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/row_blink.h"
 #include "ui/widgets/grid/sidebar.h"
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::views::grid {
 

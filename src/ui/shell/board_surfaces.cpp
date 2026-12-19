@@ -3,7 +3,6 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/led_frame.h"
@@ -12,7 +11,7 @@
 #include <cstddef>
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::shell {
 

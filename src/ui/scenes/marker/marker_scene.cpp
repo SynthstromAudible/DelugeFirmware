@@ -12,8 +12,6 @@
 #include "project/song.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -43,7 +41,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 namespace deluge::ui::scenes::marker {
 

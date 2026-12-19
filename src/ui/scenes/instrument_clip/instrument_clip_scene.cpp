@@ -6,7 +6,6 @@
 #include "base/notify/notice_queue.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -30,6 +29,8 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::instrument_clip {
 

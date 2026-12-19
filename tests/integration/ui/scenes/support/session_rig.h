@@ -29,7 +29,6 @@
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "storage/load/instrument_load.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
@@ -87,7 +86,7 @@
 #include <utility>
 #include <vector>
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 /// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
 ///       `isButtonPressed` / `isShiftButtonPressed` read.

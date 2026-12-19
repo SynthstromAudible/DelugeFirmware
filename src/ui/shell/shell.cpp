@@ -3,8 +3,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
 #include "ui/shell/notices.h"
@@ -23,7 +21,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 namespace deluge::ui::shell {
 

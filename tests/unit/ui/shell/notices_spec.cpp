@@ -1,5 +1,4 @@
 #include "base/notify/notice_queue.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
@@ -29,7 +28,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

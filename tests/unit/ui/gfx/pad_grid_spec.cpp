@@ -1,13 +1,12 @@
 #include "support/grid_state.h"
 #include "support/printers/color_printer.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/golden.h"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

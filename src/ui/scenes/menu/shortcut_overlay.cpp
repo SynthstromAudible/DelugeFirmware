@@ -23,7 +23,6 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -36,7 +35,7 @@
 #include "ui/widgets/core/input.h"
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::menu {
 

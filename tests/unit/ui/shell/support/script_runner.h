@@ -6,7 +6,6 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -40,7 +39,7 @@
 
 #include "cppspec.hpp"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 #ifndef UI_SCRIPTS_DIR
 #error "UI_SCRIPTS_DIR must be defined by CMake"

@@ -1,5 +1,3 @@
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/views/grid/zoom_slide.h"
 #include "ui/widgets/grid/zoom_transition.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -11,7 +9,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 using deluge::ui::gfx::Color;
 

@@ -3,7 +3,6 @@
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/performance/performance_state.h"
@@ -24,7 +23,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::performance {
 

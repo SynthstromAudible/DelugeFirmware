@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/scroll_transition.h"
 
 #include "support/printers/color_printer.h"
@@ -10,7 +9,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

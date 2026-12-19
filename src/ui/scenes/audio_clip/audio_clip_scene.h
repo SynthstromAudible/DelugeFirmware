@@ -53,7 +53,6 @@
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -70,7 +69,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::project {
 struct DocClip;

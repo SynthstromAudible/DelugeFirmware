@@ -1,6 +1,5 @@
 #pragma once
 #include "libdeluge/board.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
@@ -11,7 +10,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::shell {
 

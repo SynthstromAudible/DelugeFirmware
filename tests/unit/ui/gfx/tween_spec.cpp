@@ -1,8 +1,6 @@
 #include "support/grid_state.h"
 #include "support/printers/color_printer.h"
 #include "tween_oracle.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/tween.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +9,7 @@
 #include "support/golden.h"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.tween;
 
 using deluge::ui::gfx::Color;
 

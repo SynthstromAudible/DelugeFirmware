@@ -1,6 +1,4 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/repaint_gate.h"
@@ -8,7 +6,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::widgets::grid {
 
@@ -82,7 +80,7 @@ inline constexpr core::PadMask kNoPadsHeld{};
 ///
 /// Coordinates are *local*: `(0, 0)` is the frame's own corner. The root frame spans the whole
 /// `PadGrid`, sidebar included -- `GridDimensions::cols()` is `main_cols + sidebar_cols` and
-/// `PadGrid::at(x, y)` addresses that one range (ui/gfx/grid/pad_grid.h), so on a Deluge the columns
+/// `PadGrid::at(x, y)` addresses that one range (`deluge.ui.gfx.grid.pad_grid`), so on a Deluge the columns
 /// are `x = 0..15` for the main pads and `x = 16..17` for the two sidebar columns, in one
 /// coordinate space. Nothing here treats the sidebar specially; a sidebar component simply opens
 /// a `region` over `{16, 0, 2, rows}`.

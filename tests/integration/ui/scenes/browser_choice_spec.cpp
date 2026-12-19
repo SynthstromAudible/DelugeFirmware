@@ -50,7 +50,6 @@
 #include "project/note_probability.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -134,7 +133,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

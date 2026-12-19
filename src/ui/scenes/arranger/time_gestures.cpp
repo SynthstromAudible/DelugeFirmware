@@ -4,7 +4,6 @@
 ///        and at playback's end; the zoom and scroll slides.
 
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
@@ -33,6 +32,7 @@ import std.compat;
 
 import deluge.base.bits;
 import deluge.music.note_length;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::arranger {
 

@@ -1,10 +1,7 @@
-#include "ui/gfx/grid/composite.h"
-
-#include "ui/gfx/grid/pad_grid.h"
+module deluge.ui.gfx.grid.tween;
 import std.compat;
 
 import deluge.base.contract;
-import deluge.ui.gfx.color;
 
 namespace deluge::ui::gfx::grid {
 
@@ -42,7 +39,7 @@ Color blend_cell(Color base, Color overlay, BlendMode mode) {
 } // namespace
 
 void composite(const PadGrid& base, const PadGrid& overlay, BlendMode mode, PadGrid& out) {
-	// GridDimensions::operator== (ui/gfx/grid/pad_grid.h) is exactly "do these three grids share one
+	// GridDimensions::operator== is exactly "do these three grids share one
 	// shape" -- the precondition every cell access below relies on to stay in range.
 	deluge::base::expects(base.dims() == overlay.dims());
 	deluge::base::expects(base.dims() == out.dims());

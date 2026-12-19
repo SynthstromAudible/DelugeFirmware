@@ -31,8 +31,6 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -66,6 +64,8 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::browser {
 

@@ -1,4 +1,3 @@
-#include "ui/gfx/grid/rect.h"
 #include "ui/views/grid/audio_clip.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/scroll_slide.h"
@@ -17,7 +16,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

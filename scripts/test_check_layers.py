@@ -1032,11 +1032,24 @@ class RealTable(unittest.TestCase):
             1,
         )
         self.assertEqual(
-            len(self.library_found("ui-gfx-grid", '#include "ui/gfx/oled/canvas.h"\n')),
+            len(
+                self.library_found(
+                    "ui-gfx-grid-tween", '#include "ui/gfx/oled/canvas.h"\n'
+                )
+            ),
             1,
         )
         self.assertEqual(
-            self.library_found("ui-gfx-grid", '#include "base/small_tables.h"\n'), []
+            self.library_found("ui-gfx-grid-tween", '#include "base/small_tables.h"\n'),
+            [],
+        )
+        self.assertEqual(
+            len(
+                self.library_found(
+                    "ui-gfx-grid-pad-grid", "import deluge.ui.gfx.grid.tween;\n"
+                )
+            ),
+            1,
         )
 
     def test_a_grid_view_includes_only_the_grid_toolkit(self):

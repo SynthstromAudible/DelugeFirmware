@@ -49,7 +49,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/load/instrument_load.h"
 #include "storage/storage_manager.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -89,7 +88,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

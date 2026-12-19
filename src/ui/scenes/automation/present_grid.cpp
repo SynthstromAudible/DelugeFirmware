@@ -4,8 +4,6 @@
 ///        sidebar.
 
 #include "project/param_address.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "ui/scenes/automation/context.h"
@@ -33,7 +31,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::automation {
 

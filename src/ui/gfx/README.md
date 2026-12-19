@@ -2,8 +2,8 @@
 
 Pure drawing primitives for the Deluge UI stack.
 
-Rules (the includes enforced by `scripts/check_layers.py`, as the `gfx`, `gfx-oled` and `gfx-grid`
-libraries in `scripts/layers.toml`):
+Rules (the includes enforced by `scripts/check_layers.py`, as the `ui-gfx`, `ui-gfx-oled`, `ui-gfx-color`,
+`ui-gfx-grid-pad-grid` and `ui-gfx-grid-tween` libraries in `scripts/layers.toml`):
 - May include only `ui/gfx/**`, the C/C++ standard library, `deluge.base.contract`, `deluge.base.bits` and
   `base/small_tables.h`.
 - No mutable globals. No heap allocation in drawing paths.
@@ -42,7 +42,7 @@ icons) clip vertically with one precomputed bit mask per page rather than a per-
 
 ## `ui::gfx::grid::Rect`: splits and inset
 
-`split_rows(at)`/`split_cols(at)` (`ui/gfx/grid/rect.h`) split into a `(before, after)` pair at a
+`split_rows(at)`/`split_cols(at)` (`deluge.ui.gfx.grid.pad_grid`'s `Rect`) split into a `(before, after)` pair at a
 single row/column position `at` -- the same two-way-at-a-position shape as `ui::gfx::oled::Rect`'s
 siblings (`split_rows`/`split_cols`, `oled/geometry.h`, used in `vu` (`ui/widgets/oled/misc.cpp`) as
 `rect.split_rows(rect.h / 2)`) and the SDK's `deluge-grid-toolkit::Frame::split_rows`/`split_cols`
@@ -53,7 +53,7 @@ its per-side `Insets`; nothing in the grid toolkit needs asymmetric insets yet.
 
 ## `ui::gfx::grid::composite`
 
-`composite(base, overlay, mode, out)` (`ui/gfx/grid/composite.{h,cpp}`) flattens one `PadGrid`
+`composite(base, overlay, mode, out)` (`deluge.ui.gfx.grid.tween`'s `:composite`) flattens one `PadGrid`
 overlay onto another per a `BlendMode`, writing into `out` (which may alias `base`) and marking
 only the rows of `out` whose colour actually changed dirty. Ported from
 `deluge-grid-toolkit::layer` (its `BlendMode` enum and `apply_layer`), whose `GridLayer` cells are
@@ -74,8 +74,8 @@ dirty-row marking and in-place aliasing, and freezes a golden `.state` per mode
 
 ## `ui::gfx::grid` tweens
 
-`ui/gfx/grid/tween.{h,cpp}`: pure `from -> to` frame transitions over `PadGrid`; the caller owns
-timing and calls one of these once per tick with its own progress parameter. `fade`,
+`deluge.ui.gfx.grid.tween` (`ui/gfx/grid/tween.{cppm,cpp}`): pure `from -> to` frame transitions over
+`PadGrid`; the caller owns timing and calls one of these once per tick with its own progress parameter. `fade`,
 `scroll_horizontal`/`scroll_vertical`, `grey_out`, `smear_scroll_horizontal`/`smear_scroll_vertical`, `zoom`,
 `explode` and `expand_collapse` are the set legacy's `hid/led/pad_leds.cpp` animates:
 

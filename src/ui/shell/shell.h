@@ -2,7 +2,6 @@
 #include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/loading_scene.h"
 #include "ui/shell/mirror.h"
@@ -21,6 +20,8 @@
 #include "ui/widgets/grid/effects.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::shell {
 

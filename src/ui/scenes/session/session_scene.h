@@ -12,7 +12,6 @@
 
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -36,7 +35,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::project {
 class Song;

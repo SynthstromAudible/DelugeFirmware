@@ -6,7 +6,6 @@
 #include "support/shell_host_ui_rig.h"
 
 #include "support/printers/color_printer.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -19,7 +18,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

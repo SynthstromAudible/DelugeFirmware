@@ -3,7 +3,6 @@
 
 #include "project/device_settings.h"
 #include "project/note_address.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
@@ -30,7 +29,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::instrument_clip {
 

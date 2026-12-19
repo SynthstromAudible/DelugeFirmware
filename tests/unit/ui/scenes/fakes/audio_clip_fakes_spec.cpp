@@ -4,7 +4,6 @@
 ///        what it does with no ports installed, and the waveform it reads and paints.
 
 #include "project/clip_address.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -49,7 +48,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

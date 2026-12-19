@@ -50,7 +50,7 @@ void copyOledPage(std::span<const uint8_t> src, std::span<uint8_t> dest, int32_t
 /// free: the guest's `Main` surface cannot simply *be* `OLED::main`'s storage, and the grid
 /// surface's rows cannot alias `PadLEDs::image` through `PadGrid::row(y)`. Neither half works:
 ///
-///  - The **grid cannot alias at all.** `PadGrid` (`ui/gfx/grid/pad_grid.h`) stores
+///  - The **grid cannot alias at all.** `PadGrid` (`deluge.ui.gfx.grid.pad_grid`) stores
 ///    `cells_[kMaxGridRows][kMaxGridCols]` inline -- a 32-column row stride -- while
 ///    `PadLEDs::image` (`hid/led/pad_leds.h`) is `[kDisplayHeight][kDisplayWidth +
 ///    kSideBarWidth]`, an 18-column stride. The strides differ, the storage is a member rather than

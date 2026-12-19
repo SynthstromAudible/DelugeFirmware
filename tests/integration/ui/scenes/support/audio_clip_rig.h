@@ -37,7 +37,6 @@
 #include "support/oracle_table.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
@@ -95,7 +94,7 @@
 #include "support/matchers/value_matchers.h"
 #include "unit/ui/gfx/support/golden.h" // IWYU pragma: keep — its templates call it with dependent arguments, which resolve only where they are instantiated
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at

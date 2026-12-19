@@ -1,9 +1,8 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
 #include <cstdint>
 #include <string>
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 /// @brief Serialize a PadGrid to the deluge-sdk headless `.state` format.
 ///

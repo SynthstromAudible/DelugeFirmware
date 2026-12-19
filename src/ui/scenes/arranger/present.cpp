@@ -4,7 +4,6 @@
 
 #include "project/doc_clip.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 
@@ -33,7 +32,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::arranger {
 

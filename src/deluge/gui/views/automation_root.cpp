@@ -30,7 +30,6 @@
 #include "project/note_address.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/param_facts.h"
@@ -80,7 +79,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

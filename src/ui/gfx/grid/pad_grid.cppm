@@ -1,10 +1,14 @@
-#pragma once
+/// @file
+/// @brief The pads' framebuffer: `PadGrid`, its dimensions, and `Rect`.
+
+export module deluge.ui.gfx.grid.pad_grid;
 import std.compat;
 
+export import :rect;
+export import deluge.ui.gfx.color;
 import deluge.base.contract;
-import deluge.ui.gfx.color;
 
-namespace deluge::ui::gfx::grid {
+export namespace deluge::ui::gfx::grid {
 
 /// @brief Column/row extents of a pad grid: main pad columns, sidebar columns, and rows.
 struct GridDimensions {
@@ -25,12 +29,12 @@ struct GridDimensions {
 	constexpr bool operator==(const GridDimensions&) const = default;
 };
 /// @brief The real Deluge hardware's grid: 16 main columns, 2 sidebar columns, 8 rows.
-constexpr GridDimensions kDelugeGrid{16, 2, 8};
+inline constexpr GridDimensions kDelugeGrid{.main_cols = 16, .sidebar_cols = 2, .rows = 8};
 
 /// @brief Fixed column capacity of PadGrid's backing storage (see PadGrid for why it isn't 18).
-constexpr uint8_t kMaxGridCols = 32;
+inline constexpr uint8_t kMaxGridCols = 32;
 /// @brief Fixed row capacity of PadGrid's backing storage, and the width of its dirty-row mask.
-constexpr uint8_t kMaxGridRows = 16;
+inline constexpr uint8_t kMaxGridRows = 16;
 
 /// @brief RGB pad framebuffer with runtime dimensions and a per-row dirty mask.
 ///
@@ -53,12 +57,12 @@ public:
 
 	/// @brief Current grid dimensions.
 	/// @return The grid's dimensions.
-	GridDimensions dims() const { return dims_; }
+	[[nodiscard]] constexpr GridDimensions dims() const { return dims_; }
 	/// @brief Whether (x, y) addresses a valid cell in this grid.
 	/// @param x Column index.
 	/// @param y Row index.
 	/// @return true if (x, y) is within the grid's dimensions.
-	bool in_range(uint8_t x, uint8_t y) const { return x < dims_.cols() && y < dims_.rows; }
+	[[nodiscard]] constexpr bool in_range(uint8_t x, uint8_t y) const { return x < dims_.cols() && y < dims_.rows; }
 
 	/// @brief Access the cell at (x, y).
 	///
@@ -70,12 +74,12 @@ public:
 	/// @param x Column index; must satisfy in_range(x, y).
 	/// @param y Row index; must satisfy in_range(x, y).
 	/// @return Reference to the cell.
-	Color& at(uint8_t x, uint8_t y) {
+	constexpr Color& at(uint8_t x, uint8_t y) {
 		deluge::base::expects(in_range(x, y));
 		return cells_[y][x];
 	}
 	/// @copydoc at(uint8_t, uint8_t)
-	[[nodiscard]] const Color& at(uint8_t x, uint8_t y) const {
+	[[nodiscard]] constexpr const Color& at(uint8_t x, uint8_t y) const {
 		deluge::base::expects(in_range(x, y));
 		return cells_[y][x];
 	}
@@ -85,12 +89,12 @@ public:
 	///          rather than silently clamping, for the same reason as at() above.
 	/// @param y Row index; must satisfy y < dims().rows.
 	/// @return Pointer to the first cell of row y.
-	Color* row(uint8_t y) {
+	constexpr Color* row(uint8_t y) {
 		deluge::base::expects(y < dims_.rows);
 		return cells_[y];
 	}
 	/// @copydoc row(uint8_t)
-	[[nodiscard]] const Color* row(uint8_t y) const {
+	[[nodiscard]] constexpr const Color* row(uint8_t y) const {
 		deluge::base::expects(y < dims_.rows);
 		return cells_[y];
 	}
@@ -118,22 +122,22 @@ public:
 
 	/// @brief Bitmask of rows changed since the last clear_dirty(); bit y set means row y is dirty.
 	/// @return The dirty-row bitmask.
-	uint32_t dirty_rows() const { return dirty_; }
+	[[nodiscard]] constexpr uint32_t dirty_rows() const { return dirty_; }
 	/// @brief Mark row @p y dirty without changing its contents.
 	/// @param y Row index; out-of-range values are silently ignored.
-	void mark_row_dirty(uint8_t y) {
+	constexpr void mark_row_dirty(uint8_t y) {
 		if (y < dims_.rows) {
 			dirty_ |= 1u << y;
 		}
 	}
 	/// @brief Mark every row in the grid dirty.
-	void mark_all_dirty() {
+	constexpr void mark_all_dirty() {
 		// `1u << 32` is undefined, so the full-width case is spelled out rather than computed.
 		// The constructor forbids rows > 32; this keeps rows == 32 well defined.
 		dirty_ = dims_.rows >= 32 ? 0xFFFFFFFFu : (1u << dims_.rows) - 1;
 	}
 	/// @brief Clear the dirty mask (mark every row clean).
-	void clear_dirty() { dirty_ = 0; }
+	constexpr void clear_dirty() { dirty_ = 0; }
 
 private:
 	GridDimensions dims_;

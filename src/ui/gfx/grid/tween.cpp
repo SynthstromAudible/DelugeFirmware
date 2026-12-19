@@ -1,11 +1,11 @@
-#include "ui/gfx/grid/tween.h"
+module;
 #include "base/small_tables.h"
-#include "ui/gfx/grid/pad_grid.h"
+
+module deluge.ui.gfx.grid.tween;
 import std.compat;
 
 import deluge.base.bits;
 import deluge.base.contract;
-import deluge.ui.gfx.color;
 
 namespace deluge::ui::gfx::grid {
 

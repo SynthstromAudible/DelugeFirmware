@@ -17,7 +17,6 @@
 #include "support/differential/frozen.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -49,6 +48,8 @@
 import deluge.music.core;
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace {
 

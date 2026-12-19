@@ -34,7 +34,6 @@
 #include "processing/sound/sound_drum.h"
 #include "storage/save/document_jobs.h"
 #include "storage/save/document_save_seam.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
@@ -71,7 +70,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace {
 

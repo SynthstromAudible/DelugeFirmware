@@ -24,7 +24,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/session_root.h"
 #include "project/clip_address.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "gui/ui/shell_host/clip_frames.h"
@@ -42,7 +41,7 @@
 
 import std.compat;
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 

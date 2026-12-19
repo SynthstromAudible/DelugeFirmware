@@ -8,8 +8,6 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/board_surfaces.h"
 #include "ui/shell/profile.h"
@@ -34,7 +32,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
 
