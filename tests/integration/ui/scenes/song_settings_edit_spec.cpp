@@ -8,7 +8,6 @@
 #include "extern.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/views/instrument_clip_root.h"
-#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/audio_clip.h"
@@ -704,20 +703,20 @@ describe song_settings_edit("SetSetting", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const auto ctx = deluge::ui::scenes::spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		const deluge::instruments::classic::SoundState* const state = &spec::menu_engine(ctx, *f.song).sound->state();
-		expect(state).not_().to_be_null();
+		// Each write is a step that holds the version it replaced: the state is read again after each
+		const auto state = [&] { return &spec::menu_engine(ctx, *f.song).sound->state(); };
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::polyphony, ctx, static_cast<int32_t>(PolyphonyMode::Legato));
-		expect(deluge::instruments::classic::voicing(*state).polyphony).to_equal(PolyphonyMode::Legato);
+		expect(deluge::instruments::classic::voicing(*state()).polyphony).to_equal(PolyphonyMode::Legato);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::voice_count, ctx, 5);
-		expect(static_cast<int>(deluge::instruments::classic::voicing(*state).max_voices)).to_equal(5);
+		expect(static_cast<int>(deluge::instruments::classic::voicing(*state()).max_voices)).to_equal(5);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::voice_count, ctx, 0);
-		expect(static_cast<int>(deluge::instruments::classic::voicing(*state).max_voices)).to_equal(127);
-		const deluge::project::SoundRouting& routing = spec::menu_engine(ctx, *f.song).sound->routing();
+		expect(static_cast<int>(deluge::instruments::classic::voicing(*state()).max_voices)).to_equal(127);
+		const auto routing = [&]() -> const deluge::project::SoundRouting& { return spec::menu_engine(ctx, *f.song).sound->routing(); };
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::output_midi_channel, ctx, 4);
-		expect(routing.midi_channel).to_equal(std::optional<uint8_t>{3});
+		expect(routing().midi_channel).to_equal(std::optional<uint8_t>{3});
 		expect(static_cast<int>(spec::menu_engine(ctx, *f.song).sound->outputMidiChannel)).to_equal(3);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::output_midi_channel, ctx, 0);
-		expect(routing.midi_channel.has_value()).to_be_false();
+		expect(routing().midi_channel.has_value()).to_be_false();
 		expect(static_cast<int>(spec::menu_engine(ctx, *f.song).sound->outputMidiChannel)).to_equal(static_cast<int>(MIDI_CHANNEL_NONE));
 	});
 

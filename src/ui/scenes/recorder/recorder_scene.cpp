@@ -12,6 +12,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/take_actions.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
@@ -104,7 +105,8 @@ bool RecorderScene::name_drum() {
 		if (own && own->str() == candidate) {
 			continue;
 		}
-		if (ctx_.ports.writes->write_text(name, ctx_.addresses, candidate)) {
+		// The take's name is the recorder's setup, no step of the user's: the logs were just wiped for the take
+		if (ctx_.ports.writes->write_text(name, ctx_.addresses, candidate, bind::WriteCause::Setup)) {
 			return true;
 		}
 	}

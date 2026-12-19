@@ -20,12 +20,13 @@
 // For the panel band `drawBlock` clips to, which lives on `Rainfall` because that is where it
 // lived before the move. Legacy has exactly one `drawBlock`, shared by both animations
 // (`hid/display/screensaver.cpp`), so both draw calls share one clip here too.
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/rainfall.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 

@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/oled/frame.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::oled {
 
@@ -28,26 +28,11 @@ struct TextStyle {
 	bool truncate = false;
 };
 
-/// @brief The legacy `textHeight` a font is selected by -- the number to lay out with.
-///
-/// Not always the number of rows the glyphs occupy: `MetricBold9` is selected by height 10
-/// (the legacy `kTextTitleSizeY`) but draws 9 rows, the tenth being the gap under the line.
-///
-/// @param font the font to look up
-/// @return The legacy layout height for @p font.
-int32_t text_height_for(gfx::oled::FontId font);
-
-/// @brief The legacy `textWidth`: the nominal per-character advance a font is drawn with.
-/// @param font the font to look up
-/// @return The legacy per-character advance for @p font.
-int32_t spacing_x_for(gfx::oled::FontId font);
-
 /// @brief Measure a string, in the legacy *advance* metrics -- not ink bounds.
 ///
-/// `w` is `ui::gfx::oled::string_width_px`, the sum of per-character advances including the
-/// trailing spacing after the last character (an off-by-one the gfx code keeps deliberately);
-/// `h` is `text_height_for`, the height the font is selected by rather than the number of rows
-/// it inks.
+/// `w` is `ui::gfx::oled::string_width_px`: the pen's advance (no spacing after the last character) or the last
+/// glyph's ink edge, whichever is further;
+/// `h` is the font's `line_height`, the height of its line rather than the number of rows it inks.
 ///
 /// @note Advance metrics, not ink bounds, are used because every legacy centring and
 ///       right-aligning call site was laid out against them; switching to ink bounds would shift

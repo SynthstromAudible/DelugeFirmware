@@ -21,11 +21,12 @@
 /// @brief An audio clip's sidebar, as its legacy views draw it.
 
 #include "board_layout.hpp"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 /// @brief An audio clip's sidebar: both columns black, with the macros in the first while SESSION is held.
 /// @return True: drawn.
-bool renderAudioClipSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+bool renderAudioClipSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);

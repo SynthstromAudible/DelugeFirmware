@@ -128,4 +128,32 @@ struct InputState {
 /// @brief What one oscillator slot saves: one kind's state.
 using SlotState = std::variant<VaState, WavetableState, SampleState, InputState>;
 
+/// @brief The heap @p range holds: its file path's, when the path is too long to keep inside the string.
+[[nodiscard]] inline std::size_t heap_bytes(const SourceRange& range) noexcept {
+	const auto* const inside = reinterpret_cast<const char*>(&range.file_path);
+	const char* const text = range.file_path.data();
+	const bool inline_text = text >= inside && text < inside + sizeof(std::string);
+	return inline_text ? 0 : range.file_path.capacity() + 1;
+}
+
+/// @brief The heap @p ranges hold: the vector's buffer and each range's.
+[[nodiscard]] inline std::size_t heap_bytes(const std::vector<SourceRange>& ranges) noexcept {
+	std::size_t bytes = ranges.capacity() * sizeof(SourceRange);
+	for (const SourceRange& range : ranges) {
+		bytes += heap_bytes(range);
+	}
+	return bytes;
+}
+
+/// @brief The heap @p slot holds: a wavetable's or a sample's ranges.
+[[nodiscard]] inline std::size_t heap_bytes(const SlotState& slot) noexcept {
+	if (const auto* wavetable = std::get_if<WavetableState>(&slot)) {
+		return heap_bytes(wavetable->ranges);
+	}
+	if (const auto* sample = std::get_if<SampleState>(&slot)) {
+		return heap_bytes(sample->ranges);
+	}
+	return 0;
+}
+
 } // namespace deluge::synth

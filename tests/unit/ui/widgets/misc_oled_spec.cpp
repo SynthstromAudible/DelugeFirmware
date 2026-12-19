@@ -1,8 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/misc.h"
 
@@ -14,6 +10,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -65,16 +65,19 @@ void drawOutputNameFromDetails(Canvas& canvas, const char* outputTypeText, const
                                int32_t height_pixels, int32_t topmost) {
 	{
 		const int32_t yPos = (height_pixels == 64) ? topmost + 12 : topmost + 3;
-		canvas.draw_string_centred(outputTypeText, yPos, 6, 9); // kTextSpacingX, kTextSpacingY
+		canvas.draw_string_centred(outputTypeText, yPos,
+		                           deluge::ui::gfx::oled::FontId::Apple7Padded); // kTextSpacingX, kTextSpacingY
 	}
 	{
 		const int32_t yPos = (height_pixels == 64) ? topmost + 30 : topmost + 17;
-		const int32_t stringLengthPixels = deluge::ui::gfx::oled::string_width_px(nameToDraw, 10); // kTextTitleSizeY
+		const int32_t stringLengthPixels = deluge::ui::gfx::oled::string_width_px(
+		    nameToDraw, deluge::ui::gfx::oled::FontId::MetricBold9); // kTextTitleSizeY
 		if (stringLengthPixels <= width_pixels) {
-			canvas.draw_string_centred(nameToDraw, yPos, 9, 10); // kTextTitleSpacingX
+			canvas.draw_string_centred(nameToDraw, yPos,
+			                           deluge::ui::gfx::oled::FontId::MetricBold9); // kTextTitleSpacingX
 		}
 		else {
-			canvas.draw_string(nameToDraw, 0, yPos, 9, 10);
+			canvas.draw_string(nameToDraw, 0, yPos, deluge::ui::gfx::oled::FontId::MetricBold9);
 		}
 	}
 }
@@ -222,7 +225,7 @@ describe misc_oled_w("ui::widgets::oled::misc", $ {
 		output_name(r.frame, r.frame.bounds(), data);
 		legacy::drawOutputNameFromDetails(r.reference, "SYNTH", wide, 128, 48, 5);
 		expect(r.pbm()).to_equal(r.reference_pbm());
-		expect(deluge::ui::gfx::oled::string_width_px(wide, 10)).to_be_greater_than(128);
+		expect(deluge::ui::gfx::oled::string_width_px(wide, deluge::ui::gfx::oled::FontId::MetricBold9)).to_be_greater_than(128);
 	});
 
 	it("draws the seven-segment digits exactly as renderEmulated7Seg did", _ {
@@ -331,16 +334,16 @@ describe misc_oled_w("ui::widgets::oled::misc", $ {
 
 	it("passes a graphic and an icon straight through to the canvas", _ {
 		uitest::Rig48 r;
-		icon(r.frame, Point{10, 10}, icons::knobArc);
-		r.reference.draw_icon(icons::knobArc, 10, 15); // + the frame's origin
+		icon(r.frame, Point{10, 10}, icons::knob_arc);
+		r.reference.draw_icon(icons::knob_arc, 10, 15); // + the frame's origin
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 g;
-		const Rect at{10, 10, icons::knobArc.width, icons::knobArc.height};
-		graphic(g.frame, at, icons::knobArc.data, icons::knobArc.width, icons::knobArc.height,
-		        icons::knobArc.num_bytes_tall);
-		g.reference.draw_graphic_multi_line(icons::knobArc.data, 10, 15, icons::knobArc.width, icons::knobArc.height,
-		                                    icons::knobArc.num_bytes_tall);
+		const Rect at{10, 10, icons::knob_arc.width, icons::knob_arc.height};
+		graphic(g.frame, at, icons::knob_arc.data, icons::knob_arc.width, icons::knob_arc.height,
+		        icons::knob_arc.num_bytes_tall);
+		g.reference.draw_graphic_multi_line(icons::knob_arc.data, 10, 15, icons::knob_arc.width, icons::knob_arc.height,
+		                                    icons::knob_arc.num_bytes_tall);
 		expect(g.pbm()).to_equal(g.reference_pbm());
 		expect(g.pbm()).to_equal(r.pbm()); // draw_icon is draw_graphic_multi_line
 	});

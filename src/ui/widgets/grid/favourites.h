@@ -1,7 +1,8 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -12,10 +13,10 @@ inline constexpr size_t kFavourites = 16;
 ///        hue, an empty one dimmed.
 /// @param colours Each slot's colour (0-15), or nothing for an empty slot.
 /// @return The row, left to right.
-std::array<RGB, kFavourites> favourite_row_colours(std::span<const std::optional<uint8_t>, kFavourites> colours);
+std::array<gfx::Color, kFavourites> favourite_row_colours(std::span<const std::optional<uint8_t>, kFavourites> colours);
 
 /// @brief The bank row's colours, as `QwertyUI::renderFavourites` paints them: bank `i` in the hue of colour `i`.
 /// @return The row, left to right.
-std::array<RGB, kFavourites> favourite_bank_colours();
+std::array<gfx::Color, kFavourites> favourite_bank_colours();
 
 } // namespace deluge::ui::widgets::grid

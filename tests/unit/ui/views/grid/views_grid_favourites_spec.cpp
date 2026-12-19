@@ -1,4 +1,3 @@
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/favourites.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/favourites.h"
@@ -6,7 +5,7 @@
 #include "unit/ui/views/grid/support/flashes.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -16,6 +15,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::views::grid::test::flashes_of;
@@ -29,7 +32,7 @@ namespace uitest = deluge::ui::test;
 namespace {
 
 /// Favourites set in slots 0, 3 and 9, the rest empty.
-std::array<RGB, kFavourites> some_set() {
+std::array<Color, kFavourites> some_set() {
 	std::array<std::optional<uint8_t>, kFavourites> slots{};
 	slots[0] = 2;
 	slots[3] = 7;

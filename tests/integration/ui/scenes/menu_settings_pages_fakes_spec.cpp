@@ -22,7 +22,6 @@
 #include "support/popup_capture.h"
 #include "support/printers/learned_binding_printer.h"
 #include "support/scale_presets.h"
-#include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -54,11 +53,13 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-import deluge.music.core;
 import deluge.midi.device_id;
+import deluge.music.core;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.metrics;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;

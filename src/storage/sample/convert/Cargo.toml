@@ -1,7 +1,5 @@
-# Safe Rust wrappers over the app's convert/stitch C++, which build.rs compiles with `cc`.
-#
-# build.rs fetches argon and SIMDe into a gitignored third_party/ at the revisions cmake/deps.cmake
-# pins, rather than reading a CMake `_deps` tree. Its gate's explanation is in the root Cargo.toml.
+# Safe Rust wrappers over the app's convert/stitch C++, which CMake builds (deluge_storage_sample_convert_cc, this
+# directory's CMakeLists.txt): build.rs compiles nothing. Its gate's explanation is in the root Cargo.toml.
 [package]
 name = "deluge_storage_sample_convert"
 version = "0.1.0"
@@ -16,11 +14,5 @@ path = "src/lib.rs"
 [dependencies]
 
 [build-dependencies]
-cc = "1"
-deluge_std_module = { path = "../../../platform/std_module" }
-
-[features]
-## Compiles only the shim, for a final link that already supplies `convert.cpp`, `stitch.cpp` and
-## `audio_format_helpers.cpp` (otherwise they would be defined twice). Off for a standalone build,
-## which needs them compiled here.
-app_convert = []
+# Links the C++ a Cargo test calls from a CMake test tree (link_test_closure).
+deluge_platform_host_link = { path = "../../../platform/host/link" }

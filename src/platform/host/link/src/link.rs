@@ -25,6 +25,94 @@ pub const EFATFS_ROOTS: [&str; 3] = [
     "deluge_efatfs_cluster_size",
 ];
 
+/// The static archives a CMake tree's link closure lists (cmake/deluge_link_closure.cmake), in link order: in the
+/// tree at `build_dir`, closure `name`'s `<config>.txt` for a multi-config tree, its `closure.txt` otherwise.
+///
+/// Each archive, and the list, is a `rerun-if-changed` input: a change confined to one library must relink, and cargo
+/// tracks only what it is told to. Panics, naming the tree to configure or build, when the list is missing or empty or
+/// names an archive that is not there: there is no list to fall back on.
+pub fn read_closure(build_dir: &Path, name: &str, config: Option<&str>) -> Vec<PathBuf> {
+    let file = build_dir
+        .join("link_closure")
+        .join(name)
+        .join(match config {
+            Some(config) => format!("{config}.txt"),
+            None => "closure.txt".to_string(),
+        });
+    println!("cargo:rerun-if-changed={}", file.display());
+    let text = fs::read_to_string(&file).unwrap_or_else(|e| {
+        panic!(
+            "{}: {e}; configure {} first",
+            file.display(),
+            build_dir.display()
+        )
+    });
+    let archives: Vec<PathBuf> = text
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(PathBuf::from)
+        .collect();
+    assert!(
+        !archives.is_empty(),
+        "{} lists no archive; reconfigure {}",
+        file.display(),
+        build_dir.display()
+    );
+    for archive in &archives {
+        assert!(
+            archive.is_file(),
+            "missing archive {}; build {} first",
+            archive.display(),
+            build_dir.display()
+        );
+        println!("cargo:rerun-if-changed={}", archive.display());
+    }
+    archives
+}
+
+/// For the build script of a crate whose Cargo tests call C++: links closure `name` of the configured and built CMake
+/// test tree `DELUGE_CPP_TREE` names (`DELUGE_CPP_CONFIG`'s list in a multi-config tree, Debug by default), with the
+/// C++ runtime. Without `DELUGE_CPP_TREE`, or for a bare-metal target, it links nothing: a final link (the device
+/// image, the host app) takes that C++ from its own tree's closure.
+///
+/// The archives go out as libraries, not link arguments: cargo gives a build script's link arguments to its own
+/// crate's targets only, and the tests of every crate above this one link them too. Unbundled, each final link takes
+/// them where they are. They go out dependents first, the reverse of the closure: a linker that reads archives once
+/// each, in order (GNU ld), then finds a library's definitions after the references to them.
+pub fn link_test_closure(name: &str) {
+    println!("cargo:rerun-if-env-changed=DELUGE_CPP_TREE");
+    println!("cargo:rerun-if-env-changed=DELUGE_CPP_CONFIG");
+    let Ok(tree) = std::env::var("DELUGE_CPP_TREE") else {
+        return;
+    };
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("none") {
+        return;
+    }
+    let tree = PathBuf::from(tree);
+    let config = std::env::var("DELUGE_CPP_CONFIG").unwrap_or_else(|_| "Debug".into());
+    let multi_config = tree
+        .join("link_closure")
+        .join(name)
+        .join(format!("{config}.txt"))
+        .is_file();
+    for archive in read_closure(&tree, name, multi_config.then_some(config.as_str()))
+        .into_iter()
+        .rev()
+    {
+        let library = archive
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_prefix("lib"))
+            .and_then(|n| n.strip_suffix(".a"))
+            .unwrap_or_else(|| panic!("{} is not a lib<name>.a archive", archive.display()));
+        let directory = archive.parent().expect("an archive has a directory");
+        println!("cargo:rustc-link-search=native={}", directory.display());
+        println!("cargo:rustc-link-lib=static:-bundle={library}");
+    }
+    println!("cargo:rustc-link-lib=dylib=stdc++");
+    println!("cargo:rustc-link-lib=dylib=m");
+}
+
 /// Emits `-Wl,-u,SYM` for each symbol, forcing it as a link root. Each symbol is listed on its own,
 /// not one per object, because `--gc-sections` prunes unreached function sections individually.
 pub fn force_link_roots(syms: &[&str]) {

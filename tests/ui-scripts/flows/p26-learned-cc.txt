@@ -17,8 +17,6 @@
 2720    snapshot synth_learned
 3720    button Back down
 3840    button Back up
-4090    button Back down
-4210    button Back up
 4460    button Mod1 down
 4580    button Mod1 up
 4830    snapshot synth_idle
@@ -50,8 +48,6 @@
 20440   snapshot row_learned
 21440   button Back down
 21560   button Back up
-21810   button Back down
-21930   button Back up
 22180   button Mod1 down
 22300   button Mod1 up
 22550   snapshot row_idle
@@ -78,8 +74,6 @@
 31540   snapshot entire_learned
 32540   button Back down
 32660   button Back up
-32910   button Back down
-33030   button Back up
 33280   button Mod1 down
 33400   button Mod1 up
 33650   snapshot entire_idle

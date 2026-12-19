@@ -2,16 +2,23 @@
 
 // The instrument codec the model tests give the model: the Deluge instrument's, as the app's is.
 
+#include "chain_test_plugins.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/route_key.h"
+#include "instruments/classic/schema/sound.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_rules.h"
 #include "plugin/state_handle.h"
 #include "project/automation_codec.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
 #include "serialization/firmware_version.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
@@ -36,6 +43,25 @@ inline void encode_instrument(const plugin::StateHandle& state, serialization::V
 	for (const auto& [key, value] : state.encode({.input_tick_magnitude = tick_magnitude}).entries()) {
 		element.set(key, value);
 	}
+}
+
+inline std::expected<plugin::StateHandle, serialization::schema::LoadError>
+read_instrument_entries(serialization::schema::Reader& in, int32_t tick_magnitude,
+                        serialization::schema::WalkContext& walk) {
+	auto read = instruments::classic::schema::read_sound_node(
+	    in, instruments::classic::with_song_defaults(instruments::classic::SoundState{}, song_defaults(tick_magnitude)),
+	    {.input_tick_magnitude = tick_magnitude}, walk);
+	if (!read) {
+		return std::unexpected(std::move(read.error()));
+	}
+	return plugin::StateHandle::of<instruments::classic::DelugeSynth>(std::move(*read));
+}
+
+inline void write_instrument_entries(const plugin::StateHandle& state, serialization::schema::Writer& out,
+                                     int32_t tick_magnitude) {
+	const instruments::classic::SoundState* sound = state.as<instruments::classic::DelugeSynth>();
+	instruments::classic::schema::write_sound_node(sound != nullptr ? *sound : instruments::classic::SoundState{}, out,
+	                                               {.input_tick_magnitude = tick_magnitude});
 }
 
 /// A cable's amount, as the app's bridge reads it (cable_bridge's amountOf): a layered lane (our JSON), #5425's layered
@@ -95,6 +121,8 @@ inline std::vector<DocCable> decode_cable_list(const serialization::Value& patch
 inline InstrumentCodec test_instrument_codec() {
 	return InstrumentCodec{.decode = &detail::decode_instrument,
 	                       .encode = &detail::encode_instrument,
+	                       .write_entries = &detail::write_instrument_entries,
+	                       .read_entries = &detail::read_instrument_entries,
 	                       .decode_cable_depths = &detail::decode_cable_depths,
 	                       .decode_cable_list = &detail::decode_cable_list,
 	                       .route_key = &instruments::classic::route_key,

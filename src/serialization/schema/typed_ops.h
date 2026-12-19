@@ -194,20 +194,59 @@ template <auto Index, auto Get, auto Emplace>
 	        }};
 }
 
+namespace detail {
+
+/// Whether @p Read is plugin_ops_of's in-stream form, over member @p Member and caller context @p Context.
+template <auto Read, typename Member, typename Context>
+inline constexpr bool kReadsInStream = std::is_invocable_r_v<std::expected<PluginOutcome, LoadError>, decltype(Read),
+                                                             Member&, Reader&, const Context&, WalkContext&>;
+
+/// What @p Read, the Value form, made of @p in's node, as the in-stream form says it.
+template <auto Read, typename Member, typename Context>
+std::expected<PluginOutcome, LoadError> read_through_value(Member& member, Reader& in, const Context& caller,
+                                                           WalkContext& context) {
+	Value node = in.value();
+	switch (Read(member, node, caller, context)) {
+	case PluginRead::Decoded:
+		return PluginDecoded{};
+	case PluginRead::Keep:
+		return PluginKept{std::move(node)};
+	case PluginRead::Bad:
+		break;
+	}
+	return std::unexpected(context.error(LoadError::Kind::BadPluginState));
+}
+
+} // namespace detail
+
 /// @brief A plugin's ops from typed functions over its state member and the caller context it writes and reads
-/// through. A walk without that context refuses the node it reads; a debug build stops on writing one, and a release
-/// build writes it as null.
+/// through. A walk without that context refuses the node it reads (NoCallerContext); a debug build stops on writing
+/// one, and a release build writes it as null.
 /// @tparam HasState `bool(const Member&)`: whether the member holds a state of its own.
 /// @tparam Write `void(const Member&, Writer&, const Context&)`: writes the member's node.
-/// @tparam Read `PluginRead(Member&, const Value&, const Context&, WalkContext&)`: reads a node into the member.
+/// @tparam Read  Reads a node into the member, in one of two forms:
+///               `std::expected<PluginOutcome, LoadError>(Member&, Reader&, const Context&, WalkContext&)` reads it in
+///               stream and consumes it whole; `PluginRead(Member&, const Value&, const Context&, WalkContext&)` reads
+///               it as a Value (transitional, removed by C, as PluginRead is).
+/// @tparam Ready `bool(const Member&)`: whether the member can read its node yet; one that is not is read after the
+///               record's other keys. Omitted: an in-stream read is always ready, and a Value-form read never is (it
+///               reads after the record's other keys, as the Value form always has).
 /// @param name What the schema lock records.
 /// @param version The node version it writes.
 /// @return The ops.
-template <auto HasState, auto Write, auto Read>
+template <auto HasState, auto Write, auto Read, auto Ready = nullptr>
 [[nodiscard]] consteval PluginOps plugin_ops_of(std::string_view name, uint32_t version) {
 	using ConstMember = detail::Object<HasState, 0>;
 	using Member = detail::Object<Read, 0>;
 	using Context = std::remove_const_t<detail::Object<Write, 2>>;
+	constexpr bool kInStream = detail::kReadsInStream<Read, Member, Context>;
+	bool (*ready)(const void*) = nullptr;
+	if constexpr (!std::is_null_pointer_v<decltype(Ready)>) {
+		ready = [](const void* member) { return Ready(*static_cast<ConstMember*>(member)); };
+	}
+	else if constexpr (!kInStream) {
+		ready = [](const void* /*member*/) { return false; };
+	}
 	return {.name = name,
 	        .version = version,
 	        .has_state = [](const void* member) { return HasState(*static_cast<ConstMember*>(member)); },
@@ -221,14 +260,20 @@ template <auto HasState, auto Write, auto Read>
 		            }
 		            Write(*static_cast<ConstMember*>(member), out, *caller);
 	            },
-	        .read =
-	            [](void* member, const serialization::Value& node, WalkContext& context) {
-		            const Context* caller = context.caller<Context>();
-		            if (caller == nullptr) {
-			            return PluginRead::Bad;
-		            }
-		            return Read(*static_cast<Member*>(member), node, *caller, context);
-	            },
+	        .read = [](void* member, Reader& in, WalkContext& context) -> std::expected<PluginOutcome, LoadError> {
+		        const Context* caller = context.caller<Context>();
+		        if (caller == nullptr) {
+			        (void)in.value();
+			        return std::unexpected(context.error(LoadError::Kind::NoCallerContext));
+		        }
+		        if constexpr (kInStream) {
+			        return Read(*static_cast<Member*>(member), in, *caller, context);
+		        }
+		        else {
+			        return detail::read_through_value<Read>(*static_cast<Member*>(member), in, *caller, context);
+		        }
+	        },
+	        .ready = ready,
 	        .takes_caller = true};
 }
 

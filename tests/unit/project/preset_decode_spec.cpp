@@ -74,7 +74,7 @@ describe preset_decode("a legacy preset read into the model", ${
 		expect(entry.drums[0].element).to_equal(std::string{"sound"});
 		expect(entry.drums[1].id).to_equal(2u);
 		expect(entry.drums[1].element).to_equal(std::string{"midiOutput"});
-		expect(preset->drums.at(2).drum_type).to_equal(DrumType::MIDI);
+		expect(preset->drums.at(2).identity->drum_type).to_equal(DrumType::MIDI);
 	});
 
 	it("reads a MIDI preset's channel", _ {

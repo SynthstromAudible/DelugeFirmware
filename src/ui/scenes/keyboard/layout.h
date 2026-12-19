@@ -7,7 +7,6 @@
 #include "gui/l10n/strings.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
@@ -16,6 +15,7 @@
 import std.compat;
 
 import deluge.music.core;
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -25,7 +25,7 @@ inline constexpr int32_t kHeight = 8;
 inline constexpr int32_t kSidebarWidth = 2;
 
 /// @brief A layout's pads, row by row (y 0 at the bottom), the sidebar's two columns last.
-using PadImage = std::array<std::array<RGB, kWidth + kSidebarWidth>, kHeight>;
+using PadImage = std::array<std::array<gfx::Color, kWidth + kSidebarWidth>, kHeight>;
 
 /// @brief Whether a layout needs the clip in or out of scale mode.
 enum class RequiredScaleMode : uint8_t { Undefined, Disabled, Enabled };
@@ -94,8 +94,8 @@ public:
 			return;
 		}
 		for (auto& row : image) {
-			row[kWidth] = RGB{};
-			row[kWidth + 1] = RGB{};
+			row[kWidth] = gfx::Color{};
+			row[kWidth + 1] = gfx::Color{};
 		}
 	}
 
@@ -121,10 +121,10 @@ protected:
 	[[nodiscard]] int32_t highest_clip_note() const {
 		return is_kit() ? ctx_->clip.kit_rows - 1 : kHighestKeyboardNote;
 	}
-	[[nodiscard]] RGB note_colour(int32_t note) const {
+	[[nodiscard]] gfx::Color note_colour(int32_t note) const {
 		const bind::PadColour c =
 		    ctx_->facts != nullptr ? ctx_->facts->note_colour(ctx_->clip.clip, note) : bind::PadColour{};
-		return RGB{c.r, c.g, c.b};
+		return gfx::Color{.r = c.r, .g = c.g, .b = c.b};
 	}
 	[[nodiscard]] uint8_t highlighted(int32_t note) const {
 		return ctx_->facts != nullptr && note >= 0 && note < kHighestKeyboardNote

@@ -20,11 +20,9 @@
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "synth/modulation/cable.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -34,17 +32,22 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+
 namespace params = deluge::modulation::params;
 namespace spec = deluge::ui::scenes::spec;
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 using deluge::synth::CableTarget;
 
 namespace {
 
-using Image = RGB[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+using Image = Color[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 
 /// A colour no automation-view render produces, so a cell left holding it was not drawn.
-constexpr RGB kUndrawn{1, 2, 3};
+constexpr Color kUndrawn{1, 2, 3};
 
 /// The vibrato shortcut's cable, in the view's numbering: its descriptor word.
 constexpr int32_t kVibratoCable =
@@ -106,8 +109,8 @@ describe automation_cable_lane("the automation view -- a shortcut cable's lane b
 		on_overview(fx.clip);
 		Image image;
 		render(image);
-		expect(image[2][6]).to_equal(colours::grey);
-		expect(image[2][10]).to_equal(colours::grey);
+		expect(image[2][6]).to_equal(colors::grey);
+		expect(image[2][10]).to_equal(colors::grey);
 	});
 
 	it("draws a missing cable's lane in the editor", _ {

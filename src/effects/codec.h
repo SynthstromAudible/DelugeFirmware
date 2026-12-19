@@ -25,6 +25,10 @@ import std.compat;
 
 namespace deluge::effects {
 
+// Transitional, removed by B: this element codec reads and writes an owner element's effects, which the song file and
+// the clean format's version-1 chain nodes hold; a version-2 node is the chain node's schema
+// (effects/schema/chain_node.h).
+
 /// @brief An owner element's effect entries, in file order, in the three places a file puts them: the attributes
 /// after the owner's first ones, the delay, and the rest after the owner's own tags.
 struct EffectPieces {

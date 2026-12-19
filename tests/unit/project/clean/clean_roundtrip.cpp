@@ -1,6 +1,7 @@
 // clean_roundtrip <song or directory>... — the clean-roundtrip gate over songs on disk, built from the model and
-// serialization libraries only. Prints one line per song (and one per field its clean load clamped); exits 0 when
-// every song passes (files that hold no song are skipped), 1 when one does not, 77 when there are no songs.
+// serialization libraries only. Prints one line per song (one per field its clean load clamped, and its stream loads'
+// peak); exits 0 when every song passes (files that hold no song are skipped), 1 when one does not, 77 when there are
+// no songs.
 #include "clean/clean_check.h"
 
 #include <algorithm>
@@ -53,6 +54,8 @@ int main(int argc, char** argv) {
 	std::ranges::sort(songs);
 	int checked = 0;
 	int failed = 0;
+	std::size_t largest_peak = 0;
+	fs::path largest;
 	for (const fs::path& song : songs) {
 		const bool json = extension_of(song) == ".json";
 		auto result = is_preset(song) ? deluge::project::check_clean_preset(read(song), json)
@@ -74,8 +77,14 @@ int main(int argc, char** argv) {
 		for (const std::string& path : result->clamped) {
 			std::printf("CLAMPED %s: %s\n", song.c_str(), path.c_str());
 		}
+		std::printf("PEAK    %s %zu\n", song.c_str(), result->peak_bytes);
+		if (result->peak_bytes > largest_peak) {
+			largest_peak = result->peak_bytes;
+			largest = song;
+		}
 	}
 	std::printf("%s\nOK=%d FAIL=%d\n", std::string(60, '=').c_str(), checked - failed, failed);
+	std::printf("PEAK-LARGEST %zu bytes (%s)\n", largest_peak, largest.c_str());
 	if (checked == 0) {
 		return 77;
 	}

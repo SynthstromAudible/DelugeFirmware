@@ -58,16 +58,20 @@ void projectEffects(EffectsOwner owner);
 /// @param next  The new settings.
 void storeEffects(EffectsOwner owner, const effects::EffectStates& next);
 
-/// @brief Keeps the owner's settings in @p record (nullptr: in the binding again, the record's copied back), and
-/// projects them.
+/// @brief Keeps the owner's settings where @p source finds them (an empty source: in the binding again, the record's
+/// copied back), and projects them.
 /// @param owner  The owner.
-/// @param record The record that holds the settings, or nullptr.
-void bindEffects(EffectsOwner owner, const effects::EffectStates* record);
+/// @param source Where the settings are found.
+void bindEffects(EffectsOwner owner, EffectsBinding::Source source);
 
-/// @brief A host chain bound into a record plays the effects its record holds now (another version may have been put
-/// in place); nothing when it plays them already, or is not bound.
-/// @param owner The owner: a host chain's.
-void followChainRecord(EffectsOwner owner);
+/// @return Where a host chain bound through @p view finds its settings: the chain record the view names, at each read.
+/// @param view The chain's view; it outlives the binding.
+[[nodiscard]] EffectsBinding::Source chainSource(const ChainView& view);
+
+/// @brief A bound owner's render copy follows its record as it stands now (a write or an undo put another version in
+/// place): it projects where the copy differs; nothing when it is the same, or the owner is not bound.
+/// @param owner The owner.
+void followRecord(EffectsOwner owner);
 
 /// @brief Sets which mod FX value and filter a host chain's knobs edit, in its bound record while there is one, and
 /// projects the settings with it.

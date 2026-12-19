@@ -83,7 +83,7 @@ void OutputRecordCase::block(std::size_t /*n*/) {
 			song.output_structure.write(kOutput)->identity.write().name.back() = name;
 		}
 		const project::CapturedVersions taken = frame.take();
-		value_ += static_cast<int32_t>(taken.outputs.size());
+		value_ += static_cast<int32_t>(taken.of<project::OutputRecords>().size());
 		return;
 	}
 	// The pair a step holds: the record before and after a write of its name

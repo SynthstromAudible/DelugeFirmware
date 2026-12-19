@@ -106,6 +106,8 @@ inline std::string_view name_of(LoadError::Kind kind) {
 		return "BadPluginState";
 	case LoadError::Kind::NoCallerContext:
 		return "NoCallerContext";
+	case LoadError::Kind::Malformed:
+		return "Malformed";
 	}
 	return "?";
 }
@@ -140,7 +142,11 @@ inline std::ostream& operator<<(std::ostream& os, const LoadReport& report) {
 /// @param error The error.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const LoadError& error) {
-	return os << '{' << name_of(error.kind) << " at " << error.path << '}';
+	os << '{' << name_of(error.kind) << " at " << error.path;
+	if (error.at) {
+		os << " line " << error.at->line << " column " << error.at->column;
+	}
+	return os << '}';
 }
 
 } // namespace deluge::serialization::schema

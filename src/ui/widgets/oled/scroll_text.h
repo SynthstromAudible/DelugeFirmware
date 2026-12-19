@@ -1,10 +1,11 @@
 #pragma once
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -15,7 +16,7 @@ namespace deluge::ui::widgets::oled {
 /// @note Ports legacy `OLED::setupSideScroller` and the scroller branch of
 ///       `OLED::scrollingAndBlinkingTimerEvent`.
 ///
-/// If @p s fits inside @p rect at @p font's metrics (`scroll_width_px(s, height) <= rect.w`, the measure main's side
+/// If @p s fits inside @p rect at @p font's metrics (`scroll_width_px(s, font) <= rect.w`, the measure main's side
 /// scroller uses), it is drawn once from the start, `state.offset`/`state.dir` reset to `0`/`+1` (the widget is not
 /// actively scrolling), and no repaint is requested.
 ///

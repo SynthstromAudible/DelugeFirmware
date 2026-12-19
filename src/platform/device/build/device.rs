@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use deluge_platform_host_link::link::{
-    EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots, live_outputs,
+    EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots, live_outputs, read_closure,
 };
 
 /// Emits everything the device link needs.
@@ -171,12 +171,8 @@ fn archive_app_objects(
     let app_objs_dir = build_dir.join(format!("src/deluge/CMakeFiles/deluge_app.dir/{cfg}"));
     if !app_objs_dir.is_dir() {
         panic!(
-            "C++ app objects not found at {}. Build them first:\n  \
-             cmake --build {} --target deluge_app eyalroz_printf \
-             deluge_dsp_fixed deluge_dsp_float deluge_instruments_float deluge_synth deluge_base deluge_serialization deluge_music deluge_control deluge_project deluge_ui_controls deluge_instruments_classic deluge_effects deluge_host_chains deluge_midi \
-             deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_oled \
-             deluge_ui_widgets_grid deluge_ui_views_oled deluge_ui_views_grid deluge_ui_shell \
-             deluge_base_notify deluge_ui_scenes deluge_ui_scenes_bind deluge_l10n",
+            "C++ app objects not found at {}. Build them first: `./dbt build`, which builds the targets \
+             {}/link_closure/app/targets.txt lists",
             app_objs_dir.display(),
             build_dir.display()
         );
@@ -260,36 +256,6 @@ fn is_sdram_source(entries: &[String], source: &str) -> bool {
 /// Emits the app archive and its static libraries as one `--start-group`, because the references
 /// are mutual: the C++ app calls the `deluge_*` services, and this crate calls `deluge_app_init`.
 fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
-    let deps: [(&str, &str); 27] = [
-        ("printf", "libeyalroz_printf.a"),
-        ("src/dsp", "libdeluge-dsp-fixed.a"),
-        ("src/dsp", "libdeluge-dsp-float.a"),
-        ("src/instruments/float", "libdeluge_instruments_float.a"),
-        ("src/synth", "libdeluge_synth.a"),
-        ("src/base", "libdeluge_base.a"),
-        ("src/serialization", "libdeluge_serialization.a"),
-        ("src/music", "libdeluge_music.a"),
-        ("src/midi", "libdeluge_midi.a"),
-        ("src/control", "libdeluge_control.a"),
-        ("src/project", "libdeluge_project.a"),
-        ("src/ui/controls", "libdeluge_ui_controls.a"),
-        ("src/instruments/classic", "libdeluge_instruments_classic.a"),
-        ("src/effects", "libdeluge_effects.a"),
-        ("src/host/chains", "libdeluge_host_chains.a"),
-        ("src/ui/gfx", "libdeluge_ui_gfx_oled.a"),
-        ("src/ui/gfx", "libdeluge_ui_gfx_grid.a"),
-        ("src/ui/widgets", "libdeluge_ui_widgets_core.a"),
-        ("src/ui/widgets", "libdeluge_ui_widgets_oled.a"),
-        ("src/ui/widgets", "libdeluge_ui_widgets_grid.a"),
-        ("src/ui/views/oled", "libdeluge_ui_views_oled.a"),
-        ("src/ui/views/grid", "libdeluge_ui_views_grid.a"),
-        ("src/ui/shell", "libdeluge_ui_shell.a"),
-        ("src/base/notify", "libdeluge_base_notify.a"),
-        ("src/ui/scenes", "libdeluge_ui_scenes.a"),
-        ("src/ui/scenes/bind", "libdeluge_ui_scenes_bind.a"),
-        ("src/deluge/gui/l10n", "libdeluge_l10n.a"),
-    ];
-
     // The memory routines (`src/platform/mem`) go in whole. Rust's compiler_builtins defines memcpy, memset,
     // memmove and the run-time ABI's __aeabi_mem* weakly, and a linker extracts no archive member for a name a
     // definition it has already loaded satisfies, weak or not. A loaded object's strong definition always wins over
@@ -308,12 +274,10 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
     for archive in app_archives {
         println!("cargo:rustc-link-arg={}", archive.display());
     }
-    for (dir, lib) in deps {
-        let p = build_dir.join(dir).join(cfg).join(lib);
-        assert!(p.is_file(), "missing dep archive {}", p.display());
-        println!("cargo:rustc-link-arg={}", p.display());
-        // A change confined to one of these libraries must relink: cargo tracks only what it is told to.
-        println!("cargo:rerun-if-changed={}", p.display());
+    // The libraries the tree's link closure lists (`app`, written by the top-level CMakeLists.txt). It names the memory
+    // archive again; a second mention extracts nothing more.
+    for archive in read_closure(build_dir, "app", Some(cfg)) {
+        println!("cargo:rustc-link-arg={}", archive.display());
     }
     println!("cargo:rustc-link-arg=-Wl,--end-group");
 }

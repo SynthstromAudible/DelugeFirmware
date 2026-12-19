@@ -20,14 +20,17 @@
 #include "project/keyboard_state.h"
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
+
 import deluge.music.core;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -35,7 +38,7 @@ namespace {
 using deluge::ui::scenes::bind::PadColour;
 using deluge::ui::scenes::services::LearnKind;
 
-PadColour pad_colour(RGB c) {
+PadColour pad_colour(Color c) {
 	return PadColour{.r = c.r, .g = c.g, .b = c.b};
 }
 

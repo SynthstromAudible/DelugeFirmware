@@ -1,9 +1,9 @@
 # Conformance specs for deluge_base_alloc (src/base/alloc, the Rust TLSF core) through its C ABI
 # (src/base/alloc/include/deluge_base_alloc.h): the allocator-agnostic conformance suite (tests/support/fixtures/memory:
 # conformance.h, allocator_under_test.h) against the Rust allocator, linked from the deluge_test_rust umbrella
-# staticlib the host tree builds, i686 to match the -m32 test build and the RZ/A1L's 32-bit pointers.
+# staticlib the host tree builds.
 #
-# Linux only: the i686 umbrella staticlib these specs link is built there alone.
+# Linux only, where CI runs them: macOS builds the umbrella staticlib too, but these specs have not run there.
 if(NOT (UNIX AND NOT APPLE))
   return()
 endif()

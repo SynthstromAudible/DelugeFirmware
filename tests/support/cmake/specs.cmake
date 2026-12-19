@@ -2,7 +2,7 @@
 # spec directory, the directories a tree builds, and argon's NEON backend for the specs that compile SIMD code.
 #
 # A tree's root sets DELUGE_TEST_TREE and its compile options, then includes this file: what it makes available is
-# built with those options (the host tree is -m32 on Linux).
+# built with those options.
 include_guard(GLOBAL)
 include(${CMAKE_CURRENT_LIST_DIR}/golden.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)
@@ -11,7 +11,7 @@ get_filename_component(DELUGE_REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../.. ABSOL
 include(${DELUGE_REPO_ROOT}/cmake/deluge_crate_includes.cmake) # DELUGE_CRATE_INCLUDE_DIRS
 set(DELUGE_SPECS_MAIN_IN ${CMAKE_CURRENT_LIST_DIR}/specs_main.cpp.in)
 
-# The trees: the -m32 host tree, the ARM tree cross-built and run under qemu, and the host's UBSan tree.
+# The trees: the host tree, the ARM tree cross-built and run under qemu, and the host's UBSan tree.
 set(DELUGE_TEST_TREES host arm ubsan)
 if(NOT DELUGE_TEST_TREE IN_LIST DELUGE_TEST_TREES)
   message(FATAL_ERROR "set DELUGE_TEST_TREE to one of ${DELUGE_TEST_TREES} before including specs.cmake "
@@ -31,9 +31,9 @@ endif()
 # Link `target` against argon. A host with a real <arm_neon.h> needs nothing more. Any other host reaches NEON through
 # SIMDe, set up the way the host sim sets it up (src/platform/host/CMakeLists.txt), so a spec exercises the same backend
 # the golden renders through: src/platform/host/compat's <arm_neon.h> shim, SIMDe's root for <simde/arm/neon.h> and its
-# simde/ subdirectory for argon's bare <arm/neon.h>. On Linux the tree is -m32, where SIMDe's native path pulls in
-# AVX512/FMA headers that do not parse in 32-bit mode, and the portable fallback is what the golden captures were made
-# against, so SIMDE_NO_NATIVE selects it.
+# simde/ subdirectory for argon's bare <arm/neon.h>. On Linux SIMDE_NO_NATIVE selects SIMDe's portable path, which is
+# what the golden captures were made against: the native path would compute through the host's own vector
+# instructions instead.
 function(deluge_test_neon target)
   target_link_libraries(${target} PRIVATE argon)
   if(DELUGE_TEST_NEON_NATIVE)
@@ -54,9 +54,9 @@ endfunction()
 # Opt-in dynamic analysis for a tree's spec drivers: -DDELUGE_TEST_SANITIZERS=ON.
 #
 # AddressSanitizer (heap/stack overflow, use-after-free, double-free) and UndefinedBehaviorSanitizer both work in the
-# -m32 host build (the i386 libasan/libubsan runtimes are required: on Arch, `lib32-gcc-libs`). LeakSanitizer (ASan's
-# leak-at-exit detector) is x86-64 only and does nothing under -m32, so host leak checking is done through the
-# TrackingAllocator's outstanding-allocation set (tests/unit/deluge/memory/tracking_allocator_spec.cpp) instead.
+# host build. Host leak checking is done through the TrackingAllocator's outstanding-allocation set
+# (tests/unit/deluge/memory/tracking_allocator_spec.cpp), not LeakSanitizer (ASan's leak-at-exit detector), which these
+# options leave off.
 option(DELUGE_TEST_SANITIZERS "Build the spec drivers with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 
 # Each spec driver precompiles CppSpec's headers once instead of every spec parsing them: ~1.1 s less per spec TU, and

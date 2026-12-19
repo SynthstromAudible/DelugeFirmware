@@ -16,19 +16,15 @@
  */
 
 #pragma once
-// FACADE (remove after UI phase 5): the firmware's OLED canvas is ui/gfx/oled/canvas.h plus four pieces of policy
-// (rounded-corner and menu-highlighting settings, the highlighting primitive, an etl
-// overload) and the 2-D image-store accessor that hid/display/oled.cpp still composites
-// with. New code must call the gfx (snake_case) names directly; the camelCase forwarders
-// below exist only so the legacy call sites compile unchanged.
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
-
-#include <etl/string.h>
+// FACADE (remove after UI phase 5): the firmware's OLED canvas is deluge.ui.gfx.oled.canvas plus its policy
+// (rounded-corner and menu-highlighting settings, the highlighting primitive) and the 2-D image-store accessor that
+// hid/display/oled.cpp still composites with. New code must call the gfx (snake_case) names directly; the camelCase
+// forwarders below exist only so the legacy call sites compile unchanged.
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::hid::display {
 class OLED;
@@ -45,6 +41,32 @@ using deluge::ui::gfx::oled::Point;
 // the app layer, where the legacy names belong.
 inline constexpr BorderRadius SMALL = BorderRadius::Small;
 inline constexpr BorderRadius BIG = BorderRadius::Big;
+
+/// @brief The font a legacy text height drew in: 5-6 the 5px face, 7-8 the Apple face, 9 the Apple face one row
+///        down, 10 the 9px bold face, 13 the 13px one, anything else the 20px one.
+///
+/// Any other height selects the 20px face; no caller passes one, every legacy call naming the text constants.
+/// @param text_height The legacy text height.
+/// @return The font it selects.
+constexpr deluge::ui::gfx::oled::FontId legacy_font(int32_t text_height) {
+	using deluge::ui::gfx::oled::FontId;
+	switch (text_height) {
+	case 5:
+	case 6:
+		return FontId::Px5;
+	case 7:
+	case 8:
+		return FontId::Apple7;
+	case 9:
+		return FontId::Apple7Padded;
+	case 10:
+		return FontId::MetricBold9;
+	case 13:
+		return FontId::MetricBold13;
+	default:
+		return FontId::MetricBold20;
+	}
+}
 
 class Canvas : public deluge::ui::gfx::oled::OwnedCanvas<deluge::ui::gfx::oled::kDelugeOled> {
 	using Base = deluge::ui::gfx::oled::OwnedCanvas<deluge::ui::gfx::oled::kDelugeOled>;
@@ -70,8 +92,6 @@ public:
 		clear_area_exact(minX, minY, maxX, maxY);
 	}
 	void drawPixel(int32_t x, int32_t y) { draw_pixel(x, y); }
-	void clearPixel(int32_t x, int32_t y) { clear_pixel(x, y); }
-	void invertPixel(int32_t x, int32_t y) { invert_pixel(x, y); }
 	void drawHorizontalLine(int32_t pixelY, int32_t startX, int32_t endX) {
 		draw_horizontal_line(pixelY, startX, endX);
 	}
@@ -90,42 +110,42 @@ public:
 	}
 	void drawString(std::string_view str, int32_t pixelX, int32_t pixelY, int32_t textWidth, int32_t textHeight,
 	                int32_t scrollPos = 0, int32_t endX = deluge::ui::gfx::oled::kEdge, bool useTextWidth = false) {
-		draw_string(str, pixelX, pixelY, textWidth, textHeight, scrollPos, endX, useTextWidth);
+		if (useTextWidth) {
+			draw_string_fixed_advance(str, pixelX, pixelY, legacy_font(textHeight), textWidth, scrollPos, endX);
+		}
+		else {
+			draw_string(str, pixelX, pixelY, legacy_font(textHeight), scrollPos, endX);
+		}
 	}
-	void drawStringCentred(char const* string, int32_t pixelY, int32_t textWidth, int32_t textHeight,
+	void drawStringCentred(char const* string, int32_t pixelY, [[maybe_unused]] int32_t textWidth, int32_t textHeight,
 	                       int32_t centrePos = deluge::ui::gfx::oled::kCentre) {
-		draw_string_centred(string, pixelY, textWidth, textHeight, centrePos);
+		draw_string_centred(string, pixelY, legacy_font(textHeight), centrePos);
 	}
 	void drawStringCentered(char const* string, int32_t startX, int32_t startY, int32_t textSpacingX,
 	                        int32_t textSpacingY, int32_t totalWidth) {
-		draw_string_centered(string, startX, startY, textSpacingY, totalWidth);
+		draw_string_fitted(string, startX, startY, legacy_font(textSpacingY), totalWidth);
 	}
-	/// Overload for the etl string buffers the menus build their values in. Trims into gfx's own
-	/// copy of the string, not in place; no caller depends on the source buffer being mutated.
-	void drawStringCentered(etl::istring& stringBuf, int32_t startX, int32_t startY, int32_t textSpacingX,
-	                        int32_t textSpacingY, int32_t totalWidth) {
-		draw_string_centered(stringBuf.c_str(), startX, startY, textSpacingY, totalWidth);
+	/// @p textWidth must be the font's nominal advance, as every caller passes: the font sets the width it fits by.
+	void drawStringCentredShrinkIfNecessary(char const* string, int32_t pixelY, [[maybe_unused]] int32_t textWidth,
+	                                        int32_t textHeight) {
+		draw_string_centred_shrink_if_necessary(string, pixelY, legacy_font(textHeight));
 	}
-	void drawStringCentredShrinkIfNecessary(char const* string, int32_t pixelY, int32_t textWidth, int32_t textHeight) {
-		draw_string_centred_shrink_if_necessary(string, pixelY, textWidth, textHeight);
-	}
-	void drawStringAlignRight(char const* string, int32_t pixelY, int32_t textWidth, int32_t textHeight,
-	                          int32_t rightPos = deluge::ui::gfx::oled::kEdge) {
-		draw_string_align_right(string, pixelY, textWidth, textHeight, rightPos);
+	void drawStringAlignRight(char const* string, int32_t pixelY, [[maybe_unused]] int32_t textWidth,
+	                          int32_t textHeight, int32_t rightPos = deluge::ui::gfx::oled::kEdge) {
+		draw_string_align_right(string, pixelY, legacy_font(textHeight), rightPos);
 	}
 	void drawChar(uint8_t theChar, int32_t pixelX, int32_t pixelY, int32_t textWidth, int32_t textHeight,
 	              int32_t scrollPos = 0, int32_t endX = deluge::ui::gfx::oled::kEdge) {
-		draw_char(theChar, pixelX, pixelY, textWidth, textHeight, scrollPos, endX);
+		draw_char(theChar, pixelX, pixelY, legacy_font(textHeight), textWidth, scrollPos, endX);
 	}
-	int32_t getCharIndex(uint8_t theChar) { return deluge::ui::gfx::oled::glyph_index(theChar); }
 	int32_t getCharWidthInPixels(uint8_t theChar, int32_t textHeight) {
-		return get_char_width_in_pixels(theChar, textHeight);
+		return deluge::ui::gfx::oled::char_width_px(theChar, legacy_font(textHeight));
 	}
 	int32_t getCharSpacingInPixels(uint8_t theChar, int32_t textHeight, bool isLastChar) {
-		return get_char_spacing_in_pixels(theChar, textHeight, isLastChar);
+		return deluge::ui::gfx::oled::char_spacing_px(theChar, legacy_font(textHeight), isLastChar);
 	}
 	int32_t getStringWidthInPixels(char const* string, int32_t textHeight) {
-		return get_string_width_in_pixels(string, textHeight);
+		return deluge::ui::gfx::oled::string_width_px(string, legacy_font(textHeight));
 	}
 	void drawGraphicMultiLine(uint8_t const* graphic, int32_t startX, int32_t startY, int32_t width, int32_t height = 8,
 	                          int32_t numBytesTall = 1, bool reversed = false) {

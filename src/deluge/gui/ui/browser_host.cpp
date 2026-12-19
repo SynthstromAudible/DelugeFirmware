@@ -69,6 +69,7 @@
 
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
 using deluge::storage::browse::SamplePreviewer;
 
 using deluge::storage::browse::DxCartridgeRead;

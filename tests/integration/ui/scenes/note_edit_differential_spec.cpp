@@ -35,12 +35,15 @@
 #include <utility>
 #include <vector>
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
@@ -1111,6 +1114,20 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     {.run = "walk 4 kit (stopped)", .step = 197, .field = "popups", .scene = "cancel"},
     {.run = "walk 8 kit (stopped)", .step = 94, .field = "popups", .scene = "cancel"},
     {.run = "walk 8 kit (playing)", .step = 94, .field = "popups", .scene = "cancel"},
+    // The note-row editor's sequence direction is a menu's setting write, which is an undo step here (P5-5 2a): main
+    // recorded none, so the scene's history holds one more step from it on.
+    {.run = "walk 7 synth (stopped)",
+	 .step = 129,
+	 .field = "model",
+	 .legacy = "undo=1",
+	 .scene = "undo=2 last=32",
+	 .steps_added = 1},
+    {.run = "walk 7 synth (playing)",
+	 .step = 129,
+	 .field = "model",
+	 .legacy = "undo=1",
+	 .scene = "undo=2 last=32",
+	 .steps_added = 1},
     // A velocity turn's first detent edits only while the note's own popup is up, not under any popup as main's
     // `display->hasPopup()` read has it: here a knob's popup is up, so the detent shows the velocity.
     {.run = "walk 1 synth (stopped)", .step = 3, .field = "pads", .lasts = true},
@@ -1198,7 +1215,7 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 			std::string out;
 			for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
 				for (int32_t x = 0; x < kDisplayWidth; ++x) {
-					const RGB& c = PadLEDs::image[y][x];
+					const Color& c = PadLEDs::image[y][x];
 					out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 				}
 				out += '\n';

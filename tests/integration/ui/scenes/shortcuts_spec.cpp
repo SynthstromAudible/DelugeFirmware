@@ -30,7 +30,6 @@
 #include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
 #include "project/device_settings.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -98,6 +97,10 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::project::ShortcutsVersion;
@@ -1189,7 +1192,7 @@ describe shortcut_overlay_colours("scenes::menu SHIFT overlay colours against ma
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				const std::string key = "overlay/sound/" + std::to_string(x) + "," + std::to_string(y);
 				const std::vector<std::string>* row = t.find(key, "rgb");
-				const RGB got = rig.frame.peek(x, y);
+				const Color got = rig.frame.peek(x, y);
 				const std::string ours = std::to_string(got.r) + "," + std::to_string(got.g) + "," + std::to_string(got.b);
 				if (row == nullptr || row->size() != 3) {
 					bad += "(" + std::to_string(x) + "," + std::to_string(y) + ") no row\n";

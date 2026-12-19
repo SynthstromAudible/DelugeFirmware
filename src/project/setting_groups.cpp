@@ -558,7 +558,11 @@ auto* routing_of(SongT& song, const SettingOwner& owner) {
 	}
 	if (const auto* lane = std::get_if<LaneAddress>(&owner)) {
 		auto* drum = drum_record(song, lane->drum_id);
-		return drum != nullptr && drum->instrument ? static_cast<Routing>(&drum->instrument->routing) : nullptr;
+		if (drum == nullptr) {
+			return static_cast<Routing>(nullptr);
+		}
+		auto& slot = payload_of(drum->instrument);
+		return slot.has_value() ? static_cast<Routing>(&slot->routing) : nullptr;
 	}
 	return static_cast<Routing>(nullptr);
 }
@@ -807,7 +811,7 @@ auto* arp_record_of(SongT& song, const SettingAddress& address) {
 	}
 	const auto* lane = std::get_if<LaneAddress>(&address.owner);
 	auto* drum = lane != nullptr ? drum_record(song, lane->drum_id) : nullptr;
-	return drum != nullptr ? &drum->arp : nullptr;
+	return drum != nullptr ? &payload_of(drum->arp) : nullptr;
 }
 
 Value word(std::span<const std::string_view> words, size_t index) {
@@ -965,7 +969,7 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 	case SettingGroupId::LANE: {
 		const auto* lane = std::get_if<LaneAddress>(&address.owner);
 		const DocDrum* drum = lane != nullptr ? song.drum_structure.find(lane->drum_id) : nullptr;
-		return drum != nullptr ? std::optional<Value>{Value::make_text(drum->name)} : std::nullopt;
+		return drum != nullptr ? std::optional<Value>{Value::make_text(drum->identity->name)} : std::nullopt;
 	}
 	case SettingGroupId::NOTE_ROW: {
 		const auto* row_address = std::get_if<NoteRowAddress>(&address.owner);
@@ -1051,7 +1055,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 		if (drum == nullptr) {
 			return false;
 		}
-		drum->name = value.str();
+		drum->identity.write().name = value.str();
 		return true;
 	}
 	case SettingGroupId::NOTE_ROW: {

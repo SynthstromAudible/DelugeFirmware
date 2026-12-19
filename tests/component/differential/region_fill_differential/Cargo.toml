@@ -5,13 +5,8 @@ edition = "2024"
 publish = false
 license = "GPL-3.0-or-later"
 
-# It `cc`-compiles a C++ reference slice into its test binary; nothing in the firmware depends on it.
-
-[dependencies]
-# Supplies the compiled `convert_word`/`stitch_boundaries` objects `cpp/harness_shim.cpp` links
-# against, and the argon/SIMDe cache build.rs includes. build.rs must not recompile them (duplicate
-# symbols).
-deluge_storage_sample_convert = { path = "../../../../src/storage/sample/convert" }
+# Its test calls a C++ reference slice the host test tree builds (CMakeLists.txt, build.rs); nothing in the firmware
+# depends on it.
 
 [dev-dependencies]
 # A real resource manager and the test heap it is built over.
@@ -24,5 +19,5 @@ deluge_storage_sample_fill = { path = "../../../../src/storage/sample/fill", fea
 critical-section = { version = "1", features = ["std"] }
 
 [build-dependencies]
-cc = "1"
-deluge_std_module = { path = "../../../../src/platform/std_module" }
+# Links the C++ reference slice from a CMake test tree (link_test_closure).
+deluge_platform_host_link = { path = "../../../../src/platform/host/link" }

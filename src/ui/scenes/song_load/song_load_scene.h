@@ -27,11 +27,12 @@
 #include "ui/widgets/grid/scroll_transition.h"
 #include "ui/widgets/grid/vertical_transition.h"
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::song_load {
 

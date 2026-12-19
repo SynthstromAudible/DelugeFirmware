@@ -193,7 +193,7 @@ bool ownerNamesParam(const deluge::project::Song& song, const deluge::project::O
 	}
 	else if (owner.kind == deluge::project::OwnerId::Kind::DRUM) {
 		const deluge::project::DocDrum* drum = song.drum_structure.find(owner.id);
-		sound = drum != nullptr && drum->drum_type == DrumType::SOUND;
+		sound = drum != nullptr && drum->identity->drum_type == DrumType::SOUND;
 	}
 	return !sound || instrument::runtime_slot(id).has_value();
 }

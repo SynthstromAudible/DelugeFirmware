@@ -1,9 +1,7 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/row_collapse.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -13,10 +11,16 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.base.bits;
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 
 // The note-row collapse `PadLEDs::renderNoteRowExpandOrCollapse` draws, as a component: each step checked against
 // `renderInstrumentClipCollapseAnimation` (in `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`) and `drawSquare`
@@ -31,12 +35,12 @@ RowCollapse moving_rows(bool spreading) {
 	for (int8_t i = 0; i < 4; ++i) {
 		const auto spread = static_cast<int8_t>(i * 2);
 		s.moves[i] = spreading ? RowMove{.from = i, .to = spread} : RowMove{.from = spread, .to = i};
-		s.rows[i].fill(RGB{static_cast<uint8_t>(40 * (i + 1)), 120, 200});
-		s.rows[i][static_cast<size_t>(3 + i)] = RGB{};
-		s.rows[i][16] = RGB{static_cast<uint8_t>(10 * i), 200, 30};
+		s.rows[i].fill(Color{static_cast<uint8_t>(40 * (i + 1)), 120, 200});
+		s.rows[i][static_cast<size_t>(3 + i)] = Color{};
+		s.rows[i][16] = Color{static_cast<uint8_t>(10 * i), 200, 30};
 	}
 	s.moves[4] = RowMove{.from = -2, .to = 5};
-	s.rows[4].fill(RGB{255, 255, 255});
+	s.rows[4].fill(Color{255, 255, 255});
 	s.grey.set(13);
 	s.grey.set(14);
 	s.grey.set(15);
@@ -45,7 +49,7 @@ RowCollapse moving_rows(bool spreading) {
 }
 
 /// `drawSquare` (hid/led/draw_square.h), transcribed.
-RGB legacy_draw_square(const RGB& squareColour, int32_t intensity, const RGB& square, uint8_t* occupancyMask) {
+Color legacy_draw_square(const Color& squareColour, int32_t intensity, const Color& square, uint8_t* occupancyMask) {
 	int32_t modifiedIntensity = intensity;
 	int32_t colourRemainingAmount = 65536;
 	int32_t maxOldOccupancy = (65536 - modifiedIntensity) >> 10;
@@ -53,20 +57,20 @@ RGB legacy_draw_square(const RGB& squareColour, int32_t intensity, const RGB& sq
 		colourRemainingAmount = (maxOldOccupancy << 16) / *occupancyMask;
 	}
 	int32_t newOccupancyMaskValue =
-	    static_cast<int32_t>(gfx::grid::detail::rshift_round(*occupancyMask * colourRemainingAmount, 16)
-	                         + gfx::grid::detail::rshift_round(modifiedIntensity, 10));
+	    static_cast<int32_t>(deluge::base::rshift_round(*occupancyMask * colourRemainingAmount, 16)
+	                         + deluge::base::rshift_round(modifiedIntensity, 10));
 	*occupancyMask = std::min<int32_t>(64, newOccupancyMaskValue);
-	return RGB::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
+	return Color::blend2(square, squareColour, colourRemainingAmount, modifiedIntensity);
 }
 
 /// `renderInstrumentClipCollapseAnimation(0, kDisplayWidth + 1, progress)` for a note-row collapse, transcribed:
 /// `progress` is what `renderNoteRowExpandOrCollapse` passes, 65536 less the transition's.
 struct LegacyCollapse {
-	std::array<std::array<RGB, 18>, 8> image{};
+	std::array<std::array<Color, 18>, 8> image{};
 	std::array<std::array<uint8_t, 18>, 8> occupancyMask{};
 	void draw(const RowCollapse& s, int32_t progress) {
 		for (int32_t row = 0; row < 8; row++) {
-			image[row][16] = colours::enabled;
+			image[row][16] = colors::enabled;
 			occupancyMask[row][16] = 64;
 		}
 		int32_t numAnimatedRows = 0;
@@ -88,15 +92,15 @@ struct LegacyCollapse {
 		for (int32_t col = 0; col < 17; col++) {
 			if (col < 16 && s.grey.test(col)) {
 				for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
-					image[yDisplay][col] = colours::grey;
+					image[yDisplay][col] = colors::grey;
 				}
 				continue;
 			}
 			for (int32_t i = 0; i < numAnimatedRows; i++) {
-				if (s.rows[i][col] == RGB{}) {
+				if (s.rows[i][col] == Color{}) {
 					continue;
 				}
-				const RGB squareColours = s.rows[i][col];
+				const Color squareColours = s.rows[i][col];
 				if (newRowPosition1Array[i] >= 0 && newRowPosition1Array[i] < 8) {
 					image[newRowPosition1Array[i]][col] =
 					    legacy_draw_square(squareColours, intensity1Array[i], image[newRowPosition1Array[i]][col],
@@ -165,7 +169,7 @@ describe row_collapse_grid("ui::widgets::grid::row_collapse", $ {
 		r.begin_tick(1000);
 		expect(row_collapse(r.frame, s)).to_equal(true);
 		expect(r.gate.next_deadline()).to_equal(std::optional<uint32_t>{1000 + kRowCollapseStepMs});
-		expect(r.grid.at(17, 0)).to_equal(RGB{});
+		expect(r.grid.at(17, 0)).to_equal(Color{});
 		r.begin_tick(1000 + kRowCollapseMs);
 		expect(row_collapse(r.frame, s)).to_equal(false);
 		expect(s.active).to_equal(false);

@@ -7,6 +7,7 @@ deluge_specs_driver(deluge_model_song_clip_iterators_specs TREES host
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_song.cpp
   LIBRARIES
     etl::etl
+    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

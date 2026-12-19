@@ -1,0 +1,26 @@
+# The ThreadSanitizer stress binaries, built in tests/trees/tsan: each a ctest with any report fatal
+# (TSAN_OPTIONS=halt_on_error=1), and a check that a binary carries TSan's runtime, so a clean run is a real negative.
+set(_stress snapshot_primitive_stress sound_registry_stress retire_list_stress)
+foreach(name IN LISTS _stress)
+  add_executable(${name} ${name}.cpp)
+  target_include_directories(${name} PRIVATE ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)
+  target_link_libraries(${name} PRIVATE Threads::Threads)
+endforeach()
+# The real OrderedPosVector with the app's real model hooks (model_hooks.cpp: the render exclusion and the heap, whose
+# allocator the source stubs), and the real RenderingDrums against a stub SoundDrum (stubs/ comes first on the include
+# path).
+add_executable(container_exclusion_stress container_exclusion_stress.cpp
+  ${DELUGE_REPO_ROOT}/src/deluge/model/instrument/rendering_drums.cpp
+  ${DELUGE_REPO_ROOT}/src/deluge/model/project_bridge/model_hooks.cpp)
+target_include_directories(container_exclusion_stress BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/stubs)
+target_include_directories(container_exclusion_stress PRIVATE
+  ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/include)
+target_link_libraries(container_exclusion_stress PRIVATE etl::etl Threads::Threads)
+list(APPEND _stress container_exclusion_stress)
+foreach(name IN LISTS _stress)
+  add_test(NAME ${name} COMMAND ${name})
+  set_tests_properties(${name} PROPERTIES ENVIRONMENT TSAN_OPTIONS=halt_on_error=1)
+  add_test(NAME ${name}_tsan_linked
+           COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DBIN=$<TARGET_FILE:${name}>
+                   -P ${CMAKE_CURRENT_LIST_DIR}/tsan_linked.cmake)
+endforeach()

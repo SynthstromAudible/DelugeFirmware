@@ -1,7 +1,7 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
+
+import deluge.ui.gfx.grid.pad_grid;
 
 /// @file
 /// @brief A snapshot of the main pads, painted back as it was taken.
@@ -10,7 +10,7 @@ namespace deluge::ui::views::grid {
 
 /// @brief What the 16x8 main pads showed, pad for pad: `pads[y][x]`.
 struct PadImage {
-	RGB pads[gfx::grid::kDelugeGrid.rows][gfx::grid::kDelugeGrid.main_cols]; ///< Each main pad's colour.
+	gfx::Color pads[gfx::grid::kDelugeGrid.rows][gfx::grid::kDelugeGrid.main_cols]; ///< Each main pad's colour.
 };
 
 /// @brief Paint @p d over @p f's main pads: every pad both @p d and @p f's bounds cover, so a root frame keeps its

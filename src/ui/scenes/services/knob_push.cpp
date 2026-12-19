@@ -256,7 +256,7 @@ const project::FxChain* chain_of(const project::Song& song, const bind::KnobFocu
 const std::vector<ControllerMapping>* controls_of(const project::Song& song, const bind::SoundFocus& sound) {
 	if (sound.slot.kind == project::SlotAddress::Kind::DRUM) {
 		const project::DocDrum* drum = song.drum_structure.find(sound.slot.id);
-		return drum != nullptr ? &drum->controls : nullptr;
+		return drum != nullptr ? &drum->controls.value() : nullptr;
 	}
 	const project::DocOutput* output = song.output_structure.find(sound.slot.id);
 	return output != nullptr ? &output->controls.value() : nullptr;

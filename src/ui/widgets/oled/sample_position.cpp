@@ -1,10 +1,11 @@
 #include "ui/widgets/oled/sample_position.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -39,7 +40,7 @@ size_t int_to_chars(uint64_t number, char* buffer, int32_t min_digits) {
 
 void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint32_t sample_rate) {
 	const int32_t sx = gfx::oled::kTextSpacingX;
-	const int32_t sy = gfx::oled::kTextSpacingY;
+	constexpr gfx::oled::FontId kFont = gfx::oled::FontId::Apple7Padded; // kTextSpacingY
 
 	int32_t x = rect.x;
 	const int32_t y = rect.y;
@@ -69,7 +70,7 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 				minutes -= hours * 60;
 
 				const size_t length = int_to_chars(hours, buffer, 1);
-				f.glyphs(std::string_view{buffer, length}, x, y, sx, sy);
+				f.glyphs(std::string_view{buffer, length}, x, y, kFont);
 				x += static_cast<int32_t>(length) * sx;
 
 				// DIVERGENCE FROM LEGACY, deliberate: `SampleMarkerEditor::renderOLED` passes
@@ -81,15 +82,15 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 				// knowingly-corrupt readout into a new UI. Positions under a minute -- which is
 				// every marker on a typical sample -- are unaffected, and the port and legacy are
 				// pixel-identical there.
-				f.glyph('h', x, y, sx, sy);
+				f.glyph('h', x, y, kFont, sx);
 				x += sx * 2;
 			}
 
 			const size_t length = int_to_chars(minutes, buffer, 1);
-			f.glyphs(std::string_view{buffer, length}, x, y, sx, sy);
+			f.glyphs(std::string_view{buffer, length}, x, y, kFont);
 			x += static_cast<int32_t>(length) * sx;
 
-			f.glyph('m', x, y, sx, sy); // Same divergence as the 'h' above.
+			f.glyph('m', x, y, kFont, sx); // Same divergence as the 'h' above.
 			x += sx * 2;
 
 			print_seconds = hundredmilliseconds != 0;
@@ -119,15 +120,15 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 			}
 			buffer[point] = '.';
 
-			f.glyphs(std::string_view{buffer, length + 1}, x, y, sx, sy);
+			f.glyphs(std::string_view{buffer, length + 1}, x, y, kFont);
 			x += static_cast<int32_t>(length + 1) * sx;
 
 			if (hours != 0 || minutes != 0) {
-				f.glyph('s', x, y, sx, sy);
+				f.glyph('s', x, y, kFont, sx);
 			}
 			else {
 				x += sx;
-				f.glyphs(decimal_places == 2 ? std::string_view{"msec"} : std::string_view{"sec"}, x, y, sx, sy);
+				f.glyphs(decimal_places == 2 ? std::string_view{"msec"} : std::string_view{"sec"}, x, y, kFont);
 			}
 		}
 	}
@@ -136,15 +137,15 @@ void sample_position(OledFrame& f, gfx::oled::Rect rect, uint64_t samples, uint3
 	const int32_t count_y = y + kSamplePositionLineGap;
 	x = rect.x;
 
-	f.glyph('(', x, count_y, sx, sy);
+	f.glyph('(', x, count_y, kFont, sx);
 	x += sx;
 
 	char buffer[21];
 	const size_t length = int_to_chars(samples, buffer, 1);
-	f.glyphs(std::string_view{buffer, length}, x, count_y, sx, sy);
+	f.glyphs(std::string_view{buffer, length}, x, count_y, kFont);
 	x += sx * static_cast<int32_t>(length + 1);
 
-	f.glyphs(std::string_view{"smpl)"}, x, count_y, sx, sy);
+	f.glyphs(std::string_view{"smpl)"}, x, count_y, kFont);
 }
 
 } // namespace deluge::ui::widgets::oled

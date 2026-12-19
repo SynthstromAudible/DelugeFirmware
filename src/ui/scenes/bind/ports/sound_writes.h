@@ -20,11 +20,12 @@ namespace deluge::ui::scenes::bind {
 struct RangesCause {
 	/// @brief The reason a source's ranges are written.
 	enum class Kind : uint8_t {
-		EDIT,   ///< a plain edit
-		MARKER, ///< a marker the marker editor moved
+		Edit,   ///< a plain edit
+		Marker, ///< a marker the marker editor moved
+		Setup,  ///< a menu making the range it edits as it enters: no edit of the user's, and no undo step
 	};
-	Kind kind{Kind::EDIT};                                      ///< why the ranges are written
-	project::SampleMarker marker{project::SampleMarker::START}; ///< the moved marker, for a MARKER cause
+	Kind kind{Kind::Edit};                                      ///< why the ranges are written
+	project::SampleMarker marker{project::SampleMarker::START}; ///< the moved marker, for a Marker cause
 	bool operator==(const RangesCause&) const = default;
 };
 

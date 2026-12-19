@@ -83,13 +83,45 @@ events become writes to the note records, and an undo applies a transaction's in
       the reconciler. A removed row's drum stays hibernated while a step that changed its track's kit names its row
       in a version (`DrumHibernation::hold`), and goes with the last; a step that left the kit as it was cannot bring
       a row back, and holds none.
-    - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline. A menu's
-      write of a part is still recorded by no step; the drum, slot, chain and mapping records join the parts and the
-      capture in step 2.
+    - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline.
+  - one capture over every record store, and setting writes undo by it (P5-5 step 2a):
+    - **Stores by traits.** Each store the capture notes is a traits struct (`capture_store`: its key, its record, how
+      to note, read and restore it), listed once in `CapturedStores`: an output's record, an owner's baselines, a
+      topology track, a kit row's drum (with its instrument slot, in parts as an output's), the master effects chain
+      and the mapping table. `CapturedVersions`, `VersionCapture`, `RecordStates` and `RecordPairs` walk the list, so
+      a store joins by one traits struct and one entry. The engine's follow of a restored record is a second traits
+      struct on the `src/deluge` side (`Follow<S>`): a drum re-projects its sound and slot (rebuilding its ranges only
+      when they changed, with its samples loaded), the master chain its effects, the mapping table its non-knob
+      targets.
+    - **Records by address.** An effects binding finds its chain's record at each read (`EffectsBinding::Source`), so
+      no engine object holds a pointer into a record a restore replaces.
+    - **Recorded where an Edit is applied.** `edits::apply(ctx, edit, StepOpening)` opens or joins the step, runs any
+      plain forward `Edit` in a capture frame under `LaneWrite::Edit`, and records the frame's pairs: whether an edit
+      is undoable is the caller's choice of opening, and no Edit class changes for it. A plain `Edit`'s step opens
+      after it is applied, and only when it changed a record a step holds: a write that changed nothing, or only what
+      no step holds yet (a song, clip or note row setting), opens none and keeps what there is to redo. A run
+      (`StepOpening::run`, a `RunKey`) joins only the newest step holding the same run.
+    - **Every edit of a captured record is held.** A user's gesture opens its step (`model/edits/setting_step.h`:
+      `setting_step(run)`, `kLearnStep`). A write no gesture made (a menu making the first range it edits, the
+      recorder naming its row, a load naming its track, the render's queued table writes) is applied with no opening,
+      and `edits::apply(ctx, edit)` folds what it replaced into the newest step (`fold_into_newest`): no held step finds
+      its record changed behind it, which would make its undo refuse and strand every older step. An edit applied
+      inside another edit's step is part of that one. The scene specs fail a file whose edits of a captured record no
+      step or fold holds (`RECORD-EDIT-AUDIT`).
+    - **Setting steps.** A setting, effect or source write is a `SETTING_EDIT` step wherever it is made: a menu's turn,
+      a gold knob's push, the audio clip's select encoder. The writes of one setting in a row (`setting_run(id)`, by
+      the setting's address and path) are one step, so ten detents undo at once; a menu's exit ends the run. Adding,
+      deleting or recording into a range, a DX patch's turn, toggle or load, a CC's label and a knob's CC turn are
+      steps too. Which page the gold knobs show (the knob
+      mode, a chain's filter or mod FX page) is selection: it folds, so a push that changes a type and moves the page
+      is one step. A MIDI learn or unlearn (a pad's or a knob's) is a step of its own wherever it is made, and one that
+      changes nothing records none. BACK at the view undoes the newest of these as of any other step.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
-  (`StepOpening::from_menu`, the clip-mode menu's). The rule protects against legacy menu
-  edits that record nothing. It goes once every menu edit is an Edit.
+  (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the
+  menu writes still applied with no step: a patch cable's target, a controller's mappings (`write_controls`, folded into the newest step), deleting
+  a param's automation, attaching a recorded sample, and velocity-to-level everywhere. It goes once every menu edit is
+  recorded.
 - **A take's step is its recording pass's, kept linear.**
   - `ActionLogger::step_for(type, StepOwner)` finds a step by its owner. A recording pass (`playback::RecordingPass`) is
     the only owner so far. The pass begins at record start, play start, record off and a launch's step end.

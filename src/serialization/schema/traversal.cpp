@@ -114,14 +114,16 @@ void encode_value(const FieldDesc& field, const void* member, Writer& out, const
 
 Result decode_value(const FieldDesc& field, void* member, Reader& in, WalkContext& context, Owner owner);
 
-/// Whether @p field holds a plugin node, alone or as an optional's value: such a field is read after the record's
-/// other keys, because a plugin reads its node knowing the record's other fields (an instrument slot's plugin id).
-bool is_plugin(const FieldDesc& field) {
-	if (std::holds_alternative<PluginShape>(field.shape)) {
-		return true;
+/// Whether @p field is a plugin that cannot read its node yet (plugin_ops_of's Ready), alone or as an optional's
+/// value: such a field is read after the record's other keys, which its plugin reads it knowing (an instrument slot's
+/// plugin id). An optional's plugin with a Ready waits: its member is not made until its node is read.
+bool waits(const FieldDesc& field, const void* record) {
+	if (const auto* plugin = std::get_if<PluginShape>(&field.shape)) {
+		return plugin->ops->ready != nullptr && !plugin->ops->ready(field.access.get(record));
 	}
 	const auto* optional = std::get_if<OptionalShape>(&field.shape);
-	return optional != nullptr && std::holds_alternative<PluginShape>(optional->value->shape);
+	const auto* plugin = optional != nullptr ? std::get_if<PluginShape>(&optional->value->shape) : nullptr;
+	return plugin != nullptr && plugin->ops->ready != nullptr;
 }
 
 /// A plugin field's node, held until the record's other keys are read.
@@ -146,7 +148,7 @@ std::expected<void, LoadError> decode_fields(const RecordDesc& desc, void* recor
 				context.note(LoadNote::Kind::UnknownKeyDropped);
 			}
 		}
-		else if (is_plugin(*field)) {
+		else if (waits(*field, record)) {
 			deferred.push_back({.field = field, .node = in.value()});
 		}
 		else if (Result done = decode_value(*field, field->access.get_mut(record), in, context,
@@ -333,23 +335,22 @@ Result decode_variant(const VariantShape& shape, void* member, Reader& in, WalkC
 }
 
 Result decode_plugin(const PluginShape& shape, void* member, Reader& in, WalkContext& context, Owner owner) {
-	Value node = in.value();
-	switch (shape.ops->read(member, node, context)) {
-	case PluginRead::Decoded:
-		return Decoded::Value;
-	case PluginRead::Keep:
-		if (owner.extras != nullptr) {
-			owner.extras->keep(std::string{owner.key}, std::move(node));
-			context.note(LoadNote::Kind::PluginStateKept);
-		}
-		else {
-			context.note(LoadNote::Kind::UnknownKeyDropped);
-		}
-		return Decoded::Kept;
-	case PluginRead::Bad:
-		break;
+	std::expected<PluginOutcome, LoadError> read = shape.ops->read(member, in, context);
+	if (!read) {
+		return std::unexpected(std::move(read.error()));
 	}
-	return std::unexpected(context.error(LoadError::Kind::BadPluginState));
+	auto* kept = std::get_if<PluginKept>(&*read);
+	if (kept == nullptr) {
+		return Decoded::Value;
+	}
+	if (owner.extras != nullptr) {
+		owner.extras->keep(std::string{owner.key}, std::move(kept->node));
+		context.note(kept->why);
+	}
+	else {
+		context.note(LoadNote::Kind::UnknownKeyDropped);
+	}
+	return Decoded::Kept;
 }
 
 Result decode_value(const FieldDesc& field, void* member, Reader& in, WalkContext& context, Owner owner) {

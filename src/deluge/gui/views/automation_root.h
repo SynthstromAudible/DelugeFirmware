@@ -27,10 +27,11 @@
 #include "gui/ui/shell_root_view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::automation {
 class AutomationScene;
@@ -95,7 +96,7 @@ extern AutomationRootView automationView;
 ///        @p occupancy): as the scene draws them now, or as it would draw them opened on the current clip when the
 ///        view is not the root yet. It draws no undefined-area grey: past the clip's end the param editor shows the
 ///        lane's value now, as `main`'s transitions draw it.
-void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
+void automation_transition_pads(deluge::ui::gfx::Color (*image)[kDisplayWidth + kSideBarWidth],
                                 uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]);
 /// @}
 

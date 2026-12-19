@@ -1,12 +1,13 @@
 #include "ui/views/oled/detail/layout.h"
 
-#include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::views::oled::detail {
 
@@ -33,19 +34,19 @@ void text_pair(widgets::oled::OledFrame& f, int32_t y, RowText row) {
 		const int32_t end = row.right.empty() ? w : right_x - 4;
 		if (end > 0) {
 			f.region({0, y, end, kTextSpacingY}, false, [&](widgets::oled::OledFrame& band) {
-				band.glyphs(row.left, 0, 0, kTextSpacingX, kTextSpacingY);
+				band.glyphs(row.left, 0, 0, gfx::oled::FontId::Apple7Padded);
 			});
 		}
 	}
 	if (!row.right.empty()) {
-		f.glyphs(row.right, right_x, y, kTextSpacingX, kTextSpacingY);
+		f.glyphs(row.right, right_x, y, gfx::oled::FontId::Apple7Padded);
 	}
 }
 
 void text_centred(widgets::oled::OledFrame& f, int32_t y, std::string_view s) {
 	if (!s.empty()) {
 		const auto w = static_cast<int32_t>(s.size()) * kTextSpacingX;
-		f.glyphs(s, std::max(0, (f.bounds().w - w) / 2), y, kTextSpacingX, kTextSpacingY);
+		f.glyphs(s, std::max(0, (f.bounds().w - w) / 2), y, gfx::oled::FontId::Apple7Padded);
 	}
 }
 
@@ -75,7 +76,7 @@ void big_text(widgets::oled::OledFrame& f, std::string_view s) {
 
 void name_centred(widgets::oled::OledFrame& f, int32_t y, std::string_view s) {
 	const int32_t w = widgets::oled::measure(s, gfx::oled::FontId::MetricBold9).w;
-	f.glyphs(s, std::max(0, (f.bounds().w - w) / 2), y, gfx::oled::kTextTitleSpacingX, gfx::oled::kTextTitleSizeY);
+	f.glyphs(s, std::max(0, (f.bounds().w - w) / 2), y, gfx::oled::FontId::MetricBold9);
 }
 
 void list_rows(widgets::oled::OledFrame& f, std::span<const widgets::oled::ListRow> rows, int16_t current) {

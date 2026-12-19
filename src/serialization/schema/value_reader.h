@@ -8,6 +8,8 @@
 
 import std.compat;
 
+// Transitional, removed by C (on the device): the tree backend the firmware's songs load through until C.
+
 namespace deluge::serialization::schema {
 
 /// @brief A Reader over a Value tree, as parse_json() builds one. A number is an integer when its text has no fraction

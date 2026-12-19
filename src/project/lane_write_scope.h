@@ -73,6 +73,18 @@ void reset_unscoped_record_writes() noexcept;
 /// @brief What runs on each owner-record write made in no scope, after it is counted. Null runs nothing.
 void set_unscoped_record_write_hook(void (*hook)()) noexcept;
 
+/// @brief Note a write of a captured record made while no capture frame notes it: counted when it is a recorded write
+/// (LaneWrite::Edit or LaneWrite::RecordingCommit) off the render tier. Such a write is an edit no step holds, which a
+/// held step's undo would then refuse; every edit is applied with a step (edits::apply with an opening) or folded into
+/// the newest one.
+void note_unheld_record_edit() noexcept;
+/// @return How many unheld record edits were made since the last reset.
+[[nodiscard]] uint32_t unheld_record_edits() noexcept;
+/// @brief Zeroes unheld_record_edits().
+void reset_unheld_record_edits() noexcept;
+/// @brief What runs on each unheld record edit, after it is counted. Null runs nothing.
+void set_unheld_record_edit_hook(void (*hook)()) noexcept;
+
 /// @brief What runs on the first lane write inside each LaneWrite::Unrecorded scope (the shell clears the undo
 /// history). Null runs nothing.
 void set_unrecorded_write_hook(void (*hook)()) noexcept;

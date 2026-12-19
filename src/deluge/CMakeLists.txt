@@ -51,6 +51,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/macro_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/memory_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/memory_check.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/serialization_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/runtime_check.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_cases.cpp
@@ -174,6 +175,10 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_shell # surfaces, scene stack, input lowering, services, tick, flush
     deluge_base_notify # the model->UI notification channel
 )
+# The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
+# headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure
+# (cmake/deluge_link_closure.cmake) reaches them, and the scenes' own links, through here.
+target_link_libraries(deluge_app PRIVATE $<LINK_ONLY:deluge_ui_scenes> $<LINK_ONLY:deluge_ui_views_grid>)
 
 target_compile_definitions(deluge_app PUBLIC
     $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1>
@@ -258,9 +263,11 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_WFM=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "memory")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MEMORY=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "serialization")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_SERIALIZATION=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
-reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm, sample_lanes or memory, \
+reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm, sample_lanes, memory or serialization, \
 not '${DELUGE_DSP_BENCH_CASES}'")
     endif()
     message(STATUS "DSP bench case list: ${DELUGE_DSP_BENCH_CASES}")

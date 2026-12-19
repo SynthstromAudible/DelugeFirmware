@@ -1,4 +1,5 @@
 #include "clean/clean_check.h"
+#include "support/tree_of.h"
 
 #include "controls_test_plugins.h"
 #include "instruments/classic/deluge_synth.h"
@@ -11,8 +12,14 @@
 #include "project/preset_document.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
-#include "serialization/parse_xml.h"
+#include "serialization/schema/json_codec.h"
+#include "serialization/schema/json_reader.h"
+#include "serialization/schema/json_writer.h"
+#include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/writer.h"
+#include "serialization/sink.h"
+#include "serialization/source.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
 
@@ -131,7 +138,7 @@ R held_by_a_format(R document) {
 		forget_recall(output.instrument.write());
 	}
 	for (auto& [id, drum] : document.drums) {
-		forget_recall(drum.instrument);
+		forget_recall(drum.instrument.write());
 	}
 	return document;
 }
@@ -161,10 +168,63 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 	return {};
 }
 
+/// The chunks a stream load reads a save in: a card's sector multiple, and a size that splits every token.
+constexpr std::array<std::size_t, 2> kStreamChunks{4096, 3};
+
+/// @brief The streaming backend against the tree for one document: @p write_stream's bytes must be write_json of
+/// @p tree, and @p decode_stream's load of them, at each of kStreamChunks, what @p decode_tree reads of the tree.
+/// @param encode_tree     The record's tree save, re-encoding a loaded record (to compare two loads).
+/// @param on_written      Applied to the stream's bytes before they are compared (a spec's fault), when set.
+/// @return The most the stream loads held at once; or what differed.
+template <typename WriteStream, typename EncodeTree, typename DecodeTree, typename DecodeStream>
+std::expected<std::size_t, std::string>
+stream_agrees(const Value& tree, WriteStream write_stream, EncodeTree encode_tree, DecodeTree decode_tree,
+              DecodeStream decode_stream, const std::function<void(std::string&)>& on_written = {}) {
+	serialization::StringSink sink;
+	{
+		sch::JsonWriter out{sink};
+		write_stream(static_cast<sch::Writer&>(out));
+	}
+	std::string bytes = std::move(sink).take();
+	if (on_written) {
+		on_written(bytes);
+	}
+	const std::string tree_bytes = serialization::write_json(tree);
+	if (bytes != tree_bytes) {
+		return std::unexpected("its stream save differs from its tree save");
+	}
+	const auto tree_text = serialization::parse_json(tree_bytes);
+	if (!tree_text) {
+		return std::unexpected("its tree save is not JSON, at line " + std::to_string(tree_text.error().line));
+	}
+	const auto from_tree = decode_tree(*tree_text);
+	if (!from_tree) {
+		return std::unexpected("its tree save does not load, at " + from_tree.error().path);
+	}
+	const std::string tree_record = serialization::write_json(encode_tree(from_tree->value));
+	std::size_t peak = 0;
+	for (const std::size_t chunk : kStreamChunks) {
+		serialization::TextSource source{bytes, chunk};
+		sch::JsonReader in{source};
+		const auto loaded = sch::unless_malformed(decode_stream(static_cast<sch::Reader&>(in)), in);
+		peak = std::max(peak, in.peak_bytes());
+		if (!loaded) {
+			return std::unexpected("its stream load at chunks of " + std::to_string(chunk) + " fails, at "
+			                       + loaded.error().path);
+		}
+		if (!(loaded->report == from_tree->report)
+		    || serialization::write_json(encode_tree(loaded->value)) != tree_record) {
+			return std::unexpected("its stream load at chunks of " + std::to_string(chunk)
+			                       + " differs from its tree load");
+		}
+	}
+	return peak;
+}
+
 } // namespace
 
 std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool is_json, const CleanFaults& faults) {
-	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
+	auto parsed = deluge::test::tree_of(text, is_json);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -193,6 +253,13 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 		return std::unexpected(kept.error());
 	}
 	CleanSummary summary{.clamped = std::move(*clamped)};
+	const auto streamed_song = stream_agrees(
+	    encode_song(*legacy), [&](sch::Writer& out) { encode_clean(out, *legacy, kFirmware, plugins()); }, encode_song,
+	    decode_song_text, [](sch::Reader& in) { return decode_clean(in, plugins()); }, faults.on_stream_written);
+	if (!streamed_song) {
+		return std::unexpected(streamed_song.error());
+	}
+	summary.peak_bytes = *streamed_song;
 
 	const int32_t magnitude = legacy->transport.input_tick_magnitude();
 	const auto encode_preset = [&](const PresetDocument& preset) {
@@ -213,13 +280,21 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 		if (auto kept = survives(preset, read->value, *preset_clamped, encode_preset, decode_preset); !kept) {
 			return std::unexpected("output " + std::to_string(entry.id) + " as a preset " + kept.error());
 		}
+		const auto streamed = stream_agrees(
+		    encode_preset(preset),
+		    [&](sch::Writer& out) { encode_preset_clean(out, preset, magnitude, kFirmware, plugins()); }, encode_preset,
+		    decode_preset, [](sch::Reader& in) { return decode_preset_clean(in, plugins()); });
+		if (!streamed) {
+			return std::unexpected("output " + std::to_string(entry.id) + " as a preset: " + streamed.error());
+		}
+		summary.peak_bytes = std::max(summary.peak_bytes, *streamed);
 		++summary.presets;
 	}
 	return summary;
 }
 
 std::expected<CleanSummary, std::string> check_clean_preset(std::string_view text, bool is_json) {
-	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
+	auto parsed = deluge::test::tree_of(text, is_json);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -244,7 +319,13 @@ std::expected<CleanSummary, std::string> check_clean_preset(std::string_view tex
 	if (auto kept = survives(*legacy, back->value, *clamped, encode, decode); !kept) {
 		return std::unexpected(kept.error());
 	}
-	return CleanSummary{.clamped = std::move(*clamped), .presets = 1};
+	const auto streamed = stream_agrees(
+	    encode(*legacy), [&](sch::Writer& out) { encode_preset_clean(out, *legacy, kMagnitude, kFirmware, plugins()); },
+	    encode, decode, [](sch::Reader& in) { return decode_preset_clean(in, plugins()); });
+	if (!streamed) {
+		return std::unexpected(streamed.error());
+	}
+	return CleanSummary{.clamped = std::move(*clamped), .presets = 1, .peak_bytes = *streamed};
 }
 
 } // namespace deluge::project

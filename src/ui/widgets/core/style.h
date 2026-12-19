@@ -1,7 +1,8 @@
 #pragma once
-#include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::core {
 
@@ -69,7 +70,7 @@ inline constexpr Style kDelugeStyle48{.title_height = kTitleSeparatorY,
                                       .rounded = true,
                                       .highlighting = Highlighting::PartialInversion,
                                       .title_font = gfx::oled::FontId::MetricBold9,
-                                      .row_font = gfx::oled::FontId::Apple7,
+                                      .row_font = gfx::oled::FontId::Apple7Padded,
                                       .value_font = gfx::oled::FontId::MetricBold20,
                                       .big_font = gfx::oled::FontId::MetricBold20};
 
@@ -82,7 +83,7 @@ inline constexpr Style kDelugeStyle64{.title_height = kTitleSeparatorY,
                                       .rounded = true,
                                       .highlighting = Highlighting::PartialInversion,
                                       .title_font = gfx::oled::FontId::MetricBold9,
-                                      .row_font = gfx::oled::FontId::Apple7,
+                                      .row_font = gfx::oled::FontId::Apple7Padded,
                                       .value_font = gfx::oled::FontId::MetricBold20,
                                       .big_font = gfx::oled::FontId::MetricBold20};
 

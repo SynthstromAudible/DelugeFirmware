@@ -27,6 +27,8 @@
 import std.compat;
 import deluge.music.core;
 
+// Transitional, removed by B: the song records' codecs on Value subtrees, for today's legacy load and save.
+
 namespace deluge::project {
 
 // The song-level records. Each encode returns a Map of the record's entries, which the song's Map takes in; each

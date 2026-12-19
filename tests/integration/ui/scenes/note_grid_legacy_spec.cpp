@@ -40,9 +40,8 @@
 #include "support/clip_note_rig.h"
 #include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "support/session_rig.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/services/clip_sidebar_rows.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -71,6 +70,10 @@ import deluge.music.western;
 
 #include "cppspec.hpp"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 /// `PlaybackHandler`'s "the swung-tick answer is zero" latch (`playback/playback_handler.cpp`): held, a clip's live
 /// position is its last processed one, so a frame shows the tick the case set.
 extern bool currentlyActioningSwungTickOrResettingPlayPos;
@@ -90,7 +93,7 @@ namespace {
 
 constexpr int32_t kMainCols = kDisplayWidth;
 constexpr int32_t kCols = kDisplayWidth + kSideBarWidth;
-constexpr RGB kPlayheadColour{130, 120, 130};
+constexpr Color kPlayheadColour{130, 120, 130};
 
 [[nodiscard]] int32_t floor_div(int32_t a, int32_t b) {
 	return a >= 0 ? a / b : -((-a + b - 1) / b);
@@ -210,7 +213,7 @@ private:
 			ModelStackWithNoteRow* row_stack = clip->getNoteRowOnScreen(y, stack);
 			NoteRow* row = row_stack->getNoteRowAllowNull();
 			const int32_t pitch = clip->getYNoteFromYDisplay(y, currentSong);
-			const RGB colour = clip->getMainColourFromY(pitch, row != nullptr ? row->getColourOffset(clip) : 0);
+			const Color colour = clip->getMainColourFromY(pitch, row != nullptr ? row->getColourOffset(clip) : 0);
 			const Window w{.x_scroll = persistent.xScroll[NAVIGATION_CLIP],
 			               .zoom = static_cast<int32_t>(persistent.xZoom[NAVIGATION_CLIP]),
 			               .tails = clip->allowNoteTails(row_stack)};
@@ -221,8 +224,8 @@ private:
 				own[y] = cells_of(*row, length, w);
 			}
 			out.row = {.colour = colour,
-			           .tail_colour = colour.forTail(),
-			           .blur_colour = colour.forBlur(),
+			           .tail_colour = colour.for_tail(),
+			           .blur_colour = colour.for_blur(),
 			           .notes = own[y],
 			           .fill_mode_active = currentSong->isFillModeActive(),
 			           .note_editor = deluge::gui::ui::noteEditorOpen()};
@@ -286,15 +289,15 @@ deluge::ui::scenes::spec::LegacyAnswers& legacy() {
 /// @brief Legacy's frozen frame of the current clip in case @p name at @p label: its pads as the matrix driver lit
 /// them.
 void legacy_frame(std::string_view name, std::string_view label,
-                  RGB (&image)[kDisplayHeight][kDisplayWidth + kSideBarWidth]) {
+                  Color (&image)[kDisplayHeight][kDisplayWidth + kSideBarWidth]) {
 	using deluge::ui::scenes::spec::LegacyAnswers;
-	const std::span<RGB> pads{&image[0][0], static_cast<size_t>(kDisplayHeight * kCols)};
+	const std::span<Color> pads{&image[0][0], static_cast<size_t>(kDisplayHeight * kCols)};
 	LegacyAnswers::colours_parse(legacy().answer(name, label), pads);
 }
 
 /// @brief Legacy's frame of the current clip in case @p name at @p label against the views' drawn from the song.
 [[nodiscard]] Comparison compare(std::string_view name, std::string_view label) {
-	static RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+	static Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 	legacy_frame(name, label, image);
 
 	const Built built;
@@ -305,13 +308,13 @@ void legacy_frame(std::string_view name, std::string_view label,
 	Comparison out;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kCols; x++) {
-			const RGB legacy = image[y][x];
-			const RGB ours = r.grid.at(x, y);
+			const Color legacy = image[y][x];
+			const Color ours = r.grid.at(x, y);
 			if (legacy != ours) {
 				out.mismatches += std::format("{} pad ({},{}): legacy {},{},{} views {},{},{}\n", label, x, y, legacy.r,
 				                              legacy.g, legacy.b, ours.r, ours.g, ours.b);
 			}
-			if (legacy != RGB{}) {
+			if (legacy != Color{}) {
 				(x < kMainCols ? out.lit_main : out.lit_side)++;
 			}
 			out.playhead += legacy == kPlayheadColour ? 1 : 0;

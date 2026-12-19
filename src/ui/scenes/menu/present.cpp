@@ -21,7 +21,6 @@
 #include "ui/scenes/menu/present.h"
 
 #include "plugin/types/sync.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/profile.h"
 
@@ -35,13 +34,14 @@
 #include "gui/l10n/strings.h"
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
 
 import deluge.music.note_length;
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu {
 
@@ -157,19 +157,19 @@ std::string_view text_of(uint16_t string_id, TextScratch& scratch) {
 // device-definition items' own (a `Kind::Custom` here).
 const deluge::ui::gfx::oled::Icon* row_icon(const Node& node, const MenuContext& ctx) {
 	const auto checkbox = [&] {
-		return bindings::read(node, ctx) != 0 ? &deluge::ui::gfx::oled::icons::checkedBox
-		                                      : &deluge::ui::gfx::oled::icons::uncheckedBox;
+		return bindings::read(node, ctx) != 0 ? &deluge::ui::gfx::oled::icons::checked_box
+		                                      : &deluge::ui::gfx::oled::icons::unchecked_box;
 	};
 	switch (node.kind) {
 	case Kind::Toggle:
 		return checkbox();
 	case Kind::Enum:
-		return node.selection_is_toggle ? checkbox() : &deluge::ui::gfx::oled::icons::submenuArrow;
+		return node.selection_is_toggle ? checkbox() : &deluge::ui::gfx::oled::icons::submenu_arrow;
 	case Kind::Custom:
 		// `node.custom` is never null for a `Kind::Custom` node -- `validate.h`'s `NullCustom` rule.
 		return node.custom->row_icon(ctx);
 	default:
-		return &deluge::ui::gfx::oled::icons::submenuArrow;
+		return &deluge::ui::gfx::oled::icons::submenu_arrow;
 	}
 }
 
@@ -360,12 +360,12 @@ void present_column(const Node& node, const MenuContext& ctx, int32_t value, Col
 		const size_t copied = std::min(label.view().size(), sizeof(slot.label));
 		std::memcpy(slot.label, label.view().data(), copied);
 		col.label = std::string_view{slot.label, copied};
-		const deluge::ui::gfx::oled::Icon* icon = &deluge::ui::gfx::oled::icons::syncTypeEven;
+		const deluge::ui::gfx::oled::Icon* icon = &deluge::ui::gfx::oled::icons::sync_type_even;
 		if (sync_type == deluge::plugin::SyncType::Dotted) {
-			icon = &deluge::ui::gfx::oled::icons::syncTypeDotted;
+			icon = &deluge::ui::gfx::oled::icons::sync_type_dotted;
 		}
 		else if (sync_type == deluge::plugin::SyncType::Triplet) {
-			icon = &deluge::ui::gfx::oled::icons::syncTypeTriplets;
+			icon = &deluge::ui::gfx::oled::icons::sync_type_triplets;
 		}
 		draw_art({.icon = icon, .dy = -3});
 		break;

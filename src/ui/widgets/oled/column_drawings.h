@@ -4,10 +4,11 @@
 /// @brief Horizontal-menu column drawings that are neither a meter, a word nor an icon: transcriptions of legacy
 ///        `renderInHorizontalMenu` overrides and container renders, each drawn by `draw_column` from a `DrawColumn`.
 
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 

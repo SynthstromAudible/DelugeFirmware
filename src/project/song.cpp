@@ -100,16 +100,17 @@ const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
 		}
 	}
 	else if (const DocDrum* drum = drum_structure.find(address.id)) {
-		slot = &drum->instrument;
+		slot = &drum->instrument.value();
 	}
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }
 
 bool Song::slot_held(SlotAddress address) const {
-	if (address.kind == SlotAddress::Kind::DRUM) {
-		return drum_structure.held(address.id);
-	}
 	// A record of its own still shares its instrument part with a version a step holds: a write copies the part
+	if (address.kind == SlotAddress::Kind::DRUM) {
+		const DocDrum* drum = drum_structure.find(address.id);
+		return drum_structure.held(address.id) || (drum != nullptr && !drum->instrument.version().unique());
+	}
 	const DocOutput* output = output_structure.find(address.id);
 	return output_structure.held(address.id) || (output != nullptr && !output->instrument.version().unique());
 }
@@ -127,7 +128,7 @@ std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
 		return std::nullopt;
 	}
 	RecordWriter<DocDrum> writer = drum_structure.write(address.id);
-	std::optional<InstrumentSlot>& slot = writer->instrument;
+	std::optional<InstrumentSlot>& slot = writer->instrument.write();
 	return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
 }
 
@@ -139,7 +140,7 @@ const std::vector<ControllerMapping>* Song::controls(ControlsAddress address) co
 	}
 	case ControlsAddress::Kind::DRUM: {
 		const DocDrum* drum = drum_structure.find(address.id);
-		return drum != nullptr ? &drum->controls : nullptr;
+		return drum != nullptr ? &drum->controls.value() : nullptr;
 	}
 	case ControlsAddress::Kind::SONG:
 		break;
@@ -154,7 +155,8 @@ std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
 		                                                    : nullptr;
 	}
 	case ControlsAddress::Kind::DRUM: {
-		return drum_structure.find(address.id) != nullptr ? &drum_structure.write(address.id)->controls : nullptr;
+		return drum_structure.find(address.id) != nullptr ? &drum_structure.write(address.id)->controls.write()
+		                                                  : nullptr;
 	}
 	case ControlsAddress::Kind::SONG:
 		break;

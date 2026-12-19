@@ -37,8 +37,10 @@ add_subdirectory(${_deluge_src}/arp ${_deluge_libs}/arp EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/host/chains ${_deluge_libs}/host-chains EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/instruments/classic ${_deluge_libs}/instruments-classic EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/project ${_deluge_libs}/project EXCLUDE_FROM_ALL)
-# The host tree gets the controls and the waveform view through src/ui below.
+# The host tree gets the controls, the waveform view and gfx through src/ui below. Off it, gfx is here for its OLED
+# modules: definitions_cxx.hpp imports deluge.ui.gfx.oled.font, so a spec of app code links deluge_ui_gfx_oled.
 if(NOT DELUGE_TEST_TREE STREQUAL "host")
+  add_subdirectory(${_deluge_src}/ui/gfx ${_deluge_libs}/ui-gfx EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui/controls ${_deluge_libs}/ui-controls EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui/views/waveform ${_deluge_libs}/ui-views-waveform EXCLUDE_FROM_ALL)
 endif()
@@ -75,6 +77,23 @@ add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EX
 # The float instrument, over the synth library's float voice pool.
 add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/libs/instruments-float EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/plugin/resources ${CMAKE_BINARY_DIR}/libs/plugin-resources EXCLUDE_FROM_ALL)
+
+# The app's sample conversion and stitching kernels, for the specs that call them outside the app library and for the
+# sample-convert shim (src/storage/sample/convert), which the Cargo tests of the crates that reach it link from here.
+add_library(deluge_storage_audio_stream_kernels STATIC EXCLUDE_FROM_ALL
+  ${_deluge_src}/deluge/storage/audio/stream/convert.cpp
+  ${_deluge_src}/deluge/storage/audio/stream/stitch.cpp
+  ${_deluge_src}/deluge/util/audio_format_helpers.cpp)
+target_include_directories(deluge_storage_audio_stream_kernels PUBLIC
+  ${DELUGE_REPO_ROOT}/include ${_deluge_src} ${_deluge_src}/deluge ${DELUGE_CRATE_INCLUDE_DIRS})
+# definitions_cxx.hpp, which the kernels' headers include, imports deluge.ui.gfx.oled.font.
+target_link_libraries(deluge_storage_audio_stream_kernels PUBLIC deluge_ui_gfx_oled)
+set_target_properties(deluge_storage_audio_stream_kernels PROPERTIES
+  CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
+add_subdirectory(${_deluge_src}/storage/sample/convert ${_deluge_libs}/storage-sample-convert EXCLUDE_FROM_ALL)
+foreach(library deluge_storage_audio_stream_kernels deluge_storage_sample_convert_cc)
+  deluge_test_neon(${library})
+endforeach()
 
 # The app's code the DSP library reaches outside itself, and the panic contract: the lookup tables, the noise stream, and a
 # freeze that records rather than halts. On the device these are app objects; here they are one archive, so a driver

@@ -8,10 +8,12 @@
 /// (`origin/main:src/deluge/gui/views/automation_view.cpp`). Which param a pad names, and whether it is present or
 /// automated, is the scene's: this draws the marks it is given.
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::widgets::grid {
 
@@ -27,7 +29,7 @@ enum class ShortcutMark : uint8_t {
 };
 
 /// @brief An automated param's pad.
-inline constexpr RGB kAutomatedMark{.r = 130, .g = 120, .b = 130};
+inline constexpr gfx::Color kAutomatedMark{.r = 130, .g = 120, .b = 130};
 
 /// @brief The CCs the gradient covers: the real CC numbers, 0 to 119 (`kNumRealCCNumbers`).
 inline constexpr size_t kGradientCcs = 120;
@@ -37,14 +39,14 @@ namespace detail {
 /// @brief The gradient `{2 + o, 53 - o, 2}` with `o` the CC's share of 51 over the 119 steps from CC 0 to CC 119,
 ///        rounded down: `o` rises by one each time the running sum of 51 per CC passes another 119, so the table is
 ///        built with no division.
-constexpr std::array<RGB, kGradientCcs> cc_gradient() {
+constexpr std::array<gfx::Color, kGradientCcs> cc_gradient() {
 	constexpr int32_t kSpan = 51;
 	constexpr int32_t kSteps = static_cast<int32_t>(kGradientCcs) - 1;
-	std::array<RGB, kGradientCcs> table{};
+	std::array<gfx::Color, kGradientCcs> table{};
 	int32_t offset = 0;
 	int32_t remainder = 0; // cc * kSpan - offset * kSteps, kept in [0, kSteps)
-	for (RGB& colour : table) {
-		colour = RGB{.r = static_cast<uint8_t>(2 + offset), .g = static_cast<uint8_t>(53 - offset), .b = 2};
+	for (gfx::Color& colour : table) {
+		colour = gfx::Color{.r = static_cast<uint8_t>(2 + offset), .g = static_cast<uint8_t>(53 - offset), .b = 2};
 		remainder += kSpan;
 		while (remainder >= kSteps) {
 			remainder -= kSteps;
@@ -57,7 +59,7 @@ constexpr std::array<RGB, kGradientCcs> cc_gradient() {
 } // namespace detail
 
 /// @brief Each real CC's colour on a MIDI clip's overview, green at CC 0 through red at CC 119.
-inline constexpr std::array<RGB, kGradientCcs> kCcGradient = detail::cc_gradient();
+inline constexpr std::array<gfx::Color, kGradientCcs> kCcGradient = detail::cc_gradient();
 
 /// @brief The colour of a pad marked @p mark.
 ///
@@ -65,14 +67,14 @@ inline constexpr std::array<RGB, kGradientCcs> kCcGradient = detail::cc_gradient
 /// |---|---|
 /// | `Automated` | `kAutomatedMark`, `{130, 120, 130}` |
 /// | `Present`, @p cc below 120 | `kCcGradient[*cc]` |
-/// | `Present`, otherwise | `colours::grey` |
+/// | `Present`, otherwise | `colors::grey` |
 /// | `Absent` | black |
 ///
 /// @param mark The pad's mark.
 /// @param cc   The real CC the pad names, given only where the gradient shows: a MIDI clip's overview, outside the
 ///             arrangement. A CC of 120 or more (pitch bend, aftertouch, Y) shows grey.
 /// @return The pad's colour.
-[[nodiscard]] RGB shortcut_mark_colour(ShortcutMark mark, std::optional<uint8_t> cc);
+[[nodiscard]] gfx::Color shortcut_mark_colour(ShortcutMark mark, std::optional<uint8_t> cc);
 
 /// @brief The overview's pads: a mark per pad and, on a MIDI clip's overview, the CC each pad names.
 ///

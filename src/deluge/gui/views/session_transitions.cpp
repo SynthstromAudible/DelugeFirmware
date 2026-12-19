@@ -24,7 +24,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/session_root.h"
 #include "project/clip_address.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "gui/ui/shell_host/clip_frames.h"
@@ -41,6 +40,10 @@
 #include "util/misc.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -283,7 +286,7 @@ void sessionFinishedTransitioningHere() {
 	PadLEDs::timerRoutine();
 }
 
-void sessionTransitionRow(uint8_t yDisplay, RGB row[kDisplayWidth + kSideBarWidth],
+void sessionTransitionRow(uint8_t yDisplay, Color row[kDisplayWidth + kSideBarWidth],
                           uint8_t occupancy[kDisplayWidth + kSideBarWidth]) {
 	if (yDisplay >= kDisplayHeight) {
 		return;
@@ -291,6 +294,6 @@ void sessionTransitionRow(uint8_t yDisplay, RGB row[kDisplayWidth + kSideBarWidt
 	const deluge::ui::gfx::grid::PadGrid pads = session_scene().transition_pads();
 	for (int32_t x = 0; x < kDisplayWidth; ++x) {
 		row[x] = pads.at(static_cast<uint8_t>(x), yDisplay);
-		occupancy[x] = row[x] != RGB{} ? 64 : 0;
+		occupancy[x] = row[x] != Color{} ? 64 : 0;
 	}
 }

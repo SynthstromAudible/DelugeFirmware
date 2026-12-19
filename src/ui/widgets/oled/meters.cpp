@@ -1,13 +1,14 @@
 #include "ui/widgets/oled/meters.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -38,32 +39,30 @@ std::string_view int_to_string(int32_t number, std::span<char> buf) {
 
 void percent(OledFrame& f, Rect slot, int32_t value) {
 	// Ports legacy `Number::drawPercent`. The face is the style's rather than a hard-coded pair;
-	// both shipped profiles set Apple7, which has the same metrics legacy hard-coded.
+	// both shipped profiles set Apple7Padded, which has the same metrics legacy hard-coded.
 	const gfx::oled::FontId font = f.style.row_font;
-	const int32_t text_spacing_x = spacing_x_for(font);
-	const int32_t text_spacing_y = text_height_for(font);
 
 	std::array<char, 12> buf{}; // matches legacy's buffer size
 	const std::string_view value_string = int_to_string(value, std::span{buf});
 
 	constexpr char percent_char = '%';
-	const int32_t value_width = gfx::oled::string_width_px(value_string, text_spacing_y);
-	const int32_t percent_char_width = gfx::oled::char_width_px(percent_char, text_spacing_y);
+	const int32_t value_width = gfx::oled::string_width_px(value_string, font);
+	const int32_t percent_char_width = gfx::oled::char_width_px(percent_char, font);
 	constexpr int32_t padding_between = 2;
 	const int32_t total_width = value_width + percent_char_width + padding_between;
 
 	int32_t x = slot.x + (slot.w - total_width) / 2 + 1;
 	int32_t y = slot.y + core::kHorizontalSlotYOffset;
-	f.glyphs(value_string, x, y, text_spacing_x, text_spacing_y);
+	f.glyphs(value_string, x, y, font);
 
 	x += value_width + padding_between;
-	f.glyph(percent_char, x, y, text_spacing_x, text_spacing_y);
+	f.glyph(percent_char, x, y, font, gfx::oled::font(font).nominal_advance);
 }
 
 void knob_arc(OledFrame& f, Rect slot, float norm) {
 	// Ports legacy `Number::drawKnob`.
 	// Background arc: a bitmap, easier to keep pixel-perfect than a drawn arc.
-	f.icon_centered(gfx::oled::icons::knobArc, slot.x, slot.w, slot.y - 1);
+	f.icon_centered(gfx::oled::icons::knob_arc, slot.x, slot.w, slot.y - 1);
 
 	// Calculate current value angle
 	constexpr int32_t knob_radius = 10;
@@ -408,7 +407,10 @@ void meter(OledFrame& f, Rect slot, Hint hint, float norm, int32_t raw, int32_t 
 		std::array<char, 12> buf{};
 		const std::string_view value_string = int_to_string(raw, std::span{buf});
 		const gfx::oled::FontId font = f.style.title_font;
-		const Rect band{slot.x, slot.y + core::kHorizontalSlotYOffset, slot.w, text_height_for(font)};
+		const Rect band{.x = slot.x,
+		                .y = slot.y + core::kHorizontalSlotYOffset,
+		                .w = slot.w,
+		                .h = gfx::oled::font(font).line_height};
 		text(f, band, value_string, TextStyle{.font = font, .truncate = true});
 		return;
 	}

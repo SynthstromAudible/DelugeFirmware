@@ -72,6 +72,7 @@
 #include "gui/views/arranger_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/song/song.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -198,6 +199,20 @@ bool applied(edits::Edit& edit) {
 bool applied(edits::ReversibleEdit& edit, edits::StepOpening opening) {
 	edits::Context ctx{*currentSong, currentSong->project};
 	return edits::apply(ctx, edit, opening) == Error::NONE;
+}
+
+bool applied(edits::Edit& edit, edits::StepOpening opening) {
+	edits::Context ctx{*currentSong, currentSong->project};
+	return edits::apply(ctx, edit, opening) == Error::NONE;
+}
+
+Error setting_apply(edits::Context& ctx, edits::Edit& edit, uint64_t run) {
+	return edits::apply(ctx, edit, edits::setting_step(run));
+}
+
+bool setting_applied(edits::Edit& edit, uint64_t run) {
+	edits::Context ctx{*currentSong, currentSong->project};
+	return setting_apply(ctx, edit, run) == Error::NONE;
 }
 
 } // namespace deluge::gui::shell_host

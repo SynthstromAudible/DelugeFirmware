@@ -13,13 +13,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Members no cargo gate tests by `-p`: golden_vt_render runs as every scenario gate's binary, the host link helper
-# is a build dependency of the BSP and golden_vt_render, built by both, and the std module helper is a build
-# dependency of the crates that compile C++ (convert, region-fill-differential), built by their gates.
+# Members no cargo gate tests by `-p`: golden_vt_render runs as every scenario gate's binary, and the host link
+# helper is a build dependency of the BSP, golden_vt_render and the crates that link a test tree's C++, built by them.
 UNTESTED_BY_CARGO = {
     "golden_vt_render",
     "deluge_platform_host_link",
-    "deluge_std_module",
 }
 
 

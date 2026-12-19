@@ -211,6 +211,9 @@ bool MenuScene::on_enter(const SceneId& id) {
 void MenuScene::on_exit() {
 	lift_note_surface();
 	stacked_ = false;
+	if (ctx_.ports.writes != nullptr) {
+		ctx_.ports.writes->end_run(); // a turn after the menu opens again is a step of its own
+	}
 }
 
 void MenuScene::lay_note_surface() {

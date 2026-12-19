@@ -792,7 +792,8 @@ private:
 	                                                          project::DrumType type) {
 		deluge::edits::AddKitRow add{
 		    project::TrackId{*kit.id()}, std::numeric_limits<int32_t>::max(),
-		    project::DocDrum{.drum_type = type, .channel = static_cast<uint8_t>(type == DrumType::GATE ? 2 : 0)}};
+		    project::DocDrum::with_identity(
+		        {.drum_type = type, .channel = static_cast<uint8_t>(type == DrumType::GATE ? 2 : 0)})};
 		Drum* made = nullptr;
 		if (step.apply(add) == Error::NONE && add.id().has_value()
 		    && step.apply(deluge::edits::SetNoteRowKitRow{row.clip, row.row, add.id()}) == Error::NONE) {

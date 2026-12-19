@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "ui/shell/surfaces.h"
 
 #include <cstdint>

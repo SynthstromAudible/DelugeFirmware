@@ -1,17 +1,19 @@
-#include "ui/gfx/grid/palette.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <cstdint>
 #include <span>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::KeyboardLayoutKind;
@@ -41,17 +43,17 @@ describe keyboard_v("ui::views::grid::keyboard", $ {
 		(void)keyboard(r.frame, kDark, kb);
 		for (uint8_t y = 0; y < 8; y++) {
 			for (uint8_t x = 0; x < 16; x++) {
-				expect(r.grid.at(x, y)).to_equal(deluge::gui::colours::black);
+				expect(r.grid.at(x, y)).to_equal(deluge::ui::gfx::colors::black);
 			}
 		}
 	});
 
 	it("leaves the sidebar alone", _ {
 		uitest::GridRig lit;
-		lit.grid.set(16, 3, deluge::gui::colours::red);
+		lit.grid.set(16, 3, deluge::ui::gfx::colors::red);
 		TextKeyboardState kb;
 		(void)keyboard(lit.frame, kDark, kb);
-		expect(lit.grid.at(16, 3)).to_equal(deluge::gui::colours::red);
+		expect(lit.grid.at(16, 3)).to_equal(deluge::ui::gfx::colors::red);
 	});
 
 	it("returns a pressed key's character whether or not it is drawn", _ {

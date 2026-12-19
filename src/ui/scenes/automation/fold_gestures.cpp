@@ -10,7 +10,6 @@
 /// (1..127); ticks are the clip's.
 
 #include "gui/l10n/strings.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/fold.h"
@@ -24,6 +23,8 @@
 #include "ui/views/grid/automation.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::automation {
 
@@ -240,7 +241,7 @@ views::grid::AutomationGrid::Fold AutomationScene::present_fold() const {
 			continue;
 		}
 		for (uint8_t y = 0; y < views::grid::kAutomationRows; ++y) {
-			d.pads[x][y] = (*columns)[x].pad(y).value_or(RGB{});
+			d.pads[x][y] = (*columns)[x].pad(y).value_or(gfx::Color{});
 		}
 	}
 	return d;

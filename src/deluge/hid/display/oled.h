@@ -24,7 +24,9 @@ import std.compat;
 #ifdef __cplusplus
 #include "display.h"
 #include "oled_canvas/canvas.h"
-#include "ui/gfx/oled/icons.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 #define OLED_LOG_TIMING (0 && ENABLE_TEXT_OUTPUT)
 
@@ -119,36 +121,36 @@ public:
 	static inline const Icon& squareIcon = deluge::ui::gfx::oled::icons::square;
 	static inline const Icon& sawIcon = deluge::ui::gfx::oled::icons::saw;
 	static inline const Icon& triangleIcon = deluge::ui::gfx::oled::icons::triangle;
-	static inline const Icon& sampleHoldIcon = deluge::ui::gfx::oled::icons::sampleHold;
-	static inline const Icon& randomWalkIcon = deluge::ui::gfx::oled::icons::randomWalk;
+	static inline const Icon& sampleHoldIcon = deluge::ui::gfx::oled::icons::sample_hold;
+	static inline const Icon& randomWalkIcon = deluge::ui::gfx::oled::icons::random_walk;
 	static inline const Icon& warblerIcon = deluge::ui::gfx::oled::icons::warbler;
-	static inline const Icon& syncTypeEvenIcon = deluge::ui::gfx::oled::icons::syncTypeEven;
-	static inline const Icon& syncTypeDottedIcon = deluge::ui::gfx::oled::icons::syncTypeDotted;
-	static inline const Icon& syncTypeTripletsIcon = deluge::ui::gfx::oled::icons::syncTypeTriplets;
-	static inline const Icon& switcherIconOff = deluge::ui::gfx::oled::icons::switcherOff;
-	static inline const Icon& switcherIconOn = deluge::ui::gfx::oled::icons::switcherOn;
-	static inline const Icon& arpModeIconUp = deluge::ui::gfx::oled::icons::arpModeUp;
-	static inline const Icon& arpModeIconUpDown = deluge::ui::gfx::oled::icons::arpModeUpDown;
-	static inline const Icon& arpModeIconWalk = deluge::ui::gfx::oled::icons::arpModeWalk;
-	static inline const Icon& arpModeIconCustom = deluge::ui::gfx::oled::icons::arpModeCustom;
-	static inline const Icon& lockedIconBig = deluge::ui::gfx::oled::icons::lockedBig;
-	static inline const Icon& unlockedIconBig = deluge::ui::gfx::oled::icons::unlockedBig;
+	static inline const Icon& syncTypeEvenIcon = deluge::ui::gfx::oled::icons::sync_type_even;
+	static inline const Icon& syncTypeDottedIcon = deluge::ui::gfx::oled::icons::sync_type_dotted;
+	static inline const Icon& syncTypeTripletsIcon = deluge::ui::gfx::oled::icons::sync_type_triplets;
+	static inline const Icon& switcherIconOff = deluge::ui::gfx::oled::icons::switcher_off;
+	static inline const Icon& switcherIconOn = deluge::ui::gfx::oled::icons::switcher_on;
+	static inline const Icon& arpModeIconUp = deluge::ui::gfx::oled::icons::arp_mode_up;
+	static inline const Icon& arpModeIconUpDown = deluge::ui::gfx::oled::icons::arp_mode_up_down;
+	static inline const Icon& arpModeIconWalk = deluge::ui::gfx::oled::icons::arp_mode_walk;
+	static inline const Icon& arpModeIconCustom = deluge::ui::gfx::oled::icons::arp_mode_custom;
+	static inline const Icon& lockedIconBig = deluge::ui::gfx::oled::icons::locked_big;
+	static inline const Icon& unlockedIconBig = deluge::ui::gfx::oled::icons::unlocked_big;
 	static inline const Icon& diceIcon = deluge::ui::gfx::oled::icons::dice;
 	static inline const Icon& directionIcon = deluge::ui::gfx::oled::icons::direction;
-	static inline const Icon& knobArcIcon = deluge::ui::gfx::oled::icons::knobArc;
+	static inline const Icon& knobArcIcon = deluge::ui::gfx::oled::icons::knob_arc;
 	static inline const Icon& infinityIcon = deluge::ui::gfx::oled::icons::infinity;
 	static inline const Icon& sampleIcon = deluge::ui::gfx::oled::icons::sample;
 	static inline const Icon& wavetableIcon = deluge::ui::gfx::oled::icons::wavetable;
 	static inline const Icon& inputIcon = deluge::ui::gfx::oled::icons::input;
 	static inline const Icon& micIcon = deluge::ui::gfx::oled::icons::mic;
-	static inline const Icon& folderIconBig = deluge::ui::gfx::oled::icons::folderBig;
-	static inline const Icon& loopPointIcon = deluge::ui::gfx::oled::icons::loopPoint;
-	static inline const Icon& sampleModeCutIcon = deluge::ui::gfx::oled::icons::sampleModeCut;
-	static inline const Icon& sampleModeOnceIcon = deluge::ui::gfx::oled::icons::sampleModeOnce;
-	static inline const Icon& sampleModeLoopIcon = deluge::ui::gfx::oled::icons::sampleModeLoop;
-	static inline const Icon& sampleModeStretchIcon = deluge::ui::gfx::oled::icons::sampleModeStretch;
+	static inline const Icon& folderIconBig = deluge::ui::gfx::oled::icons::folder_big;
+	static inline const Icon& loopPointIcon = deluge::ui::gfx::oled::icons::loop_point;
+	static inline const Icon& sampleModeCutIcon = deluge::ui::gfx::oled::icons::sample_mode_cut;
+	static inline const Icon& sampleModeOnceIcon = deluge::ui::gfx::oled::icons::sample_mode_once;
+	static inline const Icon& sampleModeLoopIcon = deluge::ui::gfx::oled::icons::sample_mode_loop;
+	static inline const Icon& sampleModeStretchIcon = deluge::ui::gfx::oled::icons::sample_mode_stretch;
 	static inline const Icon& keyboardIcon = deluge::ui::gfx::oled::icons::keyboard;
-	static inline const Icon& crossedOutKeyboardIcon = deluge::ui::gfx::oled::icons::crossedOutKeyboard;
+	static inline const Icon& crossedOutKeyboardIcon = deluge::ui::gfx::oled::icons::crossed_out_keyboard;
 
 	void removeWorkingAnimation() override;
 	void timerRoutine() override;

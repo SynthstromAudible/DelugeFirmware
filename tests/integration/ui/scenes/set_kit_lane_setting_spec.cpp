@@ -129,7 +129,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 		Lanes l;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			l.midi->writeDoc()->arp.reset();
+			l.midi->writeDoc()->arp.write().reset();
 		}
 		l.midi->arpSettings.numOctaves = 5;
 		(void)apply(l, "arpeggiator/stepRepeat", Value::make_integer(2));

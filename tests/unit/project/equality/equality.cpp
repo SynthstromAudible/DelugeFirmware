@@ -18,6 +18,7 @@
 #include "equality/equality.h"
 #include "controls_test_plugins.h"
 #include "mock_panic.h"
+#include "support/tree_of.h"
 
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
@@ -29,7 +30,6 @@
 #include "project/param_automation.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
-#include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
@@ -419,7 +419,7 @@ serialization::Value param_members(const serialization::Value& root) {
 }
 
 std::expected<void, std::string> check_equality(std::string_view songText, bool isJson, const EqualityFaults& faults) {
-	auto parsed = isJson ? serialization::parse_json(songText) : serialization::parse_xml(songText);
+	auto parsed = deluge::test::tree_of(songText, isJson);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -468,8 +468,8 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 }
 
 std::expected<void, std::string> compare_songs(std::string_view a, bool aIsJson, std::string_view b, bool bIsJson) {
-	auto parsedA = aIsJson ? serialization::parse_json(a) : serialization::parse_xml(a);
-	auto parsedB = bIsJson ? serialization::parse_json(b) : serialization::parse_xml(b);
+	auto parsedA = deluge::test::tree_of(a, aIsJson);
+	auto parsedB = deluge::test::tree_of(b, bIsJson);
 	if (!parsedA || !parsedB) {
 		return std::unexpected(!parsedA ? "the first does not parse" : "the second does not parse");
 	}
@@ -487,8 +487,8 @@ std::expected<void, std::string> compare_songs(std::string_view a, bool aIsJson,
 }
 
 std::expected<void, std::string> compare_trees(std::string_view a, bool aIsJson, std::string_view b, bool bIsJson) {
-	auto treeA = aIsJson ? serialization::parse_json(a) : serialization::parse_xml(a);
-	auto treeB = bIsJson ? serialization::parse_json(b) : serialization::parse_xml(b);
+	auto treeA = deluge::test::tree_of(a, aIsJson);
+	auto treeB = deluge::test::tree_of(b, bIsJson);
 	if (!treeA || !treeB) {
 		return std::unexpected(!treeA ? "the first does not parse" : "the second does not parse");
 	}

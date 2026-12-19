@@ -27,8 +27,9 @@
 #include "processing/audio_output.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 class VoiceSample;
 class SampleRecorder;
@@ -90,7 +91,7 @@ public:
 	Error changeOutput(ModelStackWithTimelineCounter* modelStack, Output* newOutput);
 	Error setOutput(ModelStackWithTimelineCounter* modelStack, Output* newOutput,
 	                AudioClip* favourClipForCloningParamManager = nullptr);
-	RGB getColour();
+	deluge::ui::gfx::Color getColour();
 	bool currentlyScrollableAndZoomable() override;
 	void getScrollAndZoomInSamples(int32_t xScroll, int32_t xZoom, int64_t* xScrollSamples, int64_t* xZoomSamples);
 	void clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool clearAutomation,

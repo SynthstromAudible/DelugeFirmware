@@ -186,7 +186,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("round-trips the sound routing group through a synth track's and a sound kit row's instrument", _ {
 		Song song;
 		(*song.output_structure.write(7)).instrument.write().emplace();
-		(*song.drum_structure.write(5)).instrument.emplace();
+		(*song.drum_structure.write(5)).instrument.write().emplace();
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}))
 		    .to_equal(std::string{});
@@ -195,7 +195,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("reads a new sound's routing as no send, no channel and no note (each 255), and keeps none in the record", _ {
 		Song song;
 		DocDrum& drum = (*song.drum_structure.write(5));
-		drum.instrument.emplace();
+		drum.instrument.write().emplace();
 		const SettingAddress lane{SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}};
 		expect(read_setting(song, lane, "sideChainSend")->str()).to_equal(std::string{"0"});
 		expect(read_setting(song, lane, "midiOutput/channel")->str()).to_equal(std::string{"255"});
@@ -212,7 +212,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("puts a routing back whole, an unset note included, as a refused write leaves it", _ {
 		Song song;
 		DocDrum& drum = (*song.drum_structure.write(5));
-		drum.instrument.emplace();
+		drum.instrument.write().emplace();
 		const SettingAddress lane{SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}};
 		const SettingRecordSnapshot before = snapshot_setting_record(song, lane);
 		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::make_text("72"))).to_be_true();
@@ -344,8 +344,11 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("keeps an arp record small, its host values packed beside a mask of those it holds", _ {
 		// Every drum and instrument clip carries one, in the model's fast heap: what the arp generated (about 220 bytes)
-		// is boxed, so it costs a pointer.
-		to_be_at_most(expect(sizeof(ArpRecord)), size_t{88});
+		// is boxed, so it costs a pointer. The budget is the device's, held where pointers are its 4 bytes (the ARM
+		// tree builds this spec); a 64-bit host's pointers make the record larger without changing what it holds.
+		if constexpr (sizeof(void*) == 4) {
+			to_be_at_most(expect(sizeof(ArpRecord)), size_t{88});
+		}
 		ArpRecord record;
 		set_host_value(record, "arpeggiator/gate", 0);
 		expect(host_value(record, "arpeggiator/gate")).to_equal(std::optional<int32_t>{0});

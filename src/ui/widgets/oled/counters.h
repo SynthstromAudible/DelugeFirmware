@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief Small amount and count marks for the OLED, in the house's solid-then-dotted idiom: an amount line, the

@@ -31,7 +31,6 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/midi_learn.h"
 
@@ -110,7 +109,6 @@
 #include "project/keyboard_state.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include <algorithm>
 #include <array>
@@ -124,6 +122,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::test::note_edit {
 
@@ -366,7 +366,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	std::string out;
 	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			const RGB& c = PadLEDs::imageStore[y][x];
+			const gfx::Color& c = PadLEDs::imageStore[y][x];
 			out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 		}
 		out += '\n';
@@ -634,7 +634,8 @@ inline void explode_frame() {
 	else {
 		PadLEDs::renderAudioClipExplodeAnimation(explodedness, false);
 	}
-	std::memcpy(PadLEDs::imageStore, PadLEDs::image, (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(RGB));
+	std::memcpy(PadLEDs::imageStore, PadLEDs::image,
+	            (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(gfx::Color));
 	currentUIMode = UI_MODE_ANIMATION_FADE;
 	bool zoomed = false;
 	if (PadLEDs::explodeAnimationDirection == 1) {
@@ -999,7 +1000,7 @@ public:
 		PadLEDs::skipGreyoutFade();
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-				const RGB c =
+				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}

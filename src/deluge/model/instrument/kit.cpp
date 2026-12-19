@@ -134,7 +134,7 @@ void Kit::projectRecord(Song& song) {
 	Instrument::projectRecord(song);
 	if (doc() != nullptr) {
 		resolve_selected_drum();
-		deluge::model::followChainRecord(*effectsOwner());
+		deluge::model::followRecord(*effectsOwner());
 	}
 }
 

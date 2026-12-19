@@ -9,7 +9,6 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "support/fake_song_ports.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -39,6 +38,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::project::ClipAddress;
 using deluge::project::TrackKind;

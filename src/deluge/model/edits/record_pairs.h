@@ -57,6 +57,10 @@ public:
 	void fold(project::CapturedVersions newer, ::Song& song);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+	/// @return The run its pairs are of (StepOpening::run), or none.
+	[[nodiscard]] const std::optional<RunKey>& run() const noexcept { return run_; }
+	/// @brief Names the run its pairs are of.
+	void set_run(RunKey run) noexcept { run_ = run; }
 
 private:
 	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
@@ -68,6 +72,7 @@ private:
 	project::CapturedVersions pairs_;
 	::Song* song_{nullptr};                         ///< The song whose hibernation holds held_.
 	project::model_vector<project::KitRowId> held_; ///< The kit rows it holds.
+	std::optional<RunKey> run_;                     ///< The run its pairs are of, or none.
 	std::size_t pair_bytes_{0};                     ///< What its pairs hold (count()).
 };
 

@@ -3,6 +3,8 @@
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 import std.compat;
@@ -24,13 +26,14 @@ Error SetModKnobCC::apply(Context& ctx) {
 	return Error::NONE;
 }
 
-bool modKnobCCFor(project::TrackAddress track, uint8_t knob, project::ModKnobCc cc) {
+bool modKnobCCFor(project::TrackAddress track, uint8_t knob, project::ModKnobCc cc,
+                  const std::optional<StepOpening>& step) {
 	if (currentSong == nullptr) {
 		return false;
 	}
 	Context ctx{*currentSong, currentSong->project};
 	SetModKnobCC edit{track, knob, cc};
-	return deluge::edits::apply(ctx, edit) == Error::NONE;
+	return deluge::edits::apply(ctx, edit, step) == Error::NONE;
 }
 
 } // namespace deluge::edits

@@ -6,7 +6,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -29,6 +28,8 @@
 
 import std.compat;
 
+import deluge.ui.gfx.oled.icons;
+
 namespace deluge::ui::scenes::save {
 
 using deluge::l10n::String;
@@ -46,7 +47,7 @@ namespace {
 constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDescriptors{{
     // `SaveSongUI`: its title, and `Browser`'s song icon. Songs take letter variations (`SONG185A`).
     {.title = "Save song",
-	 .file_icon = &gfx::oled::icons::browserSong,
+	 .file_icon = &gfx::oled::icons::browser_song,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "SONG",
 	 .default_dir = "SONGS",
@@ -59,7 +60,7 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
 	 .back_closes_in_default_dir = false},
     // `SaveInstrumentPresetUI::opened`, by the instrument's type: title, icon, prefix and the LED that blinks.
     {.title = "Save synth",
-	 .file_icon = &gfx::oled::icons::browserSynth,
+	 .file_icon = &gfx::oled::icons::browser_synth,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "SYNT",
 	 .default_dir = "SYNTHS",
@@ -71,7 +72,7 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
 	 .load_is_main = false,
 	 .back_closes_in_default_dir = false},
     {.title = "Save kit",
-	 .file_icon = &gfx::oled::icons::browserKit,
+	 .file_icon = &gfx::oled::icons::browser_kit,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "KIT",
 	 .default_dir = "KITS",
@@ -83,8 +84,8 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
 	 .load_is_main = false,
 	 .back_closes_in_default_dir = false},
     {.title = "Save midi preset",
-	 .file_icon = &gfx::oled::icons::browserMidi,
-	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .file_icon = &gfx::oled::icons::browser_midi,
+	 .file_icon_edge = &gfx::oled::icons::browser_midi_edge,
 	 .slot_prefix = "MIDI",
 	 .default_dir = "MIDI",
 	 .blink_led = ButtonId::Midi,
@@ -96,7 +97,7 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
 	 .back_closes_in_default_dir = false},
     // `SaveKitRowUI::opened`: the row's sound, saved as a synth preset.
     {.title = "Save synth preset",
-	 .file_icon = &gfx::oled::icons::browserSynth,
+	 .file_icon = &gfx::oled::icons::browser_synth,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "SYNT",
 	 .default_dir = "SYNTHS",
@@ -110,7 +111,7 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
     // `SavePatternUI::opened`, by the clip: the MIDI plug's first piece alone, a new `PATTERN` slot, LOAD as the main
     // button, and BACK in the pattern folder closing (`SavePatternUI::saveScreenButtonAction`).
     {.title = "Save Pattern",
-	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon = &gfx::oled::icons::browser_midi,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "PATTERN",
 	 .default_dir = "PATTERNS/MELODIC",
@@ -122,7 +123,7 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
 	 .load_is_main = true,
 	 .back_closes_in_default_dir = true},
     {.title = "Save Kit Pattern",
-	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon = &gfx::oled::icons::browser_midi,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "PATTERN",
 	 .default_dir = "PATTERNS/RHYTHMIC/KIT",
@@ -134,7 +135,7 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
 	 .load_is_main = true,
 	 .back_closes_in_default_dir = true},
     {.title = "Save Drum Pattern",
-	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon = &gfx::oled::icons::browser_midi,
 	 .file_icon_edge = nullptr,
 	 .slot_prefix = "PATTERN",
 	 .default_dir = "PATTERNS/RHYTHMIC/DRUM",
@@ -148,8 +149,8 @@ constexpr std::array<SaveDescriptor, std::to_underlying(SaveTarget::Count)> kDes
     // `SaveMidiDeviceDefinitionUI::opened`: the MIDI plug in two pieces, the linked file's name, LOAD as the main
     // button, and BACK in the definitions folder closing.
     {.title = "Save midi device",
-	 .file_icon = &gfx::oled::icons::browserMidi,
-	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .file_icon = &gfx::oled::icons::browser_midi,
+	 .file_icon_edge = &gfx::oled::icons::browser_midi_edge,
 	 .slot_prefix = "MidiDevice",
 	 .default_dir = "MIDI_DEVICES/DEFINITION",
 	 .blink_led = std::nullopt,

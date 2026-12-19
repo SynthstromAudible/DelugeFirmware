@@ -1,7 +1,5 @@
 #include "ui/widgets/oled/popup.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/core/style.h"
@@ -11,6 +9,9 @@
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -151,8 +152,7 @@ void popup_frame(OledFrame& f, Rect rect, PopupStyle style) {
 void popup_text(OledFrame& f, std::string_view text_view, PopupStyle style) {
 	const Rect p = panel_of(f);
 	const gfx::oled::FontId font = f.style.row_font;
-	const int32_t line_h = text_height_for(font);  // kTextSpacingY
-	const int32_t spacing_x = spacing_x_for(font); // kTextSpacingX
+	const int32_t line_h = gfx::oled::font(font).line_height; // kTextSpacingY
 
 	// Same wrap setup legacy uses for both the Framed/Notification and Permanent routines.
 	const core::WrappedLines lines =
@@ -178,7 +178,7 @@ void popup_text(OledFrame& f, std::string_view text_view, PopupStyle style) {
 			continue;
 		}
 		const int32_t x = (p.w - lines.widths[l]) >> 1;
-		f.glyphs(lines.lines[l], p.x + x, p.y + y, spacing_x, line_h);
+		f.glyphs(lines.lines[l], p.x + x, p.y + y, font);
 		y += line_h;
 	}
 }
@@ -232,8 +232,8 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
                    core::ScrollText* footer_label, OptionFooter footer_style) {
 	const Rect p = panel_of(f);
 	const gfx::oled::FontId font = f.style.row_font;
-	const int32_t line_h = text_height_for(font);  // kTextSpacingY
-	const int32_t spacing_x = spacing_x_for(font); // kTextSpacingX
+	const int32_t line_h = gfx::oled::font(font).line_height;        // kTextSpacingY
+	const int32_t spacing_x = gfx::oled::font(font).nominal_advance; // kTextSpacingX
 
 	// `windowMinX/Y` and the mirrored maxima, verbatim. The rect carries legacy's width/height,
 	// which `popup_frame` treats as inclusive maxima -- so the outline it draws is
@@ -312,10 +312,9 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
 		f.pixel(arrow_x + 4, footer_y + 6);
 
 		const Rect box{p.x + kOptionFooterX, footer_y, p.w - kOptionFooterRightInset - kOptionFooterX, line_h};
-		const int32_t height = text_height_for(font);
 		// Legacy draws the name without clearing under it, and arms side scroller 1 over the same box,
 		// which clears only once it steps -- and it steps only when the name is wider than the box.
-		if (footer_label != nullptr && gfx::oled::scroll_width_px(footer, height) > box.w) {
+		if (footer_label != nullptr && gfx::oled::scroll_width_px(footer, font) > box.w) {
 			scroll_text(f, box, footer, font, *footer_label, allow_motion, /*highlight=*/false);
 		}
 		else {
@@ -379,8 +378,8 @@ constexpr size_t kNotificationTitleCap = 25;
 
 void notification(OledFrame& f, std::string_view title, std::string_view value) {
 	const gfx::oled::FontId font = f.style.row_font;
-	const int32_t line_h = text_height_for(font);  // kTextSpacingY
-	const int32_t spacing_x = spacing_x_for(font); // kTextSpacingX
+	const int32_t line_h = gfx::oled::font(font).line_height;        // kTextSpacingY
+	const int32_t spacing_x = gfx::oled::font(font).nominal_advance; // kTextSpacingX
 
 	constexpr int32_t padding_left = 4;
 	const int32_t start_x = 0;
@@ -410,11 +409,11 @@ void notification(OledFrame& f, std::string_view title, std::string_view value) 
 	const bool no_inversion = f.style.highlighting == core::Highlighting::NoInversion;
 	const int32_t title_start_x = padding_left;
 	const int32_t title_start_y = no_inversion ? start_y : start_y + 1;
-	f.glyphs(title_buf, title_start_x, title_start_y, spacing_x, line_h);
+	f.glyphs(title_buf, title_start_x, title_start_y, font);
 
 	if (value_width > 0) {
-		f.glyph(':', title_start_x + title_width, title_start_y, spacing_x, line_h);
-		f.glyphs(value, title_start_x + title_width + 8, title_start_y, spacing_x, line_h);
+		f.glyph(':', title_start_x + title_width, title_start_y, font, spacing_x);
+		f.glyphs(value, title_start_x + title_width + 8, title_start_y, font);
 	}
 
 	if (no_inversion) {
@@ -432,7 +431,7 @@ void notification(OledFrame& f, std::string_view title, std::string_view value) 
 void count_window(OledFrame& f, std::string_view heading, std::string_view value) {
 	const Rect p = panel_of(f);
 	const gfx::oled::FontId font = f.style.row_font;
-	const int32_t line_h = text_height_for(font); // kTextSpacingY
+	const int32_t line_h = gfx::oled::font(font).line_height; // kTextSpacingY
 
 	// `windowMinX = ((OLED_MAIN_WIDTH_PIXELS - windowWidth) >> 1) + horizontalShift` and
 	// `windowMinY = ((OLED_MAIN_HEIGHT_PIXELS - windowHeight) >> 1) + 2`, verbatim. The rect

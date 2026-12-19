@@ -56,7 +56,7 @@ inline constexpr int32_t kValueEditorLinePitch = 12;
 inline constexpr int32_t kValueEditorOverviewY48 = 15;
 inline constexpr int32_t kValueEditorOverviewY64 = 24;
 
-/// @brief Draw @p d's screen in Apple7.
+/// @brief Draw @p d's screen in Apple7Padded.
 ///
 /// | screen | drawn |
 /// |---|---|

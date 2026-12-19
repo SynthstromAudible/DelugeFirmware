@@ -41,8 +41,11 @@ public:
 	bool delete_automation(const project::ParamAddress& address) override;
 	std::expected<void, deluge::ui::scenes::bind::ResetRefusal>
 	reset_param_values(const project::OwnerKey& set) override;
-	bool write_text(const deluge::ui::scenes::bind::Target& target, const deluge::ui::scenes::bind::Addresses& where,
-	                std::string_view text) override;
+	bool
+	write_text(const deluge::ui::scenes::bind::Target& target, const deluge::ui::scenes::bind::Addresses& where,
+	           std::string_view text,
+	           deluge::ui::scenes::bind::WriteCause cause = deluge::ui::scenes::bind::WriteCause::Gesture) override;
+	void end_run() override;
 	void set_default_audio_input_channel(int32_t channel) override;
 	void set_song_threshold_recording(int32_t mode) override;
 	void set_reverb_sidechain_sync_type(plugin::SyncType type) override;
@@ -80,6 +83,8 @@ private:
 	/// @brief Apply @p edit to the current song, counting a refusal.
 	/// @return Whether it applied.
 	bool counted_apply(edits::Edit& edit);
+	/// @brief As counted_apply(), as a menu's setting write of run @p run: an undo step (setting_applied()).
+	bool counted_setting(edits::Edit& edit, uint64_t run);
 
 	uint32_t refusals_{0}; ///< the writes refused since start-up
 };

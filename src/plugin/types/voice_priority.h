@@ -32,6 +32,14 @@ enum class VoicePriority : uint8_t {
 /// @brief How many VoicePriority values there are.
 inline constexpr std::size_t kNumVoicePriorities = std::to_underlying(VoicePriority::High) + 1;
 
+/// @brief The voice priority a stored number names, a number past either end read as that end.
+/// @param number The stored number.
+/// @return Its voice priority.
+[[nodiscard]] constexpr VoicePriority voice_priority_from(int32_t number) {
+	return static_cast<VoicePriority>(
+	    std::clamp<int32_t>(number, std::to_underlying(VoicePriority::Low), std::to_underlying(VoicePriority::High)));
+}
+
 /// @brief The words a file writes for each VoicePriority, in its order: the stored numbers.
 inline constexpr std::array<std::string_view, 3> kVoicePriorityWords{"0", "1", "2"};
 

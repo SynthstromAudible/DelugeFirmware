@@ -40,6 +40,7 @@ class Song;
 
 namespace deluge::project {
 struct DocDrum;
+struct DrumIdentity;
 struct Song;
 template <class T>
 class RecordWriter;
@@ -63,8 +64,8 @@ public:
 
 	/// @brief Set the drum's name; the single write funnel for it.
 	///
-	/// Writes the authoritative `DocDrum::name`. A drum not yet bound (a synth preset read into a kit row, before the
-	/// song adopts it) holds the name itself, and its record takes it at adoption (take_unbound_name).
+	/// Writes the authoritative `DrumIdentity::name`. A drum not yet bound (a synth preset read into a kit row, before
+	/// the song adopts it) holds the name itself, and its record takes it at adoption (take_unbound_name).
 	/// @note Overloads mirror the call-site argument shapes: string literals / `.c_str()` (const char*),
 	///       `std::string_view` (rename UI), and `std::string` rvalues (move-preserving). Bodies live in drum.cpp so
 	///       they see the complete DocDrum type without pulling the doc header into this header.

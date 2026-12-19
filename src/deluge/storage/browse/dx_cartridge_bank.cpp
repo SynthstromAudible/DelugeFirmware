@@ -24,6 +24,7 @@
 #include "libdeluge/file_io.h"
 #include "memory/allocate_unique.h"
 #include "memory/sdram_allocator.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
@@ -121,13 +122,14 @@ bool loadDxCartridgeBytes(std::span<std::byte> bytes) {
 	return parseCartridge(bytes, bank);
 }
 
-void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program) {
+void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program,
+                   const std::optional<deluge::edits::StepOpening>& step) {
 	if (sound.getSynthMode() != SynthMode::Dx7 || sound.dx7Patch.ensure() == nullptr) {
 		return;
 	}
 	std::optional<deluge::instruments::classic::DxPatchState> patch = sound.dx7Patch.state();
 	cartridge.unpackProgram(patch->params, program);
-	deluge::edits::dxPatchFor(sound, *patch);
+	deluge::edits::dxPatchFor(sound, *patch, step);
 	sound.killAllVoices();
 	// The synth a DX7 bank is loaded into takes the program's name until it is saved. A drum's kit keeps its own.
 	if (sound.isDrum()) {
@@ -138,7 +140,7 @@ void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program) {
 		char name[11];
 		cartridge.getProgramName(program, name);
 		if (name[0] != 0) {
-			deluge::edits::trackSettingFor(*instrument, "name", deluge::serialization::Value::make_text(name));
+			deluge::edits::trackSettingFor(*instrument, "name", deluge::serialization::Value::make_text(name), step);
 		}
 	}
 }

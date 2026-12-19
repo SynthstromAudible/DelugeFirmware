@@ -21,6 +21,7 @@
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/flat_layout.h"
 #include "instruments/classic/flat_sound_state.h"
+#include "instruments/classic/setting_rows.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
@@ -817,7 +818,7 @@ void read_lfo(const Value& lfo, FlatSoundState& state, size_t l, const plugin::C
 			state.lfo_wave_type[l] = parse_lfo_type(text_of(value));
 		}
 		else if (key == "syncType") {
-			state.lfo_sync_type[l] = static_cast<plugin::SyncType>(int_or_zero(value));
+			state.lfo_sync_type[l] = plugin::sync_type_from(int_or_zero(value));
 		}
 		else if (key == "syncLevel") {
 			state.lfo_sync_level[l] = static_cast<plugin::SyncLevel>(
@@ -908,10 +909,12 @@ std::expected<void, plugin::StateError> decode_impl(const Value& element, FlatSo
 			state.polyphonic = parse_polyphony_mode(text_of(value));
 		}
 		else if (key == "maxVoices") {
-			state.max_voice_count = static_cast<uint8_t>(int_or_zero(value));
+			// 0 plays as 1 (each note culls the rest), so it reads as 1.
+			state.max_voice_count =
+			    static_cast<uint8_t>(std::clamp(int_or_zero(value), 1, setting_rows::kMaxVoicesOff));
 		}
 		else if (key == "voicePriority") {
-			state.voice_priority = static_cast<plugin::VoicePriority>(int_or_zero(value));
+			state.voice_priority = plugin::voice_priority_from(int_or_zero(value));
 		}
 	}
 	// A DX7 read without its own patch plays the init voice, as released firmware gave one

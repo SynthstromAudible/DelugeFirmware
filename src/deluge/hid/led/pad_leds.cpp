@@ -47,8 +47,6 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/widgets/grid/sidebar.h"
@@ -64,12 +62,18 @@ using deluge::dsp::fixed::kSineTable;
 
 #include "libdeluge/control_surface.h"
 
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+namespace colors = deluge::ui::gfx::colors;
+
 using namespace deluge;
 
 namespace PadLEDs {
-RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth];                      // 255 = full brightness
+Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth];                    // 255 = full brightness
 uint8_t occupancyMask[kDisplayHeight][kDisplayWidth + kSideBarWidth];          // 64 = full occupancy
-RGB imageStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth];             // 255 = full brightness
+Color imageStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth];           // 255 = full brightness
 uint8_t occupancyMaskStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth]; // 64 = full occupancy
 
 bool zoomingIn;
@@ -120,16 +124,16 @@ int32_t sampleMaxPeakFromZero;
 // UI-transition state only, never read by the audio tier: SDRAM's zeroed bss holds it (an empty PeakRead is all zero
 // bits, every column PENDING).
 PLACE_SDRAM_BSS deluge::ui::views::waveform::PeakRead waveformColumns;
-RGB audioClipColour;
+Color audioClipColour;
 bool sampleReversed;
 
 // Same for InstrumentClips
 int32_t clipLength;
-RGB clipMuteSquareColour;
+Color clipMuteSquareColour;
 // Keyboard view has no mute / section columns of its own, so its two sidebar columns morph between the keyboard
 // colours and the Session colours of the row they collapse into (or expand out of). Both destination colours are
 // needed; the mute one is clipMuteSquareColour above.
-RGB clipSectionSquareColour;
+Color clipSectionSquareColour;
 bool morphKeyboardSidebar;
 
 bool renderingLock;
@@ -215,7 +219,7 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours) {
 
 				int32_t colour = 0;
 				if (colours[y] == 1) { // "Muted" colour
-					RGB mutedColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
+					Color mutedColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
 					auto transform = [](uint8_t& channel, size_t idx) {
 						if (channel >= 64) {
 							channel += (1 << idx);
@@ -262,14 +266,14 @@ void clearAllPadsWithoutSending() {
 
 void clearMainPadsWithoutSending() {
 	for (auto& y : image) {
-		std::fill(&y[0], &y[kDisplayWidth], gui::colours::black);
+		std::fill(&y[0], &y[kDisplayWidth], colors::black);
 	}
 }
 
 void clearSideBar() {
 	for (auto& y : image) {
-		y[kDisplayWidth] = gui::colours::black;
-		y[kDisplayWidth + 1] = gui::colours::black;
+		y[kDisplayWidth] = colors::black;
+		y[kDisplayWidth + 1] = colors::black;
 	}
 
 	sendOutSidebarColours();
@@ -277,11 +281,11 @@ void clearSideBar() {
 
 void clearColumnWithoutSending(int32_t x) {
 	for (auto& y : image) {
-		y[x] = gui::colours::black;
+		y[x] = colors::black;
 	}
 }
 
-RGB prepareColour(int32_t x, int32_t y, RGB colourSource);
+Color prepareColour(int32_t x, int32_t y, Color colourSource);
 
 // You'll want to call uartFlushToPICIfNotSending() after this
 void sortLedsForCol(int32_t x) {
@@ -289,7 +293,7 @@ void sortLedsForCol(int32_t x) {
 
 	x &= 0b11111110;
 
-	std::array<RGB, kDisplayHeight * 2> doubleColumn{};
+	std::array<Color, kDisplayHeight * 2> doubleColumn{};
 	size_t total = 0;
 	for (size_t y = 0; y < kDisplayHeight; y++) {
 		doubleColumn[total++] = prepareColour(x, y, image[y][x]);
@@ -301,13 +305,13 @@ void sortLedsForCol(int32_t x) {
 	                               doubleColumn.size());
 }
 
-const RGB flashColours[3] = {
+const Color flashColours[3] = {
     {130, 120, 130},
-    gui::colours::muted, // Not used anymore
-    gui::colours::red,
+    colors::muted, // Not used anymore
+    colors::red,
 };
 
-RGB prepareColour(int32_t x, int32_t y, RGB colourSource) {
+Color prepareColour(int32_t x, int32_t y, Color colourSource) {
 	if (flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
 		if (slowFlashColours[y] == 1) { // If it's to be the "muted" colour, get that
 			colourSource = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
@@ -319,28 +323,28 @@ RGB prepareColour(int32_t x, int32_t y, RGB colourSource) {
 
 	if ((greyoutRows || greyoutCols)
 	    && ((greyoutRows & (1 << y)) || (greyoutCols & (1 << (kDisplayWidth + kSideBarWidth - 1 - x))))) {
-		return colourSource.greyOut(greyProportion);
+		return colourSource.grey_out(greyProportion);
 	}
 	return colourSource;
 }
 
-void set(Cartesian pad, RGB colour) {
+void set(Cartesian pad, Color colour) {
 	image[pad.y][pad.x] = colour;
 }
 
 void writeToSideBar(uint8_t sideBarX, uint8_t yDisplay, uint8_t red, uint8_t green, uint8_t blue) {
-	image[yDisplay][sideBarX + kDisplayWidth] = RGB(red, green, blue);
+	image[yDisplay][sideBarX + kDisplayWidth] = Color(red, green, blue);
 }
 
-void refreshSidebarOccupancy(RGB rowImage[], uint8_t rowOccupancyMask[]) {
+void refreshSidebarOccupancy(Color rowImage[], uint8_t rowOccupancyMask[]) {
 	for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
-		rowOccupancyMask[x] = (rowImage[x] == gui::colours::black) ? 0 : 64;
+		rowOccupancyMask[x] = (rowImage[x] == colors::black) ? 0 : 64;
 	}
 }
 
 void clearTransitionStoreOffScreenRows() {
 	for (int32_t storeRow : {int32_t{0}, int32_t{kDisplayHeight + 1}}) {
-		std::fill_n(imageStore[storeRow], kDisplayWidth + kSideBarWidth, gui::colours::black);
+		std::fill_n(imageStore[storeRow], kDisplayWidth + kSideBarWidth, colors::black);
 		memset(occupancyMaskStore[storeRow], 0, kDisplayWidth + kSideBarWidth);
 	}
 }
@@ -356,7 +360,7 @@ void setupInstrumentClipCollapseAnimation(bool collapsingOutOfClipMinder) {
 	}
 }
 
-void enableKeyboardSidebarMorph(RGB sessionSectionColour) {
+void enableKeyboardSidebarMorph(Color sessionSectionColour) {
 	morphKeyboardSidebar = true;
 	clipSectionSquareColour = sessionSectionColour;
 }
@@ -377,7 +381,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 
 	if (!(isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_EXPANDING))) {
 		for (int32_t row = 0; row < kDisplayHeight; row++) {
-			image[row][kDisplayWidth] = gui::colours::enabled;
+			image[row][kDisplayWidth] = colors::enabled;
 			occupancyMask[row][kDisplayWidth] = 64;
 		}
 	}
@@ -440,7 +444,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 
 		for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
 			auto* begin = &image[yDisplay][xEnd];
-			std::fill(begin, begin + (kDisplayWidth - xEnd), deluge::gui::colours::grey);
+			std::fill(begin, begin + (kDisplayWidth - xEnd), deluge::ui::gfx::colors::grey);
 		}
 	}
 
@@ -454,7 +458,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 			// Or if it's greyed out cos of triplets...
 			if (!timeline.square_defined(col)) {
 				for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
-					PadLEDs::image[yDisplay][col] = gui::colours::grey;
+					PadLEDs::image[yDisplay][col] = colors::grey;
 				}
 				continue;
 			}
@@ -477,7 +481,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 			}
 
 			// Work on a local copy so per-row colour morphs do not alter the stored source frame.
-			RGB squareColours = imageStore[i][col];
+			Color squareColours = imageStore[i][col];
 
 			int32_t intensity1 = intensity1Array[i];
 			int32_t intensity2 = intensity2Array[i];
@@ -487,7 +491,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 				// Keyboard's sidebar columns morph between their keyboard colours and the Session colours of the row
 				// they collapse into / expand out of, in whichever direction we're going.
 				if (keyboardSidebarColumn) {
-					RGB sessionColour = (col == kDisplayWidth) ? clipMuteSquareColour : clipSectionSquareColour;
+					Color sessionColour = (col == kDisplayWidth) ? clipMuteSquareColour : clipSectionSquareColour;
 					uint16_t sessionBlend = keyboardSessionBlend;
 					if (animatedRowGoingTo[i] >= 0 && animatedRowGoingTo[i] < kDisplayHeight) {
 						constexpr int32_t kKeyboardColourBlendDistance = 3 * 65536;
@@ -508,7 +512,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 						}
 						sessionBlend = std::min(sessionBlend, proximityBlend);
 					}
-					squareColours = RGB::blend(sessionColour, squareColours, sessionBlend);
+					squareColours = Color::blend(sessionColour, squareColours, sessionBlend);
 				}
 
 				// The clip's audition column has nowhere to go in Session view, so fade it as we go: `progress` runs
@@ -525,7 +529,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 						intensity1 = ((uint32_t)intensity1 * muteBlendProgress) >> 16;
 						intensity2 = ((uint32_t)intensity2 * muteBlendProgress) >> 16;
 					}
-					squareColours = RGB::blend(squareColours, clipMuteSquareColour, muteBlendProgress);
+					squareColours = Color::blend(squareColours, clipMuteSquareColour, muteBlendProgress);
 				}
 			}
 
@@ -619,7 +623,7 @@ void renderAudioClipCollapseAnimation(int32_t progress) {
 
 		for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
 			auto* begin = &PadLEDs::image[yDisplay][xEnd];
-			std::fill(begin, begin + (kDisplayWidth - xEnd), gui::colours::grey);
+			std::fill(begin, begin + (kDisplayWidth - xEnd), colors::grey);
 		}
 	}
 
@@ -946,7 +950,7 @@ void timerRoutine() {
 					renderAudioClipExplodeAnimation(explodedness, false);
 				}
 				memcpy(PadLEDs::imageStore, PadLEDs::image,
-				       (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(RGB));
+				       (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(Color));
 
 				bool anyZoomingDone = false;
 				currentUIMode = UI_MODE_ANIMATION_FADE;
@@ -1384,7 +1388,7 @@ void renderZoomWithProgress(int32_t inImageTimesBiggerThanNative, uint32_t inIma
 					}
 				}
 				else {
-					PadLEDs::image[yDisplay][xDisplay] = gui::colours::black;
+					PadLEDs::image[yDisplay][xDisplay] = colors::black;
 				}
 			}
 		}
@@ -1455,7 +1459,7 @@ void horizontal::renderScroll() {
 				}
 			}
 
-			RGB rowColour = prepareColour(endSquare, row, image[row][endSquare]);
+			Color rowColour = prepareColour(endSquare, row, image[row][endSquare]);
 			deluge_control_scroll_row(row, {rowColour.r, rowColour.g, rowColour.b});
 		}
 	}
@@ -1499,17 +1503,17 @@ void vertical::renderScroll() {
 
 	// Move the scrolling region
 	memmove(image[startSquare], image[1 - startSquare],
-	        (kDisplayWidth + kSideBarWidth) * (kDisplayHeight - 1) * sizeof(RGB));
+	        (kDisplayWidth + kSideBarWidth) * (kDisplayHeight - 1) * sizeof(Color));
 
 	// And, bring in a row from the temp image (or from nowhere)
 	if (scrollingToNothing) {
 		memset(image[endSquare], 0, (kDisplayWidth + kSideBarWidth) * 3);
 	}
 	else {
-		memcpy(image[endSquare], imageStore[copyRow], (kDisplayWidth + kSideBarWidth) * sizeof(RGB));
+		memcpy(image[endSquare], imageStore[copyRow], (kDisplayWidth + kSideBarWidth) * sizeof(Color));
 	}
 
-	std::array<RGB, kDisplayWidth + kSideBarWidth> colours{};
+	std::array<Color, kDisplayWidth + kSideBarWidth> colours{};
 	for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 		colours[x] = prepareColour(x, endSquare, image[endSquare][x]);
 	}
@@ -1527,7 +1531,7 @@ void vertical::setupScroll(int8_t thisScrollDirection, bool scrollIntoNothing) {
 void renderFade(int32_t progress) {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::image[y][x] = RGB::transform2(
+			PadLEDs::image[y][x] = Color::transform2(
 			    imageStore[y][x], imageStore[y + kDisplayHeight][x], [progress](auto channelA, auto channelB) {
 				    int32_t difference = (int32_t)channelB - (int32_t)channelA;
 				    uint32_t progressedDifference = rshift_round(difference * progress, 16);
@@ -1550,16 +1554,16 @@ int32_t getTransitionProgress() {
 	return ((uint64_t)(AudioEngine::audioSampleTimer - transitionStartTime) * 65536) / transitionLength;
 }
 
-void copyBetweenImageStores(RGB* __restrict__ dest, RGB* __restrict__ source, int32_t destWidth, int32_t sourceWidth,
-                            int32_t copyWidth) {
+void copyBetweenImageStores(Color* __restrict__ dest, Color* __restrict__ source, int32_t destWidth,
+                            int32_t sourceWidth, int32_t copyWidth) {
 	if (destWidth == sourceWidth && copyWidth >= sourceWidth - 2) {
-		memcpy(dest, source, sourceWidth * kDisplayHeight * sizeof(RGB));
+		memcpy(dest, source, sourceWidth * kDisplayHeight * sizeof(Color));
 		return;
 	}
 
-	RGB* destEndOverall = dest + destWidth * kDisplayHeight;
+	Color* destEndOverall = dest + destWidth * kDisplayHeight;
 	for (; dest < destEndOverall; dest += destWidth, source += sourceWidth) {
-		memcpy(dest, source, copyWidth * sizeof(RGB));
+		memcpy(dest, source, copyWidth * sizeof(Color));
 	}
 }
 

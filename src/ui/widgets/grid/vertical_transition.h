@@ -4,10 +4,11 @@
 /// @brief A vertical scroll sliding the whole pad grid one row at a time from what it showed to the new view: legacy's
 ///        `UI_MODE_VERTICAL_SCROLL`, as `PadLEDs::vertical::renderScroll` draws it (the song browser's way in and out).
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::widgets::grid {
 

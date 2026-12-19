@@ -27,8 +27,9 @@
 /// `origin/main:src/deluge/gui/menu_item/menu_item.h`), same label shortening (`4 + kSubmenuIconSpacingX + 3`,
 /// `ui/widgets/oled/list.cpp` against `MenuItem::getSubmenuItemTypeRenderLength` in
 /// `origin/main:src/deluge/gui/menu_item/menu_item.h`), same `invertLeftEdgeForMenuHighlighting` highlight, same side
-/// scroller on the focused row. So this item composes `list` and hands it `icons::checkedBox` / `icons::uncheckedBox`,
-/// which is the same thing `ContextMenuScene` could *not* do and had to grow `option_window` for.
+/// scroller on the focused row. So this item composes `list` and hands it `icons::checked_box` /
+/// `icons::unchecked_box`, which is the same thing `ContextMenuScene` could *not* do and had to grow `option_window`
+/// for.
 ///
 /// The windowing agrees too, and that is worth stating because it looks like it might not.
 /// `ActiveScaleMenu::drawPixelsForOled` builds its three-row window by hand -- row 0 at the top of the list, row 2 at

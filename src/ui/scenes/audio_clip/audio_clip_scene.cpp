@@ -23,7 +23,6 @@
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
@@ -66,14 +65,14 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/exp_table.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/views/grid/waveform.h"
 
 import std.compat;
 
+import deluge.base.bits;
 import deluge.music.core;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::audio_clip {
 
@@ -1129,7 +1128,7 @@ void AudioClipScene::show_bars_and_beats(uint32_t number, bool count_from_one) {
 	}
 	// `Song::getBarLength`: 96 ticks, by the song's input tick magnitude.
 	const uint32_t one_bar =
-	    static_cast<uint32_t>(deluge::ui::gfx::grid::increase_magnitude(96, model_->transport.input_tick_magnitude()));
+	    static_cast<uint32_t>(deluge::base::increase_magnitude(96, model_->transport.input_tick_magnitude()));
 	if (one_bar == 0) {
 		return;
 	}

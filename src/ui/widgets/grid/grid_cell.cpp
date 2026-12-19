@@ -1,58 +1,69 @@
 #include "ui/widgets/grid/grid_cell.h"
 
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::widgets::grid {
 
-RGB grid_cell_colour(const GridCell& c) {
-	namespace colours = gui::colours;
-	bool greyout = c.arming_view || c.any_soloing;
-	if (c.arming_view && c.armed_for_recording && c.blink_on) {
-		if (c.wants_linear_record) {
-			return c.overdub_clone ? colours::magenta : colours::red;
-		}
-		return c.overdub_clone ? colours::magenta_dull : colours::red_dull;
+namespace {
+
+namespace colors = deluge::ui::gfx::colors;
+
+/// @brief The arming blink's colour, when the cell is armed to record and the blink is on.
+std::optional<gfx::Color> recording_blink(const GridCell& c) {
+	if (!c.arming_view || !c.armed_for_recording || !c.blink_on) {
+		return std::nullopt;
 	}
-	if (c.learn_flash) {
-		if (c.learning_from_menu) {
-			if (c.mute_learned) {
-				return colours::midi_command;
-			}
-			if (c.mute_being_learned) {
-				return colours::black;
-			}
-		}
-		else {
-			if (c.input_learnable && c.input_learned) {
-				return colours::midi_command;
-			}
-			if (c.input_being_learned) {
-				return colours::black;
-			}
-		}
+	if (c.wants_linear_record) {
+		return c.overdub_clone ? colors::magenta : colors::red;
 	}
-	RGB colour = RGB::fromHue(c.track_hue);
+	return c.overdub_clone ? colors::magenta_dull : colors::red_dull;
+}
+
+/// @brief The MIDI learn flash's colour, when a learn flash is showing something on this cell.
+std::optional<gfx::Color> learn_flash(const GridCell& c) {
+	if (!c.learn_flash) {
+		return std::nullopt;
+	}
+	const bool learned = c.learning_from_menu ? c.mute_learned : (c.input_learnable && c.input_learned);
+	const bool being_learned = c.learning_from_menu ? c.mute_being_learned : c.input_being_learned;
+	if (learned) {
+		return colors::midi_command;
+	}
+	if (being_learned) {
+		return colors::black;
+	}
+	return std::nullopt;
+}
+
+} // namespace
+
+gfx::Color grid_cell_colour(const GridCell& c) {
+	if (const auto blink = recording_blink(c)) {
+		return *blink;
+	}
+	if (const auto flash = learn_flash(c)) {
+		return *flash;
+	}
 	if (c.arm_flash_on && c.armed) {
-		return colours::black;
+		return colors::black;
 	}
 	if (!c.arming_view && c.pulse) {
 		return *c.pulse;
 	}
 	const bool macro_active = c.macros && c.macro_target;
-	if (macro_active) {
-		colour = RGB(255, 255, 255);
-	}
+	gfx::Color colour = macro_active ? gfx::Color::monochrome(255) : gfx::Color::from_hue(c.track_hue);
+	bool greyout = c.arming_view || c.any_soloing;
 	if (c.soloing && !c.arming_view) {
 		greyout = false;
 	}
 	else if (!c.active) {
-		const float scale = macro_active ? 64.0f : 10.0f;
+		const float scale = macro_active ? 64.0F : 10.0F;
 		colour = colour.transform([scale](auto channel) {
 			return static_cast<decltype(channel)>((static_cast<float>(channel) / 255) * scale);
 		});
 	}
-	return greyout ? colour.greyOut(6500000) : colour;
+	return greyout ? colour.grey_out(6500000) : colour;
 }
 
 } // namespace deluge::ui::widgets::grid

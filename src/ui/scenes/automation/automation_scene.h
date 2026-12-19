@@ -17,7 +17,6 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/velocity.h"
@@ -47,6 +46,8 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::project {
 class Song;

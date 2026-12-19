@@ -33,8 +33,6 @@
 7000  snapshot unlearned
 7700  button Back down
 7720  button Back up
-8000  button Back down
-8020  button Back up
 8700  snapshot closed
 9000  encoder GoldUpper +1
 9100  encoder GoldUpper +1

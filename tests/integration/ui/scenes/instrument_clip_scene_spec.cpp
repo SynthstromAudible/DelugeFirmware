@@ -13,7 +13,6 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -53,6 +52,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace ic = deluge::ui::scenes::instrument_clip;
 namespace bind = deluge::ui::scenes::bind;
@@ -309,7 +312,7 @@ ButtonSet holding(ButtonId b) {
 bool any_main_pad_lit(GridRig& r) {
 	for (int32_t y = 0; y < ic::kRows; ++y) {
 		for (int32_t x = 0; x < ic::kMainColumns; ++x) {
-			if (r.grid.at(x, y) != RGB{}) {
+			if (r.grid.at(x, y) != Color{}) {
 				return true;
 			}
 		}

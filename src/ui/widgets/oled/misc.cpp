@@ -1,14 +1,14 @@
 #include "ui/widgets/oled/misc.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::oled {
 
@@ -61,8 +61,8 @@ void output_name(OledFrame& f, Rect rect, const OutputNameData& data) {
 	const int32_t name_y = rect.y + (tall ? core::kOutputNameY64 : core::kOutputNameY48);
 
 	// Mirrors legacy's drawStringCentred(outputTypeText, yPos, kTextSpacingX, kTextSpacingY).
-	// f.style.row_font is Apple7 on both profiles, i.e. that exact pair.
-	const int32_t type_h = text_height_for(f.style.row_font);
+	// f.style.row_font is Apple7Padded on both profiles, i.e. that exact pair.
+	const int32_t type_h = gfx::oled::font(f.style.row_font).line_height;
 	text(f, Rect{rect.x, type_y, rect.w, type_h}, data.type_text,
 	     TextStyle{.font = f.style.row_font, .align = Align::Centre});
 
@@ -72,9 +72,9 @@ void output_name(OledFrame& f, Rect rect, const OutputNameData& data) {
 	// Mirrors legacy's drawStringCentred / drawString at kTextTitleSpacingX, kTextTitleSizeY;
 	// f.style.title_font is MetricBold9 on both profiles, i.e. that pair.
 	const gfx::oled::FontId font = f.style.title_font;
-	const int32_t name_h = text_height_for(font);
+	const int32_t name_h = gfx::oled::font(font).line_height;
 	// Mirrors legacy's `stringLengthPixels <= OLED_MAIN_WIDTH_PIXELS`, against the rect.
-	const bool fits = string_width_px(to_draw, name_h) <= rect.w;
+	const bool fits = string_width_px(to_draw, font) <= rect.w;
 	text(f, Rect{rect.x, name_y, rect.w, name_h}, to_draw,
 	     TextStyle{.font = font, .align = fits ? Align::Centre : Align::Left});
 }

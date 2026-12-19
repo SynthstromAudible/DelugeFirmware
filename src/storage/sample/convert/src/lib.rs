@@ -4,9 +4,10 @@
 //!   is the scalar single-word core).
 //! - [`stitch_boundaries`] stitches a cluster's boundary bytes against its loaded neighbours.
 //!
-//! The build script compiles the C++ (see its docs for the host, device and `app_convert` modes).
-//! The tests mirror `tests/unit/deluge/storage/audio/stream/{convert,stitch,convert_cluster}_spec.cpp` against the
-//! host objects, and check the build's armv7a-NEON verify stamp.
+//! The C++ is CMake's `deluge_storage_sample_convert_cc`; a Cargo test links it from the test tree `DELUGE_CPP_TREE`
+//! names (see build.rs). The tests mirror `tests/unit/deluge/storage/audio/stream/{convert,stitch,convert_cluster}_spec.cpp`
+//! against that tree's objects. That the A9 build carries real NEON is the ARM test tree's check
+//! (tests/unit/storage/sample/convert).
 
 #![deny(unsafe_op_in_unsafe_fn)]
 // `no_std` on bare metal only; the host tests use `std`.
@@ -484,19 +485,5 @@ mod tests {
         }
         assert!(!ss); // prev absent
         assert!(se);
-    }
-
-    // armv7a-NEON compile + real-NEON verify (stamped by build.rs; no QEMU run)
-    #[test]
-    fn armv7a_neon_compiles_with_real_neon() {
-        let stamp = include_str!(concat!(env!("OUT_DIR"), "/arm_compile_result.txt"));
-        assert!(
-            stamp.starts_with("OK"),
-            "armv7a-NEON cc compile/verify failed:\n{stamp}"
-        );
-        assert!(
-            stamp.contains("vcvt.s32.f32"),
-            "arm object missing real NEON codegen:\n{stamp}"
-        );
     }
 }

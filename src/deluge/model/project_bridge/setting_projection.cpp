@@ -636,7 +636,7 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 	    lane != nullptr && address.group == project::SettingGroupId::LANE_ARP) {
 		::Drum* drum = drumWithId(song, lane->drum_id);
 		if (drum != nullptr && drum->doc() != nullptr) {
-			seedArpRecord(drum->writeDoc()->arp, drum->arpSettings, drum->type != DrumType::SOUND);
+			seedArpRecord(drum->writeDoc()->arp.write(), drum->arpSettings, drum->type != DrumType::SOUND);
 		}
 		return;
 	}

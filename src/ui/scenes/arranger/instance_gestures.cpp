@@ -13,13 +13,14 @@
 #include "ui/scenes/services/track_notices.h"
 
 #include "project/song.h"
-#include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/shell/scene.h"
 
 import std.compat;
+
+import deluge.base.bits;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -193,8 +194,8 @@ void ArrangerScene::press_time(project::TrackId track, uint8_t x, uint8_t y, con
 		const std::optional<project::ClipId> clip = clip_for_new_instance(track);
 		const int32_t length =
 		    clip ? clip_length(*clip).value_or(0)
-			     : gfx::grid::increase_magnitude(kDefaultInstanceLength,
-			                                     model_ != nullptr ? model_->transport.inside_world_tick_magnitude : 0);
+			     : deluge::base::increase_magnitude(
+		               kDefaultInstanceLength, model_ != nullptr ? model_->transport.inside_world_tick_magnitude : 0);
 		const std::expected<project::InstanceId, bind::InstanceRefusal> added =
 		    e->add_instance({.track = track, .pos = start}, clip, length);
 		services::show_instance_refusal(added);

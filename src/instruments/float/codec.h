@@ -244,7 +244,7 @@ template <class... Rows>
 		out.layer_count = static_cast<uint8_t>(std::max<std::size_t>(n, 1));
 	}
 	if (const auto priority = serialization::int_of(value.find("priority"))) {
-		out.priority = static_cast<plugin::VoicePriority>(std::clamp<int32_t>(*priority, 0, 2));
+		out.priority = plugin::voice_priority_from(*priority);
 	}
 	return {};
 }

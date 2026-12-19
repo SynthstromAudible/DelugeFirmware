@@ -8,10 +8,6 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/board_surfaces.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -25,7 +21,7 @@
 #include <span>
 #include <vector>
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/frame.h"
@@ -34,6 +30,11 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.geometry;
+
+using deluge::ui::gfx::Color;
 
 using deluge::gui::ui::GuestSurfaceSet;
 using deluge::hid::display::OLED;
@@ -80,8 +81,8 @@ std::span<const uint8_t> paint_panel(GuestSurfaceSet& set, uint8_t seed) {
 }
 
 /// @brief The colours legacy's pad image holds for column @p x, top row first.
-std::vector<RGB> legacy_column(int32_t x) {
-	std::vector<RGB> v;
+std::vector<Color> legacy_column(int32_t x) {
+	std::vector<Color> v;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		v.push_back(PadLEDs::image[y][x]);
 	}
@@ -119,9 +120,9 @@ public:
 
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 
-	RGB colour{10, 20, 30};
+	Color colour{10, 20, 30};
 	int32_t override_x = -1;
-	RGB override_colour{200, 100, 50};
+	Color override_colour{200, 100, 50};
 	deluge::ui::widgets::core::KnobIndicator indicator{{1, 2, 3, 4}};
 	/// What `pad_regions()` answers.
 	PadRegions regions = PadRegions::All;
@@ -138,7 +139,7 @@ std::array<Scene*, 18> table_for(Scene& base, Scene& upper) {
 }
 
 /// @brief Paint every pad of legacy's image @p c, standing in for the UI underneath.
-void fill_legacy_pads(RGB c) {
+void fill_legacy_pads(Color c) {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 			PadLEDs::image[y][x] = c;
@@ -154,9 +155,9 @@ T nth_or(const std::vector<T>& v, size_t i, T fallback) {
 }
 
 /// @brief A column pair of one colour.
-ColumnPair flat_pair(RGB c) {
+ColumnPair flat_pair(Color c) {
 	ColumnPair p{};
-	for (RGB& colour : p.colours) {
+	for (Color& colour : p.colours) {
 		colour = c;
 	}
 	return p;
@@ -210,7 +211,7 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		expect(port_stride).not_().to_equal(legacy_stride);
 		// And the whole-flush copy is exactly one legacy pad image.
 		expect(size_t(GuestSurfaceSet::kGridCopyBytesPerFullFlush)).to_equal(sizeof(PadLEDs::image));
-		expect(size_t(GuestSurfaceSet::kGridCopyBytesPerColumnPair)).to_equal(size_t(16 * sizeof(RGB)));
+		expect(size_t(GuestSurfaceSet::kGridCopyBytesPerColumnPair)).to_equal(size_t(16 * sizeof(Color)));
 	});
 
 	// ---- blit ---------------------------------------------------------------------------------
@@ -325,25 +326,25 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		Rig r;
 		ColumnPair p{};
 		for (uint8_t y = 0; y < 8; y++) {
-			p.colours[y] = RGB{static_cast<uint8_t>(y + 1), 0, 0};
-			p.colours[y + 8] = RGB{0, static_cast<uint8_t>(y + 1), 0};
+			p.colours[y] = Color{static_cast<uint8_t>(y + 1), 0, 0};
+			p.colours[y + 8] = Color{0, static_cast<uint8_t>(y + 1), 0};
 		}
 		r.set.send_columns(2, p); // columns 4 and 5
 
 		for (uint8_t y = 0; y < 8; y++) {
-			expect(PadLEDs::image[y][4]).to_equal(RGB{static_cast<uint8_t>(y + 1), 0, 0});
-			expect(PadLEDs::image[y][5]).to_equal(RGB{0, static_cast<uint8_t>(y + 1), 0});
+			expect(PadLEDs::image[y][4]).to_equal(Color{static_cast<uint8_t>(y + 1), 0, 0});
+			expect(PadLEDs::image[y][5]).to_equal(Color{0, static_cast<uint8_t>(y + 1), 0});
 		}
 		// One send, for the even column of the pair -- `sortLedsForCol`'s argument.
 		expect(fakelegacy::column_sends.size()).to_equal(size_t(1));
 		expect(fakelegacy::column_sends[0].x).to_equal(int32_t(4));
 		// And the image already held the new colours when legacy read it back.
 		expect(fakelegacy::raw_pad_column_writes[0].first).to_equal(uint8_t(2));
-		expect(fakelegacy::raw_pad_column_writes[0].second[0]).to_equal(RGB{1, 0, 0});
-		expect(fakelegacy::raw_pad_column_writes[0].second[8]).to_equal(RGB{0, 1, 0});
+		expect(fakelegacy::raw_pad_column_writes[0].second[0]).to_equal(Color{1, 0, 0});
+		expect(fakelegacy::raw_pad_column_writes[0].second[8]).to_equal(Color{0, 1, 0});
 		// Nothing else in the image moved.
-		expect(PadLEDs::image[0][3]).to_equal(RGB{0, 0, 0});
-		expect(PadLEDs::image[0][6]).to_equal(RGB{0, 0, 0});
+		expect(PadLEDs::image[0][3]).to_equal(Color{0, 0, 0});
+		expect(PadLEDs::image[0][6]).to_equal(Color{0, 0, 0});
 	});
 
 	it("unpacks a pair the way read_column_pair packed it, on a board with fewer rows than legacy", _ {
@@ -359,14 +360,14 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 
 		ColumnPair p{};
 		for (uint8_t i = 0; i < 16; i++) {
-			p.colours[i] = RGB{static_cast<uint8_t>(i + 1), 0, 0};
+			p.colours[i] = Color{static_cast<uint8_t>(i + 1), 0, 0};
 		}
 		set.send_columns(0, p); // columns 0 and 1
 		// `read_column_pair` packs `rows` colours from x0 then `rows` from x1, so with rows == 4 the
 		// second column starts at index 4, not 8.
 		for (uint8_t y = 0; y < 4; y++) {
-			expect(PadLEDs::image[y][0]).to_equal(RGB{static_cast<uint8_t>(y + 1), 0, 0});
-			expect(PadLEDs::image[y][1]).to_equal(RGB{static_cast<uint8_t>(y + 5), 0, 0});
+			expect(PadLEDs::image[y][0]).to_equal(Color{static_cast<uint8_t>(y + 1), 0, 0});
+			expect(PadLEDs::image[y][1]).to_equal(Color{static_cast<uint8_t>(y + 5), 0, 0});
 		}
 		// KNOWN GAP, stated here rather than implied by an assertion that cannot see it.
 		// `send_columns` writes rows 0..rows-1, but `sortLedsForCol` reads
@@ -375,8 +376,8 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		// held. This example cannot cover that: `fakelegacy::reset()` zeroed the whole image, so
 		// asserting row 4 is black would pass for the wrong reason. What is asserted is only the
 		// narrow true thing -- the guest wrote none of those rows itself.
-		expect(PadLEDs::image[4][0]).to_equal(RGB{0, 0, 0});
-		expect(PadLEDs::image[4][1]).to_equal(RGB{0, 0, 0});
+		expect(PadLEDs::image[4][0]).to_equal(Color{0, 0, 0});
+		expect(PadLEDs::image[4][1]).to_equal(Color{0, 0, 0});
 		// The gap is hypothetical-board only: every board in the tree is 8 rows
 		// (`kDisplayHeight`), and the guest is only ever constructed for the Deluge. It is not
 		// fixed here because zeroing rows the shell does not own would be the guest inventing a
@@ -386,11 +387,11 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 	it("reaches the sidebar pair and drops a pair past legacy's columns", _ {
 		Rig r;
 		ColumnPair p{};
-		p.colours[0] = RGB{5, 6, 7};
-		p.colours[8] = RGB{7, 6, 5};
+		p.colours[0] = Color{5, 6, 7};
+		p.colours[8] = Color{7, 6, 5};
 		r.set.send_columns(8, p); // the sidebar pair: columns 16 and 17
-		expect(PadLEDs::image[0][16]).to_equal(RGB{5, 6, 7});
-		expect(PadLEDs::image[0][17]).to_equal(RGB{7, 6, 5});
+		expect(PadLEDs::image[0][16]).to_equal(Color{5, 6, 7});
+		expect(PadLEDs::image[0][17]).to_equal(Color{7, 6, 5});
 		expect(fakelegacy::column_sends.size()).to_equal(size_t(1));
 		expect(fakelegacy::column_sends[0].x).to_equal(int32_t(16));
 
@@ -407,17 +408,17 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		r.base.regions = PadRegions::Main;
 		r.set.observe(r.shell.stack());
 		expect(r.shell.stack().push({kBase, 0})).to_be_true();
-		fill_legacy_pads(RGB{9, 8, 7});
+		fill_legacy_pads(Color{9, 8, 7});
 
 		for (uint8_t pair = 0; pair < 9; pair++) {
-			r.set.send_columns(pair, flat_pair(RGB{1, 2, 3}));
+			r.set.send_columns(pair, flat_pair(Color{1, 2, 3}));
 		}
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
-				expect(PadLEDs::image[y][x]).to_equal(RGB{1, 2, 3});
+				expect(PadLEDs::image[y][x]).to_equal(Color{1, 2, 3});
 			}
-			expect(PadLEDs::image[y][16]).to_equal(RGB{9, 8, 7});
-			expect(PadLEDs::image[y][17]).to_equal(RGB{9, 8, 7});
+			expect(PadLEDs::image[y][16]).to_equal(Color{9, 8, 7});
+			expect(PadLEDs::image[y][17]).to_equal(Color{9, 8, 7});
 		}
 		expect(fakelegacy::column_sends.size()).to_equal(size_t(8));
 		for (size_t i = 0; i < fakelegacy::column_sends.size(); i++) {
@@ -432,7 +433,7 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		r.set.observe(r.shell.stack());
 		r.shell.init({kBase, 0});
 		r.shell.tick(0);
-		fill_legacy_pads(RGB{9, 8, 7});
+		fill_legacy_pads(Color{9, 8, 7});
 		fakelegacy::column_sends.clear();
 
 		r.set.take_grid();
@@ -440,8 +441,8 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
 				expect(PadLEDs::image[y][x]).to_equal(r.base.colour);
 			}
-			expect(PadLEDs::image[y][16]).to_equal(RGB{9, 8, 7});
-			expect(PadLEDs::image[y][17]).to_equal(RGB{9, 8, 7});
+			expect(PadLEDs::image[y][16]).to_equal(Color{9, 8, 7});
+			expect(PadLEDs::image[y][17]).to_equal(Color{9, 8, 7});
 		}
 		expect(fakelegacy::column_sends.size()).to_equal(size_t(8));
 		for (size_t i = 0; i < fakelegacy::column_sends.size(); i++) {
@@ -457,18 +458,18 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		r.set.observe(r.shell.stack());
 		r.shell.init({kBase, 0});
 		r.shell.tick(0);
-		fill_legacy_pads(RGB{9, 8, 7});
+		fill_legacy_pads(Color{9, 8, 7});
 		fakelegacy::column_sends.clear();
 		r.set.hold_main_columns(true);
 		for (uint8_t pair = 0; pair < 9; pair++) {
-			r.set.send_columns(pair, flat_pair(RGB{1, 2, 3}));
+			r.set.send_columns(pair, flat_pair(Color{1, 2, 3}));
 		}
 		r.set.take_grid();
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
-				expect(PadLEDs::image[y][x]).to_equal(RGB{9, 8, 7});
+				expect(PadLEDs::image[y][x]).to_equal(Color{9, 8, 7});
 			}
-			expect(PadLEDs::image[y][16]).not_().to_equal(RGB{9, 8, 7});
+			expect(PadLEDs::image[y][16]).not_().to_equal(Color{9, 8, 7});
 		}
 		for (const auto& send : fakelegacy::column_sends) {
 			expect(send.x).to_equal(int32_t(16));
@@ -483,14 +484,14 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		r.base.regions = PadRegions::Main | PadRegions::Sidebar;
 		r.set.observe(r.shell.stack());
 		expect(r.shell.stack().push({kBase, 0})).to_be_true();
-		fill_legacy_pads(RGB{9, 8, 7});
+		fill_legacy_pads(Color{9, 8, 7});
 
 		for (uint8_t pair = 0; pair < 9; pair++) {
-			r.set.send_columns(pair, flat_pair(RGB{1, 2, 3}));
+			r.set.send_columns(pair, flat_pair(Color{1, 2, 3}));
 		}
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				expect(PadLEDs::image[y][x]).to_equal(RGB{1, 2, 3});
+				expect(PadLEDs::image[y][x]).to_equal(Color{1, 2, 3});
 			}
 		}
 		expect(fakelegacy::column_sends.size()).to_equal(size_t(9));
@@ -549,14 +550,14 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		r.base.regions = PadRegions::None;
 		r.set.observe(r.shell.stack());
 		expect(r.shell.stack().push({kBase, 0})).to_be_true();
-		fill_legacy_pads(RGB{9, 8, 7});
+		fill_legacy_pads(Color{9, 8, 7});
 
 		for (uint8_t pair = 0; pair < 9; pair++) {
-			r.set.send_columns(pair, flat_pair(RGB{130, 120, 0}));
+			r.set.send_columns(pair, flat_pair(Color{130, 120, 0}));
 		}
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				expect(PadLEDs::image[y][x]).to_equal(RGB{9, 8, 7});
+				expect(PadLEDs::image[y][x]).to_equal(Color{9, 8, 7});
 			}
 		}
 		expect(fakelegacy::column_sends.empty()).to_be_true();

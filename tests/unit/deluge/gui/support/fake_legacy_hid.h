@@ -1,10 +1,11 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 
 #include <array>
 #include <cstdint>
 #include <utility>
 #include <vector>
+
+import deluge.ui.gfx.color;
 
 /// @brief Test doubles for the legacy HID globals `GuestSurfaceSet` writes through.
 ///
@@ -50,7 +51,7 @@ extern std::vector<LedWrite> led_writes;
 extern std::vector<IndicatorWrite> indicator_writes;
 /// Which knob indicators the guest has handed over from legacy (`indicator_leds::handOverKnobIndicator`).
 extern std::array<bool, 2> indicator_handed_over;
-extern std::vector<std::pair<uint8_t, std::vector<RGB>>> raw_pad_column_writes;
+extern std::vector<std::pair<uint8_t, std::vector<deluge::ui::gfx::Color>>> raw_pad_column_writes;
 extern int control_flushes;
 /// Every pad flash, in order.
 extern std::vector<PadFlash> pad_flashes;

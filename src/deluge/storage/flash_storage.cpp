@@ -43,6 +43,7 @@
 #include <modulation/patch/patch_cable.h>
 
 import std.compat;
+
 import deluge.music.core;
 
 using namespace deluge;

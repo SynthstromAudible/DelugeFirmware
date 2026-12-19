@@ -334,7 +334,7 @@ may_include = [
 name = "ui-views-grid"
 root = "src/ui/views/grid"
 prefix = "ui/views/grid/"
-may_include = ["ui/widgets/grid/", "ui/widgets/core/", "ui/gfx/grid/"]
+may_include = ["ui/widgets/grid/", "ui/widgets/core/", "ui/gfx/grid/", "ui/gfx/color/", "ui/gfx/palette/"]
 
 [[library]]
 name = "ui-views-oled"
@@ -356,6 +356,9 @@ may_include = [
     # an engine's state, held without naming its type (a record owns its instrument's state)
     "plugin/state_handle.h",
     "plugin/plugin.h",
+    # schema fields made from setting rows, and a sync level's codec
+    "plugin/setting_fields.h",
+    "plugin/sync_codec.h",
     "serialization/",
     "music/",
     "base/panic.h",
@@ -435,14 +438,31 @@ prefix = "ui/gfx/"
 name = "ui-gfx-oled"
 root = "src/ui/gfx/oled"
 prefix = "ui/gfx/oled/"
-may_include = ["ui/gfx/contract.h"]
-system = ["stdint.h"]
+may_include = ["base/contract/"]
 
 [[library]]
-name = "ui-gfx-grid"
-root = "src/ui/gfx/grid"
-prefix = "ui/gfx/grid/"
-may_include = ["ui/gfx/contract.h"]
+name = "ui-gfx-oled-font"
+root = "src/ui/gfx/oled/font"
+prefix = "ui/gfx/oled/font/"
+may_include = ["ui/gfx/oled/metrics/"]
+
+[[library]]
+name = "ui-gfx-color"
+root = "src/ui/gfx/color"
+prefix = "ui/gfx/color/"
+may_include = ["base/bits/", "base/small_tables.h"]
+
+[[library]]
+name = "ui-gfx-grid-pad-grid"
+root = "src/ui/gfx/grid/pad_grid"
+prefix = "ui/gfx/grid/pad_grid/"
+may_include = ["base/contract/", "ui/gfx/color/"]
+
+[[library]]
+name = "ui-gfx-grid-tween"
+root = "src/ui/gfx/grid/tween"
+prefix = "ui/gfx/grid/tween/"
+may_include = ["base/contract/", "base/bits/", "base/small_tables.h", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
 
 # Rules: a forbidden include pattern, counted per file. A count above its baseline row (zero when there is none)
 # fails.
@@ -519,8 +539,8 @@ reason = "the OLED views include only themselves, the OLED widgets, the core too
 [[rule]]
 name = "ui-views-grid-includes-outside"
 files = ["src/ui/views/grid/**"]
-pattern = '^(?!ui/views/grid/|ui/widgets/grid/|ui/widgets/core/|ui/gfx/grid/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
-reason = "the grid views include only themselves, the pad widgets, the core toolkit, grid gfx and the standard library"
+pattern = '^(?!ui/views/grid/|ui/widgets/grid/|ui/widgets/core/|ui/gfx/grid/|ui/gfx/color/|ui/gfx/palette/)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+reason = "the grid views include only themselves, the pad widgets, the core toolkit, grid gfx, color, the palette and the standard library"
 
 [[rule]]
 name = "ui-oled-no-grid"
@@ -614,7 +634,12 @@ reason = "the synth's words are its own (synth/types, synth/modulation/patch_sou
 # scripts/tasks/placement.py turns each entry into mangled-name linker patterns in
 # src/platform/device/linker/sdram_sections.x's placement blocks, and tools/check_placement.py fails the build when
 # the boot, the audio or streaming tier or an interrupt reaches the placed code by a direct call. min_text, min_data
-# and min_bss are the sizes the link must find, so a rename that stops a pattern matching fails the link.
+# and min_bss are the sizes the link must find, so a rename that stops a pattern matching fails the link. match =
+# "defined" takes only what the namespace defines, not the templates instantiated over its types elsewhere (std::'s
+# over serialization::Value, which the audio tier's card mount destroys) nor legacy methods that take them. It takes
+# the namespace's vtables too, and check_placement's vtable rule reads only SRAM's: a virtual call from a hot root
+# into such a class (the walk's Reader and Writer) would go unseen, so a defined entry's classes are for load and save
+# alone, and one the audio or streaming tier calls through stays out of its namespace's entry.
 
 [[placement]]
 path = "src/arp"
@@ -630,6 +655,30 @@ min_text = 153600
 # The scenes' menu node and cell tables alone are about 119 KB, the scenes' statics about 13 KB.
 min_data = 65536
 min_bss = 8192
+
+[[placement]]
+path = "src/serialization"
+memory = "sdram"
+match = "defined"
+reason = "the documents' parse, write and schema walk, run when a song, preset or setting is loaded or saved"
+
+[[placement]]
+path = "src/project/schema"
+memory = "sdram"
+match = "defined"
+reason = "the clean format's and the settings documents' descriptors, read by the schema walk alone"
+
+[[placement]]
+path = "src/effects/schema"
+memory = "sdram"
+match = "defined"
+reason = "an effect chain's node descriptors, read by the schema walk alone"
+
+[[placement]]
+path = "src/instruments/classic/schema"
+memory = "sdram"
+match = "defined"
+reason = "a classic sound's node descriptors, read by the schema walk alone"
 
 [[rule]]
 name = "no-locale-headers"

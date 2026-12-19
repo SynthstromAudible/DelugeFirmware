@@ -25,6 +25,7 @@
 #include "model/topology/instance_list.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
@@ -498,7 +499,7 @@ void finish_take(::Song& song) {
 				if (!now || added.ids.empty()) {
 					continue;
 				}
-				taken.tracks.push_back(
+				taken.of<project::TrackRecords>().push_back(
 				    {.key = track, .before = edits::without_instances(*now, added.ids), .after = std::move(now)});
 			}
 		} catch (deluge::exception&) {

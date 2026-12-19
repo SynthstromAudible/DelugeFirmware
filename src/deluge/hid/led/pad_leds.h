@@ -20,8 +20,9 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/grid/rgb.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 #define FLASH_CURSOR_FAST 0
 #define FLASH_CURSOR_OFF 1
@@ -31,10 +32,10 @@ class UI;
 class AudioClip;
 
 namespace PadLEDs {
-extern RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth];                      // 255 = full brightness
-extern uint8_t occupancyMask[kDisplayHeight][kDisplayWidth + kSideBarWidth];          // 64 = full occupancy
-extern RGB imageStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth];             // 255 = full brightness
-extern uint8_t occupancyMaskStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth]; // 64 = full occupancy
+extern deluge::ui::gfx::Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth];          // 255 = full brightness
+extern uint8_t occupancyMask[kDisplayHeight][kDisplayWidth + kSideBarWidth];                 // 64 = full occupancy
+extern deluge::ui::gfx::Color imageStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth]; // 255 = full brightness
+extern uint8_t occupancyMaskStore[kDisplayHeight * 2][kDisplayWidth + kSideBarWidth];        // 64 = full occupancy
 
 extern bool transitionTakingPlaceOnRow[kDisplayHeight];
 
@@ -57,7 +58,7 @@ extern int8_t zoomMagnitude;
 
 void init();
 void sortLedsForCol(int32_t x);
-void set(Cartesian pad, RGB colour);
+void set(Cartesian pad, deluge::ui::gfx::Color colour);
 void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEnd, int32_t progress);
 void renderClipExpandOrCollapse();
 void renderNoteRowExpandOrCollapse();
@@ -102,10 +103,10 @@ extern int8_t scrollDirection;
 extern bool scrollingToNothing;
 } // namespace vertical
 
-RGB prepareColour(int32_t x, int32_t y, RGB colourSource);
+deluge::ui::gfx::Color prepareColour(int32_t x, int32_t y, deluge::ui::gfx::Color colourSource);
 /// Sync one row's sidebar occupancy to its colours. Sidebars can legitimately contain black pads, and transition
 /// blending treats an occupied-but-black pad as real content, so mark those empty instead.
-void refreshSidebarOccupancy(RGB rowImage[], uint8_t rowOccupancyMask[]);
+void refreshSidebarOccupancy(deluge::ui::gfx::Color rowImage[], uint8_t rowOccupancyMask[]);
 /// Blank store rows 0 and kDisplayHeight + 1. Clip collapse and explode animations span kDisplayHeight + 2 rows, so
 /// callers that can't fill the two offscreen rows with real content must clear them, or the animation drags in
 /// whatever the previous transition left there.
@@ -123,7 +124,7 @@ void setupInstrumentClipCollapseAnimation(bool collapsingOutOfClipMinder);
 /// Morph keyboard view's two sidebar columns to/from the Session sidebar colours of the row the clip collapses into
 /// or expands out of. Keyboard view has no mute / section columns of its own, so without this they would pop.
 /// Call after setupInstrumentClipCollapseAnimation(), which clears it.
-void enableKeyboardSidebarMorph(RGB sessionSectionColour);
+void enableKeyboardSidebarMorph(deluge::ui::gfx::Color sessionSectionColour);
 void setupAudioClipCollapseOrExplodeAnimation(AudioClip* clip);
 
 void setGreyoutAmount(float newAmount);

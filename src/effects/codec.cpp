@@ -90,7 +90,7 @@ void read_delay(const Value& delay, DelayState& state, const plugin::CodecContex
 			type = parse_delay_type(text_or_empty(value));
 		}
 		else if (key == "syncType") {
-			state.sync_type = static_cast<plugin::SyncType>(int_or_zero(value));
+			state.sync_type = plugin::sync_type_from(int_or_zero(value));
 		}
 		else if (key == "syncLevel") {
 			state.sync_level = sync_level_read(value, context);
@@ -113,7 +113,7 @@ void read_sidechain(const Value& sidechain, SidechainState& state, const plugin:
 			state.release = int_or_zero(value);
 		}
 		else if (key == "syncType") {
-			state.sync_type = static_cast<plugin::SyncType>(int_or_zero(value));
+			state.sync_type = plugin::sync_type_from(int_or_zero(value));
 		}
 		else if (key == "syncLevel") {
 			state.sync_level = sync_level_read(value, context);

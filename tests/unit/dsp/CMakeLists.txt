@@ -4,7 +4,7 @@
 # directory: fused/ (an FMA target's -mfma), unsafe_math/ (unsafe-math float flags) and arm/ (the A9's own assembly).
 # README.md says how to add one.
 if(DELUGE_TEST_TREE STREQUAL "host" AND NOT (UNIX AND NOT APPLE))
-  # The specs assume the -m32 host build the Linux host tree is, as the host sim's DSP does. The triangle distribution
+  # The specs assume the Linux host tree's NEON, SIMDe's portable path, which the golden captures were made against. The triangle distribution
   # spec (dsp/core's header alone) assumes nothing of it, so a host tree off Linux builds that one by itself.
   deluge_specs_driver(dsp_specs ONLY_HOST triangle_distribution_spec.cpp
     INCLUDES ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src)
@@ -24,8 +24,9 @@ deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
   SOURCES alloc_seams.cpp reference_patcher.cpp matrix_rules_model.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/processing/metronome/metronome.cpp
           ${DELUGE_DSP_SPEC_ASM}
+  # deluge_ui_gfx_oled: the references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
   LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_float deluge_test_dsp_closure
-            etl::etl
+            deluge_ui_gfx_oled etl::etl
   INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
   DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_specs)

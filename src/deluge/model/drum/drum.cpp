@@ -52,16 +52,16 @@ Drum::Drum(DrumType newType) : type(newType), arpeggiator(), arpSettings() {
 	memset(lastExpressionInputsReceived, 0, sizeof(lastExpressionInputsReceived));
 }
 
-// The single write funnel for the drum name: the authoritative `DocDrum::name`, or, for a drum not yet bound (a synth
-// preset read into a kit row before the song adopts it), the name it holds until Song::adoptDrum binds it.
+// The single write funnel for the drum name: the authoritative `DrumIdentity::name`, or, for a drum not yet bound (a
+// synth preset read into a kit row before the song adopts it), the name it holds until Song::adoptDrum binds it.
 void Drum::setName(const char* newName) {
-	(doc() != nullptr ? writeDoc()->name : unbound_name_) = newName;
+	(doc() != nullptr ? writeDoc()->identity.write().name : unbound_name_) = newName;
 }
 void Drum::setName(std::string_view newName) {
-	(doc() != nullptr ? writeDoc()->name : unbound_name_).assign(newName);
+	(doc() != nullptr ? writeDoc()->identity.write().name : unbound_name_).assign(newName);
 }
 void Drum::setName(std::string&& newName) {
-	(doc() != nullptr ? writeDoc()->name : unbound_name_) = std::move(newName);
+	(doc() != nullptr ? writeDoc()->identity.write().name : unbound_name_) = std::move(newName);
 }
 
 const deluge::project::DocDrum* Drum::doc() const {
@@ -73,12 +73,12 @@ deluge::project::RecordWriter<deluge::project::DocDrum> Drum::writeDoc() {
 }
 
 const std::string& Drum::name() const {
-	return doc() != nullptr ? doc()->name : unbound_name_;
+	return doc() != nullptr ? doc()->identity->name : unbound_name_;
 }
 
 void Drum::take_unbound_name() {
-	if (doc() != nullptr && doc()->name.empty() && !unbound_name_.empty()) {
-		writeDoc()->name = std::move(unbound_name_);
+	if (doc() != nullptr && doc()->identity->name.empty() && !unbound_name_.empty()) {
+		writeDoc()->identity.write().name = std::move(unbound_name_);
 	}
 	unbound_name_.clear();
 }

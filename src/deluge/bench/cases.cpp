@@ -1533,6 +1533,23 @@ std::span<const Case> memory_list() {
 	return memory.cases();
 }
 
+/// @brief The serialization list: the MIDI settings decode on the tree and on the stream (serialization_cases.h).
+std::span<const Case> serialization_list() {
+	static const auto serialization = [] {
+		CaseArray<5> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, midi_mappings_tree,
+		                  (SettingsDecodeCase<SettingsFile::Mappings, SettingsBackend::Tree>{}));
+		DELUGE_BENCH_CASE(list, midi_mappings_stream,
+		                  (SettingsDecodeCase<SettingsFile::Mappings, SettingsBackend::Stream>{}));
+		DELUGE_BENCH_CASE(list, midi_device_tree, (SettingsDecodeCase<SettingsFile::Device, SettingsBackend::Tree>{}));
+		DELUGE_BENCH_CASE(list, midi_device_stream,
+		                  (SettingsDecodeCase<SettingsFile::Device, SettingsBackend::Stream>{}));
+		return list;
+	}();
+	return serialization.cases();
+}
+
 /// @brief The Macro primitives list.
 std::span<const Case> macro_list() {
 	static const auto macro = [] {
@@ -2096,6 +2113,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::MEMORY) {
 		return memory_list();
 	}
+	else if constexpr (L == CaseList::SERIALIZATION) {
+		return serialization_list();
+	}
 	else {
 		return kernel_list();
 	}
@@ -2178,6 +2198,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::LOOK_AHEAD>();
 	case CaseList::MEMORY:
 		return list_cases<CaseList::MEMORY>();
+	case CaseList::SERIALIZATION:
+		return list_cases<CaseList::SERIALIZATION>();
 	case CaseList::KERNELS:
 		break;
 	}

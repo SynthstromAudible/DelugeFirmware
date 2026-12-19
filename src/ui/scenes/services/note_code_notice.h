@@ -5,7 +5,6 @@
 ///        the note readout so a release takes it down.
 
 #include "base/notify/notice_queue.h"
-#include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
@@ -13,6 +12,7 @@
 
 import std.compat;
 import deluge.music.western;
+import deluge.ui.gfx.oled.metrics;
 
 namespace deluge::ui::scenes::services {
 

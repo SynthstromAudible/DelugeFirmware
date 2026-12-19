@@ -19,9 +19,10 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::storage {
 
@@ -107,7 +108,8 @@ enum class SongPreviewOutcome {
 ///       write into a buffer that may be 4 KiB and may already have been freed: heap corruption, not a
 ///       stale read.
 SongPreviewOutcome decodeSongPreview(std::span<uint8_t> buffer, bool isJson,
-                                     RGB (*imageStore)[kDisplayWidth + kSideBarWidth], ::Error* openError = nullptr);
+                                     deluge::ui::gfx::Color (*imageStore)[kDisplayWidth + kSideBarWidth],
+                                     ::Error* openError = nullptr);
 
 /// @brief Decode a song's preview artwork by reading the song file, the synchronous way.
 ///
@@ -122,7 +124,8 @@ SongPreviewOutcome decodeSongPreview(std::span<uint8_t> buffer, bool isJson,
 ///                   a UI caller can report which one it was. Untouched on any other outcome.
 /// @return What the walk found; never SongPreviewOutcome::Truncated, since a file walk that ends
 ///         without a preview has read the whole document.
-SongPreviewOutcome decodeSongPreviewFromFile(char const* path, RGB (*imageStore)[kDisplayWidth + kSideBarWidth],
+SongPreviewOutcome decodeSongPreviewFromFile(char const* path,
+                                             deluge::ui::gfx::Color (*imageStore)[kDisplayWidth + kSideBarWidth],
                                              ::Error* openError = nullptr);
 
 } // namespace deluge::storage

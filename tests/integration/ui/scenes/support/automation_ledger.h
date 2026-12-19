@@ -2669,6 +2669,57 @@ ExpectedRuns expected_runs(std::span<const LedgerCase> cases, Ran ran) {
 // ---- The leg: the root view against each case's frozen frames ----
 // It takes the example's `self`, which CppSpec's `expect` names.
 
+/// @brief The differences from the frozen frames the root view's runs show for a named reason.
+inline constexpr auto kRootViewNamed = std::to_array<diff::NamedDifference>({
+    // A gold knob's push at the root view that changes a setting is the user's setting write, an undo step here
+    // (P5-5 2a): main recorded none, so the history holds one more from it on. A push that only moves the page the
+    // knobs show (a chain's filter or mod FX page) is selection, which folds, as on main.
+    {.run = "overview_gold_push_select midi (stopped)",
+	 .step = 2,
+	 .field = "model",
+	 .legacy = "undo=0 redo=0",
+	 .scene = "undo=1 redo=0",
+	 .steps_added = 1},
+    {.run = "overview_gold_push_select midi (playing)",
+	 .step = 2,
+	 .field = "model",
+	 .legacy = "undo=0 redo=0",
+	 .scene = "undo=1 redo=0",
+	 .steps_added = 1},
+    // The select encoder's turn of the audio track's mode is the user's setting write, an undo step here (P5-5 2a):
+    // main recorded none, so the history holds one more from it on.
+    {.run = "walk audio seed 6 (stopped)",
+	 .step = 27,
+	 .field = "model",
+	 .legacy = "undo=1 redo=0",
+	 .scene = "undo=2 redo=0",
+	 .steps_added = 1},
+    {.run = "walk audio seed 6 (playing)",
+	 .step = 27,
+	 .field = "model",
+	 .legacy = "undo=1 redo=0",
+	 .scene = "undo=2 redo=0",
+	 .steps_added = 1},
+    // The marker editor's moves are a menu's setting writes, each run of them an undo step here (P5-5 2a), and so are
+    // the mode's later turns, each a run of its own after the edits between: main recorded none, so the step an undo
+    // took back was the marker's, and the scene's history holds three more from then than the turn above left it.
+    {.run = "walk audio seed 6 (stopped)",
+	 .step = 90,
+	 .field = "model",
+	 .legacy = "undo=1 redo=1",
+	 .scene = "undo=5 redo=1",
+	 .steps_added = 3},
+    {.run = "walk audio seed 6 (playing)",
+	 .step = 90,
+	 .field = "model",
+	 .legacy = "undo=1 redo=1",
+	 .scene = "undo=5 redo=1",
+	 .steps_added = 3},
+    // Their next undo takes back the marker's step, where main's took back the edit before it: the sides part for good.
+    {.run = "walk audio seed 6 (stopped)", .step = 105, .field = "oled", .lasts = true},
+    {.run = "walk audio seed 6 (playing)", .step = 105, .field = "oled", .lasts = true},
+});
+
 /// @brief What the root view's leg ran: every run, and those of the root view's own cases.
 struct RootViewRuns {
 	size_t ran = 0;
@@ -2706,7 +2757,8 @@ RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> ca
 			diff::FrozenSide oracle{*want};
 			am::NoCancels oracle_raised{oracle};
 			am::NoCancels shim_raised{shim};
-			const std::string differs = diff::report(c, diff::run(c, oracle_raised, shim_raised));
+			const std::string differs =
+			    diff::report_named(c, diff::run_named(c, oracle_raised, shim_raised, kRootViewNamed));
 			expect(differs).to_equal(std::string{});
 			++runs.ran;
 			runs.root_view_cases += lc.task == kRootViewTask ? 1 : 0;

@@ -19,8 +19,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "libdeluge/board.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
@@ -29,6 +27,9 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::gui::ui {
 
@@ -49,14 +50,14 @@ void copyOledPage(std::span<const uint8_t> src, std::span<uint8_t> dest, int32_t
 /// free: the guest's `Main` surface cannot simply *be* `OLED::main`'s storage, and the grid
 /// surface's rows cannot alias `PadLEDs::image` through `PadGrid::row(y)`. Neither half works:
 ///
-///  - The **grid cannot alias at all.** `PadGrid` (`ui/gfx/grid/pad_grid.h`) stores
+///  - The **grid cannot alias at all.** `PadGrid` (`deluge.ui.gfx.grid.pad_grid`) stores
 ///    `cells_[kMaxGridRows][kMaxGridCols]` inline -- a 32-column row stride -- while
 ///    `PadLEDs::image` (`hid/led/pad_leds.h`) is `[kDisplayHeight][kDisplayWidth +
 ///    kSideBarWidth]`, an 18-column stride. The strides differ, the storage is a member rather than
 ///    a span, and `PadGrid`'s doc says so in as many words: `row(y)` is the seam for *copying* a
 ///    single row to or from that legacy buffer, never for reinterpreting the whole array.
 ///  - The **OLED could alias but must not.** `OLED::main` is an `OwnedCanvas`
-///    (`ui/gfx/oled/canvas.h`) over its own 768-byte store, and `OLED::clearMainImage`
+///    (`deluge.ui.gfx.oled.canvas`) over its own 768-byte store, and `OLED::clearMainImage`
 ///    (`hid/display/oled.cpp`) zeroes it -- from seventeen legacy call sites (grep
 ///    `clearMainImage()` across `src/deluge`, less its declaration and its definition), including
 ///    `doAnyPendingOLEDRendering` (`gui/ui/ui.cpp`), which clears it immediately before
@@ -92,7 +93,8 @@ public:
 	/// @brief Bytes written into `PadLEDs::image` by one `send_columns()`.
 	///
 	/// Sixteen pads -- two columns of eight -- as two strided eight-cell column writes.
-	static constexpr uint32_t kGridCopyBytesPerColumnPair = deluge::ui::shell::kColumnPairLeds * sizeof(RGB);
+	static constexpr uint32_t kGridCopyBytesPerColumnPair =
+	    deluge::ui::shell::kColumnPairLeds * sizeof(deluge::ui::gfx::Color);
 
 	/// @brief Bytes written into `PadLEDs::image` by a flush that re-sends every column pair.
 	///
@@ -231,7 +233,8 @@ private:
 	bool mainHeld_ = false;
 	/// The root scene's pads, as `take_root_redraws` last saw them under an input scene; none while no root scene is
 	/// beneath one.
-	std::optional<std::array<std::array<RGB, kDisplayWidth + kSideBarWidth>, kDisplayHeight>> rootSeen_;
+	std::optional<std::array<std::array<deluge::ui::gfx::Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight>>
+	    rootSeen_;
 
 	/// @brief Is the stack's bottom scene a root scene with an input scene above it (a menu over the root view)?
 	[[nodiscard]] bool root_beneath_input() const;

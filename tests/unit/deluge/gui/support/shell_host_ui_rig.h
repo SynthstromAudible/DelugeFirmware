@@ -17,7 +17,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/board.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/shell/profile.h"
@@ -41,6 +40,7 @@
 
 import deluge.midi.device;
 import deluge.midi.protocol;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace shell_host_ui_rig {
 
@@ -182,16 +182,16 @@ public:
 
 	/// @brief The colour this scene paints at (x, y) -- the spec's own sentinel, computed from the
 	///        coordinates rather than read back out of anything the guest touched.
-	static RGB pad_for(int32_t x, int32_t y) {
-		return RGB{static_cast<uint8_t>(1 + x * 7), static_cast<uint8_t>(1 + y * 13),
-		           static_cast<uint8_t>(1 + x + y * 3)};
+	static deluge::ui::gfx::Color pad_for(int32_t x, int32_t y) {
+		return deluge::ui::gfx::Color{static_cast<uint8_t>(1 + x * 7), static_cast<uint8_t>(1 + y * 13),
+		                              static_cast<uint8_t>(1 + x + y * 3)};
 	}
 
 	/// When set, `render_grid` paints only the pads in `lit`, in `lit_colour`, rather than a full
 	/// frame: a scene that draws a few pads, or none.
 	bool sparse = false;
 	std::vector<std::pair<int32_t, int32_t>> lit;
-	RGB lit_colour{130, 120, 130};
+	deluge::ui::gfx::Color lit_colour{130, 120, 130};
 	/// The pads `render_grid` flashes each time it runs.
 	std::vector<deluge::ui::widgets::grid::PadFlash> flashes;
 	bool overlay = false;
@@ -325,8 +325,8 @@ struct Rig {
 ///   * **12 rows** (legacy has 8) — without `min(dims.rows, kDisplayHeight)` the copy writes four
 ///     rows past the end of the image it was handed.
 ///   * **8 main + 2 sidebar = 10 columns** (legacy has 18) — without `min(x1, dims.cols())` the copy
-///     reads `PadGrid::at(10..15, y)`, which is a `DELUGE_GFX_CONTRACT` violation and traps
-///     (`DELUGE_GFX_CONTRACT` in `ui/gfx/contract.h`, `PadGrid::at`).
+///     reads `PadGrid::at(10..15, y)`, which is a precondition violation and traps
+///     (`deluge::base::expects` in `PadGrid::at`).
 inline DelugeBoard board_tall_narrow_grid() {
 	DelugeBoard b = kDelugeBoard;
 	b.pad_grid_width = 8;
@@ -379,7 +379,7 @@ inline const BoardProfile& profile_no_horizontal() {
 inline void blank_legacy_pads() {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::image[y][x] = RGB{0, 0, 0};
+			PadLEDs::image[y][x] = deluge::ui::gfx::Color{0, 0, 0};
 		}
 	}
 }

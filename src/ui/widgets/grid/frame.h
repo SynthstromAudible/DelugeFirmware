@@ -1,13 +1,12 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/core/response.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::widgets::grid {
 
@@ -81,7 +80,7 @@ inline constexpr core::PadMask kNoPadsHeld{};
 ///
 /// Coordinates are *local*: `(0, 0)` is the frame's own corner. The root frame spans the whole
 /// `PadGrid`, sidebar included -- `GridDimensions::cols()` is `main_cols + sidebar_cols` and
-/// `PadGrid::at(x, y)` addresses that one range (ui/gfx/grid/pad_grid.h), so on a Deluge the columns
+/// `PadGrid::at(x, y)` addresses that one range (`deluge.ui.gfx.grid.pad_grid`), so on a Deluge the columns
 /// are `x = 0..15` for the main pads and `x = 16..17` for the two sidebar columns, in one
 /// coordinate space. Nothing here treats the sidebar specially; a sidebar component simply opens
 /// a `region` over `{16, 0, 2, rows}`.
@@ -188,7 +187,7 @@ struct GridFrame : core::FrameInput {
 	/// @param y local row
 	/// @param colour colour to paint the pad
 	/// @return Whether/how this pad was pressed, released, or is held this tick.
-	core::Response pad(int32_t x, int32_t y, RGB colour);
+	core::Response pad(int32_t x, int32_t y, gfx::Color colour);
 
 	/// @brief Read back the colour currently on a pad, without painting.
 	///
@@ -199,7 +198,7 @@ struct GridFrame : core::FrameInput {
 	/// @param y local row
 	/// @return The pad's current colour, or black outside `visible()` -- matching `pad()`'s
 	///         "paints nothing, reports nothing" for the same coordinates.
-	RGB peek(int32_t x, int32_t y) const;
+	gfx::Color peek(int32_t x, int32_t y) const;
 
 	/// @brief Ask the control surface to flash one pad once, without painting it.
 	///

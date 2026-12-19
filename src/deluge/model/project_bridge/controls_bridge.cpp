@@ -43,6 +43,7 @@
 #include "model/output.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
+#include "model/project_bridge/clean_entries.h"
 #include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -198,7 +199,7 @@ void refreshControls(::Song& song) {
 				auto& sound = *static_cast<SoundDrum*>(drum);
 				if (song.project.drum_structure.find(*drum->id()) != nullptr) {
 					auto controls = controlsOf(sound);
-					song.project.drum_structure.write(*drum->id())->controls = std::move(controls);
+					song.project.drum_structure.write(*drum->id())->controls.write() = std::move(controls);
 				}
 			}
 			break;
@@ -421,6 +422,8 @@ deluge::project::CodecPlugins codecPlugins() {
 	        .chains = chainCodec(),
 	        .instruments = {.decode = &decodeInstrument,
 	                        .encode = &encodeInstrument,
+	                        .write_entries = &writeInstrumentEntries,
+	                        .read_entries = &readInstrumentEntries,
 	                        .decode_cable_depths = &decodeCableDepths,
 	                        .decode_cable_list = &decodeCableList,
 	                        .depth_of_cable = &depthOfCableWord,

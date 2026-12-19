@@ -76,7 +76,7 @@ protected:
 	///        value.
 	/// @return Whether @p field stepped.
 	bool modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
-	               uint8_t deluge::project::DocDrum::* field, int32_t numValues);
+	               uint8_t deluge::project::DrumIdentity::* field, int32_t numValues);
 
 	uint8_t channel_{0}; ///< the record's channel, as projectRecord() last took it
 };

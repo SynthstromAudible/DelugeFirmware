@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
@@ -21,6 +18,9 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -159,7 +159,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(r.lit(80, 42)).to_be_true();
 		expect(r.lit(81, 42)).to_be_false();
 
-		r.reference.draw_string_centred("42", 18 + 5, 18, 20);
+		r.reference.draw_string_centred("42", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/int_value_42_48.pbm", r.pbm());
 
@@ -173,7 +173,7 @@ describe values_w("ui::widgets::oled::values", $ {
 			expect(r64.lit(x, 17)).to_be_false();
 			expect(r64.lit(x, 38)).to_be_false();
 		}
-		r64.reference.draw_string_centred("42", 18 + 0, 18, 20);
+		r64.reference.draw_string_centred("42", 18 + 0, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 	});
 
@@ -208,7 +208,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		int32_t value = 28;
 		show_int(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 50}, IntLook{.continuous = true});
-		r.reference.draw_string_centred("28", 15 + 5, 11, 13);
+		r.reference.draw_string_centred("28", 15 + 5, deluge::ui::gfx::oled::FontId::MetricBold13);
 		legacy_bar(r.reference, 28, 0, 50);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
@@ -218,14 +218,14 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 zero;
 		int32_t z = 0;
 		show_int(zero.frame, zero.frame.bounds(), z, Range{.min = 0, .max = 50}, IntLook{.continuous = true});
-		zero.reference.draw_string_centred("0", 15 + 5, 11, 13);
+		zero.reference.draw_string_centred("0", 15 + 5, deluge::ui::gfx::oled::FontId::MetricBold13);
 		legacy_bar(zero.reference, 0, 0, 50);
 		expect(zero.pbm()).to_equal(zero.reference_pbm());
 
 		uitest::Rig48 pan;
 		int32_t left = -12;
 		show_int(pan.frame, pan.frame.bounds(), left, Range{.min = -32, .max = 32}, IntLook{.continuous = true});
-		pan.reference.draw_string_centred("-12", 15 + 5, 11, 13);
+		pan.reference.draw_string_centred("-12", 15 + 5, deluge::ui::gfx::oled::FontId::MetricBold13);
 		legacy_bar(pan.reference, -12, -32, 32);
 		expect(pan.pbm()).to_equal(pan.reference_pbm());
 
@@ -236,7 +236,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig64 tall;
 		int32_t t = 28;
 		show_int(tall.frame, tall.frame.bounds(), t, Range{.min = 0, .max = 50}, IntLook{.continuous = true});
-		tall.reference.draw_string_centred("28", 20, 18, 20);
+		tall.reference.draw_string_centred("28", 20, deluge::ui::gfx::oled::FontId::MetricBold20);
 		legacy_bar(tall.reference, 28, 0, 50);
 		expect(tall.pbm()).to_equal(tall.reference_pbm());
 
@@ -261,14 +261,14 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(r.lit(40, 32)).to_be_true();
 		expect(r.lit(87, 26)).to_be_true();
 		expect(r.lit(39, 32)).to_be_false();
-		r.reference.draw_string_centred("OFF", 18 + 5, 18, 20);
+		r.reference.draw_string_centred("OFF", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		// Without the flag the same zero is a digit.
 		uitest::Rig48 plain;
 		int32_t zero = 0;
 		show_int(plain.frame, plain.frame.bounds(), zero, Range{.min = 0, .max = 128}, IntLook{});
-		plain.reference.draw_string_centred("0", 18 + 5, 18, 20);
+		plain.reference.draw_string_centred("0", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(plain.pbm()).to_equal(plain.reference_pbm());
 	});
 
@@ -276,13 +276,13 @@ describe values_w("ui::widgets::oled::values", $ {
 		uitest::Rig48 r;
 		int32_t value = 7;
 		show_int(r.frame, r.frame.bounds(), value, Range{.min = 0, .max = 128}, IntLook{.unit = "ms"});
-		r.reference.draw_string_centred("7ms", 18 + 5, 18, 20);   // the unit is appended to the digits
+		r.reference.draw_string_centred("7ms", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);   // the unit is appended to the digits
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 long_unit;
 		int32_t v = 7;
 		show_int(long_unit.frame, long_unit.frame.bounds(), v, Range{.min = 0, .max = 128}, IntLook{.unit = "ABCDEFG"});
-		long_unit.reference.draw_string_centred("7ABCD", 18 + 5, 18, 20); // strncat(..., 4)
+		long_unit.reference.draw_string_centred("7ABCD", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20); // strncat(..., 4)
 		expect(long_unit.pbm()).to_equal(long_unit.reference_pbm());
 	});
 
@@ -330,9 +330,9 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(r.lit(103, 42)).to_be_false();
 		expect(*r.gate.next_deadline()).to_equal(uint32_t(2 * widgets::core::kFlashTime));
 
-		r.reference.draw_string("12", 23, 20, 18, 20, 0, 128, true);
-		r.reference.draw_string(".", 23 + 2 * 18, 20, 9, 20, 0, 128, true);
-		r.reference.draw_string("34", 23 + 2 * 18 + 9, 20, 18, 20, 0, 128, true);
+		r.reference.draw_string_fixed_advance("12", 23, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 128);
+		r.reference.draw_string_fixed_advance(".", 23 + 2 * 18, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 9, 0, 128);
+		r.reference.draw_string_fixed_advance("34", 23 + 2 * 18 + 9, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 128);
 		r.reference.invert_area(87, 16, 41, 42);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/decimal_value_12_34_48.pbm", r.pbm());
@@ -349,9 +349,9 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(r64.lit(33, 20)).to_be_true();
 		expect(r64.lit(87, 41)).to_be_true();
 		expect(r64.lit(102, 42)).to_be_true();
-		r64.reference.draw_string("12", 23, 20, 18, 20, 0, 128, true);
-		r64.reference.draw_string(".", 23 + 2 * 18, 20, 9, 20, 0, 128, true);
-		r64.reference.draw_string("34", 23 + 2 * 18 + 9, 20, 18, 20, 0, 128, true);
+		r64.reference.draw_string_fixed_advance("12", 23, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 128);
+		r64.reference.draw_string_fixed_advance(".", 23 + 2 * 18, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 9, 0, 128);
+		r64.reference.draw_string_fixed_advance("34", 23 + 2 * 18 + 9, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 128);
 		r64.reference.invert_area(87, 16, 41, 42);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 	});
@@ -363,9 +363,9 @@ describe values_w("ui::widgets::oled::values", $ {
 		widgets::core::Blink blink;
 		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink, DecimalTick{});
 		// 18*3 + 9 = 63 wide -> starts at (128 - 63) >> 1 = 32: "0" at 32..49, "." at 50..58.
-		r.reference.draw_string("0", 32, 20, 18, 20, 0, 128, true);
-		r.reference.draw_string(".", 32 + 18, 20, 9, 20, 0, 128, true);
-		r.reference.draw_string("05", 32 + 18 + 9, 20, 18, 20, 0, 128, true);
+		r.reference.draw_string_fixed_advance("0", 32, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 128);
+		r.reference.draw_string_fixed_advance(".", 32 + 18, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 9, 0, 128);
+		r.reference.draw_string_fixed_advance("05", 32 + 18 + 9, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 128);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 whole;
@@ -374,7 +374,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		widgets::core::Blink b;
 		show_decimal(whole.frame, whole.frame.bounds(), v, 0, pos, b, DecimalTick{});
 		// places 0 skips the whole period branch: 18*2 = 36 wide, at 46.
-		whole.reference.draw_string("42", 46, 20, 18, 20, 0, 128, true);
+		whole.reference.draw_string_fixed_advance("42", 46, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 128);
 		expect(whole.pbm()).to_equal(whole.reference_pbm());
 	});
 
@@ -477,7 +477,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		show_decimal(r.frame, r.frame.bounds(), value, 2, edit_pos, blink,
 		             DecimalTick{.cursor_moved = left != 0 && !named}, "Hz/V");
 		expect(int(edit_pos)).to_equal(1);
-		r.reference.draw_string_centred("Hz/V", 20, 18, 20);
+		r.reference.draw_string_centred("Hz/V", 20, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 moved;
@@ -535,7 +535,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(r.lit(127, 32)).to_be_true();
 		expect(r.lit(0, 27)).to_be_false();    // the unhighlighted row above stays dark at x 0
 		for (int o = 0; o < 3; o++) {
-			r.reference.draw_string(names[3 + o], kTextSpacingX, 19 + 9 * o, 6, 9);
+			r.reference.draw_string(names[3 + o], kTextSpacingX, 19 + 9 * o, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		}
 		r.reference.invert_area_rounded(0, 128, 28, 36, BorderRadius::Small, true);
 		expect(r.pbm()).to_equal(r.reference_pbm());
@@ -550,7 +550,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		show_enum(r64.frame, menu_rect(r64.frame), i64, names, st64, sc64);
 		expect(st64.scroll).to_equal(int16_t(1));
 		for (int o = 0; o < 5; o++) {
-			r64.reference.draw_string(names[1 + o], kTextSpacingX, 15 + 9 * o, 6, 9);
+			r64.reference.draw_string(names[1 + o], kTextSpacingX, 15 + 9 * o, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		}
 		r64.reference.invert_area_rounded(0, 128, 15 + 27, 15 + 27 + 8, BorderRadius::Small, true);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
@@ -571,9 +571,9 @@ describe values_w("ui::widgets::oled::values", $ {
 		show_enum(r.frame, menu_rect(r.frame), index, names, st, sc);
 		expect(st.scroll).to_equal(int16_t(99));
 		expect(st.rows_last).to_equal(int16_t(200));
-		r.reference.draw_string("XX", kTextSpacingX, 19, 6, 9);
-		r.reference.draw_string("HERE", kTextSpacingX, 28, 6, 9);
-		r.reference.draw_string("XX", kTextSpacingX, 37, 6, 9);
+		r.reference.draw_string("XX", kTextSpacingX, 19, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		r.reference.draw_string("HERE", kTextSpacingX, 28, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		r.reference.draw_string("XX", kTextSpacingX, 37, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		r.reference.invert_area_rounded(0, 128, 28, 36, BorderRadius::Small, true);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
@@ -592,9 +592,9 @@ describe values_w("ui::widgets::oled::values", $ {
 		widgets::core::ScrollText tail_sc;
 		show_enum(tail.frame, menu_rect(tail.frame), last, names, tail_st, tail_sc);
 		expect(tail_st.scroll).to_equal(int16_t(197));
-		tail.reference.draw_string("XX", kTextSpacingX, 19, 6, 9);
-		tail.reference.draw_string("XX", kTextSpacingX, 28, 6, 9);
-		tail.reference.draw_string("XX", kTextSpacingX, 37, 6, 9);
+		tail.reference.draw_string("XX", kTextSpacingX, 19, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		tail.reference.draw_string("XX", kTextSpacingX, 28, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		tail.reference.draw_string("XX", kTextSpacingX, 37, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		tail.reference.invert_area_rounded(0, 128, 37, 45, BorderRadius::Small, true);
 		expect(tail.pbm()).to_equal(tail.reference_pbm());
 	});
@@ -609,7 +609,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t value = 42;
 		show_int(r.frame, Rect{0, 5, 64, 38}, value, Range{.min = 0, .max = 128}, IntLook{});
 		// Centred over 64px at local y 5 + kValueY = 23, i.e. canvas row 28.
-		r.reference.draw_string_centred("42", 5 + 18 + 5, 18, 20, 32);
+		r.reference.draw_string_centred("42", 5 + 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20, 32);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 d;
@@ -619,7 +619,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		show_decimal(d.frame, Rect{0, 0, 64, 43}, dv, 0, pos, blink, DecimalTick{});
 		// x follows the rect -- (64 - 36) >> 1 = 14 -- but y is still the canvas-absolute 20,
 		// not rect.y + anything.
-		d.reference.draw_string("42", 14, 20, 18, 20, 0, 64, true);
+		d.reference.draw_string_fixed_advance("42", 14, 20, deluge::ui::gfx::oled::FontId::MetricBold20, 18, 0, 64);
 		expect(d.pbm()).to_equal(d.reference_pbm());
 
 		uitest::Rig48 t;
@@ -627,8 +627,8 @@ describe values_w("ui::widgets::oled::values", $ {
 		widgets::core::ScrollText sc;
 		show_toggle(t.frame, Rect{0, 20, 128, 18}, on, "OFF", "ON", sc);
 		// Rows at local 20 and 29, i.e. canvas 25 and 34.
-		t.reference.draw_string("OFF", kTextSpacingX, 25, kTextSpacingX, kTextSpacingY);
-		t.reference.draw_string("ON", kTextSpacingX, 34, kTextSpacingX, kTextSpacingY);
+		t.reference.draw_string("OFF", kTextSpacingX, 25, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		t.reference.draw_string("ON", kTextSpacingX, 34, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		t.reference.invert_area_rounded(0, 128, 34, 42, BorderRadius::Small, true);
 		expect(t.pbm()).to_equal(t.reference_pbm());
 
@@ -638,8 +638,8 @@ describe values_w("ui::widgets::oled::values", $ {
 		widgets::core::ListState st;
 		widgets::core::ScrollText esc;
 		show_enum(e.frame, Rect{0, 20, 128, 18}, index, names, st, esc);
-		e.reference.draw_string("AAA", kTextSpacingX, 25, kTextSpacingX, kTextSpacingY);
-		e.reference.draw_string("BBB", kTextSpacingX, 34, kTextSpacingX, kTextSpacingY);
+		e.reference.draw_string("AAA", kTextSpacingX, 25, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		e.reference.draw_string("BBB", kTextSpacingX, 34, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		e.reference.invert_area_rounded(0, 128, 34, 42, BorderRadius::Small, true);
 		expect(e.pbm()).to_equal(e.reference_pbm());
 	});
@@ -661,8 +661,8 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(r.lit(0, 29)).to_be_true();
 		expect(r.lit(127, 36)).to_be_false();  // bottom-right corner
 		expect(r.lit(126, 36)).to_be_true();
-		r.reference.draw_string("OFF", kTextSpacingX, 19, kTextSpacingX, kTextSpacingY);
-		r.reference.draw_string("ON", kTextSpacingX, 28, kTextSpacingX, kTextSpacingY);
+		r.reference.draw_string("OFF", kTextSpacingX, 19, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		r.reference.draw_string("ON", kTextSpacingX, 28, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		r.reference.invert_area_rounded(0, 128, 28, 36, BorderRadius::Small, true);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/toggle_on_48.pbm", r.pbm());
@@ -671,8 +671,8 @@ describe values_w("ui::widgets::oled::values", $ {
 		bool off_value = false;
 		widgets::core::ScrollText off_sc;
 		show_toggle(off.frame, menu_rect(off.frame), off_value, "OFF", "ON", off_sc);
-		off.reference.draw_string("OFF", kTextSpacingX, 19, kTextSpacingX, kTextSpacingY);
-		off.reference.draw_string("ON", kTextSpacingX, 28, kTextSpacingX, kTextSpacingY);
+		off.reference.draw_string("OFF", kTextSpacingX, 19, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		off.reference.draw_string("ON", kTextSpacingX, 28, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		off.reference.invert_area_rounded(0, 128, 19, 27, BorderRadius::Small, true);
 		expect(off.pbm()).to_equal(off.reference_pbm());
 
@@ -681,8 +681,8 @@ describe values_w("ui::widgets::oled::values", $ {
 		bool v64 = true;
 		widgets::core::ScrollText sc64;
 		show_toggle(r64.frame, menu_rect(r64.frame), v64, "OFF", "ON", sc64);
-		r64.reference.draw_string("OFF", kTextSpacingX, 15, kTextSpacingX, kTextSpacingY);
-		r64.reference.draw_string("ON", kTextSpacingX, 24, kTextSpacingX, kTextSpacingY);
+		r64.reference.draw_string("OFF", kTextSpacingX, 15, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		r64.reference.draw_string("ON", kTextSpacingX, 24, deluge::ui::gfx::oled::FontId::Apple7Padded);
 		r64.reference.invert_area_rounded(0, 128, 24, 32, BorderRadius::Small, true);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 	});
@@ -692,7 +692,7 @@ describe values_w("ui::widgets::oled::values", $ {
 	// `Range::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/range.cpp`) is a *different* routine
 	// from `Integer::drawPixelsForOled`, and the difference is load-bearing: it centres on
 	// `kTextHugeSpacingX * character_count` -- a monospaced width -- where Integer centres on
-	// `get_string_width_in_pixels`. For "60" the two agree by luck; for the strings below they do
+	// `string_width_px`. For "60" the two agree by luck; for the strings below they do
 	// not, which is why each example replays legacy's own `draw_string(buffer, stringStartX, ...)`
 	// rather than `draw_string_centred`.
 
@@ -706,7 +706,7 @@ describe values_w("ui::widgets::oled::values", $ {
 
 		// getText's mayShowJustOne arm (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`): rightLength 0, so
 		// textLength is 3, stringWidth 54, stringStartX (128 - 54) >> 1 == 37.
-		r.reference.draw_string("120", 37, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		r.reference.draw_string("120", 37, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_point_48.pbm", r.pbm());
 
@@ -714,7 +714,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t l64 = 120, u64 = 120;
 		RangeEdge e64 = RangeEdge::Off;
 		draw_range_ends(r64.frame, r64.frame.bounds(), l64, u64, e64, fmt_int);
-		r64.reference.draw_string("120", 37, 18 + 0, kTextHugeSpacingX, kTextHugeSizeY);
+		r64.reference.draw_string("120", 37, 18 + 0, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_point_64.pbm", r64.pbm());
 	});
@@ -725,7 +725,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		RangeEdge edge = RangeEdge::Off;
 		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_int);
 		// leftLength 2 + rightLength 3 + 1 for the '-' == 6; stringWidth 108; startX (128-108)>>1 == 10.
-		r.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		r.reference.draw_string("90-150", 10, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_split_48.pbm", r.pbm());
 
@@ -733,7 +733,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t l64 = 90, u64 = 150;
 		RangeEdge e64 = RangeEdge::Off;
 		draw_range_ends(r64.frame, r64.frame.bounds(), l64, u64, e64, fmt_int);
-		r64.reference.draw_string("90-150", 10, 18 + 0, kTextHugeSpacingX, kTextHugeSizeY);
+		r64.reference.draw_string("90-150", 10, 18 + 0, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_split_64.pbm", r64.pbm());
 	});
@@ -747,7 +747,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		RangeEdge edge = RangeEdge::Left;
 		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_int);
 		// "7-7": textLength 3, stringWidth 54, startX 37. Left highlight is 1 digit wide from 37.
-		r.reference.draw_string("7-7", 37, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		r.reference.draw_string("7-7", 37, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		r.reference.invert_area(37, kTextHugeSpacingX, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
@@ -760,7 +760,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t l = 90, u = 150;
 		RangeEdge edge = RangeEdge::Left;
 		draw_range_ends(left.frame, left.frame.bounds(), l, u, edge, fmt_int);
-		left.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		left.reference.draw_string("90-150", 10, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		left.reference.invert_area(10, kTextHugeSpacingX * 2, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
 		expect(left.pbm()).to_equal(left.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_left_48.pbm", left.pbm());
@@ -769,7 +769,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t l2 = 90, u2 = 150;
 		RangeEdge redge = RangeEdge::Right;
 		draw_range_ends(right.frame, right.frame.bounds(), l2, u2, redge, fmt_int);
-		right.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		right.reference.draw_string("90-150", 10, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		// stringEndX = (128 + 108) >> 1 == 118; the 3-digit right end starts at 118 - 54 == 64.
 		right.reference.invert_area(64, kTextHugeSpacingX * 3, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
 		expect(right.pbm()).to_equal(right.reference_pbm());
@@ -779,7 +779,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		int32_t l64 = 90, u64 = 150;
 		RangeEdge e64 = RangeEdge::Right;
 		draw_range_ends(r64.frame, r64.frame.bounds(), l64, u64, e64, fmt_int);
-		r64.reference.draw_string("90-150", 10, 18 + 0, kTextHugeSpacingX, kTextHugeSizeY);
+		r64.reference.draw_string("90-150", 10, 18 + 0, deluge::ui::gfx::oled::FontId::MetricBold20);
 		r64.reference.invert_area(64, kTextHugeSpacingX * 3, 18 + 0 - 1, 18 + 0 - 1 + kTextHugeSizeY + 1);
 		expect(r64.pbm()).to_equal(r64.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_right_64.pbm", r64.pbm());
@@ -813,7 +813,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		RangeEdge edge = RangeEdge::Off;
 		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_note);
 		// "C#-E": textLength 4, stringWidth 72, startX (128 - 72) >> 1 == 28.
-		r.reference.draw_string("C#-E", 28, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		r.reference.draw_string("C#-E", 28, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/range_value_notes_48.pbm", r.pbm());
 	});
@@ -827,7 +827,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		const bool sharps = false;
 		draw_range_ends(r.frame, r.frame.bounds(), lower, upper, edge, fmt_note, &sharps);
 		// "Db-E": textLength 4, as the sharps' "C#-E" is.
-		r.reference.draw_string("Db-E", 28, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		r.reference.draw_string("Db-E", 28, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
 	// ------------------------------------------------------------ the draw-only widgets
@@ -838,7 +838,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		const widgets::core::Response a = show_int(r.frame, r.frame.bounds(), 42, Range{.min = 0, .max = 99}, {}, false);
 		expect(a.entered).to_be_false();
 		expect(a.focused).to_be_false();
-		r.reference.draw_string_centred("42", 18 + 5, 18, 20);
+		r.reference.draw_string_centred("42", 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 
 		uitest::Rig48 d;
@@ -857,7 +857,7 @@ describe values_w("ui::widgets::oled::values", $ {
 		expect(c.focused).to_be_false();
 		expect(g.ctx.claims.turn).to_be_false();
 		expect(g.ctx.claims.horizontal).to_be_false();
-		g.reference.draw_string("90-150", 10, 18 + 5, kTextHugeSpacingX, kTextHugeSizeY);
+		g.reference.draw_string("90-150", 10, 18 + 5, deluge::ui::gfx::oled::FontId::MetricBold20);
 		g.reference.invert_area(10, kTextHugeSpacingX * 2, 18 + 5 - 1, 18 + 5 - 1 + kTextHugeSizeY + 1);
 		expect(g.pbm()).to_equal(g.reference_pbm());
 	});

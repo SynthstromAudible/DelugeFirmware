@@ -17,13 +17,14 @@
 /// and `collect()` applies the folder once it lands. Walking, typing and searching work on the held listing and never
 /// list again; only a folder change waits.
 
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/views/oled/browser.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::scenes::browser {
 

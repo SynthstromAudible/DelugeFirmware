@@ -3,8 +3,6 @@
 
 #include "project/device_settings.h"
 #include "project/note_address.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
@@ -31,14 +29,16 @@
 
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
+
 namespace deluge::ui::scenes::instrument_clip {
 
 namespace {
 
 namespace grid = widgets::grid;
 
-RGB rgb(bind::PadColour c) {
-	return RGB{.r = c.r, .g = c.g, .b = c.b};
+gfx::Color rgb(bind::PadColour c) {
+	return gfx::Color{.r = c.r, .g = c.g, .b = c.b};
 }
 
 } // namespace
@@ -98,7 +98,7 @@ views::grid::NoteGrid InstrumentClipScene::present_grid(GridCells& cells) const 
 	const auto rows = facts->rows_on_screen(*clip_, screen->y_scroll);
 	const std::optional<bind::ClipSidebarFact> sidebar =
 	    ports_->clips != nullptr ? ports_->clips->clip_sidebar(*clip_) : std::nullopt;
-	d.muted_tick = sidebar ? rgb(sidebar->muted) : RGB{};
+	d.muted_tick = sidebar ? rgb(sidebar->muted) : gfx::Color{};
 	d.show_ticks = flash_cursor() == project::FlashCursor::SLOW;
 	for (uint8_t y = 0; y < kRows; ++y) {
 		const std::optional<bind::RowFact>& fact = rows[y];
@@ -203,7 +203,7 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 		const std::optional<std::array<bind::PadColour, kMainColumns>> gradient = facts->keyboard_gradient(clip);
 		const bind::OffScreenRows sidebars = facts->off_screen_rows(clip);
 		const auto edge_row = [&](bind::RowSpan span, const std::array<bind::PadColour, 2>& pads_past,
-		                          std::array<RGB, kMainColumns + 2>& into) {
+		                          std::array<gfx::Color, kMainColumns + 2>& into) {
 			if (gradient) {
 				std::ranges::transform(*gradient, into.begin(), rgb);
 			}
@@ -224,7 +224,7 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 		for (uint8_t x = 0; x < kMainColumns + 2; ++x) {
 			if (x < kMainColumns || sidebar) {
 				const auto c = pads.at(x, y);
-				out[y + 1][x] = RGB{.r = c.r, .g = c.g, .b = c.b};
+				out[y + 1][x] = gfx::Color{.r = c.r, .g = c.g, .b = c.b};
 			}
 		}
 	}

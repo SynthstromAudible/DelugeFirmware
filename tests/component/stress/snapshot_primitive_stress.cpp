@@ -7,18 +7,8 @@
 // to cur_/epoch_/head_/tail_/the slots/the retired Ts and reports any data
 // race or use-after-free the analytical review might have missed.
 //
-// Deliberately NOT wired into ./dbt test's CppSpec runner: that would need
-// -fsanitize=thread across the whole spec suite (and a CMake reconfigure to
-// pick up a new spec file). A focused standalone TSan binary is cleaner and
-// is what actually gates this. See run.sh for the build+run wrapper.
-//
-// Build/run directly (see run.sh for the scripted version that also runs it
-// N times and checks TSan is actually linked in):
-//
-//   clang++ -std=c++23 -fsanitize=thread -O1 -g \
-//       -I src -pthread tests/component/stress/snapshot_primitive_stress.cpp \
-//       -o /tmp/snap_stress
-//   TSAN_OPTIONS="halt_on_error=1" /tmp/snap_stress
+// Built in the ThreadSanitizer tree (tests/trees/tsan), where every object is
+// instrumented, and run there as a ctest (`./dbt test snapshot-primitive-tsan`).
 //
 // Threads:
 //   [audio] consumer -- a tight loop modeling one render block per

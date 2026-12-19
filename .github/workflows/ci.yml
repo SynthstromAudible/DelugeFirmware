@@ -83,6 +83,11 @@ jobs:
           python3 scripts/check_module_layout.py
           (cd scripts && python3 -m unittest test_check_module_layout)
 
+      - name: Only CMake compiles our C++
+        run: |
+          python3 scripts/check_build_paths.py
+          (cd scripts && python3 -m unittest test_check_build_paths)
+
       - name: The model names no engine's state
         run: python3 scripts/check_model_words.py
 

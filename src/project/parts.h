@@ -510,6 +510,12 @@ template <class P>
 	if constexpr (requires { payload.heap_bytes(); }) {
 		return payload.heap_bytes();
 	}
+	else if constexpr (requires {
+		                   payload.has_value();
+		                   *payload;
+	                   }) {
+		return payload.has_value() ? heap_bytes(*payload) : 0; // an optional: what its value allocates
+	}
 	else if constexpr (std::is_same_v<P, std::string>) {
 		return payload.capacity() > sizeof(std::string) ? payload.capacity() : 0;
 	}

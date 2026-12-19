@@ -7,12 +7,11 @@
 # the golden renders through.
 set(_app ${DELUGE_REPO_ROOT}/src/deluge)
 deluge_specs_driver(audio_stream_specs TREES host NEON ONLY_ARM convert_simd_neon_parity_spec.cpp
-  SOURCES
+  LIBRARIES
     # convert_spec.cpp exercises the real convert_word, and stitch_spec.cpp the real stitch_boundaries (which calls
-    # convert_word), so both translation units are linked in.
-    ${_app}/storage/audio/stream/convert.cpp
-    ${_app}/storage/audio/stream/stitch.cpp
-    ${_app}/util/audio_format_helpers.cpp
+    # convert_word): the app's kernels, as tests/support/cmake/libs.cmake builds them.
+    deluge_storage_audio_stream_kernels
+    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
   INCLUDES
     ${DELUGE_REPO_ROOT}/include  # libdeluge/types.h
     ${DELUGE_REPO_ROOT}/src      # definitions_cxx.hpp

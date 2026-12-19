@@ -13,7 +13,7 @@
 // ClipArray's storage and is wrapped here; with STRESS_EDIT_UNGUARDED defined its edits run outside any section, the
 // red case for the mechanism itself.
 //
-// Built and run by run.sh beside the other stress binaries.
+// Built and run in the ThreadSanitizer tree (tests/trees/tsan) beside the other stress binaries.
 #include "deluge/util/container/ordered_pos_vector.h"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"

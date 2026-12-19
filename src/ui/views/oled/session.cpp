@@ -1,6 +1,5 @@
 #include "ui/views/oled/session.h"
 
-#include "ui/gfx/oled/font.h"
 #include "ui/views/oled/detail/layout.h"
 #include "ui/widgets/oled/counters.h"
 #include "ui/widgets/oled/frame.h"
@@ -8,6 +7,8 @@
 #include "ui/widgets/oled/timeline_strips.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::views::oled {
 
@@ -36,10 +37,10 @@ void top_row(widgets::oled::OledFrame& f, std::string_view position, std::string
 	const int32_t end = (metronome || !tempo.empty()) ? right - 4 : f.bounds().w;
 	if (!position.empty() && end > 0) {
 		f.region({0, kTopY, end, kTextSpacingY}, false,
-		         [&](widgets::oled::OledFrame& band) { band.glyphs(position, 0, 0, kTextSpacingX, kTextSpacingY); });
+		         [&](widgets::oled::OledFrame& band) { band.glyphs(position, 0, 0, gfx::oled::FontId::Apple7Padded); });
 	}
 	if (!tempo.empty()) {
-		f.glyphs(tempo, tempo_x, kTopY, kTextSpacingX, kTextSpacingY);
+		f.glyphs(tempo, tempo_x, kTopY, gfx::oled::FontId::Apple7Padded);
 	}
 }
 

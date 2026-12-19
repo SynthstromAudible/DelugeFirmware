@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 import std.compat;
 
 class AudioByteSource;
@@ -68,10 +68,11 @@ struct WaveTableHeader {
 /// Parse a WAV/AIFF header off `src` as a Sample. Reads the 12-byte RIFF/FORM container header itself, then
 /// scans every metadata chunk and resolves AIFF loop markers. Pure decode: no AudioFile is mutated and no DSP
 /// runs. Returns the decoded header, or the first decode error (corrupt/unsupported).
-std::expected<SampleHeader, Error> parseSampleHeader(AudioByteSource& src);
+std::expected<SampleHeader, deluge::Error> parseSampleHeader(AudioByteSource& src);
 
 /// Parse a WAV/AIFF header off `src` as a WaveTable. Reads the container header, then scans until the audio
 /// data chunk is located and validates it as a wavetable (mono, known bit depth, and — unless
 /// `makeWaveTableWorkAtAllCosts` — a wavetable-specifying `clm ` tag or a wavetable-looking length; AIFF is
 /// rejected outright unless insisted on). The caller then runs WaveTable::setup. Pure decode.
-std::expected<WaveTableHeader, Error> parseWaveTableHeader(AudioByteSource& src, bool makeWaveTableWorkAtAllCosts);
+std::expected<WaveTableHeader, deluge::Error> parseWaveTableHeader(AudioByteSource& src,
+                                                                   bool makeWaveTableWorkAtAllCosts);

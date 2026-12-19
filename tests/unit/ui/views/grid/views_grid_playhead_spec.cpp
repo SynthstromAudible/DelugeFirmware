@@ -1,12 +1,10 @@
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/playhead.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/views/grid/support/flashes.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +13,11 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::PadFlash;
@@ -27,7 +30,7 @@ namespace {
 
 /// Every row's square at column @p col.
 Playhead at_column(uint8_t col, bool paint, bool flash, bool fast) {
-	Playhead d{.per_row = {}, .paint = paint, .muted = deluge::gui::colours::black, .flash = flash, .fast = fast};
+	Playhead d{.per_row = {}, .paint = paint, .muted = deluge::ui::gfx::colors::black, .flash = flash, .fast = fast};
 	d.per_row.fill(TickSquare{.col = col, .colour = TickColour::Normal});
 	return d;
 }
@@ -41,7 +44,7 @@ describe playhead_v("ui::views::grid::playhead", $ {
 		std::array<uint8_t, 8> last{};
 		last.fill(deluge::ui::widgets::grid::kNoTickSquare);
 		playhead(r.frame, at_column(5, true, true, false), last);
-		const RGB tick = deluge::ui::widgets::grid::tick_colour(TickColour::Normal, RGB{});
+		const Color tick = deluge::ui::widgets::grid::tick_colour(TickColour::Normal, Color{});
 		for (int32_t y = 0; y < 8; y++) {
 			expect(r.grid.at(5, y)).to_equal(tick);
 			expect(static_cast<int32_t>(last[static_cast<size_t>(y)])).to_equal(5);
@@ -56,7 +59,7 @@ describe playhead_v("ui::views::grid::playhead", $ {
 		uitest::GridRig first;
 		playhead(first.frame, at_column(5, false, true, true), last);
 		expect(flashes_of(first).size()).to_equal(size_t{8});
-		expect(first.grid.at(5, 0)).to_equal(deluge::gui::colours::black);
+		expect(first.grid.at(5, 0)).to_equal(deluge::ui::gfx::colors::black);
 		uitest::GridRig second;
 		playhead(second.frame, at_column(5, false, true, true), last);
 		expect(flashes_of(second)).to_equal(std::vector<PadFlash>{});
@@ -68,7 +71,7 @@ describe playhead_v("ui::views::grid::playhead", $ {
 		uitest::GridRig r;
 		playhead(r.frame, at_column(5, false, false, false), last);
 		expect(static_cast<int32_t>(last[0])).to_equal(static_cast<int32_t>(deluge::ui::widgets::grid::kNoTickSquare));
-		expect(r.grid.at(5, 0)).to_equal(deluge::gui::colours::black);
+		expect(r.grid.at(5, 0)).to_equal(deluge::ui::gfx::colors::black);
 		expect(flashes_of(r)).to_equal(std::vector<PadFlash>{});
 	});
 });

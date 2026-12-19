@@ -545,8 +545,9 @@ std::filesystem::path oracle_dir() {
 
 /// @brief The cases whose port opens an undo step legacy's gesture did not, and its type: the editor's lane shift is
 ///        an Edit here, undoable as one step, where legacy's left the history as it was.
-constexpr std::array<std::pair<std::string_view, ActionType>, 1> kStepsTheyOpen{{
+constexpr std::array<std::pair<std::string_view, ActionType>, 2> kStepsTheyOpen{{
     {"shift_right_one_square", ActionType::CLIP_HORIZONTAL_SHIFT},
+    {"rename_cc_74", ActionType::SETTING_EDIT}, // a CC's label is the user's setting write: a step of its own
 }};
 
 /// @brief @p frozen, legacy's record of case @p name, with the undo step the port opens where legacy opened none

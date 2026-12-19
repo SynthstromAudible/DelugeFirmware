@@ -1,0 +1,78 @@
+# A menu setting turned, undone and redone on a heavy song (Glitchy_2) while it plays: enter the first clip, SHIFT +
+# the OSC1 TRANSPOSE shortcut, ten Select detents (one run, one undo step), BACK out of the menu, BACK (undo) and
+# SHIFT + BACK (redo), stop; then the same once more. Each stop prints how long each kind of model edit held the
+# render off (`PM-SPAN` lines with an `edit:` site in an ALPHA image's debug output, kept in device.log): the setting's
+# write and its undo and redo copy the sound's record part. Record-only: the measurement is the device's.
+# card: content/card.img
+100   snapshot boot
+8200  button Session down
+8220  button Session up
+9000  load glitchy
+14000 snapshot loaded
+15000 pad 0 0 down
+15040 pad 0 0 up
+16000 snapshot clip
+17000 button Play down
+17020 button Play up
+18000 button Shift down
+18100 pad 2 1 down
+18140 pad 2 1 up
+18200 button Shift up
+19000 snapshot transpose
+19200 encoder Select +1
+19400 encoder Select +1
+19600 encoder Select +1
+19800 encoder Select +1
+20000 encoder Select +1
+20200 encoder Select +1
+20400 encoder Select +1
+20600 encoder Select +1
+20800 encoder Select +1
+21000 encoder Select +1
+22000 snapshot turned
+22500 button Back down
+22520 button Back up
+23500 snapshot closed
+24000 button Back down
+24020 button Back up
+25000 snapshot undone
+25500 button Shift down
+25600 button Back down
+25620 button Back up
+25700 button Shift up
+26600 snapshot redone
+27000 button Play down
+27020 button Play up
+28000 snapshot stopped
+29000 button Play down
+29020 button Play up
+30000 button Shift down
+30100 pad 2 1 down
+30140 pad 2 1 up
+30200 button Shift up
+31000 snapshot transpose-2
+31200 encoder Select -1
+31400 encoder Select -1
+31600 encoder Select -1
+31800 encoder Select -1
+32000 encoder Select -1
+32200 encoder Select -1
+32400 encoder Select -1
+32600 encoder Select -1
+32800 encoder Select -1
+33000 encoder Select -1
+34000 snapshot turned-2
+34500 button Back down
+34520 button Back up
+35500 snapshot closed-2
+36000 button Back down
+36020 button Back up
+37000 snapshot undone-2
+37500 button Shift down
+37600 button Back down
+37620 button Back up
+37700 button Shift up
+38600 snapshot redone-2
+39000 button Play down
+39020 button Play up
+40000 snapshot stopped-2

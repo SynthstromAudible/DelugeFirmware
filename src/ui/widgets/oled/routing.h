@@ -19,13 +19,14 @@
 ///       row passes a rect derived from `ui/widgets/core/metrics.h`, as `src/ui/scenes/menu/nodes/midi_command.cpp`
 ///       does.
 
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 

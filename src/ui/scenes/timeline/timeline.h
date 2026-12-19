@@ -74,10 +74,11 @@
 /// whose host names the slot, and `adopt` copies what that answers: no scene spells the slot itself.
 // clang-format on
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::widgets::grid {
 class Slides;

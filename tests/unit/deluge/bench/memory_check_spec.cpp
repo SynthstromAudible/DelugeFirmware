@@ -178,12 +178,6 @@ describe memory_check(
 					            failing.push_back(line);
 				            }
 			            }
-#if defined(__i386__) && defined(__GLIBCXX__)
-			            // libstdc++'s std::from_chars for double misrounds by an ulp on 32-bit x86, where it computes
-			            // in the x87's extended precision and rounds twice: 2 of the sweep's doubles, whose shortest
-			            // texts read back right everywhere else, x86-64's libstdc++ and libc++ included.
-			            std::erase(failing, "BENCH-INFO rtcheck_sweep_f64_failures=0x00000002");
-#endif
 			            expect(lines().size()).to_be_greater_than(20u);
 			            expect(failing).to_equal(std::vector<std::string>{});
 		            });

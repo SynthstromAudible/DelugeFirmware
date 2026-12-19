@@ -300,11 +300,9 @@ public:
 	/// @brief Make @p next the sound's effect settings and project them (model::storeEffects).
 	/// @param next The new effect settings.
 	void setEffects(const deluge::effects::EffectStates& next) { deluge::model::storeEffects(*effectsOwner(), next); }
-	/// @brief Keep the sound's effect settings in @p record, or in effectsBinding_ itself (model::bindEffects).
-	/// @param record The record that holds the settings, or nullptr.
-	void bindEffects(const deluge::effects::EffectStates* record) {
-		deluge::model::bindEffects(*effectsOwner(), record);
-	}
+	/// @brief Keep the sound's effect settings in the state it plays (state(): its slot's, found by address at each
+	/// read, or its own), and project them (model::bindEffects).
+	void bindEffects();
 	/// @brief Copy the settings into the render's copy, with the render excluded (model::projectEffects).
 	void projectEffects() { deluge::model::projectEffects(*effectsOwner()); }
 	[[nodiscard]] std::optional<deluge::model::EffectsOwner> effectsOwner() {
@@ -334,24 +332,20 @@ public:
 		[[nodiscard]] deluge::project::SoundRouting& routing() const { return *routing_; }
 
 		RecordWriter(RecordWriter&& other) noexcept
-		    : slot_{std::move(other.slot_)}, state_{other.state_}, routing_{other.routing_},
-		      binding_{std::exchange(other.binding_, nullptr)} {}
+		    : slot_{std::move(other.slot_)}, state_{other.state_}, routing_{other.routing_} {}
 		RecordWriter(const RecordWriter&) = delete;
 		RecordWriter& operator=(const RecordWriter&) = delete;
 		RecordWriter& operator=(RecordWriter&&) = delete;
-		/// The sound's effects, bound into its slot's state, follow the state to where the write left it (a write of a
-		/// held record writes a copy).
-		~RecordWriter();
+		~RecordWriter() = default;
 
 	private:
 		friend class Sound;
 		RecordWriter(std::optional<deluge::project::SlotWriter> slot, deluge::instruments::classic::SoundState& state,
-		             deluge::project::SoundRouting& routing, deluge::model::EffectsBinding* binding) noexcept
-		    : slot_{std::move(slot)}, state_{&state}, routing_{&routing}, binding_{binding} {}
+		             deluge::project::SoundRouting& routing) noexcept
+		    : slot_{std::move(slot)}, state_{&state}, routing_{&routing} {}
 		std::optional<deluge::project::SlotWriter> slot_;
 		deluge::instruments::classic::SoundState* state_;
 		deluge::project::SoundRouting* routing_;
-		deluge::model::EffectsBinding* binding_; ///< the sound's, while the write is of its slot; else nullptr
 	};
 
 	/// @brief Bind this sound into the slot @p address names in @p model: the slot's state and routing take what the
@@ -377,9 +371,11 @@ public:
 	/// @brief Set the render's send and the MIDI output's channel and note from the routing.
 	void applyRouting();
 	/// @brief A sound bound into a slot plays the state its slot holds now (an undo may have put another version in
-	/// place): its effects bound there, its config and routing derived again. Nothing when its effects are bound there
-	/// already. Writes nothing to the record.
-	void followSlot();
+	/// place): an oscillator's type and ranges built again where they differ (its voices cut first), the DX7 voice,
+	/// config and routing derived again, and its effects projected where the render's copy differs. Nothing for a
+	/// sound bound to no slot. Writes nothing to the record.
+	/// @return Whether ranges were built again: their samples are for the caller to load.
+	bool followSlot();
 	/// @brief The state this sound plays: its record's once adopted, its own before. Valid until the next write.
 	/// @return The state.
 	[[nodiscard]] const deluge::instruments::classic::SoundState& state() const;
@@ -390,6 +386,13 @@ public:
 	/// @param state The settings to apply.
 	/// @return INSUFFICIENT_RAM if a key-split range cannot be had.
 	Error applyState(const deluge::instruments::classic::SoundState& state);
+	/// @brief Build oscillator @p s's type and key-split ranges from @p state, as a read builds them; their samples are
+	/// not loaded. Any range it held goes.
+	/// @return INSUFFICIENT_RAM if a range cannot be had; the ranges before it are kept.
+	Error deriveRanges(int32_t s, const deluge::instruments::classic::SoundState& state);
+	/// @brief Make the DX7 engine's voice @p state holds, where DX7 mode plays one and it differs from the one held.
+	/// @return INSUFFICIENT_RAM if the voice cannot be had.
+	Error derivePatch(const deluge::instruments::classic::SoundState& state);
 	/// @brief Play a record's state and routing, as a load plays what it decoded: the runtime set from @p state, then
 	/// @p state and @p routing adopted as the sound's own (bindState then hands them to the record unchanged).
 	/// @param state   The record's state.

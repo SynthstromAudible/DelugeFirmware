@@ -167,6 +167,15 @@ void handOverInstrument(::Song& song, uint32_t from, uint32_t to, bool knobs);
 /// @param output The output's id.
 void projectOutputMappings(::Song& song, uint32_t output);
 
+/// @brief The table went from @p before to @p after (an undo or redo put another version in place): project again
+/// each engine field a target of either plays (a command, an input), and rebuild the index (which plays the knobs)
+/// before the next message. A target whose owner is gone is skipped.
+/// @param song   The song whose table it is.
+/// @param before The table's entries as they were.
+/// @param after  The table's entries as they are now.
+void followRestoredTable(::Song& song, const deluge::project::MappingTable::Entries& before,
+                         const deluge::project::MappingTable::Entries& after);
+
 /// @brief Project again every binding of @p song whose source names a hosted device, as the device list now resolves
 /// it: a device plugged in since its binding was projected is played from its own cable. Makes the device entries
 /// first (a learned knob's too, which the index resolves), then excludes the render only while it projects each target

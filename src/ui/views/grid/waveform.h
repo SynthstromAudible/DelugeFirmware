@@ -1,9 +1,10 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 /// @file
 /// @brief A sample's full-height waveform on the main pads, one bar per column.
@@ -18,6 +19,6 @@ namespace deluge::ui::views::grid {
 ///                   (`waveform_full`'s precondition).
 /// @param colour     The bars' colour, or none for monochrome bars.
 void waveform(widgets::grid::GridFrame& f, std::span<const widgets::grid::PeakCol> cols, int32_t brightness,
-              std::optional<RGB> colour);
+              std::optional<gfx::Color> colour);
 
 } // namespace deluge::ui::views::grid

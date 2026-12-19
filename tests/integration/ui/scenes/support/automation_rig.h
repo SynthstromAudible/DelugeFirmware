@@ -31,7 +31,6 @@
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -79,7 +78,6 @@
 #include "plugin/types/param.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -96,6 +94,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::test::automation {
 
@@ -561,7 +561,7 @@ public:
 			scene().render_grid(g.frame);
 			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
 				for (uint8_t x = 0; x < kDisplayWidth; ++x) {
-					const RGB c = g.grid.at(x, y);
+					const gfx::Color c = g.grid.at(x, y);
 					out.pads[y][x] = {c.r, c.g, c.b};
 				}
 			}

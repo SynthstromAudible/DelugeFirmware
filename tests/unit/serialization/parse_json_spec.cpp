@@ -1,9 +1,57 @@
+#include "schema/test_schemas.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
+#include "serialization/write_json.h"
+#include "support/json_reference_parser.h"
+#include "support/printers/optional_printer.h"
+#include "support/printers/parse_error_printer.h"
+#include "support/schema/generator.h"
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include <cppspec.hpp>
+
+namespace {
+/// Every committed JSON fixture's text, under tests/golden and tests/unit.
+std::vector<std::string> fixtures() {
+	std::vector<std::string> texts;
+	for (const char* root : {DELUGE_TESTS_ROOT "/golden", DELUGE_TESTS_ROOT "/unit"}) {
+		for (const auto& entry : std::filesystem::recursive_directory_iterator{root}) {
+			if (entry.is_regular_file() && entry.path().extension() == ".json") {
+				std::ifstream file{entry.path(), std::ios::binary};
+				texts.emplace_back(std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{});
+			}
+		}
+	}
+	return texts;
+}
+
+/// Whether parse_json and the old parser agree on @p text: both refuse it, or both build one tree.
+bool agrees(std::string_view text) {
+	const auto now = deluge::serialization::parse_json(text);
+	const auto before = deluge::serialization::test::parse_json_reference(text);
+	if (now.has_value() != before.has_value()) {
+		return false;
+	}
+	return !now || *now == *before;
+}
+
+const std::vector<std::pair<std::string_view, deluge::serialization::ParseError>>& malformed() {
+	static const std::vector<std::pair<std::string_view, deluge::serialization::ParseError>> kMalformed{
+	    {R"({"a":1)", {1, 7}}, {R"({"a" 1})", {1, 6}},   {"[1,]", {1, 4}},        {R"({"a":01})", {1, 7}},
+	    {"\"\x01\"", {1, 2}},  {R"("\q")", {1, 3}},      {R"("\ud800")", {1, 8}}, {"tru", {1, 4}},
+	    {"{} x", {1, 4}},      {"{\n\"a\":\n}", {3, 1}},
+	};
+	return kMalformed;
+}
+} // namespace
 
 // clang-format off
 describe parse_json("deluge::serialization::parse_json", ${
@@ -93,6 +141,32 @@ describe parse_json("deluge::serialization::parse_json", ${
 		expect(v->find("b")->as_bool()).to_equal(std::optional{true});
 		expect(v->find("c")->is_null()).to_be_true();
 		expect(v->find("d")->is_text()).to_be_true();
+	});
+	it("builds the tree the reference parser builds", _{
+		const auto texts = fixtures();
+		expect(texts.empty()).to_equal(false);
+		for (const std::string& text : texts) {
+			expect(agrees(text)).to_equal(true);
+		}
+		using namespace deluge::serialization::schema::test;
+		for (uint32_t seed = 1; seed <= 500; ++seed) {
+			expect(agrees(deluge::serialization::write_json(
+			    Generator{seed, {.unknown_keys = true, .out_of_range = true, .plugin_nodes = true}}.record(kPanelDesc))))
+			    .to_equal(true);
+		}
+		for (const auto& [text, where] : malformed()) {
+			expect(agrees(text)).to_equal(true);
+		}
+	});
+
+	it("reports where it stops, as JsonReader does", _{
+		for (const auto& [text, where] : malformed()) {
+			const auto parsed = parse_json(text);
+			expect(parsed.has_value()).to_equal(false);
+			if (!parsed) {
+				expect(parsed.error()).to_equal(where);
+			}
+		}
 	});
 });
 

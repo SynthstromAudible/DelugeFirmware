@@ -2,6 +2,8 @@
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/setting_step.h"
 
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
@@ -226,7 +228,11 @@ void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const 
 }
 
 Error LearnMapping::apply(Context& ctx) {
-	deluge::bridge::applyPendingMappingOps(ctx.song); // a write the render made first lands first
+	(void)land_render_mapping_writes(ctx.song); // a write the render made first lands first
+	if (!replaces_ && ctx.model.mappings.holds(mapping_)) {
+		inputLearned(ctx, mapping_.target, input_);
+		return Error::NONE; // learned already: the table is left as it is
+	}
 	deluge::project::MappingTable before = ctx.model.mappings;
 	const auto* param = std::get_if<deluge::project::OwnerParamTarget>(&mapping_.target);
 	const bool replacing = replaces_ && param != nullptr
@@ -273,7 +279,7 @@ Error LearnMapping::apply(Context& ctx) {
 }
 
 Error UnlearnMapping::apply(Context& ctx) {
-	deluge::bridge::applyPendingMappingOps(ctx.song); // a write the render made first lands first
+	(void)land_render_mapping_writes(ctx.song); // a write the render made first lands first
 	deluge::project::MappingTable before = ctx.model.mappings;
 	// The sources the knobs of the param play from, which the unlearn forgets.
 	std::vector<deluge::project::MidiCommand> sources;
@@ -338,7 +344,7 @@ bool learnKnobFor(const deluge::model::LaneOwner& owner, const deluge::modulatio
 	learned.cable = cable;
 	learned.channelOrZone = channel;
 	learned.noteOrCC = noteOrCC;
-	deluge::bridge::applyPendingMappingOps(*currentSong); // the knob it replaces may be one the render wrote
+	(void)deluge::edits::land_render_mapping_writes(*currentSong); // the knob it replaces may be one the render wrote
 	std::optional<deluge::project::MidiCommand> replaces;
 	for (const deluge::project::Mapping& entry : currentSong->project.mappings.entries()) {
 		if (cable != nullptr && entry.target == deluge::project::MappingTarget{*target}
@@ -350,7 +356,7 @@ bool learnKnobFor(const deluge::model::LaneOwner& owner, const deluge::modulatio
 	Context ctx{*currentSong, currentSong->project};
 	LearnMapping edit{deluge::project::Mapping{.source = deluge::bridge::command_of(learned), .target = *target},
 	                  std::move(replaces)};
-	return deluge::edits::apply(ctx, edit) == Error::NONE;
+	return deluge::edits::apply(ctx, edit, kLearnStep) == Error::NONE; // the user's learn: a step of its own
 }
 
 bool learnKnobOn(const deluge::model::LaneOwner& owner, const deluge::modulation::KnobTarget& param,
@@ -362,7 +368,7 @@ bool learnKnobOn(const deluge::model::LaneOwner& owner, const deluge::modulation
 		                                     currentSong)) {
 			return false;
 		}
-		recordControlsOf(owner);
+		recordControlsOf(owner, kLearnStep); // the user's learn: a step of its own
 		return true;
 	}
 	// a MIDI knob: the song's mapping table

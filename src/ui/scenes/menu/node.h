@@ -22,8 +22,6 @@
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"        // CustomItem::learn_descriptor -- returned by value
 #include "synth/modulation/patch_source.h" // PatchSource, the type of the pads' sources in `source_press`
-#include "ui/gfx/oled/icon.h"
-#include "ui/gfx/oled/icons.h" // CustomItem::row_icon's default answer -- one `extern const Icon`
 #include "ui/scenes/bind/target.h"
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/core/frame_context.h" // CustomItem::owned_input
@@ -36,7 +34,10 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
 import deluge.midi.device_id;
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::core {
 class LedFrame;
@@ -766,7 +767,7 @@ struct CustomItem {
 	///         `origin/main:src/deluge/gui/menu_item/submenu.cpp`:
 	///         `OLED_MAIN_WIDTH_PIXELS - getSubmenuItemTypeRenderLength()`), so it is not merely "the icon is hidden".
 	virtual const deluge::ui::gfx::oled::Icon* row_icon(const MenuContext&) const {
-		return &deluge::ui::gfx::oled::icons::submenuArrow;
+		return &deluge::ui::gfx::oled::icons::submenu_arrow;
 	}
 
 	/// @brief The text legacy's `renderSubmenuItemTypeForOled` draws two rows under this item's row, or empty for none:

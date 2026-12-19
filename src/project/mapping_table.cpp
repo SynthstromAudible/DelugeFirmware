@@ -65,6 +65,19 @@ void MappingTable::restore_version(Shared<Entries> entries) {
 	entries_.restore(entries ? std::move(entries) : Shared<Entries>::make());
 }
 
+bool MappingTable::holds(const Mapping& mapping) const {
+	Mapping learned = mapping;
+	const bool is_param = std::holds_alternative<OwnerParamTarget>(learned.target);
+	if (is_param) {
+		learned.relative = learned.source.note_or_cc != kPitchBend;
+	}
+	const Entries& entries = list();
+	const auto same = std::ranges::find_if(entries, [&](const Mapping& entry) {
+		return entry.target == learned.target && (!is_param || entry.source == learned.source);
+	});
+	return same != entries.end() && *same == learned;
+}
+
 Mapping& MappingTable::learn(Mapping mapping) {
 	Entries& entries = *entries_.write();
 	const bool is_param = std::holds_alternative<OwnerParamTarget>(mapping.target);
@@ -107,6 +120,9 @@ Mapping& MappingTable::relearn(const MidiCommand& old_source, Mapping mapping) {
 }
 
 size_t MappingTable::unlearn(const MappingTarget& target) {
+	if (find(target) == nullptr) {
+		return 0; // nothing to remove: the record is left as it is
+	}
 	Entries& entries = *entries_.write();
 	return std::erase_if(entries, [&](const Mapping& entry) { return entry.target == target; });
 }

@@ -53,7 +53,7 @@ void laneArpSettingFor(::Drum& drum, std::string_view path, serialization::Value
 		if (drum.doc() != nullptr) {
 			// The arp's record seeded from the arp before the Edit's first write
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Fresh};
-			deluge::bridge::seedArpRecord(drum.writeDoc()->arp, drum.arpSettings, drum.type != DrumType::SOUND);
+			deluge::bridge::seedArpRecord(drum.writeDoc()->arp.write(), drum.arpSettings, drum.type != DrumType::SOUND);
 		}
 		applySettingEdit({SettingGroupId::LANE_ARP, *lane}, path, std::move(value));
 		return;

@@ -49,9 +49,9 @@ builds only `golden-vt-render`.
 | audio-load-ab | integration | scenario | differential | gate | the async Rust audio loader must load every file the SAME way the synchronous C++ card path does, loaded in the same process as the reference | platform, host-app, storage, model, ui, synth | pr | app | ~5m |
 | song-preview-ab | integration | scenario | differential | gate | the Rust prefix channel draws the same song artwork, and reports the same decode outcome and error, as the same file decoded synchronously | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | nightly | render | ~5m |
 | preemptive-race-tsan | integration | script | sanitizer | gate | every cross-tier race site seen during sustained playback-while-record under ThreadSanitizer must have an entry in races.txt (the second invariant's inventory) | all | manual | unit | ~30m |
-| snapshot-primitive-tsan | component | script | sanitizer | gate | Published<T> and SpscRing<E,N> must be race-free under concurrent stress | platform | pr | unit | ~3m |
+| snapshot-primitive-tsan | component | ctest | sanitizer | gate | Published<T> and SpscRing<E,N> must be race-free under concurrent stress | platform, stress | pr | unit | ~3m |
 | dsp-ubsan | unit | ctest | sanitizer | gate | the DSP and base library specs run without a signed overflow, out-of-range shift or conversion, or out-of-bounds array index under UBSan | dsp, platform | pr | unit-cpp-variants | ~5s |
-| param-mapping-sweep | component | script | differential | gate | every one of the 2^32 stored words maps to the same knob position and menu number through each plugin mapping kind as the reference arithmetic | synth | nightly | unit | ~40s |
+| param-mapping-sweep | component | ctest | differential | gate | every one of the 2^32 stored words maps to the same knob position and menu number through each plugin mapping kind as the reference arithmetic | synth | nightly | unit | ~40s |
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
 | corpus-guard | integration | script | property | gate | golden_vt_render refuses, with exit 2, a run that asks for the corpus fixture's card without declaring the song corpus | host-app | pr | unit | ~1s |
 | embassy-layout-invariance | integration | script | property | gate | the Embassy host's cordae MIXDOWN must not depend on any allocation address | all | nightly | unit | ~45s |
@@ -175,12 +175,12 @@ builds only `golden-vt-render`.
 | streaming-margin | integration | scenario | property | gate | sample playback must keep up when storage is as slow as the device's | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | nightly | render | ~30s |
 | streaming-margin-sweep | integration | scenario | simulation | investigative | nothing: it prints the streaming margin curve, the underruns at each fill-task wait in MARGIN_SWEEP | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | manual | render | ~1m |
 | recorder-write | integration | scenario | property | gate | a real recording must still read back byte-correctly | platform, host-app, storage, model, ui, synth | nightly | app | ~10m |
-| unit | unit | ctest | unit | gate | the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the -m32 host | all | pr | unit-cpp | ~5s |
+| unit | unit | ctest | unit | gate | the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the host | all | pr | unit-cpp | ~5s |
 | unit-arm | unit | ctest | unit | gate | the DSP library, NEON, model, effects, instrument, music, waveform view, serialization, plugin, host-chain and bench specs and model equality hold on ARM | dsp, synth, effects, model, ui, bench, test-support | pr | unit-cpp-variants | ~5s |
 | crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, the resource manager, the sample crates and the build identity | platform, storage, model | pr | unit | ~20s |
 | peaks-loom | unit | cargo | property | gate | the peak index's fold-then-publish protocol under loom: a full mask implies every child's value is folded | storage | nightly | unit | ~30s |
 | bsp-host | unit | cargo | unit | gate | the Rust BSP's host tests and in-crate #[test]s | platform | pr | unit | ~30s |
-| sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ its build.rs compiles | storage | pr | storage | ~1m |
+| sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ the host test tree builds | storage | pr | storage | ~1m |
 | param-projection | integration | scenario | unit | gate | the param/automation DOM leaf must agree with the engine it replaces | platform, host-app, storage, model, synth, effects | pr | model | ~1s |
 | param-table-check | integration | scenario | unit | gate | the engines' param tables agree with the runtime | platform, host-app, storage, model, synth, effects | pr | model | ~1s |
 | param-target-check | integration | scenario | unit | gate | the host names params by target | platform, host-app, storage, model, synth, effects | pr | model | ~1s |
@@ -200,8 +200,9 @@ builds only `golden-vt-render`.
 | song-roundtrip | integration | corpus | regression | gate | what a song saves as must not change unexplained | platform, host-app, storage, model, synth, effects, corpus-driver | nightly | model | ~10s |
 | drum-rebuild | integration | corpus | property | gate | a song saves the same with every drum rebuilt from its record (model::build_drum) as loaded | platform, host-app, storage, model, synth, corpus-driver | nightly | model | ~10s |
 | model-equality-corpus | unit | script | property | gate | every corpus song's model records survive a JSON round trip unchanged, through a driver built from the model and serialization libraries only | model, synth, effects, corpus-driver, test-support | nightly | tooling | ~2s |
-| clean-roundtrip-corpus | unit | script | property | gate | every corpus song, and each of its outputs as a preset, survives the clean format but for the fields its clean load clamps | model, synth, effects, corpus-driver, test-support | nightly | tooling | ~5s |
+| clean-roundtrip-corpus | unit | script | property | gate | every corpus song and its outputs as presets survive the clean format, and the streaming backend writes and reads them as the tree does | model, synth, effects, corpus-driver, test-support | nightly | tooling | ~5s |
 | schema-lock | unit | script | regression | gate | the clean format's schema changes only with a schema revision bump and a re-recorded lock | model, test-support | pr | tooling | ~2s |
+| transitional-marks | unit | script | regression | gate | every transitional part of the serialization rewrite names, in a comment, the phase that removes it | libraries | pr | tooling | ~1s |
 | preset-roundtrip | integration | corpus | regression | gate | what a preset saves as must not change unexplained | platform, host-app, storage, model, synth, effects, corpus-driver | nightly | model | ~10s |
 | main-keys | integration | corpus | regression | gate | a song or preset upstream main saved keeps every key next does not read yet through next's load and save, at its element, as main wrote it | platform, host-app, storage, model, synth, effects, corpus-driver | pr | model | ~2s |
 | serializer-check | integration | corpus | property | gate | the tree ValueSerializer builds for every output of every corpus song equals the tree the JSON writer's text parses to | platform, host-app, storage, model, synth, effects, corpus-driver | nightly | model | ~10s |
@@ -231,7 +232,7 @@ builds only `golden-vt-render`.
 | doc-hygiene-selftest | unit | script | unit | gate | the UI docs lint flags history breadcrumbs, any line number in a citation, and a backticked path naming no one file or a symbol that file lacks | tooling | pr | tooling | ~1s |
 | float-autovec | unit | script | regression | gate | no float loop in the device build is left scalar by Clang's ARMv7 rule: each is vectorized or marked DELUGE_VECTORIZE_FLOAT_LOOP or vectorize(disable) | tooling, dsp, effects | nightly | tooling | ~4m |
 | float-autovec-selftest | unit | script | unit | gate | the float-autovec check compiles the Release units without ThinLTO and counts Clang's unsafe-FP remark, which a plain float loop draws and a marked one does not | tooling | pr | tooling | ~1s |
-| std-module-selftest | unit | script | unit | gate | the scripts behind import std: the module sources, the std prelude, the import gate, and std built for a hand-written compile | tooling | pr | tooling | ~1s |
+| std-module-selftest | unit | script | unit | gate | the scripts behind import std: the module sources, the std prelude and the import gate | tooling | pr | tooling | ~1s |
 | spec-comparisons-selftest | unit | script | unit | gate | the spec-comparison check finds a comparison judged by a truth matcher and nothing else, and refuses only the sites a commit adds | tooling | pr | tooling | ~1s |
 | raw-neon-selftest | unit | script | unit | gate | the raw-NEON ratchet counts arm_neon.h includes, NEON intrinsics, NEON vector types and NEON-register asm outside comments, not the ACLE SIMD32 types | tooling | pr | tooling | ~1s |
 | raw-neon | unit | script | unit | gate | raw NEON outside Argon, fixed_point_neon.h and the host's arm_neon.h shim only shrinks | all | pr | tooling | ~2s |
@@ -246,11 +247,14 @@ builds only `golden-vt-render`.
 | corpus-digest-selftest | unit | script | unit | gate | a round-trip fixture's hash empties the firmware version a save records, and only that: a version bump changes no fixture, and any other change still does | tooling | pr | tooling | ~1s |
 | layers-selftest | unit | script | unit | gate | the include-layer checker holds each library to what it declares, counts each rule, and refuses a new src/ directory, a shadowed path and legacy growth | tooling | pr | tooling | ~1s |
 | module-layout-selftest | unit | script | unit | gate | a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions under src/a/b/, implementation units at src/a/b.cpp or under src/a/b/ | tooling | pr | tooling | ~1s |
+| build-paths-selftest | unit | script | unit | gate | a build script that compiles C++ with cc::Build and a script that runs a C++ compiler on our sources are refused: only CMake compiles our C++ | tooling | pr | tooling | ~1s |
+| link-closure-selftest | unit | script | unit | gate | a tree's link closure lists every static library its roots reach, each after what it links, and no imported or system library | tooling | pr | tooling | ~1s |
 | scale-ids | unit | script | unit | gate | the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did | tooling | pr | tooling | ~1s |
 | gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts | tooling | pr | tooling | ~1s |
 | shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | libraries, tidy | pr | tooling | ~260s |
 | moves | unit | script | unit | gate | no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite | all | pr | tooling | ~5s |
 | registry-selftest | unit | script | unit | gate | this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal | tooling | pr | tooling | ~1s |
+| schema-lock-selftest | unit | script | unit | gate | the schema lock refuses a change to a record a plugin node reaches unless the node's version moves too | model, test-support | pr | tooling | ~1s |
 | render-preset-selftest | unit | script | unit | gate | the golden preset render's staging removes a JSON preset's own MIDI learn and leaves the preset valid JSON, wherever the member stands | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | tooling | ~1s |
 | make-sample-selftest | unit | script | unit | gate | the sample golden cases' synthetic sources are what their cases assume, and the committed WAVs are their generator's output | tooling | pr | tooling | ~1s |
 | dsp-bench-parser | unit | script | unit | gate | the DSP bench host script's parsing of device captures | tooling | pr | tooling | ~1s |
@@ -361,14 +365,16 @@ after the rest, one at a time, each with every CPU.
 
 Placement follows coupling to the BSP source tree, not language or purpose.
 
-- **`tests/component/differential/`** — harnesses whose subject is a Rust library crate under `src/` or
-  `cc`-compiled application C++, rather than the BSP itself.
+- **`tests/component/differential/`** — harnesses whose subject is a Rust library crate under `src/` or application
+  C++ the host test tree builds, rather than the BSP itself.
 
   One of these, `fs_differential`, also uses the BSP: its `tests/efatfs_core.rs` drives the BSP
   library's storage-generic `storage::efatfs::portable` over the harness's host filesystem. It stays
   here because its subject is the `embedded-fatfs` stack (deluge-sdk's published fork), not the BSP.
-- **`tests/component/stress/`, `tests/component/dsp-diff/`** — standalone C++ rigs with their own `run.sh`, deliberately
-  not ctest-driven.
+- **`tests/component/stress/`** — the ThreadSanitizer stress binaries, built and run as ctests in
+  `tests/trees/tsan`, where every object is instrumented.
+- **`tests/component/dsp-diff/`** — the DSP primitives built in both the host and ARM test trees, whose ctests write
+  what each prints; its `compare.py` diffs the two.
 - **`tests/harness/golden_vt_render/`, `tests/harness/preemptive_race_tsan/`** — harnesses built on the BSP
   library. `golden_vt_render` runs the BSP under its own executor and virtual clock; its build script links the
   host app through `src/platform/host/link`. `src/platform/device/HOST_HARNESS.md` documents both.

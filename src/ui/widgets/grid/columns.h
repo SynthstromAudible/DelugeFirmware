@@ -1,9 +1,10 @@
 #pragma once
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::widgets::grid {
 
@@ -79,9 +80,9 @@ int32_t vu_max_row(float level);
 ///
 /// From `View::renderVUMeter`'s comments and assignments (main's gui/views/view.cpp): rows 0-4
 /// green, rows 5-6 orange, row 7 (clipping) red.
-constexpr RGB kVuGreen = gui::colours::green;
-constexpr RGB kVuOrange = gui::colours::orange;
-constexpr RGB kVuRed = gui::colours::red;
+constexpr gfx::Color kVuGreen = gfx::colors::green;
+constexpr gfx::Color kVuOrange = gfx::colors::orange;
+constexpr gfx::Color kVuRed = gfx::colors::red;
 
 /// @brief The colour of VU row @p y.
 ///
@@ -90,7 +91,7 @@ constexpr RGB kVuRed = gui::colours::red;
 /// @param y Row index; must be in `[0, kColumnRows)` -- the component loops clamp, a direct caller
 ///          must.
 /// @return kVuGreen, kVuOrange, or kVuRed.
-RGB vu_row_colour(int32_t y);
+gfx::Color vu_row_colour(int32_t y);
 
 /// @brief Paint a stereo VU meter in columns @p x (left) and @p x + 1 (right).
 ///
@@ -184,7 +185,7 @@ struct MacroCell {
 /// @param selected_here  This row is the one currently selected.
 /// @param other_selected Some other row is selected (mutually exclusive with @p selected_here).
 /// @return The pad colour for this macro row.
-RGB macro_colour(const MacroCell& cell, bool selected_here, bool other_selected);
+gfx::Color macro_colour(const MacroCell& cell, bool selected_here, bool other_selected);
 
 /// @brief Does this macro row want the arm flash kept running?
 ///
@@ -259,11 +260,11 @@ inline constexpr std::array<int32_t, kColumnRows> kUnipolarRowMax{16, 32, 48, 64
 ///
 /// @note Constants, not parameters: legacy has them as file-scope tables, not user settings, so
 ///       velocity_column() takes no colour argument (see its declaration).
-inline constexpr std::array<RGB, kColumnRows> kVelocityRow{
+inline constexpr std::array<gfx::Color, kColumnRows> kVelocityRow{
     {{0, 0, 255}, {36, 0, 219}, {73, 0, 182}, {109, 0, 146}, {146, 0, 109}, {182, 0, 73}, {219, 0, 36}, {255, 0, 0}}};
-inline constexpr std::array<RGB, kColumnRows> kVelocityRowTail{
+inline constexpr std::array<gfx::Color, kColumnRows> kVelocityRowTail{
     {{2, 2, 53}, {9, 2, 46}, {17, 2, 38}, {24, 2, 31}, {31, 2, 24}, {38, 2, 17}, {46, 2, 9}, {53, 2, 2}}};
-inline constexpr std::array<RGB, kColumnRows> kVelocityRowBlur{
+inline constexpr std::array<gfx::Color, kColumnRows> kVelocityRowBlur{
     {{71, 71, 111}, {72, 66, 101}, {73, 62, 90}, {74, 57, 80}, {76, 53, 70}, {77, 48, 60}, {78, 44, 49}, {79, 39, 39}}};
 
 /// @brief One column of the note (velocity) editor.
@@ -299,7 +300,7 @@ struct VelocityData {
 /// @param y    Row index; must be in `[0, kColumnRows)` -- the component loops clamp, a direct
 ///             caller must.
 /// @return The row's colour, or black.
-RGB velocity_colour(const VelocityData& data, int32_t y);
+gfx::Color velocity_colour(const VelocityData& data, int32_t y);
 
 /// @brief Paint one column of the note editor's velocity bar at @p x.
 ///
@@ -320,11 +321,11 @@ void velocity_column(GridFrame& f, int32_t x, const VelocityData& data);
 ///
 /// "VU meter style colours" (mod_controllable.cpp) -- green at the bottom through red at the
 /// top, plus the tail and blur versions (`rowColour`, `rowTailColour`, `rowBlurColour`).
-inline constexpr std::array<RGB, kColumnRows> kAutomationRow{
+inline constexpr std::array<gfx::Color, kColumnRows> kAutomationRow{
     {{0, 255, 0}, {36, 219, 0}, {73, 182, 0}, {109, 146, 0}, {146, 109, 0}, {182, 73, 0}, {219, 36, 0}, {255, 0, 0}}};
-inline constexpr std::array<RGB, kColumnRows> kAutomationRowTail{
+inline constexpr std::array<gfx::Color, kColumnRows> kAutomationRowTail{
     {{2, 53, 2}, {9, 46, 2}, {17, 38, 2}, {24, 31, 2}, {31, 24, 2}, {38, 17, 2}, {46, 9, 2}, {53, 2, 2}}};
-inline constexpr std::array<RGB, kColumnRows> kAutomationRowBlur{
+inline constexpr std::array<gfx::Color, kColumnRows> kAutomationRowBlur{
     {{71, 111, 71}, {72, 101, 66}, {73, 90, 62}, {74, 80, 57}, {76, 70, 53}, {77, 60, 48}, {78, 49, 44}, {79, 39, 39}}};
 
 /// @brief The bipolar editor's colour ramps.
@@ -335,11 +336,11 @@ inline constexpr std::array<RGB, kColumnRows> kAutomationRowBlur{
 /// @note Legacy indexes them `[yDisplay]` for the bottom half and `[-yDisplay + 7]` for the top,
 ///       i.e. row 3 and row 4 both take entry 3 (green, nearest the middle) and rows 0
 ///       and 7 both take entry 0 (red, furthest from it).
-inline constexpr std::array<RGB, kColumnRows / 2> kAutomationBipolar{
+inline constexpr std::array<gfx::Color, kColumnRows / 2> kAutomationBipolar{
     {{255, 0, 0}, {182, 73, 0}, {73, 182, 0}, {0, 255, 0}}};
-inline constexpr std::array<RGB, kColumnRows / 2> kAutomationBipolarTail{
+inline constexpr std::array<gfx::Color, kColumnRows / 2> kAutomationBipolarTail{
     {{53, 2, 2}, {38, 17, 2}, {17, 38, 2}, {2, 53, 2}}};
-inline constexpr std::array<RGB, kColumnRows / 2> kAutomationBipolarBlur{
+inline constexpr std::array<gfx::Color, kColumnRows / 2> kAutomationBipolarBlur{
     {{79, 39, 39}, {77, 60, 48}, {73, 90, 62}, {71, 111, 71}}};
 
 /// @brief Minima/maxima of each row's display range for a *patch cable* parameter.
@@ -375,7 +376,7 @@ struct AutomationData {
 	/// A genuine UI read: `getPadSelectionOn() && (xDisplay == getLeftPadSelectedX() || xDisplay ==
 	/// getRightPadSelectedX())` (mod_controllable.cpp) -- this column carries the
 	/// pad-selection cursor, so it is drawn in the blur ramp, and its *unlit* rows become
-	/// `colours::grey` instead of black. The component has no way to know this from @p x alone, so
+	/// `colors::grey` instead of black. The component has no way to know this from @p x alone, so
 	/// the caller resolves it.
 	bool pad_selected = false;
 };
@@ -401,7 +402,7 @@ struct AutomationData {
 /// | ... not automated | `kAutomationRowTail[y]` |
 /// | otherwise | black |
 /// | `pad_selected`, lit  | `kAutomationRowBlur[y]` |
-/// | `pad_selected`, unlit | `colours::grey` |
+/// | `pad_selected`, unlit | `colors::grey` |
 ///
 /// @note `if (knobPos)`: a knob position of exactly 0 draws *nothing*, even though row 0's
 ///       minimum is also 0. That is the "parameter at its floor" case, and it is the only reason
@@ -418,7 +419,7 @@ struct AutomationData {
 /// | lit, not automated | `kAutomationBipolarTail[above ? 7 - y : y]` |
 /// | unlit | black |
 /// | `pad_selected`, lit | `kAutomationBipolarBlur[above ? 7 - y : y]` |
-/// | `pad_selected`, unlit | `colours::grey` |
+/// | `pad_selected`, unlit | `colors::grey` |
 ///
 /// @note The first row of that table is legacy's early `return`, so the pad-selection cursor
 ///       is *not* drawn on the unused half of a bipolar column -- those four pads are plain black
@@ -431,7 +432,7 @@ struct AutomationData {
 /// @param y    Row index; must be in `[0, kColumnRows)` -- the component loops clamp, a direct
 ///             caller must.
 /// @return The row's colour.
-RGB automation_colour(const AutomationData& data, int32_t y);
+gfx::Color automation_colour(const AutomationData& data, int32_t y);
 
 /// @brief Paint one column of the automation editor at @p x.
 ///
@@ -456,7 +457,7 @@ enum class TickColour : uint8_t {
 	Normal = 0,
 	/// The muted row's colour, `menu_item::mutedColourMenu.getRGB()` (pad_leds.cpp).
 	Muted = 1,
-	/// `flashColours[2]`, `colours::red` -- a row recording linearly (pad_leds.cpp).
+	/// `flashColours[2]`, `colors::red` -- a row recording linearly (pad_leds.cpp).
 	Red = 2,
 };
 
@@ -478,7 +479,7 @@ struct TickSquare {
 /// |---|---|---|
 /// | `Normal` | `flashColours[0]` (hid/led/pad_leds.cpp) | `kPlayheadColour`, `{130, 120, 130}` |
 /// | `Muted`  | `prepareColour`                          | @p muted, exactly as the menu gives it |
-/// | `Red`    | `flashColours[2]`                        | `colours::red` |
+/// | `Red`    | `flashColours[2]`                        | `colors::red` |
 ///
 /// @warning The "muted" channel transform legacy also has is deliberately not applied here.
 ///          `setTickSquares`'s fast-cursor branch (pad_leds.cpp) computes `if (channel >=
@@ -497,7 +498,7 @@ struct TickSquare {
 ///
 ///          So the transform is unreachable on every path that reaches a pixel, and applying it
 ///          would not be parity but a visible change: the factory muted colour is YELLOW
-///          (flash_storage.cpp) -> `colours::yellow_orange` = `{255, 160, 0}`, and the
+///          (flash_storage.cpp) -> `colors::yellow_orange` = `{255, 160, 0}`, and the
 ///          transform's unclamped `uint8_t` arithmetic wraps that 255 to 0, so a transformed square
 ///          would paint `{0, 162, 0}` -- a green pad where the device shows orange.
 ///
@@ -505,7 +506,7 @@ struct TickSquare {
 /// @param muted The current muted-row colour (`menu_item::mutedColourMenu.getRGB()`), used only
 ///              when @p kind is `Muted`.
 /// @return The tick square's colour.
-RGB tick_colour(TickColour kind, RGB muted);
+gfx::Color tick_colour(TickColour kind, gfx::Color muted);
 
 /// @brief Paint the playhead over an already-painted grid.
 ///
@@ -525,7 +526,7 @@ RGB tick_colour(TickColour kind, RGB muted);
 /// @param per_row      One TickSquare per row, top-down.
 /// @param muted_colour `menu_item::mutedColourMenu.getRGB()` (pad_leds.cpp), a user setting,
 ///                     so it travels as a parameter rather than being read from the palette.
-void tick_squares(GridFrame& f, std::span<const TickSquare> per_row, RGB muted_colour);
+void tick_squares(GridFrame& f, std::span<const TickSquare> per_row, gfx::Color muted_colour);
 
 /// @brief `PadLEDs::setTickSquares`' `FLASH_CURSOR_FAST` arm: the PIC flashes each row's square that is not the one
 ///        it flashed last (`slowFlashSquares`), and nothing is painted.

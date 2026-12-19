@@ -44,7 +44,7 @@ std::optional<int32_t> ModelReader::read(std::string_view path) const {
 	if (address_.group == project::SettingGroupId::LANE_ARP && path == "arpeggiator/kitArp") {
 		const auto* lane = std::get_if<project::LaneAddress>(&address_.owner);
 		const project::DocDrum* drum = lane != nullptr ? model_->drum_structure.find(lane->drum_id) : nullptr;
-		if (drum != nullptr && drum->drum_type == project::DrumType::SOUND
+		if (drum != nullptr && drum->identity->drum_type == project::DrumType::SOUND
 		    && !ports_->controls->allows_note_tails({project::SlotAddress::Kind::DRUM, lane->drum_id}, std::nullopt)) {
 			return 0;
 		}

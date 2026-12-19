@@ -12,6 +12,7 @@
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "modulation/action/action_type.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
@@ -166,7 +167,8 @@ project::TrackId kit_track() {
 
 /// @brief Adds a gate drum's row to the current kit, at its top, in a step of its own. @return Its id.
 project::KitRowId add_gate_row() {
-	deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum{.drum_type = project::DrumType::GATE}};
+	deluge::edits::AddKitRow add{kit_track(), 99,
+	                             project::DocDrum::with_identity({.drum_type = project::DrumType::GATE})};
 	(void)in_new_step(add);
 	return add.id().value_or(project::KitRowId{0});
 }
@@ -386,7 +388,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("the reconciler's writes in a recorded edit hold no version", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum{.drum_type = project::DrumType::GATE}};
+		deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum::with_identity({.drum_type = project::DrumType::GATE})};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		project::VersionCapture frame{currentSong->project};
 		{
@@ -394,7 +396,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 			expect(add.apply(ctx).has_value()).to_be_true();
 		}
 		const project::CapturedVersions taken = frame.take();
-		expect(std::array{taken.outputs.size(), taken.baselines.size(), taken.tracks.size()})
+		expect(std::array{taken.of<project::OutputRecords>().size(), taken.of<project::BaselineRecords>().size(), taken.of<project::TrackRecords>().size()})
 		    .to_equal(std::array<std::size_t, 3>{0, 0, 1});
 	});
 

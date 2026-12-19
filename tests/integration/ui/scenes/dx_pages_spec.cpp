@@ -8,9 +8,9 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/control_surface.h"
+#include "modulation/action/action_type.h"
 #include "project/instrument_slot.h"
 #include "support/sound_fixtures.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/bindings.h"
@@ -41,8 +41,8 @@
 #include "support/dx_rig.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/oracle_table.h"
+#include "support/printers/color_printer.h"
 #include "support/printers/dx_pad_printer.h"
-#include "support/printers/rgb_printer.h"
 #include "support/printers/shortcut_blink_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
@@ -62,6 +62,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuAction;
@@ -191,7 +195,7 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(std::string{dx::lfo_shape(200)}).to_equal(std::string{"s-hold"});
 	});
 
-	it("makes the source's patch the one written, with no undo record", _ {
+	it("makes the source's patch the one written, as an undo step with a menu up", _ {
 		DxRig r;
 		actionLogger.deleteAllLogs();
 		deluge::instruments::classic::DxPatchState want = r.sound->dx7Patch.state().value();
@@ -203,7 +207,8 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(r.sound->dx7Patch.state()).to_equal(std::optional{want});
 		expect(static_cast<int32_t>(r.patch().engineMode)).to_equal(2);
 		expect(r.patch().random_detune).to_equal(42);
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::SETTING_EDIT);
 	});
 
 	// main's page leaves the engine an auto patch had when its algorithm changes, so an auto patch on algorithm 4 or 6
@@ -819,7 +824,7 @@ describe dx_pages("the DX7 menu pages", ${
 			st.path[0] = &page;
 			deluge::ui::test::GridRig rig;
 			deluge::ui::views::grid::pads(rig.frame, menu::present_overlay(ctx, st, nullptr, rig.frame.held_pads()));
-			std::array<std::array<RGB, 18>, 8> out{};
+			std::array<std::array<Color, 18>, 8> out{};
 			for (uint8_t y = 0; y < 8; y++) {
 				for (uint8_t x = 0; x < 16; x++) {
 					out[y][x] = rig.frame.peek(x, y);
@@ -827,7 +832,7 @@ describe dx_pages("the DX7 menu pages", ${
 			}
 			return out;
 		};
-		std::array<std::array<RGB, 18>, 8> want{}; // the overlay paints the main pads only
+		std::array<std::array<Color, 18>, 8> want{}; // the overlay paints the main pads only
 		for (uint8_t y = 0; y < 8; y++) {
 			for (uint8_t x = 0; x < 16; x++) {
 				const std::vector<std::string>* rgb = table().find(
@@ -837,7 +842,7 @@ describe dx_pages("the DX7 menu pages", ${
 					expect(rgb->size()).to_equal(3);
 				}
 				if (rgb != nullptr && rgb->size() == 3) {
-					want[y][x] = RGB{static_cast<uint8_t>(std::stoi((*rgb)[0])), static_cast<uint8_t>(std::stoi((*rgb)[1])),
+					want[y][x] = Color{static_cast<uint8_t>(std::stoi((*rgb)[0])), static_cast<uint8_t>(std::stoi((*rgb)[1])),
 					                 static_cast<uint8_t>(std::stoi((*rgb)[2]))};
 				}
 			}
@@ -856,7 +861,7 @@ describe dx_pages("the DX7 menu pages", ${
 			r.button(kShiftX, kShiftY, true);
 			r.tick();
 			r.tick();
-			std::array<std::array<RGB, 16>, 8> out{};
+			std::array<std::array<Color, 16>, 8> out{};
 			for (uint8_t y = 0; y < 8; y++) {
 				for (uint8_t x = 0; x < 16; x++) {
 					out[y][x] = r.fake.grid().grid().at(x, y);

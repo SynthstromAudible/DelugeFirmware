@@ -21,6 +21,7 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/lane_change.h"
 #include "model/project_bridge/param_held.h"
@@ -32,6 +33,7 @@
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_source_ranges.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
@@ -355,8 +357,8 @@ project::ClipAddress auditionClip() {
 ///
 /// The asm label means the definition need not restate the real declaration, which for a member
 /// would drag another header's worth of model layer in here. A member's `this` is just a leading
-/// stack argument the stub ignores, and the i386 SysV ABI is caller-cleanup, so a nullary stub is
-/// call-compatible with any non-variadic signature.
+/// argument the stub ignores, and the SysV ABIs (i386 and x86-64) are caller-cleanup, so a nullary
+/// stub is call-compatible with any non-variadic signature.
 ///
 /// USE ONLY FOR A FUNCTION RETURNING void. A `void` stub standing in for a value-returning function
 /// leaves its caller reading an undefined return -- garbage at runtime, NOT a link error, i.e. the
@@ -455,8 +457,17 @@ DELUGE_STUB_FN(stub_canvasDrawRectangle, "_ZN6deluge3hid7display11oled_canvas6Ca
 DELUGE_STUB_FN(stub_canvasClearAreaExact, "_ZN6deluge3hid7display11oled_canvas6Canvas14clearAreaExactEiiii")
 DELUGE_STUB_FN(stub_canvasDrawStringCentred, "_ZN6deluge3hid7display11oled_canvas6Canvas17drawStringCentredEPKciiii")
 DELUGE_STUB_FN(stub_canvasDrawHorizontalLine, "_ZN6deluge3hid7display11oled_canvas6Canvas18drawHorizontalLineEiii")
-DELUGE_STUB_RET(stub_memoryAllocFast, "_ZN6deluge6memory10alloc_fastEjj", void*, nullptr)
-DELUGE_STUB_RET(stub_stringFromInt, "_ZN6deluge6string7fromIntB5cxx11Eij", std::string, std::string{})
+/// The Itanium ABI letter for std::size_t on this target: `j` (unsigned int) where it is 32 bits, `m` (unsigned long)
+/// where it is 64. A stub whose mangled name has a size_t parameter spells it with this.
+#if __SIZEOF_SIZE_T__ == 8
+#define DELUGE_MANGLED_SIZE_T "m"
+#else
+#define DELUGE_MANGLED_SIZE_T "j"
+#endif
+DELUGE_STUB_RET(stub_memoryAllocFast, "_ZN6deluge6memory10alloc_fastE" DELUGE_MANGLED_SIZE_T DELUGE_MANGLED_SIZE_T,
+                void*, nullptr)
+DELUGE_STUB_RET(stub_stringFromInt, "_ZN6deluge6string7fromIntB5cxx11Ei" DELUGE_MANGLED_SIZE_T, std::string,
+                std::string{})
 
 DELUGE_STUB_FN(stub_sourceSetOscType, "_ZN15SourceResources10setOscTypeEN6deluge10instrument7OscTypeE")
 // Re-seeds the source's DOM range records from its engine ranges; the mock source has no DOM to seed.
@@ -524,6 +535,9 @@ Error setUnslottedSetting(::Sound& /*sound*/, std::string_view /*path*/, const d
 
 namespace deluge::edits {
 Error apply(Context& /*ctx*/, Edit& /*edit*/) {
+	return Error::NONE;
+}
+Error apply(Context& /*ctx*/, Edit& /*edit*/, const std::optional<StepOpening>& /*step*/) {
 	return Error::NONE;
 }
 Error SetEngineSetting::apply(Context& /*ctx*/) {

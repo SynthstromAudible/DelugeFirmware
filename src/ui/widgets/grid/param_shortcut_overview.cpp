@@ -1,13 +1,14 @@
 #include "ui/widgets/grid/param_shortcut_overview.h"
 
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 import std.compat;
 
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
 namespace deluge::ui::widgets::grid {
 
-RGB shortcut_mark_colour(ShortcutMark mark, std::optional<uint8_t> cc) {
+gfx::Color shortcut_mark_colour(ShortcutMark mark, std::optional<uint8_t> cc) {
 	switch (mark) {
 	case ShortcutMark::Automated:
 		return kAutomatedMark;
@@ -15,11 +16,11 @@ RGB shortcut_mark_colour(ShortcutMark mark, std::optional<uint8_t> cc) {
 		if (cc.has_value() && *cc < kGradientCcs) {
 			return kCcGradient[*cc];
 		}
-		return gui::colours::grey;
+		return gfx::colors::grey;
 	case ShortcutMark::Absent:
 		break;
 	}
-	return gui::colours::black;
+	return gfx::colors::black;
 }
 
 void param_shortcut_overview(GridFrame& f, const ShortcutOverview& d) {

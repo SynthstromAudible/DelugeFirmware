@@ -156,7 +156,7 @@ std::string arp_differs(const std::optional<deluge::project::ArpRecord>& e,
 }
 
 std::string what_differs(const deluge::project::DocDrum& e, const deluge::project::DocDrum& d) {
-	return arp_differs(e.arp, d.arp);
+	return arp_differs(e.arp.value(), d.arp.value());
 }
 
 std::string what_differs(const deluge::project::DocClip& e, const deluge::project::DocClip& d) {

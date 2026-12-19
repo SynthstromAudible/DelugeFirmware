@@ -50,8 +50,6 @@
 #include "project/note_probability.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -133,6 +131,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.grid.pad_grid;
+
+using deluge::ui::gfx::Color;
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
 namespace Buttons {
@@ -1493,7 +1495,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		int32_t lit = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
-				lit += grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == RGB{} ? 0 : 1;
+				lit += grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == Color{} ? 0 : 1;
 			}
 		}
 		expect(lit).to_be_greater_than(0); // the waveform, whole

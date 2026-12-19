@@ -1,8 +1,5 @@
 #include "ui/widgets/oled/columns.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
@@ -13,6 +10,10 @@
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -54,7 +55,7 @@ void column_label(OledFrame& f, const Column& col, int32_t label_y, int32_t slot
 	// columns. The `len == 0` guard is this layer's own: legacy's approach would underflow on a
 	// slot narrower than the padding.
 	int32_t label_width = 0;
-	while ((label_width = string_width_px(std::string_view{buf, len}, core::kTextSpacingY)) + 4 >= slot_w) {
+	while ((label_width = string_width_px(std::string_view{buf, len}, gfx::oled::FontId::Apple7Padded)) + 4 >= slot_w) {
 		if (len == 0) {
 			break;
 		}
@@ -65,7 +66,7 @@ void column_label(OledFrame& f, const Column& col, int32_t label_y, int32_t slot
 	// `w / 2 - (width >> 1)` for an odd width -- hence the arithmetic here rather than a call to
 	// `text`.
 	const int32_t label_start_x = slot_x + (slot_w - label_width) / 2;
-	f.glyphs(std::string_view{buf, len}, label_start_x, label_y, core::kTextSpacingX, core::kTextSpacingY);
+	f.glyphs(std::string_view{buf, len}, label_start_x, label_y, gfx::oled::FontId::Apple7Padded);
 
 	if (col.slots > 1 && !col.is_submenu && !is_selected) {
 		// Small rules either side of the label when the slot is wider than it needs. The two
@@ -110,11 +111,11 @@ void page_counters(OledFrame& f, Rect rect, const Paging& paging) {
 	const int32_t y = rect.y + core::kTitleY;
 	int32_t x = rect.right() - core::kTextSpacingX - 1;
 	char buf[2];
-	f.glyphs(two_digits(buf, paging.total_pages), x, y, core::kTextSpacingX, core::kTextSpacingY);
+	f.glyphs(two_digits(buf, paging.total_pages), x, y, gfx::oled::FontId::Apple7Padded);
 	x -= core::kTextSpacingX - 1;
 	f.line(x, y + core::kTextSpacingY - 2, x + 2, y + 1);
 	x -= 6;
-	f.glyphs(two_digits(buf, paging.page + 1), x, y, core::kTextSpacingX, core::kTextSpacingY);
+	f.glyphs(two_digits(buf, paging.page + 1), x, y, gfx::oled::FontId::Apple7Padded);
 }
 
 /// The dotted frames drawn in the slots no column reached, matching legacy.
@@ -583,12 +584,12 @@ void art_column(OledFrame& slot_frame, bool /*focused*/, void* ctx) {
 	int32_t height = core::kTextSpacingY;
 	if (data->face == ArtColumn::Face::Title) {
 		font = slot_frame.style.title_font;
-		height = text_height_for(font);
+		height = gfx::oled::font(font).line_height;
 	}
 	else if (data->face == ArtColumn::Face::Big) {
 		// `Style` has no field for legacy's "Big" face; the sync-level leaf names it the same way.
 		font = gfx::oled::FontId::MetricBold13;
-		height = text_height_for(font);
+		height = gfx::oled::font(font).line_height;
 	}
 	text(slot_frame, Rect{x, y, b.w, height}, data->text, TextStyle{.font = font, .truncate = true});
 }
@@ -598,7 +599,7 @@ void submenu_column(OledFrame& slot_frame, bool /*focused*/, void* /*ctx*/) {
 	const Rect b = slot_frame.bounds();
 	const int32_t arrow_y = b.y + core::kHorizontalSlotYOffset;
 	const int32_t arrow_x = b.x + (b.w - core::kSubmenuIconSpacingX) / 2 - 1;
-	slot_frame.icon(gfx::oled::icons::submenuArrowBold, arrow_x, arrow_y);
+	slot_frame.icon(gfx::oled::icons::submenu_arrow_bold, arrow_x, arrow_y);
 }
 
 void toggle_column(OledFrame& slot_frame, bool /*focused*/, void* ctx) {
@@ -608,7 +609,7 @@ void toggle_column(OledFrame& slot_frame, bool /*focused*/, void* ctx) {
 	}
 	// Matches legacy's drawIconCentered call, one row above the region.
 	const Rect b = slot_frame.bounds();
-	slot_frame.icon_centered(data->on ? gfx::oled::icons::switcherOn : gfx::oled::icons::switcherOff, b.x, b.w,
+	slot_frame.icon_centered(data->on ? gfx::oled::icons::switcher_on : gfx::oled::icons::switcher_off, b.x, b.w,
 	                         b.y - 1);
 }
 

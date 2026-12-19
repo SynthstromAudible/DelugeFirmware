@@ -34,7 +34,7 @@
 
 #include "fakes.h"
 #include "support/mocks/fake_surfaces.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "unit/ui/scenes/bind/support/model_fixture.h"
 
 #include <array>

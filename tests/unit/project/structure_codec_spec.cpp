@@ -168,9 +168,9 @@ describe structure_codec("the structure records", ${
 
 	it("round-trips the identity of every drum type", _ {
 		for (auto [element, record] :
-		     {std::pair{"sound", DocDrum{.drum_type = DrumType::SOUND, .name = "KICK"}},
-		      std::pair{"midiOutput", DocDrum{.drum_type = DrumType::MIDI, .channel = 3, .note = 36, .name = "M"}},
-		      std::pair{"gateOutput", DocDrum{.drum_type = DrumType::GATE, .channel = 2, .name = "G"}}}) {
+		     {std::pair{"sound", DocDrum::with_identity({.drum_type = DrumType::SOUND, .name = "KICK"})},
+		      std::pair{"midiOutput", DocDrum::with_identity({.drum_type = DrumType::MIDI, .channel = 3, .note = 36, .name = "M"})},
+		      std::pair{"gateOutput", DocDrum::with_identity({.drum_type = DrumType::GATE, .channel = 2, .name = "G"})}}) {
 			DocDrum back;
 			(void)decode_identity(encode_identity(record), element, back);
 			expect(back).to_equal(record);

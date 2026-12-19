@@ -1,12 +1,13 @@
 #include "ui/views/oled/rename.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/text_edit.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::views::oled {
 

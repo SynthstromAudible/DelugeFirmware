@@ -3,11 +3,12 @@
 
 #include "ui/widgets/oled/threshold_meter.h"
 
-#include "ui/gfx/oled/font.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::oled {
 
@@ -50,14 +51,13 @@ void threshold_meter(OledFrame& f, const ThresholdMeter& m) {
 	const int32_t panel_h = f.origin.y + f.bounds().h;
 	const int32_t top = (panel_h - kBlockHeight) / 2 + 2 - f.origin.y;
 	const auto x = [&f](int32_t canvas_x) { return canvas_x - f.origin.x; };
-	const int32_t big_w = spacing_x_for(gfx::oled::FontId::MetricBold13);
-	const int32_t big_h = text_height_for(gfx::oled::FontId::MetricBold13);
-	const int32_t small_w = spacing_x_for(gfx::oled::FontId::Px5);
-	const int32_t small_h = text_height_for(gfx::oled::FontId::Px5);
+	constexpr gfx::oled::FontId kBig = gfx::oled::FontId::MetricBold13;
+	constexpr gfx::oled::FontId kSmall = gfx::oled::FontId::Px5;
+	const int32_t big_h = gfx::oled::font(kBig).line_height;
 
 	// The status; while recording, a record dot blinks left of it.
 	if (m.recording) {
-		f.glyphs("RECORDING", x(12), top, big_w, big_h);
+		f.glyphs("RECORDING", x(12), top, kBig);
 		if (m.blink_on) {
 			for (int32_t row = 0; row < kDotRows; ++row) {
 				const int32_t inset = (row == 0 || row == kDotRows - 1) ? 1 : 0;
@@ -71,8 +71,8 @@ void threshold_meter(OledFrame& f, const ThresholdMeter& m) {
 	}
 
 	// The channel labels.
-	f.glyphs("L", x(6), top + 19, small_w, small_h);
-	f.glyphs("R", x(6), top + 29, small_w, small_h);
+	f.glyphs("L", x(6), top + 19, kSmall);
+	f.glyphs("R", x(6), top + 29, kSmall);
 
 	// The dotted caution line, and while waiting the threshold's, blinking.
 	for (int32_t row = top + 18; row <= top + 34; row += 2) {
@@ -85,7 +85,7 @@ void threshold_meter(OledFrame& f, const ThresholdMeter& m) {
 	// Either channel past the caution line shows the warning mark; the 13 px glyph leaves the foot of the stem's right
 	// column empty, which the pixel fills.
 	if (std::max(m.level_end_x[0], m.level_end_x[1]) > kCautionX) {
-		f.glyph('!', x(119), top + 20, 3, big_h);
+		f.glyph('!', x(119), top + 20, kBig, 3);
 		f.pixel(x(121), top + 28);
 	}
 

@@ -390,17 +390,18 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 			const uint32_t id = drumIds.id_of(*drum.node);
 			DocDrum& drumRecord = document.drums[id];
 			(void)decode_identity(*drum.node, drum.name, drumRecord);
-			keep_main_keys(*drum.node, MainKeyHome::Drum, drumRecord.extras);
+			keep_main_keys(*drum.node, MainKeyHome::Drum, drumRecord.extras.write());
 			// Every kit row has an arp, a new row's when its element holds none.
-			drumRecord.arp = new_arp_record(magnitude);
+			ArpRecord& arp_record = drumRecord.arp.write().emplace(new_arp_record(magnitude));
 			if (const Value* arp = drum.node->find("arpeggiator")) {
 				// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-				decode(*arp, *drumRecord.arp,
-				       drumRecord.drum_type == DrumType::SOUND ? std::optional<int32_t>{magnitude} : std::nullopt);
+				decode(*arp, arp_record,
+				       drumRecord.identity->drum_type == DrumType::SOUND ? std::optional<int32_t>{magnitude}
+				                                                         : std::nullopt);
 			}
-			if (drumRecord.drum_type == DrumType::SOUND) {
+			if (drumRecord.identity->drum_type == DrumType::SOUND) {
 				if (plugins.instruments.decode != nullptr) {
-					drumRecord.instrument =
+					drumRecord.instrument.write() =
 					    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
 						               .state = plugins.instruments.decode(*drum.node, magnitude, firmware),
 						               .routing = decode_routing(*drum.node),
@@ -408,14 +409,15 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 						               .extras = {}};
 				}
 				if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
-					drumRecord.controls = decode_controls(*drum.node, *naming);
+					drumRecord.controls.write() = decode_controls(*drum.node, *naming);
 					decode_mappings(*drum.node, ControlsAddress{.kind = ControlsAddress::Kind::DRUM, .id = id},
 					                document.mappings, naming);
 				}
 				read_drum_params(*drum.node, id, document, params);
 			}
 			decode_mappings(*drum.node, DrumOwner{id}, document.mappings);
-			entry.drums.push_back({.id = id, .element = std::string(drum_element(document.drums[id].drum_type))});
+			entry.drums.push_back(
+			    {.id = id, .element = std::string(drum_element(document.drums[id].identity->drum_type))});
 		}
 		// The file names the selected row by its place among the drums
 		if (auto index = int_of(output.node->find("selectedDrumIndex"));
@@ -657,9 +659,9 @@ void read_row_params(const Value& rows, uint32_t kit, uint32_t clip, const DocCl
 			continue;
 		}
 		played.push_back(drum);
-		if (found->second.drum_type != DrumType::SOUND) {
+		if (found->second.identity->drum_type != DrumType::SOUND) {
 			document.backed_params.by_owner[BackedParamKey{.owner = OwnerId::drum(drum), .clip_id = clip}] =
-			    arp_set(arp::Owner::ROW, found->second.arp, params);
+			    arp_set(arp::Owner::ROW, found->second.arp.value(), params);
 			continue;
 		}
 		const Value* sound_params = row->find("soundParams");
@@ -993,7 +995,7 @@ void append_row_params(const SongDocument& song, const SongDocument::ClipEntry& 
 	}
 	const uint32_t drum = std::to_underlying(*record.kit_row);
 	const auto found = song.drums.find(drum);
-	if (found == song.drums.end() || found->second.drum_type != DrumType::SOUND
+	if (found == song.drums.end() || found->second.identity->drum_type != DrumType::SOUND
 	    || std::ranges::contains(played, drum)) {
 		return;
 	}
@@ -1052,27 +1054,27 @@ Value encode_drum(const SongDocument& song, const SongDocument::DrumEntry& drum,
 	drum_element.set("id", Value::make_integer(drum.id));
 	const DocDrum& drum_record = song.drums.at(drum.id);
 	append_entries(drum_element, encode_identity(drum_record));
-	if (drum_record.drum_type == DrumType::SOUND) {
+	if (drum_record.identity->drum_type == DrumType::SOUND) {
 		if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
-			encode_controls(drum_record.controls, *naming, drum_element);
+			encode_controls(*drum_record.controls, *naming, drum_element);
 			encode_mappings(song.mappings, ControlsAddress{.kind = ControlsAddress::Kind::DRUM, .id = drum.id},
 			                drum_element, naming);
 		}
 	}
 	encode_mappings(song.mappings, DrumOwner{drum.id}, drum_element);
-	if (drum_record.arp && drum_record.drum_type != DrumType::SOUND) {
+	if (drum_record.arp && drum_record.identity->drum_type != DrumType::SOUND) {
 		drum_element.set("arpeggiator", encode(*drum_record.arp, std::nullopt));
 	}
 	if (drum_record.instrument && plugins.instruments.encode != nullptr) {
 		plugins.instruments.encode(drum_record.instrument->state, drum_element, magnitude);
 		append_entries(drum_element, encode_routing(drum_record.instrument->routing));
 	}
-	if (drum_record.drum_type == DrumType::SOUND) {
+	if (drum_record.identity->drum_type == DrumType::SOUND) {
 		const LiveInState drum_live{.is_live = plugins.instruments.target_is_live,
 		                            .state = drum_record.instrument ? &drum_record.instrument->state : nullptr};
 		append_owner_params(song, OwnerId::drum(drum.id), "sound", drum_live, plugins, drum_element);
 	}
-	if (drum_record.arp && drum_record.drum_type == DrumType::SOUND) {
+	if (drum_record.arp && drum_record.identity->drum_type == DrumType::SOUND) {
 		// A sound's element holds the arp's sync level relative to the song's tick magnitude.
 		drum_element.set("arpeggiator", encode(*drum_record.arp, magnitude));
 	}

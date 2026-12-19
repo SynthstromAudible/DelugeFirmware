@@ -43,12 +43,12 @@
 #include "synth/types/polyphony_mode.h"
 #include "synth/types/sample_repeat_mode.h"
 #include "synth/types/synth_mode.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/glyphs.h"
 #include "ui/widgets/core/metrics.h"
 #include "util/misc.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.metrics;
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1
@@ -820,7 +820,7 @@ constexpr int32_t kConsoleImageNumRows = (OLED_MAIN_HEIGHT_PIXELS >> 3);
 constexpr int32_t kTextSmallSpacingX = 4;
 constexpr int32_t kTextSmallSizeY = 5;
 
-// non-title characters (defined in ui/gfx/oled/font.h)
+// non-title characters (from deluge.ui.gfx.oled.metrics)
 using deluge::ui::gfx::oled::kTextSizeYUpdated;
 using deluge::ui::gfx::oled::kTextSpacingX;
 using deluge::ui::gfx::oled::kTextSpacingY;
