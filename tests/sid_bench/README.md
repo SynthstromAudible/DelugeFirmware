@@ -70,9 +70,9 @@ renderer: they're in the next table.
 
 | Render | 110 Hz | 1760 Hz |
 |---|---:|---:|
-| `sid_noise` | 33.1 | 60.0 |
+| `sid_noise` | 33.0 | 58.8 |
 | `sid_st_6581` | 79.0 | 79.2 |
-| `sid_pt_8580` | 132.8 | 133.9 |
+| `sid_pt_8580` | 108.0 | 108.8 |
 | `sid_ps_8580` | 98.1 | 98.9 |
 | `sid_pst_8580` | 98.0 | 98.9 |
 
@@ -131,7 +131,7 @@ Of the 6581's 168 cycles, its two divides took 23. A reciprocal estimate (NEON) 
 | `sid_saw_b13` | 37.0 | 39.9 |
 | `sid_saw_pulse_b16` | 45.9 | 57.9 |
 | `sid_saw_pulse_b13` | 64.6 | 76.7 |
-| `sid_pt_8580_b13` | 161.7 | 167.6 |
+| `sid_pt_8580_b13` | 138.5 | 144.1 |
 | `sid_saw_f6581_b13` | 80.9 | 83.9 |
 | `sid_saw_f8580_b13` | 59.4 | 62.3 |
 

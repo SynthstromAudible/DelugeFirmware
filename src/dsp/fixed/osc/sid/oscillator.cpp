@@ -188,8 +188,9 @@ template <Wave W>
 }
 
 /// One oscillator's block into @p samples: [0] is the sample held from the last block, then the block's, all less
-/// the DC and in the 12 bits' units. Its own phases into @p phases_out, if wanted
-template <Wave W>
+/// the DC and in the 12 bits' units. Its own phases into @p phases_out, if wanted. With @p kRinged false, @p ring is
+/// ignored, and the loop keeps none of its checks
+template <Wave W, bool kRinged = rings(W)>
 void render_one(const OscillatorSetup& setup, const Master* sync, const Master* ring, uint32_t* phases_out,
                 float* samples, int32_t n) {
 	OscillatorState& state = *setup.state;
@@ -202,7 +203,7 @@ void render_one(const OscillatorSetup& setup, const Master* sync, const Master* 
 	const float mean = wave_mean(W, setup.chip, setup.pulse_width);
 	const uint32_t pulse_width = setup.pulse_width & 0xFFF;
 	Reading reading{.waves = &combined_waves(setup.chip), .pulse_edge = pulse_width << 20, .noise = state.noise};
-	if constexpr (!rings(W)) {
+	if constexpr (!kRinged) {
 		ring = nullptr;
 	}
 
@@ -380,7 +381,9 @@ void render_wave(const OscillatorSetup& setup, const Master* sync, const Master*
 	case Wave::SAW_TRIANGLE:
 		return render_one<Wave::SAW_TRIANGLE>(setup, sync, ring, phases_out, samples, n);
 	case Wave::PULSE_TRIANGLE:
-		return render_one<Wave::PULSE_TRIANGLE>(setup, sync, ring, phases_out, samples, n);
+		// Without a ring, on a loop of its own: the ring's checks in every sample cost it a fifth
+		return ring != nullptr ? render_one<Wave::PULSE_TRIANGLE, true>(setup, sync, ring, phases_out, samples, n)
+		                       : render_one<Wave::PULSE_TRIANGLE, false>(setup, sync, ring, phases_out, samples, n);
 	case Wave::PULSE_SAW:
 		return render_one<Wave::PULSE_SAW>(setup, sync, ring, phases_out, samples, n);
 	case Wave::PULSE_SAW_TRIANGLE:
