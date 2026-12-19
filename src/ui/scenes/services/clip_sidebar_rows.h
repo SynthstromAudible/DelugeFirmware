@@ -22,9 +22,10 @@ namespace deluge::ui::scenes::services {
 /// @param note_editor The view shows the note editor; the note-row editor menu open over the clip counts too.
 /// @param row_flash   The selected row's blink is in its on phase.
 /// @param learn_flash The MIDI learn flash is in its on phase.
+/// @param root_flash  SCALE held, the default root note's flash is in its on phase.
 [[nodiscard]] inline views::grid::ClipSidebar clip_sidebar_of(const bind::ClipSidebarFact& fact,
                                                               const NoteEditSession& session, bool note_editor,
-                                                              bool row_flash, bool learn_flash) {
+                                                              bool row_flash, bool learn_flash, bool root_flash) {
 	namespace grid = widgets::grid;
 	const auto rgb = [](bind::PadColour c) { return RGB{.r = c.r, .g = c.g, .b = c.b}; };
 	views::grid::ClipSidebar out{.macros = false, .cells = {}, .rows = std::nullopt};
@@ -58,7 +59,7 @@ namespace deluge::ui::scenes::services {
 		                               .kit = fact.kit,
 		                               .affect_entire_hidden = fact.affect_entire_hides_drum,
 		                               .scale_mode_button = fact.scale_mode_button,
-		                               .default_root_flash = row.default_root_flash,
+		                               .default_root_flash = row.default_root && root_flash,
 		                               .root_note = row.root_note,
 		                               .selecting_ranges = fact.selecting_ranges,
 		                               .within_range = row.within_range};

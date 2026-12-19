@@ -29,6 +29,7 @@
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -663,7 +664,7 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 				show_zoom_level();
 			}
 			else if (ports_->clip_commands != nullptr) {
-				(void)ports_->clip_commands->double_length(*context_.clip);
+				services::show_double(ports_->clip_commands->double_length(*context_.clip));
 			}
 		}
 		hold_x();

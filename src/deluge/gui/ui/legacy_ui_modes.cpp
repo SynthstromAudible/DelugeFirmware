@@ -34,4 +34,9 @@ void end_save_load_hold() {
 	indicator_leds::setLedState(save ? IndicatorLED::SAVE : IndicatorLED::LOAD, false);
 }
 
+void end_save_hold() {
+	currentUIMode = UI_MODE_NONE;
+	indicator_leds::setLedState(IndicatorLED::SAVE, false);
+}
+
 } // namespace deluge::gui::ui

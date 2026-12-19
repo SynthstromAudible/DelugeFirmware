@@ -169,6 +169,9 @@ void push_cell(std::vector<widgets::NoteCell>& out, Note& note, int32_t pos, int
 }
 
 /// @brief What the views draw, built from the current song; the spans point into the vectors here, so it stays put.
+/// SCALE held: the default root note's flash phase the views' sidebar draws, as the scene's own blink keeps it.
+bool root_flash_on = false;
+
 struct Built {
 	std::array<std::vector<widgets::NoteCell>, kDisplayHeight> own;
 	std::array<std::vector<std::vector<widgets::NoteCell>>, kDisplayHeight> hidden_cells;
@@ -256,9 +259,9 @@ private:
 		    deluge::gui::shell_host::clip_facts().clip_sidebar(deluge::project::ClipAddress{.clip_id = clip->id()});
 		// With no fact the sidebar draws black, which legacy's lit sidebar shows up.
 		if (side) {
-			sidebar = deluge::ui::scenes::services::clip_sidebar_of(*side, deluge::gui::ui::shared_note_edit_session(),
-			                                                        automation_notes_root(), note_edit::flash_on(),
-			                                                        deluge::gui::ui::sharedMidiLearn().flash_on());
+			sidebar = deluge::ui::scenes::services::clip_sidebar_of(
+			    *side, deluge::gui::ui::shared_note_edit_session(), automation_notes_root(), note_edit::flash_on(),
+			    deluge::gui::ui::sharedMidiLearn().flash_on(), root_flash_on);
 		}
 	}
 };
@@ -432,10 +435,11 @@ void expect_default_root_flash_matches(Self& self) {
 	currentUIMode = UI_MODE_SCALE_MODE_BUTTON_PRESSED;
 	InstrumentClipMinder::defaultRootNote = static_cast<int16_t>(clip->getYNoteFromYDisplay(rows.r2, currentSong));
 	for (const bool on : {true, false}) {
-		InstrumentClipMinder::flashDefaultRootNoteOn = on;
+		root_flash_on = on;
 		const Comparison c = compare("default root flash", on ? "on" : "off");
 		expect(c.mismatches).to_equal(std::string{});
 	}
+	root_flash_on = false;
 }
 
 } // namespace

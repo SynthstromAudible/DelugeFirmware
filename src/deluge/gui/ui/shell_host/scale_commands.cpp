@@ -3,10 +3,7 @@
 
 #include "gui/ui/shell_host/scale_commands.h"
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -28,7 +25,6 @@ bool refused(const InstrumentClip& clip) {
 }
 
 int32_t enter(InstrumentClip& clip, Song& song, std::optional<uint8_t> pad_row) {
-	uiTimerManager.unsetTimer(TimerName::DEFAULT_ROOT_NOTE);
 	if (pad_row) {
 		return model::enter_scale_mode(clip, song, clip.getYNoteFromYDisplay(*pad_row, &song), int32_t{*pad_row});
 	}
@@ -56,20 +52,9 @@ void learn(Song& song) {
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
 }
 
-void flash_root() {
+void hold_root() {
 	(void)default_root();
-	// The flash's timer toggles it from here on; it starts lit.
-	InstrumentClipMinder::flashDefaultRootNoteOn = true;
-	uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
-	uiTimerManager.setTimer(TimerName::DEFAULT_ROOT_NOTE, kFlashTime);
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
-}
-
-void toggle_root_flash() {
-	InstrumentClipMinder::flashDefaultRootNoteOn = !InstrumentClipMinder::flashDefaultRootNoteOn;
-	// The automation view can be the root while the flash runs
-	uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
-	uiTimerManager.setTimer(TimerName::DEFAULT_ROOT_NOTE, kFlashTime);
 }
 
 } // namespace deluge::gui::shell_host::scale_commands

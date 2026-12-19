@@ -22,6 +22,7 @@
 /// The scroll and zoom slide from the pads as they were, as `PadLEDs` slides them.
 
 #include "project/clip_address.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
@@ -35,6 +36,7 @@
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -242,10 +244,14 @@ void InstrumentClipScene::shift_x_press(project::ClipAddress clip, const UiConte
 		publish_timeline(before_scroll, before_zoom);
 		show_zoom_level();
 	}
-	else if (ports_->clip_commands != nullptr && ports_->clip_commands->double_length(clip)) {
-		// The doubled clip is shown whole: the host zooms the song's view out to it
-		adopt_navigation();
-		(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
+	else if (ports_->clip_commands != nullptr) {
+		const bind::DoubleResult doubled = ports_->clip_commands->double_length(clip);
+		services::show_double(doubled);
+		if (doubled) {
+			// The doubled clip is shown whole: the host zooms the song's view out to it
+			adopt_navigation();
+			(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
+		}
 	}
 }
 

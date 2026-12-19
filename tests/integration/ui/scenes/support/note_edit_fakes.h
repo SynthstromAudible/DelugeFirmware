@@ -399,9 +399,12 @@ struct RecordingClipCommands final : bind::ClipCommands {
 		    std::format("open_note_row_editor {}{}", clip.clip_id, play_direction ? " play_direction" : ""));
 		return done;
 	}
-	bool double_length(project::ClipAddress clip) override {
+	bind::DoubleResult double_length(project::ClipAddress clip) override {
 		calls.push_back(std::format("double_length {}", clip.clip_id));
-		return done;
+		if (done) {
+			return {};
+		}
+		return std::unexpected{bind::DoubleFailure{.why = bind::DoubleRefusal::MaxLength}};
 	}
 };
 

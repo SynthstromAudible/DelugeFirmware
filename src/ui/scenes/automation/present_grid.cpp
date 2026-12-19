@@ -198,7 +198,7 @@ views::grid::ClipSidebar AutomationScene::present_clip_sidebar() const {
 	// An audio clip has no rows: both columns stay black.
 	const std::optional<bind::ClipSidebarFact> fact = clips->clip_sidebar(*context_.clip);
 	return fact ? services::clip_sidebar_of(*fact, *s, in_note_editor(), row_blink_.on(),
-	                                        learn_ != nullptr && learn_->flash_on())
+	                                        learn_ != nullptr && learn_->flash_on(), root_flash_.on())
 	            : views::grid::ClipSidebar{.macros = false, .cells = {}, .rows = std::nullopt};
 }
 
@@ -242,9 +242,19 @@ void AutomationScene::blink_selected_row(widgets::grid::GridFrame& frame) {
 	frame.grid_gate().request_repaint_after(row_blink_.next(now).value_or(services::kRowBlinkMs), now);
 }
 
+void AutomationScene::flash_root(widgets::grid::GridFrame& frame) {
+	if (!root_flash_.blinking()) {
+		return;
+	}
+	const uint32_t now = frame.now_ms();
+	(void)root_flash_.tick(now);
+	frame.grid_gate().request_repaint_after(root_flash_.next(now).value_or(0), now);
+}
+
 void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	refresh();
 	blink_selected_row(frame);
+	flash_root(frame);
 	const views::grid::AutomationGrid grid = present_grid();
 	// A slide a restored navigation asked for starts from the last settled pads and slides to the new view, painted
 	// into a grid of its own (`renderMainPads` into `imageStore`, as `TimelineView::setupScroll` and `initiateXZoom`

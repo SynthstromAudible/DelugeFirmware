@@ -6,6 +6,7 @@
 /// pin what the frames cannot show: the sidebar's facts as the host answers them, and SCALE's arms beyond the plain
 /// press. Each reads `main`'s `InstrumentClipView::handleScaleButtonAction` and `drawAuditionSquare`.
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/clip_facts.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -20,6 +21,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
+#include "ui/widgets/core/metrics.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -58,11 +60,21 @@ size_t rows_with(const bind::ClipSidebarFact& fact, bool bind::ClipSidebarRowFac
 	    std::ranges::count_if(fact.rows, [member](const bind::ClipSidebarRowFact& row) { return row.*member; }));
 }
 
-/// @brief Pad rows 0 to 7 of @p fact, '#' where the default root's flash is on.
-std::string flash_rows(const bind::ClipSidebarFact& fact) {
+/// @brief Pad rows 0 to 7 of @p fact, '#' where the pitch is the default root note SCALE's hold flashes.
+std::string default_root_rows(const bind::ClipSidebarFact& fact) {
 	std::string rows;
 	for (const bind::ClipSidebarRowFact& row : fact.rows) {
-		rows += row.default_root_flash ? '#' : '.';
+		rows += row.default_root ? '#' : '.';
+	}
+	return rows;
+}
+
+/// @brief Pad rows 0 to 7 of @p frame's audition column, '#' where the pad is lit.
+std::string lit_audition_rows(const diff::Frame& frame) {
+	constexpr size_t kAuditionX = kDisplayWidth + 1;
+	std::string rows;
+	for (size_t y = 0; y < kDisplayHeight; ++y) {
+		rows += frame.pads[y][kAuditionX] != diff::Frame::Rgb{} ? '#' : '.';
 	}
 	return rows;
 }
@@ -111,7 +123,14 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		// press; `drawAuditionSquare` lights the rows whose note `same_pitch_class` as it: rows 0 to 7 play 60 to 72 in C
 		// major, so C4 (row 0) and C5 (row 7).
 		expect(currentSong->project.scale.key.root % 12).to_equal(0, "the song in C");
-		expect(flash_rows(held)).to_equal(std::string{"#......#"}, "rows 0 and 7");
+		expect(default_root_rows(held)).to_equal(std::string{"#......#"}, "rows 0 and 7");
+		// The scene flashes them on its own clock: lit at the press, every other melodic audition pad black, then
+		// dark and lit again a flash time apart.
+		expect(lit_audition_rows(run.last)).to_equal(std::string{"#......#"}, "lit at the press");
+		run.settle(static_cast<uint32_t>(deluge::ui::widgets::core::kFlashTime));
+		expect(lit_audition_rows(run.last)).to_equal(std::string{"........"}, "dark a flash time on");
+		run.settle(static_cast<uint32_t>(deluge::ui::widgets::core::kFlashTime));
+		expect(lit_audition_rows(run.last)).to_equal(std::string{"#......#"}, "lit again");
 		run.step(diff::Step::press(ButtonId::Scale, false));
 		expect(sidebar().scale_mode_button).to_equal(false, "SCALE let go");
 	});

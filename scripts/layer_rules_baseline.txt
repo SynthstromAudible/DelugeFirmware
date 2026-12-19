@@ -18,10 +18,8 @@ src/deluge/gui/ui/shell_host/automation_facts.cpp	adapters-no-presentation	7
 src/deluge/gui/ui/shell_host/automation_frame.cpp	adapters-no-presentation	3
 src/deluge/gui/ui/shell_host/automation_frame.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/automation_frame.cpp	host-drives-clip-root	2
-src/deluge/gui/ui/shell_host/clip_commands.cpp	adapters-no-presentation	5
-src/deluge/gui/ui/shell_host/clip_commands.cpp	adapters-no-ui-stack	2
 src/deluge/gui/ui/shell_host/clip_commands.cpp	host-drives-clip-root	2
-src/deluge/gui/ui/shell_host/clip_edits.cpp	adapters-no-presentation	6
+src/deluge/gui/ui/shell_host/clip_edits.cpp	adapters-no-presentation	5
 src/deluge/gui/ui/shell_host/clip_edits.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/clip_edits.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/clip_edits.cpp	interaction-model-stacks	6
@@ -68,8 +66,6 @@ src/deluge/gui/ui/shell_host/preset_load_port.cpp	adapters-no-presentation	4
 src/deluge/gui/ui/shell_host/preset_load_port.cpp	adapters-no-ui-stack	3
 src/deluge/gui/ui/shell_host/preset_load_port.cpp	host-drives-clip-root	3
 src/deluge/gui/ui/shell_host/root_views.cpp	host-drives-clip-root	2
-src/deluge/gui/ui/shell_host/scale_commands.cpp	adapters-no-presentation	5
-src/deluge/gui/ui/shell_host/scale_commands.cpp	adapters-no-ui-stack	2
 src/deluge/gui/ui/shell_host/session_facts.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/song_actions_port.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/song_actions_port.cpp	host-drives-clip-root	2

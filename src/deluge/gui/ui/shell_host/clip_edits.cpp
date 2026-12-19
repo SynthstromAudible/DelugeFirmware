@@ -23,7 +23,6 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -271,7 +270,6 @@ public:
 			return {};
 		}
 		// The keyboard keeps its own pad row: a root it names is pinned at the middle row.
-		uiTimerManager.unsetTimer(TimerName::DEFAULT_ROOT_NOTE);
 		ic->yScroll = entry.root_note
 		                  ? model::enter_scale_mode(*ic, *currentSong, *entry.root_note, kDisplayHeight / 2)
 		                  : model::enter_scale_mode(*ic, *currentSong, scale_commands::default_root(), std::nullopt);
@@ -299,7 +297,7 @@ public:
 			return false;
 		}
 		currentUIMode = UI_MODE_SCALE_MODE_BUTTON_PRESSED;
-		scale_commands::flash_root();
+		scale_commands::hold_root();
 		return true;
 	}
 

@@ -41,6 +41,7 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
@@ -530,6 +531,8 @@ private:
 	void blink_selected_row(widgets::grid::GridFrame& frame);
 	/// @brief The instrument clip's sidebar: its rows' mute and audition pads; black for an audio clip.
 	[[nodiscard]] views::grid::ClipSidebar present_clip_sidebar() const;
+	/// @brief The default root note's flash stepped to @p frame's time, and the next flip's repaint asked for.
+	void flash_root(widgets::grid::GridFrame& frame);
 
 	[[nodiscard]] const bind::AutomationFacts* facts() const {
 		return ports_ != nullptr ? ports_->automation : nullptr;
@@ -628,6 +631,8 @@ private:
 	/// When a plain SCALE press came in, kept while SCALE is held (the scale-button mode, under which the editors' and
 	/// the sidebar's pads take no press): its release toggles scale mode if it comes within the hold time.
 	std::optional<uint32_t> scale_pressed_ms_;
+	/// SCALE held: the default root note's flash (legacy's `DEFAULT_ROOT_NOTE` timer).
+	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	/// When SCALE pressed on a kit began KIT's alert blink: it blinks for `services::GlobalControls::kAlertMs`, as
 	/// `indicator_leds::indicateAlertOnLed` blinks it.
 	std::optional<uint32_t> kit_alert_from_ms_;

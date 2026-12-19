@@ -6,6 +6,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 
 import std.compat;
@@ -49,6 +50,25 @@ inline void show_midi_cc(const bind::MidiCcTurn& turn) {
 inline void show_pattern_refusal(const std::expected<bool, bind::PatternRefusal>& opened) {
 	if (!opened.has_value()) {
 		detail::clip_popup(l10n::String::STRING_FOR_PATTERN_NODRUM);
+	}
+}
+
+/// @brief A doubling of a clip's length: "Clip multiplied" on the console, the limit's popup at the longest a clip may
+///        be, or the error it ran into; nothing for no clip.
+inline void show_double(const bind::DoubleResult& doubled) {
+	if (doubled.has_value()) {
+		base::notify::notice_text("Clip multiplied", base::notify::Notice::Kind::Console);
+		return;
+	}
+	switch (doubled.error().why) {
+	case bind::DoubleRefusal::NothingThere:
+		return;
+	case bind::DoubleRefusal::MaxLength:
+		detail::clip_popup(l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED);
+		return;
+	case bind::DoubleRefusal::Failed:
+		base::notify::notice_error_code(doubled.error().error.code);
+		return;
 	}
 }
 

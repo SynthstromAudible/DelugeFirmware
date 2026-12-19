@@ -165,6 +165,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	x_holding_ = false;
 	// A SCALE press the view was left under has no release here.
 	scale_pressed_ms_.reset();
+	root_flash_.stop();
 	held_screen_.reset();
 	press_screen_.reset();
 	// Fold presses left from the last visit are stale.
@@ -899,7 +900,9 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 		return;
 	}
 	scale_pressed_ms_ = ctx.now_ms;
-	(void)scale.hold_scale_button(clip);
+	if (scale.hold_scale_button(clip)) {
+		root_flash_.start(ctx.now_ms);
+	}
 	if (in_scale && ports_->clip_screen != nullptr) {
 		ports_->clip_screen->show_key();
 	}
@@ -908,6 +911,7 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	scale.release_scale_button();
+	root_flash_.stop();
 	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
 	const std::optional<uint32_t> pressed = std::exchange(scale_pressed_ms_, std::nullopt);
 	if (!pressed || ctx.now_ms - *pressed >= hold_ms) {
