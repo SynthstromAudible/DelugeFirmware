@@ -129,22 +129,14 @@ namespace deluge::gui::ui {
 ///    any more is handed back once (`SurfaceSet::release_led`): `GuestSurfaceSet::release_led`
 ///    restores the state legacy had it in when the guest took it. `opened()` starts each session
 ///    with no LED held (`GuestSurfaceSet::begin_session`).
-///  - **The handover back is coherent for LEDs and stale for indicators.** `setLedState` writes
+///  - **The handover back is coherent for LEDs and for indicators.** `setLedState` writes
 ///    legacy's `ledStates[]` shadow (`hid/led/indicator_leds.cpp`), so a legacy write after the
-///    guest closes is a write onto a true shadow. `GuestSurfaceSet::set_indicator` cannot do the
-///    same -- it calls `deluge_control_set_indicator` directly, because `KnobIndicator` is already
-///    the four segment levels and there is no scalar to hand `actuallySetKnobIndicatorLevel` -- so
-///    `knobIndicatorLevels[]` goes stale, and that function's early-out then suppresses a later
-///    legacy write of the level the shadow still holds (`hid/led/indicator_leds.cpp`).
-///    **This is live.** The one declarer is `services::ModKnobs` (`grep -rn "frame.indicator("
-///    src/ui/scenes`), `Shell::flush` calls `set_indicator` only for an indicator declared this tick,
-///    and the guest has a `ModKnobs` in its `Services`. The fix is in: `closeGuest()`, the body BOTH
-///    of the guest's close paths run (`exitUI`'s long-press Back and `timerCallback`'s short one),
-///    calls `indicator_leds::clearKnobIndicatorLevels()` (`hid/led/indicator_leds.h`)
-///    *before* `close()`, which puts shadow and hardware back in step at level 0 in time for the
-///    `focusRegained` that `closeUI` runs on the same call -- every root view's reaches
-///    `deluge::gui::shell_host::focus_knobs_on(...)` and so `setKnobIndicatorLevels()`. See
-///    that function for the two residual cases.
+///    guest closes is a write onto a true shadow. `GuestSurfaceSet::set_indicator` has no level to
+///    write into `knobIndicatorLevels[]` (`KnobIndicator` is already the four segment levels), so
+///    it marks the indicator handed over (`indicator_leds::handOverKnobIndicator`): legacy's next level
+///    is written whatever it is, and that write tells the shell (`indicator_overwritten`) to send its
+///    own indicator again the next time one is declared. `closeGuest()` clears both indicators before
+///    `close()`; see that function.
 ///
 /// @par The gold knobs are the scenes' `ModKnobs`
 ///

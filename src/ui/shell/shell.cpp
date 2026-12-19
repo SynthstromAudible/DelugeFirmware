@@ -1475,7 +1475,8 @@ void Shell::flush(uint32_t now_ms) {
 		if (ind == nullptr) {
 			continue;
 		}
-		if (leds.indicators_sent[which] && same_indicator(*ind, leds.last_indicators[which])) {
+		if (leds.indicators_sent[which] && !surfaces_.indicator_overwritten(which)
+		    && same_indicator(*ind, leds.last_indicators[which])) {
 			continue;
 		}
 		surfaces_.set_indicator(which, *ind);

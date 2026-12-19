@@ -9,10 +9,10 @@
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
 #include "gui/ui/shell_host/automation_facts.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
@@ -20,9 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
@@ -64,7 +62,6 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include "ui/widgets/core/led_frame.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
@@ -186,7 +183,8 @@ bool shows_middle(const bridge::LaneTarget& lane) {
 	if (params::detent_follows_stutter(lane.kind, lane.param_id)) {
 		const std::optional<model::EffectsOwner> fx = model::effects_owner_of(lane.owner);
 		return fx.has_value()
-		       && model::stutterRateIndicatesMiddle(fx->effects().stutter, isUIModeActive(UI_MODE_STUTTERING));
+		       && model::stutterRateIndicatesMiddle(fx->effects().stutter,
+		                                            deluge::gui::ui::ui_mode_held(UI_MODE_STUTTERING));
 	}
 	return params::indicates_middle(lane.kind, lane.param_id);
 }
@@ -730,18 +728,6 @@ public:
 		deluge::gui::shell_host::rewrite_view_leds();
 	}
 
-	void cc_rename_asked() override {
-		// `QwertyUI::opened`'s `blinkLed(BACK)` restarts the normal-rate blink for every LED blinking at that rate (the
-		// CLIP LED among them, which the knobs blink on the shell); BACK itself is the editor's own. A refused rename
-		// restarts it the same way, as the view's focus coming back sets its LEDs.
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		indicator_leds::ledBlinkState[0] = true;
-		(void)indicator_leds::updateBlinkingLedStates(0);
-		uiTimerManager.setTimer(TimerName::LED_BLINK, kInitialFlashTime);
-		deluge::gui::ui::shellRuntime().shell().restart_blink(deluge::ui::widgets::core::BlinkRate::Normal,
-		                                                      deluge::gui::ui::shellRuntime().nowMs());
-	}
-
 	void view_resumed() override {
 		deluge::gui::ui::refreshKnobsForRoot();
 		deluge::gui::shell_host::rewrite_view_leds();
@@ -800,7 +786,8 @@ public:
 		}
 	}
 
-	void show_knobs(const ParamAddress& address, int32_t left, int32_t right, bool unless_played) override {
+	[[nodiscard]] std::optional<bind::KnobIndicators>
+	knob_indicators(const ParamAddress& address, int32_t left, int32_t right, bool unless_played) const override {
 		const ParamAddress at = lane_address(address);
 		const std::optional<bridge::LaneTarget> lane =
 		    currentSong != nullptr ? bridge::lane_at(*currentSong, at) : std::nullopt;
@@ -808,13 +795,13 @@ public:
 		const std::optional<int32_t> absent = lane ? std::nullopt : absent_knob(at);
 		// Legacy's editor leaves the rings alone while the knobs act on another timeline than the lane's.
 		if ((!lane && !absent) || knobs_elsewhere(at)) {
-			return;
+			return std::nullopt;
 		}
 		if (lane && unless_played && playbackHandler.isEitherClockActive() && !bridge::doc_of(*lane)->nodes().empty()) {
-			return;
+			return std::nullopt;
 		}
-		if (indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1)) {
-			return;
+		if (deluge::gui::ui::knob_indicator_blinking()) {
+			return std::nullopt;
 		}
 		// A cable's depth swings both ways from zero: its ring is centred on 64.
 		const bool cable = is_cable_lane(at);
@@ -824,8 +811,7 @@ public:
 		};
 		const bool bipolar = lane ? deluge::modulation::params::isParamBipolar(lane->kind, lane->param_id)
 		                          : bind::is_bipolar({.plugin = plugin_of(at), .target = at.target()});
-		indicator_leds::setKnobIndicatorLevel(0, level(left), bipolar);
-		indicator_leds::setKnobIndicatorLevel(1, level(right), bipolar);
+		return bind::KnobIndicators{.levels = {level(left), level(right)}, .bipolar = bipolar};
 	}
 };
 

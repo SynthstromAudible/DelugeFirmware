@@ -22,6 +22,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/arranger_root.h"
 #include "model/edits/clip_address_for.h"
@@ -590,8 +591,14 @@ bool automation_possibly_refresh_editor_grid(::Clip* clip, const deluge::project
 }
 
 void automation_select_param(const deluge::project::PluginParam& param, bool clip_minder) {
-	deluge::gui::ui::select_automation_param(param, clip_minder);
+	const std::optional<deluge::gui::ui::SelectedIndicators> indicator =
+	    deluge::gui::ui::select_automation_param(param, clip_minder);
+	if (indicator.has_value()) {
+		scene().show_indicators(indicator->address, indicator->knob, indicator->knob, false);
+	}
 	scene().follow_selection();
+	// The knobs leave the indicators to the editor the selection brought up.
+	deluge::gui::ui::refreshKnobsForRoot();
 	redraw_scene();
 }
 

@@ -30,6 +30,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/knob_indicators.h"
 #include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
 #include "support/received_midi.h"
@@ -726,8 +727,8 @@ describe automation_differential("scenes/automation the automation view against 
 		const auto rings = [] {
 			std::string out;
 			for (int32_t k = 0; k < 2; ++k) {
-				out += std::format("{}{} ", indicator_leds::knobIndicatorLevels[k],
-				                   indicator_leds::knobIndicatorBipolar[k] ? "b" : "");
+				out += std::format("{}{} ", deluge::ui::test::indicator_level(k),
+				                   deluge::ui::test::indicator_shown(k).bipolar ? "b" : "");
 			}
 			return out;
 		};

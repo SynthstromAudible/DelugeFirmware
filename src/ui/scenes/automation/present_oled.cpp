@@ -17,6 +17,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/value_editor.h"
+#include "ui/widgets/core/knob_indicator.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/misc.h"
@@ -229,6 +230,16 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 				frame.restart(widgets::core::BlinkRate::Normal);
 			}
 			(void)frame.set(led(*type), widgets::core::LedState::shared(widgets::core::BlinkRate::Normal));
+		}
+	}
+	if (std::exchange(restart_normal_blink_, false)) {
+		frame.restart(widgets::core::BlinkRate::Normal);
+	}
+	if (const std::optional<bind::KnobIndicators> indicators = std::exchange(pending_indicators_, std::nullopt)) {
+		indicators_shown_ = indicators;
+		for (size_t k = 0; k < indicators->levels.size(); ++k) {
+			(void)frame.indicator(static_cast<widgets::core::IndicatorId>(k),
+			                      widgets::core::knob_indicator_levels(indicators->levels[k], indicators->bipolar));
 		}
 	}
 	// A named MIDI or gate drum's flash, over the type LEDs above.

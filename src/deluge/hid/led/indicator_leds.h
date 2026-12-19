@@ -89,6 +89,11 @@ void setMeterLevel(uint8_t whichKnob, uint8_t level);
 void setKnobIndicatorLevel(uint8_t whichKnob, uint8_t level, bool isBipolar = false);
 void actuallySetKnobIndicatorLevel(uint8_t whichKnob, uint8_t level, bool isBipolar = false);
 void clearKnobIndicatorLevels();
+/// @brief Knob @p whichKnob's indicator was drawn by another writer (the UI shell): the next level set here is written
+///        whatever it is, and `knobIndicatorOverwritten` says when one has been.
+void handOverKnobIndicator(uint8_t whichKnob);
+/// @return Whether a level has been set here on knob @p whichKnob since `handOverKnobIndicator`, or ever without it.
+[[nodiscard]] bool knobIndicatorOverwritten(uint8_t whichKnob);
 void blinkKnobIndicator(int32_t whichKnob, bool isBipolar);
 void stopBlinkingKnobIndicator(int32_t whichKnob);
 void blinkKnobIndicatorLevelTimeout();

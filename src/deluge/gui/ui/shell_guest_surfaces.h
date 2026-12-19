@@ -142,6 +142,7 @@ public:
 	/// @param board_led An `indicator_leds::LED` value.
 	void release_led(uint8_t board_led) override;
 	void set_indicator(uint8_t which, const deluge::ui::widgets::core::KnobIndicator& indicator) override;
+	[[nodiscard]] bool indicator_overwritten(uint8_t which) override;
 	void flush() override;
 
 	/// @brief Does this board's `SurfaceRole::Main` surface have somewhere to go?

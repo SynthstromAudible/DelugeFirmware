@@ -1298,32 +1298,20 @@ void ShellHostUI::closeGuest() {
 	// host; an open or a move the flush asked for goes with the menu.
 	flushPendingInput();
 	discardShellActionsBeforeClose();
-	// **Hand the two knob indicator rings back to legacy, coherently.** `GuestSurfaceSet::set_indicator` writes the
-	// hardware through `deluge_control_set_indicator` without touching legacy's `knobIndicatorLevels[]` shadow -- there
-	// is no scalar at that seam to hand `actuallySetKnobIndicatorLevel`, because a `KnobIndicator` is already the four
-	// segment levels. So after the guest has driven a ring, legacy's shadow describes a frame the hardware is no longer
-	// showing, and `actuallySetKnobIndicatorLevel`'s early-out (`hid/led/indicator_leds.cpp`) then
-	// **suppresses** the write that would put it right. `ModKnobs` is the one declarer of
-	// `frame.indicator(...)` in `src/ui/scenes` (`services/mod_knobs.cpp`), so it is the one that drives
-	// the rings.
-	//
-	// `clearKnobIndicatorLevels()` (`hid/led/indicator_leds.h`) is `setKnobIndicatorLevel(i, 0)`
-	// for both, which puts shadow and hardware back in step at zero, and it must run
-	// **before** `close()`: `closeUI` hands focus to the UI beneath on the same call
-	// (`closeUI` in `gui/ui/ui.cpp`), and that is what re-fills the rings -- every root view's
-	// `focusRegained` reaches `deluge::gui::shell_host::focus_knobs_on(...)`
-	// (the session's and the arranger's root views, `InstrumentClipMinder::focusRegained`), whose tail is
-	// `setKnobIndicatorLevels()`
-	// (`View::setActiveModControllableTimelineCounter`). Clearing after the close would blank rings nothing then
-	// refreshes.
+	// **Hand the two knob indicators back to legacy.** An indicator the guest drew marks legacy's shadow as handed over
+	// (`GuestSurfaceSet::set_indicator`), so `clearKnobIndicatorLevels()` writes both indicators dark whatever the
+	// shadow held. It must run **before** `close()`: `closeUI` hands focus to the UI beneath on the same call
+	// (`closeUI` in `gui/ui/ui.cpp`), and that is what fills the indicators again -- every root view's `focusRegained`
+	// reaches `deluge::gui::shell_host::focus_knobs_on(...)`, whose tail is `setKnobIndicatorLevels()`. Clearing after
+	// the close would blank indicators nothing then refreshes.
 	//
 	// **One residual, main's own.** The session's root view skips that refresh while a clip's pad is held, and the
 	// arranger's while an instance's is, so a guest closed during either leaves the rings dark until the next thing
 	// that sets levels.
 	//
-	// This function is the body of both of the guest's own close paths -- `exitUI`'s long-press Back
-	// and `timerCallback`'s close once nothing stacked takes input. A `closeUI(&shellHostUI)` from
-	// elsewhere has no hook to run it from, since `UI` declares none.
+	// This function is the body of both of the guest's own close paths -- `exitUI`'s long-press Back and
+	// `timerCallback`'s close once nothing stacked takes input. A `closeUI(&shellHostUI)` from elsewhere has no hook to
+	// run it from, since `UI` declares none.
 	indicator_leds::clearKnobIndicatorLevels();
 
 	// **Then the note mode's own exit, which `SoundEditor::exitCompletely` runs before its `close()`**:

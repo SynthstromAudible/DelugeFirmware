@@ -959,7 +959,7 @@ note editor is the instrument clip's alone.
     arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
   - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.
   - `AutomationScene::open_on` (the entry a root switch carries), `set_controls`, `sliding()` and `finish_slides()`.
-  - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::cc_rename_asked` and `view_resumed`;
+  - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::view_resumed`;
     `AutomationArrangement::row_audition_changed`.
   - `edits::HoldExpressionSet` (`model/edits/expression_set.h`), with `bridge::hold_expression_set` and
     `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.

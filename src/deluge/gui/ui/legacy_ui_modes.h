@@ -30,5 +30,8 @@ void end_save_hold();
 /// @return Whether the current UI shows a kit's drum selection, so a change moves the knobs to it: the instrument
 ///         clip view, the automation view or the keyboard.
 [[nodiscard]] bool clip_screen_current();
+/// @return Whether a gold knob's indicator blinks (`indicator_leds::isKnobIndicatorBlinking`): the automation editor's
+///         indicators are left alone while one does.
+[[nodiscard]] bool knob_indicator_blinking();
 
 } // namespace deluge::gui::ui

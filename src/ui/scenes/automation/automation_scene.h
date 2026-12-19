@@ -200,6 +200,13 @@ public:
 	/// @brief The editor brought to the owner's selection now, as the next frame would bring it: a selection made from
 	///        outside the scene (the menu's), which the root facts read before that frame.
 	void follow_selection() { refresh(); }
+	/// @brief The left knob's indicator on @p left and the right's on @p right
+	///        (`bind::AutomationSelection::knob_indicators`), declared in the next frame's LEDs; with @p unless_played,
+	///        not while the song plays the lane's automation.
+	void show_indicators(const project::ParamAddress& address, int32_t left, int32_t right, bool unless_played);
+	/// @return The indicators the editor last declared, as levels: what its knobs' columns show unless another writer
+	///         has drawn them since.
+	[[nodiscard]] const std::optional<bind::KnobIndicators>& indicators_shown() const { return indicators_shown_; }
 	/// @brief The song's clip scroll or zoom changed under the view (an undo): the lanes read over them from now, the
 	///        main pads sliding there as `main`'s `initiateXScroll` and `initiateXZoom` slide its view.
 	void navigation_restored();
@@ -582,6 +589,14 @@ private:
 	/// draws a press's screen straight (`renderDisplay`), not through `renderOLED`, so a range's two ends stay on the
 	/// rings until the hold ends or a change other than a param's write draws the screen afresh.
 	bool rings_by_input_ = false;
+	/// The indicators a gesture set, declared once in the next frame's LEDs: the shell leaves an undeclared indicator
+	/// as it was, as legacy's `setKnobIndicatorLevel` left it.
+	std::optional<bind::KnobIndicators> pending_indicators_;
+	/// The indicators last declared.
+	std::optional<bind::KnobIndicators> indicators_shown_;
+	/// A CC's rename asked for: the next frame restarts the normal-rate blink, lit, as `main`'s `openUI` restarts it
+	/// on the way into `RenameMidiCCUI` (and a refused rename's focus coming back does the same).
+	bool restart_normal_blink_ = false;
 	/// @brief A value a press or a held knob's turn drew straight while the song plays.
 	struct PressScreen {
 		project::ParamAddress address;

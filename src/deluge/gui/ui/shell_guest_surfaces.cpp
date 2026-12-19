@@ -349,6 +349,13 @@ void GuestSurfaceSet::set_indicator(uint8_t which, const KnobIndicator& indicato
 	// `which` passes straight through, as it does in `BoardSurfaceSet::set_indicator`: `IndicatorId` is numbered
 	// `{Lower = 0, Upper = 1}` to match legacy's `whichKnob` mod-encoder number.
 	deluge_control_set_indicator(which, indicator.levels, static_cast<uint8_t>(std::size(indicator.levels)));
+	// Legacy's shadow no longer names the indicator: its next level is written whatever it is, and that write tells the
+	// shell its indicator was drawn over.
+	indicator_leds::handOverKnobIndicator(which);
+}
+
+bool GuestSurfaceSet::indicator_overwritten(uint8_t which) {
+	return indicator_leds::knobIndicatorOverwritten(which);
 }
 
 void GuestSurfaceSet::flush() {

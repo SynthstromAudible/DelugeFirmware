@@ -177,7 +177,7 @@ void AutomationScene::point_knobs_at_range(const project::ParamAddress& address,
 	const std::optional<int32_t> left = f->knob_at(address, first);
 	const std::optional<int32_t> right = f->knob_at(address, last);
 	if (left && right) {
-		ports_->automation_selection->show_knobs(address, *left, *right, false);
+		show_indicators(address, *left, *right, false);
 	}
 	// The knobs' region stays with the playhead while the song plays, outside pad selection.
 	const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
@@ -194,13 +194,22 @@ void AutomationScene::point_knobs_at(const project::ParamAddress& address, int32
 	}
 	ports_->automation_selection->point_knobs(address, pos);
 	if (const std::optional<int32_t> knob = f->knob_at(address, pos)) {
-		ports_->automation_selection->show_knobs(address, *knob, *knob, false);
+		show_indicators(address, *knob, *knob, false);
 	}
 }
 
 void AutomationScene::show_knobs(const project::ParamAddress& address, int32_t knob, bool unless_played) {
-	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
-		ports_->automation_selection->show_knobs(address, knob, knob, unless_played);
+	show_indicators(address, knob, knob, unless_played);
+}
+
+void AutomationScene::show_indicators(const project::ParamAddress& address, int32_t left, int32_t right,
+                                      bool unless_played) {
+	if (ports_ == nullptr || ports_->automation_selection == nullptr) {
+		return;
+	}
+	if (const std::optional<bind::KnobIndicators> indicators =
+	        ports_->automation_selection->knob_indicators(address, left, right, unless_played)) {
+		pending_indicators_ = indicators;
 	}
 }
 
@@ -231,7 +240,7 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 			const std::optional<int32_t> left = f->knob_at(editor->address, timeline_.pos_from_square(range->first.x));
 			const std::optional<int32_t> right = f->knob_at(editor->address, range_end(*range, lane->effective_length));
 			if (left && right) {
-				ports_->automation_selection->show_knobs(editor->address, *left, *right, false);
+				show_indicators(editor->address, *left, *right, false);
 				return;
 			}
 		}

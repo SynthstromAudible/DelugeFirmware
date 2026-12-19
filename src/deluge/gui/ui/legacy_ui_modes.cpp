@@ -50,6 +50,10 @@ bool clip_view_current() {
 	return instrumentClipIs(getCurrentUI());
 }
 
+bool knob_indicator_blinking() {
+	return indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1);
+}
+
 bool clip_screen_current() {
 	const UI* current = getCurrentUI();
 	return instrumentClipIs(current) || ::automation_current() || current == &keyboardScreen;

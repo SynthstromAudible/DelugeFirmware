@@ -122,6 +122,9 @@ void AutomationScene::reset() {
 	folded_melodic_ = false;
 	pad_selection_mode_ = false;
 	menu_view_ = false;
+	pending_indicators_.reset();
+	indicators_shown_.reset();
+	restart_normal_blink_ = false;
 	x_holding_ = false;
 	held_screen_.reset();
 	press_screen_.reset();
@@ -766,15 +769,14 @@ Result AutomationScene::open_cc_rename() {
 	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= base::kMaxOf<uint8_t>) {
 		ctx.midi_cc = static_cast<uint8_t>(editor->address.id.value);
 	}
-	if (ports_->automation_selection != nullptr) {
-		ports_->automation_selection->cc_rename_asked();
-	}
+	restart_normal_blink_ = true;
 	if (!rename::target(rename::TargetId::MidiCc).can(ctx)) {
 		// `main` hands the view its focus back after the refusal (`AutomationView::focusRegained`): its shortcuts
 		// flash afresh, and the knobs' indicators and the mod LEDs are set again.
 		restart_blink();
 		stop_toggle_blinks();
 		blink_shortcuts();
+		show_lane_knobs(false);
 		if (ports_->automation_selection != nullptr) {
 			ports_->automation_selection->view_resumed();
 		}

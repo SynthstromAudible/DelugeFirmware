@@ -12,7 +12,6 @@ src/deluge/gui/ui/shell_host/arrangement_edits.cpp	interaction-model-stacks	2
 src/deluge/gui/ui/shell_host/arrangement_scroll.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/audition_voices.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/audition_voices.cpp	interaction-model-stacks	8
-src/deluge/gui/ui/shell_host/automation_facts.cpp	adapters-no-presentation	7
 src/deluge/gui/ui/shell_host/automation_frame.cpp	adapters-no-presentation	3
 src/deluge/gui/ui/shell_host/automation_frame.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/automation_frame.cpp	host-drives-clip-root	2

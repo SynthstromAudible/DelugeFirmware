@@ -23,6 +23,7 @@ namespace fakelegacy {
 std::vector<ColumnSend> column_sends;
 std::vector<LedWrite> led_writes;
 std::vector<IndicatorWrite> indicator_writes;
+std::array<bool, 2> indicator_handed_over{};
 std::vector<std::pair<uint8_t, std::vector<RGB>>> raw_pad_column_writes;
 int control_flushes = 0;
 std::vector<PadFlash> pad_flashes;
@@ -134,6 +135,16 @@ uint8_t getLedBlinkerIndex(LED led) {
 	return fakelegacy::led_blinking[static_cast<uint8_t>(led)] ? 0 : 255;
 }
 
+// Stands in for `handOverKnobIndicator` and `knobIndicatorOverwritten` (`hid/led/indicator_leds.cpp`): nothing here
+// sets a level, so a knob indicator handed over stays the guest's.
+void handOverKnobIndicator(uint8_t whichKnob) {
+	fakelegacy::indicator_handed_over.at(whichKnob) = true;
+}
+
+bool knobIndicatorOverwritten(uint8_t whichKnob) {
+	return !fakelegacy::indicator_handed_over.at(whichKnob);
+}
+
 } // namespace indicator_leds
 
 // ---------------------------------------------------------------------------
@@ -196,6 +207,7 @@ void reset() {
 	std::memset(led_blinking, 0, sizeof(led_blinking));
 	std::memset(indicator_leds::ledStates, 0, sizeof(indicator_leds::ledStates));
 	indicator_writes.clear();
+	indicator_handed_over.fill(false);
 	raw_pad_column_writes.clear();
 	control_flushes = 0;
 	oled_frames_marked = 0;

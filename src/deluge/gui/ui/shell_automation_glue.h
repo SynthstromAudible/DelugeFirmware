@@ -137,10 +137,18 @@ bool recorderPassesFillRelease(deluge::hid::Button b, bool on);
 /// @return `getRootUI()->buttonAction(b, on)`.
 ActionResult rootViewButtonAction(deluge::hid::Button b, bool on);
 
+/// @brief The selected lane's address and the knob position its indicators show.
+struct SelectedIndicators {
+	project::ParamAddress address;
+	int32_t knob = 0;
+};
+
 /// @brief Select @p param as the automation view's editor's lane, the model's selection the scene shows: on the current
 ///        clip with @p clip_minder, else on the song. Resolves the param's runtime kind and plugin, its shortcut pad
 ///        (none for a cable) and its place in the select walk's list, and makes no lane.
-void select_automation_param(const project::PluginParam& param, bool clip_minder);
+/// @return What the indicators show for it, as a control shows the lane with no position selected; none for no
+///         selection.
+std::optional<SelectedIndicators> select_automation_param(const project::PluginParam& param, bool clip_minder);
 
 /// @brief What a sound's automation offers in a shortcut's or a list entry's @p target place: the target while its
 ///        engine plays; in DX7 mode an oscillator A param's DX7 counterpart, as `main` reached a DX7 on oscillator 1

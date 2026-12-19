@@ -20,11 +20,11 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/knob_indicators.h"
 #include "support/midi_out_tap.h"
 #include "support/note_edit_rig.h"
 #include "support/transport_ticks.h"
 
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/automation_lanes.h"
@@ -621,8 +621,8 @@ int32_t last_node_pos(const project::ParamAddress& address) {
 
 /// @brief Both gold knobs' rings, lower then upper.
 std::pair<int, int> rings() {
-	return {static_cast<int>(indicator_leds::knobIndicatorLevels[0]),
-	        static_cast<int>(indicator_leds::knobIndicatorLevels[1])};
+	return {static_cast<int>(deluge::ui::test::indicator_level(0)),
+	        static_cast<int>(deluge::ui::test::indicator_level(1))};
 }
 
 /// @brief The rings a knob position @p knob shows, both of them: its level is the position plus 64.
@@ -833,7 +833,7 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 
 		// A param chosen from outside the editor (a menu's SELECT) with the song stopped shows its clip value on the
 		// rings, as #5425's displayAutomation does
-		it("a lane selected from a menu while stopped shows its clip value on the rings", _ {
+		it("a lane selected from a menu while stopped shows its clip value on the indicators", _ {
 			RootRun run{K::SYNTH};
 			run.feed(editor());
 			run.settle();
@@ -845,8 +845,9 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			play_for(run, 200);
 			playbackHandler.endPlayback();
 			run.settle();
-			deluge::gui::ui::select_automation_param(
+			automation_select_param(
 			    project::PluginParam{.plugin = owner.plugin, .target = target.value_or(project::ParamTarget{})}, true);
+			run.settle();
 			expect(rings()).to_equal(rings_at(clip));
 		});
 
@@ -1598,12 +1599,12 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		run.settle();
 		// `main`'s turn moves the knob a step a detent, and both rings to its level, the knob's position plus 64.
 		expect(shown()).to_equal(5, "the turn writes the lane");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(69, "the lower ring");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(69, "the upper ring");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(0))).to_equal(69, "the lower indicator");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(1))).to_equal(69, "the upper indicator");
 		run.feed(Steps{}.down(4, 7));
 		run.settle();
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(128, "a press on the top row: main's nonPatchCablePadPressValues[7]");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(128);
+		expect(static_cast<int>(deluge::ui::test::indicator_level(0))).to_equal(128, "a press on the top row: main's nonPatchCablePadPressValues[7]");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(1))).to_equal(128);
 		run.feed(Steps{}.up(4, 7));
 	});
 
@@ -1766,7 +1767,7 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 	   "hold ends",
 	   _ {
 		const auto rings = [] {
-			return std::format("{} {}", indicator_leds::knobIndicatorLevels[0], indicator_leds::knobIndicatorLevels[1]);
+			return std::format("{} {}", deluge::ui::test::indicator_level(0), deluge::ui::test::indicator_level(1));
 		};
 		for (const bool two : {false, true}) {
 			const std::string what = two ? "range" : "pad";
@@ -1845,15 +1846,15 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		const std::string held_oled = run.last.oled;
 		// `main`'s press on row 5 sets its value, `nonPatchCablePadPressValues[5]`: 91, the knob's 27.
 		expect(held).to_equal(27, "the press's value");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the lower ring while held");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the upper ring while held");
+		expect(static_cast<int32_t>(deluge::ui::test::indicator_level(0))).to_equal(91, "the lower indicator while held");
+		expect(static_cast<int32_t>(deluge::ui::test::indicator_level(1))).to_equal(91, "the upper indicator while held");
 		run.feed(Steps{}.up(4, 5));
 		deluge::players::playBlock(*currentSong);
 		run.settle();
 		expect(shown()).to_equal(held, "the written value at the knobs' region");
 		expect(run.last.oled).to_equal(held_oled, "the screen keeps the written value");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the lower ring");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the upper ring");
+		expect(static_cast<int32_t>(deluge::ui::test::indicator_level(0))).to_equal(91, "the lower indicator");
+		expect(static_cast<int32_t>(deluge::ui::test::indicator_level(1))).to_equal(91, "the upper indicator");
 	});
 
 	// `main`'s first write on a CV clip's lane (`AutoParam::setValueForRegion`, the song stopped) sets the lane's value
@@ -1873,8 +1874,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		deluge::players::playBlock(*currentSong);
 		run.settle();
 		expect(shown()).to_equal(int32_t{55 - 64}, "main's nonPatchCablePadPressValues[3]");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(55, "the lower ring");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(55, "the upper ring");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(0))).to_equal(55, "the lower indicator");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(1))).to_equal(55, "the upper indicator");
 	});
 
 	// A redo of that first write makes the set again, which its player takes before the redo's writes, as the write
@@ -1912,8 +1913,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		deluge::players::playBlock(*currentSong);
 		run.settle();
 		expect(shown()).to_equal(int32_t{110 - 64}, "row 6's value, the range's end");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(110, "the lower ring");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(110, "the upper ring");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(0))).to_equal(110, "the lower indicator");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(1))).to_equal(110, "the upper indicator");
 	});
 
 	// `main` draws a held press's screen straight (`renderDisplay`), not through `renderOLED`, so the rings stay as the
@@ -1922,7 +1923,7 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 	// b6d9dafcd: a synth's and a CV clip's held range read rows 1 and 6 (18 and 110) through the second pad's
 	// release; a synth's held pad on row 1 reads 18 while the song plays.
 	it("keeps a held press's rings as the press set them, a range on its two ends, as main does", _ {
-		const auto ring = [](int32_t i) { return static_cast<int32_t>(indicator_leds::knobIndicatorLevels[i]); };
+		const auto indicator = [](int32_t i) { return static_cast<int32_t>(deluge::ui::test::indicator_level(i)); };
 		for (const K kind : {K::SYNTH, K::CV}) {
 			RootRun run{kind};
 			run.feed(kind == K::CV ? cv_editor() : editor());
@@ -1930,12 +1931,12 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			run.feed(Steps{}.down(2, 1).down(10, 6));
 			deluge::players::playBlock(*currentSong);
 			run.settle();
-			expect(ring(0)).to_equal(int32_t{18}, "the lower ring: row 1's value at the first pad");
-			expect(ring(1)).to_equal(int32_t{110}, "the upper ring: row 6's value at the second pad");
+			expect(indicator(0)).to_equal(int32_t{18}, "the lower indicator: row 1's value at the first pad");
+			expect(indicator(1)).to_equal(int32_t{110}, "the upper indicator: row 6's value at the second pad");
 			run.feed(Steps{}.up(10, 6));
 			run.settle();
-			expect(ring(0)).to_equal(int32_t{18}, "the lower ring with the first pad still held");
-			expect(ring(1)).to_equal(int32_t{110}, "the upper ring with the first pad still held");
+			expect(indicator(0)).to_equal(int32_t{18}, "the lower indicator with the first pad still held");
+			expect(indicator(1)).to_equal(int32_t{110}, "the upper indicator with the first pad still held");
 			run.feed(Steps{}.up(2, 1));
 		}
 		RootRun playing{K::SYNTH, true};
@@ -1943,8 +1944,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		playing.settle();
 		playing.feed(Steps{}.down(3, 1));
 		playing.settle(100);
-		expect(ring(0)).to_equal(int32_t{18}, "the lower ring: the held pad's row 1, the song playing");
-		expect(ring(1)).to_equal(int32_t{18}, "the upper ring: the held pad's row 1, the song playing");
+		expect(indicator(0)).to_equal(int32_t{18}, "the lower indicator: the held pad's row 1, the song playing");
+		expect(indicator(1)).to_equal(int32_t{18}, "the upper indicator: the held pad's row 1, the song playing");
 		playing.feed(Steps{}.up(3, 1));
 	});
 
@@ -1973,8 +1974,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		playing.feed(Steps{}.up(3, 1));
 		playing.settle(100);
 		expect(playing.last.oled).to_equal(pressed, "and after the release");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(18, "the lower ring after the release");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(18, "the upper ring after the release");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(0))).to_equal(18, "the lower indicator after the release");
+		expect(static_cast<int>(deluge::ui::test::indicator_level(1))).to_equal(18, "the upper indicator after the release");
 	});
 
 	// `main` steps a MIDI CC lane to each node's value as the playhead reaches it (`MIDIParamCollection` steps its params
