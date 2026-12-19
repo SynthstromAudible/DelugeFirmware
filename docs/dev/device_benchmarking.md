@@ -17,6 +17,14 @@ for and since when. A second run is refused with exit code 75 and the holder's n
 connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A holder that dies, or goes
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
+**What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
+`.deluge.sites` section describes, Rust `log` records, text, heartbeats and panics. `tools/deluge-events` decodes it
+against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
+(`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it, so `--until`, `--fail-on` and the
+parsers see the text lines they always did. `deluge_jlink.py --save-stream FILE` keeps the stream for decoding later.
+An image without the build-id note, built before the stream, is read as plain text. `deluge_run.py` (probe-rs) only
+loads and launches: it reads no RTT.
+
 **Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
 can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
 (`deluge_jlink.py --no-load`) to a slot-booted image that is reading the SD card has crashed it each time. The probe
@@ -166,9 +174,10 @@ script runs on the real Deluge with nobody at it:
    time and then delugemu, and prints each differing snapshot. `run --backend device` plays flows on the rig alone
    (`ui-device-record`); flows with `midi` steps (sent with `amidi` on the probe host, `--midi-port`) need it.
 
-The protocol: the device prints numbered `@` lines between its log lines on RTT channel 0 (the OLED, pad
-columns, LEDs, gold rings, flashes and PIC settings as the app sent them; `peripherals/rig_harness/wire.rs`)
-and reads command lines from down channel 0 (`input.rs`). `tools/rig_session.py`'s `DeviceSession` turns that
+The protocol: the device writes numbered `@` lines as text events in the stream on RTT up channel 0, between its
+log events (the OLED, pad columns, LEDs, gold rings, flashes and PIC settings as the app sent them;
+`peripherals/rig_harness/wire.rs`), and reads command lines from down channel 0 (`input.rs`). The session reads the
+stream through its decoder, so the `@` lines arrive as text. `tools/rig_session.py`'s `DeviceSession` turns that
 into the session `tools/ui_flows/backends/emu.py` drives, with its clock counted from when it attached. A gap in the
 numbering, a refused command or a silent device stops the run. What it cannot show as delugemu does: pads the
 PIC moves itself during a scroll animation. A run of the 18 `flows/` scripts takes about 12 minutes; a script
