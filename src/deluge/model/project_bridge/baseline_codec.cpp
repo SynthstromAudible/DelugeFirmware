@@ -153,7 +153,7 @@ project::model_map<project::OwnerId, project::NamedBaselines> installBaselines(:
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		installOutput(song, read, *output, named);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		installOutput(song, read, *output, named);
 	}
 	return named;

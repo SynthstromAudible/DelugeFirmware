@@ -166,7 +166,6 @@
 #include <etl/string.h>
 #include <hid/buttons.h>
 #include <stdint.h>
-#include <strings.h>
 
 import std;
 
@@ -260,8 +259,7 @@ namespace {
 /// song as @p context.
 void drumRecordWritten(const uint32_t& id, void* context) {
 	auto& song = *static_cast<Song*>(context);
-	for (Output* const first :
-	     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (Output* const first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type != OutputType::KIT) {
 				continue;
@@ -323,8 +321,6 @@ Song::Song() {
 	anyOutputsSoloingInArrangement = false;
 
 	live.media.first_output = nullptr;
-	live.media.first_hibernating_instrument = nullptr;
-	live.media.hibernating_midi_instrument = nullptr;
 
 	persistentView.lastClipInstanceEnteredStartPos = -1;
 	persistentView.arrangerAutoScrollModeActive = false;
@@ -411,7 +407,7 @@ Song::~Song() {
 	deluge::channel::forget_recording_changes_of(*this); // nor what a take of it changed
 	deluge::channel::forget_dropped_clips();             // nor a discard of a clip it frees with itself
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
-	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
+	    || anySoundRegistered(live.parked.parked().head())) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
 	}
 
@@ -432,9 +428,7 @@ Song::~Song() {
 	deleteAllBackedUpParamManagers();
 
 	deleteAllOutputs(&live.media.first_output);
-	deleteAllOutputs((Output**)&live.media.first_hibernating_instrument);
-
-	deleteHibernatingMIDIInstrument();
+	live.parked.let_go_all(*this);
 }
 
 #include "host/chains/params.h"
@@ -541,11 +535,7 @@ void Song::setupDefault() {
 	takeSongBaselines();
 }
 
-/// Report a splice of this song's output or hibernation list to the structural-edit probe. Every splice runs inside an
-/// AudioExcludedSection, so the render never walks a half-relinked list. Only the current song's lists are walked by
-/// the render, so a splice to any other song (one being built by a load, or torn down at reclaim)
-/// is not counted. The MIDI mapping index offers only playing outputs' bindings, so a splice marks it stale.
-static void noteOutputListEdit(const Song* song) {
+void noteOutputListEdit(const Song* song) {
 	if (song == currentSong) {
 		deluge::noteStructuralEdit(deluge::StructuralContainer::OUTPUT_LIST);
 		deluge::markMappingIndexStale();
@@ -2768,8 +2758,7 @@ void Song::deleteSoundsWhichWontSound() {
 		}
 	}
 
-	deleteAllOutputs((Output**)&live.media.first_hibernating_instrument);
-	deleteHibernatingMIDIInstrument();
+	live.parked.let_go_all(*this);
 
 	// Can't delete the ones with no Clips, cos these might be needed by their ModControllables
 	deleteAllBackedUpParamManagersWithClips();
@@ -4106,7 +4095,7 @@ void Song::moveInstrumentToHibernationList(Instrument* instrument) {
 	removeOutputFromMainList(instrument);
 
 	if (instrument->type == OutputType::MIDI_OUT) {
-		setHibernatingMIDIInstrument((MIDIInstrument*)instrument);
+		live.parked.keep_spare_midi(*static_cast<MIDIInstrument*>(instrument));
 	}
 	else {
 		addInstrumentToHibernationList(instrument);
@@ -4114,31 +4103,11 @@ void Song::moveInstrumentToHibernationList(Instrument* instrument) {
 }
 
 void Song::addInstrumentToHibernationList(Instrument* instrument) {
-	instrument->prepareForHibernationOrDeletion();
-	{
-		AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-		noteOutputListEdit(this);
-		instrument->next = live.media.first_hibernating_instrument;
-		live.media.first_hibernating_instrument = instrument;
-	}
-	instrument->setActiveClip(nullptr); // Just be sure!
-	instrument->inValidState = false;
+	live.parked.park(*this, *instrument);
 }
 
 void Song::removeInstrumentFromHibernationList(Instrument* instrument) {
-
-	// Remove the Instrument from the list of Instruments of this type
-	Instrument** prevPointer;
-	for (prevPointer = &live.media.first_hibernating_instrument; *prevPointer != instrument;
-	     prevPointer = (Instrument**)&(*prevPointer)->next) {
-		if (*prevPointer == nullptr) {
-			return; // Shouldn't be necessary, but better to safeguard
-		}
-	}
-
-	AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-	noteOutputListEdit(this);
-	*prevPointer = (Instrument*)instrument->next;
+	(void)live.parked.unpark(*this, *instrument);
 }
 
 void Song::deleteOrHibernateOutputIfNoClips(Output* output) {
@@ -4155,33 +4124,7 @@ void Song::deleteOrHibernateOutputIfNoClips(Output* output) {
 }
 
 void Song::deleteHibernatingInstrumentWithSlot(OutputType outputType, char const* name) {
-
-	// Remove the Instrument from the list of Instruments of this type
-	Instrument** prevPointer = &live.media.first_hibernating_instrument;
-	while (true) {
-		Instrument* instrument = *prevPointer;
-
-		if (instrument == nullptr) {
-			return; // Shouldn't be necessary, but better to safeguard
-		}
-
-		if (instrument->type == outputType) {
-
-			if (!strcasecmp(name, instrument->name.c_str())) {
-				{
-					AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-					noteOutputListEdit(this);
-					*prevPointer = (Instrument*)instrument->next;
-				}
-
-				deleteOutput(instrument);
-
-				return;
-			}
-		}
-
-		prevPointer = (Instrument**)&instrument->next;
-	}
+	live.parked.let_go_named(*this, outputType, name);
 }
 
 void Song::markAllInstrumentsAsEdited() {
@@ -4224,7 +4167,7 @@ Instrument* Song::getInstrumentFromPresetSlot(OutputType outputType, int32_t cha
 	}
 
 	if (searchHibernating) {
-		for (Output* thisOutput = live.media.first_hibernating_instrument; thisOutput; thisOutput = thisOutput->next) {
+		for (Output* thisOutput : live.parked.wakeable()) {
 			bool match = thisOutput->matchesPreset(outputType, channel, channelSuffix, name, dirPath);
 			if (match) {
 				return (Instrument*)thisOutput;
@@ -4780,32 +4723,8 @@ bool Song::isOutputActiveInArrangement(Output* output) {
 	        || (!getAnyOutputsSoloingInArrangement() && !output->mutedInArrangementMode));
 }
 
-void Song::setHibernatingMIDIInstrument(MIDIInstrument* newInstrument) {
-	deleteHibernatingMIDIInstrument();
-
-	live.media.hibernating_midi_instrument = newInstrument;
-}
-
-void Song::deleteHibernatingMIDIInstrument() {
-	if (live.media.hibernating_midi_instrument) {
-		void* toDealloc = dynamic_cast<void*>(live.media.hibernating_midi_instrument);
-		live.media.hibernating_midi_instrument->~MIDIInstrument();
-		delugeDealloc(toDealloc);
-		live.media.hibernating_midi_instrument = nullptr;
-	}
-}
-
 MIDIInstrument* Song::grabHibernatingMIDIInstrument(int32_t channel, int32_t channelSuffix) {
-	MIDIInstrument* toReturn = live.media.hibernating_midi_instrument;
-	live.media.hibernating_midi_instrument = nullptr;
-	if (toReturn) {
-		toReturn->setActiveClip(nullptr, PgmChangeSend::NEVER); // Not really necessary?
-		toReturn->inValidState = false;
-
-		toReturn->setChannel(channel);
-		toReturn->setChannelSuffix(channelSuffix);
-	}
-	return toReturn;
+	return live.parked.take_spare_midi(channel, channelSuffix);
 }
 
 void Song::stopAllMIDIAndGateNotesPlaying() {
@@ -4855,8 +4774,8 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 	}
 
 	// And hibernating Instruments
-	for (Instrument* thisInstrument = live.media.first_hibernating_instrument; thisInstrument;
-	     thisInstrument = (Instrument*)thisInstrument->next) {
+	for (Output* parkedOutput : live.parked.parked()) {
+		auto* thisInstrument = static_cast<Instrument*>(parkedOutput);
 		if (thisInstrument->type != OutputType::SYNTH && thisInstrument->type != OutputType::KIT) {
 			continue;
 		}
@@ -6386,9 +6305,11 @@ void Song::setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity) {
 		}
 	}
 
-	for (Instrument* instrument = live.media.first_hibernating_instrument; instrument;
-	     instrument = (Instrument*)instrument->next) {
-		instrument->setDefaultVelocity(newDefaultVelocity);
+	for (Output* output : live.parked.parked()) {
+		if (output->type == OutputType::AUDIO) {
+			continue;
+		}
+		static_cast<Instrument*>(output)->setDefaultVelocity(newDefaultVelocity);
 	}
 }
 

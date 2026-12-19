@@ -1147,7 +1147,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		// A kit preset change under the take: the edited kit hibernates with its rows, under their own ids.
 		k.song.instrument->editedByUser = true;
 		k.song.song->replaceInstrument(k.song.instrument, loose_kit(*k.song.song));
-		expect(k.song.song->live.media.first_hibernating_instrument).to_equal(k.song.instrument);
+		expect(k.song.song->live.parked.parked().head()).to_equal(k.song.instrument);
 		rec->status = RecorderStatus::COMPLETE;
 		k.shell.tick(10);
 		expect(recorder_scene().recording()).to_be_false();
@@ -1231,7 +1231,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		r.song.instrument->editedByUser = true;
 		SoundInstrument* replacement = loose_synth(*r.song.song);
 		r.song.song->replaceInstrument(r.song.instrument, replacement);
-		expect(r.song.song->live.media.first_hibernating_instrument).to_equal(r.song.instrument);
+		expect(r.song.song->live.parked.parked().head()).to_equal(r.song.instrument);
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
 		expect(r.on_stack()).to_be_false();

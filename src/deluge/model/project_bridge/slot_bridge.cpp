@@ -136,8 +136,7 @@ std::optional<deluge::project::SlotAddress> slotAddressOf(::Sound& sound) {
 			return sound;
 		}
 	}
-	for (Instrument* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
-	     sleeping = static_cast<Instrument*>(sleeping->next)) {
+	for (Output* sleeping : song.live.parked.parked()) {
 		if (::Sound* sound = soundIn(*sleeping, address)) {
 			return sound;
 		}
@@ -314,8 +313,7 @@ void recordLoadedSounds(::Song& song) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		recordLoadedOutput(*output, song);
 	}
-	for (Output* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
-	     sleeping = sleeping->next) {
+	for (Output* sleeping : song.live.parked.parked()) {
 		recordLoadedOutput(*sleeping, song);
 	}
 }

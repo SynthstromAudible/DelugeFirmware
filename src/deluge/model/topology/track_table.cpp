@@ -423,8 +423,7 @@ bool track_table_agrees(const ::Song& song) noexcept {
 		}
 	}
 	// A hibernating kit holds its rows itself
-	for (const Output* output = song.live.media.first_hibernating_instrument; output != nullptr;
-	     output = output->next) {
+	for (const Output* output : song.live.parked.parked()) {
 		if (output->type == OutputType::KIT && !own_rows_agree(static_cast<const ::Kit&>(*output))) {
 			return false;
 		}

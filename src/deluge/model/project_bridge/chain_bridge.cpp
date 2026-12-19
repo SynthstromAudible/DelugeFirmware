@@ -108,8 +108,7 @@ void forEachOutput(::Song& song, F&& f) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		f(*output);
 	}
-	for (Output* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
-	     sleeping = sleeping->next) {
+	for (Output* sleeping : song.live.parked.parked()) {
 		f(*sleeping);
 	}
 }

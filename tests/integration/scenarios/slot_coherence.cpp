@@ -139,8 +139,7 @@ int32_t ownControlsIncoherent(::Song& song, const char* leg, const char* label) 
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		visit(*output);
 	}
-	for (Output* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
-	     sleeping = sleeping->next) {
+	for (Output* sleeping = song.live.parked.parked().head(); sleeping != nullptr; sleeping = sleeping->next) {
 		visit(*sleeping);
 	}
 	check(&song.live.master_channel, "song");
@@ -251,8 +250,8 @@ std::string chainDifference(const deluge::model::EffectsOwner& owner, const delu
 } // namespace
 
 std::string chainIncoherence(::Song& song) {
-	for (const Output* output : std::initializer_list<const Output*>{song.live.media.first_output,
-	                                                                 song.live.media.first_hibernating_instrument}) {
+	for (const Output* output :
+	     std::initializer_list<const Output*>{song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (; output != nullptr; output = output->next) {
 			if ((output->type != OutputType::KIT && output->type != OutputType::AUDIO) || !output->id()) {
 				continue;
@@ -548,8 +547,7 @@ int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		forEachSound(*output, check);
 	}
-	for (Output* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
-	     sleeping = sleeping->next) {
+	for (Output* sleeping = song.live.parked.parked().head(); sleeping != nullptr; sleeping = sleeping->next) {
 		forEachSound(*sleeping, check);
 	}
 	if (checks.controls) {

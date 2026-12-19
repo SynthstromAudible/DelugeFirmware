@@ -264,8 +264,7 @@ constexpr std::array kSourceIds{instruments::classic::SourceId::A, instruments::
 /// Each bound Sound of @p song: a synth instrument's, or a kit's sound drum's, live or hibernating.
 template <typename F>
 void forEachBoundSound(Song& song, F&& f) {
-	for (Output* first :
-	     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (Output* o = first; o != nullptr; o = o->next) {
 			if (o->type == OutputType::SYNTH) {
 				Sound* sound = static_cast<SoundInstrument*>(o);

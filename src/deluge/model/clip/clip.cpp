@@ -131,7 +131,7 @@ bool outputIsInSong(Song const& song, Output const* output) {
 			return true;
 		}
 	}
-	for (Output const* o = song.live.media.first_hibernating_instrument; o != nullptr; o = o->next) {
+	for (Output const* o : song.live.parked.parked()) {
 		if (o == output) {
 			return true;
 		}

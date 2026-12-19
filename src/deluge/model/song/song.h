@@ -421,8 +421,6 @@ public:
 	Clip* getLongestActiveClipWithMultipleOrFactorLength(int32_t targetLength, bool revertToAnyActiveClipIfNone = true,
 	                                                     Clip* excludeClip = nullptr);
 	int32_t getOutputIndex(Output* output);
-	void setHibernatingMIDIInstrument(MIDIInstrument* newInstrument);
-	void deleteHibernatingMIDIInstrument();
 	MIDIInstrument* grabHibernatingMIDIInstrument(int32_t newSlot, int32_t newSubSlot);
 	/// @brief The first row of @p kit's clips playing @p drum now (InstrumentClip::row_playing): the one holding its
 	/// params.
@@ -636,6 +634,12 @@ private:
 };
 
 extern Song* currentSong;
+
+/// @brief Report a splice of @p song's output list or pool to the structural-edit probe. Every splice runs inside an
+/// AudioExcludedSection, so the render never walks a half-relinked list. Only the current song's lists are walked by
+/// the render, so a splice to any other song (one being built by a load, or torn down at reclaim) is not counted. The
+/// MIDI mapping index offers only playing outputs' bindings, so a splice marks it stale.
+void noteOutputListEdit(const Song* song);
 
 /// @brief Pins the colour seed (see `deluge::pin_colour_seed`) and gives it to the current song, if there is one.
 ///        Apart from `deluge_seed_noise`, so varying the audio's seed never moves a colour.

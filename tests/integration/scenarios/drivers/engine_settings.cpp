@@ -908,7 +908,7 @@ int magnitudeLeg(Song& song) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		collectBoundSounds(*output, sounds);
 	}
-	for (Instrument* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
+	for (Instrument* sleeping = static_cast<Instrument*>(song.live.parked.parked().head()); sleeping != nullptr;
 	     sleeping = static_cast<Instrument*>(sleeping->next)) {
 		collectBoundSounds(*sleeping, sounds);
 	}
@@ -964,7 +964,7 @@ int magnitudeLeg(Song& song) {
 /// edited instrument hibernates it) keeps its slot, and its settings' Edits reach it there. 0 when each holds, else 3
 /// after printing the first that does not.
 int hibernationLeg(Song& song) {
-	for (Instrument* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
+	for (Instrument* sleeping = static_cast<Instrument*>(song.live.parked.parked().head()); sleeping != nullptr;
 	     sleeping = static_cast<Instrument*>(sleeping->next)) {
 		if (sleeping->type == OutputType::SYNTH || sleeping->type == OutputType::KIT) {
 			return 0; // the song's own hibernating sound had every leg
@@ -982,7 +982,7 @@ int hibernationLeg(Song& song) {
 	song.addOutput(synth);
 	synth->editedByUser = true;
 	song.deleteOrHibernateOutput(synth);
-	if (song.live.media.first_hibernating_instrument != synth) {
+	if (song.live.parked.parked().head() != synth) {
 		std::fprintf(io.err, "hibernation: the synth did not hibernate\n");
 		return 3;
 	}
@@ -1208,7 +1208,7 @@ int engine_settings_run(int argc, char** argv, Io driverIo) {
 				return r;
 			}
 		}
-		for (Instrument* sleeping = song->live.media.first_hibernating_instrument; sleeping != nullptr;
+		for (Instrument* sleeping = static_cast<Instrument*>(song->live.parked.parked().head()); sleeping != nullptr;
 		     sleeping = static_cast<Instrument*>(sleeping->next)) {
 			if (int r = expectBound(*sleeping, "hibernating")) {
 				return r;

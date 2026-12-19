@@ -911,7 +911,7 @@ std::string hibernationLeg(Stage& s) {
 	matches(true, "playing");
 	kit->editedByUser = true;
 	s.song.deleteOrHibernateOutput(kit);
-	if (what.empty() && s.song.live.media.first_hibernating_instrument != kit) {
+	if (what.empty() && s.song.live.parked.parked().head() != kit) {
 		what = "the kit did not hibernate";
 	}
 	matches(false, "hibernated");
@@ -1955,7 +1955,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 	static_cast<Kit*>(sleeper)->addDrum(StorageManager::createNewDrum(DrumType::GATE), &song);
 	sleeper->editedByUser = true;
 	song.deleteOrHibernateOutput(sleeper);
-	if (song.live.media.first_hibernating_instrument != sleeper) {
+	if (song.live.parked.parked().head() != sleeper) {
 		std::fprintf(io.err, "MAPPING-DISPATCH FAIL the kit did not hibernate\n");
 		return 1;
 	}
@@ -1969,8 +1969,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 	}
 	f.owners.push_back({ControlsAddress::Kind::SONG, 0});
 	f.ownerIsSound.push_back(false);
-	for (Output* first :
-	     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (Output* o = first; o != nullptr; o = o->next) {
 			f.outputIds.push_back(*o->id());
 			if (o->type == OutputType::SYNTH || o->type == OutputType::KIT || o->type == OutputType::AUDIO) {

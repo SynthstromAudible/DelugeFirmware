@@ -70,22 +70,25 @@ int name_order(const char* a, const char* b, bool note_names) {
 	if (!type.has_value() || currentSong == nullptr) {
 		return true;
 	}
-	for (const bool hibernating : {false, true}) {
-		Output* output =
-		    hibernating ? currentSong->live.media.first_hibernating_instrument : currentSong->live.media.first_output;
-		for (; output != nullptr; output = output->next) {
-			if (output->type != *type) {
-				continue;
-			}
-			auto* const instrument = static_cast<Instrument*>(output);
-			if (instrument->dirPath != dir) {
-				continue;
-			}
-			// A hibernating instrument is out of the song, as main's `FileItem::setupWithInstrument` lists it.
-			if (!listing.add(instrument->name + ".XML", false, /*in_song=*/!hibernating, instrument->mightExistOnCard,
-			                 storage::browse::listing_id_of(instrument))) {
-				return false;
-			}
+	// A hibernating instrument is out of the song, as main's `FileItem::setupWithInstrument` lists it; one an undo step
+	// holds is not listed at all
+	const auto add = [&](Output* output, bool in_song) {
+		if (output->type != *type) {
+			return true;
+		}
+		auto* const instrument = static_cast<Instrument*>(output);
+		return instrument->dirPath != dir
+		       || listing.add(instrument->name + ".XML", false, in_song, instrument->mightExistOnCard,
+		                      storage::browse::listing_id_of(instrument));
+	};
+	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		if (!add(output, true)) {
+			return false;
+		}
+	}
+	for (Output* output : currentSong->live.parked.wakeable()) {
+		if (!add(output, false)) {
+			return false;
 		}
 	}
 	return true;

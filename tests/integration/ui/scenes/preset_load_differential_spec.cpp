@@ -264,7 +264,7 @@ std::string song_digest(const SongScope& s) {
 		outputs += (outputs.empty() ? "" : ", ") + output_name(o);
 	}
 	std::string hibernating;
-	for (const Output* o = currentSong->live.media.first_hibernating_instrument; o != nullptr; o = o->next) {
+	for (const Output* o = currentSong->live.parked.parked().head(); o != nullptr; o = o->next) {
 		hibernating += (hibernating.empty() ? "" : ", ") + output_name(o);
 	}
 	std::string row;

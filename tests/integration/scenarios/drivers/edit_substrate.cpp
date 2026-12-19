@@ -1270,7 +1270,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 	deluge::bridge::hold_params(*newSynth, nullptr, &newParams, true);
 	oldSynth->editedByUser = true; // so it hibernates, keeping its record
 	ctx.song.replaceInstrument(oldSynth, newSynth);
-	check(ctx.song.live.media.first_hibernating_instrument == oldSynth, "handover: the old synth hibernates");
+	check(ctx.song.live.parked.parked().head() == oldSynth, "handover: the old synth hibernates");
 	check(deluge::harness::soundIncoherence(*static_cast<SoundInstrument*>(newSynth), ctx.song).empty(),
 	      "handover: the new synth's record holds the knob");
 	if (const auto newAddress = deluge::bridge::controlsAddressOf(*static_cast<SoundInstrument*>(newSynth))) {

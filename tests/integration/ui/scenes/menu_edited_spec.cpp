@@ -342,7 +342,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		nullifyUIs();
 		Instrument* edited = fx.instrument;
 		fx.song->replaceInstrument(edited, loose_synth(*fx.song)); // `Song::replaceInstrument`, a preset scroll's
-		expect(fx.song->live.media.first_hibernating_instrument).to_equal(edited);
+		expect(fx.song->live.parked.parked().head()).to_equal(edited);
 	});
 
 	it("deletes an unedited synth on a preset change, the control", _ {
@@ -355,7 +355,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		spec::GlobalGuestGuard::empty_guest_stack();
 		nullifyUIs();
 		fx.song->replaceInstrument(fx.instrument, loose_synth(*fx.song));
-		expect(fx.song->live.media.first_hibernating_instrument).to_be_null();
+		expect(fx.song->live.parked.parked().head()).to_be_null();
 	});
 });
 describe menu_edited_rule("menu::select_turn_edits_instrument, MenuItem::selectEncoderActionEditsInstrument", $ {
