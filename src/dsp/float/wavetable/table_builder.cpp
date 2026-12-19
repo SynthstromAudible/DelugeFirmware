@@ -71,6 +71,7 @@ ScratchSizes scratch_sizes(Source source, Kind kind) {
 		weights = rank * (source.cycles + frames);
 		block = frame_block_floats(static_cast<uint32_t>(rank), source.cycles);
 		// A rotating band whose harmonics stop below the cutoff maps its frames again, frames to frames.
+#pragma clang loop vectorize(disable) interleave(disable) // sizes once a table: nothing to gain
 		for (std::size_t b = 0; kind == Kind::ROTATING && b < kSawBands; ++b) {
 			const std::size_t top = top_harmonic(b);
 			if (static_cast<f32>(top) < cutoff) {
