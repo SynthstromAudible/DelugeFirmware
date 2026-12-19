@@ -3,6 +3,12 @@
 ///        the pool keeps for it, a track it removes parks its output, the list takes the order record's order, and the
 ///        topology's refresh reads only devices, never the list's membership or order.
 
+#include "memory/heaps.h"
+#include "model/drum/gate_drum.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/track_edits.h"
+#include "model/instrument/kit.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/output_pool.h"
@@ -156,6 +162,26 @@ describe track_reconciler("the output list following the song's records", $ {
 			ids.push_back(std::to_underlying(Scope::id_of(output)));
 		}
 		expect(track_ids(song)).to_equal(ids);
+	});
+
+	it("keeps a deleted kit's rows, the ones its track held, its own", _ {
+		Scope scope;
+		ParamManagerForTimeline params;
+		auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
+		deluge::bridge::hold_params(kit, nullptr, &params, true);
+		kit->editedByUser = true; // an edited kit stays parked when no step holds it
+		kit->addDrum(new (deluge::memory::alloc_fast(sizeof(GateDrum))) GateDrum());
+		scope.s().addOutput(kit, false);
+		kit->addDrum(new (deluge::memory::alloc_fast(sizeof(GateDrum))) GateDrum()); // a row only the track's record holds
+		expect(kit->rows_view().rows.size()).to_equal(std::size_t{2});
+		deluge::edits::Context ctx{scope.s(), scope.s().project};
+		deluge::edits::DeleteTrack remove{Scope::id_of(kit)};
+		expect(deluge::edits::apply(ctx, remove, nullptr)).to_equal(Error::NONE);
+		expect(scope.s().live.parked.find(Scope::id_of(kit))).to_equal(static_cast<Output*>(kit));
+		if (scope.s().live.parked.find(Scope::id_of(kit)) == nullptr) {
+			return; // let go of: nothing left to read
+		}
+		expect(kit->own_rows().rows.size()).to_equal(std::size_t{2});
 	});
 });
 // clang-format on

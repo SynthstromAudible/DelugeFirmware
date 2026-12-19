@@ -77,7 +77,11 @@ void relink(::Song& song, std::span<Output* const> outputs) {
 
 void reconcile_tracks(::Song& song) {
 	TrackListState& state = song.live.track_list;
-	if (song.isReadingFromFile() || state.holds > 0 || settled(song)) {
+	if (song.isReadingFromFile() || state.holds > 0) {
+		return;
+	}
+	if (settled(song)) {
+		state.released.clear(); // nothing left the list
 		return;
 	}
 	std::vector<Output*> listed = listed_outputs(song);
@@ -132,7 +136,9 @@ void reconcile_tracks(::Song& song) {
 		// The engine half of a removal, once the output is off the list: a kit's rows are read through its track while
 		// it is listed, and reading them there would seed the track again
 		for (Output* output : leaving) {
-			song.releaseFromList(*output, true);
+			if (!std::ranges::contains(state.released, output)) {
+				song.releaseFromList(*output, true);
+			}
 			song.live.parked.hand_in(*output);
 		}
 		if (!leaving.empty()) {
@@ -140,10 +146,12 @@ void reconcile_tracks(::Song& song) {
 		}
 	}
 	state.built = std::move(wanted);
+	state.released.clear();
 }
 
 void note_list_built(::Song& song) {
 	song.live.track_list.built = listed_outputs(song);
+	song.live.track_list.released.clear();
 }
 
 TrackListHold::TrackListHold(::Song& song) : song_{song} {

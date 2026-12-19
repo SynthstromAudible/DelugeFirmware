@@ -33,6 +33,10 @@ struct TrackListState {
 	int32_t holds{0};
 	/// Lists found spliced behind the records' back (a debug build freezes on the first).
 	uint32_t desyncs{0};
+	/// Outputs whose engine half a caller let go of before their tracks went (Song::releaseFromList, with its own
+	/// choice of auditioning and while a kit's rows could still be read from its track): the reconciler lets go of
+	/// them no second time. Emptied at each run's end.
+	std::vector<Output*> released;
 };
 
 /// @brief [interaction] Makes @p song's output list follow its records: the list becomes the topology's tracks in

@@ -62,6 +62,7 @@ std::expected<Inverse, Error> DeleteTrack::apply(Context& ctx) {
 		model::RecordOperation operation{ctx.song}; // the list follows the track at its end, inside this Edit's frame
 		writes::clear(ctx, *output);                // none of its instances plays a clip, so none is lost
 		ctx.song.clearRecordingFromReferencesTo(output); // their records, in this Edit's step
+		ctx.song.releaseFromList(*output, true);         // a kit's rows its own, read while its track is there
 		ctx.model.topology.remove_track(id_);
 	}
 	return Inverse{};

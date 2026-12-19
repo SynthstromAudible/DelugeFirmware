@@ -1883,10 +1883,11 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	second->setId(first->id().value_or(0));
 	deluge::bridge::mark_topology_dirty(); // a later id changes no list: the test notes it to republish
 	const model::TopologySnapshot* whole = model::published_topology();
-	const uint32_t incomplete_before = model::incomplete_publishes();
 	deluge::bridge::refresh_topology_if_dirty();
-	check(model::render_topology(ctx.song) == whole && model::incomplete_publishes() == incomplete_before + 1,
-	      "render topology: a snapshot naming one output twice and another not at all is not published");
+	// The records keep both tracks (they, not the list, are the song's tracks): the second names an id no output holds
+	// now, so no snapshot is built, and the render keeps the whole one
+	check(model::render_topology(ctx.song) == whole,
+	      "render topology: a snapshot whose track names no output the song holds is not published");
 	second->setId(second_id);
 	for (Instrument* instrument : {first, second}) {
 		ctx.song.removeOutputFromMainList(instrument);

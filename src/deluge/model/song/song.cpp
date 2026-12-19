@@ -3845,6 +3845,7 @@ void Song::moveOutput(Output* output, int32_t direction) {
 }
 
 void Song::releaseFromList(Output& output, bool stopAuditioning) {
+	live.track_list.released.push_back(&output); // the reconciler lets go of it no second time
 	if (stopAuditioning) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		output.stopAnyAuditioning(setupModelStackWithSong(modelStackMemory, this));
