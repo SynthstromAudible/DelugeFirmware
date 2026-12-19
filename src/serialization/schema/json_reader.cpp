@@ -146,6 +146,19 @@ void JsonReader::note_held() {
 	peak_ = std::max(peak_, held);
 }
 
+bool JsonReader::read_to_end() {
+	skip();
+	while (!frames_.empty()) {
+		if (frames_.back().list) {
+			while (next_item()) {}
+		}
+		else {
+			while (next_key()) {}
+		}
+	}
+	return done();
+}
+
 bool JsonReader::done() {
 	if (error_ || !frames_.empty() || pending_ != Token::End) {
 		return false;

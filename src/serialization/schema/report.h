@@ -3,6 +3,8 @@
 /// @file
 /// @brief What a decode did that the document did not say, and why a document could not be read.
 
+#include "serialization/parse_json.h"
+
 import std.compat;
 
 namespace deluge::serialization::schema {
@@ -46,9 +48,11 @@ struct LoadError {
 		DuplicateId,     ///< two items of an id-keyed list with one id
 		BadPluginState,  ///< a plugin node that is not one
 		NoCallerContext, ///< a value whose codec reads through a caller context the walk does not carry
+		Malformed,       ///< the text is not a JSON document; `at` says where it stops being one
 	};
 	Kind kind;
 	std::string path;
+	std::optional<ParseError> at = std::nullopt; ///< where the text stops being JSON, for Malformed alone
 	bool operator==(const LoadError&) const = default;
 };
 

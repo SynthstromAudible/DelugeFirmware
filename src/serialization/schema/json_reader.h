@@ -43,6 +43,10 @@ public:
 	/// but whitespace. It reads to the end of the source to see; text after the root sets the error at its first byte.
 	[[nodiscard]] bool done();
 
+	/// @brief Read past whatever of the document is left unread, then say whether it was read whole and is JSON, as
+	/// done() does: for a walk that stopped early, which still learns whether the text was JSON.
+	[[nodiscard]] bool read_to_end();
+
 	/// @brief The most the reader has held at once, in bytes: its frames' and buffers' capacities. The source's chunk
 	/// is the source's, and a value() tree the caller's.
 	[[nodiscard]] std::size_t peak_bytes() const { return peak_; }

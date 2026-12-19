@@ -4,11 +4,13 @@
 /// @brief The typed entry points: a record written to and read from a Value tree through its schema.
 
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/traversal.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
 #include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
 #include <cassert>
@@ -19,72 +21,89 @@ namespace deluge::serialization::schema {
 namespace detail {
 
 template <typename R>
-[[nodiscard]] Value encode_in(Schema<R> schema, const R& record, const WalkContext& context) {
-	ValueWriter out;
+void encode_in(Schema<R> schema, const R& record, Writer& out, const WalkContext& context) {
 	encode_record(*schema.desc, &record, out, context);
-	return std::move(out).take();
 }
 
 template <typename R>
-[[nodiscard]] std::expected<Loaded<R>, LoadError> decode_in(Schema<R> schema, const Value& document,
-                                                            WalkContext context, R onto) {
-	ValueReader in{document};
+[[nodiscard]] std::expected<Loaded<R>, LoadError> decode_in(Schema<R> schema, Reader& in, WalkContext context, R onto) {
 	if (auto done = decode_record(*schema.desc, &onto, in, context); !done) {
 		return std::unexpected(std::move(done.error()));
 	}
 	return Loaded<R>{std::move(onto), std::move(context).take_report()};
 }
 
+template <typename R>
+[[nodiscard]] Value encode_tree(Schema<R> schema, const R& record, const WalkContext& context) {
+	ValueWriter out;
+	encode_in(schema, record, out, context);
+	return std::move(out).take();
+}
+
 } // namespace detail
 
-/// @brief @p record as a Value tree, with no caller context: for a schema that needs none (needs_caller()). A debug
-/// build stops on one that does; a release build writes its plugin nodes and caller-taking scalars as null.
-/// @tparam R The record type.
-/// @param schema Its schema.
+/// @brief Write @p record through @p out, a schema that needs no caller context.
+/// @param schema The record's schema.
 /// @param record The record.
-/// @return The record's tree.
+/// @param out Where it is written: a tree, or a stream.
+template <typename R>
+void encode(Schema<R> schema, const R& record, Writer& out) {
+	assert(!needs_caller(*schema.desc) && "a schema that needs a caller context is encoded through one");
+	detail::encode_in(schema, record, out, WalkContext{});
+}
+
+/// @brief Write @p record through @p out, its codecs and plugins reading @p caller.
+template <typename R, typename C>
+requires(!std::derived_from<C, Writer>)
+void encode(Schema<R> schema, const R& record, Writer& out, const C& caller) {
+	detail::encode_in(schema, record, out, WalkContext{caller});
+}
+
+/// @brief Read a record of @p schema from @p in onto @p onto.
+/// @param schema The record's schema.
+/// @param in Where it is read: a tree, or a stream.
+/// @param onto The record the document's keys are read onto (its other members are kept).
+/// @return The record and what its decode did, or the error that stopped it.
+template <typename R>
+[[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, Reader& in, R onto = R{}) {
+	return detail::decode_in(schema, in, WalkContext{}, std::move(onto));
+}
+
+/// @brief Read a record of @p schema from @p in onto @p onto, its codecs and plugins reading @p caller.
+template <typename R, typename C>
+requires(!std::same_as<C, R>)
+[[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, Reader& in, const C& caller, R onto = R{}) {
+	return detail::decode_in(schema, in, WalkContext{caller}, std::move(onto));
+}
+
+/// @brief The tree of @p record, a schema that needs no caller context.
 template <typename R>
 [[nodiscard]] Value encode(Schema<R> schema, const R& record) {
 	assert(!needs_caller(*schema.desc) && "a schema that needs a caller context is encoded through one");
-	return detail::encode_in(schema, record, WalkContext{});
+	return detail::encode_tree(schema, record, WalkContext{});
 }
 
-/// @brief @p record as a Value tree, its plugin nodes written through @p caller.
-/// @tparam R The record type.
-/// @tparam C The caller context's type, as the schema's plugins take it.
-/// @param schema Its schema.
-/// @param record The record.
-/// @param caller The caller's context.
-/// @return The record's tree.
+/// @brief The tree of @p record, its codecs and plugins reading @p caller.
 template <typename R, typename C>
+requires(!std::derived_from<C, Writer>)
 [[nodiscard]] Value encode(Schema<R> schema, const R& record, const C& caller) {
-	return detail::encode_in(schema, record, WalkContext{caller});
+	return detail::encode_tree(schema, record, WalkContext{caller});
 }
 
-/// @brief The record @p document holds, with no caller context: a plugin node is refused.
-/// @tparam R The record type.
-/// @param schema   Its schema.
-/// @param document The record's tree.
-/// @param onto     The values a key the document lacks keeps (a kind's own defaults, for one).
-/// @return The record and what its decode did that the document did not say; or why it could not be read.
+/// @brief Read a record of @p schema from the tree @p document onto @p onto.
 template <typename R>
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, const Value& document, R onto = R{}) {
-	return detail::decode_in(schema, document, WalkContext{}, std::move(onto));
+	ValueReader in{document};
+	return detail::decode_in(schema, in, WalkContext{}, std::move(onto));
 }
 
-/// @brief The record @p document holds, its plugin nodes read through @p caller.
-/// @tparam R The record type.
-/// @tparam C The caller context's type, as the schema's plugins take it.
-/// @param schema   Its schema.
-/// @param document The record's tree.
-/// @param caller   The caller's context.
-/// @param onto     The values a key the document lacks keeps (a kind's own defaults, for one).
-/// @return The record and what its decode did that the document did not say; or why it could not be read.
+/// @brief Read a record of @p schema from the tree @p document onto @p onto, its codecs and plugins reading @p caller.
 template <typename R, typename C>
 requires(!std::same_as<C, R>)
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, const Value& document, const C& caller,
                                                          R onto = R{}) {
-	return detail::decode_in(schema, document, WalkContext{caller}, std::move(onto));
+	ValueReader in{document};
+	return detail::decode_in(schema, in, WalkContext{caller}, std::move(onto));
 }
 
 } // namespace deluge::serialization::schema
