@@ -6,13 +6,14 @@ pub mod args;
 pub mod device_site;
 pub mod format;
 pub mod render;
+pub mod stream;
 
 #[cfg(feature = "c_abi")]
 pub mod abi;
 
 pub use args::{ArgType, Value, decode_args};
 pub use format::{FormatError, Hint, Piece, parse};
-pub use render::{field, render_json, render_text};
+pub use render::{field, json_string, render_json, render_text};
 
 /// A call site's record: what its frames' argument bytes mean.
 #[derive(Clone, Copy, Debug)]
