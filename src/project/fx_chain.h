@@ -18,6 +18,10 @@
 #pragma once
 
 #include "plugin/state_handle.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
 import std.compat;
@@ -59,6 +63,13 @@ struct ChainCodec {
 	/// Writes @p chain's entries into @p element, in the order an owner element holds them, its sync levels relative
 	/// to @p tick_magnitude.
 	void (*encode)(const FxChain& chain, serialization::Value& element, int32_t tick_magnitude) = nullptr;
+	/// Writes @p chain's node entries (a record) in stream, its sync levels relative to @p tick_magnitude.
+	void (*write_entries)(const FxChain& chain, serialization::schema::Writer& out, int32_t tick_magnitude) = nullptr;
+	/// The chain of @p home a node's entries hold, read in stream onto a new owner's chain, its sync levels relative to
+	/// @p tick_magnitude; or why the entries could not be read and where.
+	std::expected<FxChain, serialization::schema::LoadError> (*read_entries)(
+	    serialization::schema::Reader& in, ChainHome home, int32_t tick_magnitude,
+	    serialization::schema::WalkContext& walk) = nullptr;
 };
 
 } // namespace deluge::project

@@ -33,7 +33,7 @@ namespace deluge::project {
 
 /// @brief The schema revision this firmware's documents record. Every change to the schema bumps it; the schema-lock
 /// gate (tests/golden/schema/schema.lock.json) holds the two together.
-inline constexpr uint32_t kSchemaRevision = 13;
+inline constexpr uint32_t kSchemaRevision = 14;
 
 /// @brief The key of a clean document's header.
 inline constexpr std::string_view kCleanHeaderKey = "deluge";

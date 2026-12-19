@@ -39,6 +39,37 @@ public:
 		return caller_type_ == &kTypeTag<C> ? static_cast<const C*>(caller_) : nullptr;
 	}
 
+	/// @brief A caller context for a part of the walk: while it lives, caller<C>() answers @p caller, and after it the
+	/// caller before it. The path and the report stay the walk's.
+	class CallerScope {
+	public:
+		/// @brief Make @p caller the walk's caller context until this scope ends.
+		/// @tparam C The caller context's type.
+		/// @param walk   The walk; it outlives the scope.
+		/// @param caller The caller's context; it outlives the scope.
+		template <typename C>
+		requires(!std::same_as<C, WalkContext>)
+		CallerScope(WalkContext& walk, const C& caller)
+		    : walk_{walk}, caller_{walk.caller_}, caller_type_{walk.caller_type_} {
+			static_assert(!std::is_pointer_v<C>, "pass the caller context itself, not its address");
+			walk.caller_ = &caller;
+			walk.caller_type_ = &kTypeTag<C>;
+		}
+		CallerScope(const CallerScope&) = delete;
+		CallerScope& operator=(const CallerScope&) = delete;
+		CallerScope(CallerScope&&) = delete;
+		CallerScope& operator=(CallerScope&&) = delete;
+		~CallerScope() {
+			walk_.caller_ = caller_;
+			walk_.caller_type_ = caller_type_;
+		}
+
+	private:
+		WalkContext& walk_;
+		const void* caller_;      ///< the caller before this scope
+		const char* caller_type_; ///< its type's tag
+	};
+
 	/// @brief Step into the value at @p key.
 	/// @param key The key; it outlives the step.
 	void enter(std::string_view key) { push(key); }

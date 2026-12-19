@@ -2,17 +2,17 @@
 	"schema": {
 		"midiDevice": {
 			"kind": "midiDevice",
-			"schema": 13,
+			"schema": 14,
 			"firmware": "reference"
 		},
 		"midiMappings": {
 			"kind": "midiMappings",
-			"schema": 13,
+			"schema": 14,
 			"firmware": "reference"
 		},
 		"midiFollow": {
 			"kind": "midiFollow",
-			"schema": 13,
+			"schema": 14,
 			"firmware": "reference"
 		}
 	},

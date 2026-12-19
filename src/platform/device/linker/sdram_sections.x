@@ -53,6 +53,18 @@ SECTIONS {
         __placement_ui_bss_start = .;
         *(.bss.*6deluge2ui*)
         __placement_ui_bss_end = .;
+        __placement_serialization_bss_start = .;
+        *(.bss.*_ZN6deluge13serialization* .bss.*_ZZN6deluge13serialization* .bss.*_ZZNK6deluge13serialization* .bss.*_ZGVN6deluge13serialization* .bss.*_ZGVZN6deluge13serialization* .bss.*_ZGVZNK6deluge13serialization*)
+        __placement_serialization_bss_end = .;
+        __placement_project_schema_bss_start = .;
+        *(.bss.*_ZN6deluge7project6schema* .bss.*_ZZN6deluge7project6schema* .bss.*_ZZNK6deluge7project6schema* .bss.*_ZGVN6deluge7project6schema* .bss.*_ZGVZN6deluge7project6schema* .bss.*_ZGVZNK6deluge7project6schema*)
+        __placement_project_schema_bss_end = .;
+        __placement_effects_schema_bss_start = .;
+        *(.bss.*_ZN6deluge7effects6schema* .bss.*_ZZN6deluge7effects6schema* .bss.*_ZZNK6deluge7effects6schema* .bss.*_ZGVN6deluge7effects6schema* .bss.*_ZGVZN6deluge7effects6schema* .bss.*_ZGVZNK6deluge7effects6schema*)
+        __placement_effects_schema_bss_end = .;
+        __placement_instruments_classic_schema_bss_start = .;
+        *(.bss.*_ZN6deluge11instruments7classic6schema* .bss.*_ZZN6deluge11instruments7classic6schema* .bss.*_ZZNK6deluge11instruments7classic6schema* .bss.*_ZGVN6deluge11instruments7classic6schema* .bss.*_ZGVZN6deluge11instruments7classic6schema* .bss.*_ZGVZNK6deluge11instruments7classic6schema*)
+        __placement_instruments_classic_schema_bss_end = .;
         /* END placement bss */
         __sdram_bss_end = .;
     } > SDRAM
@@ -93,6 +105,22 @@ SECTIONS {
         __placement_ui_text_start = .;
         *(.text.*6deluge2ui*)
         __placement_ui_text_end = .;
+        /* deluge::serialization: the documents' parse, write and schema walk, run when a song, preset or setting is loaded or saved */
+        __placement_serialization_text_start = .;
+        *(.text.*_ZN6deluge13serialization* .text.*_ZNK6deluge13serialization* .text.*_ZZN6deluge13serialization* .text.*_ZZNK6deluge13serialization*)
+        __placement_serialization_text_end = .;
+        /* deluge::project::schema: the clean format's and the settings documents' descriptors, read by the schema walk alone */
+        __placement_project_schema_text_start = .;
+        *(.text.*_ZN6deluge7project6schema* .text.*_ZNK6deluge7project6schema* .text.*_ZZN6deluge7project6schema* .text.*_ZZNK6deluge7project6schema*)
+        __placement_project_schema_text_end = .;
+        /* deluge::effects::schema: an effect chain's node descriptors, read by the schema walk alone */
+        __placement_effects_schema_text_start = .;
+        *(.text.*_ZN6deluge7effects6schema* .text.*_ZNK6deluge7effects6schema* .text.*_ZZN6deluge7effects6schema* .text.*_ZZNK6deluge7effects6schema*)
+        __placement_effects_schema_text_end = .;
+        /* deluge::instruments::classic::schema: a classic sound's node descriptors, read by the schema walk alone */
+        __placement_instruments_classic_schema_text_start = .;
+        *(.text.*_ZN6deluge11instruments7classic6schema* .text.*_ZNK6deluge11instruments7classic6schema* .text.*_ZZN6deluge11instruments7classic6schema* .text.*_ZZNK6deluge11instruments7classic6schema*)
+        __placement_instruments_classic_schema_text_end = .;
         /* END placement text */
         *(.sdram_text .sdram_text*)
         /* The code of the sources src/deluge/sdram_sources.txt lists: the GUI and the
@@ -123,6 +151,18 @@ SECTIONS {
         __placement_ui_data_start = .;
         *(.rodata.*6deluge2ui* .data.*6deluge2ui*)
         __placement_ui_data_end = .;
+        __placement_serialization_data_start = .;
+        *(.rodata.*_ZN6deluge13serialization* .rodata.*_ZNK6deluge13serialization* .rodata.*_ZZN6deluge13serialization* .rodata.*_ZZNK6deluge13serialization* .rodata.*_ZTVN6deluge13serialization* .rodata.*_ZTIN6deluge13serialization* .rodata.*_ZTSN6deluge13serialization* .data.*_ZN6deluge13serialization* .data.*_ZNK6deluge13serialization* .data.*_ZZN6deluge13serialization* .data.*_ZZNK6deluge13serialization* .data.*_ZTVN6deluge13serialization* .data.*_ZTIN6deluge13serialization* .data.*_ZTSN6deluge13serialization*)
+        __placement_serialization_data_end = .;
+        __placement_project_schema_data_start = .;
+        *(.rodata.*_ZN6deluge7project6schema* .rodata.*_ZNK6deluge7project6schema* .rodata.*_ZZN6deluge7project6schema* .rodata.*_ZZNK6deluge7project6schema* .rodata.*_ZTVN6deluge7project6schema* .rodata.*_ZTIN6deluge7project6schema* .rodata.*_ZTSN6deluge7project6schema* .data.*_ZN6deluge7project6schema* .data.*_ZNK6deluge7project6schema* .data.*_ZZN6deluge7project6schema* .data.*_ZZNK6deluge7project6schema* .data.*_ZTVN6deluge7project6schema* .data.*_ZTIN6deluge7project6schema* .data.*_ZTSN6deluge7project6schema*)
+        __placement_project_schema_data_end = .;
+        __placement_effects_schema_data_start = .;
+        *(.rodata.*_ZN6deluge7effects6schema* .rodata.*_ZNK6deluge7effects6schema* .rodata.*_ZZN6deluge7effects6schema* .rodata.*_ZZNK6deluge7effects6schema* .rodata.*_ZTVN6deluge7effects6schema* .rodata.*_ZTIN6deluge7effects6schema* .rodata.*_ZTSN6deluge7effects6schema* .data.*_ZN6deluge7effects6schema* .data.*_ZNK6deluge7effects6schema* .data.*_ZZN6deluge7effects6schema* .data.*_ZZNK6deluge7effects6schema* .data.*_ZTVN6deluge7effects6schema* .data.*_ZTIN6deluge7effects6schema* .data.*_ZTSN6deluge7effects6schema*)
+        __placement_effects_schema_data_end = .;
+        __placement_instruments_classic_schema_data_start = .;
+        *(.rodata.*_ZN6deluge11instruments7classic6schema* .rodata.*_ZNK6deluge11instruments7classic6schema* .rodata.*_ZZN6deluge11instruments7classic6schema* .rodata.*_ZZNK6deluge11instruments7classic6schema* .rodata.*_ZTVN6deluge11instruments7classic6schema* .rodata.*_ZTIN6deluge11instruments7classic6schema* .rodata.*_ZTSN6deluge11instruments7classic6schema* .data.*_ZN6deluge11instruments7classic6schema* .data.*_ZNK6deluge11instruments7classic6schema* .data.*_ZZN6deluge11instruments7classic6schema* .data.*_ZZNK6deluge11instruments7classic6schema* .data.*_ZTVN6deluge11instruments7classic6schema* .data.*_ZTIN6deluge11instruments7classic6schema* .data.*_ZTSN6deluge11instruments7classic6schema*)
+        __placement_instruments_classic_schema_data_end = .;
         /* END placement data */
         *(.sdram_data .sdram_data*)
         *(.sdram_rodata .sdram_rodata*)

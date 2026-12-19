@@ -23,6 +23,10 @@
 #include "project/param_automation.h"
 #include "serialization/firmware_version.h"
 #include "serialization/schema/extras.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
 import std.compat;
@@ -70,6 +74,13 @@ struct InstrumentCodec {
 	/// Writes @p state's entries into @p element, in the order a sound element holds them, its sync levels relative to
 	/// @p tick_magnitude. The slot's routing is the model's, which it writes beside them.
 	void (*encode)(const plugin::StateHandle& state, serialization::Value& element, int32_t tick_magnitude) = nullptr;
+	/// Writes @p state's node entries (a record) in stream, its sync levels relative to @p tick_magnitude.
+	void (*write_entries)(const plugin::StateHandle& state, serialization::schema::Writer& out,
+	                      int32_t tick_magnitude) = nullptr;
+	/// The instrument a node's entries hold, read in stream onto a new sound's state, its sync levels relative to
+	/// @p tick_magnitude; or why the entries could not be read and where.
+	std::expected<plugin::StateHandle, serialization::schema::LoadError> (*read_entries)(
+	    serialization::schema::Reader& in, int32_t tick_magnitude, serialization::schema::WalkContext& walk) = nullptr;
 	/// The lanes of the cable depths a `patchCables` node (its first argument) holds, their automation read up to the
 	/// bound in ticks (its second); a cable whose depth has no id has none.
 	std::vector<DocCableDepth> (*decode_cable_depths)(const serialization::Value& patchCables, int32_t up_to) = nullptr;
