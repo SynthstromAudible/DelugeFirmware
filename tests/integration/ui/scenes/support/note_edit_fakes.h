@@ -405,29 +405,30 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	return std::format("{}[{},{})", window.clip.clip_id, window.start, window.end);
 }
 
-/// @brief A recording `bind::NoteClipboard`: every call is a line in `calls`; the calls answer `done`, the reads the
-///        fields.
+/// @brief A recording `bind::NoteClipboard`: every call is a line in `calls`; the copies answer `copied`, the pastes
+///        `pasted`, the reads the fields.
 struct RecordingNoteClipboard final : bind::NoteClipboard {
 	std::vector<std::string> calls;
-	bool done = true;             ///< what the copies and pastes answer
-	bool notes_held = false;      ///< what `holds_notes` answers
-	bool automation_held = false; ///< what `holds_automation` answers
+	bind::CopyResult copied = bind::CopyResult::Copied;   ///< what the copies answer
+	bind::PasteResult pasted = bind::PasteResult::Pasted; ///< what the pastes answer
+	bool notes_held = false;                              ///< what `holds_notes` answers
+	bool automation_held = false;                         ///< what `holds_automation` answers
 
-	bool copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
+	bind::CopyResult copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
 		calls.push_back(std::format("copy_notes {}{}", describe(window), selected_drum_only ? " drum" : ""));
-		return done;
+		return copied;
 	}
-	bool paste_notes(bind::ClipWindow window, bool overwrite) override {
+	bind::PasteResult paste_notes(bind::ClipWindow window, bool overwrite) override {
 		calls.push_back(std::format("paste_notes {}{}", describe(window), overwrite ? "" : " on-top"));
-		return done;
+		return pasted;
 	}
-	bool copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+	bind::CopyResult copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
 		calls.push_back(std::format("copy_automation {} knob {}", describe(window), mod_encoder));
-		return done;
+		return copied;
 	}
-	bool paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+	bind::PasteResult paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
 		calls.push_back(std::format("paste_automation {} knob {}", describe(window), mod_encoder));
-		return done;
+		return pasted;
 	}
 	[[nodiscard]] bool holds_notes() const override { return notes_held; }
 	[[nodiscard]] bool holds_automation() const override { return automation_held; }

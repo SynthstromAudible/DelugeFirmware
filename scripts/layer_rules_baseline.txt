@@ -58,8 +58,7 @@ src/deluge/gui/ui/shell_host/knob_focus.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/launch_actions.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/learn_sink.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/mpe_capture.cpp	interaction-model-stacks	10
-src/deluge/gui/ui/shell_host/note_clipboard.cpp	adapters-no-presentation	15
-src/deluge/gui/ui/shell_host/note_clipboard.cpp	host-drives-clip-root	2
+src/deluge/gui/ui/shell_host/note_clipboard.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/note_row_edits.cpp	adapters-no-presentation	12
 src/deluge/gui/ui/shell_host/note_row_edits.cpp	adapters-no-ui-stack	6
 src/deluge/gui/ui/shell_host/note_row_edits.cpp	host-drives-clip-root	3

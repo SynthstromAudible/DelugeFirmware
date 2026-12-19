@@ -35,6 +35,7 @@
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -189,10 +190,12 @@ bool InstrumentClipScene::x_press(const UiContext& ctx) {
 	if (ctx.held.has(ButtonId::Learn)) {
 		if (ports_->note_clipboard != nullptr) {
 			if (ctx.shift) {
-				(void)ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/true);
+				services::show_paste(ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/true),
+				                     services::ClipboardWhat::Notes);
 			}
 			else {
-				(void)ports_->note_clipboard->copy_notes(shown_window(), /*selected_drum_only=*/false);
+				services::show_copy(ports_->note_clipboard->copy_notes(shown_window(), /*selected_drum_only=*/false),
+				                    services::ClipboardWhat::Notes);
 			}
 		}
 		return true;
@@ -224,7 +227,8 @@ bool InstrumentClipScene::x_press(const UiContext& ctx) {
 void InstrumentClipScene::shift_x_press(project::ClipAddress clip, const UiContext& ctx) {
 	if (ctx.held.has(ButtonId::CrossScreen)) {
 		if (ports_->note_clipboard != nullptr) {
-			(void)ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/false);
+			services::show_paste(ports_->note_clipboard->paste_notes(shown_window(), /*overwrite=*/false),
+			                     services::ClipboardWhat::Notes);
 		}
 		return;
 	}

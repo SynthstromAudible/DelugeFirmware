@@ -5464,11 +5464,13 @@ void pasteTarget(Song* song) {
 	const deluge::ui::scenes::bind::ClipWindow pasted{.clip = copied.clip, .start = 0, .end = width / 2};
 
 	deluge::ui::scenes::bind::NoteClipboard& clipboard = deluge::gui::shell_host::note_clipboard();
-	check(clipboard.copy_notes(copied, false), "paste: the host copies the window");
+	check(clipboard.copy_notes(copied, false) == deluge::ui::scenes::bind::CopyResult::Copied,
+	      "paste: the host copies the window");
 	check(clipboard.holds_notes(), "paste: the clipboard holds the window's rows");
 	const std::vector<std::pair<int32_t, int32_t>> before = clipNotes(clip);
 	actionLogger.deleteAllLogs();
-	check(clipboard.paste_notes(pasted, true), "paste: the host pastes over the window");
+	check(clipboard.paste_notes(pasted, true) == deluge::ui::scenes::bind::PasteResult::Pasted,
+	      "paste: the host pastes over the window");
 	checkLanesPublished(__LINE__);
 	const std::vector<std::pair<int32_t, int32_t>> after = clipNotes(clip);
 	check(actionLogger.firstAction[BEFORE] != nullptr

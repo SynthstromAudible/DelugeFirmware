@@ -47,8 +47,11 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/follow.h"
 #include "util/functions.h"
+#include <etl/string.h>
 
 import std.compat;
 
@@ -420,6 +423,31 @@ bool root_shows_audition_pads() {
 	return getRootUI()->toClipMinder() != nullptr;
 }
 
+namespace {
+
+/// @brief A pattern read's popup: a preview names the pattern's width and the view's zoom as note lengths when they
+///        differ; a paste says the notes were pasted.
+void show_pattern_read(const PatternRead& read, bool preview_only) {
+	if (read.pasted != ::deluge::ui::scenes::bind::PasteResult::Pasted || !preview_only) {
+		::deluge::ui::scenes::services::show_paste(read.pasted, ::deluge::ui::scenes::services::ClipboardWhat::Pattern);
+		return;
+	}
+	const uint32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+	const int32_t copied_zoom = read.copied_width / kDisplayWidth;
+	if (copied_zoom == static_cast<int32_t>(zoom)) {
+		return;
+	}
+	etl::string<30> from;
+	etl::string<30> to;
+	currentSong->getNoteLengthName(from, copied_zoom, "-notes", true);
+	currentSong->getNoteLengthName(to, zoom, "-notes", true);
+	std::string text = std::string{from.data()} + " -> " + to.data();
+	text.resize(std::min<size_t>(text.size(), 28));
+	(void)base::notify::notice_popup(text, 0, false);
+}
+
+} // namespace
+
 void installEngineHost() {
 	base::notify::set_outcome_host(&handleOutcome);
 	static UiModeSwapHost swapHost;
@@ -431,15 +459,21 @@ void installEngineHost() {
 	storage::load::set_pattern_io({
 	    .read =
 	        [](Deserializer& reader, bool overwrite, bool no_scaling, bool preview_only, bool selected_drum_only) {
-		        return read_pattern(reader, shown_clip_window(),
-				                    {.overwrite = overwrite,
-				                     .no_scaling = no_scaling,
-				                     .preview_only = preview_only,
-				                     .selected_drum_only = selected_drum_only});
+		        const PatternRead read = read_pattern(reader, shown_clip_window(),
+				                                      {.overwrite = overwrite,
+				                                       .no_scaling = no_scaling,
+				                                       .preview_only = preview_only,
+				                                       .selected_drum_only = selected_drum_only});
+		        show_pattern_read(read, preview_only);
+		        return read.error;
 	        },
 	    .clear = [](bool selected_drum_only) { clear_for_pattern(selected_drum_only); },
-	    .write = [](Serializer& writer,
-		            bool selected_drum_only) { write_pattern(writer, shown_clip_window(), selected_drum_only); },
+	    .write =
+	        [](Serializer& writer, bool selected_drum_only) {
+		        ::deluge::ui::scenes::services::show_copy(
+		            write_pattern(writer, shown_clip_window(), selected_drum_only),
+		            ::deluge::ui::scenes::services::ClipboardWhat::Pattern);
+	        },
 	});
 }
 
