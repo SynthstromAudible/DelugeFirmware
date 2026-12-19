@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/core/divide.h"
+#include "base/divide.h"
 #include <cstdint>
 #include <limits>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
-using deluge::dsp::divide_by_small;
+using deluge::base::divide_by_small;
 
 namespace {
 // The first divisor and dividend where divide_by_small and the operator differ, or {0, 0} if none.
@@ -61,7 +61,7 @@ Mismatch first_mismatch(int32_t max_divisor) {
 } // namespace
 
 // clang-format off
-describe divide("deluge::dsp::divide_by_small", ${
+describe divide_small("deluge::base::divide_by_small", ${
 	it("matches the operator, rounding towards zero, for divisors up to 256 and past them", _ {
 		const Mismatch m = first_mismatch(300);
 		expect(m.divisor).to_equal(0);
@@ -73,7 +73,16 @@ describe divide("deluge::dsp::divide_by_small", ${
 		expect(divide_by_small(-1, 128)).to_equal(0);
 		expect(divide_by_small(-128, 128)).to_equal(-1);
 	});
+
+	it("divides by a large divisor through the FPU as the operator does", _ {
+		for (const int32_t d : {257, 1000, 4096, 65'537, 1 << 24, std::numeric_limits<int32_t>::max()}) {
+			for (const int32_t x : {0, 1, -1, 12'345'678, -12'345'678, std::numeric_limits<int32_t>::max(),
+			                        std::numeric_limits<int32_t>::min() + 1}) {
+				expect(divide_by_small(x, d)).to_equal(x / d);
+			}
+		}
+	});
 });
 // clang-format on
 
-DELUGE_SPEC(divide_spec, divide)
+DELUGE_SPEC(divide_small_spec, divide_small)

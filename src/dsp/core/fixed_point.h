@@ -23,6 +23,7 @@ import std.compat;
 #include <arm_acle.h>
 #endif
 
+#include "base/divide.h"
 #include "base/int_limits.h"
 #include "dsp/core/high_word_asm.h"
 
@@ -307,6 +308,16 @@ template <class S, int F>
 template <class S, int F>
 [[gnu::always_inline, nodiscard]] constexpr Fixed<S, F> neg_wrap(Fixed<S, F> a) noexcept {
 	return Fixed<S, F>::from_raw(detail::wrap_neg(a.raw()));
+}
+/// @brief The per-sample step of a ramp from @p from to @p to over @p samples: the wrapped difference divided by the
+/// samples, rounded toward zero (@ref base::divide_by_small, no software divide for a block's length).
+/// @param from The ramp's start (Q<F>).
+/// @param to Its end (Q<F>).
+/// @param samples The samples it spans, at least 1.
+/// @return The step (Q<F>).
+template <int F>
+[[gnu::always_inline, nodiscard]] constexpr Q<F> ramp_step(Q<F> from, Q<F> to, int32_t samples) noexcept {
+	return Q<F>::from_raw(base::divide_by_small(sub_wrap(to, from).raw(), samples));
 }
 
 /// @brief a + b, saturating to [min, max] (`qadd`).

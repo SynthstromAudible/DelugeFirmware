@@ -16,7 +16,6 @@
  */
 
 #include "synth/voice/voice.h"
-#include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
@@ -411,9 +410,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 		    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values) > kInstantAttack) {
 			overall_osc_amplitude_last_time_ = overall_osc_amplitude;
 		}
-		// Raw: the increment is an integer division of the change
-		overall_oscillator_amplitude_increment = Q<31>::from_raw(
-		    dsp::divide_by_small(overall_osc_amplitude.raw() - overall_osc_amplitude_last_time_.raw(), num_samples));
+		overall_oscillator_amplitude_increment =
+		    dsp::ramp_step(overall_osc_amplitude_last_time_, overall_osc_amplitude, num_samples);
 	}
 
 	done_first_render_ = true;

@@ -230,6 +230,13 @@ describe fixed_point_add("fixed_point add/sub/clamp", ${
 		expect(neg_sat(r(5)).raw()).to_equal(-5);
 		expect(neg_wrap(UQ<32>::from_raw(1u)).raw()).to_equal(UINT32_MAX);
 	});
+	it("steps a ramp by the wrapped difference over the samples, rounding toward zero", _ {
+		expect(ramp_step(r(0), r(1'000), 10).raw()).to_equal(100);
+		expect(ramp_step(r(1'000), r(0), 3).raw()).to_equal(-333);
+		expect(ramp_step(r(0), r(1'000'000), 1'000).raw()).to_equal(1'000);
+		// max − min wraps to −1, which truncates to 0 over two samples
+		expect(ramp_step(r(INT32_MIN), r(INT32_MAX), 2).raw()).to_equal(0);
+	});
 	it("clamps to N signed or unsigned bits", _ {
 		std::size_t bad = 0;
 		for (auto [a, b] : pairs()) {

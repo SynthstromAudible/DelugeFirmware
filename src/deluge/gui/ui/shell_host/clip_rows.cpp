@@ -5,7 +5,6 @@
 #include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/divide.h"
 #include "gui/colour/pad_colour.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/midi_transpose.h"
@@ -46,7 +45,7 @@ namespace {
 /// @brief @p note's pitch class, 0 to 11, by a reciprocal multiply: the A9 has no integer divide, and a key's root
 ///        carries every transpose added to it.
 uint8_t pitch_class_of(int32_t note) {
-	int32_t r = note - (dsp::divide_by_small(note, kOctaveSize) * kOctaveSize);
+	int32_t r = note - ((note / kOctaveSize) * kOctaveSize);
 	if (r < 0) {
 		r += kOctaveSize;
 	}

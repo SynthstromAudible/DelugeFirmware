@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/dx7_engine.h"
-#include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/engine.h"
@@ -123,9 +122,7 @@ EngineRenderResult Dx7Engine::render(const EngineBlock& block) {
 		levels.amplitudes_last_time[0] = level;
 	}
 	const Q<31> start = levels.amplitudes_last_time[0];
-	// Raw: the increment is an integer division of the levels' difference
-	const auto increment =
-	    Q<31>::from_raw(dsp::divide_by_small(static_cast<int32_t>(level.raw() - start.raw()), num_samples));
+	const auto increment = dsp::ramp_step(start, level, num_samples);
 
 	// The buffer starts cleared, both halves for stereo pairs
 	const bool stereo = c.in_stereo;

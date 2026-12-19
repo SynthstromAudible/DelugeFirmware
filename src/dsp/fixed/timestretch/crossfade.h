@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 
 import std.compat;
@@ -87,8 +86,7 @@ struct HeadGains {
 	Q<31> older_step;
 };
 
-/// The progress is an unsigned word read as Q24, and the step a word quotient (divide_by_small), so three values cross
-/// from words.
+/// The progress is an unsigned word read as Q24, so the two readings of it cross from words.
 /// @brief The heads' gains over the next @p frames of output at source level @p level stepping by @p level_step, the
 /// ramp moved on by them (X2). Linear: the newer head at the ramp's progress, the older at the rest of full scale.
 [[nodiscard]] inline HeadGains segment_gains(CrossfadeRamp& ramp, int32_t frames, Q<31> level, Q<31> level_step) {
@@ -98,8 +96,7 @@ struct HeadGains {
 	ramp.progress += ramp.increment * static_cast<uint32_t>(frames);
 	// Where the progress will be, held under 1.0 before its move to Q31: the step can carry it past 2^24
 	const auto newer_after = as_clamp_then_shift<Q<31>>(Q<24>::from_raw(static_cast<int32_t>(ramp.progress)));
-	const Q<31> newer_step =
-	    Q<31>::from_raw(deluge::dsp::divide_by_small(sub_wrap(newer_after, newer_now).raw(), frames));
+	const Q<31> newer_step = ramp_step(newer_now, newer_after, frames);
 	const auto change = mul_as_wrap<Q<31>>(level, newer_step);
 	return {
 	    .newer = mul_as_wrap<Q<31>>(level, newer_now),
