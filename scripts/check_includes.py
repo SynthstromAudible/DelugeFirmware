@@ -42,6 +42,7 @@ import includes_scope
 from tidy_scope import (
     build_modules,
     compiler_of,
+    current_database,
     in_scope,
     staged_tree,
     tidy_binary,
@@ -246,7 +247,16 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
-        loaded = json.loads(database.read_text())
+        # A tree configured above is current; one it is not told how to configure regenerates what a changed
+        # CMakeLists.txt left stale first.
+        loaded = (
+            json.loads(database.read_text())
+            if build.configure
+            else current_database(database)
+        )
+        if isinstance(loaded, str):
+            print(f"check_includes: {build.name}: {loaded}", file=sys.stderr)
+            return 2
         # Each tree is judged by its own compiler's clang-tidy, which must be at that compiler's version.
         problem = version_problem(
             tidy_for(loaded[0]) if loaded else tidy_binary(), compiler_of(loaded)
