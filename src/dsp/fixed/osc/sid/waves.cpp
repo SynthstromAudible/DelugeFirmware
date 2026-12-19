@@ -35,11 +35,7 @@ float wave_mean(Wave wave, Chip chip, uint32_t pulse_width) {
 		sum = waves.saw_triangle.before(4096) << 4;
 		break;
 	case Wave::PULSE_TRIANGLE:
-		// Entries 0 up to 2047 on the way up, then back down: from a pulse width in the first half, the rest of the way
-		// up and all the way down; in the second, the last 4096 − pulse width entries of the way down
-		sum = (pulse_width < 2048 ? (2 * waves.pulse_triangle.before(2048)) - waves.pulse_triangle.before(pulse_width)
-		                          : waves.pulse_triangle.before(4096 - pulse_width))
-		      << 4;
+		sum = (waves.pulse_triangle.before(4096) - waves.pulse_triangle.before(pulse_width)) << 4;
 		break;
 	case Wave::PULSE_SAW:
 		sum = (waves.pulse_saw.before(4096) - waves.pulse_saw.before(pulse_width)) << 4;

@@ -94,7 +94,7 @@ template <Wave W>
 		return reading.waves->saw_triangle.at(saw) << 4;
 	}
 	else if constexpr (W == Wave::PULSE_TRIANGLE) {
-		return pulse ? reading.waves->pulse_triangle.at(triangle() >> 1) << 4 : 0;
+		return pulse ? reading.waves->pulse_triangle.at((phase ^ ring_bit) >> 20) << 4 : 0;
 	}
 	else if constexpr (W == Wave::PULSE_SAW) {
 		return pulse ? reading.waves->pulse_saw.at(saw) << 4 : 0;
@@ -131,10 +131,6 @@ struct Position {
 	static Position of(uint32_t phase) {
 		return {.whole = phase >> 20, .fraction = static_cast<float>(phase & 0xFFFFF) * 0x1p-20f};
 	}
-	/// @p end less this (both in a table's range)
-	[[nodiscard]] Position from(uint32_t end) const {
-		return fraction == 0.f ? Position{end - whole, 0.f} : Position{end - whole - 1, 1.f - fraction};
-	}
 	[[nodiscard]] bool past(uint32_t at) const { return whole > at || (whole == at && fraction > 0.f); }
 };
 
@@ -149,15 +145,14 @@ Integral integrate(const RunningSums& sums, Position at) {
 template <Wave W>
 Integral integrate_wave(const CombinedWaves& waves, Position at, bool ring) {
 	if constexpr (W == Wave::PULSE_TRIANGLE) {
-		// The entries run 0 to 2047 and back (or, ring flipped, back then up): along the saw, mirrored halves of one
-		// running sum
+		// Ring flipped, the cycle read from half way: its second half, then its first
 		const RunningSums& sums = waves.pulse_triangle;
-		const Integral half = integrate(sums, {2048, 0.f});
 		if (!ring) {
-			return at.past(2048) ? half + half - integrate(sums, at.from(4096)) : integrate(sums, at);
+			return integrate(sums, at);
 		}
-		const Position over{at.whole - 2048, at.fraction};
-		return at.past(2048) ? half + integrate(sums, over) : half - integrate(sums, at.from(2048));
+		const Integral half = integrate(sums, {2048, 0.f});
+		return at.past(2048) ? integrate(sums, {4096, 0.f}) - half + integrate(sums, {at.whole - 2048, at.fraction})
+		                     : integrate(sums, {at.whole + 2048, at.fraction}) - half;
 	}
 	else if constexpr (W == Wave::SAW_TRIANGLE) {
 		return integrate(waves.saw_triangle, at);

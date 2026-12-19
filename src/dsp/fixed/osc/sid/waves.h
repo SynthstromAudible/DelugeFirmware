@@ -80,13 +80,14 @@ struct RunningSums {
 	[[nodiscard]] uint32_t at(uint32_t i) const { return static_cast<uint16_t>(sums[i + 1] - sums[i]); }
 };
 
-/// A chip's combined waveforms, as reSID sampled them from the chip: each is read at the saw's 12 bits but
-/// pulse+triangle, at the triangle's top 11 (combined_waves.cpp is made by make_waves.py)
+/// A chip's combined waveforms, as reSID sampled them from the chip, each 4096 entries along the saw: pulse+triangle,
+/// which the chip reads at the triangle's top 11 bits, runs up its 2048 then back down (combined_waves.cpp is made by
+/// make_waves.py)
 struct CombinedWaves {
-	RunningSums saw_triangle;       ///< 4096 entries
-	RunningSums pulse_triangle;     ///< 2048
-	RunningSums pulse_saw;          ///< 4096
-	RunningSums pulse_saw_triangle; ///< 4096
+	RunningSums saw_triangle;
+	RunningSums pulse_triangle; ///< A ring, flipping the triangle, reads it half a cycle on
+	RunningSums pulse_saw;
+	RunningSums pulse_saw_triangle;
 };
 
 extern const CombinedWaves k6581Waves;
@@ -94,12 +95,6 @@ extern const CombinedWaves k8580Waves;
 
 inline const CombinedWaves& combined_waves(Chip chip) {
 	return chip == Chip::MOS8580 ? k8580Waves : k6581Waves;
-}
-
-/// Pulse+triangle's entry at saw position @p x (0 to 4095) with the triangle's top bit flipped by @p ring: the
-/// triangle's top 11 bits are x going up and 4095 − x coming down, swapped by a ring
-inline uint32_t pulse_triangle_index(uint32_t x, bool ring) {
-	return ((x >= 2048) != ring) ? (4095 - x) & 2047 : x & 2047;
 }
 
 /// The mean of @p wave's 12-bit output over a cycle at pulse width @p pulse_width (0 to 4095), with no ring

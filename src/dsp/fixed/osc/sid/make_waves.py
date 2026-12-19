@@ -5,7 +5,9 @@ Usage: make_waves.py <reSID source directory> > combined_waves.cpp && clang-form
 
 reSID (https://github.com/simonowen/resid, Dag Lem's 0.16) has each combined waveform of each chip as a 4096-entry
 table of 8-bit samples, wave<chip>_<waveform>.dat, indexed by the oscillator's 12-bit output. Pulse+triangle is
-indexed by the triangle's top 11 bits (reSID's output_P_T()), so only its first 2048 entries are used.
+indexed by the triangle's top 11 bits (reSID's output_P_T()), so only its first 2048 entries are used: they're written
+along the saw like the others, a whole cycle of 4096, up then mirrored back down, so the oscillator reads it as it
+reads them.
 
 Each is written as its running sums (waves.h's RunningSums): the sum of the entries before each, modulo 2^16, and
 every 256th exactly. The oscillator reads a wave's average over a sample's stretch of phase from them, and a single
@@ -17,7 +19,7 @@ import sys
 
 TABLES = [
     ("saw_triangle", "__ST", 4096),
-    ("pulse_triangle", "_P_T", 2048),
+    ("pulse_triangle", "_P_T", 2048),  # mirrored to 4096 along the saw
     ("pulse_saw", "_PS_", 4096),
     ("pulse_saw_triangle", "_PST", 4096),
 ]
@@ -51,8 +53,12 @@ def main() -> None:
             data = (source / f"wave{chip}{suffix}.dat").read_bytes()
             if len(data) != 4096:
                 sys.exit(f"wave{chip}{suffix}.dat: {len(data)} bytes, expected 4096")
+            values = data[:size]
+            if size == 2048:
+                values = values + values[::-1]
+            size = len(values)
             sums = [0]
-            for value in data[:size]:
+            for value in values:
                 sums.append(sums[-1] + value)
             out.append(f"constexpr uint16_t {chip_name}_{field}[{size + 1}] = {{")
             out += rows([s & 0xFFFF for s in sums], 16)
