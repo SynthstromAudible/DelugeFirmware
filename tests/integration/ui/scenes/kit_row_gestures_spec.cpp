@@ -13,6 +13,7 @@
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "modulation/action/action_type.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
@@ -396,7 +397,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 			expect(add.apply(ctx).has_value()).to_be_true();
 		}
 		const project::CapturedVersions taken = frame.take();
-		expect(std::array{taken.outputs.size(), taken.baselines.size(), taken.tracks.size()})
+		expect(std::array{taken.of<project::OutputRecords>().size(), taken.of<project::BaselineRecords>().size(), taken.of<project::TrackRecords>().size()})
 		    .to_equal(std::array<std::size_t, 3>{0, 0, 1});
 	});
 

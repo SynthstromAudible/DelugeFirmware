@@ -6,7 +6,10 @@
 #include "project/version_capture.h"
 
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
+#include "project/record_store.h"
+#include "project/shared.h"
 #include "project/song.h"
 
 #include <array>
@@ -47,10 +50,52 @@ void rename(deluge::project::Song& song, LaneWrite kind, const std::string& name
 	song.output_structure.write(kOutput)->identity.write().name = name;
 }
 
+/// A record of a store the spec declares, to capture through the store list.
+struct TestRecord {
+	int32_t value{0};
+	bool operator==(const TestRecord&) const = default;
+};
+
+deluge::project::RecordStore<uint32_t, TestRecord> g_test_store;
+
+/// The spec's store, declared to the capture as a song's stores are.
+struct TestRecords {
+	using Key = uint32_t;
+	using Record = TestRecord;
+	using Noted = deluge::project::RecordStore<uint32_t, TestRecord>::Noted;
+	static deluge::project::Shared<TestRecord> live(const deluge::project::Song& /*song*/, const Key& key) {
+		return g_test_store.version(key);
+	}
+	static void restore(deluge::project::Song& /*song*/, const Key& key, deluge::project::Shared<TestRecord> version) {
+		g_test_store.restore(key, std::move(version));
+	}
+	static Noted on_noted(deluge::project::Song& /*song*/, Noted noted) { return g_test_store.on_noted(noted); }
+};
+
 } // namespace
 
 // clang-format off
 describe version_capture("a capture frame noting the versions a recorded edit's writes replace", ${
+	it("captures a store that declares itself", _ {
+		deluge::project::Song song;
+		{
+			const LaneWriteScope seed{LaneWrite::Fresh};
+			g_test_store.write(9)->value = 1;
+		}
+		using Stores = deluge::project::StoreList<deluge::project::OutputRecords, TestRecords>;
+		deluge::project::BasicCapturedVersions<Stores> got;
+		{
+			deluge::project::BasicVersionCapture<Stores> frame{song};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			g_test_store.write(9)->value = 2;
+			got = frame.take();
+		}
+		expect(got.of<TestRecords>().size()).to_equal(1UZ);
+		expect(std::pair{got.of<TestRecords>()[0].before->value, got.of<TestRecords>()[0].after->value})
+		    .to_equal(std::pair{1, 2});
+		expect(got.of<deluge::project::OutputRecords>().empty()).to_equal(true);
+	});
+
 	it("notes the version a record held before its first write in the frame", _ {
 		deluge::project::Song song = song_with_output("was");
 		const auto was = song.output_structure.version(kOutput);
@@ -61,10 +106,10 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 			rename(song, LaneWrite::Edit, "later");
 			got = frame.take();
 		}
-		expect(got.outputs.size()).to_equal(1UZ);
-		expect(got.outputs[0].before.get()).to_equal(was.get());
-		expect(got.outputs[0].after.get()).to_equal(song.output_structure.version(kOutput).get());
-		expect(std::pair{got.outputs[0].before->identity->name, got.outputs[0].after->identity->name})
+		expect(got.of<deluge::project::OutputRecords>().size()).to_equal(1UZ);
+		expect(got.of<deluge::project::OutputRecords>()[0].before.get()).to_equal(was.get());
+		expect(got.of<deluge::project::OutputRecords>()[0].after.get()).to_equal(song.output_structure.version(kOutput).get());
+		expect(std::pair{got.of<deluge::project::OutputRecords>()[0].before->identity->name, got.of<deluge::project::OutputRecords>()[0].after->identity->name})
 		    .to_equal(std::pair{std::string{"was"}, std::string{"later"}});
 	});
 
@@ -76,8 +121,8 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 			rename(song, LaneWrite::Edit, "now");
 			got = frame.take();
 		}
-		const DocOutput& before = *got.outputs[0].before;
-		const DocOutput& after = *got.outputs[0].after;
+		const DocOutput& before = *got.of<deluge::project::OutputRecords>()[0].before;
+		const DocOutput& after = *got.of<deluge::project::OutputRecords>()[0].after;
 		expect(after.instrument.version().get()).to_equal(before.instrument.version().get());
 		expect(after.identity.version().get()).not_().to_equal(before.identity.version().get());
 	});
@@ -97,7 +142,7 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		deluge::project::Song song = song_with_output("was");
 		VersionCapture frame{song};
 		rename(song, LaneWrite::RecordingCommit, "now");
-		expect(frame.take().outputs.size()).to_equal(1UZ);
+		expect(frame.take().of<deluge::project::OutputRecords>().size()).to_equal(1UZ);
 	});
 
 	it("notes nothing for a trial copy of the baselines", _ {
@@ -119,8 +164,8 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 			deluge::project::set_baseline(song, OwnerId::instrument(7), kVolume, 1);
 		}
 		const CapturedVersions got = frame.take();
-		expect(got.baselines.size()).to_equal(1UZ);
-		expect(std::pair{static_cast<bool>(got.baselines[0].before), got.baselines[0].after->params.size()})
+		expect(got.of<deluge::project::BaselineRecords>().size()).to_equal(1UZ);
+		expect(std::pair{static_cast<bool>(got.of<deluge::project::BaselineRecords>()[0].before), got.of<deluge::project::BaselineRecords>()[0].after->params.size()})
 		    .to_equal(std::pair{false, 1UZ});
 	});
 
@@ -130,7 +175,7 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		{
 			VersionCapture inner{song};
 			rename(song, LaneWrite::Edit, "now");
-			expect(inner.take().outputs.size()).to_equal(1UZ);
+			expect(inner.take().of<deluge::project::OutputRecords>().size()).to_equal(1UZ);
 		}
 		expect(outer.take().empty()).to_be_true();
 	});
@@ -156,8 +201,8 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 			song.output_structure.remove(kOutput);
 			got = frame.take();
 		}
-		expect(got.outputs.size()).to_equal(2UZ);
-		for (const auto& pair : got.outputs) {
+		expect(got.of<deluge::project::OutputRecords>().size()).to_equal(2UZ);
+		for (const auto& pair : got.of<deluge::project::OutputRecords>()) {
 			if (pair.key == kOutput) {
 				expect(std::pair{static_cast<bool>(pair.before), static_cast<bool>(pair.after)})
 				    .to_equal(std::pair{true, false});
@@ -179,10 +224,10 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 			const auto added = song.topology.track_version(TrackId{7});
 			song.topology.write_track(TrackId{7}).value()->instances.insert(Instance{.id = InstanceId{1}});
 			got = frame.take();
-			expect(got.tracks.size()).to_equal(1UZ);
-			expect(got.tracks[0].before.get()).to_equal(added.get());
+			expect(got.of<deluge::project::TrackRecords>().size()).to_equal(1UZ);
+			expect(got.of<deluge::project::TrackRecords>()[0].before.get()).to_equal(added.get());
 		}
-		expect(got.tracks[0].after->instances.size()).to_equal(1UZ);
+		expect(got.of<deluge::project::TrackRecords>()[0].after->instances.size()).to_equal(1UZ);
 	});
 
 	it("restores a track's version, and erases a track restored to none", _ {

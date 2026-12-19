@@ -132,7 +132,7 @@ public:
 	/// @brief What runs before a track is written or restored, with the version it holds (none for a track not yet
 	///        held): a capture frame (version_capture.h) keeps it, so the write's copy leaves it as it was.
 	struct TrackNoted {
-		void (*note)(TrackId id, const Shared<Track>& before, void* context){nullptr};
+		void (*note)(const TrackId& id, const Shared<Track>& before, void* context){nullptr};
 		void* context{nullptr};
 	};
 	/// @brief @p noted runs before each track write and restore. A copy of the topology carries none.

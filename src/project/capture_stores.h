@@ -1,0 +1,83 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+/// @file
+/// @brief The record stores an undo step holds versions of. A store declares itself once, as a traits struct (its key,
+/// its record, how a capture frame reaches it); the capture (version_capture.h) and the step's pairs walk the list.
+
+#include "project/baselines.h"
+#include "project/doc_output.h"
+#include "project/param_address.h"
+#include "project/record_store.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
+
+import std.compat;
+
+namespace deluge::project {
+
+class Song;
+
+/// @brief A store an undo step holds versions of: its records' key and type, its live version of a key, a restore,
+///        and the hook a capture frame swaps in to see each record's version before a write.
+template <class S>
+concept capture_store =
+    requires(Song& song, const Song& read, const S::Key& key, Shared<typename S::Record> version, S::Noted noted) {
+	    { S::live(read, key) } -> std::same_as<Shared<typename S::Record>>;
+	    S::restore(song, key, std::move(version));
+	    { S::on_noted(song, noted) } -> std::same_as<typename S::Noted>;
+    };
+
+/// @brief The stores a capture walks, in the order a step restores them.
+template <capture_store... S>
+struct StoreList {};
+
+/// @brief The outputs' records, by output id.
+struct OutputRecords {
+	using Key = uint32_t;
+	using Record = DocOutput;
+	using Noted = RecordStore<Key, Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief Each owner's baselines.
+struct BaselineRecords {
+	using Key = OwnerId;
+	using Record = DocBaselines;
+	using Noted = RecordStore<Key, Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief The topology's tracks.
+struct TrackRecords {
+	using Key = TrackId;
+	using Record = Track;
+	using Noted = Topology::TrackNoted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief The stores a song's undo steps hold versions of.
+using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords>;
+
+} // namespace deluge::project

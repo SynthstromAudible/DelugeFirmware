@@ -16,18 +16,14 @@
  */
 #pragma once
 /// @file
-/// @brief The capture frame: while it is open, each owner record a recorded write replaces (an output's, an owner's
-/// baselines, a track) is noted with the version it held, so an undo step can hold the pair (before, after) and put
-/// back what the step changed (parts.h, restore3).
+/// @brief The capture frame: while it is open, each record of a captured store (capture_stores.h) that a recorded
+/// write replaces is noted with the version it held, so an undo step can hold the pair (before, after) and put back
+/// what the step changed (parts.h, restore3).
 
-#include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/containers.h"
-#include "project/doc_output.h"
-#include "project/param_address.h"
-#include "project/record_store.h"
+#include "project/lane_write_scope.h"
 #include "project/shared.h"
-#include "project/topology/ids.h"
-#include "project/topology/topology.h"
 
 import std.compat;
 
@@ -44,45 +40,134 @@ struct VersionPair {
 	Shared<T> after;
 };
 
-/// @brief The records a step replaced, each as its pair of versions.
-struct CapturedVersions {
-	model_vector<VersionPair<uint32_t, DocOutput>> outputs;
-	model_vector<VersionPair<OwnerId, DocBaselines>> baselines;
-	model_vector<VersionPair<TrackId, Track>> tracks;
+/// @brief The pairs of store @p S's records.
+template <class S>
+using PairsOf = model_vector<VersionPair<typename S::Key, typename S::Record>>;
 
-	/// @return Whether the step replaced no record.
-	[[nodiscard]] bool empty() const { return outputs.empty() && baselines.empty() && tracks.empty(); }
+namespace capture_detail {
+
+/// @brief The position of @p S in @p List.
+template <class S, class List>
+struct IndexOf;
+template <class S, class... Rest>
+struct IndexOf<S, StoreList<S, Rest...>> : std::integral_constant<std::size_t, 0> {};
+template <class S, class First, class... Rest>
+struct IndexOf<S, StoreList<First, Rest...>>
+    : std::integral_constant<std::size_t, 1 + IndexOf<S, StoreList<Rest...>>::value> {};
+
+template <class List>
+struct PairTuple;
+template <class... S>
+struct PairTuple<StoreList<S...>> {
+	using type = std::tuple<PairsOf<S>...>;
 };
 
-/// @brief While open, notes the version each of @c model's output, baselines and track records held before its first
-/// write, restore or erase under a recorded write (LaneWrite::Edit or LaneWrite::RecordingCommit). Frames nest; the
-/// innermost one notes. A copy of the model (a trial) is not noted.
-class VersionCapture {
+/// @return Whether the write under way is one a step records.
+[[nodiscard]] inline bool recorded_write() {
+	const std::optional<LaneWrite> kind = current_lane_write();
+	return kind == LaneWrite::Edit || kind == LaneWrite::RecordingCommit;
+}
+
+} // namespace capture_detail
+
+/// @brief The records a step replaced, each as its pair of versions, store by store of @p List.
+template <class List>
+struct BasicCapturedVersions {
+	capture_detail::PairTuple<List>::type pairs;
+
+	/// @return Store @p S's pairs.
+	template <class S>
+	[[nodiscard]] PairsOf<S>& of() {
+		return std::get<capture_detail::IndexOf<S, List>::value>(pairs);
+	}
+	template <class S>
+	[[nodiscard]] const PairsOf<S>& of() const {
+		return std::get<capture_detail::IndexOf<S, List>::value>(pairs);
+	}
+	/// @return Whether the step replaced no record.
+	[[nodiscard]] bool empty() const {
+		return std::apply([](const auto&... each) { return (each.empty() && ...); }, pairs);
+	}
+};
+
+/// @brief The records a song's step replaced: a struct of its own, so a header can declare it ahead.
+struct CapturedVersions : BasicCapturedVersions<CapturedStores> {};
+
+/// @brief Calls @p visit with a default-made store tag for each store of @p List, in order: `visit(S{})`.
+template <class... S, class Visit>
+void for_each_store(StoreList<S...> /*list*/, const Visit& visit) {
+	(visit(S{}), ...);
+}
+
+/// @brief While open, notes the version each record of @p List's stores held before its first write, restore or erase
+/// under a recorded write (LaneWrite::Edit or LaneWrite::RecordingCommit). Frames nest; the innermost one notes. A copy
+/// of the model (a trial) is not noted. @p Taken is what take() returns: a BasicCapturedVersions<List> or a struct
+/// made from one.
+template <class List, class Taken = BasicCapturedVersions<List>>
+class BasicVersionCapture {
 public:
 	/// @brief Whether the frame keeps what it notes, or only shields an outer frame from the writes made in it.
 	enum class Keeps : uint8_t { Versions, Nothing };
 
-	explicit VersionCapture(Song& model, Keeps keeps = Keeps::Versions);
-	~VersionCapture();
-	VersionCapture(const VersionCapture&) = delete;
-	VersionCapture& operator=(const VersionCapture&) = delete;
-	VersionCapture(VersionCapture&&) = delete;
-	VersionCapture& operator=(VersionCapture&&) = delete;
+	explicit BasicVersionCapture(Song& model, Keeps keeps = Keeps::Versions) : model_{model} {
+		for_each_store(List{}, [&]<class S>(S /*store*/) {
+			std::get<capture_detail::IndexOf<S, List>::value>(outer_) =
+			    S::on_noted(model_, {.note = keeps == Keeps::Versions ? &note<S> : &ignore<S>, .context = this});
+		});
+	}
+	~BasicVersionCapture() {
+		for_each_store(List{}, [&]<class S>(S /*store*/) {
+			(void)S::on_noted(model_, std::get<capture_detail::IndexOf<S, List>::value>(outer_));
+		});
+	}
+	BasicVersionCapture(const BasicVersionCapture&) = delete;
+	BasicVersionCapture& operator=(const BasicVersionCapture&) = delete;
+	BasicVersionCapture(BasicVersionCapture&&) = delete;
+	BasicVersionCapture& operator=(BasicVersionCapture&&) = delete;
 
 	/// @return Each record noted since the frame opened (or since the last take), with its version as it stands now;
 	///         a record that holds the version it held before is left out. The frame then notes afresh.
-	[[nodiscard]] CapturedVersions take();
+	[[nodiscard]] Taken take() {
+		for_each_store(List{}, [&]<class S>(S /*store*/) {
+			PairsOf<S>& pairs = noted_.template of<S>();
+			for (auto& pair : pairs) {
+				pair.after = S::live(model_, pair.key);
+			}
+			std::erase_if(pairs, [](const auto& pair) { return pair.before == pair.after; });
+		});
+		return std::exchange(noted_, Taken{});
+	}
 
 private:
-	static void note_output(const uint32_t& key, const Shared<DocOutput>& before, void* frame);
-	static void note_baselines(const OwnerId& key, const Shared<DocBaselines>& before, void* frame);
-	static void note_track(TrackId key, const Shared<Track>& before, void* frame);
+	template <class List2>
+	struct Hooks;
+	template <class... S>
+	struct Hooks<StoreList<S...>> {
+		using type = std::tuple<typename S::Noted...>;
+	};
+
+	/// @brief Notes @p key's @p before in the frame, unless it is already noted or the write is not recorded.
+	template <class S>
+	static void note(const S::Key& key, const Shared<typename S::Record>& before, void* frame) {
+		if (!capture_detail::recorded_write()) {
+			return;
+		}
+		PairsOf<S>& pairs = static_cast<BasicVersionCapture*>(frame)->noted_.template of<S>();
+		if (std::ranges::any_of(pairs, [&](const auto& pair) { return pair.key == key; })) {
+			return;
+		}
+		pairs.push_back({.key = key, .before = before, .after = {}});
+	}
+	/// @brief Notes nothing: a shielding frame's hook.
+	template <class S>
+	static void ignore(const S::Key& /*key*/, const Shared<typename S::Record>& /*before*/, void* /*frame*/) {}
 
 	Song& model_;
-	CapturedVersions noted_;
-	RecordStore<uint32_t, DocOutput>::Noted outer_outputs_;
-	RecordStore<OwnerId, DocBaselines>::Noted outer_baselines_;
-	Topology::TrackNoted outer_tracks_;
+	Taken noted_;
+	Hooks<List>::type outer_;
 };
+
+/// @brief A song's capture frame.
+using VersionCapture = BasicVersionCapture<CapturedStores, CapturedVersions>;
 
 } // namespace deluge::project

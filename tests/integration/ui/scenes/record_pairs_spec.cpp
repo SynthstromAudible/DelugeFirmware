@@ -28,6 +28,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/cv_mode.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
@@ -173,7 +174,7 @@ std::vector<std::string> copies_not_restored(Song& song, Output& output, const s
 			row.write(output);
 		}
 		deluge::project::CapturedVersions pairs;
-		pairs.outputs.push_back(
+		pairs.of<deluge::project::OutputRecords>().push_back(
 		    {.key = id, .before = std::move(before), .after = song.project.output_structure.version(id)});
 		deluge::edits::RecordPairs undo_of{std::move(pairs)};
 		deluge::edits::Context ctx{song, song.project};
@@ -516,7 +517,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		turned.ccs[kCc] = 50;
 		turned.routes[route] = {.amount = 50, .polarity = 0};
 		project::CapturedVersions versions;
-		versions.baselines.push_back({.key = owner,
+		versions.of<project::BaselineRecords>().push_back({.key = owner,
 		                              .before = project::Shared<project::DocBaselines>::make(project::DocBaselines{}),
 		                              .after = project::Shared<project::DocBaselines>::make(turned)});
 		deluge::edits::RecordPairs pairs{std::move(versions)};

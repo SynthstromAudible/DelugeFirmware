@@ -1,4 +1,5 @@
 #include "model/edits/record_pairs.h"
+#include "model/edits/edit.h"
 
 #include "base/error.h"
 #include "model/edits/record_projection.h"
@@ -6,16 +7,14 @@
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/song/song.h"
-#include "model/topology/track_table.h"
 #include "plugin/types/param.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/containers.h"
-#include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/parts.h"
 #include "project/shared.h"
-#include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/version_capture.h"
@@ -50,37 +49,14 @@ outcome(const project::Shared<T>& before, const project::Shared<T>& after, const
 	return project::Shared<T>::make(std::move(*restored));
 }
 
-/// @return The record @p key's live version in @p ctx's model.
-[[nodiscard]] project::Shared<project::DocOutput> live(const Context& ctx, uint32_t key) {
-	return ctx.model.output_structure.version(key);
-}
-[[nodiscard]] project::Shared<project::DocBaselines> live(const Context& ctx, const project::OwnerId& key) {
-	return ctx.model.baselines.by_owner.version(key);
-}
-[[nodiscard]] project::Shared<project::Track> live(const Context& ctx, project::TrackId key) {
-	return ctx.model.topology.track_version(key);
-}
-
-/// @brief @p key's record in @p ctx's model holds @p version (none: erased).
-void restore(Context& ctx, uint32_t key, project::Shared<project::DocOutput> version) {
-	ctx.model.output_structure.restore(key, std::move(version));
-}
-void restore(Context& ctx, const project::OwnerId& key, project::Shared<project::DocBaselines> version) {
-	ctx.model.baselines.by_owner.restore(key, std::move(version));
-}
-void restore(Context& ctx, project::TrackId key, project::Shared<project::Track> version) {
-	ctx.model.topology.restore_track(key, std::move(version));
-}
-
 /// @brief Each pair of @p pairs, its outcome in @p ctx: the version the record goes back to, and the one it holds
 ///        now. False for a clash.
-template <class Key, class T>
-[[nodiscard]] bool outcomes(const Context& ctx, const project::model_vector<project::VersionPair<Key, T>>& pairs,
-                            project::model_vector<project::VersionPair<Key, T>>& out) {
+template <class S>
+[[nodiscard]] bool outcomes(const Context& ctx, const project::PairsOf<S>& pairs, project::PairsOf<S>& out) {
 	out.reserve(pairs.size());
 	for (const auto& pair : pairs) {
-		project::Shared<T> now = live(ctx, pair.key);
-		std::optional<project::Shared<T>> back = outcome(pair.before, pair.after, now);
+		project::Shared<typename S::Record> now = S::live(ctx.model, pair.key);
+		std::optional<project::Shared<typename S::Record>> back = outcome(pair.before, pair.after, now);
 		if (!back) {
 			return false;
 		}
@@ -91,17 +67,16 @@ template <class Key, class T>
 
 /// @brief Judges each pair of @p pairs against what @p states says its record will hold (the live record where it
 ///        says nothing), writing what this revert leaves back into @p states. False for a clash.
-template <class Key, class T>
-[[nodiscard]] bool judge(const Context& ctx, const project::model_vector<project::VersionPair<Key, T>>& pairs,
-                         RecordStates& states) {
+template <class S>
+[[nodiscard]] bool judge(const Context& ctx, const project::PairsOf<S>& pairs, RecordStates& states) {
 	for (const auto& pair : pairs) {
-		const project::Shared<T>* held = states.find(pair.key);
-		const std::optional<project::Shared<T>> back =
-		    outcome(pair.before, pair.after, held != nullptr ? *held : live(ctx, pair.key));
+		const project::Shared<typename S::Record>* held = states.find<S>(pair.key);
+		const std::optional<project::Shared<typename S::Record>> back =
+		    outcome(pair.before, pair.after, held != nullptr ? *held : S::live(ctx.model, pair.key));
 		if (!back) {
 			return false;
 		}
-		states.set(pair.key, *back);
+		states.set<S>(pair.key, *back);
 	}
 	return true;
 }
@@ -211,7 +186,7 @@ RecordPairs::~RecordPairs() {
 
 void RecordPairs::hold_rows(::Song& song) {
 	project::model_vector<project::KitRowId> named;
-	for (const auto& pair : pairs_.tracks) {
+	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
 		// A track whose kit the step left gives back the rows it holds (restore3 takes its device as it is): no row
 		// comes back by it
 		if (pair.before && pair.after && pair.before->device == pair.after->device) {
@@ -239,28 +214,18 @@ void RecordPairs::hold_rows(::Song& song) {
 std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 	project::CapturedVersions next;
 	try {
-		if (!outcomes(ctx, pairs_.outputs, next.outputs) || !outcomes(ctx, pairs_.baselines, next.baselines)
-		    || !outcomes(ctx, pairs_.tracks, next.tracks)) {
+		bool clash = false;
+		project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+			clash = clash || !outcomes<S>(ctx, pairs_.of<S>(), next.of<S>());
+		});
+		if (clash) {
 			return std::unexpected(Error::BUG); // the step's pre-check refuses a clash first
 		}
 	} catch (deluge::exception&) {
 		return std::unexpected(Error::INSUFFICIENT_RAM); // nothing changed
 	}
 	try {
-		for (const auto& pair : next.outputs) {
-			restore(ctx, pair.key, pair.after);
-		}
-		for (const auto& pair : next.baselines) {
-			restore(ctx, pair.key, pair.after);
-		}
-		if (!next.tracks.empty()) {
-			model::RecordOperation operation{ctx.song}; // at its end the kits follow their rows, and the table
-			                                            // republishes
-			for (const auto& pair : next.tracks) {
-				restore(ctx, pair.key, pair.after);
-			}
-		}
-		project_restored(ctx, next);
+		restore_and_follow(ctx, next);
 	} catch (deluge::exception&) {
 		// Part restored, with no room for the rest: no step can walk back over it (the empty inverse breaks the
 		// history)
@@ -272,7 +237,7 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 void RecordPairs::end_baselines(const project::Baselines& from, project::Baselines& into) const {
 	const project::DefaultWriteScope record_scope{
 	    project::LaneWrite::Fresh}; // a copy of the baselines being built for a check
-	for (const auto& pair : pairs_.baselines) {
+	for (const auto& pair : pairs_.of<project::BaselineRecords>()) {
 		const project::Shared<project::DocBaselines> now =
 		    into.by_owner.contains(pair.key) ? into.by_owner.version(pair.key) : from.by_owner.version(pair.key);
 		if (std::optional<project::Shared<project::DocBaselines>> back = outcome(pair.before, pair.after, now)) {
@@ -283,7 +248,7 @@ void RecordPairs::end_baselines(const project::Baselines& from, project::Baselin
 
 void RecordPairs::keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
                                  const project::DocBaselines& after) {
-	for (auto& pair : pairs_.baselines) {
+	for (auto& pair : pairs_.of<project::BaselineRecords>()) {
 		if (pair.key != owner) {
 			continue;
 		}
@@ -299,22 +264,19 @@ void RecordPairs::keep_baselines(const project::OwnerId& owner, const project::D
 Error RecordPairs::refusal(Context& ctx) const {
 	RecordStates own;
 	RecordStates& states = ctx.record_states != nullptr ? *ctx.record_states : own;
-	const bool ok =
-	    judge(ctx, pairs_.outputs, states) && judge(ctx, pairs_.baselines, states) && judge(ctx, pairs_.tracks, states);
+	bool ok = true;
+	project::for_each_store(project::CapturedStores{},
+	                        [&]<class S>(S /*store*/) { ok = ok && judge<S>(ctx, pairs_.of<S>(), states); });
 	return ok ? Error::NONE : Error::UNSPECIFIED;
 }
 
 void RecordPairs::count() noexcept {
 	std::size_t bytes = 0;
-	for (const auto& pair : pairs_.outputs) {
-		bytes += sizeof(pair) + pair_bytes(pair);
-	}
-	for (const auto& pair : pairs_.baselines) {
-		bytes += sizeof(pair) + pair_bytes(pair);
-	}
-	for (const auto& pair : pairs_.tracks) {
-		bytes += sizeof(pair) + pair_bytes(pair);
-	}
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		for (const auto& pair : pairs_.of<S>()) {
+			bytes += sizeof(pair) + pair_bytes(pair);
+		}
+	});
 	pair_bytes_ = bytes;
 }
 
@@ -342,9 +304,8 @@ bool RecordPairs::absorb(ReversibleEdit& newer) {
 }
 
 void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
-	fold_into(pairs_.outputs, newer.outputs);
-	fold_into(pairs_.baselines, newer.baselines);
-	fold_into(pairs_.tracks, newer.tracks);
+	project::for_each_store(project::CapturedStores{},
+	                        [&]<class S>(S /*store*/) { fold_into(pairs_.of<S>(), newer.of<S>()); });
 	count();
 	hold_rows(song);
 }

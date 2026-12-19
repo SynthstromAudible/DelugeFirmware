@@ -3,12 +3,9 @@
 /// @brief What each owner record will hold once an undo step's newer records have gone back, for the step's
 /// pre-check (RecordPairs::refusal): the record-pair counterpart of LaneStates.
 
-#include "project/baselines.h"
-#include "project/doc_output.h"
-#include "project/param_address.h"
+#include "project/capture_stores.h"
 #include "project/shared.h"
-#include "project/topology/ids.h"
-#include "project/topology/topology.h"
+#include "project/version_capture.h"
 
 import std.compat;
 
@@ -22,52 +19,51 @@ namespace deluge::edits {
 ///        there refuses that record (Error::BUG) with nothing of it changed.
 class RecordStates {
 public:
-	/// @return What an earlier-judged record leaves @p key's output record holding (an empty version: none), or null
-	///         where none has touched it.
-	[[nodiscard]] const project::Shared<project::DocOutput>* find(uint32_t key) const { return find_in(outputs_, key); }
-	[[nodiscard]] const project::Shared<project::DocBaselines>* find(const project::OwnerId& key) const {
-		return find_in(baselines_, key);
-	}
-	[[nodiscard]] const project::Shared<project::Track>* find(project::TrackId key) const {
-		return find_in(tracks_, key);
-	}
-
-	/// @brief Says that, once the records judged so far have gone back, @p key's record holds @p version.
-	void set(uint32_t key, project::Shared<project::DocOutput> version) { set_in(outputs_, key, std::move(version)); }
-	void set(const project::OwnerId& key, project::Shared<project::DocBaselines> version) {
-		set_in(baselines_, key, std::move(version));
-	}
-	void set(project::TrackId key, project::Shared<project::Track> version) {
-		set_in(tracks_, key, std::move(version));
-	}
-
-private:
-	template <class Key, class T>
-	using Held = std::vector<std::pair<Key, project::Shared<T>>>;
-
-	template <class Key, class T>
-	[[nodiscard]] static const project::Shared<T>* find_in(const Held<Key, T>& held, const Key& key) {
-		for (const auto& [at, version] : held) {
+	/// @return What an earlier-judged record leaves store @p S's @p key holding (an empty version: none), or null where
+	///         none has touched it.
+	template <class S>
+	[[nodiscard]] const project::Shared<typename S::Record>* find(const typename S::Key& key) const {
+		for (const auto& [at, version] : held<S>()) {
 			if (at == key) {
 				return &version;
 			}
 		}
 		return nullptr;
 	}
-	template <class Key, class T>
-	static void set_in(Held<Key, T>& held, const Key& key, project::Shared<T> version) {
-		for (auto& [at, was] : held) {
+
+	/// @brief Says that, once the records judged so far have gone back, store @p S's @p key holds @p version.
+	template <class S>
+	void set(const typename S::Key& key, project::Shared<typename S::Record> version) {
+		auto& list = held<S>();
+		for (auto& [at, was] : list) {
 			if (at == key) {
 				was = std::move(version);
 				return;
 			}
 		}
-		held.emplace_back(key, std::move(version));
+		list.emplace_back(key, std::move(version));
 	}
 
-	Held<uint32_t, project::DocOutput> outputs_;
-	Held<project::OwnerId, project::DocBaselines> baselines_;
-	Held<project::TrackId, project::Track> tracks_;
+private:
+	template <class S>
+	using Held = std::vector<std::pair<typename S::Key, project::Shared<typename S::Record>>>;
+	template <class List>
+	struct Lists;
+	template <class... S>
+	struct Lists<project::StoreList<S...>> {
+		using type = std::tuple<Held<S>...>;
+	};
+
+	template <class S>
+	[[nodiscard]] Held<S>& held() {
+		return std::get<project::capture_detail::IndexOf<S, project::CapturedStores>::value>(held_);
+	}
+	template <class S>
+	[[nodiscard]] const Held<S>& held() const {
+		return std::get<project::capture_detail::IndexOf<S, project::CapturedStores>::value>(held_);
+	}
+
+	Lists<project::CapturedStores>::type held_;
 };
 
 } // namespace deluge::edits
