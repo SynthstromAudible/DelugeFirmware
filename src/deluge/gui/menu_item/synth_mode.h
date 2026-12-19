@@ -23,6 +23,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -101,12 +102,17 @@ public:
 	    l10n::String::STRING_FOR_PHYSICAL,       // SynthMode::PHYSICAL
 	};
 	static_assert(kOptionNames.size() == kNumSynthModes);
+	// The physical mode's option is last, so leaving it out leaves the others' indices as they are
+	static_assert(util::to_underlying(::SynthMode::PHYSICAL) == kNumSynthModes - 1);
 
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		deluge::vector<std::string_view> options;
 		for (l10n::String name : kOptionNames) {
 			options.push_back(l10n::getView(name));
+		}
+		if (!physicalSelectable()) {
+			options.pop_back();
 		}
 		return options;
 	}
@@ -118,6 +124,13 @@ public:
 	}
 
 private:
+	/// The physical mode can be chosen once it's turned on in the community features. A sound already in it (loaded
+	/// from a file) shows it either way, and can be switched out of it
+	[[nodiscard]] static bool physicalSelectable() {
+		return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnablePhysicalEngine)
+		       || (soundEditor.currentSound != nullptr && soundEditor.currentSound->synthMode == ::SynthMode::PHYSICAL);
+	}
+
 	// Whether the last switch into the physical mode left out the cables, showing why
 	bool cables_refused_ = false;
 };
