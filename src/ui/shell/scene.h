@@ -1,7 +1,6 @@
 #pragma once
 #include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
@@ -10,7 +9,9 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
 import deluge.midi.device_id;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::shell {
 

@@ -25,9 +25,10 @@
 
 #include "board_layout.hpp"
 #include "project/param_address.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 /// @brief The root views' gold knobs and mod buttons: `UI`'s base hooks forward here.
 namespace deluge::gui::ui::root_knobs {
@@ -82,7 +83,7 @@ bool update_vu_meter_shown();
 /// @brief Draw the meter into @p image's sidebar if it shows and a level moved a row since it was last drawn.
 /// @param image The pad image whose sidebar columns take the meter.
 /// @return Whether the meter shows, so the sidebar's own columns are not drawn.
-bool render_vu_meter(RGB image[][kDisplayWidth + kSideBarWidth]);
+bool render_vu_meter(deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth]);
 
 /// @brief For a song view's graphics routine: draw the meter into the pads' image and send the sidebar, only when that
 ///        moved a row; most of the time the level has not moved a pad.

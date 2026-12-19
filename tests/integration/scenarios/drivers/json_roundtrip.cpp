@@ -106,7 +106,7 @@ static Song* loadFromXml(char* xml, size_t xmlLen, Error* loadErr) {
 // Load a song from JSON bytes via the Value tree (parse_json -> ValueTreeDeserializer{Json}).
 static Song* loadFromJson(char* json, size_t jsonLen, Error* loadErr) {
 	Song* song = freshSong();
-	std::optional<deluge::storage::Value> tree = deluge::storage::parse_json(
+	auto tree = deluge::storage::parse_json(
 	    std::string_view(reinterpret_cast<const char*>(json), static_cast<size_t>(jsonLen)));
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
@@ -175,15 +175,13 @@ int json_roundtrip_main(int argc, char** argv, Io driverIo) {
 
 	// The JSON save must be valid JSON. Then the Value JSON writer must reproduce its tree: parse jsonA, write it back
 	// with write_json, parse that, and require the same tree (scalar kinds included).
-	std::optional<deluge::serialization::Value> today =
-	    deluge::serialization::parse_json(std::string_view(jsonA, static_cast<size_t>(nA)));
+	auto today = deluge::serialization::parse_json(std::string_view(jsonA, static_cast<size_t>(nA)));
 	if (!today) {
 		std::fprintf(io.err, "INVALID JSON: the song's JSON save does not parse\n");
 		return 3;
 	}
 	{
-		std::optional<deluge::serialization::Value> rewritten =
-		    deluge::serialization::parse_json(deluge::serialization::write_json(*today));
+		auto rewritten = deluge::serialization::parse_json(deluge::serialization::write_json(*today));
 		if (!rewritten || !(*rewritten == *today)) {
 			std::fprintf(io.err, "WRITER MISMATCH: write_json does not reproduce today's JSON tree\n");
 			return 3;

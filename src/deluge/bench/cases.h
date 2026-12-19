@@ -33,6 +33,7 @@
 #include "bench/physical_cases.h"
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
+#include "bench/serialization_cases.h"
 #include "dsp/core/bank.h"
 #include "dsp/core/chain.h"
 #include "dsp/core/control.h"
@@ -3264,6 +3265,9 @@ enum class CaseList : uint8_t {
 	/// 16 to 4,096 bytes (strcmp at 8, 64 and 256), aligned, misaligned, and at 4 KB with the destination resident
 	/// (bench/memory_cases.h). Too long for one capture: run it in batches (DELUGE_DSP_BENCH_ONLY=memcpy_lib, …).
 	MEMORY,
+	/// The calibration loop, then a MIDI settings mappings file (64 bindings) and a device file decoded on the tree
+	/// backend and on the streaming backend, n decodes a block (bench/serialization_cases.h).
+	SERIALIZATION,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -3335,6 +3339,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::SAMPLE_LANES;
 inline constexpr CaseList kBenchCaseList = CaseList::LOOK_AHEAD;
 #elif defined(DELUGE_DSP_BENCH_MEMORY)
 inline constexpr CaseList kBenchCaseList = CaseList::MEMORY;
+#elif defined(DELUGE_DSP_BENCH_SERIALIZATION)
+inline constexpr CaseList kBenchCaseList = CaseList::SERIALIZATION;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

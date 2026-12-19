@@ -2,7 +2,6 @@
 /// @brief The chord column and the two chord memory columns (the clip's and the song's).
 
 #include "project/keyboard_state.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/keyboard/columns/columns.h"
 
@@ -12,6 +11,8 @@
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -77,7 +78,7 @@ void ChordColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 	for (int32_t y = 0; y < kHeight; ++y) {
 		const bool selected = y + 1 == c.state.chord.active_chord;
 		const uint8_t other = selected ? 0xf0 : 0;
-		image[y][x] = RGB{other, selected ? uint8_t{0xff} : uint8_t{0x7f}, other};
+		image[y][x] = gfx::Color{.r = other, .g = selected ? uint8_t{0xff} : uint8_t{0x7f}, .b = other};
 	}
 }
 
@@ -108,8 +109,17 @@ void ChordMemColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 		const bool selected = y == s.active;
 		const bool filled = s.note_count[y] > 0;
 		const uint8_t other = selected ? 0xf0 : 0;
-		image[y][x] = RGB{selected ? uint8_t{0xff} : (filled ? uint8_t{0x3f} : uint8_t{0}), other,
-		                  selected ? uint8_t{0xff} : (filled ? uint8_t{0x7f} : uint8_t{0})};
+		uint8_t red = 0;
+		uint8_t blue = 0;
+		if (selected) {
+			red = 0xff;
+			blue = 0xff;
+		}
+		else if (filled) {
+			red = 0x3f;
+			blue = 0x7f;
+		}
+		image[y][x] = gfx::Color{.r = red, .g = other, .b = blue};
 	}
 }
 
@@ -134,7 +144,7 @@ void SongChordMemColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 		const bool filled = c.port != nullptr && c.port->song_chord(static_cast<size_t>(y)).count > 0;
 		const uint8_t other = selected ? 0xf0 : 0;
 		const uint8_t base = selected ? 0xff : (filled ? 0x7f : 0);
-		image[y][x] = RGB{other, base, base};
+		image[y][x] = gfx::Color{.r = other, .g = base, .b = base};
 	}
 }
 

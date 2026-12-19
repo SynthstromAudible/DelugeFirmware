@@ -33,8 +33,6 @@
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/glyphs.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
@@ -49,6 +47,7 @@
 import std.compat;
 
 import deluge.music.western;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::scenes::menu::nodes {
 

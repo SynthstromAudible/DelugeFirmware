@@ -16,9 +16,12 @@
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -42,7 +45,7 @@ void off_screen_rows(const ::Clip& clip) {
 
 /// @brief The clip's sidebar for its kind in the screen's store rows: an instrument clip's mute and audition columns
 ///        from the instrument clip scene's image, or the audio clip's into @p image (occupancy @p occupancy).
-void clip_sidebar(::Clip& clip, RGB (*image)[kDisplayWidth + kSideBarWidth],
+void clip_sidebar(::Clip& clip, Color (*image)[kDisplayWidth + kSideBarWidth],
                   uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
 	if (clip.type == ClipType::INSTRUMENT) {
 		instrumentClipTransitionImage(static_cast<const ::InstrumentClip&>(clip), {.sidebar = true});
@@ -56,7 +59,7 @@ void clip_sidebar(::Clip& clip, RGB (*image)[kDisplayWidth + kSideBarWidth],
 
 ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	::Clip& clip = *getCurrentClip();
-	RGB(*const image)[kDisplayWidth + kSideBarWidth] = &PadLEDs::imageStore[1];
+	Color(*const image)[kDisplayWidth + kSideBarWidth] = &PadLEDs::imageStore[1];
 	uint8_t (*const occupancy)[kDisplayWidth + kSideBarWidth] = &PadLEDs::occupancyMaskStore[1];
 	switch (use) {
 	case FrameUse::EXPLODE:

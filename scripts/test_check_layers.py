@@ -209,6 +209,15 @@ class LibraryImports(unittest.TestCase):
     def test_accepts_a_partition_of_its_own_module(self):
         self.assertEqual(self.found("module lib.m;\nimport :part;\n"), [])
 
+    def test_an_implementation_partition_declares_and_does_not_import(self):
+        self.assertEqual(
+            self.found("module lib.m:impl;\n", rel="src/lib/impl.cppm"), []
+        )
+
+    def test_accepts_an_implementation_partition_of_its_own_module(self):
+        self.repo.plant("src/lib/m_impl.cppm", "module lib.m:impl;\n")
+        self.assertEqual(self.found("module lib.m;\nimport :impl;\n"), [])
+
     def test_rejects_a_module_its_library_may_not_include(self):
         self.assertEqual(
             self.found("import app.gui;\n"),
@@ -1024,16 +1033,44 @@ class RealTable(unittest.TestCase):
             1,
         )
 
+    def test_the_oled_font_measures_without_a_canvas(self):
+        self.assertEqual(
+            len(
+                self.library_found(
+                    "ui-gfx-oled-font", "import deluge.ui.gfx.oled.canvas;\n"
+                )
+            ),
+            1,
+        )
+
     def test_gfx_oled_and_grid_never_include_each_other(self):
         self.assertEqual(
-            len(self.library_found("ui-gfx-oled", '#include "ui/gfx/grid/rgb.h"\n')), 1
-        )
-        self.assertEqual(
-            len(self.library_found("ui-gfx-grid", '#include "ui/gfx/oled/canvas.h"\n')),
+            len(
+                self.library_found(
+                    "ui-gfx-oled", "import deluge.ui.gfx.grid.pad_grid;\n"
+                )
+            ),
             1,
         )
         self.assertEqual(
-            self.library_found("ui-gfx-grid", '#include "ui/gfx/contract.h"\n'), []
+            len(
+                self.library_found(
+                    "ui-gfx-grid-tween", "import deluge.ui.gfx.oled.canvas;\n"
+                )
+            ),
+            1,
+        )
+        self.assertEqual(
+            self.library_found("ui-gfx-grid-tween", '#include "base/small_tables.h"\n'),
+            [],
+        )
+        self.assertEqual(
+            len(
+                self.library_found(
+                    "ui-gfx-grid-pad-grid", "import deluge.ui.gfx.grid.tween;\n"
+                )
+            ),
+            1,
         )
 
     def test_a_grid_view_includes_only_the_grid_toolkit(self):
@@ -1048,7 +1085,8 @@ class RealTable(unittest.TestCase):
             '#include "ui/widgets/grid/frame.h"\n',
             '#include "ui/views/grid/waveform.h"\n',
             '#include "ui/widgets/core/response.h"\n',
-            '#include "ui/gfx/grid/rgb.h"\n',
+            '#include "ui/gfx/grid/pad_grid.h"\n',
+            "import deluge.ui.gfx.color;\n",
             "#include <cstdint>\n",
         ):
             with self.subTest(accepted=accepted):

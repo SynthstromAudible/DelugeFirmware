@@ -4,7 +4,6 @@
 ///        `tests/golden/ui/menu_oracle/clip_shortcut_overview.tsv` holds them.
 
 #include "board_layout.hpp"
-#include "ui/gfx/grid/rgb.h"
 #include "util/menu_entry.h"
 
 #include "support/clip_overview_cases.h"
@@ -20,6 +19,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 namespace spec = deluge::ui::scenes::spec;
 namespace clip_overview = deluge::ui::scenes::spec::clip_overview;
 
@@ -34,7 +37,7 @@ spec::OracleTable& table() {
 std::string differences(clip_overview::Case c, int32_t& lit) {
 	clip_overview::RootGuard root;
 	(void)clip_overview::set_up(c);
-	RGB got[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+	Color got[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 	uint8_t gotOccupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 	deluge::gui::ui::renderClipShortcutsOverview(got, gotOccupancy);
 	const std::string path = "overview/" + std::string{clip_overview::name_of(c)};
@@ -124,7 +127,7 @@ describe clip_shortcut_overview("the clip view's SHIFT shortcut overview paints 
 		const auto arp_rate_pad = [](clip_overview::Case c) {
 			clip_overview::RootGuard root;
 			(void)clip_overview::set_up(c);
-			RGB got[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+			Color got[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			uint8_t gotOccupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			deluge::gui::ui::renderClipShortcutsOverview(got, gotOccupancy);
 			return clip_overview::rgb_text(got[0][11]);

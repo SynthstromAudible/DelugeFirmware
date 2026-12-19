@@ -37,6 +37,7 @@
 #include "util/outcome.h"
 
 import std.compat;
+
 import deluge.music.core;
 extern void deleteOldSongBeforeLoadingNew();
 

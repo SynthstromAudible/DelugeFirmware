@@ -14,7 +14,6 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/song.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
@@ -43,6 +42,8 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;
@@ -133,7 +134,7 @@ public:
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	/// @brief A transition's image of the clip, as the pads slide it: row 0 the clip's rows below the screen, rows 1
 	///        to 8 the screen, row 9 those above; in each the main columns, then the mute and audition columns.
-	using TransitionImage = std::array<std::array<RGB, kMainColumns + 2>, kRows + 2>;
+	using TransitionImage = std::array<std::array<gfx::Color, kMainColumns + 2>, kRows + 2>;
 	/// @brief @p clip's image for a transition: the screen at the clip's stored scroll and zoom with no grey, no tick
 	///        square and none of the scene's holds or overlays. A draw: the scene's state is as it was after it.
 	/// @param sidebar Draw the mute and audition columns; else they are black.
@@ -270,7 +271,7 @@ private:
 	/// @brief One remembered note's squares on pad row @p y pulsed toward @p row_colour's blur, each square once
 	///        (@p pulsed holds the row's squares drawn already).
 	void pulse_remembered(widgets::grid::GridFrame& main, const services::EditPress& remembered, uint8_t y,
-	                      RGB row_colour, uint32_t& pulsed) const;
+	                      gfx::Color row_colour, uint32_t& pulsed) const;
 	/// @}
 	/// @brief X pressed or released: legacy's clip view arms, then the timeline's X mode.
 	void x_button(bool on, const shell::UiContext& ctx);

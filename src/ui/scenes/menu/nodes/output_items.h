@@ -78,7 +78,6 @@
 ///     widget that would replace it. A name too wide for the panel is left-aligned and clipped, which is what legacy
 ///     draws on the first frame anyway.
 
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
 
@@ -88,6 +87,8 @@
 #include "ui/widgets/core/response.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

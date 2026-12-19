@@ -23,9 +23,8 @@
 #include "support/clip_note_rig.h"
 #include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "support/scale_presets.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/row_blink.h"
 #include "ui/widgets/grid/rows.h"
@@ -49,6 +48,10 @@ import deluge.music.western;
 
 #include "cppspec.hpp"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace widgets = deluge::ui::widgets::grid;
@@ -57,7 +60,7 @@ using deluge::ui::test::GridRig;
 
 namespace {
 
-constexpr RGB kRowColour{200, 40, 120};
+constexpr Color kRowColour{200, 40, 120};
 constexpr int32_t kMainCols = 16;
 
 /// @brief One more note on @p pitch's row: @p squares squares long from tick @p pos.
@@ -95,7 +98,7 @@ deluge::ui::scenes::spec::LegacyAnswers& legacy() {
 }
 
 /// @brief A pad row of legacy's, main pads and sidebar.
-using LegacyRow = std::array<RGB, kDisplayWidth + kSideBarWidth>;
+using LegacyRow = std::array<Color, kDisplayWidth + kSideBarWidth>;
 
 /// @brief Legacy's frozen pad row for (@p path, @p question).
 LegacyRow legacy_row(std::string_view path, std::string_view question) {
@@ -137,12 +140,14 @@ Comparison compare_row(std::string_view example, InstrumentClip* clip, int32_t y
 
 	GridRig r;
 	const std::vector<widgets::NoteCell> own = cells_of(*row, x_scroll, zoom, true);
-	(void)widgets::clip_row(
-	    r.frame, 0,
-	    {.colour = kRowColour, .tail_colour = kRowColour.forTail(), .blur_colour = kRowColour.forBlur(), .notes = own});
+	(void)widgets::clip_row(r.frame, 0,
+	                        {.colour = kRowColour,
+	                         .tail_colour = kRowColour.for_tail(),
+	                         .blur_colour = kRowColour.for_blur(),
+	                         .notes = own});
 	std::bitset<16> own_cols;
 	for (int32_t x = 0; x < kMainCols; x++) {
-		own_cols.set(static_cast<size_t>(x), r.grid.at(x, 0) != RGB{});
+		own_cols.set(static_cast<size_t>(x), r.grid.at(x, 0) != Color{});
 	}
 	// One span per hidden pitch's row, lowest pitch first, as legacy walks them.
 	std::vector<std::vector<widgets::NoteCell>> cells;
@@ -158,7 +163,7 @@ Comparison compare_row(std::string_view example, InstrumentClip* clip, int32_t y
 		if (r.grid.at(x, 0) != legacy[x]) {
 			out.mismatches++;
 		}
-		out.washed = out.washed || (!own_cols.test(static_cast<size_t>(x)) && legacy[x] != RGB{});
+		out.washed = out.washed || (!own_cols.test(static_cast<size_t>(x)) && legacy[x] != Color{});
 	}
 	return out;
 }
@@ -238,7 +243,7 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 			note_edit::select_row(static_cast<uint8_t>(y), deluge::project::ClipId{}, std::nullopt,
 			                      static_cast<int16_t>(pitch));
 			NoteRow* note_row = clip->getNoteRowOnScreen(y, currentSong);
-			const RGB colour = clip->getMainColourFromY(pitch, note_row != nullptr ? note_row->getColourOffset(clip) : 0);
+			const Color colour = clip->getMainColourFromY(pitch, note_row != nullptr ? note_row->getColourOffset(clip) : 0);
 			note_edit::start_blink();
 			const std::string path = std::format("row {}", y == on_root ? "on the root" : "off the root");
 			const LegacyRow normal = legacy_row(path, "audition square");
@@ -252,7 +257,7 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 				(void)r.frame.pad(kDisplayWidth + 1, 0, normal[kDisplayWidth + 1]);
 				widgets::row_blink(r.frame, kDisplayWidth + 1, 0, colour, on);
 				expect(r.grid.at(kDisplayWidth + 1, 0)).to_equal(image[kDisplayWidth + 1]);
-				expect(r.grid.at(kDisplayWidth, 0)).to_equal(RGB{});
+				expect(r.grid.at(kDisplayWidth, 0)).to_equal(Color{});
 			}
 			note_edit::stop_blink();
 		}

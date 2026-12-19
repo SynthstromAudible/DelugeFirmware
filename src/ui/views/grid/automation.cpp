@@ -1,12 +1,14 @@
 #include "ui/views/grid/automation.h"
 
-#include "ui/gfx/grid/palette.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/param_shortcut_overview.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::views::grid {
 
@@ -21,7 +23,7 @@ static_assert(std::variant_size_v<decltype(AutomationGrid::sidebar)> == 2);
 
 void black_column(widgets::grid::GridFrame& f, int32_t x) {
 	for (int32_t y = 0; y < kRows; ++y) {
-		(void)f.pad(x, y, gui::colours::black);
+		(void)f.pad(x, y, gfx::colors::black);
 	}
 }
 
@@ -31,7 +33,7 @@ void undefined_area(widgets::grid::GridFrame& f, const UndefinedArea& area) {
 			continue;
 		}
 		for (int32_t y = 0; y < kRows; ++y) {
-			(void)f.pad(x, y, gui::colours::grey);
+			(void)f.pad(x, y, gfx::colors::grey);
 		}
 	}
 }

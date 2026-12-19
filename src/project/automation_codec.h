@@ -11,6 +11,8 @@
 
 import std.compat;
 
+// Transitional, removed by B: automation values read from and written to Value leaves, for the legacy load.
+
 namespace deluge::project {
 
 /// @brief Why a value gave no lane.

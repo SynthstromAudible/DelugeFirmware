@@ -79,7 +79,7 @@ void SessionScene::reset() {
 	grid_mode_used_ = false;
 	pulse_running_ = false;
 	pulse_clip_.reset();
-	pulse_colour_ = RGB{};
+	pulse_colour_ = gfx::Color{};
 	pulse_progress_ = 0;
 	pulse_forward_ = false;
 	learning_from_menu_ = false;

@@ -25,7 +25,6 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/surfaces.h"
@@ -33,6 +32,11 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.oled.geometry;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::ui {
 
@@ -263,8 +267,8 @@ PadRegions GuestSurfaceSet::take_root_redraws() {
 			continue;
 		}
 		for (int32_t y = 0; y < rows; y++) {
-			const RGB now = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-			RGB& seen = (*rootSeen_)[y][x];
+			const Color now = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+			Color& seen = (*rootSeen_)[y][x];
 			if (now.r != seen.r || now.g != seen.g || now.b != seen.b) {
 				seen = now;
 				redrawn |= main ? PadRegions::Main : PadRegions::Sidebar;

@@ -37,8 +37,10 @@ add_subdirectory(${_deluge_src}/arp ${_deluge_libs}/arp EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/host/chains ${_deluge_libs}/host-chains EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/instruments/classic ${_deluge_libs}/instruments-classic EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/project ${_deluge_libs}/project EXCLUDE_FROM_ALL)
-# The host tree gets the controls and the waveform view through src/ui below.
+# The host tree gets the controls, the waveform view and gfx through src/ui below. Off it, gfx is here for its OLED
+# modules: definitions_cxx.hpp imports deluge.ui.gfx.oled.font, so a spec of app code links deluge_ui_gfx_oled.
 if(NOT DELUGE_TEST_TREE STREQUAL "host")
+  add_subdirectory(${_deluge_src}/ui/gfx ${_deluge_libs}/ui-gfx EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui/controls ${_deluge_libs}/ui-controls EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui/views/waveform ${_deluge_libs}/ui-views-waveform EXCLUDE_FROM_ALL)
 endif()

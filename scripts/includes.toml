@@ -102,14 +102,6 @@ header = "src/deluge/io/debug/log.h"
 reason = "<string> must be seen before printf.h redefines the string formatting functions"
 
 [[facade]]
-header = "src/deluge/gui/colour/rgb.h"
-reason = "the legacy tree's name for ui/gfx/grid/rgb.h"
-
-[[facade]]
-header = "src/deluge/gui/colour/palette.h"
-reason = "the legacy tree's name for ui/gfx/grid/palette.h"
-
-[[facade]]
 header = "src/deluge/gui/colour/colour.h"
 reason = "the legacy tree's one include for RGB and the palette"
 

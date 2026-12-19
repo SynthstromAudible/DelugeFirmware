@@ -1,10 +1,11 @@
 #include "ui/scenes/automation/fold.h"
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/widgets/grid/row_colour.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::scenes::automation {
 
@@ -24,13 +25,13 @@ void FoldColumn::add(const bind::FoldBar& bar) {
 		}
 		step_ = bar.highest > step_ ? bar.highest : step_;
 	}
-	const RGB row = widgets::grid::note_row_colour(bar.hue_index);
-	RGB colour = row;
+	const gfx::Color row = widgets::grid::note_row_colour(bar.hue_index);
+	gfx::Color colour = row;
 	if (tail) {
-		colour = row.forTail();
+		colour = row.for_tail();
 	}
 	else if (bar.kind == bind::SquareKind::Blurred) {
-		colour = row.forBlur();
+		colour = row.for_blur();
 	}
 	for (uint8_t y = 0; y < kRows && velocity_reaches(bar.highest, y); ++y) {
 		Pad& pad = pads_[y];
@@ -50,7 +51,7 @@ std::optional<uint8_t> FoldColumn::step_velocity() const {
 	return any_head_ && step_ != 0 ? std::optional{step_} : std::nullopt;
 }
 
-std::optional<RGB> FoldColumn::pad(uint8_t y) const {
+std::optional<gfx::Color> FoldColumn::pad(uint8_t y) const {
 	const Pad& pad = pads_[y];
 	return pad.colour.count != 0 ? std::optional{pad.colour.average()} : std::nullopt;
 }

@@ -61,7 +61,6 @@ namespace deluge::storage::load {
 
 PLACE_SDRAM_DATA SongLoader songLoader{};
 
-using namespace deluge::gui;
 using deluge::base::notify::ArmOutcome;
 using deluge::base::notify::ArmState;
 using deluge::base::notify::Document;

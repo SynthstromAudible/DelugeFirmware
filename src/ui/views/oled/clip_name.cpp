@@ -1,6 +1,5 @@
 #include "ui/views/oled/clip_name.h"
 
-#include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
@@ -8,6 +7,8 @@
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::views::oled {
 
@@ -55,16 +56,16 @@ void clip_name_screen(widgets::oled::OledFrame& f, const ClipNameScreen& d, widg
 
 	// A name too wide for the panel scrolls, as legacy's side-scroller 0 does; one that fits stays as the widget
 	// centred it.
-	const int32_t name_h = widgets::oled::text_height_for(f.style.title_font);
-	if (gfx::oled::string_width_px(d.name, name_h) > f.bounds().w) {
+	const int32_t name_h = gfx::oled::font(f.style.title_font).line_height;
+	if (gfx::oled::string_width_px(d.name, f.style.title_font) > f.bounds().w) {
 		scroll(gfx::oled::Rect{.x = f.bounds().x, .y = name_y, .w = f.bounds().w, .h = name_h}, d.name,
 		       f.style.title_font, name_scroll);
 	}
 
 	// Centred when it fits; side-scroller 1 when it does not.
-	const int32_t row_h = widgets::oled::text_height_for(f.style.row_font);
+	const int32_t row_h = gfx::oled::font(f.style.row_font).line_height;
 	const gfx::oled::Rect info_rect{.x = f.bounds().x, .y = name_y + 14, .w = f.bounds().w, .h = row_h};
-	if (gfx::oled::scroll_width_px(d.info, row_h) > info_rect.w) {
+	if (gfx::oled::scroll_width_px(d.info, f.style.row_font) > info_rect.w) {
 		scroll(info_rect, d.info, f.style.row_font, info_scroll);
 		return;
 	}

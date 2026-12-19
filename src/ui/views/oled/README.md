@@ -43,8 +43,8 @@ not called yet. The pad pictures are the grid views' (`src/ui/views/grid/README.
 | `row_y` | text row n's y: `style.title_height + 3`, then `style.row_height` apart |
 | `last_row_y` | the last text row's y: 8 rows above the bottom |
 | `body_rect` | the full-width rect from a text row to the frame's bottom |
-| `text_pair` / `text_rows` | a label left and a value right in Apple7, the label clipped 4 px short of the value |
-| `text_centred` | one Apple7 row, centred |
+| `text_pair` / `text_rows` | a label left and a value right in Apple7Padded, the label clipped 4 px short of the value |
+| `text_centred` | one Apple7Padded row, centred |
 | `title_short_of` | a title stopping short of a mark the view draws on the title band's right |
 | `big_text` | a big value in MetricBold20, centred |
 | `name_centred` | a name in the title face, centred |

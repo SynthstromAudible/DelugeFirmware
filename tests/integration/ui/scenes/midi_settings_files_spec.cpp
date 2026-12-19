@@ -215,6 +215,30 @@ describe midi_settings_files("SETTINGS/MIDI on the card", ${
 		expect(read.devices.front().settings.connection.thru).to_equal(true);
 	});
 
+	it("a mappings file cut short mid-write reads as unreadable and changes nothing", _ {
+		MidiSettings written;
+		written.follow.mappings = {"Commands"};
+		written.follow_dirty = true;
+		learn_command(written, GlobalCommand::PLAY, cc(2, 1), std::nullopt, false);
+		(void)save(written);
+		const std::optional<std::string> whole = read_file("SETTINGS/MIDI/Mappings/Commands.json");
+		expect(whole.has_value()).to_equal(true);
+		const std::string cut = whole.value_or("").substr(0, whole.value_or("").size() / 2);
+		write_file("SETTINGS/MIDI/Mappings/Commands.json", cut);
+		(void)raised();
+
+		MidiSettings read;
+		(void)load(read);
+		const auto commands = std::ranges::find(read.library, "Commands", &MappingsFile::name);
+		expect(commands != read.library.end() ? commands->mappings.bindings : std::vector<MidiBinding>{1})
+		    .to_equal(std::vector<MidiBinding>{});
+		const std::vector<std::string> notices = raised();
+		expect(std::ranges::count_if(notices, [](const std::string& t) { return t.find("Commands.json") != std::string::npos; }))
+		    .to_equal(std::ptrdiff_t{1});
+		(void)save(read);
+		expect(read_file("SETTINGS/MIDI/Mappings/Commands.json")).to_equal(std::optional<std::string>{cut});
+	});
+
 	it("a map a stack names but the card lacks loads empty, with a notice", _ {
 		MidiFollowSettings follow;
 		follow.mappings = {"Missing"};

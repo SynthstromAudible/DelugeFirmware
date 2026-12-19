@@ -1,12 +1,13 @@
 #include "ui/widgets/grid/markers.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 namespace deluge::ui::widgets::grid {
 
-void marker_tint(GridFrame& f, int32_t x, int32_t y_start, int32_t y_end, RGB colour, bool dim) {
+void marker_tint(GridFrame& f, int32_t x, int32_t y_start, int32_t y_end, gfx::Color colour, bool dim) {
 	if (dim) {
 		colour = colour.dim(3);
 	}
@@ -20,7 +21,7 @@ void marker_tint(GridFrame& f, int32_t x, int32_t y_start, int32_t y_end, RGB co
 	}
 }
 
-void marker_column(GridFrame& f, int32_t x, const MarkerStack& stack, std::span<const RGB> colours) {
+void marker_column(GridFrame& f, int32_t x, const MarkerStack& stack, std::span<const gfx::Color> colours) {
 	const int32_t rows = f.bounds().h;
 
 	int32_t num_markers = 0;

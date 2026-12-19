@@ -1,4 +1,3 @@
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/automation/velocity.h"
@@ -15,6 +14,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui::scenes::automation;
 namespace bind = deluge::ui::scenes::bind;
 namespace grid = deluge::ui::widgets::grid;
@@ -27,8 +30,8 @@ bind::FoldBar bar(bind::SquareKind kind, uint8_t highest, int32_t hue) {
 }
 
 /// @brief Whether pad @p y of @p column shows @p colour.
-bool shows(const FoldColumn& column, uint8_t y, RGB colour) {
-	const std::optional<RGB> pad = column.pad(y);
+bool shows(const FoldColumn& column, uint8_t y, Color colour) {
+	const std::optional<Color> pad = column.pad(y);
 	return pad.has_value() && *pad == colour;
 }
 
@@ -51,9 +54,9 @@ describe fold_row_colour("automation fold row colour", ${
 		expect(grid::row_hue(-1)).to_equal(2);
 	});
 
-	it("draws a row in RGB::fromHue of its hue", _ {
+	it("draws a row in Color::from_hue of its hue", _ {
 		for (const int32_t index : {0, 5, -7, 64, 300}) {
-			expect(grid::note_row_colour(index)).to_equal(RGB::fromHue(index * -8 / 3), std::format("index {}", index));
+			expect(grid::note_row_colour(index)).to_equal(Color::from_hue(index * -8 / 3), std::format("index {}", index));
 		}
 	});
 });
@@ -75,8 +78,8 @@ describe fold_column("automation FoldColumn", ${
 		FoldColumn column;
 		column.add(bar(bind::SquareKind::Head, 40, kRed));
 		column.add(bar(bind::SquareKind::Head, 80, kBlue));
-		const RGB red = grid::note_row_colour(kRed);
-		const RGB blue = grid::note_row_colour(kBlue);
+		const Color red = grid::note_row_colour(kRed);
+		const Color blue = grid::note_row_colour(kBlue);
 		for (const uint8_t y : {0, 1, 2}) {
 			expect(shows(column, y, red)).to_be_true(std::format("pad {} the 40 bar's", y));
 		}
@@ -93,12 +96,12 @@ describe fold_column("automation FoldColumn", ${
 		FoldColumn column;
 		column.add(bar(bind::SquareKind::Head, 73, kRed));
 		column.add(bar(bind::SquareKind::Head, 73, kBlue));
-		const RGB red = grid::note_row_colour(kRed);
-		const RGB blue = grid::note_row_colour(kBlue);
-		expect(red).to_equal(RGB{255, 0, 0}, "hue 0 is red");
-		expect(blue).to_equal(RGB{0, 0, 255}, "hue 128 is blue");
+		const Color red = grid::note_row_colour(kRed);
+		const Color blue = grid::note_row_colour(kBlue);
+		expect(red).to_equal(Color{255, 0, 0}, "hue 0 is red");
+		expect(blue).to_equal(Color{0, 0, 255}, "hue 128 is blue");
 		for (uint8_t y = 0; y <= 4; ++y) {
-			expect(shows(column, y, RGB{127, 0, 127})).to_be_true(std::format("pad {} the average", y));
+			expect(shows(column, y, Color{127, 0, 127})).to_be_true(std::format("pad {} the average", y));
 		}
 		expect(column.pad(5).has_value()).to_be_false();
 		expect(column.step_velocity()).to_equal(std::optional<uint8_t>{73});
@@ -109,10 +112,10 @@ describe fold_column("automation FoldColumn", ${
 		for (const int32_t hue : {kRed, kBlue, -24}) {
 			column.add(bar(bind::SquareKind::Head, 20, hue));
 		}
-		const RGB a = grid::note_row_colour(kRed);
-		const RGB b = grid::note_row_colour(kBlue);
-		const RGB c = grid::note_row_colour(-24);
-		const RGB average{static_cast<uint8_t>((a.r + b.r + c.r) / 3), static_cast<uint8_t>((a.g + b.g + c.g) / 3),
+		const Color a = grid::note_row_colour(kRed);
+		const Color b = grid::note_row_colour(kBlue);
+		const Color c = grid::note_row_colour(-24);
+		const Color average{static_cast<uint8_t>((a.r + b.r + c.r) / 3), static_cast<uint8_t>((a.g + b.g + c.g) / 3),
 		                  static_cast<uint8_t>((a.b + b.b + c.b) / 3)};
 		expect(shows(column, 0, average)).to_be_true();
 		expect(shows(column, 1, average)).to_be_true();
@@ -137,15 +140,15 @@ describe fold_column("automation FoldColumn", ${
 		FoldColumn column;
 		column.add(bar(bind::SquareKind::Tail, 30, kRed));
 		column.add(bar(bind::SquareKind::Tail, 100, kBlue));
-		expect(shows(column, 0, grid::note_row_colour(kRed).forTail())).to_be_true();
-		expect(shows(column, 3, grid::note_row_colour(kBlue).forTail())).to_be_true();
+		expect(shows(column, 0, grid::note_row_colour(kRed).for_tail())).to_be_true();
+		expect(shows(column, 3, grid::note_row_colour(kBlue).for_tail())).to_be_true();
 		expect(column.step_velocity().has_value()).to_be_false();
 	});
 
 	it("draws a blurred square in its row's blur colour", _ {
 		FoldColumn column;
 		column.add(bar(bind::SquareKind::Blurred, 60, kBlue));
-		expect(shows(column, 0, grid::note_row_colour(kBlue).forBlur())).to_be_true();
+		expect(shows(column, 0, grid::note_row_colour(kBlue).for_blur())).to_be_true();
 		expect(column.step_velocity()).to_equal(std::optional<uint8_t>{60});
 	});
 

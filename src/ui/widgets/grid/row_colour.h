@@ -3,9 +3,9 @@
 /// @file
 /// @brief A grid row's colour, from the colour index the row names.
 
-#include "ui/gfx/grid/rgb.h"
-
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -23,9 +23,9 @@ namespace deluge::ui::widgets::grid {
 	return high + static_cast<int32_t>(static_cast<uint32_t>(product) >> 31);
 }
 
-/// @brief A note row's colour as the clip screens draw it: `RGB::fromHue(row_hue(index))` (`getMainColourFromY`).
-[[nodiscard]] inline RGB note_row_colour(int32_t index) {
-	return RGB::fromHue(row_hue(index));
+/// @brief A note row's colour as the clip screens draw it: `Color::from_hue(row_hue(index))` (`getMainColourFromY`).
+[[nodiscard]] inline gfx::Color note_row_colour(int32_t index) {
+	return gfx::Color::from_hue(row_hue(index));
 }
 
 } // namespace deluge::ui::widgets::grid

@@ -68,10 +68,14 @@ PLAIN_INCLUDE = re.compile(
 ANY_INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[>"]')
 QUOTED_INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
 # C++ modules. A name is dotted identifiers, a partition `name:part`. `export module` declares an interface; `module
-# name;` begins an implementation unit, which imports its interface; `module;` opens the global module fragment and
-# `module :private;` the private one, neither of which names a module.
+# name;` begins an implementation unit, which imports its interface; `module name:part;` declares an implementation
+# partition, which imports nothing; `module;` opens the global module fragment and `module :private;` the private one,
+# neither of which names a module.
 MODULE_NAME = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
 INTERFACE = re.compile(rf"^\s*export\s+module\s+({MODULE_NAME}(?::{MODULE_NAME})?)\s*;")
+IMPLEMENTATION_PARTITION = re.compile(
+    rf"^\s*module\s+({MODULE_NAME}:{MODULE_NAME})\s*;"
+)
 UNIT = re.compile(rf"^\s*(?:export\s+)?module\s+({MODULE_NAME})(?::{MODULE_NAME})?\s*;")
 IMPLEMENTATION = re.compile(rf"^\s*module\s+({MODULE_NAME}(?::{MODULE_NAME})?)\s*;")
 IMPORT_LIKE = re.compile(r"^\s*(?:export\s+)?import\b")
@@ -409,9 +413,10 @@ def logical_path(repo: Path, config: Config, including: Path, quoted: str) -> st
 
 @functools.cache
 def module_index(config: Config, repo: Path) -> dict[str, Path]:
-    """Each module interface the scanned roots declare (`export module name;`, a partition as `name:part`), by name.
+    """Each module unit another can import that the scanned roots declare, by name: an interface (`export module
+    name;`, a partition as `name:part`) or an implementation partition (`module name:part;`).
 
-    Interfaces live in .cppm files, the suffix CMake's CXX_MODULES file sets list them by.
+    They live in .cppm files, the suffix CMake's CXX_MODULES file sets list them by.
     """
     index: dict[str, Path] = {}
     vendored = fetched_vendor(repo)
@@ -423,7 +428,9 @@ def module_index(config: Config, repo: Path) -> dict[str, Path]:
             p for p in base.rglob("*.cppm") if p.is_file() and not vendored(p)
         ):
             for line in read_lines(path):
-                if match := INTERFACE.match(line):
+                if match := INTERFACE.match(line) or IMPLEMENTATION_PARTITION.match(
+                    line
+                ):
                     index.setdefault(match.group(1), path.resolve())
                     break
     return index
@@ -448,6 +455,8 @@ def imported_modules(path: Path) -> tuple[tuple[int, str, str | None], ...]:
     found: list[tuple[int, str, str | None]] = []
     for number, line in enumerate(read_lines(path), start=1):
         if "module" not in line and "import" not in line:
+            continue
+        if IMPLEMENTATION_PARTITION.match(line):
             continue
         if match := IMPLEMENTATION.match(line):
             found.append((number, line, match.group(1)))

@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief Whole-timeline strips for the OLED: what the pads show only a window of (the arrangement, a clip's notes),

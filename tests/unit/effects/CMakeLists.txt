@@ -5,5 +5,6 @@
 # included by name; they are app code, so src/deluge is on this target's own path. NEON: the sidechain's duck envelope
 # runs through Control, whose kernel core includes argon.
 deluge_specs_driver(effects_specs TREES host arm NEON
-  LIBRARIES deluge_effects deluge_dsp_fixed deluge_test_dsp_closure
+  # deluge_ui_gfx_oled: the DSP references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
+  LIBRARIES deluge_effects deluge_dsp_fixed deluge_test_dsp_closure deluge_ui_gfx_oled
   INCLUDES ${DELUGE_REPO_ROOT}/tests/support/mocks ${DELUGE_REPO_ROOT}/tests/unit/dsp ${DELUGE_REPO_ROOT}/src/deluge)

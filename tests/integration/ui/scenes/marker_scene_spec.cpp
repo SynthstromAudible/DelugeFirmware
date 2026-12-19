@@ -52,9 +52,6 @@
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -127,9 +124,9 @@
 #include "support/fake_host_rig.h"
 
 #include "support/mocks/fake_surfaces.h"
+#include "support/printers/color_printer.h"
 #include "support/printers/project_address_printer.h"
 #include "support/printers/ranges_cause_printer.h"
-#include "support/printers/rgb_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -153,6 +150,12 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
 namespace Buttons {
@@ -1510,7 +1513,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(marker_scene().next_timer()).to_equal(std::optional<uint32_t>{15});
 		r.tick(1);
 		r.tick(20);
-		const RGB tick = deluge::ui::widgets::grid::tick_colour(deluge::ui::widgets::grid::TickColour::Normal, RGB{});
+		const Color tick = deluge::ui::widgets::grid::tick_colour(deluge::ui::widgets::grid::TickColour::Normal, Color{});
 		for (uint8_t y = 0; y < 8; y++) {
 			expect(r.fake.grid().grid().at(7, y)).to_equal(tick);
 		}
@@ -2121,8 +2124,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		int32_t ours_lit = 0;
 		for (uint8_t y = 0; main_to && slide.to && y < kDisplayHeight; y++) {
 			for (uint8_t x = 0; x < kDisplayWidth; x++) {
-				main_lit += (*main_to)[y][x] == RGB{} ? 0 : 1;
-				ours_lit += slide.to->at(x, y) == RGB{} ? 0 : 1;
+				main_lit += (*main_to)[y][x] == Color{} ? 0 : 1;
+				ours_lit += slide.to->at(x, y) == Color{} ? 0 : 1;
 			}
 		}
 		expect(main_lit).to_equal(0);
@@ -2381,14 +2384,14 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.tick(0);
 		expect(pending.reads.size()).to_equal(size_t{1});
 		for (uint8_t y = 0; y < kDisplayHeight; y++) {
-			expect(r.fake.grid().grid().at(3, y)).to_equal(RGB{});
+			expect(r.fake.grid().grid().at(3, y)).to_equal(Color{});
 		}
 		expect(r.shell.next_wake()).to_equal(std::optional<uint32_t>{services::kPeakRetryPollMs});
 		r.tick(services::kPeakRetryPollMs);
 		expect(pending.reads.size()).to_equal(size_t{2});
 		int32_t lit = 0;
 		for (uint8_t y = 0; y < kDisplayHeight; y++) {
-			lit += r.fake.grid().grid().at(3, y) == RGB{} ? 0 : 1;
+			lit += r.fake.grid().grid().at(3, y) == Color{} ? 0 : 1;
 		}
 		expect(lit).to_be_greater_than(0);
 		expect(r.shell.next_wake().has_value()).to_be_true();
@@ -2482,8 +2485,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(d.selected).to_equal(1);
 		expect(d.suppress).to_equal(0u);
 		expect(d.flood).to_equal(-1);
-		expect(d.colours[0]).to_equal(deluge::gui::colours::green);
-		expect(d.colours[3]).to_equal(deluge::gui::colours::red);
+		expect(d.colours[0]).to_equal(deluge::ui::gfx::colors::green);
+		expect(d.colours[3]).to_equal(deluge::ui::gfx::colors::red);
 		r.tick(marker::kBlinkPhaseMs);
 		expect(marker_scene().present_overlay(marker_scene().pins(), 16).flood).to_equal(6);
 		r.tick(3 * marker::kBlinkPhaseMs);
@@ -2500,10 +2503,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.tick(0);
 		const deluge::ui::views::grid::MarkerOverlay d = marker_scene().present_overlay(marker_scene().pins(), 16);
 		// `reverseRemap`: START draws as END, LOOP_START as LOOP_END, and the other way round.
-		expect(d.colours[0]).to_equal(deluge::gui::colours::red);
-		expect(d.colours[1]).to_equal(deluge::gui::colours::magenta);
-		expect(d.colours[2]).to_equal(deluge::gui::colours::cyan);
-		expect(d.colours[3]).to_equal(deluge::gui::colours::green);
+		expect(d.colours[0]).to_equal(deluge::ui::gfx::colors::red);
+		expect(d.colours[1]).to_equal(deluge::ui::gfx::colors::magenta);
+		expect(d.colours[2]).to_equal(deluge::ui::gfx::colors::cyan);
+		expect(d.colours[3]).to_equal(deluge::ui::gfx::colors::green);
 		expect(d.selected).to_equal(0);
 	});
 
@@ -2517,7 +2520,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(d.paint).to_be_true();
 		expect(d.flash).to_be_true();
 		expect(d.fast).to_be_false();
-		expect(d.muted).to_equal(deluge::gui::colours::black);
+		expect(d.muted).to_equal(deluge::ui::gfx::colors::black);
 		for (const deluge::ui::widgets::grid::TickSquare& t : d.per_row) {
 			expect(static_cast<int32_t>(t.col)).to_equal(7);
 		}

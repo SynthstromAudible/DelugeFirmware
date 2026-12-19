@@ -187,7 +187,7 @@ struct Rig {
 /// reading the shipped popup canvas back afterward.
 ///
 /// Always 48 rows, never 64: `deluge::hid::display::OLED::popup` is a
-/// `gfx::oled::OwnedCanvas<kDelugeOled>`, and `kDelugeOled` (`ui/gfx/oled/geometry.h`) is a fixed
+/// `gfx::oled::OwnedCanvas<kDelugeOled>`, and `kDelugeOled` (`deluge.ui.gfx.oled.geometry`) is a fixed
 /// `{128, 48, 5}` -- the real board's own panel. Legacy has no 64-row mode to compare against; a
 /// wider read past its 6 pages is simply past the buffer.
 /// @return The popup canvas as a PBM, 48 rows tall.

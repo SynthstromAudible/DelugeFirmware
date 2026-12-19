@@ -15,8 +15,6 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -40,6 +38,8 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::project {
 class Song;
@@ -379,7 +379,7 @@ private:
 	/// @brief Where column @p x starts, in ticks, at the arrangement's scroll and zoom.
 	[[nodiscard]] int32_t column_pos(int32_t x) const;
 	/// @brief The colour @p instance is drawn in: its section's, or white for an arrangement-only or empty one.
-	[[nodiscard]] RGB instance_colour(const bind::ArrangementInstance& instance) const;
+	[[nodiscard]] gfx::Color instance_colour(const bind::ArrangementInstance& instance) const;
 	/// @brief The clip's loop length from its record, or none for a clip the record does not hold.
 	[[nodiscard]] std::optional<int32_t> clip_length(project::ClipId clip) const;
 	/// @brief What is held around a status pad on row @p y, which decides its mute, solo or arm.

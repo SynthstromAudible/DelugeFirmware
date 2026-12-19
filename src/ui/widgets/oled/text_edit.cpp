@@ -1,11 +1,12 @@
 #include "ui/widgets/oled/text_edit.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -43,7 +44,7 @@ void text_edit(OledFrame& f, Rect rect, std::string_view s, TextEditState& state
 	// `QwertyUI::drawTextForOLEDEditing` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`):
 	// drawString(&displayName[scrollPosHorizontal], xPixel, yPixel, kTextSpacingX, kTextSpacingY, 0, xPixel +
 	// maxNumChars * kTextSpacingX).
-	f.glyphs(s.substr(static_cast<size_t>(scroll)), rect.x, rect.y, kTextSpacingX, kTextSpacingY, 0,
+	f.glyphs(s.substr(static_cast<size_t>(scroll)), rect.x, rect.y, gfx::oled::FontId::Apple7Padded, 0,
 	         rect.x + max_num_chars * kTextSpacingX);
 
 	if (at_very_end) {

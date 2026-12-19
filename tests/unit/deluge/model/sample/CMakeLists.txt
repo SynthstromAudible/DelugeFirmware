@@ -24,6 +24,7 @@ deluge_specs_driver(sample_reader_specs TREES host NEON
     ${_app}/model/sample/sample_transpose.cpp
   LIBRARIES
     deluge_rust_rs_sim
+    deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
     pthread dl m  # the Rust std staticlib's system libraries
   INCLUDES
     ${DELUGE_REPO_ROOT}/include                       # libdeluge/file_io.h, libdeluge/streaming_loader.h

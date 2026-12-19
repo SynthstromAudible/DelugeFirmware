@@ -24,7 +24,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_root_view.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -39,6 +38,10 @@
 #include "processing/sound/sound_instrument.h"
 #include "ui/views/grid/note_keyboard.h"
 import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace {
 
@@ -114,7 +117,7 @@ void keyboardInstrumentChanged(Instrument* instrument) {
 	redraw_if_root();
 }
 
-void keyboardTransitionPads(RGB image[][kDisplayWidth + kSideBarWidth],
+void keyboardTransitionPads(Color image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancy[][kDisplayWidth + kSideBarWidth], bool sidebar) {
 	const deluge::ui::views::grid::NoteKeyboardPads pads = keyboard_scene().transition_pads();
 	const int32_t columns = sidebar ? kDisplayWidth + kSideBarWidth : kDisplayWidth;

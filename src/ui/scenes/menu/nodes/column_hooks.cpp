@@ -22,7 +22,6 @@
 
 #include "instruments/classic/sound_state.h"
 #include "project/doc_audio_clip.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
@@ -37,7 +36,6 @@
 #include "plugin/types/arp_rhythm.h"
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/menu/nodes/sound_fx.h"
@@ -47,6 +45,9 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -171,15 +172,15 @@ ValueText mod_fx_knob_text(const MenuContext& ctx, deluge::effects::ModFxParam k
 } // namespace
 
 std::optional<ArtColumn> switch_art(const MenuContext&, int32_t value) {
-	return ArtColumn{.icon = value != 0 ? &icons::switcherOn : &icons::switcherOff, .dy = kAboveRegion};
+	return ArtColumn{.icon = value != 0 ? &icons::switcher_on : &icons::switcher_off, .dy = kAboveRegion};
 }
 
 std::optional<ArtColumn> lock_art(const MenuContext&, int32_t value) {
-	return ArtColumn{.icon = value != 0 ? &icons::lockedBig : &icons::unlockedBig, .dy = kAboveRegion};
+	return ArtColumn{.icon = value != 0 ? &icons::locked_big : &icons::unlocked_big, .dy = kAboveRegion};
 }
 
 std::optional<ArtColumn> keyboard_art(const MenuContext&, int32_t value) {
-	return ArtColumn{.icon = value != 0 ? &icons::crossedOutKeyboard : &icons::keyboard, .dy = kAboveRegion};
+	return ArtColumn{.icon = value != 0 ? &icons::crossed_out_keyboard : &icons::keyboard, .dy = kAboveRegion};
 }
 
 std::optional<ArtColumn> direction_art(const MenuContext&, int32_t value) {
@@ -200,10 +201,10 @@ std::optional<ArtColumn> lfo_type_art(const MenuContext&, int32_t value) {
 		icon = &icons::saw;
 		break;
 	case LFOType::SampleAndHold:
-		icon = &icons::sampleHold;
+		icon = &icons::sample_hold;
 		break;
 	case LFOType::RandomWalk:
-		icon = &icons::randomWalk;
+		icon = &icons::random_walk;
 		break;
 	case LFOType::Warbler:
 		icon = &icons::warbler;
@@ -245,16 +246,16 @@ std::optional<ArtColumn> arp_rhythm_midi_art(const MenuContext&, int32_t value) 
 
 std::optional<ArtColumn> repeat_art(const MenuContext&, int32_t value) {
 	using instruments::classic::SampleRepeatMode;
-	const Icon* icon = &icons::sampleModeCut;
+	const Icon* icon = &icons::sample_mode_cut;
 	switch (static_cast<SampleRepeatMode>(value)) {
 	case SampleRepeatMode::Once:
-		icon = &icons::sampleModeOnce;
+		icon = &icons::sample_mode_once;
 		break;
 	case SampleRepeatMode::Loop:
-		icon = &icons::sampleModeLoop;
+		icon = &icons::sample_mode_loop;
 		break;
 	case SampleRepeatMode::Stretch:
-		icon = &icons::sampleModeStretch;
+		icon = &icons::sample_mode_stretch;
 		break;
 	default:
 		break;
@@ -561,7 +562,7 @@ ValueText end_point_label(const MenuContext&, int32_t, ValueTextUse use, std::sp
 }
 
 std::optional<ArtColumn> file_selector_art(const MenuContext&, int32_t) {
-	return ArtColumn{.icon = &icons::folderBig, .dy = kAboveRegion};
+	return ArtColumn{.icon = &icons::folder_big, .dy = kAboveRegion};
 }
 
 std::optional<ui::widgets::oled::DrawColumn> recorder0_draw(const MenuContext&, int32_t) {

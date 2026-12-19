@@ -1,12 +1,9 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -15,11 +12,16 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 using deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
 // The on-pad text keyboard (QwertyUI::drawKeys / padAction) and the two legacy adapters.
 //
@@ -78,15 +80,15 @@ struct FakeLayout {
 	bool rendered_pads = false;
 	bool rendered_sidebar = false;
 
-	void renderPads(RGB image[][kLegacyImageCols]) {
+	void renderPads(Color image[][kLegacyImageCols]) {
 		rendered_pads = true;
-		image[0][0] = RGB{10, 20, 30};
-		image[7][15] = RGB{40, 50, 60};
+		image[0][0] = Color{10, 20, 30};
+		image[7][15] = Color{40, 50, 60};
 	}
-	void renderSidebarPads(RGB image[][kLegacyImageCols]) {
+	void renderSidebarPads(Color image[][kLegacyImageCols]) {
 		rendered_sidebar = true;
-		image[2][16] = RGB{70, 80, 90};
-		image[2][17] = RGB{100, 110, 120};
+		image[2][16] = Color{70, 80, 90};
+		image[2][17] = Color{100, 110, 120};
 	}
 };
 
@@ -94,14 +96,14 @@ struct FakeColumn {
 	int32_t seen_column = -1;
 	void* seen_layout = nullptr;
 
-	void renderColumn(RGB image[][kLegacyImageCols], int32_t column, void* layout) {
+	void renderColumn(Color image[][kLegacyImageCols], int32_t column, void* layout) {
 		seen_column = column;
 		seen_layout = layout;
 		for (int32_t y = 0; y < kLegacyImageRows; y++) {
-			image[y][column] = RGB{static_cast<uint8_t>(y + 1), 0, 0};
+			image[y][column] = Color{static_cast<uint8_t>(y + 1), 0, 0};
 		}
 		// A stray write outside the column: control_column must not copy it out.
-		image[0][0] = RGB{255, 255, 255};
+		image[0][0] = Color{255, 255, 255};
 	}
 };
 
@@ -192,33 +194,33 @@ describe keyboard_grid("ui::widgets::grid::keyboard", $ {
 		expect(r.grid.at(13, kHomeRow - 1)).to_equal(palette::blue);
 		expect(r.grid.at(14, kHomeRow - 1)).to_equal(palette::blue);
 		// Digits 64, the '-' key 10, qwer 10.
-		expect(r.grid.at(3, kHomeRow + 2)).to_equal(RGB::monochrome(64));
-		expect(r.grid.at(13, kHomeRow + 2)).to_equal(RGB::monochrome(10));
-		expect(r.grid.at(3, kHomeRow + 1)).to_equal(RGB::monochrome(10));
+		expect(r.grid.at(3, kHomeRow + 2)).to_equal(Color::monochrome(64));
+		expect(r.grid.at(13, kHomeRow + 2)).to_equal(Color::monochrome(10));
+		expect(r.grid.at(3, kHomeRow + 1)).to_equal(Color::monochrome(10));
 		// Home keys: 64 either side of the two 160s, 10 in the middle.
-		expect(r.grid.at(5, kHomeRow)).to_equal(RGB::monochrome(64));
-		expect(r.grid.at(6, kHomeRow)).to_equal(RGB::monochrome(160));
-		expect(r.grid.at(7, kHomeRow)).to_equal(RGB::monochrome(10));
-		expect(r.grid.at(9, kHomeRow)).to_equal(RGB::monochrome(160));
-		expect(r.grid.at(10, kHomeRow)).to_equal(RGB::monochrome(64));
-		expect(r.grid.at(13, kHomeRow)).to_equal(RGB::monochrome(10));
+		expect(r.grid.at(5, kHomeRow)).to_equal(Color::monochrome(64));
+		expect(r.grid.at(6, kHomeRow)).to_equal(Color::monochrome(160));
+		expect(r.grid.at(7, kHomeRow)).to_equal(Color::monochrome(10));
+		expect(r.grid.at(9, kHomeRow)).to_equal(Color::monochrome(160));
+		expect(r.grid.at(10, kHomeRow)).to_equal(Color::monochrome(64));
+		expect(r.grid.at(13, kHomeRow)).to_equal(Color::monochrome(10));
 		// Space bar 160, and the pad beside it left clear.
-		expect(r.grid.at(5, kHomeRow - 2)).to_equal(RGB::monochrome(160));
-		expect(r.grid.at(10, kHomeRow - 2)).to_equal(RGB::monochrome(160));
+		expect(r.grid.at(5, kHomeRow - 2)).to_equal(Color::monochrome(160));
+		expect(r.grid.at(10, kHomeRow - 2)).to_equal(Color::monochrome(160));
 		expect(r.grid.at(4, kHomeRow - 2)).to_equal(palette::black);
 	});
 
 	it("leaves the sidebar alone", _ {
 		uitest::GridRig r;
 		for (int32_t y = 0; y < 8; y++) {
-			r.frame.pad(16, y, RGB{3, 3, 3});
-			r.frame.pad(17, y, RGB{4, 4, 4});
+			r.frame.pad(16, y, Color{3, 3, 3});
+			r.frame.pad(17, y, Color{4, 4, 4});
 		}
 		TextKeyboardState state;
 		text_keyboard(r.frame, state, KeyboardLayoutKind::Qwerty);
 		// clearMainPadsWithoutSending stops at kDisplayWidth.
-		expect(r.grid.at(16, 0)).to_equal(RGB{3, 3, 3});
-		expect(r.grid.at(17, 7)).to_equal(RGB{4, 4, 4});
+		expect(r.grid.at(16, 0)).to_equal(Color{3, 3, 3});
+		expect(r.grid.at(17, 7)).to_equal(Color{4, 4, 4});
 	});
 
 	it("returns the typed character in the response index, and the pad velocity in velocity", _ {
@@ -339,16 +341,16 @@ describe keyboard_grid("ui::widgets::grid::keyboard", $ {
 
 		expect(layout.rendered_pads).to_be_true();
 		expect(layout.rendered_sidebar).to_be_true();
-		expect(r.grid.at(0, 0)).to_equal(RGB{10, 20, 30});
-		expect(r.grid.at(15, 7)).to_equal(RGB{40, 50, 60});
-		expect(r.grid.at(16, 2)).to_equal(RGB{70, 80, 90});
-		expect(r.grid.at(17, 2)).to_equal(RGB{100, 110, 120});
+		expect(r.grid.at(0, 0)).to_equal(Color{10, 20, 30});
+		expect(r.grid.at(15, 7)).to_equal(Color{40, 50, 60});
+		expect(r.grid.at(16, 2)).to_equal(Color{70, 80, 90});
+		expect(r.grid.at(17, 2)).to_equal(Color{100, 110, 120});
 	});
 
 	it("copies only the requested column from a legacy control column", _ {
 		uitest::GridRig r;
 		for (int32_t y = 0; y < 8; y++) {
-			r.frame.pad(0, y, RGB{5, 5, 5});
+			r.frame.pad(0, y, Color{5, 5, 5});
 		}
 		FakeColumn column;
 		int32_t opaque_layout = 7;
@@ -357,17 +359,17 @@ describe keyboard_grid("ui::widgets::grid::keyboard", $ {
 		expect(column.seen_column).to_equal(12);
 		expect(column.seen_layout).to_equal(&opaque_layout);
 		for (int32_t y = 0; y < 8; y++) {
-			expect(r.grid.at(12, y)).to_equal(RGB{(uint8_t)(y + 1), 0, 0});
+			expect(r.grid.at(12, y)).to_equal(Color{(uint8_t)(y + 1), 0, 0});
 		}
 		// The stray write at image[0][0] stays in the scratch buffer.
-		expect(r.grid.at(0, 0)).to_equal(RGB{5, 5, 5});
+		expect(r.grid.at(0, 0)).to_equal(Color{5, 5, 5});
 	});
 
 	it("clips a legacy image to a smaller region", _ {
 		uitest::GridRig r;
 		FakeLayout layout;
 		r.frame.region(Rect{0, 0, 4, 4}, [&](GridFrame& small) { keyboard(small, layout); });
-		expect(r.grid.at(0, 0)).to_equal(RGB{10, 20, 30});
+		expect(r.grid.at(0, 0)).to_equal(Color{10, 20, 30});
 		expect(r.grid.at(15, 7)).to_equal(palette::black); // outside the region
 		expect(r.grid.at(16, 2)).to_equal(palette::black);
 	});

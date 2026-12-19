@@ -1,17 +1,18 @@
 #include "ui/views/oled/marker.h"
 
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
+
+import deluge.ui.gfx.oled.geometry;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::views::oled {
 
 void marker_position(widgets::oled::OledFrame& f, const MarkerPosition& d) {
 	widgets::oled::title(f, d.label);
 	if (d.loop_locked) {
-		widgets::oled::title_badge(f, gfx::oled::icons::markerLock);
+		widgets::oled::title_badge(f, gfx::oled::icons::marker_lock);
 	}
 	// The body's first line is legacy's `OLED_MAIN_TOPMOST_PIXEL + 17`. The frame's origin already accounts for the
 	// bezel, so this is `title_height + 5`, read off the style so the two lines stay under the separator on a panel

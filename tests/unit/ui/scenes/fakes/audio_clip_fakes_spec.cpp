@@ -4,7 +4,6 @@
 ///        what it does with no ports installed, and the waveform it reads and paints.
 
 #include "project/clip_address.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -33,7 +32,7 @@
 #include "ui/widgets/grid/waveform.h"
 
 #include "fakes.h"
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include "support/printers/transport_action_printer.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -48,6 +47,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.grid.pad_grid;
+
+using deluge::ui::gfx::Color;
 
 using deluge::project::ClipAddress;
 using deluge::project::device_path;
@@ -201,7 +204,7 @@ int32_t lit_main_pads(GridRig& rig) {
 	int32_t lit = 0;
 	for (uint8_t x = 0; x < 16; x++) {
 		for (uint8_t y = 0; y < 8; y++) {
-			lit += rig.grid.at(x, y) == RGB{} ? 0 : 1;
+			lit += rig.grid.at(x, y) == Color{} ? 0 : 1;
 		}
 	}
 	return lit;
@@ -431,7 +434,7 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 		expected.begin_tick(0);
 		expected.frame.region(deluge::ui::gfx::grid::Rect{0, 0, 16, expected.frame.bounds().h}, [&](deluge::ui::widgets::grid::GridFrame& main) {
 			deluge::ui::widgets::grid::waveform_full(main, peaks, deluge::ui::widgets::grid::kWaveformBarBrightnessColoured,
-			                                RGB::fromHuePastel(colour_offset * -8 / 3));
+			                                Color::from_hue_pastel(colour_offset * -8 / 3));
 		});
 		expect(lit_main_pads(rig)).to_be_greater_than(0);
 		expect(rig.state()).to_equal(expected.state());
@@ -599,20 +602,20 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 			GridRig rig;
 			render(rig, scene, 0);
 			for (uint8_t y = 0; y < 8; y++) {
-				expect(rig.grid.at(16, y)).to_equal(RGB{});
+				expect(rig.grid.at(16, y)).to_equal(Color{});
 			}
 			(void)button(scene, ButtonId::Session, true);
 			render(rig, scene, 10);
 			// `View::renderMacros`' colours, each divided by 8 at rest (`adjust(255, 8)`).
-			expect(rig.grid.at(16, 0)).to_equal(RGB{0, 31, 0});   // a playing clip: green
-			expect(rig.grid.at(16, 1)).to_equal(RGB{31, 0, 0});   // a stopped clip: red
-			expect(rig.grid.at(16, 2)).to_equal(RGB{0, 8, 31});   // an output cycle
-			expect(rig.grid.at(16, 3)).to_equal(RGB{31, 0, 16});  // a section
-			expect(rig.grid.at(16, 4)).to_equal(RGB{0, 0, 0});    // a clip the song does not hold: unassigned
-			expect(rig.grid.at(17, 0)).to_equal(RGB{});           // the second column stays black
+			expect(rig.grid.at(16, 0)).to_equal(Color{0, 31, 0});   // a playing clip: green
+			expect(rig.grid.at(16, 1)).to_equal(Color{31, 0, 0});   // a stopped clip: red
+			expect(rig.grid.at(16, 2)).to_equal(Color{0, 8, 31});   // an output cycle
+			expect(rig.grid.at(16, 3)).to_equal(Color{31, 0, 16});  // a section
+			expect(rig.grid.at(16, 4)).to_equal(Color{0, 0, 0});    // a clip the song does not hold: unassigned
+			expect(rig.grid.at(17, 0)).to_equal(Color{});           // the second column stays black
 			(void)button(scene, ButtonId::Session, false, Context{.now_ms = 2000});
 			render(rig, scene, 2000);
-			expect(rig.grid.at(16, 0)).to_equal(RGB{});
+			expect(rig.grid.at(16, 0)).to_equal(Color{});
 		});
 
 		it("brightens a held macro pad, and runs its macro on the release with AFFECT_ENTIRE and SHIFT as held", _ {
@@ -632,7 +635,7 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 			GridRig rig;
 			rig.input.held_pads.set(16, 2, true);
 			render(rig, scene, 10);
-			expect(rig.grid.at(16, 2)).to_equal(RGB{0, 64, 255});
+			expect(rig.grid.at(16, 2)).to_equal(Color{0, 64, 255});
 			expect(h.host.macros.activations.empty()).to_be_true();
 			Context release = song;
 			release.held.set(ButtonId::AffectEntire, true);
@@ -787,7 +790,7 @@ describe audio_clip_present("audio_clip::AudioClipScene's present members over t
 		AudioClipScene scene;
 		opened(scene, h);
 		h.model.clip_structure.getOrCreate(kClipId).colour_offset = 3;
-		expect(scene.present_colour()).to_equal(RGB::fromHuePastel(3 * -8 / 3));
+		expect(scene.present_colour()).to_equal(Color::from_hue_pastel(3 * -8 / 3));
 	});
 
 	it("presents the root views' overview pad for pad", _ {
@@ -795,8 +798,8 @@ describe audio_clip_present("audio_clip::AudioClipScene's present members over t
 		AudioClipScene scene;
 		opened(scene, h);
 		const deluge::ui::views::grid::PadImage image = scene.present_overview();
-		expect(image.pads[3][5]).to_equal(RGB{.r = 80, .g = 96, .b = 7});
-		expect(image.pads[7][15]).to_equal(RGB{.r = 240, .g = 224, .b = 7});
+		expect(image.pads[3][5]).to_equal(Color{.r = 80, .g = 96, .b = 7});
+		expect(image.pads[7][15]).to_equal(Color{.r = 240, .g = 224, .b = 7});
 	});
 
 	it("presents the macros only while SESSION is held, each held pad marked", _ {
@@ -824,7 +827,7 @@ describe audio_clip_present("audio_clip::AudioClipScene's present members over t
 			expect(static_cast<int32_t>(sq.col)).to_equal(4);
 		}
 		expect(d.flash).to_be_true();
-		expect(d.muted).to_equal(RGB{});
+		expect(d.muted).to_equal(Color{});
 		expect(scene.present_playhead(4, false).flash).to_be_false();
 		expect(scene.present_playhead(deluge::ui::widgets::grid::kNoTickSquare, true).paint).to_be_false();
 	});

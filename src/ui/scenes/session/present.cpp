@@ -3,9 +3,6 @@
 ///        from the facts.
 
 #include "project/launch_style.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -45,21 +42,24 @@
 
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
+
 namespace deluge::ui::scenes::session {
 
 namespace {
 
 using widgets::oled::detail::int_text;
 
-RGB rgb(bind::PadColour c) {
-	return RGB{c.r, c.g, c.b};
+gfx::Color rgb(bind::PadColour c) {
+	return gfx::Color{.r = c.r, .g = c.g, .b = c.b};
 }
 
 /// @brief Grey each of @p pads' columns @p columns marks.
-void grey(std::array<RGB, kMainColumns>& pads, std::bitset<kMainColumns> columns) {
+void grey(std::array<gfx::Color, kMainColumns>& pads, std::bitset<kMainColumns> columns) {
 	for (size_t x = 0; x < kMainColumns; ++x) {
 		if (columns.test(x)) {
-			pads[x] = gui::colours::grey;
+			pads[x] = gfx::colors::grey;
 		}
 	}
 }
@@ -151,8 +151,8 @@ views::grid::TrackSidebar SessionScene::present_rows_sidebar() const {
 	return d;
 }
 
-std::array<RGB, kMainColumns> SessionScene::clip_row_pads(const bind::SessionClipFact& c, bool& loading) const {
-	std::array<RGB, kMainColumns> out{};
+std::array<gfx::Color, kMainColumns> SessionScene::clip_row_pads(const bind::SessionClipFact& c, bool& loading) const {
+	std::array<gfx::Color, kMainColumns> out{};
 	const bind::SessionFacts* const f = facts();
 	// The clip at the song's zoom and its own scroll, its columns measured as the clip screen measures them
 	timeline::TimelineState at{};
@@ -357,7 +357,7 @@ views::grid::Playhead SessionScene::present_launch_playhead() const {
 	views::grid::Playhead d{
 	    .per_row = {},
 	    .paint = false,
-	    .muted = RGB{},
+	    .muted = gfx::Color{},
 	    .flash = true, // legacy hands the squares over every frame; the latch flashes only a moved one
 	    .fast = cursor == project::FlashCursor::FAST,
 	};
@@ -381,7 +381,7 @@ views::grid::Playhead SessionScene::present_playhead() const {
 	views::grid::Playhead d{
 	    .per_row = {},
 	    .paint = false,
-	    .muted = RGB{},
+	    .muted = gfx::Color{},
 	    .flash = true, // legacy hands the squares over every frame; the latch flashes only a moved one
 	    .fast = cursor == project::FlashCursor::FAST,
 	};
@@ -485,7 +485,7 @@ void SessionScene::render_under_performance(widgets::grid::GridFrame& frame) {
 				widgets::grid::section_pad(side, kStatusColumn, y, *pad);
 			}
 			else {
-				(void)side.pad(kStatusColumn, y, std::get<RGB>(sidebar.sections[y]));
+				(void)side.pad(kStatusColumn, y, std::get<gfx::Color>(sidebar.sections[y]));
 			}
 		}
 		widgets::grid::mode_column(side, kSectionColumn, sidebar.modes);

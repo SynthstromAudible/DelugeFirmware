@@ -1,3 +1,5 @@
+#include "base/small_tables.h"
+#include "dsp/fixed/osc/sine_table.h"
 #include "dsp/fixed/tables/decay_small.h"
 #include "dsp/fixed/tables/sine_small.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
@@ -41,6 +43,18 @@ describe dsp_tables("the DSP library's lookup tables", ${
 		expect(fingerprint(tables::kDecaySmall4)).to_equal(kDecaySmall4Fingerprint);
 		expect(fingerprint(tables::kDecaySmall8)).to_equal(kDecaySmall8Fingerprint);
 		expect(fingerprint(deluge::synth::kTimeStretchAdjust)).to_equal(kTimeStretchAdjustFingerprint);
+	});
+
+	it("read sine through base's reader exactly as through kSineTable", _ {
+		int32_t mismatches = 0;
+		for (const uint8_t bits : {uint8_t{10}, uint8_t{17}, uint8_t{32}}) {
+			const uint64_t turn = uint64_t{1} << bits;
+			for (uint64_t phase = 0; phase < turn; phase += (turn >> 12) | 1) {
+				const auto p = static_cast<uint32_t>(phase);
+				mismatches += deluge::base::sine_at(p, bits) != kSineTable.value(p, bits) ? 1 : 0;
+			}
+		}
+		expect(mismatches).to_equal(0);
 	});
 });
 // clang-format on

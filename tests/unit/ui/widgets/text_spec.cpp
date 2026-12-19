@@ -1,7 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/geometry_printer.h"
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
@@ -13,6 +11,9 @@
 #include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -27,36 +28,35 @@ namespace uitest = deluge::ui::test;
 // catches everything else.
 //
 // Every reference render below spells the legacy textWidth/textHeight as a *literal* (6 and 9
-// for the Apple font, 11 and 13 for MetricBold13, ...), never as spacing_x_for/text_height_for.
-// Feeding those two tables into both sides of the comparison would let a wrong table entry pass
-// unnoticed; the literals are what make these tables testable.
+// for the Apple font, 11 and 13 for MetricBold13, ...), never as a font's nominal_advance/line_height.
+// Feeding those into both sides of the comparison would let a wrong font metric pass unnoticed;
+// the literals are what make the metrics testable.
 
 // clang-format off
 describe text_widgets("ui::widgets::oled text & title", $ {
-	it("maps each FontId to its legacy textHeight and textWidth", _ {
-		// FontId::Apple7 is the legacy *height 9* shape (kTextSpacingY), not height 7:
-		// font_for_text_height returns kApple7Up for 9, which carries y_adjust = 1 and so
-		// draws the same glyphs one row lower than the height 7/8 entry. Height 9 is 126 of the
-		// 155 legacy Apple call sites.
-		expect(text_height_for(FontId::Apple7)).to_equal(9);
-		expect(spacing_x_for(FontId::Apple7)).to_equal(6);
+	it("gives each FontId its legacy textHeight and textWidth", _ {
+		// FontId::Apple7Padded is the legacy *height 9* shape (kTextSpacingY), not height 7: it
+		// carries y_adjust = 1 and so draws the same glyphs one row lower than FontId::Apple7.
+		// Height 9 is 126 of the 155 legacy Apple call sites.
+		expect(deluge::ui::gfx::oled::font(FontId::Apple7Padded).line_height).to_equal(9);
+		expect(deluge::ui::gfx::oled::font(FontId::Apple7Padded).nominal_advance).to_equal(6);
 		// MetricBold13's advance is kTextBigSpacingX = 11, NOT the title font's 9.
-		// spacing_x_for feeds draw_string's text_width, which the shrink path
-		// honours, so the wrong value flips the shrink decision itself.
-		expect(spacing_x_for(FontId::MetricBold13)).to_equal(11);
-		expect(text_height_for(FontId::MetricBold13)).to_equal(13);
-		expect(spacing_x_for(FontId::MetricBold9)).to_equal(9);
-		expect(text_height_for(FontId::MetricBold9)).to_equal(10);
-		expect(spacing_x_for(FontId::MetricBold20)).to_equal(18);
-		expect(text_height_for(FontId::MetricBold20)).to_equal(20);
-		expect(spacing_x_for(FontId::Px5)).to_equal(4);      // kTextSmallSpacingX
-		expect(text_height_for(FontId::Px5)).to_equal(5);
+		// The shrink path fits by the nominal advance, so the wrong value flips the shrink
+		// decision itself.
+		expect(deluge::ui::gfx::oled::font(FontId::MetricBold13).nominal_advance).to_equal(11);
+		expect(deluge::ui::gfx::oled::font(FontId::MetricBold13).line_height).to_equal(13);
+		expect(deluge::ui::gfx::oled::font(FontId::MetricBold9).nominal_advance).to_equal(9);
+		expect(deluge::ui::gfx::oled::font(FontId::MetricBold9).line_height).to_equal(10);
+		expect(deluge::ui::gfx::oled::font(FontId::MetricBold20).nominal_advance).to_equal(18);
+		expect(deluge::ui::gfx::oled::font(FontId::MetricBold20).line_height).to_equal(20);
+		expect(deluge::ui::gfx::oled::font(FontId::Px5).nominal_advance).to_equal(4);      // kTextSmallSpacingX
+		expect(deluge::ui::gfx::oled::font(FontId::Px5).line_height).to_equal(5);
 	});
 	it("measures by the legacy advance metrics", _ {
 		// The Apple face is monospaced at kTextSpacingX for every height in 7..9, so changing the
 		// height leaves the width untouched.
-		expect(measure("C", FontId::Apple7).w).to_equal(6);
-		expect(measure("C", FontId::Apple7).h).to_equal(9);
+		expect(measure("C", FontId::Apple7Padded).w).to_equal(6);
+		expect(measure("C", FontId::Apple7Padded).h).to_equal(9);
 		expect(measure("SOUND", FontId::MetricBold9).w).to_equal(44);
 		// MetricBold9 is *selected* by height 10 (kTextTitleSizeY) though it draws 9 rows;
 		// 10 is the number the legacy layout code spaces by, so it is what measure reports.
@@ -90,27 +90,27 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		big.title_font = FontId::MetricBold13;
 		OledFrame f = root_frame(r.canvas, big, r.ctx);
 		title(f, "SOUND");
-		// Legacy equivalent: draw_string("SOUND", 0, 1 + 5, kTextBigSpacingX, kTextBigSizeY).
+		// Legacy equivalent: draw_string("SOUND", 0, 1 + 5, FontId::MetricBold13).
 		// The 13px face inks rows 6..18; the 9px face stops at 14, so row 16 is the tell.
 		expect(r.lit(1, 16)).to_be_true();
 		expect(r.lit(1, 9)).to_be_true();
 		expect(r.lit(0, 17)).to_be_true();           // separator still at kTitleSeparatorY + 5
 
-		r.reference.draw_string("SOUND", 0, 6, 11, 13);
+		r.reference.draw_string("SOUND", 0, 6, FontId::MetricBold13);
 		r.reference.draw_horizontal_line(17, 0, 127);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
 	it("aligns text left, centre and right within a rect", _ {
 		uitest::Rig48 r;
-		text(r.frame, Rect{0, 0, 128, 9}, "L", {FontId::Apple7, Align::Left});
-		text(r.frame, Rect{0, 10, 128, 9}, "C", {FontId::Apple7, Align::Centre});
-		text(r.frame, Rect{0, 20, 128, 9}, "R", {FontId::Apple7, Align::Right});
-		expect(measure("C", FontId::Apple7).w).to_equal(6);
+		text(r.frame, Rect{0, 0, 128, 9}, "L", {FontId::Apple7Padded, Align::Left});
+		text(r.frame, Rect{0, 10, 128, 9}, "C", {FontId::Apple7Padded, Align::Centre});
+		text(r.frame, Rect{0, 20, 128, 9}, "R", {FontId::Apple7Padded, Align::Right});
+		expect(measure("C", FontId::Apple7Padded).w).to_equal(6);
 
 		// Left: drawString at the rect's left edge, so the 'L' stem is column 0. The rect's
-		// y = 0 is canvas row 5, but kApple7Up's y_adjust = 1 puts the first inked row at 6 --
-		// row 5 stays dark, which is exactly what distinguishes the height-9 Apple entry from
-		// the height-7 one.
+		// y = 0 is canvas row 5, but FontId::Apple7Padded's y_adjust = 1 puts the first inked row at 6 --
+		// row 5 stays dark, which is exactly what distinguishes FontId::Apple7Padded from
+		// FontId::Apple7.
 		expect(r.lit(0, 6)).to_be_true();
 		expect(r.lit(0, 5)).to_be_false();
 		expect(r.lit(4, 12)).to_be_true();           // the foot of the L ends at column 4
@@ -123,9 +123,9 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.lit(126, 27)).to_be_true();
 		expect(r.lit(121, 26)).to_be_false();
 
-		r.reference.draw_string("L", 0, 5, 6, 9);
-		r.reference.draw_string("C", 61, 15, 6, 9);
-		r.reference.draw_string("R", 122, 25, 6, 9);
+		r.reference.draw_string("L", 0, 5, FontId::Apple7Padded);
+		r.reference.draw_string("C", 61, 15, FontId::Apple7Padded);
+		r.reference.draw_string("R", 122, 25, FontId::Apple7Padded);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/text_align_48.pbm", r.pbm());
 	});
@@ -138,7 +138,7 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.lit(43, 37)).to_be_true();
 		expect(r.lit(42, 37)).to_be_false();
 
-		r.reference.draw_string_centred("SYNTH", 35, 9, 10);
+		r.reference.draw_string_centred("SYNTH", 35, FontId::MetricBold9);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
 	it("shrinks a long centred string like drawStringCentredShrinkIfNecessary", _ {
@@ -153,7 +153,7 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.lit(14, 31)).to_be_false();         // nothing above the shrunken band
 		expect(r.lit(14, 37)).to_be_false();         // nor below it
 
-		r.reference.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 25, 18, 20);
+		r.reference.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 25, FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/text_shrink_48.pbm", r.pbm());
 	});
@@ -169,7 +169,7 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.lit(9, 15)).to_be_false();          // the unshrunken render inks row 15 here
 		expect(r.lit(9, 25)).to_be_false();          // ...and row 25
 
-		r.reference.draw_string_centred_shrink_if_necessary("1234567890123", 15, 11, 13);
+		r.reference.draw_string_centred_shrink_if_necessary("1234567890123", 15, FontId::MetricBold13);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
 	it("truncates to fit like drawStringCentered(startX ... totalWidth)", _ {
@@ -177,7 +177,7 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		// Trim from the end while the width is >= total_width - 3: the Apple face is 6px per
 		// character at height 9, and a 60px slot holds 9 of them (54 < 57 <= 60). Padding is
 		// (60 - 54) / 2 = 3 exactly, so x = 10 + 3.
-		text(r.frame, Rect{10, 20, 60, 9}, "PORTAMENTO ON THE SLOT", {FontId::Apple7, Align::Centre, false, true});
+		text(r.frame, Rect{10, 20, 60, 9}, "PORTAMENTO ON THE SLOT", {FontId::Apple7Padded, Align::Centre, false, true});
 		expect(r.lit(13, 26)).to_be_true();
 		expect(r.lit(12, 26)).to_be_false();
 		expect(r.lit(70, 26)).to_be_false();         // nothing past the slot: it really trimmed
@@ -189,15 +189,15 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.lit(17, 11)).to_be_true();
 		expect(r.lit(8, 11)).to_be_false();
 
-		r.reference.draw_string_centered("PORTAMENTO ON THE SLOT", 10, 25, 9, 60);
-		r.reference.draw_string_centered("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123", 0, 10, 5, 128);
+		r.reference.draw_string_fitted("PORTAMENTO ON THE SLOT", 10, 25, FontId::Apple7Padded, 60);
+		r.reference.draw_string_fitted("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123", 0, 10, FontId::Px5, 128);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/text_truncate_48.pbm", r.pbm());
 	});
 	it("renders the same widgets on a 128x64 panel", _ {
 		uitest::Rig64 r;
 		title(r.frame, "SOUND");
-		text(r.frame, Rect{0, 20, 128, 9}, "C", {FontId::Apple7, Align::Centre});
+		text(r.frame, Rect{0, 20, 128, 9}, "C", {FontId::Apple7Padded, Align::Centre});
 		// visible_top is 0 here, so the same two constants land on rows 1 and 12 rather than
 		// 6 and 17 -- the whole point of taking the bezel out of the widget.
 		expect(r.lit(2, 1)).to_be_true();
@@ -210,14 +210,14 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.frame.bounds()).to_equal(Rect{0, 0, 128, 64});
 
 		r.reference.draw_screen_title("SOUND");
-		r.reference.draw_string("C", 61, 20, 6, 9);
+		r.reference.draw_string("C", 61, 20, FontId::Apple7Padded);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/title_text_64.pbm", r.pbm());
 	});
 	it("aligns and shrinks on a 128x64 panel too", _ {
 		uitest::Rig64 r;
-		text(r.frame, Rect{0, 4, 128, 9}, "L", {FontId::Apple7, Align::Left});
-		text(r.frame, Rect{0, 16, 128, 9}, "R", {FontId::Apple7, Align::Right});
+		text(r.frame, Rect{0, 4, 128, 9}, "L", {FontId::Apple7Padded, Align::Left});
+		text(r.frame, Rect{0, 16, 128, 9}, "R", {FontId::Apple7Padded, Align::Right});
 		text(r.frame, Rect{0, 30, 128, 20}, "THIS TITLE IS FAR TOO LONG TO FIT",
 		     {FontId::MetricBold20, Align::Centre, true});
 		expect(r.lit(0, 5)).to_be_true();            // y_adjust: rect y 4 inks from 5
@@ -227,9 +227,9 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.lit(14, 37)).to_be_true();          // shrink: 30 + ((20-5) >> 1) = 37, x = 14
 		expect(r.lit(13, 37)).to_be_false();
 
-		r.reference.draw_string("L", 0, 4, 6, 9);
-		r.reference.draw_string("R", 122, 16, 6, 9);
-		r.reference.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 30, 18, 20);
+		r.reference.draw_string("L", 0, 4, FontId::Apple7Padded);
+		r.reference.draw_string("R", 122, 16, FontId::Apple7Padded);
+		r.reference.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 30, FontId::MetricBold20);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/text_align_shrink_64.pbm", r.pbm());
 	});
@@ -255,7 +255,7 @@ describe title_note_w("ui::widgets::oled::title_note", $ {
 		uitest::Rig48 r;
 		uitest::Rig48 note_only;
 		title_note(r.frame, "Q", "60%");
-		note_only.frame.glyphs("60%", 128 - 3 * deluge::ui::widgets::core::kTextSpacingX, 1, deluge::ui::widgets::core::kTextSpacingX, deluge::ui::widgets::core::kTextSpacingY);
+		note_only.frame.glyphs("60%", 128 - 3 * deluge::ui::widgets::core::kTextSpacingX, 1, FontId::Apple7Padded);
 		int32_t lit = 0;
 		for (int32_t y = 0; y < r.style.title_height; y++) {
 			for (int32_t x = 128 - 18; x < 128; x++) {
@@ -294,10 +294,10 @@ describe row_text_w("ui::widgets::oled row_text", $ {
 	// the frame's width and the font's height.
 	it("draws a row as the text in its rect, the pitch times the row below the first", _ {
 		uitest::Rig48 by_row;
-		row_text(by_row.frame, 3, 2, 12, "HELLO", TextStyle{.font = FontId::Apple7, .align = Align::Centre});
+		row_text(by_row.frame, 3, 2, 12, "HELLO", TextStyle{.font = FontId::Apple7Padded, .align = Align::Centre});
 		uitest::Rig48 by_rect;
 		text(by_rect.frame, Rect{0, 27, by_rect.frame.bounds().w, 9}, "HELLO",
-		     TextStyle{.font = FontId::Apple7, .align = Align::Centre});
+		     TextStyle{.font = FontId::Apple7Padded, .align = Align::Centre});
 		expect(by_row.pbm()).to_equal(by_rect.pbm());
 	});
 });

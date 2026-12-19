@@ -1,10 +1,11 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 /// @file
 /// @brief The sample browser's favourites row, and the bank row beneath it, with the current ones flashing.
@@ -14,10 +15,10 @@ namespace deluge::ui::views::grid {
 /// @brief What the favourites rows show.
 struct FavouritePads {
 	int32_t row; ///< The favourites row; the bank row, when shown, is the one below it.
-	std::array<RGB, widgets::grid::kFavourites> colours;              ///< The favourites row, left to right.
-	std::optional<std::array<RGB, widgets::grid::kFavourites>> banks; ///< The bank row, or none without banks.
-	std::optional<uint8_t> flash_favourite;                           ///< The favourite to flash this pass, or none.
-	std::optional<uint8_t> flash_bank;                                ///< The bank to flash this pass, or none.
+	std::array<gfx::Color, widgets::grid::kFavourites> colours;              ///< The favourites row, left to right.
+	std::optional<std::array<gfx::Color, widgets::grid::kFavourites>> banks; ///< The bank row, or none without banks.
+	std::optional<uint8_t> flash_favourite; ///< The favourite to flash this pass, or none.
+	std::optional<uint8_t> flash_bank;      ///< The bank to flash this pass, or none.
 };
 
 /// @brief What the two rows reported.

@@ -28,13 +28,16 @@
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "util/misc.h"
 
 import std.compat;
+
 import deluge.music.western;
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace deluge::gui::shell_host {
 
@@ -52,7 +55,7 @@ uint8_t pitch_class_of(int32_t note) {
 
 namespace bind = deluge::ui::scenes::bind;
 
-bind::PadColour pad_colour(RGB c) {
+bind::PadColour pad_colour(Color c) {
 	return {.r = c.r, .g = c.g, .b = c.b};
 }
 
@@ -81,10 +84,10 @@ bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
 	else {
 		fact.row = project::PitchRow{.clip = project::ClipId{clip.id()}, .pitch = static_cast<int16_t>(note)};
 	}
-	const RGB colour = clip.getMainColourFromY(note, row != nullptr ? row->getColourOffset(&clip) : int8_t{0});
+	const Color colour = clip.getMainColourFromY(note, row != nullptr ? row->getColourOffset(&clip) : int8_t{0});
 	fact.colour = pad_colour(colour);
-	fact.tail = pad_colour(colour.forTail());
-	fact.blur = pad_colour(colour.forBlur());
+	fact.tail = pad_colour(colour.for_tail());
+	fact.blur = pad_colour(colour.for_blur());
 	fact.muted = row != nullptr && row->muted();
 	fact.sounding = kit ? row != nullptr && row->drum != nullptr && row->drum->auditioned
 	                    : static_cast<MelodicInstrument*>(clip.output)->isNoteAuditioning(note);

@@ -23,6 +23,8 @@
 
 import std.compat;
 
+// Transitional, removed by B: the cables' hand codec on Value, for the legacy load and save of main's files.
+
 namespace deluge::instruments::classic {
 
 /// @brief The most cables one param manager holds.

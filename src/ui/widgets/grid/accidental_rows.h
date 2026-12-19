@@ -1,9 +1,10 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -15,7 +16,7 @@ namespace deluge::ui::widgets::grid {
 ///
 /// @param row_colour The in-scale row's colour, before the wash.
 /// @return The washed colour.
-[[nodiscard]] RGB accidental_colour(RGB row_colour);
+[[nodiscard]] gfx::Color accidental_colour(gfx::Color row_colour);
 
 /// @brief The hidden notes of one in-scale row: what is drawn over the row's own notes.
 ///
@@ -24,7 +25,7 @@ namespace deluge::ui::widgets::grid {
 /// not beat an earlier row's tail).
 struct AccidentalRow {
 	/// The in-scale row's colour, before the wash (8-bit channels).
-	RGB colour;
+	gfx::Color colour;
 	/// Whether a note's tail is drawn; a note's own `NoteCell::tail` plays no part here.
 	bool tails = true;
 	/// One span per hidden pitch's row, in the order the rows are drawn, each windowed into columns as for

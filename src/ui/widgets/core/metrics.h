@@ -1,6 +1,7 @@
 #pragma once
-#include "ui/gfx/oled/font.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::core {
 using gfx::oled::kTextBigSizeY;
@@ -85,22 +86,6 @@ constexpr int32_t kMidiCommandRowY48 = 15; // 20 - 5
 constexpr int32_t kMidiCommandRowY64 = 20; // 20 - 0
 /// @}
 
-/// @brief Lay a row out one pixel higher when drawing `FontId::Apple7` where legacy drew the
-///        Apple face at `kTextSizeYUpdated` (7).
-///
-/// The Apple ][ face has two legacy heights that are *not* interchangeable (`text_height_of`
-/// above): `font_for_text_height` returns `kApple7` for heights 7-8 and `kApple7Up` for 9, and
-/// `kApple7Up` draws the same glyphs one row lower (`ui/gfx/oled/font.h`'s `y_adjust`).
-/// `FontId::Apple7` -- the only Apple enumerator this toolkit has, and what every `Style::row_font`
-/// is set to -- means the height-9 one. So a port of a legacy call site that passed
-/// `kTextSizeYUpdated` lands one row low unless its rect is laid one row high; this is that row.
-///
-/// **Caller-side on purpose.** It must not move into `text()`/`scroll_text()`: those draw what the
-/// `FontId` says and cannot know which of the two legacy heights the caller is reproducing. Named
-/// here rather than left as a `-1` at one call site because `kTextSizeYUpdated` appears at 29
-/// legacy call sites across five files, each of which would otherwise rediscover it through a
-/// one-row-wrong golden.
-constexpr int32_t kApple7Height7YAdjust = -1;
 constexpr int32_t kHorizontalBoxHeight = 25;
 
 /// @brief Output type/name label baselines (+ visible_top).
@@ -124,36 +109,4 @@ constexpr int32_t kOutputNameY64 = 30;
 constexpr int32_t kWorkingStepMs = 70;
 constexpr int32_t kWorkingPauseMs = 350;
 
-/// @brief Convert a FontId to the legacy `textHeight` value it was selected by.
-///
-/// This is the number every gfx metric call (char_width_px, char_spacing_px, string_width_px,
-/// font_for_text_height) is keyed on.
-///
-/// Lives here, in ui-core, rather than in `ui/widgets/oled/text.h` (where `text_height_for` declares the
-/// same mapping and forwards to this) because `ui/widgets/core/text_wrap.cpp` measures text and ui-core
-/// cannot include ui-oled. One definition, two layers.
-///
-/// @note Not always the number of rows the glyphs occupy: MetricBold9 is selected by height 10
-///       (kTextTitleSizeY) but draws 9 rows, the tenth being the gap under the line.
-/// @note `Apple7` is 9 (kTextSpacingY), not 7. The Apple ][ face has two legacy heights that are
-///       NOT interchangeable: `font_for_text_height` returns `kApple7` for heights 7-8 and
-///       `kApple7Up` for 9, and `kApple7Up` draws the same glyphs one row lower. Height 9 is the
-///       dominant legacy call shape, so it is the one FontId::Apple7 means.
-/// @param font Font to look up.
-/// @return The legacy textHeight value.
-constexpr int32_t text_height_of(gfx::oled::FontId font) {
-	switch (font) {
-	case gfx::oled::FontId::Px5:
-		return kTextSmallSizeY; // 5
-	case gfx::oled::FontId::Apple7:
-		return kTextSpacingY; // 9
-	case gfx::oled::FontId::MetricBold9:
-		return kTextTitleSizeY; // 10
-	case gfx::oled::FontId::MetricBold13:
-		return kTextBigSizeY; // 13
-	case gfx::oled::FontId::MetricBold20:
-	default:
-		return kTextHugeSizeY; // 20
-	}
-}
 } // namespace deluge::ui::widgets::core

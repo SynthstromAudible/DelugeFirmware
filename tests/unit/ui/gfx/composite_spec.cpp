@@ -1,12 +1,13 @@
 #include "support/grid_state.h"
-#include "support/printers/rgb_printer.h"
-#include "ui/gfx/grid/composite.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rgb.h"
+#include "support/printers/color_printer.h"
 
 #include "cppspec.hpp"
 #include "support/golden.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.grid.tween;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::gfx::grid;
 
@@ -18,20 +19,20 @@ constexpr GridDimensions kTiny{2, 0, 2};
 
 PadGrid make_base() {
 	PadGrid g(kTiny);
-	g.set(0, 0, RGB{10, 20, 30});
-	g.set(1, 0, RGB{0, 0, 0}); // black
-	g.set(0, 1, RGB{200, 100, 50});
-	g.set(1, 1, RGB{5, 5, 5});
+	g.set(0, 0, Color{10, 20, 30});
+	g.set(1, 0, Color{0, 0, 0}); // black
+	g.set(0, 1, Color{200, 100, 50});
+	g.set(1, 1, Color{5, 5, 5});
 	g.clear_dirty();
 	return g;
 }
 
 PadGrid make_overlay() {
 	PadGrid g(kTiny);
-	g.set(0, 0, RGB{0, 0, 0}); // black: "nothing painted here" for Replace
-	g.set(1, 0, RGB{111, 222, 33});
-	g.set(0, 1, RGB{255, 255, 255});
-	g.set(1, 1, RGB{128, 64, 32});
+	g.set(0, 0, Color{0, 0, 0}); // black: "nothing painted here" for Replace
+	g.set(1, 0, Color{111, 222, 33});
+	g.set(0, 1, Color{255, 255, 255});
+	g.set(1, 1, Color{128, 64, 32});
 	g.clear_dirty();
 	return g;
 }
@@ -47,10 +48,10 @@ describe grid_composite("gfx::grid::composite", $ {
 		const PadGrid overlay = make_overlay();
 		PadGrid out(kTiny);
 		composite(base, overlay, BlendMode::Replace, out);
-		expect(out.at(0, 0)).to_equal(RGB{10, 20, 30});   // overlay black -> base kept
-		expect(out.at(1, 0)).to_equal(RGB{111, 222, 33}); // overlay non-black -> overwritten
-		expect(out.at(0, 1)).to_equal(RGB{255, 255, 255});
-		expect(out.at(1, 1)).to_equal(RGB{128, 64, 32});
+		expect(out.at(0, 0)).to_equal(Color{10, 20, 30});   // overlay black -> base kept
+		expect(out.at(1, 0)).to_equal(Color{111, 222, 33}); // overlay non-black -> overwritten
+		expect(out.at(0, 1)).to_equal(Color{255, 255, 255});
+		expect(out.at(1, 1)).to_equal(Color{128, 64, 32});
 	});
 	it("Overlay: the overlay wins only where the base is currently black", _ {
 		// layer.rs verbatim: `if dst_cell == BLACK { dst = Some(src) }` -- a non-black base
@@ -59,10 +60,10 @@ describe grid_composite("gfx::grid::composite", $ {
 		const PadGrid overlay = make_overlay();
 		PadGrid out(kTiny);
 		composite(base, overlay, BlendMode::Overlay, out);
-		expect(out.at(0, 0)).to_equal(RGB{10, 20, 30});    // base non-black -> base kept
-		expect(out.at(1, 0)).to_equal(RGB{111, 222, 33});  // base black -> overlay wins
-		expect(out.at(0, 1)).to_equal(RGB{200, 100, 50});  // base non-black -> base kept
-		expect(out.at(1, 1)).to_equal(RGB{5, 5, 5});       // base non-black (5,5,5) -> base kept,
+		expect(out.at(0, 0)).to_equal(Color{10, 20, 30});    // base non-black -> base kept
+		expect(out.at(1, 0)).to_equal(Color{111, 222, 33});  // base black -> overlay wins
+		expect(out.at(0, 1)).to_equal(Color{200, 100, 50});  // base non-black -> base kept
+		expect(out.at(1, 1)).to_equal(Color{5, 5, 5});       // base non-black (5,5,5) -> base kept,
 		                                                    // even though the overlay has a colour
 	});
 	it("Tint: each channel is base * overlay / 255, truncating", _ {
@@ -80,17 +81,17 @@ describe grid_composite("gfx::grid::composite", $ {
 		const PadGrid overlay = make_overlay();
 		PadGrid out(kTiny);
 		composite(base, overlay, BlendMode::Tint, out);
-		expect(out.at(0, 0)).to_equal(RGB{0, 0, 0});
-		expect(out.at(1, 0)).to_equal(RGB{0, 0, 0});
-		expect(out.at(0, 1)).to_equal(RGB{200, 100, 50});
-		expect(out.at(1, 1)).to_equal(RGB{2, 1, 0});
+		expect(out.at(0, 0)).to_equal(Color{0, 0, 0});
+		expect(out.at(1, 0)).to_equal(Color{0, 0, 0});
+		expect(out.at(0, 1)).to_equal(Color{200, 100, 50});
+		expect(out.at(1, 1)).to_equal(Color{2, 1, 0});
 	});
 	it("marks only the rows that actually changed dirty", _ {
 		const PadGrid base = make_base();
 		const PadGrid overlay = make_overlay();
 		PadGrid out(kTiny);
-		out.set(0, 0, RGB{10, 20, 30}); // pre-seed row 0's result so Replace changes nothing in it
-		out.set(1, 0, RGB{111, 222, 33});
+		out.set(0, 0, Color{10, 20, 30}); // pre-seed row 0's result so Replace changes nothing in it
+		out.set(1, 0, Color{111, 222, 33});
 		out.clear_dirty();
 		composite(base, overlay, BlendMode::Replace, out);
 		// Row 0 already held Replace's result for both cells -> untouched -> not dirty.
@@ -102,20 +103,20 @@ describe grid_composite("gfx::grid::composite", $ {
 		PadGrid g = make_base();
 		const PadGrid overlay = make_overlay();
 		composite(g, overlay, BlendMode::Overlay, g); // out IS base
-		expect(g.at(0, 0)).to_equal(RGB{10, 20, 30});
-		expect(g.at(1, 0)).to_equal(RGB{111, 222, 33});
-		expect(g.at(0, 1)).to_equal(RGB{200, 100, 50});
-		expect(g.at(1, 1)).to_equal(RGB{5, 5, 5});
+		expect(g.at(0, 0)).to_equal(Color{10, 20, 30});
+		expect(g.at(1, 0)).to_equal(Color{111, 222, 33});
+		expect(g.at(0, 1)).to_equal(Color{200, 100, 50});
+		expect(g.at(1, 1)).to_equal(Color{5, 5, 5});
 	});
 	it("dumps a golden state per blend mode", _ {
 		PadGrid base(kDelugeGrid);
-		base.fill_rect(0, 0, 18, 8, RGB{40, 60, 80});
-		base.set(0, 0, RGB{0, 0, 0});   // one black base pad, for Overlay to punch through
-		base.set(17, 7, RGB{0, 0, 0}); // and the far corner
+		base.fill_rect(0, 0, 18, 8, Color{40, 60, 80});
+		base.set(0, 0, Color{0, 0, 0});   // one black base pad, for Overlay to punch through
+		base.set(17, 7, Color{0, 0, 0}); // and the far corner
 		PadGrid overlay(kDelugeGrid);
-		overlay.set(0, 0, RGB{255, 0, 0});
-		overlay.set(3, 2, RGB{0, 255, 0});
-		overlay.set(17, 7, RGB{0, 0, 255});
+		overlay.set(0, 0, Color{255, 0, 0});
+		overlay.set(3, 2, Color{0, 255, 0});
+		overlay.set(17, 7, Color{0, 0, 255});
 		// Everywhere else in `overlay` defaults to black, i.e. "nothing painted" for Replace.
 
 		PadGrid replaced(kDelugeGrid);

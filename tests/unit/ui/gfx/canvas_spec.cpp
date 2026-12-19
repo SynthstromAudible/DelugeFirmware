@@ -1,7 +1,4 @@
 #include "hid/display/oled_canvas/canvas.h" // the old class, for parity
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -11,6 +8,8 @@
 #include "support/spec_main.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace g = deluge::ui::gfx::oled;
 using OldCanvas = deluge::hid::display::oled_canvas::Canvas;
@@ -66,9 +65,9 @@ describe canvas("gfx::oled::Canvas", $ {
 		c.clear();
 		c.draw_horizontal_line(63, 0, 127);        // last row exists on 64-tall
 		expect(c.bytes()[7 * 128 + 5]).to_equal(uint8_t(0x80));
-		c.draw_string("EDGE", 100, 50, 6, 7);      // clipped, no write past the buffer
-		c.draw_string("Y", 0, 64, 6, 7);           // first row past the bottom page
-		c.draw_string("Y", 0, -8, 6, 7);           // one page above the top
+		c.draw_string("EDGE", 100, 50, deluge::ui::gfx::oled::FontId::Apple7);      // clipped, no write past the buffer
+		c.draw_string("Y", 0, 64, deluge::ui::gfx::oled::FontId::Apple7);           // first row past the bottom page
+		c.draw_string("Y", 0, -8, deluge::ui::gfx::oled::FontId::Apple7);           // one page above the top
 		c.draw_icon(kArrow, -4, 0);                // off the left edge
 		c.draw_icon(kArrow, 126, 24);              // straddling the right edge
 		c.draw_graphic_multi_line(kArrowData, 128, 8, 8, 8, 1); // exactly off the right edge
@@ -81,7 +80,7 @@ describe canvas("gfx::oled::Canvas", $ {
 	it("resolves kEdge and kCentre against the geometry", _ {
 		g::OwnedCanvas<g::Geometry{64, 16, 0}> narrow;
 		narrow.clear();
-		narrow.draw_string_align_right("R", 4, 6, 7); // right_pos defaults to kEdge == 64
+		narrow.draw_string_align_right("R", 4, deluge::ui::gfx::oled::FontId::Apple7); // right_pos defaults to kEdge == 64
 		bool anyInLastCols = false;
 		for (int x = 56; x < 64; x++) anyInLastCols |= (narrow.bytes()[x] | narrow.bytes()[64 + x]) != 0;
 		expect(anyInLastCols).to_be_true();
@@ -93,8 +92,8 @@ describe canvas("gfx::oled::Canvas", $ {
 		g::OwnedCanvas<g::kDelugeOled> neu; neu.clear();
 		old.drawRectangle(2, 12, 30, 30);            neu.draw_rectangle(2, 12, 30, 30);
 		old.drawCircle(100, 20, 7, false);           neu.draw_circle(100, 20, 7, false);
-		old.drawString("Ag13", 40, 16, 9, 13);       neu.draw_string("Ag13", 40, 16, 9, 13);
-		old.drawStringCentred("CENTRE", 6, 6, 7);    neu.draw_string_centred("CENTRE", 6, 6, 7);
+		old.drawString("Ag13", 40, 16, 9, 13);       neu.draw_string("Ag13", 40, 16, deluge::ui::gfx::oled::FontId::MetricBold13);
+		old.drawStringCentred("CENTRE", 6, 6, 7);    neu.draw_string_centred("CENTRE", 6, deluge::ui::gfx::oled::FontId::Apple7);
 		old.drawLine(0, 6, 127, 47, {.thick = true}); neu.draw_line(0, 6, 127, 47, {.thick = true});
 		old.drawRectangleRounded(50, 6, 90, 20, deluge::hid::display::oled_canvas::BIG);
 		neu.draw_rectangle_rounded(50, 6, 90, 20, g::BorderRadius::Big, true);
@@ -126,12 +125,12 @@ describe canvas("gfx::oled::Canvas", $ {
 	it("matches the legacy canvas on the text_all_fonts scene", _ {
 		OldCanvas old; old.clear();
 		g::OwnedCanvas<g::kDelugeOled> neu; neu.clear();
-		old.drawString("Ag5", 0, 6, 6, 5);          neu.draw_string("Ag5", 0, 6, 6, 5);
-		old.drawString("Ag7", 24, 6, 6, 7);         neu.draw_string("Ag7", 24, 6, 6, 7);
-		old.drawString("Ag9", 48, 6, 6, 9);         neu.draw_string("Ag9", 48, 6, 6, 9);
-		old.drawString("Ag10", 0, 16, 9, 10);       neu.draw_string("Ag10", 0, 16, 9, 10);
-		old.drawString("Ag13", 40, 16, 9, 13);      neu.draw_string("Ag13", 40, 16, 9, 13);
-		old.drawString("Ag20", 0, 28, 18, 20);      neu.draw_string("Ag20", 0, 28, 18, 20);
+		old.drawString("Ag5", 0, 6, 6, 5);          neu.draw_string("Ag5", 0, 6, deluge::ui::gfx::oled::FontId::Px5);
+		old.drawString("Ag7", 24, 6, 6, 7);         neu.draw_string("Ag7", 24, 6, deluge::ui::gfx::oled::FontId::Apple7);
+		old.drawString("Ag9", 48, 6, 6, 9);         neu.draw_string("Ag9", 48, 6, deluge::ui::gfx::oled::FontId::Apple7Padded);
+		old.drawString("Ag10", 0, 16, 9, 10);       neu.draw_string("Ag10", 0, 16, deluge::ui::gfx::oled::FontId::MetricBold9);
+		old.drawString("Ag13", 40, 16, 9, 13);      neu.draw_string("Ag13", 40, 16, deluge::ui::gfx::oled::FontId::MetricBold13);
+		old.drawString("Ag20", 0, 28, 18, 20);      neu.draw_string("Ag20", 0, 28, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(std::memcmp(&old.hackGetImageStore()[0][0], neu.bytes().data(), kBytes)).to_equal(0);
 		expect(lit_pixels(neu.bytes())).to_be_greater_than(0);
 	});
@@ -139,16 +138,16 @@ describe canvas("gfx::oled::Canvas", $ {
 	it("matches the legacy canvas on the text_alignment scene", _ {
 		OldCanvas old; old.clear();
 		g::OwnedCanvas<g::kDelugeOled> neu; neu.clear();
-		old.drawStringCentred("CENTRE", 6, 6, 7);   neu.draw_string_centred("CENTRE", 6, 6, 7);
-		old.drawStringAlignRight("RIGHT", 16, 6, 7); neu.draw_string_align_right("RIGHT", 16, 6, 7);
+		old.drawStringCentred("CENTRE", 6, 6, 7);   neu.draw_string_centred("CENTRE", 6, deluge::ui::gfx::oled::FontId::Apple7);
+		old.drawStringAlignRight("RIGHT", 16, 6, 7); neu.draw_string_align_right("RIGHT", 16, deluge::ui::gfx::oled::FontId::Apple7);
 		// drawStringCentered is the one method rewritten by hand (the etl::string<24> trim loop
 		// became a stack buffer), so it matters most that this line agrees byte for byte.
 		old.drawStringCentered("MID", 10, 26, 6, 9, 60);
-		neu.draw_string_centered("MID", 10, 26, 9, 60);
+		neu.draw_string_fitted("MID", 10, 26, deluge::ui::gfx::oled::FontId::Apple7Padded, 60);
 		old.drawStringCentredShrinkIfNecessary("THIS TITLE IS FAR TOO LONG TO FIT", 36, 9, 10);
-		neu.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 36, 9, 10);
+		neu.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 36, deluge::ui::gfx::oled::FontId::MetricBold9);
 		old.drawString("SCROLL", 0, 40, 6, 7, 3, 40, true);
-		neu.draw_string("SCROLL", 0, 40, 6, 7, 3, 40, true);
+		neu.draw_string_fixed_advance("SCROLL", 0, 40, deluge::ui::gfx::oled::FontId::Apple7, 6, 3, 40);
 		expect(std::memcmp(&old.hackGetImageStore()[0][0], neu.bytes().data(), kBytes)).to_equal(0);
 		expect(lit_pixels(neu.bytes())).to_be_greater_than(0);
 	});
@@ -192,7 +191,7 @@ describe canvas("gfx::oled::Canvas", $ {
 		OldCanvas::roundedCornersEnabled = true;
 		old.drawRectangleRounded(50, 6, 90, 20, deluge::hid::display::oled_canvas::BIG);
 		neu.draw_rectangle_rounded(50, 6, 90, 20, g::BorderRadius::Big, true);
-		old.drawString("INV", 4, 26, 6, 7);         neu.draw_string("INV", 4, 26, 6, 7);
+		old.drawString("INV", 4, 26, 6, 7);         neu.draw_string("INV", 4, 26, deluge::ui::gfx::oled::FontId::Apple7);
 		old.invertArea(2, 30, 24, 34);              neu.invert_area(2, 30, 24, 34);
 		OldCanvas::roundedCornersEnabled = true;
 		old.invertAreaRounded(40, 30, 24, 34);

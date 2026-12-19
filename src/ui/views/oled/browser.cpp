@@ -1,9 +1,5 @@
 #include "ui/views/oled/browser.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
@@ -12,6 +8,10 @@
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/text_edit.h"
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::views::oled {
 
@@ -42,7 +42,7 @@ void browser_list(widgets::oled::OledFrame& f, const BrowserList& d, widgets::ol
 	int32_t y = f.style.menu_base_y;
 	for (const BrowserRow& row : d.rows) {
 		// `drawGraphicMultiLine(graphic, iconStartX, yPixel, iconWidth)` (`Browser::renderOLED`).
-		const gfx::oled::Icon& glyph = row.folder ? gfx::oled::icons::browserFolder : *d.file_icon;
+		const gfx::oled::Icon& glyph = row.folder ? gfx::oled::icons::browser_folder : *d.file_icon;
 		widgets::oled::icon(f, gfx::oled::Point{icon_x, y}, glyph);
 		if (!row.folder && d.file_icon_pt2 != nullptr) {
 			widgets::oled::icon(f, gfx::oled::Point{icon_x + glyph.width, y}, *d.file_icon_pt2);

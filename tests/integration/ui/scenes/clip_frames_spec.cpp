@@ -15,8 +15,6 @@
 #include "model/model_stack.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -49,6 +47,11 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
@@ -355,7 +358,7 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		const auto column = [](int32_t x) {
 			std::string pads;
 			for (int32_t y = 0; y < kDisplayHeight; ++y) {
-				const RGB& c = PadLEDs::imageStore[1 + y][x];
+				const Color& c = PadLEDs::imageStore[1 + y][x];
 				pads += std::format("{},{},{} ", c.r, c.g, c.b);
 			}
 			return pads;
@@ -410,7 +413,7 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		   const auto column = [](int32_t x) {
 			   std::string pads;
 			   for (int32_t y = 0; y < kDisplayHeight; ++y) {
-				   pads += PadLEDs::imageStore[1 + y][x] == deluge::gui::colours::black ? '.' : '#';
+				   pads += PadLEDs::imageStore[1 + y][x] == deluge::ui::gfx::colors::black ? '.' : '#';
 			   }
 			   return pads;
 		   };

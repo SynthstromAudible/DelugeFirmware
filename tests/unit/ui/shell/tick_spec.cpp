@@ -4,9 +4,6 @@
 #include "base/notify/notice_queue.h"
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -28,11 +25,15 @@
 #include <string>
 #include <string_view>
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.grid.pad_grid;
+
+using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
 using deluge::base::notify::Dirty;
 
@@ -47,9 +48,9 @@ constexpr SceneKind kUpper = static_cast<SceneKind>(static_cast<uint8_t>(SceneKi
 
 /// The colour the base scene paints every pad; picked so `>> 1` per channel is exact and so no
 /// channel is symmetric with another.
-constexpr RGB kBaseColour{100, 80, 60};
+constexpr Color kBaseColour{100, 80, 60};
 /// The colour the overlay scene paints its one pad.
-constexpr RGB kOverlayColour{255, 0, 0};
+constexpr Color kOverlayColour{255, 0, 0};
 /// Legacy's full greyout strength (`setGreyoutAmount(1)` -> `greyProportion = 1 * 6500000`,
 /// `hid/led/pad_leds.cpp`), repeated here so the spec pins the *value* `render_grid`
 /// is bound to rather than reusing whatever constant the implementation happens to define.
@@ -202,7 +203,7 @@ public:
 	static constexpr int32_t kAuxRectX = 4, kAuxRectY = 4;
 
 	/// The colour `render_grid` paints every pad.
-	RGB colour = kBaseColour;
+	Color colour = kBaseColour;
 	int oled_renders = 0, grid_renders = 0, events = 0, ticks = 0, model_changed = 0;
 	int after_renders = 0, events_at_after_render = -1, events_at_render = -1, turns_seen = 0;
 	/// Presses `render_grid` saw through its frame.
@@ -495,8 +496,8 @@ describe shell_tick("shell::Shell::tick", $ {
 		const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
 		expect(g.at(0, 0)).to_equal(kOverlayColour);
 		expect(g.at(1, 0)).to_equal(kBaseColour);
-		expect(g.at(16, 0)).to_equal(RGB{});
-		expect(g.at(17, 7)).to_equal(RGB{});
+		expect(g.at(16, 0)).to_equal(Color{});
+		expect(g.at(17, 7)).to_equal(Color{});
 	});
 
 	it("greyout mask from the stack is applied", _ {
@@ -511,20 +512,20 @@ describe shell_tick("shell::Shell::tick", $ {
 		r.shell.tick(0);
 
 		expect(r.shell.greyout().cols).to_equal(uint32_t(1u << 17));
-		RGB base = kBaseColour;
-		const RGB greyed = base.greyOut(kGreyoutAmountFull);
+		Color base = kBaseColour;
+		const Color greyed = base.grey_out(kGreyoutAmountFull);
 		const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
 		expect(g.at(0, 1)).to_equal(greyed);
 		expect(g.at(1, 1)).to_equal(kBaseColour);
 		// Greyout runs last, so even the overlay's own pad is tinted.
-		RGB overlay_colour = kOverlayColour;
-		expect(g.at(0, 0)).to_equal(overlay_colour.greyOut(kGreyoutAmountFull));
+		Color overlay_colour = kOverlayColour;
+		expect(g.at(0, 0)).to_equal(overlay_colour.grey_out(kGreyoutAmountFull));
 	});
 
 	it("greys the grid by the topmost non-empty mask, not the union", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
-		r.base.colour = RGB{100, 100, 100};
+		r.base.colour = Color{100, 100, 100};
 		// Two overlays that paint nothing, so the greyout is the only thing on the grid:
 		// a menu's mask under a keyboard's, which legacy's top-down `getUIGreyoutColsAndRows`
 		// (`gui/ui/ui.cpp`) resolves to the keyboard's alone.
@@ -542,7 +543,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		// `cols` bit 1 is column `17 - 1` = 16.
 		for (uint8_t y = 0; y < g.dims().rows; y++) {
 			for (uint8_t x = 0; x < g.dims().cols(); x++) {
-				expect(g.at(x, y) != RGB{100, 100, 100}).to_equal(x == 16);
+				expect(g.at(x, y) != Color{100, 100, 100}).to_equal(x == 16);
 			}
 		}
 	});
@@ -550,7 +551,7 @@ describe shell_tick("shell::Shell::tick", $ {
 	it("greys_in_send_path leaves the composed grid ungreyed", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r{ShellConfig{.greys_in_send_path = true}};
-		r.base.colour = RGB{100, 100, 100};
+		r.base.colour = Color{100, 100, 100};
 		r.overlay.paints = false;
 		r.overlay.mask = deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
 		r.upper.paints = false;
@@ -566,7 +567,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		const auto ungreyed = [&g] {
 			for (uint8_t y = 0; y < g.dims().rows; y++) {
 				for (uint8_t x = 0; x < g.dims().cols(); x++) {
-					if (g.at(x, y) != RGB{100, 100, 100}) {
+					if (g.at(x, y) != Color{100, 100, 100}) {
 						return false;
 					}
 				}

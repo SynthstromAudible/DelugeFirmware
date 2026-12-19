@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.tween;
 
 namespace deluge::ui::widgets::grid {
 

@@ -1,8 +1,9 @@
 #include "support/printers/geometry_printer.h"
-#include "ui/gfx/oled/geometry.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.geometry;
 
 using namespace deluge::ui::gfx::oled;
 

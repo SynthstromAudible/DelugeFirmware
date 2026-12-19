@@ -34,7 +34,6 @@
 #include <utility>
 #include <vector>
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/widgets/core/input.h"
@@ -43,6 +42,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace diff = deluge::ui::test::differential;
 using deluge::ui::widgets::core::EncoderRole;

@@ -1,9 +1,10 @@
 #pragma once
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/core/peaks.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.color;
 
 namespace deluge::ui::widgets::grid {
 
@@ -36,7 +37,7 @@ constexpr int32_t kWaveformMaxBrightness = 256;
 ///     colour_value = brightness * brightness;
 ///     base.transform([](channel) {
 ///         value_here = (colour_value * channel) >> 16;
-///         return clamp((value_here + 6) & ~15, 0, channel_max);
+///         return clamp((value_here + 6) & ~15, 0, kChannelMax);
 ///     });
 ///
 /// @note The `& ~15` step is a deliberate bit-depth limiter, not rounding, and must not be "cleaned
@@ -49,7 +50,7 @@ constexpr int32_t kWaveformMaxBrightness = 256;
 /// @param brightness Column brightness, in `[0, kWaveformMaxBrightness]`.
 /// @param base       Base colour to scale.
 /// @return The scaled, bit-depth-limited colour.
-RGB waveform_col_colour(int32_t brightness, RGB base);
+gfx::Color waveform_col_colour(int32_t brightness, gfx::Color base);
 
 /// @brief Paint a one-row waveform across the frame's full width.
 ///
@@ -67,7 +68,7 @@ RGB waveform_col_colour(int32_t brightness, RGB base);
 /// @param brightness Per-source-column brightness values.
 /// @param base       Base colour to scale each column's brightness against.
 /// @param reversed   If true, column @p x reads source column `w - 1 - x` instead of `x`.
-void waveform_row(GridFrame& f, int32_t y, std::span<const int32_t> brightness, RGB base, bool reversed);
+void waveform_row(GridFrame& f, int32_t y, std::span<const int32_t> brightness, gfx::Color base, bool reversed);
 
 // ---------------------------------------------------------------------------------------------
 // Full screen
@@ -96,7 +97,7 @@ constexpr int32_t kWaveformBarBrightnessMono = 128;
 ///
 /// @warning **Precondition:** pass `kWaveformBarBrightnessMono` when @p rgb is empty. The
 ///          monochrome path relies on `brightness` never exceeding 128, since a monochrome call
-///          with brightness 256 would compute `RGB::monochrome(256)`, which narrows to 0 in the
+///          with brightness 256 would compute `Color::monochrome(256)`, which narrows to 0 in the
 ///          `uint8_t` parameter and paints black bars. This is not clamped here: the arithmetic is
 ///          transcribed exactly, and silently changing it would hide the caller's mistake instead
 ///          of surfacing it.
@@ -110,6 +111,6 @@ constexpr int32_t kWaveformBarBrightnessMono = 128;
 /// @param brightness Bar brightness; pass `kWaveformBarBrightnessColoured` or
 ///                    `kWaveformBarBrightnessMono` (see the precondition above).
 /// @param rgb        Bar colour, or `nullopt` to paint monochrome bars.
-void waveform_full(GridFrame& f, std::span<const PeakCol> cols, int32_t brightness, std::optional<RGB> rgb);
+void waveform_full(GridFrame& f, std::span<const PeakCol> cols, int32_t brightness, std::optional<gfx::Color> rgb);
 
 } // namespace deluge::ui::widgets::grid

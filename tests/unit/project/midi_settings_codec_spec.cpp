@@ -27,6 +27,7 @@
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/midi_settings_printer.h"
+#include "support/printers/optional_printer.h"
 #include "support/printers/schema_report_printer.h"
 
 #include <cstddef>
@@ -72,6 +73,40 @@ std::string header(std::string_view kind, std::string_view firmware) {
 /// @p doc through JSON text.
 Value through_text(const Value& doc) {
 	return *parse_json(write_json(doc));
+}
+
+/// A device's settings away from their defaults.
+MidiDeviceSettings device_fixture() {
+	return {.device = MidiUsbUpstream{.port = 3},
+	        .connection = {.send_clock = false, .velocity_to_level = 100},
+	        .zones = {.in = {.lower_members = 7}},
+	        .mappings = {"Learned"}};
+}
+
+/// A mappings file of two bindings.
+MidiMappings mappings_fixture() {
+	MidiMappings mappings;
+	mappings.bindings = {
+	    {.control = MidiControl{.type = MidiControlType::ProgramChange, .channel = 9, .number = std::nullopt},
+		 .target = CommandBindingTarget{GlobalCommand::NEXT_SONG}},
+	    {.control = MidiControl{.type = MidiControlType::Cc, .channel = kFollowChannel, .number = 71},
+		 .target = ParamBindingTarget{.param = engine_target(4), .scope = ParamScope::Global}}};
+	return mappings;
+}
+
+/// MIDI follow's settings away from their defaults.
+MidiFollowSettings follow_fixture() {
+	MidiFollowSettings follow;
+	follow.channels[1] = FollowChannel{.channel_or_zone = kLowerZoneChannel, .device = std::nullopt};
+	follow.kit_root_note = 60;
+	follow.legacy_notice_shown = true;
+	follow.mappings = {"Mine"};
+	return follow;
+}
+
+/// The first half of @p text: a file cut short mid-write.
+std::string_view first_half(std::string_view text) {
+	return text.substr(0, text.size() / 2);
 }
 
 } // namespace
@@ -150,6 +185,41 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 		follow.legacy_notice_shown = true;
 		const auto f = decode_midi_follow(through_text(encode_midi_follow(follow, "x")));
 		expect(f.has_value() ? f->value : MidiFollowSettings{}).to_equal(follow);
+	});
+	it("writes each MIDI settings document's text as write_json of its tree does", _ {
+		expect(encode_midi_device_json(device_fixture(), "x")).to_equal(write_json(encode_midi_device(device_fixture(), "x")));
+		expect(encode_midi_mappings_json(mappings_fixture(), "x"))
+		    .to_equal(write_json(encode_midi_mappings(mappings_fixture(), "x")));
+		expect(encode_midi_follow_json(follow_fixture(), "x")).to_equal(write_json(encode_midi_follow(follow_fixture(), "x")));
+	});
+
+	it("reads each MIDI settings text as the tree decode does", _ {
+		const std::string device = encode_midi_device_json(device_fixture(), "x");
+		const auto d = decode_midi_device_json(device);
+		expect(d).to_have_value();
+		expect(d.has_value() ? d->value : MidiDeviceSettings{}).to_equal(decode_midi_device(*parse_json(device))->value);
+		const std::string mappings = encode_midi_mappings_json(mappings_fixture(), "x");
+		const auto m = decode_midi_mappings_json(mappings);
+		expect(m.has_value() ? m->value : MidiMappings{}).to_equal(mappings_fixture());
+		const std::string follow = encode_midi_follow_json(follow_fixture(), "x");
+		const auto f = decode_midi_follow_json(follow);
+		expect(f.has_value() ? f->value : MidiFollowSettings{}).to_equal(follow_fixture());
+		const auto other = decode_midi_follow_json(R"({"deluge": {"kind": "midiFollow", "schema": 3, "firmware": "x"}, "midiFollow": {"mappings": ["a/b", "Ok"]}})");
+		expect(other.has_value() ? other->value.mappings : std::vector<std::string>{}).to_equal(std::vector<std::string>{"Ok"});
+		expect(other.has_value() ? other->report.notes.size() : std::size_t{99}).to_equal(std::size_t{1});
+	});
+
+	it("reads a truncated MIDI settings text as Malformed", _ {
+		// The error's kind, or none when the text decoded.
+		const auto kind_of = [](const auto& loaded) -> std::optional<sch::LoadError::Kind> {
+			return loaded.has_value() ? std::nullopt : std::optional{loaded.error().kind};
+		};
+		expect(kind_of(decode_midi_device_json(first_half(encode_midi_device_json(device_fixture(), "x")))))
+		    .to_equal(std::optional{sch::LoadError::Kind::Malformed});
+		expect(kind_of(decode_midi_mappings_json(first_half(encode_midi_mappings_json(mappings_fixture(), "x")))))
+		    .to_equal(std::optional{sch::LoadError::Kind::Malformed});
+		expect(kind_of(decode_midi_follow_json(first_half(encode_midi_follow_json(follow_fixture(), "x")))))
+		    .to_equal(std::optional{sch::LoadError::Kind::Malformed});
 	});
 });
 // clang-format on

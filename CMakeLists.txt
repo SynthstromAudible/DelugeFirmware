@@ -331,12 +331,13 @@ option(DELUGE_DSP_BENCH "Run the DSP benchmarks at boot (device builds)" OFF)
 # voice's Mono bank exact and looking ahead, warm and cold, run in batches).
 # The device prints about 70 lines over RTT before it drops some, so the cases come in lists that fit.
 set(DELUGE_DSP_BENCH_CASES "kernels" CACHE STRING
-    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_wavetable, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm, sample_lanes or look_ahead")
+    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_wavetable, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm, sample_lanes, look_ahead, memory or serialization")
 set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain delay filters compressor mod_fx granular stutter
                                                            reverb dx7 fm fx_chains fft_forward fft_inverse mod_matrix
                                                            va_shapes pitch_shift float_filters float_voice float_warp float_wavetable float_pool float_pool_warp
                                                            float_instrument physical resonator macro float_pool_stages
-                                                           layered_drum analog_drum wfm sample_lanes)
+                                                           layered_drum analog_drum wfm sample_lanes look_ahead memory
+                                                           serialization)
 
 # A bench image's case filters: only the cases whose names contain DELUGE_DSP_BENCH_ONLY (empty: all), less those whose
 # names contain an entry of DELUGE_DSP_BENCH_SKIP, a comma-separated list (empty: none); the calibration loop always.

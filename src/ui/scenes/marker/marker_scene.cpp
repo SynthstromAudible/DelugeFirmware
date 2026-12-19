@@ -12,10 +12,6 @@
 #include "project/song.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/gfx/grid/tween.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -44,6 +40,9 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.grid.tween;
+import deluge.ui.gfx.palette;
 
 namespace deluge::ui::scenes::marker {
 
@@ -84,17 +83,17 @@ SampleMarker marker_at(int32_t m) {
 
 /// `SampleMarkerEditor::renderMarkerInCol`'s switch (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`), in
 /// `SampleMarker` order.
-const std::array<RGB, kSampleMarkerCount> kMarkerColours{
-    deluge::gui::colours::green,
-    deluge::gui::colours::cyan,
-    deluge::gui::colours::magenta,
-    deluge::gui::colours::red,
+const std::array<gfx::Color, kSampleMarkerCount> kMarkerColours{
+    deluge::ui::gfx::colors::green,
+    deluge::ui::gfx::colors::cyan,
+    deluge::ui::gfx::colors::magenta,
+    deluge::ui::gfx::colors::red,
 };
 
 } // namespace
 
-std::span<const RGB> marker_colours() {
-	return std::span<const RGB>{kMarkerColours};
+std::span<const gfx::Color> marker_colours() {
+	return std::span<const gfx::Color>{kMarkerColours};
 }
 
 // ---------------------------------------------------------------------------------------------

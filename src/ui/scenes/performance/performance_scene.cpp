@@ -3,8 +3,6 @@
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/performance/performance_state.h"
@@ -25,6 +23,9 @@
 
 import std.compat;
 
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
+
 namespace deluge::ui::scenes::performance {
 
 using deluge::ui::shell::ButtonId;
@@ -35,30 +36,50 @@ using deluge::ui::widgets::core::LedState;
 namespace {
 
 namespace gp = deluge::host::chains::param;
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 
 /// `PerformanceView`'s song params: each one's shortcut pad and colours.
 constexpr std::array<SongParam, 20> kSongParams{{
-    {gp::kLpfFrequency, 8, 7, colours::red, colours::red.forTail()},
-    {gp::kLpfResonance, 8, 6, colours::red, colours::red.forTail()},
-    {gp::kLpfMorph, 8, 4, colours::red, colours::red.forTail()},
-    {gp::kHpfFrequency, 9, 7, colours::pastel::orange, colours::pastel::orangeTail},
-    {gp::kHpfResonance, 9, 6, colours::pastel::orange, colours::pastel::orangeTail},
-    {gp::kHpfMorph, 9, 4, colours::pastel::orange, colours::pastel::orangeTail},
-    {gp::kBass, 10, 6, colours::pastel::yellow, colours::pastel::yellow.forTail()},
-    {gp::kTreble, 11, 6, colours::pastel::yellow, colours::pastel::yellow.forTail()},
-    {gp::kBassFreq, 10, 7, colours::pastel::yellow, colours::pastel::yellow.forTail()},
-    {gp::kTrebleFreq, 11, 7, colours::pastel::yellow, colours::pastel::yellow.forTail()},
-    {gp::kReverbAmount, 13, 3, colours::pastel::green, colours::pastel::green.forTail()},
-    {gp::kDelayFeedback, 14, 3, colours::pastel::blue, colours::pastel::blue.forTail()},
-    {gp::kDelayRate, 14, 0, colours::pastel::blue, colours::pastel::blue.forTail()},
-    {gp::kModFXRate, 12, 7, colours::pastel::pink, colours::pastel::pinkTail},
-    {gp::kModFXDepth, 12, 6, colours::pastel::pink, colours::pastel::pinkTail},
-    {gp::kModFXFeedback, 12, 5, colours::pastel::pink, colours::pastel::pinkTail},
-    {gp::kModFXOffset, 12, 4, colours::pastel::pink, colours::pastel::pinkTail},
-    {gp::kSampleRateReduction, 6, 5, colours::magenta, colours::magenta.forTail()},
-    {gp::kBitcrushAmount, 6, 6, colours::magenta, colours::magenta.forTail()},
-    {gp::kStutterRate, 5, 7, colours::blue, colours::blue.forTail()},
+    {.param = gp::kLpfFrequency, .x = 8, .y = 7, .colour = colors::red, .tail = colors::red.for_tail()},
+    {.param = gp::kLpfResonance, .x = 8, .y = 6, .colour = colors::red, .tail = colors::red.for_tail()},
+    {.param = gp::kLpfMorph, .x = 8, .y = 4, .colour = colors::red, .tail = colors::red.for_tail()},
+    {.param = gp::kHpfFrequency, .x = 9, .y = 7, .colour = colors::pastel::orange, .tail = colors::pastel::orangeTail},
+    {.param = gp::kHpfResonance, .x = 9, .y = 6, .colour = colors::pastel::orange, .tail = colors::pastel::orangeTail},
+    {.param = gp::kHpfMorph, .x = 9, .y = 4, .colour = colors::pastel::orange, .tail = colors::pastel::orangeTail},
+    {.param = gp::kBass, .x = 10, .y = 6, .colour = colors::pastel::yellow, .tail = colors::pastel::yellow.for_tail()},
+    {.param = gp::kTreble,
+	 .x = 11,
+	 .y = 6,
+	 .colour = colors::pastel::yellow,
+	 .tail = colors::pastel::yellow.for_tail()},
+    {.param = gp::kBassFreq,
+	 .x = 10,
+	 .y = 7,
+	 .colour = colors::pastel::yellow,
+	 .tail = colors::pastel::yellow.for_tail()},
+    {.param = gp::kTrebleFreq,
+	 .x = 11,
+	 .y = 7,
+	 .colour = colors::pastel::yellow,
+	 .tail = colors::pastel::yellow.for_tail()},
+    {.param = gp::kReverbAmount,
+	 .x = 13,
+	 .y = 3,
+	 .colour = colors::pastel::green,
+	 .tail = colors::pastel::green.for_tail()},
+    {.param = gp::kDelayFeedback,
+	 .x = 14,
+	 .y = 3,
+	 .colour = colors::pastel::blue,
+	 .tail = colors::pastel::blue.for_tail()},
+    {.param = gp::kDelayRate, .x = 14, .y = 0, .colour = colors::pastel::blue, .tail = colors::pastel::blue.for_tail()},
+    {.param = gp::kModFXRate, .x = 12, .y = 7, .colour = colors::pastel::pink, .tail = colors::pastel::pinkTail},
+    {.param = gp::kModFXDepth, .x = 12, .y = 6, .colour = colors::pastel::pink, .tail = colors::pastel::pinkTail},
+    {.param = gp::kModFXFeedback, .x = 12, .y = 5, .colour = colors::pastel::pink, .tail = colors::pastel::pinkTail},
+    {.param = gp::kModFXOffset, .x = 12, .y = 4, .colour = colors::pastel::pink, .tail = colors::pastel::pinkTail},
+    {.param = gp::kSampleRateReduction, .x = 6, .y = 5, .colour = colors::magenta, .tail = colors::magenta.for_tail()},
+    {.param = gp::kBitcrushAmount, .x = 6, .y = 6, .colour = colors::magenta, .tail = colors::magenta.for_tail()},
+    {.param = gp::kStutterRate, .x = 5, .y = 7, .colour = colors::blue, .tail = colors::blue.for_tail()},
 }};
 
 /// `defaultLayoutForPerformance`'s params, column by column.

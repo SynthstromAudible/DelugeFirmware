@@ -23,6 +23,7 @@
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
 import std;
@@ -43,6 +44,15 @@ void keep_map_names(std::vector<std::string>& stack) {
 	std::erase_if(stack, [](const std::string& name) { return !is_file_name(name); });
 }
 
+/// @p loaded, its mappings stack kept to the entries that name a file (keep_map_names), on either backend.
+template <typename R>
+std::expected<sch::Loaded<R>, sch::LoadError> with_map_names(std::expected<sch::Loaded<R>, sch::LoadError> loaded) {
+	if (loaded.has_value()) {
+		keep_map_names(loaded->value.mappings);
+	}
+	return loaded;
+}
+
 } // namespace
 
 Value encode_midi_device(const MidiDeviceSettings& settings, std::string_view firmware) {
@@ -50,11 +60,7 @@ Value encode_midi_device(const MidiDeviceSettings& settings, std::string_view fi
 }
 
 std::expected<sch::Loaded<MidiDeviceSettings>, sch::LoadError> decode_midi_device(const Value& root) {
-	auto loaded = read_clean_document(root, kDeviceKind, schema::kMidiDeviceSettingsSchema);
-	if (loaded.has_value()) {
-		keep_map_names(loaded->value.mappings);
-	}
-	return loaded;
+	return with_map_names(read_clean_document(root, kDeviceKind, schema::kMidiDeviceSettingsSchema));
 }
 
 Value encode_midi_mappings(const MidiMappings& mappings, std::string_view firmware) {
@@ -70,11 +76,34 @@ Value encode_midi_follow(const MidiFollowSettings& follow, std::string_view firm
 }
 
 std::expected<sch::Loaded<MidiFollowSettings>, sch::LoadError> decode_midi_follow(const Value& root) {
-	auto loaded = read_clean_document(root, kFollowKind, schema::kMidiFollowSchema);
-	if (loaded.has_value()) {
-		keep_map_names(loaded->value.mappings);
-	}
-	return loaded;
+	return with_map_names(read_clean_document(root, kFollowKind, schema::kMidiFollowSchema));
+}
+
+std::string encode_midi_device_json(const MidiDeviceSettings& settings, std::string_view firmware) {
+	return write_clean_json(kDeviceKind, firmware,
+	                        [&](sch::Writer& body) { sch::encode(schema::kMidiDeviceSettingsSchema, settings, body); });
+}
+
+std::expected<sch::Loaded<MidiDeviceSettings>, sch::LoadError> decode_midi_device_json(std::string_view text) {
+	return with_map_names(read_clean_json(text, kDeviceKind, schema::kMidiDeviceSettingsSchema));
+}
+
+std::string encode_midi_mappings_json(const MidiMappings& mappings, std::string_view firmware) {
+	return write_clean_json(kMappingsKind, firmware,
+	                        [&](sch::Writer& body) { sch::encode(schema::kMidiMappingsSchema, mappings, body); });
+}
+
+std::expected<sch::Loaded<MidiMappings>, sch::LoadError> decode_midi_mappings_json(std::string_view text) {
+	return read_clean_json(text, kMappingsKind, schema::kMidiMappingsSchema);
+}
+
+std::string encode_midi_follow_json(const MidiFollowSettings& follow, std::string_view firmware) {
+	return write_clean_json(kFollowKind, firmware,
+	                        [&](sch::Writer& body) { sch::encode(schema::kMidiFollowSchema, follow, body); });
+}
+
+std::expected<sch::Loaded<MidiFollowSettings>, sch::LoadError> decode_midi_follow_json(std::string_view text) {
+	return with_map_names(read_clean_json(text, kFollowKind, schema::kMidiFollowSchema));
 }
 
 } // namespace deluge::project

@@ -25,12 +25,15 @@
 #include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
 
-bool renderAudioClipSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+
+bool renderAudioClipSidebar(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
 	(void)whichRows;
 	if (!image) {
@@ -43,8 +46,8 @@ bool renderAudioClipSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
 
 	int32_t macroColumn = kDisplayWidth;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		RGB* const start = &image[y][kDisplayWidth];
-		std::fill(start, start + kSideBarWidth, deluge::gui::colours::black);
+		Color* const start = &image[y][kDisplayWidth];
+		std::fill(start, start + kSideBarWidth, deluge::ui::gfx::colors::black);
 
 		if (isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON)) {
 			// main's `View::renderMacros` with no slot selected: the macro's colour, and the pad marked occupied.

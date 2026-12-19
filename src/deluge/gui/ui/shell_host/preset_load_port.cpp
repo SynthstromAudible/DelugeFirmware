@@ -17,7 +17,6 @@
 #include "gui/views/keyboard_root.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "util/functions.h"
@@ -29,7 +28,10 @@
 #include "storage/load/preset_load_session.h"
 import std.compat;
 
+import deluge.ui.gfx.color;
+
 using deluge::storage::load::LoadTicket;
+using deluge::ui::gfx::Color;
 
 using deluge::storage::load::instrumentLoad;
 using deluge::storage::load::InstrumentLoadTarget;
@@ -171,13 +173,13 @@ public:
 			return std::nullopt;
 		}
 		// The clip view's render takes its own array shapes, and writes the occupancy as it draws.
-		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)instrumentClipRenderSidebar(0xFFFFFFFF, image, occupancy);
 		deluge::ui::scenes::bind::ClipSidebar pads{};
 		for (size_t y = 0; y < pads.size(); ++y) {
 			for (size_t x = 0; x < pads[y].size(); ++x) {
-				const RGB& c = image[y][kDisplayWidth + x];
+				const Color& c = image[y][kDisplayWidth + x];
 				pads[y][x] = {.r = c.r, .g = c.g, .b = c.b};
 			}
 		}

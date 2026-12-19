@@ -1,13 +1,10 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
 
+#include "support/printers/color_printer.h"
 #include "support/printers/pad_flash_printer.h"
-#include "support/printers/rgb_printer.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -17,11 +14,16 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 using deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
 // The five grid column components: the VU meter, the macro column, the velocity and automation
 // bars, and the tick-square overlay. Every one is a port of a legacy routine, so
@@ -49,35 +51,35 @@ int32_t legacy_vu_max_row(float level) {
 }
 
 // --- View::renderMacros' colour body, transcribed ----------------------------------------------
-RGB legacy_macro_colour(MacroKind kind, bool clip_active, bool clip_armed, bool arm_flash, bool held, int32_t selected,
-                        int32_t y) {
+Color legacy_macro_colour(MacroKind kind, bool clip_active, bool clip_armed, bool arm_flash, bool held,
+                          int32_t selected, int32_t y) {
 	bool is_active = selected == y;
 	bool is_other_active = selected >= 0 && !is_active;
 	uint8_t dark = is_active ? 32 : 0;
 	uint8_t light = is_other_active ? 208 : 255;
 
-	RGB image{0, 0, 0};
+	Color image{0, 0, 0};
 	switch (kind) {
 	case MacroKind::ClipLaunch:
-		image = clip_active ? RGB{0, light, 0} : RGB{light, 0, 0};
+		image = clip_active ? Color{0, light, 0} : Color{light, 0, 0};
 		if (clip_armed && arm_flash) {
-			image = RGB{0, 0, 0};
+			image = Color{0, 0, 0};
 		}
 		break;
 	case MacroKind::OutputCycle:
-		image = RGB{0, 64, light};
+		image = Color{0, 64, light};
 		break;
 	case MacroKind::Section:
-		image = RGB{light, 0, 128};
+		image = Color{light, 0, 128};
 		break;
 	case MacroKind::None:
-		image = RGB{dark, dark, dark};
+		image = Color{dark, dark, dark};
 		break;
 	}
 	return image.adjust(255, (held ? 1 : 8));
 }
 
-constexpr RGB kBlack = RGB{0, 0, 0};
+constexpr Color kBlack = Color{0, 0, 0};
 
 } // namespace
 
@@ -188,11 +190,11 @@ describe grid_columns("ui::widgets::grid columns", $ {
 
 		// `adjust(255, 8)` is an integer eighth of each channel: 255 -> 31, 128 -> 16,
 		// 64 -> 8, 0 -> 0. Spelled as literals here so the dimming is pinned, not just re-derived.
-		expect(r.grid.at(16, 0)).to_equal(RGB{0, 0, 0});    // None, unselected: dark = 0
-		expect(r.grid.at(16, 1)).to_equal(RGB{31, 0, 0});   // ClipLaunch stopped: {light, 0, 0}
-		expect(r.grid.at(16, 2)).to_equal(RGB{0, 31, 0});   // ClipLaunch active:  {0, light, 0}
-		expect(r.grid.at(16, 3)).to_equal(RGB{0, 8, 31});   // OutputCycle:        {0, 64, light}
-		expect(r.grid.at(16, 4)).to_equal(RGB{31, 0, 16});  // Section:            {light, 0, 128}
+		expect(r.grid.at(16, 0)).to_equal(Color{0, 0, 0});    // None, unselected: dark = 0
+		expect(r.grid.at(16, 1)).to_equal(Color{31, 0, 0});   // ClipLaunch stopped: {light, 0, 0}
+		expect(r.grid.at(16, 2)).to_equal(Color{0, 31, 0});   // ClipLaunch active:  {0, light, 0}
+		expect(r.grid.at(16, 3)).to_equal(Color{0, 8, 31});   // OutputCycle:        {0, 64, light}
+		expect(r.grid.at(16, 4)).to_equal(Color{31, 0, 16});  // Section:            {light, 0, 128}
 	});
 
 	it("blacks out an armed clip-launch macro on the flash's on phase, and only then", _ {
@@ -207,9 +209,9 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		};
 		macros(r.frame, 16, rows, -1);
 		expect(r.grid.at(16, 0)).to_equal(kBlack);
-		expect(r.grid.at(16, 1)).to_equal(RGB{0, 31, 0});
-		expect(r.grid.at(16, 2)).to_equal(RGB{0, 31, 0});
-		expect(r.grid.at(16, 3)).to_equal(RGB{31, 0, 16});
+		expect(r.grid.at(16, 1)).to_equal(Color{0, 31, 0});
+		expect(r.grid.at(16, 2)).to_equal(Color{0, 31, 0});
+		expect(r.grid.at(16, 3)).to_equal(Color{31, 0, 16});
 
 		// The `armed` legacy returns.
 		expect(macro_wants_arm_flash(rows[0])).to_be_true();
@@ -226,8 +228,8 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		};
 		macros(r.frame, 16, rows, -1);
 		// `adjust(255, 1)` is the colour itself; `adjust(255, 8)` an eighth of it.
-		expect(r.grid.at(16, 0)).to_equal(RGB{255, 0, 128});
-		expect(r.grid.at(16, 1)).to_equal(RGB{31, 0, 16});
+		expect(r.grid.at(16, 0)).to_equal(Color{255, 0, 128});
+		expect(r.grid.at(16, 1)).to_equal(Color{31, 0, 16});
 	});
 
 	it("knocks the other macros back while one is selected, and greys the selected empty slot", _ {
@@ -238,13 +240,13 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		};
 		// Row 0 selected: `dark = 32` for it, `light = 208` for every other row.
 		macros(r.frame, 16, rows, 0);
-		expect(r.grid.at(16, 0)).to_equal(RGB{4, 4, 4});     // {32,32,32} / 8
-		expect(r.grid.at(16, 1)).to_equal(RGB{26, 0, 16});   // {208,0,128} / 8
+		expect(r.grid.at(16, 0)).to_equal(Color{4, 4, 4});     // {32,32,32} / 8
+		expect(r.grid.at(16, 1)).to_equal(Color{26, 0, 16});   // {208,0,128} / 8
 
 		// Nothing selected: the empty slot is black and the section keeps full `light`.
 		macros(r.frame, 16, rows, -1);
 		expect(r.grid.at(16, 0)).to_equal(kBlack);
-		expect(r.grid.at(16, 1)).to_equal(RGB{31, 0, 16});
+		expect(r.grid.at(16, 1)).to_equal(Color{31, 0, 16});
 	});
 
 	it("agrees with renderMacros on every kind x active x armed x flash x held x selection", _ {
@@ -306,8 +308,8 @@ describe grid_columns("ui::widgets::grid columns", $ {
 			expect(r.grid.at(3, y)).to_equal(kBlack);               // "erase pad"
 		}
 		// The ramp runs blue at the bottom to red at the top.
-		expect(kVelocityRow[0]).to_equal(RGB{0, 0, 255});
-		expect(kVelocityRow[7]).to_equal(RGB{255, 0, 0});
+		expect(kVelocityRow[0]).to_equal(Color{0, 0, 255});
+		expect(kVelocityRow[7]).to_equal(Color{255, 0, 0});
 	});
 
 	// -----------------------------------------------------------------------------------------
@@ -337,8 +339,8 @@ describe grid_columns("ui::widgets::grid columns", $ {
 			expect(r.grid.at(6, y)).to_equal(kAutomationRow[y]);
 		}
 		// "VU meter style colours": green at the bottom, red at the top.
-		expect(kAutomationRow[0]).to_equal(RGB{0, 255, 0});
-		expect(kAutomationRow[7]).to_equal(RGB{255, 0, 0});
+		expect(kAutomationRow[0]).to_equal(Color{0, 255, 0});
+		expect(kAutomationRow[7]).to_equal(Color{255, 0, 0});
 	});
 
 	it("draws a bipolar column outward from the middle, in the four-entry ramp", _ {
@@ -373,8 +375,8 @@ describe grid_columns("ui::widgets::grid columns", $ {
 			expect(r.grid.at(3, y)).to_equal(kAutomationBipolar[y]);
 		}
 		// Rows 3 and 4 both take the ramp's last entry -- green, nearest the middle.
-		expect(kAutomationBipolar[3]).to_equal(RGB{0, 255, 0});
-		expect(kAutomationBipolar[0]).to_equal(RGB{255, 0, 0});
+		expect(kAutomationBipolar[3]).to_equal(Color{0, 255, 0});
+		expect(kAutomationBipolar[0]).to_equal(Color{255, 0, 0});
 	});
 
 	it("moves a patch cable's middle to zero and reads the patch-cable tables", _ {
@@ -439,7 +441,7 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		// clearing anything (`prepareColour`).
 		for (int32_t y = 0; y < 8; y++) {
 			for (int32_t x = 0; x < 16; x++) {
-				r.frame.pad(x, y, RGB{9, 9, 9});
+				r.frame.pad(x, y, Color{9, 9, 9});
 			}
 		}
 		const TickSquare per_row[] = {
@@ -448,17 +450,17 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		    {.col = 4, .colour = TickColour::Muted},
 		    {.col = 6, .colour = TickColour::Red},
 		};
-		constexpr RGB kMuted = RGB{255, 160, 0}; // colours::yellow_orange, the factory muted colour
+		constexpr Color kMuted = Color{255, 160, 0}; // colours::yellow_orange, the factory muted colour
 		tick_squares(r.frame, per_row, kMuted);
 
-		expect(r.grid.at(0, 0)).to_equal(RGB{9, 9, 9});
+		expect(r.grid.at(0, 0)).to_equal(Color{9, 9, 9});
 		expect(r.grid.at(2, 1)).to_equal(kPlayheadColour);       // flashColours[0]
-		expect(r.grid.at(2, 1)).to_equal(RGB{130, 120, 130});
+		expect(r.grid.at(2, 1)).to_equal(Color{130, 120, 130});
 		expect(r.grid.at(4, 2)).to_equal(kMuted);                // `prepareColour`
 		expect(r.grid.at(6, 3)).to_equal(palette::red);          // flashColours[2]
 		// Untouched columns keep what the view painted.
-		expect(r.grid.at(3, 1)).to_equal(RGB{9, 9, 9});
-		expect(r.grid.at(4, 4)).to_equal(RGB{9, 9, 9});
+		expect(r.grid.at(3, 1)).to_equal(Color{9, 9, 9});
+		expect(r.grid.at(4, 4)).to_equal(Color{9, 9, 9});
 	});
 
 	it("paints a muted tick square the menu colour itself, with no channel transform", _ {
@@ -467,14 +469,14 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		// default. The channel transform in the fast-cursor branch computes a local that legacy
 		// never passes on -- `colour` stays `0`, and `flashMainPad` sends a colour only when it
 		// is `> 0`.
-		constexpr RGB kFactoryMuted = RGB{255, 160, 0}; // YELLOW
+		constexpr Color kFactoryMuted = Color{255, 160, 0}; // YELLOW
 		expect(tick_colour(TickColour::Muted, kFactoryMuted)).to_equal(kFactoryMuted);
 		// Specifically *not* {0, 162, 0}: the transform's unclamped `uint8_t` arithmetic wraps that
 		// 255 and would turn the device's orange playhead green.
-		expect(tick_colour(TickColour::Muted, kFactoryMuted)).not_().to_equal(RGB{0, 162, 0});
+		expect(tick_colour(TickColour::Muted, kFactoryMuted)).not_().to_equal(Color{0, 162, 0});
 		// Any menu colour, including ones the transform would have left alone.
-		expect(tick_colour(TickColour::Muted, RGB{64, 64, 64})).to_equal(RGB{64, 64, 64});
-		expect(tick_colour(TickColour::Muted, RGB{63, 63, 63})).to_equal(RGB{63, 63, 63});
+		expect(tick_colour(TickColour::Muted, Color{64, 64, 64})).to_equal(Color{64, 64, 64});
+		expect(tick_colour(TickColour::Muted, Color{63, 63, 63})).to_equal(Color{63, 63, 63});
 		// The other two kinds come from `flashColours`.
 		expect(tick_colour(TickColour::Normal, kFactoryMuted)).to_equal(kPlayheadColour);
 		expect(tick_colour(TickColour::Red, kFactoryMuted)).to_equal(palette::red);
@@ -532,7 +534,7 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		uitest::GridRig r;
 		for (int32_t y = 0; y < 8; y++) {
 			for (int32_t x = 0; x < 16; x++) {
-				r.frame.pad(x, y, RGB{9, 9, 9});
+				r.frame.pad(x, y, Color{9, 9, 9});
 			}
 		}
 		const TickSquare per_row[] = {
@@ -545,7 +547,7 @@ describe grid_columns("ui::widgets::grid columns", $ {
 		    {.col = 12, .colour = TickColour::Muted},
 		    {.col = 14, .colour = TickColour::Red},
 		};
-		tick_squares(r.frame, per_row, RGB{255, 160, 0});
+		tick_squares(r.frame, per_row, Color{255, 160, 0});
 		expect_golden(self, "ui/widgets/tick_squares.state", r.state());
 	});
 
@@ -567,7 +569,7 @@ describe grid_columns("ui::widgets::grid columns", $ {
 			expect(got[0]).to_equal(PadFlash{5, 1, FlashColour::Red});
 		}
 		expect(last).to_equal(std::array<uint8_t, 3>{3, 5, kNoTickSquare});
-		expect(r.grid.at(5, 1)).to_equal(RGB{});
+		expect(r.grid.at(5, 1)).to_equal(Color{});
 
 		// Not fast: the latch moves alone.
 		r.flashes.clear();

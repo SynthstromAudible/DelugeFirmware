@@ -25,12 +25,15 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
-import deluge.music.core;
+
 import deluge.midi.protocol;
+import deluge.music.core;
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 using deluge::midi::Device;
 
@@ -144,7 +147,7 @@ void setScale(Device& device, Scale scale) {
 	sendLumiCommand(device, command, 8);
 }
 
-void setColour(Device& device, ColourZone zone, RGB rgb) {
+void setColour(Device& device, ColourZone zone, Color rgb) {
 	uint64_t colourBits = 0b00100 | rgb.b << 6 | rgb.g << 15 | rgb.r << 24 | (uint64_t)0b11111100 << 32;
 
 	uint8_t command[7];
@@ -262,13 +265,13 @@ void on_recalculate_colour(Device& device) {
 				offset = noteRow->getColourOffset(clip);
 			}
 
-			RGB rgb_main;
+			Color rgb_main;
 			// uint8_t rgb_tail[3];
-			RGB rgb_blur;
+			Color rgb_blur;
 
 			rgb_main = clip->getMainColourFromY(clip->getYNoteFromYDisplay(yPos, currentSong), offset);
 			// getTailColour(rgb_tail, rgb_main);
-			rgb_blur = rgb_main.forBlur();
+			rgb_blur = rgb_main.for_blur();
 
 			setColour(device, ColourZone::ROOT, rgb_main);
 			setColour(device, ColourZone::GLOBAL, rgb_blur);
@@ -277,8 +280,8 @@ void on_recalculate_colour(Device& device) {
 		}
 	}
 
-	setColour(device, ColourZone::ROOT, deluge::gui::colours::black);
-	setColour(device, ColourZone::GLOBAL, deluge::gui::colours::black);
+	setColour(device, ColourZone::ROOT, deluge::ui::gfx::colors::black);
+	setColour(device, ColourZone::GLOBAL, deluge::ui::gfx::colors::black);
 }
 
 } // namespace lumi_keys

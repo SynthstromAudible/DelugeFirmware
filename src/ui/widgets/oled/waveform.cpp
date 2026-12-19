@@ -1,12 +1,12 @@
 #include "ui/widgets/oled/waveform.h"
 
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/peaks.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::widgets::oled {
 
@@ -41,7 +41,7 @@ void loop_marker(OledFrame& f, int32_t line_x, int32_t y0, int32_t y1, int32_t i
 	for (int32_t y = y0; y <= y1; y += 2) {
 		f.pixel(line_x, y);
 	}
-	const gfx::oled::Icon& icon = gfx::oled::icons::loopPoint;
+	const gfx::oled::Icon& icon = gfx::oled::icons::loop_point;
 	const int32_t icon_x = start ? line_x + 4 : line_x - 3 - icon.width;
 	f.icon(icon, icon_x, icon_y, !start);
 }

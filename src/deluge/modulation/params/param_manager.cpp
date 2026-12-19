@@ -19,6 +19,7 @@
 #include "arp/params.h"
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -396,28 +397,53 @@ void ParamManager::forgetParamCollections() {
 	arpParamSetOffset = kNoArpSlot;
 }
 
+namespace {
+/// The sets a manager has let go of and is about to destroy.
+using GoingSets = std::array<ParamCollection*, PARAM_COLLECTIONS_STORAGE_NUM>;
+
+/// Destroys and frees each set of @p going. A set is freed at once, not retired, so it must be out of the render's
+/// reach (LanePublication::gone): its manager names none of them any more.
+void destroy_sets(const GoingSets& going) {
+	for (ParamCollection* collection : going) {
+		if (collection != nullptr) {
+			collection->~ParamCollection();
+			delugeDealloc(collection);
+		}
+	}
+}
+} // namespace
+
 // This one deletes MPE params too
 void ParamManager::destructAndForgetParamCollections() {
-	ParamCollectionSummary* summary = summaries;
-	while (summary->paramCollection) {
-		summary->paramCollection->~ParamCollection();
-		delugeDealloc(summary->paramCollection);
-		summary++;
+	// The manager lets go of its sets before they are destroyed: the render reaches an owner's held sets through it
+	// while the published snapshot still names the owner (players::own_sets), and a block landing mid-teardown would
+	// bind a set already freed. Held off only for the pointers.
+	GoingSets going{};
+	{
+		AudioExcludedSection section;
+		for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM && summaries[i].paramCollection != nullptr; i++) {
+			going[i] = summaries[i].paramCollection;
+		}
+		for (ParamCollectionSummary& summary : summaries) {
+			summary = {0};
+		}
+		expressionParamSetOffset = 0;
+		arpParamSetOffset = kNoArpSlot;
 	}
-
-	summaries[0] = {0};
-	expressionParamSetOffset = 0;
-	arpParamSetOffset = kNoArpSlot;
+	destroy_sets(going);
 }
 
 void ParamManager::destructAndForgetMainParamCollections() {
-	for (int32_t i = 0; i < expressionParamSetOffset; i++) {
-		if (summaries[i].paramCollection) {
-			summaries[i].paramCollection->~ParamCollection();
-			delugeDealloc(summaries[i].paramCollection);
+	// As destructAndForgetParamCollections(): let go of the main sets, then destroy them
+	GoingSets going{};
+	{
+		AudioExcludedSection section;
+		for (int32_t i = 0; i < expressionParamSetOffset; i++) {
+			going[i] = summaries[i].paramCollection;
 		}
+		forgetParamCollections(); // Shuffles any expression params down to the start
 	}
-	forgetParamCollections(); // Shuffles any expression params down to the start
+	destroy_sets(going);
 }
 
 // Returns whether there is one / one could be created.

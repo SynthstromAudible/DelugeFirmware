@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/core/style.h"
@@ -24,6 +21,9 @@
 #include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.gfx.oled.canvas;
+import deluge.ui.gfx.oled.icons;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;
@@ -106,7 +106,7 @@ bool isSubmenu(const Item& item) {
 
 /// `Number::drawKnob`.
 void drawKnob(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, float norm) {
-	image.draw_icon_centered(icons::knobArc, slot_x, slot_w, slot_y - 1);
+	image.draw_icon_centered(icons::knob_arc, slot_x, slot_w, slot_y - 1);
 
 	constexpr uint8_t knob_radius = 10;
 	const uint8_t center_x = slot_x + slot_w / 2;
@@ -143,7 +143,7 @@ void drawBar(Canvas& image, int32_t slot_x, int32_t slot_y, float norm) {
 /// `Enumeration::renderInHorizontalMenu`. `Decimal`'s NUMBER-style arm is the same call with a
 /// formatted value.
 void drawEnum(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, const char* short_option) {
-	image.draw_string_centered(short_option, slot_x, slot_y + 2, 9, slot_w);
+	image.draw_string_fitted(short_option, slot_x, slot_y + 2, deluge::ui::gfx::oled::FontId::Apple7Padded, slot_w);
 }
 
 /// `OLED::submenuArrowIconBold`, byte for byte, so the icon added to the gfx registry is checked
@@ -167,7 +167,7 @@ void drawSubmenuArrow(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slo
 
 /// `Toggle::renderInHorizontalMenu`.
 void drawToggle(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, bool on) {
-	image.draw_icon_centered(on ? icons::switcherOn : icons::switcherOff, slot_x, slot_w, slot_y - 1);
+	image.draw_icon_centered(on ? icons::switcher_on : icons::switcher_off, slot_x, slot_w, slot_y - 1);
 }
 
 void renderInHorizontalMenu(Canvas& image, const Item& item, int32_t start_x, int32_t start_y, int32_t width) {
@@ -196,7 +196,9 @@ void renderColumnLabel(Canvas& image, const Item& item, int32_t labelY, int32_t 
 	}
 
 	int32_t label_width = 0;
-	while ((label_width = image.get_string_width_in_pixels(label.c_str(), 9)) + 4 >= slotWidth) {
+	while ((label_width = deluge::ui::gfx::oled::string_width_px(label, deluge::ui::gfx::oled::FontId::Apple7Padded))
+	           + 4
+	       >= slotWidth) {
 		if (label.empty()) {
 			break; // the legacy resize() would have underflowed
 		}
@@ -204,7 +206,7 @@ void renderColumnLabel(Canvas& image, const Item& item, int32_t labelY, int32_t 
 	}
 
 	const int32_t label_start_x = slotStartX + (slotWidth - label_width) / 2;
-	image.draw_string(label, label_start_x, labelY, 6, 9);
+	image.draw_string(label, label_start_x, labelY, deluge::ui::gfx::oled::FontId::Apple7Padded);
 
 	if (item.slots > 1 && !isSubmenu(item) && !isSelected) {
 		const int32_t y = labelY + 4;
@@ -225,7 +227,7 @@ void renderPageCounters(Canvas& image, int32_t visiblePageNumber, int32_t totalP
 	if (currentPageNum.size() > 2) {
 		currentPageNum.resize(2);
 	}
-	image.draw_string(currentPageNum, x, y, 6, 9);
+	image.draw_string(currentPageNum, x, y, deluge::ui::gfx::oled::FontId::Apple7Padded);
 	x -= 6 - 1;
 
 	image.draw_line(x, y + 9 - 2, x + 2, y + 1);
@@ -235,13 +237,14 @@ void renderPageCounters(Canvas& image, int32_t visiblePageNumber, int32_t totalP
 	if (currentPageNum.size() > 2) {
 		currentPageNum.resize(2);
 	}
-	image.draw_string(currentPageNum, x, y, 6, 9);
+	image.draw_string(currentPageNum, x, y, deluge::ui::gfx::oled::FontId::Apple7Padded);
 }
 
 /// `HorizontalMenu::renderTitle`.
 void renderTitle(Canvas& image, std::string title, int32_t totalPages, int32_t width) {
 	if (totalPages > 1) {
-		const uint8_t title_width = image.get_string_width_in_pixels(title.c_str(), 10);
+		const uint8_t title_width =
+		    deluge::ui::gfx::oled::string_width_px(title, deluge::ui::gfx::oled::FontId::MetricBold9);
 		constexpr uint8_t paging_width = 6 * 2 + 10;
 
 		if (title_width > width - paging_width) {
@@ -301,7 +304,7 @@ void renderMenuItems(Canvas& image, std::span<const Item> items, int32_t current
 		}
 
 		if (!item.relevant) {
-			image.draw_string_centered("-", current_x, base_y + 2, 10, box_width);
+			image.draw_string_fitted("-", current_x, base_y + 2, deluge::ui::gfx::oled::FontId::MetricBold9, box_width);
 		}
 		else {
 			renderInHorizontalMenu(image, item, current_x, base_y, box_width - 1);
@@ -981,7 +984,7 @@ describe columns_w("ui::widgets::oled::columns", $ {
 		art_column(r.frame, false, &data);
 		r.reference.draw_icon_centered(deluge::ui::gfx::oled::icons::saw, 0, 128, 5 + 2 + 2);
 		r.reference.clear_area_exact(4 - 1, 31 - 1, 4 + 6 + 1, 31 + 9 + 1);
-		r.reference.draw_char('A', 4, 31, 6, 9);
+		r.reference.draw_char('A', 4, 31, deluge::ui::gfx::oled::FontId::Apple7Padded, 6);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 	});
 
@@ -1017,7 +1020,7 @@ describe columns_w("ui::widgets::oled::columns", $ {
 		art_column(r.frame, false, &data);
 		int32_t x = (128 - 4 * (6 + 2)) / 2 + 2;
 		for (const char c : std::string_view{"0-00"}) {
-			r.reference.draw_char(c == '0' ? 'X' : c, x, 5 + 2, 6, 9);
+			r.reference.draw_char(c == '0' ? 'X' : c, x, 5 + 2, deluge::ui::gfx::oled::FontId::Apple7Padded, 6);
 			x += 6 + 2;
 		}
 		expect(r.pbm()).to_equal(r.reference_pbm());

@@ -4,6 +4,8 @@
 
 import std;
 
+// Transitional, removed by C (on the device): the firmware's songs and presets save through the tree until C.
+
 namespace deluge::serialization {
 
 /// @brief Serialize @p document as JSON text.

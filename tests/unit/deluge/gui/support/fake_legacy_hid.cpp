@@ -11,19 +11,22 @@
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
 #include "libdeluge/types.h"
-#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 #include <cstring>
 #include <utility>
 #include <vector>
 
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
 namespace fakelegacy {
 
 std::vector<ColumnSend> column_sends;
 std::vector<LedWrite> led_writes;
 std::vector<IndicatorWrite> indicator_writes;
-std::vector<std::pair<uint8_t, std::vector<RGB>>> raw_pad_column_writes;
+std::vector<std::pair<uint8_t, std::vector<Color>>> raw_pad_column_writes;
 int control_flushes = 0;
 std::vector<PadFlash> pad_flashes;
 int greyout_reassessments = 0;
@@ -69,7 +72,7 @@ void OLED::stopScrollingAnimation() {
 // ---------------------------------------------------------------------------
 namespace PadLEDs {
 
-RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 // Defined but never written by anything under test: `GuestSurfaceSet::send_columns` and
 // `ShellHostUI::renderMainPads` both leave legacy's occupancy map alone, and a spec can only assert
 // that if the array exists to be looked at.
@@ -82,7 +85,7 @@ uint8_t occupancyMask[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 void sortLedsForCol(int32_t x) {
 	x &= 0b11111110;
 	fakelegacy::column_sends.push_back(fakelegacy::ColumnSend{x});
-	std::vector<RGB> colours;
+	std::vector<Color> colours;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		colours.push_back(image[y][x]);
 	}

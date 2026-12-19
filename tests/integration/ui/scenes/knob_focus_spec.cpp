@@ -33,7 +33,6 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -97,6 +96,8 @@
 #include "project/mapping_table.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include <algorithm>
@@ -112,7 +113,10 @@
 
 #include "cppspec.hpp"
 
+import deluge.ui.gfx.color;
+
 using deluge::storage::load::songLoader;
+using deluge::ui::gfx::Color;
 
 using namespace deluge;
 
@@ -1119,7 +1123,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
-		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		expect(deluge::gui::ui::root_knobs::render_vu_meter(image)).to_be_true();
 		expect(deluge::gui::ui::root_knobs::vu_rendered()).to_be_true();
 		clearPendingUIRendering();

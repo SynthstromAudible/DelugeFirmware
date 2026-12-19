@@ -1,10 +1,7 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "support/pbm.h"
-#include "ui/gfx/oled/canvas.h"
 
 #include "support/printers/geometry_printer.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 
 #include <cstdint>
 #include <span>
@@ -14,6 +11,8 @@
 #include "support/golden.h"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.canvas;
 
 using deluge::hid::display::Icon;
 using deluge::hid::display::oled_canvas::Canvas;
@@ -26,6 +25,10 @@ constexpr int W = 128, H = 48;
 
 std::string pbm(Canvas& c) {
 	return page_major_to_pbm(&c.hackGetImageStore()[0][0], W, H);
+}
+
+std::string pbm(g::Canvas& c) {
+	return page_major_to_pbm(c.bytes().data(), W, H);
 }
 
 // 8x8 arrow used by the icon scenes: one byte per column, bit 0 = top.
@@ -119,6 +122,29 @@ describe canvas_golden("Canvas golden frames", $ {
 		expect_golden(self, "gfx/oled/text_alignment.pbm", pbm(c));
 	});
 
+	// The two scenes above through the font-typed API, against the same stored files: they were recorded through the
+	// legacy wrapper's heights, so these pin the fonts to the pixels the heights drew.
+	it("text_all_fonts by FontId", _ {
+		g::OwnedCanvas<g::kDelugeOled> c;
+		c.draw_string("Ag5", 0, 6, g::FontId::Px5);
+		c.draw_string("Ag7", 24, 6, g::FontId::Apple7);
+		c.draw_string("Ag9", 48, 6, g::FontId::Apple7Padded);
+		c.draw_string("Ag10", 0, 16, g::FontId::MetricBold9);
+		c.draw_string("Ag13", 40, 16, g::FontId::MetricBold13);
+		c.draw_string("Ag20", 0, 28, g::FontId::MetricBold20);
+		expect_golden(self, "gfx/oled/text_all_fonts.pbm", pbm(c));
+	});
+
+	it("text_alignment by FontId", _ {
+		g::OwnedCanvas<g::kDelugeOled> c;
+		c.draw_string_centred("CENTRE", 6, g::FontId::Apple7);
+		c.draw_string_align_right("RIGHT", 16, g::FontId::Apple7);
+		c.draw_string_fitted("MID", 10, 26, g::FontId::Apple7Padded, 60);
+		c.draw_string_centred_shrink_if_necessary("THIS TITLE IS FAR TOO LONG TO FIT", 36, g::FontId::MetricBold9);
+		c.draw_string_fixed_advance("SCROLL", 0, 40, g::FontId::Apple7, 6, 3, 40);
+		expect_golden(self, "gfx/oled/text_alignment.pbm", pbm(c));
+	});
+
 	it("icons", _ {
 		Canvas c; c.clear();
 		c.drawIcon(kArrow, 4, 6);
@@ -169,17 +195,17 @@ describe canvas_golden("Canvas golden frames", $ {
 	});
 
 	it("clips a character half outside the rect on each edge", _ {
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 14, 16, 9, 13); });  // off the left
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 39, 16, 9, 13); });  // off the right
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 26, 6, 9, 13); });   // off the top
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 26, 24, 9, 13); });  // off the bottom
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 14, 16, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });  // off the left
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 39, 16, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });  // off the right
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 26, 6, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });   // off the top
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_char('W', 26, 24, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });  // off the bottom
 	});
 
 	it("clips a string half outside the rect on each edge", _ {
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 8, 16, 9, 13); });
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 36, 16, 9, 13); });
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 22, 5, 9, 13); });
-		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 22, 26, 9, 13); });
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 8, 16, deluge::ui::gfx::oled::FontId::MetricBold13); });
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 36, 16, deluge::ui::gfx::oled::FontId::MetricBold13); });
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 22, 5, deluge::ui::gfx::oled::FontId::MetricBold13); });
+		expect_clipped_to(self, kBox, [](g::Canvas& c) { c.draw_string("Ag13", 22, 26, deluge::ui::gfx::oled::FontId::MetricBold13); });
 	});
 
 	it("clips an icon half outside the rect", _ {
@@ -216,7 +242,7 @@ describe canvas_golden("Canvas golden frames", $ {
 		});
 		// An invert over content, not just over blank space: the XOR must still land only inside.
 		expect_clipped_to(self, kBox, [](g::Canvas& c) {
-			c.draw_string("Ag13", 10, 14, 9, 13);
+			c.draw_string("Ag13", 10, 14, deluge::ui::gfx::oled::FontId::MetricBold13);
 			c.invert_area_rounded(10, 24, 12, 28);
 		});
 	});
@@ -252,7 +278,7 @@ describe canvas_golden("Canvas golden frames", $ {
 		                        g::Rect{-40, 12, 20, 19}}) {
 			g::OwnedCanvas<g::kDelugeOled> c;
 			c.set_clip(nothing);
-			c.draw_string("Ag13", 22, 14, 9, 13);
+			c.draw_string("Ag13", 22, 14, deluge::ui::gfx::oled::FontId::MetricBold13);
 			c.draw_icon(kArrowGfx, 22, 14);
 			c.invert_area_rounded(0, 128, 0, 47);
 			c.draw_rectangle(0, 0, 127, 47);

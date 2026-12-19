@@ -7,7 +7,6 @@
 ///        `origin/main:src/deluge/gui/views/automation/editor_layout/note/velocity.cpp` `renderNoteSquare`), written
 ///        out pad by pad with main's colour tables, then pinned as goldens.
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/automation.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/track_sidebar.h"
@@ -15,7 +14,7 @@
 #include "ui/widgets/grid/param_shortcut_overview.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 
 #include <array>
 #include <cstddef>
@@ -25,6 +24,11 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::AutomationData;
@@ -36,14 +40,14 @@ namespace uitest = deluge::ui::test;
 namespace {
 
 /// @brief A main-pad picture, `[x][y]`, row 0 at the bottom; black where not set.
-using Pads = std::array<std::array<RGB, 8>, 16>;
+using Pads = std::array<std::array<Color, 8>, 16>;
 
-constexpr RGB kBlack{};
-constexpr RGB kGrey{.r = 7, .g = 7, .b = 7}; // main's `colours::grey`
+constexpr Color kBlack{};
+constexpr Color kGrey{.r = 7, .g = 7, .b = 7}; // main's `colors::grey`
 
 /// @brief Sets column @p x's rows @p from, @p from + 1, ... to @p colours.
 template <size_t N>
-void set_column(Pads& p, int32_t x, int32_t from, const std::array<RGB, N>& colours) {
+void set_column(Pads& p, int32_t x, int32_t from, const std::array<Color, N>& colours) {
 	for (size_t i = 0; i < N; ++i) {
 		p[static_cast<size_t>(x)][static_cast<size_t>(from) + i] = colours[i];
 	}
@@ -128,7 +132,7 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 		for (const auto& [x, y] : std::array<std::array<uint8_t, 2>, 6>{{{8, 6}, {6, 3}, {6, 2}, {0, 7}, {11, 7}, {14, 7}}}) {
 			want[x][y] = kGrey;
 		}
-		want[8][7] = RGB{.r = 130, .g = 120, .b = 130};
+		want[8][7] = Color{.r = 130, .g = 120, .b = 130};
 		expect_pads(self, r, want);
 		for (uint8_t y = 0; y < 8; ++y) {
 			expect(r.grid.at(16, y)).to_equal(kBlack);
@@ -150,9 +154,9 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 		o.pads.cc[14][7] = 120;
 		automation(r.frame, {.body = o, .sidebar = kNoMacros});
 		Pads want{};
-		want[0][0] = RGB{.r = 2, .g = 53, .b = 2};
-		want[11][7] = RGB{.r = 53, .g = 2, .b = 2};
-		want[3][2] = RGB{.r = 130, .g = 120, .b = 130};
+		want[0][0] = Color{.r = 2, .g = 53, .b = 2};
+		want[11][7] = Color{.r = 53, .g = 2, .b = 2};
+		want[3][2] = Color{.r = 130, .g = 120, .b = 130};
 		want[14][7] = kGrey;
 		expect_pads(self, r, want);
 	});
@@ -163,14 +167,14 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 		automation(r.frame, pan_editor());
 		Pads want{};
 		for (int32_t x = 0; x < 4; ++x) { // 96: rows 4 and 5 reach it, bright from the middle out
-			set_column(want, x, 4, std::array<RGB, 2>{{{0, 255, 0}, {73, 182, 0}}});
+			set_column(want, x, 4, std::array<Color, 2>{{{0, 255, 0}, {73, 182, 0}}});
 		}
 		grey_column(want, 5); // at the middle nothing is lit, so the cursor greys the whole column
 		for (int32_t x = 8; x < 12; ++x) { // 20: rows 3 to 1 reach it
-			set_column(want, x, 1, std::array<RGB, 3>{{{182, 73, 0}, {73, 182, 0}, {0, 255, 0}}});
+			set_column(want, x, 1, std::array<Color, 3>{{{182, 73, 0}, {73, 182, 0}, {0, 255, 0}}});
 		}
 		// the cursor on column 9: the lit rows in blur, row 0 grey, the upper half black
-		set_column(want, 9, 0, std::array<RGB, 4>{{{7, 7, 7}, {77, 60, 48}, {73, 90, 62}, {71, 111, 71}}});
+		set_column(want, 9, 0, std::array<Color, 4>{{{7, 7, 7}, {77, 60, 48}, {73, 90, 62}, {71, 111, 71}}});
 		for (int32_t x = 12; x < 16; ++x) {
 			grey_column(want, x);
 		}
@@ -189,9 +193,9 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 		                              .pad_selected = true};
 		automation(r.frame, {.body = e, .sidebar = kNoMacros});
 		Pads want{};
-		set_column(want, 1, 0, std::array<RGB, 5>{{{2, 53, 2}, {9, 46, 2}, {17, 38, 2}, {24, 31, 2}, {31, 24, 2}}});
+		set_column(want, 1, 0, std::array<Color, 5>{{{2, 53, 2}, {9, 46, 2}, {17, 38, 2}, {24, 31, 2}, {31, 24, 2}}});
 		set_column(want, 2, 0,
-		           std::array<RGB, 8>{{{71, 111, 71}, {72, 101, 66}, {73, 90, 62}, {74, 80, 57}, {76, 70, 53},
+		           std::array<Color, 8>{{{71, 111, 71}, {72, 101, 66}, {73, 90, 62}, {74, 80, 57}, {76, 70, 53},
 		                               {7, 7, 7}, {7, 7, 7}, {7, 7, 7}}});
 		expect_pads(self, r, want);
 	});
@@ -203,7 +207,7 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 		                              .pad_selected = false};
 		automation(r.frame, {.body = e, .sidebar = kNoMacros});
 		Pads want{};
-		set_column(want, 6, 2, std::array<RGB, 2>{{{17, 38, 2}, {2, 53, 2}}});
+		set_column(want, 6, 2, std::array<Color, 2>{{{17, 38, 2}, {2, 53, 2}}});
 		expect_pads(self, r, want);
 	});
 
@@ -211,14 +215,14 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 		uitest::GridRig r;
 		automation(r.frame, note_editor());
 		Pads want{};
-		set_column(want, 2, 0, std::array<RGB, 4>{{{0, 0, 255}, {36, 0, 219}, {73, 0, 182}, {109, 0, 146}}});
+		set_column(want, 2, 0, std::array<Color, 4>{{{0, 0, 255}, {36, 0, 219}, {73, 0, 182}, {109, 0, 146}}});
 		set_column(want, 3, 0,
-		           std::array<RGB, 7>{
+		           std::array<Color, 7>{
 		               {{2, 2, 53}, {9, 2, 46}, {17, 2, 38}, {24, 2, 31}, {31, 2, 24}, {38, 2, 17}, {46, 2, 9}}});
 		set_column(want, 4, 0,
-		           std::array<RGB, 8>{{{71, 71, 111}, {72, 66, 101}, {73, 62, 90}, {74, 57, 80}, {76, 53, 70},
+		           std::array<Color, 8>{{{71, 71, 111}, {72, 66, 101}, {73, 62, 90}, {74, 57, 80}, {76, 53, 70},
 		                               {77, 48, 60}, {78, 44, 49}, {79, 39, 39}}});
-		want[7][0] = RGB{.r = 0, .g = 0, .b = 255}; // any velocity lights the bottom pad
+		want[7][0] = Color{.r = 0, .g = 0, .b = 255}; // any velocity lights the bottom pad
 		for (int32_t x = 8; x < 16; ++x) {
 			grey_column(want, x);
 		}
@@ -229,14 +233,14 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 	it("draws the fold's resolved pads as given, then the undefined area", _ {
 		uitest::GridRig r;
 		AutomationGrid::Fold fold;
-		fold.pads[1][0] = RGB{.r = 10, .g = 20, .b = 30};
-		fold.pads[1][3] = RGB{.r = 40, .g = 50, .b = 60};
-		fold.pads[14][2] = RGB{.r = 1, .g = 2, .b = 3};
+		fold.pads[1][0] = Color{.r = 10, .g = 20, .b = 30};
+		fold.pads[1][3] = Color{.r = 40, .g = 50, .b = 60};
+		fold.pads[14][2] = Color{.r = 1, .g = 2, .b = 3};
 		fold.undefined.columns.set(14);
 		automation(r.frame, {.body = fold, .sidebar = kNoMacros});
 		Pads want{};
-		want[1][0] = RGB{.r = 10, .g = 20, .b = 30};
-		want[1][3] = RGB{.r = 40, .g = 50, .b = 60};
+		want[1][0] = Color{.r = 10, .g = 20, .b = 30};
+		want[1][3] = Color{.r = 40, .g = 50, .b = 60};
 		grey_column(want, 14);
 		expect_pads(self, r, want);
 	});
@@ -244,11 +248,11 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 	it("draws the arrangement's tracks' sidebar", _ {
 		uitest::GridRig r;
 		TrackSidebar side;
-		side.left[2] = RGB{.r = 9, .g = 8, .b = 7};
-		side.right[5] = RGB{.r = 1, .g = 2, .b = 3};
+		side.left[2] = Color{.r = 9, .g = 8, .b = 7};
+		side.right[5] = Color{.r = 1, .g = 2, .b = 3};
 		automation(r.frame, {.body = AutomationGrid::Overview{}, .sidebar = side});
-		expect(r.grid.at(16, 2)).to_equal(RGB{.r = 9, .g = 8, .b = 7});
-		expect(r.grid.at(17, 5)).to_equal(RGB{.r = 1, .g = 2, .b = 3});
+		expect(r.grid.at(16, 2)).to_equal(Color{.r = 9, .g = 8, .b = 7});
+		expect(r.grid.at(17, 5)).to_equal(Color{.r = 1, .g = 2, .b = 3});
 		expect(r.grid.at(16, 0)).to_equal(kBlack);
 	});
 });

@@ -41,7 +41,7 @@ struct GreyoutMask {
 /// @brief Grey out the pads @p mask selects, in place.
 ///
 /// Reads each selected pad's current colour back through `GridFrame::peek` and rewrites it with
-/// `RGB::greyOut(amount)` (ui/gfx/grid/rgb.h), as `prepareColour` does on its way to the hardware
+/// `Color::grey_out(amount)`, as `prepareColour` does on its way to the hardware
 /// (pad_leds.cpp).
 ///
 /// @warning Call this last, and once. Legacy greys in the *send* path and never mutates
@@ -59,7 +59,7 @@ struct GreyoutMask {
 ///
 /// @param f      Frame to grey out in place.
 /// @param mask   Which rows/columns to grey.
-/// @param amount Legacy's `greyProportion`, the argument `RGB::greyOut` takes.
+/// @param amount Legacy's `greyProportion`, the argument `Color::grey_out` takes.
 void greyout(GridFrame& f, GreyoutMask mask, int32_t amount);
 
 // ---------------------------------------------------------------------------------------------

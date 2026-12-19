@@ -50,11 +50,12 @@
 #include "ui/scenes/menu/relevance.h"
 
 #include "instruments/classic/words.h"
-#include "ui/gfx/oled/icons.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

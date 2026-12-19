@@ -3,10 +3,9 @@
 #include "definitions_cxx.hpp"
 #include "storage/deserializer.h" // Deserializer, Error
 #include "storage/document_format.h"
-#include "storage/parse_json.h"
-#include "storage/parse_xml.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/tree_of.h"
 
 #include <cstring>
 #include <optional>
@@ -15,8 +14,7 @@
 /// @brief Parses a document's @p bytes as @p format to the Value tree the drivers load from.
 inline std::optional<deluge::storage::Value> parseDocument(std::string_view bytes,
                                                            deluge::storage::DocumentFormat format) {
-	return format == deluge::storage::DocumentFormat::JSON ? deluge::storage::parse_json(bytes)
-	                                                       : deluge::storage::parse_xml(bytes);
+	return deluge::test::tree_of(bytes, format == deluge::storage::DocumentFormat::JSON);
 }
 
 /// @brief The tree reader's mode for a document of @p format.

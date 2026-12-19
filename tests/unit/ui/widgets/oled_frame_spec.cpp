@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/geometry.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 
@@ -13,6 +10,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.oled.canvas;
 
 using namespace deluge::ui::widgets::oled;
 using deluge::ui::gfx::oled::Point;
@@ -182,17 +181,17 @@ describe oled_frame("ui::widgets::oled::OledFrame", $ {
 	// drawing done through an unclipped frame at the same origin and then masked to the region --
 	// exact, and needing no golden of its own.
 	it("clips glyphs half outside the region on each edge", _ {
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", -12, 4, 9, 13); }); // left
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", 16, 4, 9, 13); });  // right
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", 2, -7, 9, 13); });  // top
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", 2, 14, 9, 13); });  // bottom
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", -12, 4, deluge::ui::gfx::oled::FontId::MetricBold13); }); // left
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", 16, 4, deluge::ui::gfx::oled::FontId::MetricBold13); });  // right
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", 2, -7, deluge::ui::gfx::oled::FontId::MetricBold13); });  // top
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyphs("Ag13", 2, 14, deluge::ui::gfx::oled::FontId::MetricBold13); });  // bottom
 	});
 
 	it("clips a single glyph half outside the region on each edge", _ {
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', -6, 4, 9, 13); });
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', 19, 4, 9, 13); });
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', 6, -6, 9, 13); });
-		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', 6, 12, 9, 13); });
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', -6, 4, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', 19, 4, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', 6, -6, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });
+		expect_region_clips(self, kRegion, [](OledFrame& f) { f.glyph('W', 6, 12, deluge::ui::gfx::oled::FontId::MetricBold13, 9); });
 	});
 
 	it("clips an icon half outside the region", _ {
@@ -220,7 +219,7 @@ describe oled_frame("ui::widgets::oled::OledFrame", $ {
 			f.invert_rounded(Rect{10, 8, 24, 16}, deluge::ui::gfx::oled::BorderRadius::Big);
 		});
 		expect_region_clips(self, kRegion, [](OledFrame& f) {
-			f.glyphs("Ag13", 2, 2, 9, 13);           // content first, so the XOR has something to flip
+			f.glyphs("Ag13", 2, 2, deluge::ui::gfx::oled::FontId::MetricBold13);           // content first, so the XOR has something to flip
 			f.invert_rounded(Rect{-4, 0, 24, 14});
 		});
 	});
@@ -257,7 +256,7 @@ describe oled_frame("ui::widgets::oled::OledFrame", $ {
 		r.canvas.set_clip(Rect{0, 0, 64, 64});       // the left half only
 		r.frame.region(Rect{80, 10, 20, 20}, [](OledFrame& f) {
 			f.invert(f.bounds());
-			f.glyphs("Ag", 0, 0, 9, 13);
+			f.glyphs("Ag", 0, 0, deluge::ui::gfx::oled::FontId::MetricBold13);
 			f.icon(kArrow, 0, 0);
 			f.rect(f.bounds());
 		});
@@ -312,7 +311,7 @@ describe oled_frame("ui::widgets::oled::OledFrame", $ {
 			f.region(Rect{0, 0, 4, 4}, [](OledFrame& g) { g.invert(g.bounds()); });
 			// Outside the inner rect but inside the outer one: this must still land, which it
 			// only does if the inner ClipScope put the outer clip back.
-			f.glyphs("Ag", 6, 2, 9, 13);
+			f.glyphs("Ag", 6, 2, deluge::ui::gfx::oled::FontId::MetricBold13);
 			f.icon(kArrow, 14, 8);
 		});
 		expect(r.lit(20, 12)).to_be_true();          // the inner invert

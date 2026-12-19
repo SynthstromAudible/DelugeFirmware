@@ -30,7 +30,6 @@
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
 #include "project/song.h"
-#include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
@@ -49,7 +48,9 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
 import deluge.music.western;
+import deluge.ui.gfx.oled.metrics;
 
 namespace deluge::ui::scenes::menu::nodes {
 

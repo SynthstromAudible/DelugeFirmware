@@ -31,8 +31,6 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
-#include "ui/gfx/oled/icons.h"
-
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
@@ -40,6 +38,7 @@
 import std.compat;
 
 import deluge.music.core;
+import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -135,8 +134,8 @@ deluge::ui::views::oled::MenuList ActiveScalesItem::present(const MenuContext& c
 	for (size_t i = 0; i < kScaleRows; i++) {
 		rows.rows[i] = {};
 		rows.rows[i].label = scale_name(i);
-		rows.rows[i].icon = is_disabled(ctx, i) ? &deluge::ui::gfx::oled::icons::uncheckedBox
-		                                        : &deluge::ui::gfx::oled::icons::checkedBox;
+		rows.rows[i].icon = is_disabled(ctx, i) ? &deluge::ui::gfx::oled::icons::unchecked_box
+		                                        : &deluge::ui::gfx::oled::icons::checked_box;
 		rows.rows[i].selectable = true;
 	}
 	return {.title = node_title(state, rows.title),

@@ -35,12 +35,15 @@
 #include <utility>
 #include <vector>
 
-#include "ui/gfx/grid/rgb.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
@@ -1212,7 +1215,7 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 			std::string out;
 			for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
 				for (int32_t x = 0; x < kDisplayWidth; ++x) {
-					const RGB& c = PadLEDs::image[y][x];
+					const Color& c = PadLEDs::image[y][x];
 					out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 				}
 				out += '\n';

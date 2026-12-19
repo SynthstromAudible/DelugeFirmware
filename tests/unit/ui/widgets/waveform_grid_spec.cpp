@@ -1,11 +1,8 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rect.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
 
-#include "support/printers/rgb_printer.h"
+#include "support/printers/color_printer.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -16,11 +13,16 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.gfx.palette;
+
+using deluge::ui::gfx::Color;
+
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
 using deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
-namespace palette = deluge::gui::colours;
+namespace palette = deluge::ui::gfx::colors;
 
 // Waveform-on-pads rendering, ported from WaveformRenderer. Every colour assertion below
 // transcribes *legacy's* expression and compares the port against that, rather than against
@@ -29,18 +31,18 @@ namespace palette = deluge::gui::colours;
 namespace {
 
 // --- WaveformRenderer::renderAsSingleRow's colour body -----------------------------------------
-RGB legacy_single_row_colour(int32_t brightness, RGB rgb) {
+Color legacy_single_row_colour(int32_t brightness, Color rgb) {
 	int32_t colourValue = (brightness * brightness);
 	return rgb.transform([colourValue](auto channel) {
 		int32_t valueHere = (colourValue * channel) >> 16;
-		return std::clamp<int32_t>((valueHere + 6) & ~15, 0, RGB::channel_max);
+		return std::clamp<int32_t>((valueHere + 6) & ~15, 0, Color::kChannelMax);
 	});
 }
 
 // --- WaveformRenderer::drawColBar, transcribed --------------------------------------------------
 // Writes into an 8-row column so the spec can compare a whole column against the port.
-void legacy_draw_col_bar(std::array<RGB, 8>& column, int32_t min24, int32_t max24, int32_t brightness,
-                         std::optional<RGB> rgb) {
+void legacy_draw_col_bar(std::array<Color, 8>& column, int32_t min24, int32_t max24, int32_t brightness,
+                         std::optional<Color> rgb) {
 	constexpr int32_t kDisplayHeight = 8;
 	int32_t yStart = std::max((int32_t)(min24 >> 24), -(kDisplayHeight >> 1));
 	int32_t yStop = std::min((int32_t)(max24 >> 24) + 1, kDisplayHeight >> 1);
@@ -61,14 +63,14 @@ void legacy_draw_col_bar(std::array<RGB, 8>& column, int32_t min24, int32_t max2
 		int32_t valueHere = (colourAmount * colourAmount) >> 8;
 		column[y + (kDisplayHeight >> 1)] =
 		    rgb.has_value() ? rgb.value().transform([valueHere](auto channel) { return (valueHere * channel) >> 8; })
-			                : RGB::monochrome(valueHere);
+			                : Color::monochrome(valueHere);
 	}
 }
 
 // One whole pad row of a 16-wide waveform, so `reversed` mirrors about the width legacy uses.
 constexpr Rect kMainArea{0, 0, 16, 8};
 
-const RGB kBase{200, 40, 120};
+const Color kBase{200, 40, 120};
 
 } // namespace
 
@@ -93,7 +95,7 @@ describe waveform_grid("ui::widgets::grid::waveform", $ {
 		// rather than only at the extremes.
 		for (int32_t b : {0, 1, 17, 64, 100, 128, 200, 255, kWaveformMaxBrightness}) {
 			expect(waveform_col_colour(b, kBase)).to_equal(legacy_single_row_colour(b, kBase));
-			const RGB c = waveform_col_colour(b, kBase);
+			const Color c = waveform_col_colour(b, kBase);
 			expect((int32_t)(c.r & 15)).to_equal(0);
 			expect((int32_t)(c.g & 15)).to_equal(0);
 			expect((int32_t)(c.b & 15)).to_equal(0);
@@ -143,7 +145,7 @@ describe waveform_grid("ui::widgets::grid::waveform", $ {
 			waveform_full(main, cols, kWaveformBarBrightnessColoured, kBase);
 		});
 
-		std::array<RGB, 8> want{};
+		std::array<Color, 8> want{};
 		legacy_draw_col_bar(want, min24, max24, kWaveformBarBrightnessColoured, kBase);
 		for (int32_t y = 0; y < 8; y++) {
 			expect(r.grid.at(0, y)).to_equal(want[y]);
@@ -160,7 +162,7 @@ describe waveform_grid("ui::widgets::grid::waveform", $ {
 			waveform_full(main, cols, kWaveformBarBrightnessMono, std::nullopt);
 		});
 
-		std::array<RGB, 8> want{};
+		std::array<Color, 8> want{};
 		legacy_draw_col_bar(want, min24, max24, kWaveformBarBrightnessMono, std::nullopt);
 		for (int32_t y = 0; y < 8; y++) {
 			expect(r.grid.at(0, y)).to_equal(want[y]);
@@ -171,9 +173,9 @@ describe waveform_grid("ui::widgets::grid::waveform", $ {
 		uitest::GridRig r;
 		for (int32_t y = 0; y < 8; y++) {
 			for (int32_t x = 0; x < 16; x++) {
-				r.frame.pad(x, y, RGB{9, 9, 9});
+				r.frame.pad(x, y, Color{9, 9, 9});
 			}
-			r.frame.pad(16, y, RGB{7, 7, 7}); // sidebar: not ours to clear
+			r.frame.pad(16, y, Color{7, 7, 7}); // sidebar: not ours to clear
 		}
 
 		const PeakCol cols[] = {
@@ -192,7 +194,7 @@ describe waveform_grid("ui::widgets::grid::waveform", $ {
 		expect(r.grid.at(2, 0)).to_equal(palette::black);
 		expect(r.grid.at(15, 7)).to_equal(palette::black);
 		// The frame is the waveform's area: outside it, nothing moves.
-		expect(r.grid.at(16, 0)).to_equal(RGB{7, 7, 7});
+		expect(r.grid.at(16, 0)).to_equal(Color{7, 7, 7});
 	});
 
 	it("records a full-screen waveform", _ {

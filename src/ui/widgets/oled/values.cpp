@@ -1,7 +1,5 @@
 #include "ui/widgets/oled/values.h"
 
-#include "ui/gfx/oled/font.h"
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/blink.h"
 
 #include "ui/widgets/core/metrics.h"
@@ -16,6 +14,9 @@
 #include "ui/widgets/oled/value_steps.h"
 
 import std.compat;
+
+import deluge.ui.gfx.oled.font;
+import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::ui::widgets::oled {
 
@@ -66,17 +67,18 @@ void render_unfocused(OledFrame& f, F&& body) {
 }
 
 /// `MidiFollowChannel`'s three Apple rows, laid out as `MidiCommandItem` lays the same rows: legacy's canvas rows 20 /
-/// 29 / 38 at the Apple face's height 7 (`ui/widgets/core/metrics.h`).
+/// 29 / 38 in the Apple face's 7-row line (`ui/widgets/core/metrics.h`).
 void int_lines_impl(OledFrame& f, const IntLines& lines, core::ScrollText& scroll) {
+	constexpr gfx::oled::FontId kRowFont = gfx::oled::FontId::Apple7;
 	const bool tall = f.style.menu_base_y == core::kMenuBaseY64;
-	const int32_t row0_y = (tall ? core::kMidiCommandRowY64 : core::kMidiCommandRowY48) + core::kApple7Height7YAdjust;
+	const int32_t row0_y = tall ? core::kMidiCommandRowY64 : core::kMidiCommandRowY48;
 	const int32_t row_h = f.style.row_height;
 	const auto row = [&](int32_t i, int32_t x) { return Rect{x, row0_y + i * row_h, f.bounds().w - x, row_h}; };
-	const TextStyle ts{.font = f.style.row_font};
+	const TextStyle ts{.font = kRowFont};
 	text(f, row(0, 0), lines.rows[0], ts);
-	scroll_text(f, row(1, 0), lines.rows[1], f.style.row_font, scroll);
+	scroll_text(f, row(1, 0), lines.rows[1], kRowFont, scroll);
 	if (!lines.number.empty()) {
-		text(f, row(2, spacing_x_for(f.style.row_font) * 8), lines.number, ts);
+		text(f, row(2, gfx::oled::font(kRowFont).nominal_advance * 8), lines.number, ts);
 	}
 	text(f, row(2, 0), lines.rows[2], ts);
 }
@@ -95,7 +97,7 @@ void draw_int(OledFrame& f, Rect rect, int32_t value, Range range, const IntLook
 	                                                : gfx::oled::FontId::MetricBold13;
 	const int32_t value_y =
 	    !look.continuous ? core::kValueY : (tall ? core::kContinuousValueY64 : core::kContinuousValueY);
-	const Rect band{rect.x, rect.y + value_y, rect.w, text_height_for(font)};
+	const Rect band{.x = rect.x, .y = rect.y + value_y, .w = rect.w, .h = gfx::oled::font(font).line_height};
 	f.clear(band);
 	if (look.continuous) {
 		OledFrame panel = panel_frame(f);
@@ -104,7 +106,10 @@ void draw_int(OledFrame& f, Rect rect, int32_t value, Range range, const IntLook
 	const std::string_view label = look.label;
 	if (!label.empty() && !look.label_in_digits) {
 		// `drawPixelsForOled` overridden: the text alone, in the huge face.
-		const Rect huge{rect.x, rect.y + core::kValueY, rect.w, text_height_for(f.style.value_font)};
+		const Rect huge{.x = rect.x,
+		                .y = rect.y + core::kValueY,
+		                .w = rect.w,
+		                .h = gfx::oled::font(f.style.value_font).line_height};
 		f.clear(huge);
 		text(f, huge, label, TextStyle{.font = f.style.value_font, .align = Align::Centre});
 		return;
@@ -149,7 +154,8 @@ void draw_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t
 	// `cv::Volts` and `RetriggerPhase::drawPixelsForOled`: the word, centred in the huge face on the digits' row
 	// (canvas-absolute 20), and no cursor -- neither calls `setupBlink`.
 	if (!word.empty()) {
-		const Rect band{rect.x, 20 - f.origin.y, rect.w, text_height_for(f.style.big_font)};
+		const Rect band{
+		    .x = rect.x, .y = 20 - f.origin.y, .w = rect.w, .h = gfx::oled::font(f.style.big_font).line_height};
 		f.clear(band);
 		f.clear(Rect{rect.x, 41 - f.origin.y, rect.w, 2});
 		text(f, band, word, TextStyle{.font = f.style.big_font, .align = Align::Centre});
@@ -192,9 +198,8 @@ void draw_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t
 	const gfx::oled::FontId big = f.style.big_font;
 	static_assert(core::kDelugeStyle48.big_font == gfx::oled::FontId::MetricBold20
 	              && core::kDelugeStyle64.big_font == gfx::oled::FontId::MetricBold20);
-	static_assert(core::text_height_of(gfx::oled::FontId::MetricBold20) == core::kTextHugeSizeY);
-	const int32_t digit_height = text_height_for(big);
-	const int32_t digit_width = spacing_x_for(big);
+	const int32_t digit_height = gfx::oled::font(big).line_height;
+	const int32_t digit_width = gfx::oled::font(big).nominal_advance;
 	const int32_t period_width = digit_width / 2;
 	const int32_t string_width = digit_width * length + (num_decimal_places != 0 ? period_width : 0);
 	// Centred across `rect.w`, `Decimal::drawPixelsForOled`'s `(OLED_MAIN_WIDTH_PIXELS - stringWidth) >> 1`.
@@ -209,19 +214,19 @@ void draw_decimal(OledFrame& f, Rect rect, int32_t value, uint8_t places, int8_t
 	std::string_view rest = text_all;
 	if (num_decimal_places != 0) {
 		const int32_t before_point = length - num_decimal_places;
-		// Both halves are drawn with use_width set, so every digit advances exactly digit_width
-		// and the period exactly period_width.
-		f.glyphs(text_all.substr(0, static_cast<size_t>(before_point)), string_start_x, local_y, digit_width,
-		         digit_height, 0, local_end_x, true);
-		f.glyphs(".", string_start_x + before_point * digit_width, local_y, period_width, digit_height, 0, local_end_x,
-		         true);
+		// Both halves are drawn at a fixed advance: every digit advances digit_width and the period period_width,
+		// and the font's kerning still applies.
+		f.glyphs_fixed_advance(text_all.substr(0, static_cast<size_t>(before_point)), string_start_x, local_y, big,
+		                       digit_width, 0, local_end_x);
+		f.glyphs_fixed_advance(".", string_start_x + before_point * digit_width, local_y, big, period_width, 0,
+		                       local_end_x);
 		rest = text_all.substr(static_cast<size_t>(before_point));
 		string_start_x += before_point * digit_width + period_width;
 		if (editing_char > before_point) {
 			our_digit_start_x -= period_width;
 		}
 	}
-	f.glyphs(rest, string_start_x, local_y, digit_width, digit_height, 0, local_end_x, true);
+	f.glyphs_fixed_advance(rest, string_start_x, local_y, big, digit_width, 0, local_end_x);
 
 	// A 2-row band at the edited digit's position, inverted while the phase is lit.
 	if (blink_lit(blink, now)) {
@@ -277,8 +282,8 @@ void draw_range(OledFrame& f, Rect rect, RangeEdge edge, std::string_view left, 
 	// `Range::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/range.cpp`). The frame's origin absorbs the
 	// `OLED_MAIN_TOPMOST_PIXEL` term, exactly as `show_int`'s band does.
 	const gfx::oled::FontId font = f.style.value_font;
-	const int32_t digit_w = spacing_x_for(font);
-	const int32_t digit_h = text_height_for(font);
+	const int32_t digit_w = gfx::oled::font(font).nominal_advance;
+	const int32_t digit_h = gfx::oled::font(font).line_height;
 	const Rect band{rect.x, rect.y + core::kValueY, rect.w, digit_h};
 
 	// **Cleared one row taller than it is drawn, top and bottom.** The highlight below inverts `digit_h + 2` rows --
@@ -309,7 +314,7 @@ void draw_range(OledFrame& f, Rect rect, RangeEdge edge, std::string_view left, 
 	const int32_t text_length = left_len + right_len + (right_len != 0 ? 1 : 0);
 	const int32_t string_w = digit_w * text_length;
 	const int32_t start_x = rect.x + ((rect.w - string_w) >> 1);
-	f.glyphs(std::string_view{line.data(), out}, start_x, band.y, digit_w, digit_h, 0, rect.right());
+	f.glyphs(std::string_view{line.data(), out}, start_x, band.y, font, 0, rect.right());
 
 	// One end plus a 1px margin above and below. `invertArea`'s `endY` is inclusive
 	// (`OledFrame::invert` passes `bottom() - 1`), so legacy's `baseY .. baseY + digitHeight + 1`

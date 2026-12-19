@@ -1,18 +1,19 @@
 #include "ui/scenes/keyboard/layouts/velocity_drums.h"
 
 #include "base/divide.h"
-#include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
 
+import deluge.ui.gfx.color;
+import deluge.ui.gfx.palette;
+
 namespace deluge::ui::scenes::keyboard {
 
 namespace {
 
-namespace colours = deluge::gui::colours;
+namespace colors = deluge::ui::gfx::colors;
 using base::divide;
 using base::trunc_div;
 
@@ -138,7 +139,8 @@ void VelocityDrumsLayout::render(PadImage& image) {
 		const uint32_t y = pad_y * edge_y;
 		for (uint32_t pad_x = 0; pad_x < pads_per_row; ++pad_x) {
 			const uint32_t x = pad_x * edge_x;
-			const RGB colour = RGB::fromHue((note * 14 + (note % 2 == 1) * 107 + hue_offset) % 192);
+			const gfx::Color colour =
+			    gfx::Color::from_hue(static_cast<int32_t>((note * 14 + (note % 2 == 1 ? 107 : 0) + hue_offset) % 192));
 			const bool enabled = notes_.enabled(static_cast<uint8_t>(note));
 			const float brightness = enabled ? dim : 1;
 			if (edge_x > 1) {
@@ -152,7 +154,7 @@ void VelocityDrumsLayout::render(PadImage& image) {
 				uint32_t y2 = 0;
 				for (uint32_t i = 0; i < area; ++i) {
 					image[y + y2][x + x2] =
-					    disabled ? colours::black : colour.transform([brightness, intensity](uint8_t c) {
+					    disabled ? colors::black : colour.transform([brightness, intensity](uint8_t c) {
 						    return c * brightness * intensity;
 					    });
 					if (++x2 == width) {
@@ -163,7 +165,7 @@ void VelocityDrumsLayout::render(PadImage& image) {
 				}
 			}
 			else if (note > highest) {
-				image[y][x] = colours::black;
+				image[y][x] = colors::black;
 			}
 			else {
 				image[y][x] = enabled ? colour.transform([brightness](uint8_t c) { return c * brightness; }) : colour;
