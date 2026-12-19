@@ -14,6 +14,7 @@
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -101,7 +102,9 @@ struct ViewEdits final : bind::ClipEdits {
 	bool cycle_scale() override { return false; }
 	bool set_scale(deluge::music::ScaleChoice) override { return false; }
 	bool change_device(deluge::project::ClipAddress, deluge::project::TrackKind) override { return false; }
-	bool add_kit_row(deluge::project::ClipAddress) override { return false; }
+	std::expected<bool, deluge::ui::scenes::bind::ErrorCode> add_kit_row(deluge::project::ClipAddress) override {
+		return false;
+	}
 	void set_affect_entire(deluge::project::ClipAddress, bool) override {}
 	void toggle_wrap_editing(deluge::project::ClipAddress, std::optional<deluge::project::RowAddress>) override {}
 	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}

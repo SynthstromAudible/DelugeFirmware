@@ -28,12 +28,7 @@ src/deluge/gui/ui/shell_host/clip_writes.cpp	adapters-no-presentation	1
 src/deluge/gui/ui/shell_host/clip_writes.cpp	adapters-no-ui-stack	1
 src/deluge/gui/ui/shell_host/control_facts.cpp	interaction-model-stacks	3
 src/deluge/gui/ui/shell_host/device_settings.cpp	adapters-no-presentation	2
-src/deluge/gui/ui/shell_host/drum_creator.cpp	adapters-no-presentation	7
-src/deluge/gui/ui/shell_host/drum_creator.cpp	adapters-no-ui-stack	7
-src/deluge/gui/ui/shell_host/drum_creator.cpp	host-drives-clip-root	2
-src/deluge/gui/ui/shell_host/drum_selection.cpp	adapters-no-presentation	4
-src/deluge/gui/ui/shell_host/drum_selection.cpp	adapters-no-ui-stack	4
-src/deluge/gui/ui/shell_host/drum_selection.cpp	host-drives-clip-root	1
+src/deluge/gui/ui/shell_host/drum_creator.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/edit_sink.cpp	adapters-no-presentation	3
 src/deluge/gui/ui/shell_host/edit_sink.cpp	adapters-no-ui-stack	4
 src/deluge/gui/ui/shell_host/engine_host.cpp	host-drives-clip-root	5

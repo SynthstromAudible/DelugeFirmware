@@ -3,8 +3,10 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
@@ -190,6 +192,10 @@ void ClipControls::leds(widgets::core::LedFrame& frame, const bind::KeyboardClip
 	(void)frame.set(led(ButtonId::CrossScreen), s != nullptr && s->wrap_editing(clip.clip) ? kOn : kOff);
 	(void)frame.set(led(ButtonId::Scale), clip.in_scale_mode && clip.kind != TrackKind::KIT ? kOn : kOff);
 	(void)frame.set(led(ButtonId::Back), kOff);
+	// A named MIDI or gate drum's flash, over the type LEDs above.
+	if (ports_ != nullptr && ports_->note_session != nullptr) {
+		ports_->note_session->drum_alert().leds(frame);
+	}
 }
 
 } // namespace deluge::ui::scenes::services

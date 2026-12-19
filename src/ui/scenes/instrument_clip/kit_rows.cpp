@@ -24,6 +24,7 @@
 #include "project/note_params.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -38,6 +39,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_code_notice.h"
@@ -145,8 +147,8 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 			set_creator(NewKitRow{.y = static_cast<int16_t>(std::min<int32_t>(std::max<int32_t>(y, lowest), highest)),
 			                      .drum = std::nullopt,
 			                      .quiet = ctx.held.has(ButtonId::Shift)});
-			if (ports_->drum_creator != nullptr) {
-				ports_->drum_creator->show_drum(clip, std::nullopt);
+			if (services::NoteEditSession* named = session(); named != nullptr) {
+				services::show_drum(*named, ports_->drum_creator->drum(clip, std::nullopt));
 			}
 		}
 		return true;
@@ -157,6 +159,10 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 		set_creator(std::nullopt);
 		if (ports_->drum_creator != nullptr) {
 			ports_->drum_creator->release(clip, made.y, made.drum);
+		}
+		// The name its press showed goes with the release.
+		if (s != nullptr && s->readout().up()) {
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 		}
 	}
 	return true;
@@ -255,15 +261,22 @@ bool InstrumentClipScene::creator_button(bind::DrumCreator& creator, project::Cl
 	case ButtonId::Kit:
 		if (on) {
 			set_creator(std::nullopt);
-			(void)creator.open(clip, made.y, /*record=*/false, made.quiet);
+			services::show_error(creator.open(clip, made.y, /*record=*/false, made.quiet));
 		}
 		return true;
-	case ButtonId::Record:
-		if (!on || !creator.open(clip, made.y, /*record=*/true, made.quiet)) {
+	case ButtonId::Record: {
+		if (!on) {
 			return false;
 		}
+		// An error closes the creator, as an opened guest does.
+		const std::expected<bool, bind::ErrorCode> opened = creator.open(clip, made.y, /*record=*/true, made.quiet);
+		if (!opened.value_or(true)) {
+			return false;
+		}
+		services::show_error(opened);
 		set_creator(std::nullopt);
 		return true;
+	}
 	default:
 		break;
 	}
@@ -287,13 +300,22 @@ bool InstrumentClipScene::audition_kit_button(bind::DrumCreator& creator, projec
 	    ports_->clip_rows != nullptr ? ports_->clip_rows->screen(clip) : std::nullopt;
 	const bool kit = screen.has_value() && screen->kit;
 	switch (button) {
-	case ButtonId::Record:
-		return on && kit && creator.open_on_audition(clip, /*record=*/true);
+	case ButtonId::Record: {
+		if (!on || !kit) {
+			return false;
+		}
+		const std::expected<bool, bind::ErrorCode> opened = creator.open_on_audition(clip, /*record=*/true);
+		if (!opened.value_or(true)) {
+			return false;
+		}
+		services::show_error(opened);
+		return true;
+	}
 	case ButtonId::Load:
 	case ButtonId::Kit:
 		// A kit's row opens the drum creator on it, a synth its first oscillator's file selector; any clip takes them
 		if (on) {
-			(void)creator.open_on_audition(clip, /*record=*/false);
+			services::show_error(creator.open_on_audition(clip, /*record=*/false));
 		}
 		return true;
 	default:
@@ -319,7 +341,9 @@ bool InstrumentClipScene::kit_row_select(int8_t offset, const UiContext& ctx) {
 		if (ctx.held.has(ButtonId::SelectEnc)) {
 			NewKitRow& made = *state_.new_kit_row;
 			made.drum = creator->next_unused_drum(clip, made.drum, offset);
-			creator->show_drum(clip, made.drum);
+			if (services::NoteEditSession* named = session(); named != nullptr) {
+				services::show_drum(*named, creator->drum(clip, made.drum));
+			}
 		}
 		return true;
 	}
@@ -331,8 +355,8 @@ bool InstrumentClipScene::kit_row_select(int8_t offset, const UiContext& ctx) {
 	}
 	// The row's new drum named, as an audition names its row's
 	if (const std::optional<uint8_t> y = creator->flip_auditioned(clip, offset);
-	    y.has_value() && ports_->audition_voices != nullptr) {
-		services::show_shown(session()->readout(), ports_->audition_voices->shown(clip, *y));
+	    y.has_value() && ports_->audition_voices != nullptr && session() != nullptr) {
+		services::show_shown(*session(), ports_->audition_voices->shown(clip, *y));
 	}
 	return true;
 }
@@ -421,7 +445,7 @@ bool InstrumentClipScene::scroll_vertical(int8_t offset, const UiContext& ctx) {
 	if (ports_->note_row_edits != nullptr) {
 		const bind::ShownNote shown = ports_->note_row_edits->scroll_rows(clip, offset);
 		if (services::NoteEditSession* named = session(); named != nullptr) {
-			services::show_shown(named->readout(), shown);
+			services::show_shown(*named, shown);
 		}
 		follow_scroll_auditions(clip);
 	}

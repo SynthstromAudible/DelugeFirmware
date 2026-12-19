@@ -1110,7 +1110,7 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 		// The rows scroll unless a press has taken the turn, or a note is held in the note editor.
 		const bind::ShownNote shown = ports_->note_row_edits->scroll_rows(clip, offset);
 		if (services::NoteEditSession* named = edit_session(); named != nullptr) {
-			services::show_shown(named->readout(), shown);
+			services::show_shown(*named, shown);
 		}
 	}
 	follow_model();

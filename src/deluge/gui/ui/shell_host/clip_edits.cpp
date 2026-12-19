@@ -61,6 +61,7 @@
 #include "project/track_kind.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "util/notify.h"
 #include "util/synth_noise.h"
 
@@ -476,7 +477,7 @@ public:
 		       == Error::NONE;
 	}
 
-	bool add_kit_row(project::ClipAddress clip) override {
+	std::expected<bool, bind::ErrorCode> add_kit_row(project::ClipAddress clip) override {
 		InstrumentClip* ic = instrument_clip_at(clip);
 		if (ic == nullptr || ic->output == nullptr || ic->output->type != OutputType::KIT) {
 			return false;
@@ -495,7 +496,14 @@ public:
 			return false;
 		}
 		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*ic, *row->getNoteRow());
-		return address.has_value() && enter_drum_creator(*address, false);
+		if (!address.has_value()) {
+			return false;
+		}
+		const Error error = enter_drum_creator(*address, false);
+		if (error != Error::NONE && error != Error::NO_ERROR_BUT_GET_OUT) {
+			return std::unexpected(bind::ErrorCode{.code = static_cast<int16_t>(std::to_underlying(error))});
+		}
+		return error == Error::NONE;
 	}
 
 	void set_affect_entire(project::ClipAddress clip, bool on) override {

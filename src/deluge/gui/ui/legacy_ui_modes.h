@@ -24,5 +24,11 @@ void end_save_hold();
 /// @return Whether the current UI is a clip screen (`getCurrentUI()->toClipMinder()`): an audition names its note
 ///         only over one.
 [[nodiscard]] bool clip_minder_current();
+/// @return Whether the current UI is the instrument clip view itself, no screen over it: the drum creator opens only
+///         then.
+[[nodiscard]] bool clip_view_current();
+/// @return Whether the current UI shows a kit's drum selection, so a change moves the knobs to it: the instrument
+///         clip view, the automation view or the keyboard.
+[[nodiscard]] bool clip_screen_current();
 
 } // namespace deluge::gui::ui

@@ -113,7 +113,7 @@ void Auditions::show(const bind::AuditionPress& press, const AuditionOutcome& do
 }
 
 void Auditions::name(project::ClipAddress clip, uint8_t y) {
-	show_shown(session_->readout(), voices_->shown(clip, y));
+	show_shown(*session_, voices_->shown(clip, y));
 }
 
 std::optional<AuditionVelocity> Auditions::velocity(project::ClipAddress clip, uint8_t y) {

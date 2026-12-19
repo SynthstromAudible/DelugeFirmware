@@ -12,6 +12,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/profile.h"
@@ -104,7 +105,9 @@ struct RecordingEdits final : bind::ClipEdits {
 	bool change_device(deluge::project::ClipAddress, TrackKind k) override {
 		return log.add("device:" + std::to_string(static_cast<int>(k))), true;
 	}
-	bool add_kit_row(deluge::project::ClipAddress) override { return true; }
+	std::expected<bool, deluge::ui::scenes::bind::ErrorCode> add_kit_row(deluge::project::ClipAddress) override {
+		return true;
+	}
 	void set_affect_entire(deluge::project::ClipAddress, bool on) override {
 		log.add(std::string{"affect_entire:"} + (on ? "1" : "0"));
 	}

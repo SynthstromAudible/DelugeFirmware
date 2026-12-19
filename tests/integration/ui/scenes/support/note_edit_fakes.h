@@ -491,7 +491,7 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back(std::format("change_device {} {}", clip.clip_id, static_cast<int32_t>(kind)));
 		return done;
 	}
-	bool add_kit_row(project::ClipAddress clip) override {
+	std::expected<bool, bind::ErrorCode> add_kit_row(project::ClipAddress clip) override {
 		calls.push_back(std::format("add_kit_row {}", clip.clip_id));
 		return done;
 	}
@@ -745,7 +745,7 @@ struct RecordingTrackAudition final : bind::TrackAudition {
 /// @brief A recording `bind::DrumCreator`: every call is a line in `calls`; `next_unused_drum` steps a drum id by the
 ///        offset, from none to 1; `create_drum` and `open` answer `done`.
 struct RecordingDrumCreator final : bind::DrumCreator {
-	std::vector<std::string> calls;
+	mutable std::vector<std::string> calls; ///< `drum`, a read, records too
 	bool done = true;
 
 	[[nodiscard]] bool may_open() const override { return true; }
@@ -756,8 +756,9 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 		const int32_t next = std::max(0, at + offset);
 		return next != 0 ? std::optional{project::KitRowId{static_cast<uint32_t>(next)}} : std::nullopt;
 	}
-	void show_drum(project::ClipAddress, std::optional<project::KitRowId> drum) override {
+	[[nodiscard]] bind::DrumShown drum(project::ClipAddress, std::optional<project::KitRowId> drum) const override {
 		calls.push_back(drum ? std::format("show_drum {}", std::to_underlying(*drum)) : "show_drum none");
+		return {.name = "NONE", .type = project::DrumType::SOUND};
 	}
 	void release(project::ClipAddress, int16_t y, std::optional<project::KitRowId> drum) override {
 		calls.push_back(drum ? std::format("release y{} drum {}", y, std::to_underlying(*drum))
@@ -770,11 +771,11 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 	void replace_drum(project::ClipAddress, project::DrumType type) override {
 		calls.push_back(std::format("replace_drum type {}", std::to_underlying(type)));
 	}
-	bool open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
+	std::expected<bool, bind::ErrorCode> open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
 		calls.push_back(std::format("open y{}{}{}", y, record ? " record" : "", quiet ? " quiet" : ""));
 		return done;
 	}
-	bool open_on_audition(project::ClipAddress, bool record) override {
+	std::expected<bool, bind::ErrorCode> open_on_audition(project::ClipAddress, bool record) override {
 		calls.push_back(record ? "open_on_audition record" : "open_on_audition");
 		return done;
 	}

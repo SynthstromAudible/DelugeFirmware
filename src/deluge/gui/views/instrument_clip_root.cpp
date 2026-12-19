@@ -60,6 +60,7 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/core/input.h"
+#include "util/notify.h"
 
 #include "project/clip_address.h"
 #include "project/note_address.h"
@@ -278,7 +279,10 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 	if (newOutputType == OutputType::KIT && clip->getNumNoteRows() > 0) {
 		if (const std::optional<deluge::project::NoteRowAddress> row =
 		        deluge::bridge::address_of(*clip, clip->noteRows[0])) {
-			(void)deluge::gui::shell_host::enter_drum_creator(*row, false);
+			if (const Error error = deluge::gui::shell_host::enter_drum_creator(*row, false);
+			    error != Error::NONE && error != Error::NO_ERROR_BUT_GET_OUT) {
+				deluge::base::notify::notice(error);
+			}
 		}
 	}
 	return true;

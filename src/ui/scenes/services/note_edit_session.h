@@ -5,6 +5,7 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
+#include "ui/scenes/services/drum_alert.h"
 #include "ui/scenes/services/note_readout.h"
 
 import std.compat;
@@ -177,6 +178,9 @@ public:
 	/// @brief The note readout every note surface shows a held value in and asks about (`services/note_readout.h`).
 	[[nodiscard]] NoteReadout& readout() { return readout_; }
 	[[nodiscard]] const NoteReadout& readout() const { return readout_; }
+	/// @brief The MIDI or CV flash of the drum the readout last named (`services/drum_alert.h`).
+	[[nodiscard]] DrumAlert& drum_alert() { return drum_alert_; }
+	[[nodiscard]] const DrumAlert& drum_alert() const { return drum_alert_; }
 	/// @}
 
 	/// @brief Everything back to its first state (a song loaded or cleared), but the readout: the popup slot's, not
@@ -203,6 +207,7 @@ private:
 	std::optional<NoteSurface> root_{};
 	std::optional<NoteSurface> menu_{};
 	NoteReadout readout_{};
+	DrumAlert drum_alert_{};
 };
 
 } // namespace deluge::ui::scenes::services

@@ -13,6 +13,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
 
@@ -98,7 +99,8 @@ public:
 	virtual bool change_device(project::ClipAddress clip, project::TrackKind kind) = 0;
 	/// @brief Start a new kit row on @p clip from its selected drum: the drum creator (the caller ends its audition
 	///        first).
-	virtual bool add_kit_row(project::ClipAddress clip) = 0;
+	/// @return Whether the creator opened; the error that made no drum or kept the creator shut.
+	virtual std::expected<bool, ErrorCode> add_kit_row(project::ClipAddress clip) = 0;
 	/// @brief Whether @p clip's knobs reach its whole kit rather than its selected drum.
 	virtual void set_affect_entire(project::ClipAddress clip, bool on) = 0;
 	/// @brief CROSS SCREEN's toggle of @p clip's wrap editing: off when on; otherwise on, at the clip navigation's

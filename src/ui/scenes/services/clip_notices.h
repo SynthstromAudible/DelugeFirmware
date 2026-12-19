@@ -8,6 +8,7 @@
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
 
@@ -69,6 +70,14 @@ inline void show_double(const bind::DoubleResult& doubled) {
 	case bind::DoubleRefusal::Failed:
 		base::notify::notice_error_code(doubled.error().error.code);
 		return;
+	}
+}
+
+/// @brief The error @p done ran into said; nothing for none.
+template <typename T>
+void show_error(const std::expected<T, bind::ErrorCode>& done) {
+	if (!done.has_value()) {
+		base::notify::notice_error_code(done.error().code);
 	}
 }
 

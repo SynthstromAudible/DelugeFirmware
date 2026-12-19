@@ -112,7 +112,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 
-		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false)).to_be_true();
+		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{4});

@@ -653,7 +653,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("has the drum creator's discard on leaving with no file remove its new drum", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::pad(kAudition, 2, true), Step::pad(kAudition, 2, false)});
-		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip())).to_be_true();
+		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip()).value_or(false)).to_be_true();
 		const std::optional<uint32_t> made = selected_drum();
 		RecordingClipEdits fake;
 		const Routed routed{fake};

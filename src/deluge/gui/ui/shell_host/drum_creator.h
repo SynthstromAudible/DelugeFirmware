@@ -3,6 +3,7 @@
 /// @file
 /// @brief The shell host's entry points that `shell_host/drum_creator.cpp` defines.
 
+#include "base/error.h"
 #include "project/note_address.h"
 import std.compat;
 
@@ -16,10 +17,11 @@ namespace deluge::gui::shell_host {
 [[nodiscard]] deluge::ui::scenes::bind::DrumCreator& drum_creator();
 
 /// @brief The drum creator opened on a new sample drum for @p row of the current kit clip, the drum selected: the
-///        sample browser, or for @p record the recorder. A creator that refuses to open says so, and the drum stays
-///        as an ordinary empty drum (`shell_host/drum_creator.cpp`).
-/// @return Whether the drum was made; an error made none, and says so.
-bool enter_drum_creator(project::NoteRowAddress row, bool record);
+///        sample browser, or for @p record the recorder. A creator that refuses to open leaves the drum as an ordinary
+///        empty drum (`shell_host/drum_creator.cpp`).
+/// @return `Error::NONE` for the creator opened; `Error::NO_ERROR_BUT_GET_OUT` for a row on no current kit clip; the
+///         error that made no drum, or `Error::UNSPECIFIED` for a guest that refused to open. The caller says it.
+Error enter_drum_creator(project::NoteRowAddress row, bool record);
 
 /// @brief The current kit clip's row at pad row @p y if it plays no drum, else a new row at that end of its rows
 ///        (below the rows for @p y under them), the selection kept on its row (`shell_host/drum_creator.cpp`).

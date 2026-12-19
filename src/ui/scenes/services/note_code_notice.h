@@ -7,6 +7,7 @@
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
@@ -33,17 +34,23 @@ inline void show_note_code(NoteReadout& readout, const bind::NoteShown& note) {
 	readout.own(base::notify::notice_popup(note_code_text(note), 0, false));
 }
 
-/// @brief What an audition names (@p shown): its note, or its drum's name in a popup that stays until replaced; nothing
-///        for nothing to name.
-inline void show_shown(NoteReadout& readout, const bind::ShownNote& shown) {
+/// @brief @p drum named in a popup that stays until replaced, owned by @p session's readout; a MIDI or gate drum
+///        flashes its LED (`DrumAlert`).
+inline void show_drum(NoteEditSession& session, const bind::DrumShown& drum) {
+	session.readout().own(base::notify::notice_popup(drum.name, 0, true));
+	session.drum_alert().show(drum.type);
+}
+
+/// @brief What an audition names (@p shown): its note, or its drum (`show_drum`); nothing for nothing to name.
+inline void show_shown(NoteEditSession& session, const bind::ShownNote& shown) {
 	if (!shown.has_value()) {
 		return;
 	}
 	if (const auto* note = std::get_if<bind::NoteShown>(&*shown)) {
-		show_note_code(readout, *note);
+		show_note_code(session.readout(), *note);
 		return;
 	}
-	readout.own(base::notify::notice_popup(std::get<bind::DrumShown>(*shown).name, 0, true));
+	show_drum(session, std::get<bind::DrumShown>(*shown));
 }
 
 } // namespace deluge::ui::scenes::services

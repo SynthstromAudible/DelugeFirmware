@@ -231,6 +231,10 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 			(void)frame.set(led(*type), widgets::core::LedState::shared(widgets::core::BlinkRate::Normal));
 		}
 	}
+	// A named MIDI or gate drum's flash, over the type LEDs above.
+	if (const services::NoteEditSession* s = edit_session(); s != nullptr) {
+		s->drum_alert().leds(frame);
+	}
 }
 
 } // namespace deluge::ui::scenes::automation

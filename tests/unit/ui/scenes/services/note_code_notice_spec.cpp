@@ -3,6 +3,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "project/drum_type.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
 
 #include "cppspec.hpp"
@@ -15,7 +16,7 @@ using deluge::ui::scenes::bind::DrumShown;
 using deluge::ui::scenes::bind::NoteShown;
 using deluge::ui::scenes::bind::ShownNote;
 using deluge::ui::scenes::services::note_code_text;
-using deluge::ui::scenes::services::NoteReadout;
+using deluge::ui::scenes::services::NoteEditSession;
 using deluge::ui::scenes::services::show_shown;
 
 namespace {
@@ -42,32 +43,33 @@ describe note_code_notice("services::show_shown", $ {
 
 	it("names a note in a popup that times out, owned by the readout", _ {
 		(void)take_notices();
-		NoteReadout r;
+		NoteEditSession r;
 		show_shown(r, ShownNote{NoteShown{.note_code = 64, .sharps = true}});
 		const std::vector<notify::Notice> raised = take_notices();
 		expect(raised.size()).to_equal(size_t{1});
 		expect(std::string{raised[0].text}).to_equal(std::string{"E3"});
 		expect(raised[0].persistent).to_be_false();
-		expect(r.up()).to_be_true();
+		expect(r.readout().up()).to_be_true();
 	});
 
-	it("names a drum in a popup that stays", _ {
+	it("names a drum in a popup that stays, and flashes a MIDI drum's LED", _ {
 		(void)take_notices();
-		NoteReadout r;
+		NoteEditSession r;
 		show_shown(r, ShownNote{DrumShown{.name = "KICK", .type = deluge::project::DrumType::MIDI}});
 		const std::vector<notify::Notice> raised = take_notices();
 		expect(raised.size()).to_equal(size_t{1});
 		expect(std::string{raised[0].text}).to_equal(std::string{"KICK"});
 		expect(raised[0].persistent).to_be_true();
-		expect(r.up()).to_be_true();
+		expect(r.readout().up()).to_be_true();
+		expect(r.drum_alert().lit(0)).to_be_true(); // a MIDI drum flashes its LED
 	});
 
 	it("raises nothing for nothing to name", _ {
 		(void)take_notices();
-		NoteReadout r;
+		NoteEditSession r;
 		show_shown(r, std::nullopt);
 		expect(take_notices().empty()).to_be_true();
-		expect(r.up()).to_be_false();
+		expect(r.readout().up()).to_be_false();
 	});
 });
 // clang-format on

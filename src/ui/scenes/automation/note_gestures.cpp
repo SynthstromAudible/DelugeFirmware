@@ -248,7 +248,7 @@ Result AutomationScene::enter_note_editor() {
 		if (const std::optional<services::SelectedRow> selected = selected_row()) {
 			if (const std::optional<int32_t> scroll =
 			        ports_->velocity_facts->scroll_to_selected_drum(*context_.clip, selected->y)) {
-				services::show_shown(s->readout(), ports_->note_row_edits->scroll_rows(*context_.clip, *scroll));
+				services::show_shown(*s, ports_->note_row_edits->scroll_rows(*context_.clip, *scroll));
 			}
 		}
 	}

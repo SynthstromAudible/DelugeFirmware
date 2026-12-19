@@ -15,6 +15,7 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
@@ -537,7 +538,7 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 		        || ports_->transport->count_in_visual() == 0)) {
 			if (event.on && ctx_.clip.kind == project::TrackKind::KIT && ports_->clip_edits != nullptr) {
 				release_pads();
-				(void)ports_->clip_edits->add_kit_row(ctx_.clip.clip);
+				services::show_error(ports_->clip_edits->add_kit_row(ctx_.clip.clip));
 			}
 			return repainted();
 		}

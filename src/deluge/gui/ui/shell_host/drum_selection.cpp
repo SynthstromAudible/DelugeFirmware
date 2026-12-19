@@ -2,27 +2,23 @@
 /// @brief Selecting a kit's drum, and applying the rows a kit's MIDI input posted.
 
 #include "gui/ui/shell_host/drum_selection.h"
-#include "base/notify/notice_queue.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "ui/scenes/services/note_code_notice.h"
 
-#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
-#include "ui/scenes/services/note_edit_session.h"
-#include "ui/scenes/services/note_readout.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 import std;
@@ -30,11 +26,6 @@ import std;
 namespace deluge::gui::shell_host {
 
 namespace {
-
-/// @brief The note readout the clip views show a held value in (`services/note_readout.h`).
-[[nodiscard]] deluge::ui::scenes::services::NoteReadout& readout() {
-	return deluge::gui::ui::shared_note_edit_session().readout();
-}
 
 namespace note_edit = deluge::gui::ui::note_edit;
 
@@ -46,16 +37,12 @@ void refresh_selection(Clip& clip, bool changed, bool send_midi_feedback) {
 	if (!affect_entire && changed) {
 		deluge::gui::shell_host::focus_knobs_on(&clip, send_midi_feedback);
 	}
-	if (automation && !affect_entire && changed) {
-		// The automation overview lists the selected drum's params.
-		if (note_edit::root_surface() != note_edit::Surface::AUTOMATION_NOTES) {
-			automation_params_drum_changed();
-		}
-		uiNeedsRendering(getRootUI());
+	// The automation overview lists the selected drum's params.
+	if (automation && !affect_entire && changed && note_edit::root_surface() != note_edit::Surface::AUTOMATION_NOTES) {
+		automation_params_drum_changed();
 	}
-	else if (getCurrentUI() != &keyboardScreen) {
-		renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
-	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 }
 
 } // namespace
@@ -80,14 +67,13 @@ void select_drum(Drum* drum, bool redraw, Kit* kit, bool send_midi_feedback) {
 	if (!redraw || clip == nullptr || clip->output != kit || clip->output->type != OutputType::KIT) {
 		return;
 	}
-	const UI* current = getCurrentUI();
-	if (instrumentClipIs(current) || automation_current() || current == &keyboardScreen || in_note_editor) {
+	if (deluge::gui::ui::clip_screen_current() || in_note_editor) {
 		refresh_selection(*clip, changed, send_midi_feedback);
+		return;
 	}
-	else if (getRootUI() != &keyboardScreen) {
-		// Another view is on top: the knobs' owner stays, the grid is redrawn.
-		renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
-	}
+	// Another view is on top: the knobs' owner stays, the grid is redrawn.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 }
 
 void apply_midi_drum_selections() {
@@ -105,29 +91,13 @@ void apply_midi_drum_selections() {
 	}
 }
 
-namespace {
-
-/// @brief A MIDI or gate drum blinks its LED once.
-void blink_drum_led(const Drum& drum) {
-	if (drum.type == DrumType::MIDI) {
-		indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);
-	}
-	else if (drum.type == DrumType::GATE) {
-		indicator_leds::blinkLed(IndicatorLED::CV, 1, 1);
-	}
-}
-
-} // namespace
-
 void show_drum_name(Drum* drum) {
-	readout().own(deluge::base::notify::notice_popup(drum != nullptr ? drum->getDrumName().c_str() : "NONE", 0, true));
-	if (drum != nullptr) {
-		blink_drum_led(*drum);
-	}
+	deluge::ui::scenes::services::show_drum(deluge::gui::ui::shared_note_edit_session(),
+	                                        drum != nullptr ? drum_shown(*drum)
+	                                                        : deluge::ui::scenes::bind::DrumShown{.name = "NONE"});
 }
 
 deluge::ui::scenes::bind::DrumShown drum_shown(Drum& drum) {
-	blink_drum_led(drum);
 	return {.name = drum.getDrumName(), .type = drum.type};
 }
 
