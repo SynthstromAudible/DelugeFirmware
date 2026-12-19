@@ -51,7 +51,7 @@ builds only `golden-vt-render`.
 | preemptive-race-tsan | integration | script | sanitizer | gate | every cross-tier race site seen during sustained playback-while-record under ThreadSanitizer must have an entry in races.txt (the second invariant's inventory) | all | manual | unit | ~30m |
 | snapshot-primitive-tsan | component | script | sanitizer | gate | Published<T> and SpscRing<E,N> must be race-free under concurrent stress | platform | pr | unit | ~3m |
 | dsp-ubsan | unit | ctest | sanitizer | gate | the DSP and base library specs run without a signed overflow, out-of-range shift or conversion, or out-of-bounds array index under UBSan | dsp, platform | pr | unit-cpp-variants | ~5s |
-| param-mapping-sweep | component | script | differential | gate | every one of the 2^32 stored words maps to the same knob position and menu number through each plugin mapping kind as the reference arithmetic | synth | nightly | unit | ~40s |
+| param-mapping-sweep | component | ctest | differential | gate | every one of the 2^32 stored words maps to the same knob position and menu number through each plugin mapping kind as the reference arithmetic | synth | nightly | unit | ~40s |
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
 | corpus-guard | integration | script | property | gate | golden_vt_render refuses, with exit 2, a run that asks for the corpus fixture's card without declaring the song corpus | host-app | pr | unit | ~1s |
 | embassy-layout-invariance | integration | script | property | gate | the Embassy host's cordae MIXDOWN must not depend on any allocation address | all | nightly | unit | ~45s |

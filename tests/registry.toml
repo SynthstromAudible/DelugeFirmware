@@ -486,17 +486,17 @@ runtime_s = 5
 
 [[harness]]
 name = "param-mapping-sweep"
-path = "."
 level = "component"
-runner = "script"
+runner = "ctest"
+source = "tests/trees/host"
+tree = "build/test-host"
+configure = ["-G", "Ninja Multi-Config"]
+ctest_args = ["-C", "Debug", "-R", "^param_mapping_sweep$"]
 kind = "differential"
 status = "gate"
 gates = "every one of the 2^32 stored words maps to the same knob position and menu number through each plugin mapping kind as the reference arithmetic"
 areas = ["synth"]
-build = []
-run = ["tests/unit/plugin/param_mapping_sweep.sh"]
-markers = ["PM-SWEEP"]
-requires = ["clang"]
+requires = ["cmake", "clang"]
 tier = "nightly"
 job = "unit"
 runtime_s = 40
@@ -1759,7 +1759,7 @@ areas = ["all"]
 source = "tests/trees/host"
 tree = "build/test-host"
 configure = ["-G", "Ninja Multi-Config"]
-ctest_args = ["-C", "Debug"]
+ctest_args = ["-C", "Debug", "-LE", "nightly"]
 requires = ["cmake", "clang"]
 baseline = [
   "tests/golden/gfx",

@@ -4,6 +4,12 @@
 #     closure (tests/unit/dsp); and the gfx-layer and layer-rules checks, on the host: policies,
 #     parsers, storage state machines, the UI's pure steps, DSP kernels against scalar references.
 #     Pass extra ctest arguments after --, e.g. `dbt test unit -- -R stitch_spec`
+#
+# Gate param-mapping-sweep:
+#     every one of the 2^32 stored words converts to the same knob position and menu number through each plugin
+#     mapping kind as through the reference arithmetic kept verbatim in tests/unit/plugin/param_mapping_reference.h,
+#     under UBSan; the unit-tier param_mapping spec covers the knob and menu positions exhaustively and a spread of
+#     words, this covers every word. It is the tree's one test labelled nightly, which the unit gate leaves out.
 
 cmake_minimum_required(VERSION 3.24)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_std_manifest.cmake)
