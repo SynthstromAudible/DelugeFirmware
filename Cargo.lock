@@ -1296,6 +1296,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "deluge-events"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "deluge-events",
+ "deluge_base_events",
+]
+
+[[package]]
 name = "deluge-flash-protect"
 version = "0.2.0"
 source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=f6d8164300349e35b34848cc6dbb9cecf58928ae#f6d8164300349e35b34848cc6dbb9cecf58928ae"
