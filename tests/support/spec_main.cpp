@@ -6,6 +6,10 @@
 
 #include "support/spec_main.h"
 
+/// @brief The log sink's count of errors no capture took (deluge.base.log's host sink); null when a spec executable
+///        does not link the log library.
+extern "C" [[gnu::weak]] std::size_t deluge_log_unexpected_errors() noexcept;
+
 namespace deluge_spec {
 namespace {
 
@@ -32,7 +36,11 @@ int run_specs(int argc, char** argv, std::span<CppSpec::Description* const> spec
 		examples += count_examples(*spec);
 	}
 	std::cout << "SPEC-EXAMPLES " << examples << std::endl;
-	return passed && examples > 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+	const std::size_t unexpected = deluge_log_unexpected_errors != nullptr ? deluge_log_unexpected_errors() : 0;
+	if (unexpected != 0) {
+		std::cout << "LOG-UNEXPECTED-ERRORS " << unexpected << std::endl;
+	}
+	return passed && examples > 0 && unexpected == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 } // namespace deluge_spec
