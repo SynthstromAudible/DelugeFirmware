@@ -189,7 +189,7 @@ struct PairedSourceBlock {
 	std::array<float, 4> warperScales;
 };
 
-/// @p sound's PairedSourceBlock for the block about to render (voice_virtual_analog.cpp)
+/// A virtual analog @p sound's PairedSourceBlock for the block about to render (voice_virtual_analog.cpp)
 PairedSourceBlock virtualAnalogBlock(const Sound& sound);
 
 /// The same for a physical sound (voice_physical.cpp): its exciters for models, its resonators for warp types

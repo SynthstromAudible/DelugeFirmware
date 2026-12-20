@@ -184,8 +184,8 @@ TEST(PhysicalPoolTests, RequestsExactlyTheLineSize) {
 	pool.maintain(false, kStart + 256);
 	CHECK_EQUAL(0, pool.spares());
 }
-// The idle task's maintainPhysicalPools(): spares kept ready while a Sound is in the physical mode, as setSynthMode()
-// counts it, and none once none is, the destroyed one included.
+// maintainPhysicalPools(), which deluge.cpp's low-priority repeating task "physical pools" runs: spares kept ready
+// while a Sound is in the physical mode, as setSynthMode() counts it, and none once none is, the destroyed one too.
 TEST(PhysicalPoolTests, MaintainingFollowsWhetherAPhysicalSoundExists) {
 	const uint32_t start = AudioEngine::audioSampleTimer;
 	CHECK_EQUAL(0, physicalSoundCount());

@@ -4089,8 +4089,8 @@ TEST(TrackLinkTests, ChangingIntoAnotherModeAddsNoPhysicalCables) {
 }
 
 // A physical sound's modulators are its resonators: their damping (whose minimum rings longest), tone or structure,
-// and pitch are heard at every level, so they take cables at their defaults, where the complex mode's warpers, silent
-// at a level of 0, only offer them.
+// and pitch are heard at every level, so they take cables at their defaults, where the virtual analog mode's warpers,
+// silent at a level of 0, only offer them.
 TEST(TrackLinkTests, PhysicalResonatorsTakeCablesAtTheirDefaults) {
 	LinkedWorld world;
 	constexpr std::array kResonatorParams{

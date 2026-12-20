@@ -277,8 +277,7 @@ struct ModeAngle {
 /// The half angle given to sin_cos() is held to π/2, Nyquist.
 ///
 /// A mode whose half angle is 0.45π or more is not heard. That is a mode at 0.45 of the sample rate or above, 0.9 of
-/// Nyquist. The code doesn't say why. The apparent reason: a mode at or past Nyquist can't be rendered, and past the
-/// clamp its coefficients would be wrong. The margin keeps sin ω and the recurrence away from that edge.
+/// Nyquist. Such a mode is silenced: modal_recurrence() sets its a1, −a2 and sin ω to 0, and modal_sine() its sin ω.
 [[gnu::always_inline]] inline ModeAngle modal_angle(Argon<float> ratios, float half_angle) {
 	const Argon<float> half = ratios * half_angle;
 	Argon<float> sine;

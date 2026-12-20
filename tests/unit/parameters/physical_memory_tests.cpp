@@ -33,7 +33,7 @@ PhysicalVoiceMemory::SourceRequests noStrings() {
 	return requests;
 }
 
-/// Top both pools up, as the idle task does while a physical sound exists
+/// Top both pools up, as deluge.cpp's low-priority repeating task "physical pools" does while a physical sound exists
 void topUpPools() {
 	stringLinePool().maintain(true, AudioEngine::audioSampleTimer);
 	physicalPartPool().maintain(true, AudioEngine::audioSampleTimer);

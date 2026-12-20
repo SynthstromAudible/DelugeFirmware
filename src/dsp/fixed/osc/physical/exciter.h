@@ -41,8 +41,10 @@ struct ExciterCoeffs {
 	uint32_t threshold;
 	float pole;  ///< The colour lowpass's pole (0 lets everything through)
 	float level; ///< The type's own level, so they come out about as loud as each other
-	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe): how much of
-	/// a comb's dip near 0 Hz it meets (part.cpp's comb_makeup())
+	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe). Two things
+	/// read it. A string's comb takes it as how much of the comb's dip near 0 Hz it meets (part.cpp's comb_makeup()).
+	/// The modes take it for their input weights, as how much of each mode's power their make-up counts (modal.h's
+	/// modal_input_coeffs(), through part.cpp's cached_modal_coeffs())
 	float bandwidth = 0.f;
 };
 

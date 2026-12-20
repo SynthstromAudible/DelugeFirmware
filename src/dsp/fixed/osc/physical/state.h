@@ -66,7 +66,8 @@ static_assert(kStringLineSlack + 4 >= kStringLineAlign);
 /// that slot. But that tap's weight, taps[3], is exactly 0 at a whole period. The period is clamped to this value, so
 /// here it is always whole, with no fraction past it.
 inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
-/// The shortest: four samples are worked out at once, each from samples at least this far back. 8.8 kHz
+/// The shortest: 8.8 kHz. Four samples are worked out at once, each with its nearest tap period − 1 back. From this
+/// period up, even the last of the four reads only samples written before the four began
 inline constexpr size_t kMinStringPeriod = 5;
 /// From this period up, eight at once (string.h): 4.9 kHz and below
 inline constexpr size_t kMinWideStringPeriod = 9;
@@ -82,7 +83,8 @@ inline constexpr size_t kMinWideStringPeriod = 9;
 ///   the taps' whole period is at most kCombMaxPeriod, or kCombMaxPeriod + 4 (kMaxGlideWholes) on a glide's runs. The
 ///   taps reach that period + 2 back, and clear_unwritten() a period + 3. So the sum to keep apart is 767 + 1244 + 3 =
 ///   kCombOffset + kCombMaxPeriod + 134, which must stay below kStringLength. 1240 is the largest multiple of 8 that
-///   allows (35.6 Hz).
+///   allows (35.6 Hz). The 134 is (kMaxBlock − 1) + kMaxGlideWholes + 3, written as a number because neither constant
+///   is in sight here. part.cpp asserts the same sum from the constants themselves, beside kMaxGlideWholes.
 /// - kCombClearPeriod: after the comb stops, render_string_source() (part.cpp) holds the period to at most
 ///   kCombClearPeriod − 1 + CombState::since, and plan_glide() takes the same bound. That keeps the comb's
 ///   old history out of the taps until the string has written past it.
@@ -192,7 +194,8 @@ struct ResonatorState {
 	StringState string; ///< Used only by a string
 	/// The resonator's recent peak (full scale 1): each block's loudest sample, or the last less (15/16)^(n/32) over
 	/// n samples if that's louder. Held across blocks because a block can fall between a bright string's passes, and a
-	/// low mode's peaks
+	/// low mode's peaks. A string's is held across its period too: a block takes at most kHoldDropPerPeriod of it per
+	/// period's worth of samples (part.cpp's measure())
 	float level;
 	/// The resonator's loudest level while it was being excited, since it was last struck: it's quiet relative to this
 	float struck;

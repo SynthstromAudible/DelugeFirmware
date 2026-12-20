@@ -547,6 +547,9 @@ constexpr uint32_t kResumBlocks = 32;
 
 /// The most whole periods a string's glide passes in a block: past that (a new note, a jump in pitch) it steps
 constexpr uint32_t kMaxGlideWholes = 4;
+// Keeps clear_unwritten() and the taps off the comb's history, a glide's runs included (string.h's clear_unwritten()).
+// state.h's assert on kCombMaxPeriod is the same sum, with (kMaxBlock − 1) + kMaxGlideWholes + 3 written in as 134.
+static_assert(kCombOffset + (kMaxBlock - 1) + kCombMaxPeriod + kMaxGlideWholes + 3 < kStringLength);
 
 /// Part of a string's block whose taps glide on one whole period (string.h's render_string_wide())
 struct StringRun {
@@ -822,8 +825,9 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 
 /// Render a modal resonator's block, a bar, bell or drum, into @p out, adding to @p out if @p add.
 ///
-/// The modes are pulled sharp by how loud they ring, and their coefficients come from the source's cache. The
-/// excitation goes in only if the exciter wrote it. The block's level says when the modes have gone quiet.
+/// A drum's modes are pulled sharp by how loud they ring. A bar's and a bell's never are, nor any driven by noise
+/// (pitch_drop()). The modes' coefficients come from the source's cache. The excitation goes in only if the exciter
+/// wrote it. The block's level says when the modes have gone quiet.
 ///
 /// @param excitation The exciter's block. Its bandwidth sets the modes' input weights.
 [[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add,

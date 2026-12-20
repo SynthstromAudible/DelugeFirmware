@@ -34,9 +34,9 @@
 /// thousands of periods a second can't afford) and its loss (the tone: a dip of c·ω² at low ω, darkening as
 /// [c, 1 − 2c, c] would, without moving the delay), with the loop gain folded in. The four taps' moments say it:
 /// their sum is 1, their delay the period, their second moment 2c and their third 0. Their gain is never above 1 at
-/// any frequency (checked across fraction and tone), so the loop's stable. Every tap is at least five samples back, so
-/// four samples at a time only ever read samples already written: no recursion inside a vector, and the loop is a few
-/// loads and multiply-accumulates per four samples.
+/// any frequency (checked across fraction and tone), so the loop's stable. The nearest tap is period − 1 back, at least
+/// 4, so even the last of four samples worked out at once reads only samples written before the four began: no
+/// recursion inside a vector, and the loop is a few loads and multiply-accumulates per four samples.
 ///
 /// The line is a ring with copies of its ends past them (state.h), so the taps' reads are contiguous wherever they
 /// fall. Floats, not 16 bits: rounded to 16 bits, a sample g times one a period back rounds back to it once g·y is
@@ -121,8 +121,9 @@ inline void zero_ring(float* line, uint32_t first, uint32_t count) {
 /// Why it can't reach live samples: reach is at most kMaxStringPeriod + 3, short of the ring. While a comb runs, the
 /// whole period is at most kCombMaxPeriod, or kCombMaxPeriod + kMaxGlideWholes on a glide's runs (part.cpp). So reach
 /// is at most 1247, and the clear starts 2016 − 1247 = 769 ahead of write. The comb's history reaches at most
-/// kCombOffset + kMaxBlock − 1 = 767 ahead. That leaves one sample between them. Nothing asserts that margin
-/// directly: state.h's static_assert on kCombMaxPeriod covers it only while kMaxGlideWholes is 4 and kMaxBlock 128.
+/// kCombOffset + kMaxBlock − 1 = 767 ahead. That leaves one sample between them. part.cpp asserts that margin beside
+/// kMaxGlideWholes, from the constants themselves. state.h's assert on kCombMaxPeriod is the same sum, with
+/// kMaxGlideWholes and kMaxBlock written in as numbers.
 inline void clear_unwritten(float* line, StringState& state, uint32_t reach) {
 	static_assert(kMaxStringPeriod + 3 < kStringLength);
 	if (reach <= state.clean) [[likely]] {
@@ -335,10 +336,11 @@ struct StiffLoop {
 /// a node there, every 1/p-th; the scale keeps it about as loud (1/√2 for a bright excitation, the comb doubling the
 /// power on average).
 ///
-/// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string
-/// writes (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its
-/// history goes. The line can hold an old note's samples there. The comb runs only while there's an
-/// excitation, so a ringing string costs nothing more
+/// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
+/// (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its history goes. The line can
+/// hold an old note's samples there. The comb runs while an excitation comes in. Once running, it runs on while the
+/// excitation's area is still being taken back out (cancel_dc()), and for its delay after that (part.cpp's
+/// prepare_string_comb()). A string left ringing on its own costs nothing more
 inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, StringState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
@@ -394,14 +396,16 @@ template <bool kInput>
 /// Each lane's new q, u − a·y, comes from the same mix. Lane 3's is carried on to the next four. So only two steps wait
 /// on the four before, each one multiply-accumulate with the carried q: one for the outputs, one for the new q.
 struct FourAllpass {
-	Argon<float> column0;
-	Argon<float> column1;
-	Argon<float> column2;
-	Argon<float> column3;
-	Argon<float> carried;
-	Argon<float> carried_on;
-	float m;
-	Argon<float> carry;       ///< Its lane i's q, as of its lane i's sample
+	Argon<float> column0;    ///< The mix's column 0: input 0's weights in the four outputs
+	Argon<float> column1;    ///< Input 1's
+	Argon<float> column2;    ///< Input 2's
+	Argon<float> column3;    ///< Input 3's
+	Argon<float> carried;    ///< What output lane i takes the carried q times: (−a)^i
+	Argon<float> carried_on; ///< What lane i's new q takes the carried q times: (−a)^(i + 1)
+	float m;                 ///< −a
+	/// The allpass's q after each of the last four samples run: lane i holds the q after lane i's sample. Every lane
+	/// holds the q it started from until the first run
+	Argon<float> carry;
 	Argon<float> carry_first; ///< The same after an eight's first four
 
 	/// Coefficient @p a, its q as of the last sample before @p state
@@ -501,8 +505,8 @@ enum class Stiffness : uint8_t { NONE, ONE, TWO }; ///< How many allpasses the l
 /// Render @p n samples of a string into @p out (Q31), eight samples a loop, and return their loudest sample's size,
 /// full scale 1.
 ///
-/// That size takes in the whole of any peak in the block. What's left of a pluck's or a strike's DC is some 40 dB
-/// below it, so the DC hardly counts.
+/// That size takes in the whole of any peak in the block. It also takes in the up to 7 samples past @p n that the last
+/// loop works out. What's left of a pluck's or a strike's DC is some 40 dB below it, so the DC hardly counts.
 ///
 /// A string plays through this for periods from kMinWideStringPeriod up, and through render_string_narrow() below
 /// that. The eight samples are two vectors whose chains of multiply-accumulates interleave. The A9's NEON unit issues
@@ -622,7 +626,8 @@ requires(kGlide || kStiffness == Stiffness::NONE)
 /// Render a string as render_string_wide() does, but four samples a loop, for periods under kMinWideStringPeriod.
 ///
 /// Those are notes above 4.9 kHz. It's one function: what the wide loop has as template flags, this tests as it goes,
-/// which a period that short can afford.
+/// which a period that short can afford. The loudest sample it returns takes in the up to 3 samples past @p n that its
+/// last loop works out.
 ///
 /// @param input The excitation, or null for none.
 /// @param add Whether to add to @p out instead of writing over it.

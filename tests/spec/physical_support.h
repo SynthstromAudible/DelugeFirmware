@@ -41,7 +41,7 @@ inline constexpr double kSampleRate = 44100.;
 inline constexpr double kTau = 6.283185307179586;
 /// About the gain a source gets at the default osc volume (Q31 units: 1/32 of full scale), as the emulator measured
 inline constexpr float kTypicalGain = 0x1p26f;
-/// A gain quiet enough that a string isn't pulled sharp (string.h's kStringPitchDrop: under a cent's left at pitch),
+/// A gain quiet enough that a string isn't pulled sharp (common.h's kStretchFloor: under a cent's left at pitch),
 /// for what's about a string at rest: its tuning, its tone, its being linear
 inline constexpr float kQuietGain = 0x1p22f;
 

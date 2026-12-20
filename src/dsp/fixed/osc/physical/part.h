@@ -36,7 +36,7 @@ namespace deluge::dsp::fixed::physical {
 using analog::kMaxBlock;
 using analog::Output;
 
-/// A physical source uses only the current parameter values, not the virtual-analog ramps.
+/// A physical source uses only the current parameter values, not the virtual analog ramps.
 struct SourceParams {
 	float timbre;
 	float colour;
