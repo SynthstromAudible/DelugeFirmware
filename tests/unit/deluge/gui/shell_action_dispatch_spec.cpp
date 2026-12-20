@@ -5,7 +5,7 @@
 /// **What this file can see, and what it deliberately cannot.** `deluge::gui::ui::dispatchShellActions()` is stubbed
 /// here, in `tests/unit/deluge/gui/support/fake_legacy_ui.cpp`, on exactly the terms `wireShellGuestServices` already
 /// is: the real one reads `deluge::ui::scenes::menu_scene()` and its arms name `performanceView`, `audioClipView`,
-/// `stemExport` and two `gui/context_menu/` singletons, none of which exist in this suite's link closure
+/// and `stemExport`, none of which exist in this suite's link closure
 /// (`tests/trees/host/CMakeLists.txt`). So **nothing here asserts that a request is performed, or even that the outbox
 /// is what gets read** -- that half is `tests/integration/ui/scenes/menu_actions_spec.cpp`'s four
 /// `gui::ui::dispatchShellActions` groups (the drain, and one per verb body), in the binary that links the real scene.

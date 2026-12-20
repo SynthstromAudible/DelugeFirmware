@@ -1,6 +1,6 @@
 /// @file
-/// @brief The call-site record a frame's site id names. Host form in every build until the device's label-based
-///        records arrive: a static `DelugeEventsSite` whose address is the id.
+/// @brief The call-site record a frame's site id names. Host form: a static `DelugeEventsSite` whose address is the
+///        id. Device form (`DELUGE_SITE_DEVICE_RECORDS`): a record the call site's asm writes into `.deluge.sites`.
 
 module;
 #include "deluge_base_events.h"
@@ -9,24 +9,12 @@ export module deluge.base.site:record;
 import std;
 import :text;
 import :encode;
+import :assembly;
 
 export namespace deluge::site {
 
 /// @brief A call site's record (`deluge_base_events.h`).
 using Record = ::DelugeEventsSite;
-
-/// @brief What a site emits.
-enum class Kind : std::uint8_t { Log = DELUGE_EVENTS_KIND_LOG };
-
-/// @brief Event levels, lowest first; `Off` is only a threshold.
-enum class Level : std::uint8_t {
-	Trace = DELUGE_EVENTS_TRACE,
-	Debug = DELUGE_EVENTS_DEBUG,
-	Info = DELUGE_EVENTS_INFO,
-	Warn = DELUGE_EVENTS_WARN,
-	Error = DELUGE_EVENTS_ERROR,
-	Off = DELUGE_EVENTS_OFF,
-};
 
 /// @brief The signature of arguments @p A...: one type code each.
 template <class... A>
@@ -46,10 +34,17 @@ inline constexpr Record record_v{
     .format_len = F.kLength,
 };
 
-/// @brief The site id a frame carries: the record's address.
+/// @brief The site id a frame carries. Device builds (`DELUGE_SITE_DEVICE_RECORDS`): the offset of the record the
+///        call site's asm writes into `.deluge.sites`. Host builds: the static record's address.
 template <fixed_string Channel, fixed_string F, Kind K, Level L, class... A>
 [[gnu::always_inline]] inline std::uintptr_t site_id() {
+#if DELUGE_SITE_DEVICE_RECORDS
+	std::uint32_t id = 0;
+	asm volatile((device_record_asm_v<Channel, F, K, L, A...>) : "=r"(id));
+	return id;
+#else
 	return reinterpret_cast<std::uintptr_t>(&record_v<Channel, F, K, L, A...>);
+#endif
 }
 
 static_assert(

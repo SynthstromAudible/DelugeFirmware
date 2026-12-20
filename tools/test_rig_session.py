@@ -9,14 +9,34 @@ Gate rig-session:
 """
 
 import base64
+import json
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
 from rig_session import FULL_STATE, DeviceSession
+from testdata.device_events_fixtures import (
+    log_event,
+    panic_event,
+    rust_event,
+    text_event,
+)
 
 LEDS = {0: "PLAY", 9 + 6: "LOAD"}
+
+
+def jsonl(*events: dict) -> bytes:
+    """Events as a decoding link's `json` lines."""
+    return "".join(json.dumps(e) + "\n" for e in events).encode()
+
+
+def wire(*lines: str) -> bytes:
+    """Wire lines as a decoding link gives them: text events."""
+    return jsonl(*(text_event(line) for line in lines))
+
+
+MAIN_LOOP = log_event("BOOT-MAIN-LOOP", t=5.226, channel="boot")
 
 
 class FakeLink:
@@ -99,31 +119,54 @@ class Attaching(unittest.TestCase):
         # The input task says ready as the executor starts; the app's start-up then holds the executor.
         link = FakeLink(
             [
-                b"@R 0 48000\n@T 1 50000\n",
-                b"5.226: deluge.cpp:719: going into main loop\n",
-                b"@T 2 5300000\n@R 3 5300100\n",
+                wire("@R 0 48000", "@T 1 50000"),
+                jsonl(MAIN_LOOP),
+                wire("@T 2 5300000", "@R 3 5300100"),
             ]
         )
-        s = DeviceSession(link, led_names=LEDS, ready_log="going into main loop")
+        s = DeviceSession(link, led_names=LEDS, ready_event="BOOT-MAIN-LOOP")
         self.assertEqual(s.vclock_ns(), 0)
         self.assertEqual(link.sent, b"S\n")
-        link.feed("@T 4 5400100\n")
+        self.assertEqual(s.events[0]["event"], "BOOT-MAIN-LOOP")
+        self.assertEqual(s.log, [MAIN_LOOP["display"]])
+        link.chunks.append(wire("@T 4 5400100"))
         s.run_until(100_000_000)
+
+    def test_a_level_is_sent_and_its_answer_read(self):
+        link = FakeLink()
+        s = attached(link)
+        link.sent = b""
+        link.chunks.append(
+            jsonl(rust_event("CHANNEL-LEVEL hash=84e9f1ae level=2 records=1", t=1.0))
+        )
+        self.assertEqual(s.set_level("memory", "info"), 1)
+        self.assertEqual(link.sent, b"L 84e9f1ae 2\n")
+
+    def test_a_level_without_an_answer_is_none(self):
+        s = attached(FakeLink())
+        self.assertIsNone(s.set_level("memory", "info", timeout=0.05))
+
+    def test_a_panic_event_is_an_abort(self):
+        link = FakeLink()
+        s = attached(link)
+        link.chunks.append(
+            jsonl(panic_event("index out of bounds")) + wire("@T 2 1000200")
+        )
+        s.run_until(200_000)
+        with self.assertRaisesRegex(AssertionError, "index out of bounds"):
+            s.assert_no_aborts()
 
     def test_a_link_dropped_during_boot_is_reopened_without_its_partial_line(self):
         # The J-Link server drops RTT clients until the control block is found; a line cut off by the
         # drop must not be glued to the next connection's bytes.
         first = FakeLink([b"@T 0 40000\n@O 1 40000 128 48 abab", b""])
         second = FakeLink(
-            [
-                b"5.2: deluge.cpp:719: going into main loop\n@T 7 5300000\n",
-                b"@R 8 5300100\n",
-            ]
+            [jsonl(MAIN_LOOP) + wire("@T 7 5300000"), wire("@R 8 5300100")]
         )
         s = DeviceSession(
             first,
             led_names=LEDS,
-            ready_log="going into main loop",
+            ready_event="BOOT-MAIN-LOOP",
             reconnect=lambda: second,
         )
         self.assertIs(s.link, second)

@@ -14,9 +14,11 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/playback_edges.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/session_main.h"
@@ -51,7 +53,7 @@ void ArrangerScene::reset() {
 	held_instance_.reset();
 	entering_ = false;
 	hold_carries_ = false;
-	held_track_.reset();
+	drop_held_track();
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
 	blink_clock_stale_ = false;
@@ -84,9 +86,21 @@ const bind::ArrangementTrack* ArrangerScene::track_facts(project::TrackId track)
 	return it != tracks.end() ? &*it : nullptr;
 }
 
-void ArrangerScene::on_model_changed(const base::notify::DirtySet& /*dirty*/) {
+void ArrangerScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	tracks_now_.reset();
 	reconcile_tracks();
+	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
+	// playback stops, as `PlaybackHandler::endPlayback` clears them.
+	if (dirty.has(base::notify::Dirty::TickSquares)
+	    || (dirty.has(base::notify::Dirty::PlaybackState)
+	        && (rows_port() == nullptr || !rows_port()->play_position()))) {
+		shown_ticks_ = {};
+	}
+	// `ArrangerView::playbackEnded`, whether or not the view is the current UI.
+	if (dirty.has(base::notify::Dirty::PlaybackState) && ports_ != nullptr && ports_->transport != nullptr
+	    && edges_.observe(ports_->transport->playing()) == services::PlaybackEdge::Ended) {
+		playback_ended(ports_->ui == nullptr || ports_->ui->root_current());
+	}
 }
 
 bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
@@ -103,6 +117,10 @@ bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
 	}
 	name_scroll_ = {};
 	info_scroll_ = {};
+	// An edge while the view was away was not this view's: the next one counts from here.
+	if (ports_ != nullptr && ports_->transport != nullptr) {
+		(void)edges_.observe(ports_->transport->playing());
+	}
 	return true;
 }
 
@@ -119,7 +137,7 @@ void ArrangerScene::on_exit() {
 	if (held_track_ && ports_ != nullptr && ports_->track_audition != nullptr) {
 		ports_->track_audition->end_audition(held_track_->track);
 	}
-	held_track_.reset();
+	drop_held_track();
 	pending_track_.reset();
 	x_enc_mode_ = false;
 	launch_.release_all();
@@ -350,12 +368,22 @@ Result ArrangerScene::status_pad(uint8_t y, bool on, const UiContext& ctx) {
 	return repaint();
 }
 
+void ArrangerScene::drop_held_track() {
+	if (!held_track_) {
+		return;
+	}
+	if (bind::TrackEdits* edits = ports_ != nullptr ? ports_->track_edits : nullptr) {
+		edits->end_track_moves(held_track_->track); // the next hold's moves are a step of their own
+	}
+	held_track_.reset();
+}
+
 void ArrangerScene::end_held_track() {
 	if (!held_track_) {
 		return;
 	}
 	const project::TrackId track = held_track_->track;
-	held_track_.reset();
+	drop_held_track();
 	after_hold(false);
 	if (bind::TrackAudition* audition = ports_ != nullptr ? ports_->track_audition : nullptr) {
 		audition->end_audition(track);

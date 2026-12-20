@@ -243,7 +243,7 @@ inline std::string save_preset(Instrument& instrument, Clip& clip, OutputType ty
 /// The model's lane of param @p id of @p owner in @p clip's set, or null.
 inline const deluge::project::DocAutoParam* lane_of(Song& song, const deluge::project::OwnerId& owner, const Clip* clip,
                                                     deluge::plugin::ParamId id) {
-	deluge::project::DocParamManager* set = song.project.backed_params.find(owner, clip->id());
+	const deluge::project::DocParamManager* set = song.project.backed_params.find(owner, clip->id());
 	return set != nullptr ? set->findEngineParam(id) : nullptr;
 }
 

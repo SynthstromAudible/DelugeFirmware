@@ -71,8 +71,10 @@ views::oled::MarkerPosition MarkerScene::present_position(const bind::WaveformIn
 
 std::array<deluge::ui::widgets::grid::PeakCol, views::waveform::kColumns>
 MarkerScene::present_waveform(const services::WaveformFrame& wf, int32_t main_cols) const {
-	// `renderMainPads`' `waveformRenderer.renderFullScreen`, scaled by the range after the read: `renderOneCol`'s
-	// monochrome arm, as `renderFullScreen` passes no colour. A column the card could not give is invalid, so black.
+	// `renderMainPads`' `waveformRenderer.renderFullScreen`
+	// (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`), scaled by the range after the read:
+	// `renderOneCol`'s monochrome arm, as `renderFullScreen` passes no colour. A column the card could not give is
+	// invalid, so black.
 	return services::peak_cols(wf.read, wf.centre, wf.span, main_cols);
 }
 

@@ -9,6 +9,7 @@
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/param_automation.h"
 #include "project/record_store.h"
 #include "project/shared.h"
 #include "project/song.h"
@@ -118,6 +119,44 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		    .to_equal(std::pair{std::string{"A"}, std::string{"B"}});
 		expect(std::pair{got.of<deluge::project::MasterChainRecord>().size(), got.of<deluge::project::MappingRecords>().size()})
 		    .to_equal(std::pair{1UZ, 1UZ});
+	});
+
+	it("a versioned frame keeps a clip params pair", _ {
+		deluge::project::Song song;
+		{
+			const LaneWriteScope seed{LaneWrite::Fresh};
+			(void)song.clip_params.write(1);
+		}
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			song.clip_params.write(1).cables.push_back(deluge::project::DocCable{.depth = ParamId{7}, .polarity = 1});
+			got = frame.take();
+		}
+		const auto& pairs = got.of<deluge::project::ClipParamRecords>();
+		expect(pairs.size()).to_equal(1UZ);
+		if (pairs.size() == 1) {
+			expect(pairs[0].before->cables.size()).to_equal(0UZ);
+			expect(pairs[0].after->cables.size()).to_equal(1UZ);
+		}
+	});
+
+	it("a versioned frame keeps a backed params pair, made in the frame with no before", _ {
+		deluge::project::Song song;
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			(void)song.backed_params.write(OwnerId::instrument(2), 3);
+			got = frame.take();
+		}
+		const auto& pairs = got.of<deluge::project::BackedParamRecords>();
+		expect(pairs.size()).to_equal(1UZ);
+		if (pairs.size() == 1) {
+			expect(std::pair{static_cast<bool>(pairs[0].before), static_cast<bool>(pairs[0].after)})
+			    .to_equal(std::pair{false, true});
+		}
 	});
 
 	it("notes the version a record held before its first write in the frame", _ {
@@ -238,20 +277,43 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		}
 	});
 
-	it("a track added in the frame is noted from its first write", _ {
+	it("a track added in the frame has no before", _ {
 		deluge::project::Song song;
 		CapturedVersions got;
 		{
 			VersionCapture frame{song};
 			const LaneWriteScope scope{LaneWrite::Edit};
 			(void)song.topology.add_track(Track{.id = TrackId{7}});
-			const auto added = song.topology.track_version(TrackId{7});
 			song.topology.write_track(TrackId{7}).value()->instances.insert(Instance{.id = InstanceId{1}});
 			got = frame.take();
-			expect(got.of<deluge::project::TrackRecords>().size()).to_equal(1UZ);
-			expect(got.of<deluge::project::TrackRecords>()[0].before.get()).to_equal(added.get());
 		}
+		expect(got.of<deluge::project::TrackRecords>().size()).to_equal(1UZ);
+		expect(static_cast<bool>(got.of<deluge::project::TrackRecords>()[0].before)).to_equal(false);
 		expect(got.of<deluge::project::TrackRecords>()[0].after->instances.size()).to_equal(1UZ);
+	});
+
+	it("captures the order and the track a remove writes", _ {
+		deluge::project::Song song;
+		for (const uint32_t id : {1U, 2U, 3U}) {
+			(void)song.topology.add_track(Track{.id = TrackId{id}});
+		}
+		const auto two = song.topology.track_version(TrackId{2});
+		const auto order = song.topology.order_version();
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope scope{LaneWrite::Edit};
+			song.topology.remove_track(TrackId{2});
+			got = frame.take();
+		}
+		const auto& tracks = got.of<deluge::project::TrackRecords>();
+		expect(tracks.size()).to_equal(1UZ);
+		expect(tracks[0].before.get()).to_equal(two.get());
+		expect(static_cast<bool>(tracks[0].after)).to_equal(false);
+		const auto& orders = got.of<deluge::project::TrackOrderRecord>();
+		expect(orders.size()).to_equal(1UZ);
+		expect(orders[0].before.get()).to_equal(order.get());
+		expect(orders[0].after->size()).to_equal(2UZ);
 	});
 
 	it("restores a track's version, and erases a track restored to none", _ {

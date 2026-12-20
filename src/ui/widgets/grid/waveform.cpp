@@ -9,48 +9,6 @@ import deluge.ui.gfx.palette;
 
 namespace deluge::ui::widgets::grid {
 
-namespace {
-
-// Draws one column's vertical bar between min24 and max24, in 8.24 fixed-point pad units.
-//
-// `half` is half the frame's height, so bars are centred on the frame rather than a fixed
-// display height. `>> 24` floors toward minus infinity for the negative half of the bar, and
-// `y << 24` reconstructs that row's floor so the partial-coverage terms measure how far into the
-// row the bar reaches.
-void draw_col_bar(GridFrame& f, int32_t x, int32_t min24, int32_t max24, int32_t brightness,
-                  std::optional<gfx::Color> rgb, int32_t half) {
-	const int32_t y_start = std::max<int32_t>(min24 >> 24, -half);
-	const int32_t y_stop = std::min<int32_t>((max24 >> 24) + 1, half);
-
-	for (int32_t y = y_start; y < y_stop; y++) {
-		int32_t colour_amount = 0; // Out of 256; every branch below assigns it
-
-		if (y == (min24 >> 24)) {                                           // bottom row, partially covered
-			const int32_t how_much_this_square = (min24 - (y << 24)) >> 16; // 8-bit
-			colour_amount = brightness - ((how_much_this_square * brightness) >> 8);
-		}
-		else if (y < (max24 >> 24)) { // fully covered
-			colour_amount = brightness;
-		}
-		else { // top row, partially covered
-			const int32_t how_much_this_square = (max24 - (y << 24)) >> 16;
-			colour_amount = ((how_much_this_square * brightness) >> 8);
-		}
-
-		const int32_t value_here = (colour_amount * colour_amount) >> 8;
-		// `Color::monochrome` takes a uint8_t and the mono path relies on brightness never exceeding
-		// 128, where value_here peaks at 64. `waveform_full` states that as a precondition rather
-		// than clamping it here -- see the header.
-		const gfx::Color color =
-		    rgb.has_value() ? rgb.value().transform([value_here](auto channel) { return (value_here * channel) >> 8; })
-			                : gfx::Color::monochrome(value_here);
-
-		f.pad(x, y + half, color);
-	}
-}
-
-} // namespace
-
 gfx::Color waveform_col_colour(int32_t brightness, gfx::Color base) {
 	const int32_t colour_value = brightness * brightness;
 	return base.transform([colour_value](auto channel) {
@@ -95,7 +53,8 @@ void waveform_full(GridFrame& f, std::span<const PeakCol> cols, int32_t brightne
 		if (!cols[x].valid) {
 			continue;
 		}
-		draw_col_bar(f, x, cols[x].min24, cols[x].max24, brightness, rgb, half);
+		waveform_col_bar(cols[x].min24, cols[x].max24, brightness, rgb, half,
+		                 [&f, x](int32_t row, gfx::Color colour) { f.pad(x, row, colour); });
 	}
 }
 

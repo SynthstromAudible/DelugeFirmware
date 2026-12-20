@@ -163,10 +163,10 @@ deluge::project::DocParamManager* managerForAddress(deluge::project::Song& proj,
                                                     const deluge::project::ParamAddress& address) {
 	switch (address.owner.kind) {
 	case deluge::project::OwnerId::Kind::CLIP:
-		return &proj.clip_params.getOrCreate(address.owner.id);
+		return &proj.clip_params.write(address.owner.id);
 	case deluge::project::OwnerId::Kind::INSTRUMENT:
 	case deluge::project::OwnerId::Kind::DRUM:
-		return &proj.backed_params.getOrCreate(address.owner, address.clip_id);
+		return &proj.backed_params.write(address.owner, address.clip_id);
 	case deluge::project::OwnerId::Kind::SONG:
 	case deluge::project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;
@@ -176,6 +176,21 @@ deluge::project::DocParamManager* managerForAddress(deluge::project::Song& proj,
 // The DocParamManager for `address` if the project tree holds one; creates nothing.
 deluge::project::DocParamManager* existingManagerForAddress(deluge::project::Song& proj,
                                                             const deluge::project::ParamAddress& address) {
+	switch (address.owner.kind) {
+	case deluge::project::OwnerId::Kind::CLIP:
+		return proj.clip_params.writable(address.owner.id);
+	case deluge::project::OwnerId::Kind::INSTRUMENT:
+	case deluge::project::OwnerId::Kind::DRUM:
+		return proj.backed_params.writable(address.owner, address.clip_id);
+	case deluge::project::OwnerId::Kind::SONG:
+	case deluge::project::OwnerId::Kind::NOTE_ROW:
+		return nullptr;
+	}
+	return nullptr;
+}
+// The DocParamManager for `address` if the project tree holds one, to read: it copies none a step holds.
+const deluge::project::DocParamManager* managerToRead(const deluge::project::Song& proj,
+                                                      const deluge::project::ParamAddress& address) {
 	switch (address.owner.kind) {
 	case deluge::project::OwnerId::Kind::CLIP:
 		return proj.clip_params.find(address.owner.id);
@@ -262,7 +277,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 		midiLanes = deluge::bridge::toDocMidiParams(*midi);
 	}
 	if (set != nullptr) {
-		deluge::project::DocParamManager* existing = existingManagerForAddress(proj, *address);
+		const deluge::project::DocParamManager* existing = managerToRead(proj, *address);
 		if (existing == nullptr || !deluge::bridge::storeFor(*existing, set->getParamKind())->has_value()) {
 			set->bindDomStore(); // ensure an own store exists to move (idempotent if already bound)
 		}

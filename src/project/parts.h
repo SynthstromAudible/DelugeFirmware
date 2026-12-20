@@ -349,6 +349,16 @@ template <class V, auto Key, auto Order>
 struct is_keyed_list<KeyedList<V, Key, Order>> : std::true_type {};
 
 template <class T>
+struct is_std_vector : std::false_type {};
+template <class V, class A>
+struct is_std_vector<std::vector<V, A>> : std::true_type {};
+
+template <class T>
+struct is_std_array : std::false_type {};
+template <class V, std::size_t N>
+struct is_std_array<std::array<V, N>> : std::true_type {};
+
+template <class T>
 struct is_plain_map : std::false_type {};
 template <class K, class V, class C, class A>
 struct is_plain_map<std::map<K, V, C, A>> : std::true_type {};
@@ -519,6 +529,21 @@ template <class P>
 	else if constexpr (std::is_same_v<P, std::string>) {
 		return payload.capacity() > sizeof(std::string) ? payload.capacity() : 0;
 	}
+	else if constexpr (is_std_vector<P>::value) {
+		// Its entries, and what each holds beyond itself
+		std::size_t bytes = payload.capacity() * sizeof(typename P::value_type);
+		for (const auto& entry : payload) {
+			bytes += heap_bytes(entry);
+		}
+		return bytes;
+	}
+	else if constexpr (is_std_array<P>::value) {
+		std::size_t bytes = 0;
+		for (const auto& entry : payload) {
+			bytes += heap_bytes(entry);
+		}
+		return bytes;
+	}
 	else {
 		return 0;
 	}
@@ -550,11 +575,9 @@ template <class M>
 	else if constexpr (is_plain_map<M>::value) {
 		return before.size() * (sizeof(typename M::value_type) + kMapNodeBytes);
 	}
-	else if constexpr (requires { before.heap_bytes(); }) {
-		return before.heap_bytes();
-	}
 	else {
-		return 0;
+		// A plain member: the heap a record's copy of it holds
+		return heap_bytes(before);
 	}
 }
 

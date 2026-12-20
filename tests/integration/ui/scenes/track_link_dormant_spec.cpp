@@ -110,7 +110,7 @@ bool turn_route(const Loaded& loaded, const Clip* clip, int32_t value) {
 	return done;
 }
 
-project::DocParamManager* set_of(const Loaded& loaded, uint32_t clip_id) {
+const project::DocParamManager* set_of(const Loaded& loaded, uint32_t clip_id) {
 	return loaded.song->project.backed_params.find(loaded.owner, clip_id);
 }
 

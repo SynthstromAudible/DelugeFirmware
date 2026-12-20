@@ -22,7 +22,6 @@
 ///        graphics routine the scene cannot take, what the code outside the view asks of it, and its transitions into
 ///        a clip's view and back.
 
-#include "board_layout.hpp"
 #include "gui/ui/shell_root_view.h"
 
 import std.compat;
@@ -64,9 +63,6 @@ extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
 /// @brief @p ui's pads drawn again (`requestRendering`): the performance view's sidebar only, the hosted view's main
 ///        rows and sidebar as asked.
 void sessionRequestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-/// @brief The tempo the screen shows, redrawn once it has moved by more than half a beat a minute
-///        (`displayPotentialTempoChange`), while @p ui is the current UI and no clip or arrangement row is held.
-void sessionDisplayPotentialTempoChange(UI* ui);
 /// @brief The clip the held pad names (`getClipForLayout`): the grid's first pressed pad's or the rows' held row's.
 /// @return The clip, or null with none held.
 [[nodiscard]] Clip* sessionClipForLayout();
@@ -86,10 +82,6 @@ void sessionExitMacrosConfigMode();
 [[nodiscard]] int32_t sessionSelectedMacro();
 /// @brief The view's LEDs set again (`setLedStates`), as an undo leaves them.
 void sessionSetLedStates();
-/// @brief The song's root note and scale shown on the view's screen (`displayCurrentRootNoteAndScaleName`, and the
-///        MIDI transpose's `lastDisplayedRootNote` check): the screen drawn again when the root note has changed.
-/// @return Whether the view showed it (otherwise the caller pops it up).
-bool sessionShowRootNoteAndScale();
 /// @brief The launch's repeats moved by @p offset while the arranger waits on a session launch
 ///        (`editNumRepeatsTilLaunch`), the screen drawn again while the count stays in range.
 void sessionEditNumRepeatsTilLaunch(int32_t offset);
@@ -97,30 +89,14 @@ void sessionEditNumRepeatsTilLaunch(int32_t offset);
 [[nodiscard]] const char* sessionMacroKindName(deluge::project::SessionMacroKind kind);
 /// @}
 
-/// @name Parts of the session's resting screen as legacy drew it, which the playback side and the song draw over it.
-/// @{
-/// @brief The tempo @p text at the screen's top right with the metronome icon (`displayTempoBPM`), the area cleared
-///        first when @p clearArea.
-void sessionDrawTempo(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);
-/// @brief The root note and scale @p text on the screen's bottom line (`displayCurrentRootNoteAndScaleName`), the
-///        line cleared first when @p clearArea.
-void sessionDrawRootNoteAndScale(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);
-/// @}
-
-/// @name The session's transitions into a clip's view and back (legacy's `SessionView` ones), driving `PadLEDs`, the
-///       session's pads drawn by its scene.
+/// @name The session's transitions into a clip's view and back (legacy's `SessionView` ones), played on the shell
+///       from the session's pads as its scene draws them.
 /// @{
 /// @brief Into @p clip's view, or back into the current clip's with null (`transitionToViewForClip`): the rows'
 ///        expand or the grid's explode.
 void sessionTransitionToViewForClip(Clip* clip = nullptr);
 /// @brief Back from the current clip's view (`transitionToSessionView`): the rows' collapse or the grid's implode.
 void sessionTransitionToSessionView();
-/// @brief A transition back has ended (`finishedTransitioningHere`): the session the root, fading in from the store.
-void sessionFinishedTransitioningHere();
-/// @brief The rows layout's row @p yDisplay as the session draws it, into @p row and @p occupancy (`renderRow`, for
-///        the audio clip's collapse onto it).
-void sessionTransitionRow(uint8_t yDisplay, deluge::ui::gfx::Color row[kDisplayWidth + kSideBarWidth],
-                          uint8_t occupancy[kDisplayWidth + kSideBarWidth]);
 /// @brief Where @p clip scrolls to for @p overviewScroll at @p xZoom: its last screen at most (`getClipLocalScroll`).
 [[nodiscard]] uint32_t sessionClipLocalScroll(Clip* clip, uint32_t overviewScroll, uint32_t xZoom);
 /// @}

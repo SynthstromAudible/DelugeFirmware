@@ -55,7 +55,7 @@ Action::Action(ActionType newActionType) {
 	creationTime = AudioEngine::audioSampleTimer;
 }
 
-EnumStringMap<ActionType, 33> actionTypeMap{
+EnumStringMap<ActionType, 34> actionTypeMap{
     {{{ActionType::MISC, "misc"},
 	  {ActionType::NOTE_EDIT, "note_edit"},
 	  {ActionType::NOTE_TAIL_EXTEND, "note_tail_extend"},
@@ -88,7 +88,8 @@ EnumStringMap<ActionType, 33> actionTypeMap{
 	  {ActionType::MIDI_TRANSPOSE, "midi_transpose"},
 	  {ActionType::KIT_ROW_EDIT, "kit_row_edit"},
 	  {ActionType::CLIP_EDIT, "clip_edit"},
-	  {ActionType::SETTING_EDIT, "setting_edit"}}}};
+	  {ActionType::SETTING_EDIT, "setting_edit"},
+	  {ActionType::TRACK_EDIT, "track_edit"}}}};
 
 // Call this before the destructor!
 void Action::prepareForDestruction(int32_t whichQueueActionIn, Song* song) {

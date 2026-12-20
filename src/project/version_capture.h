@@ -186,4 +186,31 @@ private:
 /// @brief A song's capture frame.
 using VersionCapture = BasicVersionCapture<CapturedStores, CapturedVersions>;
 
+/// @brief For its life, the writes to stores @p S are noted by no frame: an edit whose own inverse undoes them, or that
+///        keeps them past its undo, writes them under one while its other records stay in its step.
+template <capture_store... S>
+class ShieldedStores {
+public:
+	explicit ShieldedStores(Song& model) : model_{model}, outer_{S::on_noted(model, {.note = &ignore<S>})...} {}
+	~ShieldedStores() {
+		std::apply([&](const S::Noted&... outer) { ((void)S::on_noted(model_, outer), ...); }, outer_);
+	}
+	ShieldedStores(const ShieldedStores&) = delete;
+	ShieldedStores& operator=(const ShieldedStores&) = delete;
+	ShieldedStores(ShieldedStores&&) = delete;
+	ShieldedStores& operator=(ShieldedStores&&) = delete;
+
+private:
+	template <class T>
+	static void ignore(const T::Key& /*key*/, const Shared<typename T::Record>& /*before*/, void* /*context*/) {}
+
+	Song& model_;
+	std::tuple<typename S::Noted...> outer_;
+};
+
+/// @brief The param managers, shielded for an edit whose own records undo what it writes of them: an Edit's
+///        consequences and lane records, which predate the managers' versions (store pairs come only from versioned
+///        edits).
+using ParamStoresShield = ShieldedStores<ClipParamRecords, BackedParamRecords>;
+
 } // namespace deluge::project

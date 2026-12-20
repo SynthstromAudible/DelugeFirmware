@@ -325,8 +325,7 @@ void cloneNow(::Song& song, uint32_t from, uint32_t to) {
 /// may be lost), while the source's entries are still there: before any held forget lands. Walks the song's outputs
 /// and writes their clone marks: run it with the render excluded.
 void copyMarkedClones(::Song& song) {
-	for (Output* first :
-	     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			deluge::model::KnobCarrier* knobs = knobsOf(*output);
 			if (knobs == nullptr || !knobs->cloned_from || !output->id()) {
@@ -359,8 +358,7 @@ struct HeldIds {
 
 	/// Collect @p song's ids. Only walks and copies: run it with the render excluded.
 	void collect(::Song& song) {
-		for (Output* first :
-		     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+		for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 			for (Output* output = first; output != nullptr; output = output->next) {
 				if (output->id()) {
 					outputs.push_back(*output->id());
@@ -457,8 +455,7 @@ void reconcileWithSong(::Song& song) {
 		forgetTakeover(song, {ControlsAddress::Kind::DRUM, id});
 	}
 	AudioExcludedSection section; // the bindings are read from the outputs and rows the tick can splice
-	for (Output* first :
-	     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			recordOutputBindings(*output, song);
 		}

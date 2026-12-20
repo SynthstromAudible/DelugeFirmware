@@ -10,13 +10,21 @@ Gate deluge-jlink:
     whenever one is on PATH
 """
 
+import contextlib
+import io
+import json
 import os
 import shutil
 import socket
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
+import deluge_events
 import deluge_jlink
 import probe_load
 from deluge_trace.coresight import ICEREG_JTTRCSEL, TRCMUX_SEL
@@ -244,6 +252,266 @@ class RttPortTests(unittest.TestCase):
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         deluge_jlink.require_free_rtt_port(port)
+
+
+class FakeSocket:
+    """A socket that gives its chunks in turn, then b"" (a dropped connection)."""
+
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+        self.closed = False
+        self.sent = []
+
+    def recv(self, _n):
+        return self.chunks.pop(0) if self.chunks else b""
+
+    def sendall(self, data):
+        self.sent.append(data)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeDecodingLink(deluge_events.DecodingLink):
+    """A DecodingLink without the decoder, in JSON mode: JSON lines (an object or an array) pass through, and any other
+    line comes back upper-cased as a text event. It saves the bytes raw and records reattaches."""
+
+    def __init__(self, sock, elf, save, json=True):
+        self.sock, self.elf, self.save, self.json, self.reattached, self.closed = (
+            sock,
+            elf,
+            save,
+            json,
+            [],
+            False,
+        )
+
+    def recv(self, n):
+        raw = self.sock.recv(n)
+        if self.save:
+            self.save.write(raw)
+        if raw[:1] in (b"{", b"["):
+            return raw
+        lines = raw.decode().upper().splitlines()
+        return "".join(
+            json.dumps({"t": 0.0, "kind": "text", "text": t, "display": t}) + "\n"
+            for t in lines
+        ).encode()
+
+    def reattach(self, sock):
+        self.reattached.append(sock)
+        self.sock = sock
+
+    def close(self):
+        self.closed = True
+
+
+class RunDecodesTests(unittest.TestCase):
+    def run_with(self, sockets, *extra, decoding=True):
+        """deluge_jlink.run over `sockets`; with `decoding` False the image writes text, read as it comes."""
+        target = SimpleNamespace(
+            rtt_port=1, deadline=time.time() + 10, close=lambda: None
+        )
+        made = []
+
+        def open_link(sock, elf, nm, save=None, json=False):
+            if not decoding:
+                return sock
+            made.append(FakeDecodingLink(sock, elf, save, json))
+            return made[-1]
+
+        def connect():
+            if not sockets:
+                raise ConnectionRefusedError("no more connections")
+            return sockets.pop(0)
+
+        until = [] if "--until-event" in extra else ["--until", "^PARKED"]
+        args = deluge_jlink.build_parser().parse_args(
+            ["x.elf", *until, "--json", "--quiet", *extra]
+        )
+        out = io.StringIO()
+        with (
+            mock.patch.object(deluge_jlink, "start_target", lambda *a: target),
+            mock.patch.object(
+                deluge_jlink.socket, "create_connection", lambda *a, **k: connect()
+            ),
+            mock.patch.object(deluge_events, "open_link", open_link),
+            mock.patch.object(deluge_jlink.time, "sleep", lambda s: None),
+            contextlib.redirect_stdout(out),
+        ):
+            code = deluge_jlink.run(args)
+        return code, json.loads(out.getvalue()), made
+
+    def test_a_decoder_that_fails_to_build_never_touches_the_probe(self):
+        args = deluge_jlink.build_parser().parse_args(["x.elf", "--json", "--quiet"])
+        failed = subprocess.CalledProcessError(101, ["cargo", "build"])
+        with (
+            mock.patch.object(deluge_events, "streams_events", lambda *a: True),
+            mock.patch.object(deluge_events, "binary", mock.Mock(side_effect=failed)),
+            mock.patch.object(deluge_jlink, "start_target") as start,
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            code = deluge_jlink.run(args)
+        self.assertEqual(code, 4)
+        start.assert_not_called()
+        self.assertIn("event decoder", json.loads(out.getvalue())["error"])
+
+    def test_a_decoder_that_fails_after_the_load_still_closes_the_target(self):
+        closed = []
+        target = SimpleNamespace(
+            rtt_port=1, deadline=time.time() + 10, close=lambda: closed.append(True)
+        )
+        args = deluge_jlink.build_parser().parse_args(["x.elf", "--json", "--quiet"])
+        broken = mock.Mock(
+            side_effect=subprocess.CalledProcessError(1, ["deluge-events"])
+        )
+        with (
+            mock.patch.object(deluge_jlink, "start_target", lambda *a: target),
+            mock.patch.object(
+                deluge_jlink.socket, "create_connection", lambda *a, **k: FakeSocket([])
+            ),
+            mock.patch.object(deluge_events, "open_link", broken),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = deluge_jlink.run(args)
+        self.assertEqual(code, 3)
+        self.assertEqual(closed, [True])
+
+    def test_the_lines_come_through_the_decoder(self):
+        code, res, made = self.run_with([FakeSocket([b"boot\nparked\n"])])
+        self.assertEqual(code, 0)
+        self.assertEqual(res["rtt"], ["BOOT", "PARKED"])
+        self.assertTrue(made[0].closed)
+
+    def test_a_dropped_connection_reattaches_the_same_decoder(self):
+        second = FakeSocket([b"parked\n"])
+        code, res, made = self.run_with([FakeSocket([b"boot\n"]), second])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(made), 1)
+        self.assertEqual(made[0].reattached, [second])
+        self.assertEqual(res["rtt"], ["BOOT", "PARKED"])
+
+    def test_save_stream_keeps_the_raw_bytes_across_a_reconnect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stream.bin"
+            self.run_with(
+                [FakeSocket([b"boot\n"]), FakeSocket([b"parked\n"])],
+                "--save-stream",
+                str(path),
+            )
+            self.assertEqual(path.read_bytes(), b"boot\nparked\n")
+
+    @staticmethod
+    def events(*objs):
+        return FakeSocket(["".join(json.dumps(o) + "\n" for o in objs).encode()])
+
+    def test_a_drain_announcement_is_warned_about(self):
+        drain = {
+            "t": 0.1,
+            "kind": "log",
+            "event": "EVENTS-DRAIN",
+            "fields": {"on": True},
+            "display": "EVENTS-DRAIN on=true",
+        }
+        _, res, _ = self.run_with([self.events(drain)])
+        self.assertTrue(
+            any("MIDI debug cable" in line for line in res["probe_log"]),
+            res["probe_log"],
+        )
+
+    def test_the_link_is_opened_for_json_events(self):
+        _, _, made = self.run_with([FakeSocket([b"parked\n"])])
+        self.assertTrue(made[0].json)
+
+    def test_an_event_ends_the_run_and_the_result_keeps_every_event(self):
+        done = {
+            "t": 1.0,
+            "kind": "log",
+            "event": "BENCH-DONE",
+            "fields": {"cases": 3},
+            "display": "BENCH-DONE cases=3",
+        }
+        boot = {"t": 0.5, "kind": "text", "text": "boot", "display": "boot"}
+        code, res, _ = self.run_with(
+            [self.events(boot, done)], "--until-event", "BENCH-DONE"
+        )
+        self.assertEqual((code, res["exit"]), (0, "event"))
+        self.assertEqual(res["matched"], "BENCH-DONE")
+        self.assertEqual(res["matched_line"], "BENCH-DONE cases=3")
+        self.assertEqual(res["events"], [boot, done])
+        self.assertEqual(res["rtt"], ["boot", "BENCH-DONE cases=3"])
+
+    def test_a_panic_event_fails_the_run(self):
+        panic = {"t": 1.0, "kind": "panic", "text": "boom", "display": "PANIC: boom"}
+        code, res, _ = self.run_with(
+            [self.events(panic)],
+            "--until-event",
+            "BENCH-DONE",
+            "--fail-on-event",
+            "panic",
+        )
+        self.assertEqual((code, res["exit"], res["matched"]), (1, "fail", "panic"))
+
+    def test_an_event_that_never_comes_is_a_timeout(self):
+        other = {"t": 1.0, "kind": "log", "event": "MEM", "display": "MEM"}
+        code, res, _ = self.run_with(
+            [self.events(other)], "--until-event", "BENCH-DONE"
+        )
+        self.assertEqual((code, res["exit"]), (2, "timeout"))
+
+    def test_a_line_that_is_json_but_no_object_is_a_text_event(self):
+        _, res, _ = self.run_with([FakeSocket([b"[1, 2]\n"])])
+        self.assertEqual(
+            res["events"], [{"kind": "text", "text": "[1, 2]", "display": "[1, 2]"}]
+        )
+
+    def test_a_text_image_s_lines_are_text_events_and_a_split_character_comes_whole(
+        self,
+    ):
+        code, res, _ = self.run_with(
+            [FakeSocket([b"caf\xc3", b"\xa9\n"])],
+            "--until-event",
+            "BENCH-DONE",
+            decoding=False,
+        )
+        self.assertEqual(
+            res["events"], [{"kind": "text", "text": "café", "display": "café"}]
+        )
+        self.assertEqual((code, res["exit"]), (2, "timeout"))
+        self.assertTrue(
+            any("see no events" in line for line in res["probe_log"]), res["probe_log"]
+        )
+
+    def test_levels_are_sent_once_the_stream_runs_and_their_answers_kept(self):
+        boot = {"t": 0.0, "kind": "text", "text": "boot", "display": "boot"}
+        answer = {
+            "t": 0.1,
+            "kind": "rust-log",
+            "event": "CHANNEL-LEVEL",
+            "text": "CHANNEL-LEVEL hash=01ca9a66 level=3 records=2",
+            "display": "CHANNEL-LEVEL hash=01ca9a66 level=3 records=2",
+        }
+        line = lambda o: (json.dumps(o) + "\n").encode()
+        sock = FakeSocket([line(boot), line(answer)])
+        _, res, _ = self.run_with(
+            [sock], "--level", "storage=warn", "--level", "rust=info"
+        )
+        self.assertEqual(sock.sent[0], b"L 01ca9a66 3\n")
+        self.assertEqual(res["levels"], {"storage": 2, "rust": None})
+
+    def test_a_level_that_is_no_level_is_refused(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            deluge_jlink.build_parser().parse_args(["x.elf", "--level", "storage=loud"])
+
+    def test_the_events_are_saved_as_jsonl(self):
+        mem = {"t": 1.0, "kind": "log", "event": "MEM", "display": "MEM"}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "run.events.jsonl"
+            _, res, _ = self.run_with(
+                [self.events(mem)], "--until-event", "MEM", "--save-events", str(path)
+            )
+            self.assertEqual(deluge_events.read_events(path), res["events"])
+            self.assertEqual(res["events"], [mem])
 
 
 if __name__ == "__main__":

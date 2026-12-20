@@ -8,6 +8,7 @@
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
@@ -1087,14 +1088,25 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_instrument_clip_root(r)).to_equal(true);
 		audition_pad(2, true);
-		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
 		// A row that stopped sounding under a held pad sounds again at each edge
+		// (`PlaybackState` reaching the scene, as the shell's dirty fan-out hands it on).
+		const uint8_t saved_state = playbackHandler.playbackState;
+		deluge::base::notify::DirtySet playback;
+		playback.raise(deluge::base::notify::Dirty::PlaybackState);
 		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
-		clip_root().notifyPlaybackBegun();
-		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		instrument_clip_scene().on_model_changed(playback);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
 		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
-		clip_root().playbackEnded();
-		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		playbackHandler.playbackState = 0;
+		instrument_clip_scene().on_model_changed(playback);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
+		// No edge, no reassessment: the row stays silent.
+		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
+		instrument_clip_scene().on_model_changed(playback);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).not_().to_have_value();
+		playbackHandler.playbackState = saved_state;
 		audition_pad(2, false);
 	});
 
@@ -1626,23 +1638,19 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(asked.has(Dirty::GridMain)).to_be_false();
 		sessionRequestRendering(&keyboardScreen);
 		expect(deluge::base::notify::dirty().drain().has(Dirty::GridMain)).to_be_false();
-		// The song's root note moved: the screen shows it again; with a menu over, the caller pops it up instead.
+		// The song's root note moved: the song's screen is drawn again, whichever of the session and the arranger
+		// shows it; with a menu over, a popup shows the name instead.
 		(void)deluge::base::notify::dirty().drain();
+		const size_t notices_before = deluge::base::notify::notices().size();
 		currentSong->project.scale.key.root = (currentSong->project.scale.key.root + 1) % 12;
-		expect(sessionShowRootNoteAndScale()).to_be_true();
+		currentSong->displayCurrentRootNoteAndScaleName();
 		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_true();
-		expect(sessionShowRootNoteAndScale()).to_be_true();
-		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_false();
+		expect(deluge::base::notify::notices().size()).to_equal(notices_before);
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
-		expect(sessionShowRootNoteAndScale()).to_be_false();
+		const size_t notices_under_menu = deluge::base::notify::notices().size();
+		currentSong->displayCurrentRootNoteAndScaleName();
+		expect(deluge::base::notify::notices().size()).to_equal(notices_under_menu + 1);
 		shellHostUI.closeNow();
-		// The tempo moved past half a beat a minute: the screen shows it again, once.
-		(void)deluge::base::notify::dirty().drain();
-		sessionDisplayPotentialTempoChange(&sessionView);
-		sessionDisplayPotentialTempoChange(&sessionView);
-		(void)deluge::base::notify::dirty().drain();
-		sessionDisplayPotentialTempoChange(&sessionView);
-		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_false();
 	});
 });
 
@@ -1691,6 +1699,10 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kArrangerSceneKind);
 		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerView));
+		// A tempo shown over the arranger's song screen draws that screen again (its resting screen shows the tempo).
+		(void)deluge::base::notify::dirty().drain();
+		playbackHandler.commandDisplayTempo();
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::Oled)).to_be_true();
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
 		expect(stack().root()->kind()).to_equal(kArrangerSceneKind);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);

@@ -288,7 +288,6 @@ src/ui/scenes/menu/surface_present.h	modernize-avoid-c-arrays	9
 src/ui/scenes/menu/validate.cpp	modernize-avoid-c-arrays	2
 src/ui/scenes/menu/walk.cpp	modernize-avoid-c-arrays	14
 src/ui/scenes/menu/walk.h	modernize-avoid-c-arrays	1
-src/ui/scenes/overlay/count_in_scene.h	modernize-avoid-c-arrays	1
 src/ui/scenes/overlay/param_popup_scene.cpp	modernize-avoid-c-arrays	4
 src/ui/scenes/overlay/param_popup_scene.h	modernize-avoid-c-arrays	2
 src/ui/scenes/registry.cpp	readability-identifier-naming	2

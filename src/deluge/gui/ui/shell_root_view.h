@@ -44,6 +44,7 @@
 #include "model/song/song.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -628,6 +629,15 @@ public:
 		const uint32_t now = rt.nowMs();
 		// The notices are this view's shell's while it is the current UI; one raised under a legacy UI over it waits.
 		rt.tick(now, this);
+		// A scene the view's own scene pushed over itself (a context menu) leaves the view's pads to legacy's walk, as
+		// a menu the host opens over the view does: what the scene redrew under it goes out through this view's
+		// renders.
+		using deluge::ui::shell::holds;
+		using deluge::ui::shell::PadRegions;
+		if (const PadRegions redrawn = rt.surfaces().take_root_redraws(); redrawn != PadRegions::None) {
+			uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
+			                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
+		}
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		if (legacyAnimating()) {
@@ -885,17 +895,20 @@ private:
 	}
 
 	/// @return Whether legacy's pads are animating away from or into a view (a clip collapsing into the song, an
-	///         explode or implode).
+	///         explode or implode): not one the shell plays, which its tick draws.
 	[[nodiscard]] static bool legacyAnimating() {
-		return isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
-		       || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_EXPLODE_ANIMATION)
-		       || isUIModeActive(UI_MODE_IMPLODE_ANIMATION);
+		return (isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
+		        || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_EXPLODE_ANIMATION)
+		        || isUIModeActive(UI_MODE_IMPLODE_ANIMATION))
+		       && !deluge::ui::scenes::services::clip_transition().running();
 	}
 
-	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then.
+	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then: the pad driver's
+	///         animation, not one the shell plays over the view's own frame.
 	[[nodiscard]] bool leaving() const {
 		return traits_.blank_while_leaving
-		       && (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION));
+		       && (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION))
+		       && !deluge::ui::scenes::services::clip_transition().running();
 	}
 
 	/// @return Whether this view is the current UI (nothing open over it).
@@ -973,22 +986,6 @@ private:
 	/// A pad the settings menu over the view handed on is on its way back here: it is the view's own.
 	bool forwarding_ = false;
 };
-
-/// @brief A root scene's pads, @p pads, into the transition store from row @p first on: every lit pad occupied, the
-///        sidebar's occupancy as `PadLEDs` reads it. Row `kDisplayHeight` on is what a fade ends on.
-inline void padsIntoTransitionStore(const deluge::ui::gfx::grid::PadGrid& pads, int32_t first) {
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		deluge::ui::gfx::Color* const row = PadLEDs::imageStore[first + y];
-		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[first + y];
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-		}
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != deluge::ui::gfx::Color{} ? 64 : 0;
-		}
-		PadLEDs::refreshSidebarOccupancy(row, occupancy);
-	}
-}
 
 /// @brief Gold knob @p which's turn by @p offset handed to the root scene, whichever UI is current: for a root whose
 ///        own editor claims the gold knobs ahead of the shared ones.

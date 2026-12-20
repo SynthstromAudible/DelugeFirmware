@@ -36,7 +36,6 @@ Gate float-autovec:
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import shlex
 import subprocess
@@ -45,7 +44,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from tidy_scope import tree_lock
+from tidy_scope import current_database, tree_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 COMMANDS = ROOT / "build" / "compile_commands.json"
@@ -203,7 +202,11 @@ def main() -> int:
 
     if not COMMANDS.exists():
         subprocess.run([str(ROOT / "dbt"), "configure"], cwd=ROOT, check=True)
-    units = release_units(json.loads(COMMANDS.read_text()))
+    database = current_database(COMMANDS)
+    if isinstance(database, str):
+        print(f"float-autovec: {database}", file=sys.stderr)
+        return 1
+    units = release_units(database)
     if args.files:
         wanted = {str(Path(f).resolve()) for f in args.files if f.endswith(SOURCES)}
         units = [e for e in units if str(Path(e["file"]).resolve()) in wanted]

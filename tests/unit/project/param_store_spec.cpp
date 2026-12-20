@@ -52,8 +52,8 @@ describe param_store("the model's param stores, addressed by id", ${
 
 	it("resolves an instrument's lane per clip and a drum's apart from it", _ {
 		Song song;
-		song.backed_params.getOrCreate(OwnerId::instrument(7), 3).engine_params[1] = block(90, 27);
-		song.backed_params.getOrCreate(OwnerId::drum(7), 3).engine_params[1] = block(90, 27);
+		song.backed_params.write(OwnerId::instrument(7), 3).engine_params[1] = block(90, 27);
+		song.backed_params.write(OwnerId::drum(7), 3).engine_params[1] = block(90, 27);
 		ParamAddress gate{OwnerId::instrument(7), ParamSpace::ENGINE, ParamId{101}, 3};
 		DocAutoParam* lane = song.resolveParam(gate);
 		expect(lane).to_equal(song.backed_params.find(OwnerId::instrument(7), 3)->findEngineParam(ParamId{101}));
@@ -65,7 +65,7 @@ describe param_store("the model's param stores, addressed by id", ${
 
 	it("resolves the host spaces: expression and a MIDI CC", _ {
 		Song song;
-		DocParamManager& clip = song.clip_params.getOrCreate(5);
+		DocParamManager& clip = song.clip_params.write(5);
 		clip.expression = block(0, 3);
 		clip.midi_params.push_back(DocMidiParam{.cc = 74});
 		expect(song.resolveParam({OwnerId::clip(5), ParamSpace::EXPRESSION, ParamId{2}})).to_equal(&clip.expression->params[2]);
@@ -76,9 +76,9 @@ describe param_store("the model's param stores, addressed by id", ${
 		Song song;
 		// velocity (12) -> volume (2): the instrument's depth id 0x4000'0d02
 		constexpr ParamId depth{0x4000'0d02u};
-		DocParamManager& shared = song.backed_params.getOrCreate(OwnerId::instrument(9), std::nullopt);
+		DocParamManager& shared = song.backed_params.write(OwnerId::instrument(9), std::nullopt);
 		shared.cable_depths.push_back(DocCableDepth{.depth = depth});
-		DocParamManager& clip = song.backed_params.getOrCreate(OwnerId::instrument(9), 3);
+		DocParamManager& clip = song.backed_params.write(OwnerId::instrument(9), 3);
 		clip.cable_depths.push_back(DocCableDepth{.depth = depth});
 		expect(song.resolveParam({OwnerId::instrument(9), ParamSpace::ENGINE, depth})).to_equal(&shared.cable_depths[0].amount);
 		expect(song.resolveParam({OwnerId::instrument(9), ParamSpace::ENGINE, depth, 3})).to_equal(&clip.cable_depths[0].amount);

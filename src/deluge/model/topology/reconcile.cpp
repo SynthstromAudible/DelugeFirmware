@@ -19,12 +19,16 @@
 
 #include "model/clip/clip_reconciler.h"
 #include "model/instrument/kit_reconciler.h"
+#include "model/song/song.h"
+#include "model/song/track_reconciler.h"
 
 namespace deluge::model {
 
 void reconcile(::Song& song) {
+	reconcile_tracks(song);
 	reconcile_clips(song);
 	reconcile_kit_rows(song);
+	song.live.parked.park_handed_in(song); // an output whose track went, with no caller taking it
 }
 
 } // namespace deluge::model

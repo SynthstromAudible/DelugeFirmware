@@ -362,6 +362,23 @@ def tree_lock(directory: str | Path):
         yield
 
 
+def current_database(path: Path, run=subprocess.run) -> list[dict] | str:
+    """The compile database at @p path as its build tree has it now: the tree first regenerates whatever a changed
+    CMakeLists.txt left stale (a no-op otherwise), holding the tree's lock, as a build does. A gate that read the
+    database before then would check against the build before: a file new since has no entry of its own. The entries,
+    or why there are none."""
+    if not path.exists():
+        return f"{path} is missing; run ./dbt configure"
+    directory = str(path.parent)
+    command = [cmake_of(directory), "--build", directory, "--target", "build.ninja"]
+    with tree_lock(directory):
+        result = run(command, capture_output=True, text=True)
+        if result.returncode != 0:
+            tail = "\n".join((result.stdout + result.stderr).splitlines()[-20:])
+            return f"regenerating the build at {directory} failed; run ./dbt configure?\n{tail}"
+        return json.loads(path.read_text())
+
+
 def _build(directory: str, configuration: str, what: list[str], run) -> str | None:
     """Build @p what (`--` and output paths, or `--target` and targets) in the tree at @p directory for @p
     configuration (empty in a single-configuration tree); None, or why it failed."""

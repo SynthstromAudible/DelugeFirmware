@@ -781,6 +781,82 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(NullService{}.timer_repaints().any()).to_be_false();
 	});
 
+	it("paints a painted tween's steps, then fades from its end state to the live grid, then reports it finished", _ {
+		struct Painter final : TweenPainter {
+			std::vector<uint16_t> steps;
+			std::optional<uint32_t> finished_at;
+			void paint(uint16_t t, deluge::ui::gfx::grid::PadGrid& live) override {
+				steps.push_back(t);
+				live.set(0, 0, Color{static_cast<uint8_t>(t >> 8), 0, 0});
+			}
+			void paint_end(deluge::ui::gfx::grid::PadGrid& out) override {
+				out.clear();
+				out.set(0, 0, Color{255, 0, 0});
+			}
+			void finished(uint32_t now_ms) override { finished_at = now_ms; }
+		} p;
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.base.colour = Color{};
+		r.shell.tick(900);
+		r.shell.start_tween(ActiveTween{.kind = ActiveTween::Kind::Painted,
+		                                .start_ms = 1000,
+		                                .duration_ms = 200,
+		                                .param = 0,
+		                                .painter = &p,
+		                                .cadence_ms = 35,
+		                                .then_fade_ms = 100});
+		r.shell.tick(1000); // the first frame, as it starts: t = 0
+		r.shell.tick(1020); // before a cadence has passed: no step
+		r.shell.tick(1050); // a step, at the time it is drawn: t = 16384
+		r.shell.tick(1100); // the next counts from that step: t = 32768
+		expect(p.steps).to_equal(std::vector<uint16_t>{0, 16384, 32768});
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{128, 0, 0});
+		r.shell.tick(1210); // the painted part ends: the fade starts from paint_end
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{255, 0, 0});
+		r.shell.tick(1250); // the fade holds until its cadence has passed
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{255, 0, 0});
+		expect(p.finished_at.has_value()).to_be_false();
+		r.shell.tick(1310); // the fade ends on the live grid
+		expect(p.finished_at.value_or(0)).to_equal(uint32_t(1310));
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{});
+	});
+
+	it("arms the next wake at a painted tween's own cadence, and with no fade ends on the live grid", _ {
+		struct Painter final : TweenPainter {
+			std::optional<uint32_t> finished_at;
+			void paint(uint16_t /*t*/, deluge::ui::gfx::grid::PadGrid& live) override { live.set(0, 0, Color{9, 9, 9}); }
+			void paint_end(deluge::ui::gfx::grid::PadGrid& out) override { out.clear(); }
+			void finished(uint32_t now_ms) override { finished_at = now_ms; }
+		} p;
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.base.colour = Color{};
+		r.shell.tick(900);
+		r.shell.start_tween(ActiveTween{.kind = ActiveTween::Kind::Painted,
+		                                .start_ms = 1000,
+		                                .duration_ms = 200,
+		                                .param = 0,
+		                                .painter = &p,
+		                                .cadence_ms = 25,
+		                                .then_fade_ms = 0});
+		// The first frame is due as it starts.
+		expect(r.shell.next_wake().value_or(0)).to_equal(uint32_t(1000));
+		r.shell.tick(1000);
+		expect(r.shell.next_wake().value_or(0)).to_equal(uint32_t(1025));
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{9, 9, 9});
+		// The tick that ends it is known before it runs: a step short of the duration does not end it.
+		expect(r.shell.painted_tween_ends_at(1199)).to_be_false();
+		expect(r.shell.painted_tween_ends_at(1200)).to_be_true();
+		r.shell.tick(1200);
+		expect(p.finished_at.value_or(0)).to_equal(uint32_t(1200));
+		// The tick it ends on shows the live grid.
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{});
+		expect(r.shell.painted_tween_ends_at(1300)).to_be_false();
+	});
+
 	it("next_wake sees a running tween's step cadence", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;

@@ -57,10 +57,15 @@ public:
 	///         `NotEmpty` (its clip has notes), `InsufficientRam`, `NothingThere` (no such track, or already audio).
 	virtual std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) = 0;
 	/// @brief @p track moved one place in the song's order: @p direction +1 swaps it with the next track in the
-	///        song's order (up the screen), -1 with the previous (down), as the vertical encoder turns it. A move
-	///        wipes the undo history.
+	///        song's order (up the screen), -1 with the previous (down), as the vertical encoder turns it. The moves
+	///        of one hold are one undo step (end_track_moves()).
 	/// @return Whether it moved: not past either end, nor for a @p direction other than +1 or -1.
 	virtual bool move_track(project::TrackId track, int8_t direction) = 0;
+	/// @brief The arrangement scrolled as far as @p track's moves took it: their step keeps the scroll, so a redo
+	///        scrolls as the turns did.
+	virtual void track_moves_scrolled(project::TrackId track) = 0;
+	/// @brief The held @p track let go: its moves' step closes, so the next hold's moves are a step of their own.
+	virtual void end_track_moves(project::TrackId track) = 0;
 	/// @brief @p track deleted, the undo history wiped, as deleting a track wipes it.
 	/// @return Done, or why not: `FinalClip` (the song's last track), `InstrumentHasClips` (a clip on it in the
 	///         arrangement), `TrackHasSessionClips` (a clip of it in the session), `NothingThere`.

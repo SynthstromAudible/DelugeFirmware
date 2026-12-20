@@ -1,0 +1,10 @@
+channel 0 option 0 scroll 0
+channel 1 option 1 scroll 1
+channel 2 option 2 scroll 2
+channel 3 option 3 scroll 3
+channel 4 option 4 scroll 4
+channel 5 option 5 scroll 5
+channel 6 option 6 scroll 6
+channel 7 option 7 scroll 7
+channel 8 option 8 scroll 8
+channel -1 option 0 scroll 0

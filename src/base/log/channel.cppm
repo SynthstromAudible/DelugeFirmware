@@ -2,6 +2,7 @@
 /// @brief Channels: a named source of log lines with a compile-time floor and a runtime level.
 
 module;
+#include "deluge_base_events.h"
 #include "libdeluge/trace.h"
 
 export module deluge.base.log:channel;
@@ -19,8 +20,8 @@ using site::literals::operator""_f;
 /// @brief The lowest level any channel compiles in (`DELUGE_LOG_FLOOR`; `Off` in Release).
 inline constexpr Level kCompileFloor = static_cast<Level>(DELUGE_LOG_FLOOR);
 
-/// @brief The most argument bytes one call may carry: a 128-byte frame less its length byte, a 5-byte time delta and a
-///        3-byte device site id.
+/// @brief The most argument bytes one call may carry, so a call's frame stays within 128 bytes (a C++ call's budget,
+///        under the stream's 256-byte frame cap): 128 less the length byte, a 5-byte time delta and a 3-byte site id.
 inline constexpr std::size_t kArgsCapacity = 119;
 
 /// @brief Register a channel's runtime level with the host sink, so `DELUGE_LOG` and `set_level_from` reach it. Where
@@ -67,6 +68,13 @@ public:
 private:
 	static inline std::atomic<std::uint8_t> runtime_level{std::to_underlying(Default)};
 	static inline const bool kRegistered = (register_channel(Name.view(), runtime_level), true);
+#if DELUGE_SITE_DEVICE_RECORDS
+	/// @brief The channel's record in `.deluge.channels`: its name's hash and its level, which a host's level command
+	///        reaches by hash.
+	static constexpr std::uint32_t kHash = site::channel_hash(Name.view());
+	[[gnu::used, gnu::section(".deluge.channels")]] static inline constinit const ::DelugeEventsChannel kChannelRecord{
+	    .hash = kHash, .level = &runtime_level};
+#endif
 
 	template <Level L, site::fixed_string F, class... A>
 	[[gnu::always_inline]] static void emit(site::fmt<F> /*format*/, const A&... args) {
@@ -78,6 +86,9 @@ private:
 			constexpr std::size_t kArgBytes = (site::max_encoded_size<A>() + ... + 0);
 			static_assert(kArgBytes <= kArgsCapacity, "the arguments can take more than a frame's 119 bytes");
 			static_cast<void>(kRegistered);
+#if DELUGE_SITE_DEVICE_RECORDS
+			static_cast<void>(&kChannelRecord);
+#endif
 			if (std::to_underlying(L) < runtime_level.load(std::memory_order_relaxed)) {
 				return;
 			}

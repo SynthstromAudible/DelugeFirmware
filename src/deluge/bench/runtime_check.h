@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "bench/runner.h"
+
 import std.compat;
 
 /// @file
@@ -24,19 +26,19 @@ import std.compat;
 /// images on different runtimes can be compared (tools/runtime_check_compare.py).
 /// @details It runs a fixed input set through every numeric routine the firmware takes from the C or C++ library rather
 /// than from its own code or Rust's: llround, lround and lroundf; strtol, strtoll and atoi; std::to_chars (shortest)
-/// and std::from_chars on float and double. Each group of results is folded into one FNV-1a hash and printed as
-/// `BENCH-INFO rtcheck_<group>=0x<hash>`: a handful of lines, which the device's log carries whole. A group whose hash
+/// and std::from_chars on float and double. Each group of results is folded into one FNV-1a hash and reported as
+/// `rtcheck_<group>`: a handful of values, which the device's log carries whole. A group whose hash
 /// differs between two images names the routine and the inputs to look at. Rounding out of range (a NaN, an infinity,
 /// a value past the result type) is a group of its own, since the C standard leaves that result unspecified.
 ///
 /// Then the sweeps: 2^19 random float and double bit patterns written in the shortest form and read back, and 2^19
-/// random integers of every length in bases 10 and 16, each sweep printed as two hashes (`_text`, `_read`) and a
+/// random integers of every length in bases 10 and 16, each sweep reported as two hashes (`_text`, `_read`) and a
 /// count of values that did not come back as they went in (`_failures`). Last, memory_check() (bench/memory_check.h)
-/// prints a failure count for each memory and string routine. A failure count is a verdict of its own: it must be 0
-/// on every image, whatever the other image prints.
+/// reports a failure count for each memory and string routine. A failure count is a verdict of its own: it must be 0
+/// on every image, whatever the other image reports.
 namespace deluge::bench {
 
-/// @brief Runs the self-check, passing each line it makes to @p log.
-void runtime_check(void (*log)(std::string_view line));
+/// @brief Runs the self-check, passing each value it makes to @p info.
+void runtime_check(InfoSink info);
 
 } // namespace deluge::bench

@@ -75,7 +75,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/waveform/waveform_renderer.h"
 #include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -83,6 +82,7 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "model/sample/sample.h"
+#include "model/sample/waveform_scan.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -432,6 +432,21 @@ void tap(Rig& r, uint8_t x, uint8_t y) {
 	r.step();
 }
 
+} // namespace
+
+namespace {
+/// @brief The main pads of @p at(x, y) as text: one row a line, top row first, each pad `rrggbb`.
+template <typename At>
+std::string main_pads_text(At at) {
+	std::string out;
+	for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			const Color c = at(x, y);
+			out += std::format("{:02x}{:02x}{:02x}{}", c.r, c.g, c.b, x + 1 == kDisplayWidth ? "\n" : " ");
+		}
+	}
+	return out;
+}
 } // namespace
 
 // clang-format off
@@ -1004,39 +1019,23 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		expect(browser_scene().pads()).to_equal(BrowserPads::Waveform);
 		expect(s.pad_regions()).to_equal(deluge::ui::shell::PadRegions::Main);
 		expect(static_cast<uint64_t>(s.greyout_mask().cols)).to_equal(uint64_t{0b10});
-		// The `renderFullScreen` of main's `SampleBrowser::previewIfPossible`
-		// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`), zoomed all the way out.
-		const deluge::ui::views::waveform::WaveformView view =
-		    deluge::ui::views::waveform::WaveformView::open(sample->lengthInSamples, std::nullopt);
-		Color legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)waveformRenderer.renderFullScreen(sample, static_cast<uint64_t>(view.scroll()),
-		                                        static_cast<uint64_t>(view.zoom()), legacy);
-		int32_t differ = 0;
-		int32_t lit = 0;
-		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				differ += r.fake.grid().grid().at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == legacy[y][x] ? 0 : 1;
-				lit += legacy[y][x] == Color{} ? 0 : 1;
-			}
-		}
-		expect(lit).to_be_greater_than(0);
-		expect(differ).to_equal(0);
+		// The pads main's `SampleBrowser::previewIfPossible` draws (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`
+		// through `WaveformRenderer::renderFullScreen`), zoomed all the way out: recorded from that renderer.
+		expect_golden(self, "ui/scenes/browser_preview_waveform.txt", main_pads_text([&](int32_t x, int32_t y) {
+			              return r.fake.grid().grid().at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		              }));
 	});
 
-	it("Q34: a reversed single row waits for its last source column; main reads column -1 and draws it blank", _ {
+	it("Q34: a single row waits for its last source column, reversed or not; main reads column -1 and draws it blank", _ {
 		// Clusters 0-29 scanned: at two clusters a column, source columns 0-14 are answered and 15 is pending.
 		Sample* sample = make_overview_sample(30);
-		Color row[kDisplayWidth + kSideBarWidth]{};
-		const Color colour{.r = 255, .g = 255, .b = 255};
-		// `origin/main:src/deluge/gui/waveform/waveform_renderer.cpp` `WaveformRenderer::renderAsSingleRow` asks
-		// about source columns [-1, 15): it draws, column 15 blank.
-		expect(waveformRenderer.renderAsSingleRow(sample, 0, 32768, row, nullptr, colour, true, 0, kDisplayWidth))
-		    .to_be_false();
-		expect(waveformRenderer.renderAsSingleRow(sample, 0, 32768, row, nullptr, colour, false, 0, kDisplayWidth - 1))
-		    .to_be_true();
-		// Reversed, output column 0 draws source column 15: the outputs [1, 16) draw only answered columns.
-		expect(waveformRenderer.renderAsSingleRow(sample, 0, 32768, row, nullptr, colour, true, 1, kDisplayWidth))
-		    .to_be_true();
+		// The session's row reads all sixteen source columns, which a reversed row draws too: it waits for column 15.
+		// `origin/main:src/deluge/gui/waveform/waveform_renderer.cpp` `WaveformRenderer::renderAsSingleRow` asked a
+		// reversed row about source columns [-1, 15) and drew column 15 blank.
+		const deluge::ui::views::waveform::PeakRead read =
+		    deluge::sample::waveform_columns(*sample, std::nullopt, {.scroll = 0, .zoom = 32768});
+		expect(read.pending(0, kDisplayWidth)).to_be_true();
+		expect(read.pending(0, kDisplayWidth - 1)).to_be_false();
 	});
 
 	it("Q32: draws a fresh preview's first frame at the scale of its next: the range is the index's, not the reads'", _ {

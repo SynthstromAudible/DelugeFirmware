@@ -1020,8 +1020,7 @@ int32_t instrumentsNamed(const char* name) {
 	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
 		found += (output->name == name) ? 1 : 0;
 	}
-	for (Output* output = currentSong->live.media.first_hibernating_instrument; output != nullptr;
-	     output = output->next) {
+	for (Output* output = currentSong->live.parked.parked().head(); output != nullptr; output = output->next) {
 		found += (output->name == name) ? 1 : 0;
 	}
 	return found;
@@ -1033,8 +1032,7 @@ int32_t orphanedParamManagers() {
 	int32_t orphans = 0;
 	// Every owner the song holds, and whether a backup is one of theirs: by address once adopted, else by itself.
 	const auto heldBySong = [](auto matches) {
-		for (Output* list : {currentSong->live.media.first_output,
-		                     static_cast<Output*>(currentSong->live.media.first_hibernating_instrument)}) {
+		for (Output* list : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
 			for (Output* output = list; output != nullptr; output = output->next) {
 				if (matches(deluge::bridge::ParamHolder{output})) {
 					return true;
@@ -2400,8 +2398,7 @@ void checkAcquireAct() {
 		for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
 			collect(output);
 		}
-		for (Output* output = currentSong->live.media.first_hibernating_instrument; output != nullptr;
-		     output = output->next) {
+		for (Output* output = currentSong->live.parked.parked().head(); output != nullptr; output = output->next) {
 			collect(output);
 		}
 		std::ranges::sort(ids);

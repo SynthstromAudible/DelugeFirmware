@@ -90,8 +90,7 @@ std::optional<deluge::project::OwnerParamTarget> knobTargetIn(const deluge::mode
 
 /// The kit whose row @p drum is.
 ::Kit* kitOf(::Song& song, const ::Drum& drum) {
-	for (::Output* list :
-	     {song.live.media.first_output, static_cast<::Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (::Output* list : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (::Output* output = list; output != nullptr; output = output->next) {
 			if (output->type == OutputType::KIT && static_cast<::Kit*>(output)->drumWithId(*drum.id()) == &drum) {
 				return static_cast<::Kit*>(output);

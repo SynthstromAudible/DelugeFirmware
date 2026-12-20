@@ -1,5 +1,5 @@
 use deluge_base_events::{
-    FormatError, Hint, Piece, Site, Value, field, parse, render_json, render_text,
+    FormatError, Hint, Piece, Site, Value, event_name, field, parse, render_json, render_text,
 };
 
 fn site<'a>(format: &'a str, types: &'a [u8]) -> Site<'a> {
@@ -89,5 +89,29 @@ fn renders_json_with_field_names() {
     assert_eq!(
         render_json(&s, &5u32.to_le_bytes()),
         r#"{"channel":"storage","level":"info","text":"loaded 5 \"x\"","fields":{"count":5}}"#
+    );
+}
+
+#[test]
+fn an_event_is_named_by_its_formats_first_word() {
+    assert_eq!(
+        event_name("STREAM-BENCH-PHASE phase={phase}"),
+        Some("STREAM-BENCH-PHASE")
+    );
+    assert_eq!(event_name("MEM sram={sram}"), Some("MEM"));
+    assert_eq!(event_name("BOOT-MAIN-LOOP"), Some("BOOT-MAIN-LOOP"));
+    assert_eq!(event_name("loaded {} samples"), None);
+    assert_eq!(event_name("X y"), None);
+    assert_eq!(event_name("{n} BENCH"), None);
+    assert_eq!(event_name("BENCH{n}"), None);
+    assert_eq!(event_name(""), None);
+}
+
+#[test]
+fn json_names_the_event_after_its_level() {
+    let s = site("BENCH-DONE cases={cases}", &[3]);
+    assert_eq!(
+        render_json(&s, &7u32.to_le_bytes()),
+        r#"{"channel":"storage","level":"info","event":"BENCH-DONE","text":"BENCH-DONE cases=7","fields":{"cases":7}}"#
     );
 }

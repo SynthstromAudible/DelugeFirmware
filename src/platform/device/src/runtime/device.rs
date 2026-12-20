@@ -31,6 +31,10 @@ const FAULT_RUST_PANIC: u32 = 0xD;
 /// Set by the first panic, so a panic raised while reporting one doesn't draw over it.
 static PANICKED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
+/// Set while a panic's message is written: a panic raised by writing it (a message whose formatting panics) is not
+/// written, or the handler would recurse until the stack ran out.
+static REPORTING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
     // Where the panic machinery was entered from, and the stack to walk for the rest of the chain.
@@ -41,10 +45,12 @@ fn panic(_info: &PanicInfo) -> ! {
         core::arch::asm!("mov {}, lr", out(reg) lr, options(nomem, nostack, preserves_flags));
         core::arch::asm!("mov {}, sp", out(reg) sp, options(nomem, nostack, preserves_flags));
     }
-    // Never unwind across the `extern "C"` boundary. Print straight to RTT, not through `log`:
-    // release builds compile `log`'s levels out, which made every device panic silent.
-    #[cfg(feature = "rtt")]
-    rtt_target::rprintln!("PANIC: {}", _info);
+    // Never unwind across the `extern "C"` boundary. Write the message as a panic frame: before the MMU is on it is
+    // dropped and counted.
+    if !REPORTING.swap(true, core::sync::atomic::Ordering::Relaxed) {
+        crate::trace::panic(_info);
+        REPORTING.store(false, core::sync::atomic::Ordering::Relaxed);
+    }
     // And on the pads, like a C++ freeze or a CPU fault, so a panic is legible with no probe
     // attached. Drawn by polling, so it works from any context, the render's included.
     if !PANICKED.swap(true, core::sync::atomic::Ordering::Relaxed) {
@@ -156,28 +162,31 @@ async fn stream_bootstrap() {
 /// Called from the binary's `main`, which the HAL reset handler enters with the caches and MMU
 /// off and the stacks set up.
 pub fn start() -> ! {
-    // The RTT channel first, so the fault reporter can write to the probe from the first
-    // instruction. The ring buffer + control block live in uncached SRAM (.rtt_buffer /
-    // rza1-rt's link_rtt.x).
+    // The event ring's channel first: its writer drops frames until `trace::ready()`. The ring buffer + control block
+    // live in uncached SRAM (.rtt_buffer / rza1-rt's link_rtt.x).
     #[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
     {
+        // Down 0 takes the host's level lines (`L <hash> <level>`). The two buffers total the rig harness image's
+        // 16,320 bytes, which the RTT region holds with one up and one down channel.
         let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 16384, name: "Terminal", section: ".rtt_buffer" } }
+            up: { 0: { size: 16288, name: "deluge-events", section: ".rtt_buffer" } }
+            down: { 0: { size: 32, name: "Terminal", section: ".rtt_buffer" } }
             section_cb: ".rtt_buffer"
         };
-        rtt_target::set_print_channel(channels.up.0);
+        crate::trace::init(channels.up.0);
+        crate::trace::channels::set_input_channel(channels.down.0);
     }
-    // The rig harness also takes the host's script gestures, on down channel 0. Its up channel is
+    // The rig harness takes the host's script gestures and level lines on down channel 0. Its up channel is
     // 1 KB and a cache line smaller than the default's, so both channels fit the RTT region sized to
     // the default's one buffer (`linker/memory_rtt.x`).
     #[cfg(feature = "rig-harness")]
     {
         let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 15296, name: "Terminal", section: ".rtt_buffer" } }
+            up: { 0: { size: 15296, name: "deluge-events", section: ".rtt_buffer" } }
             down: { 0: { size: 1024, name: "Terminal", section: ".rtt_buffer" } }
             section_cb: ".rtt_buffer"
         };
-        rtt_target::set_print_channel(channels.up.0);
+        crate::trace::init(channels.up.0);
         crate::peripherals::rig_harness::set_input_channel(channels.down.0);
     }
 
@@ -193,13 +202,16 @@ pub fn start() -> ! {
     unsafe { crate::peripherals::flash::seal_xip_window() };
     // The cycle counter the app measures its render with, before anything reads it.
     crate::services::enable_cycle_counter();
+    // The event ring writes from now on: the MMU is on (until then an unaligned copy faults) and embassy-time, its
+    // clock, runs (`rza1_hal::init` started it).
+    #[cfg(feature = "rtt")]
+    crate::trace::ready();
 
     // The logger only now, with the MMU on. Until then all memory is strongly ordered and an
     // unaligned access faults, and formatting may read unaligned: built for size, LLVM lowers
     // `core::fmt`'s template reads to `__aeabi_uread4`, a plain `ldr`. With no logger set, the
     // `log` macros return before formatting, so the HAL's own pre-MMU lines are dropped, not run.
-    #[cfg(feature = "rtt")]
-    rtt_target::init_logger_with_level(log::LevelFilter::Debug);
+    crate::trace::log_backend::install();
     log::info!("deluge-rust: boot — Rust/Embassy BSP for RZ/A1L");
     log::info!("deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
 
@@ -341,6 +353,12 @@ pub fn start() -> ! {
         // Applies the host's script gestures on the rig.
         #[cfg(feature = "rig-harness")]
         spawner.spawn(crate::peripherals::rig_harness::input_task().unwrap());
+        // The event stream's heartbeat.
+        #[cfg(feature = "rtt")]
+        spawner.spawn(heartbeat_task().unwrap());
+        // The host's level lines on down 0 (the rig harness's input task reads them in its images).
+        #[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
+        spawner.spawn(crate::trace::channels::level_task().unwrap());
         // A bench image never starts the app (the bench always runs in one): this task blanks the
         // panel and the pads, then parks. It owns the panel, so `oled_render` is not spawned, and
         // no task that reaches the app is.
@@ -425,6 +443,17 @@ async fn app_task() {
     core::future::pending::<()>().await
 }
 
+/// Every 4 s, a heartbeat: a late reader checks its ELF and re-anchors its clock, and a quiet stream still reports
+/// drops.
+#[cfg(feature = "rtt")]
+#[embassy_executor::task]
+async fn heartbeat_task() {
+    loop {
+        embassy_time::Timer::after_secs(4).await;
+        crate::trace::heartbeat();
+    }
+}
+
 /// Turns off everything a bench image would otherwise leave lit, then parks without starting the
 /// app.
 ///
@@ -468,10 +497,8 @@ async fn bench_park() {
     oled::send_frame(&fb).await;
     oled_display_off().await;
 
-    // Raw, like the bench's own lines: `log` prefixes a level and module path, and the host tools
-    // match this line from its start.
-    #[cfg(feature = "rtt")]
-    rtt_target::rprintln!("bench: parked, pads/LEDs/OLED off");
+    // tools/dsp_bench.py waits for this event (by its first word) before the probe detaches.
+    log::info!(target: "bench", "BENCH-PARKED pads, LEDs and OLED off");
     core::future::pending::<()>().await
 }
 

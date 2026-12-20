@@ -1021,8 +1021,8 @@ void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	                                              static_cast<uint8_t>(f.bounds().h)};
 
 	// The zoom slide (`PadLEDs::renderZoom`), over the main pads alone. It starts from the last settled frame and
-	// slides to the new view's bare waveform (`renderFullScreen` into the other `imageStore` half), drawn here into a
-	// grid of its own; the markers and the playhead come back with the settled frame after it.
+	// slides to the new view's bare waveform (`origin/main`'s `renderFullScreen` into the other `imageStore` half),
+	// drawn here into a grid of its own; the markers and the playhead come back with the settled frame after it.
 	if (zoom_pending_.has_value()) {
 		const ui::gfx::grid::ZoomParams params = *zoom_pending_;
 		zoom_pending_.reset();

@@ -1,6 +1,7 @@
 /// @file
 /// @brief The session scene's MIDI learn (held LEARN, or the song menu's) and the song menu's macros mode.
 
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/session/session_scene.h"
@@ -187,6 +188,7 @@ Result SessionScene::learn_track_input(const bind::SessionClipFact& clip, bool o
 	ctx.addresses.clip = clip.clip;
 	ctx.addresses.track = project::TrackAddress{.output_id = clip.output_id};
 	context_menu::context_menu_scene().open(ctx);
+	context_menu::context_menu_scene().grey_rows(rows_not_showing(project::TrackId{clip.output_id}));
 	Result r = handled();
 	(void)r.actions.push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,

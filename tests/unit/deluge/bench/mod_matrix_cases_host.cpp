@@ -27,6 +27,10 @@ void SlotRecordCase::setup(std::size_t /*n*/) {
 }
 void SlotRecordCase::block(std::size_t /*n*/) {
 }
+void ParamStoreWriteHeldCase::setup(std::size_t /*n*/) {
+}
+void ParamStoreWriteHeldCase::block(std::size_t /*n*/) {
+}
 void OutputRecordCase::setup(std::size_t /*n*/) {
 }
 void OutputRecordCase::block(std::size_t /*n*/) {

@@ -70,6 +70,12 @@ void learnCc(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t cc,
 /// @return The arm flash's phase, for the legacy pad code: on, armed clips show dark.
 [[nodiscard]] bool armFlashOn();
 
+/// @brief PLAY's alert for a culled voice, which the global controls start on their next tick.
+void requestPlayAlert();
+
+/// @return Whether the global controls asked for stem export's DONE menu since the last call.
+[[nodiscard]] bool takeDoneStemExport();
+
 void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
                            deluge::ui::scenes::services::GlobalControls* controls,
                            deluge::ui::scenes::services::MidiLearn* learn);

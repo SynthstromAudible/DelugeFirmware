@@ -255,10 +255,16 @@ PadRegions GuestSurfaceSet::take_root_redraws() {
 	const PadRegions owned = owned_regions();
 	const int32_t rows = std::min<int32_t>(g.dims().rows, kDisplayHeight);
 	const int32_t cols = std::min<int32_t>(g.dims().cols(), kDisplayWidth + kSideBarWidth);
-	// The first look, as the menu opens over the root view: legacy has just drawn every pad the menu leaves.
-	const bool first = !rootSeen_.has_value();
-	if (first) {
+	// The first look, as the menu opens over the root view: the pads hold what legacy drew there as it opened, from the
+	// grid the root scene had drawn before the tick that opened the menu. That tick's own render (a learn flash put
+	// out by the press that opened it) has not reached them, so the first look compares against the pads themselves.
+	if (!rootSeen_.has_value()) {
 		rootSeen_.emplace();
+		for (int32_t y = 0; y < rows; y++) {
+			for (int32_t x = 0; x < cols; x++) {
+				(*rootSeen_)[y][x] = PadLEDs::image[y][x];
+			}
+		}
 	}
 	PadRegions redrawn = PadRegions::None;
 	for (int32_t x = 0; x < cols; x++) {
@@ -275,7 +281,7 @@ PadRegions GuestSurfaceSet::take_root_redraws() {
 			}
 		}
 	}
-	return first ? PadRegions::None : redrawn;
+	return redrawn;
 }
 
 bool GuestSurfaceSet::pair_owned(PadRegions owned, uint8_t pair_index) {

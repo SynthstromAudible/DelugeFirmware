@@ -346,8 +346,7 @@ InstrumentLoadDecision PresetLoadSession::decide(const InstrumentLoadRequest& re
 
 	// An instrument the song already holds.
 	if (!request.clone && target.existingInstrument != nullptr) {
-		const bool wasHibernating =
-		    isOnOutputList(target.existingInstrument, currentSong->live.media.first_hibernating_instrument);
+		const bool wasHibernating = currentSong->live.parked.is_parked(*target.existingInstrument);
 
 		if (availabilityRequirement == Availability::INSTRUMENT_UNUSED) {
 			if (!wasHibernating) {
@@ -410,8 +409,7 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 
 	// An old instrument the swap deleted leaves the listing too.
 	if (!isOnOutputList(instrumentToReplace_, currentSong->live.media.first_output)
-	    && !isOnOutputList(instrumentToReplace_, currentSong->live.media.first_hibernating_instrument)
-	    && hooks_.instrumentGone != nullptr) {
+	    && !currentSong->live.parked.is_parked(*instrumentToReplace_) && hooks_.instrumentGone != nullptr) {
 		hooks_.instrumentGone(instrumentToReplace_);
 	}
 

@@ -47,6 +47,7 @@
 #include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/menu/walk.h"
+#include "ui/scenes/services/menu_entry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/encoder_acceleration.h"
@@ -349,6 +350,8 @@ public:
 	/// Exposed for specs and for the range picker (which has to see `range_picker_pending`);
 	/// nothing outside may write it.
 	const MenuState& state() const { return st_; }
+	/// @brief The menu entry: the kit global-FX latch and what an open does.
+	services::MenuEntry& entry() { return entry_; }
 	/// @brief The state, writable: for specs that file a mailbox the way a node would.
 	MenuState& state_for_spec() { return st_; }
 
@@ -636,6 +639,9 @@ private:
 	void apply_column_turn(deluge::ui::widgets::oled::OledFrame& f, std::span<const Node* const> kids);
 
 	MenuState st_{};
+	/// The menu entry's latch and open decisions: beside `st_`, not in it, as an open resets `st_` and the latch
+	/// outlives opens.
+	services::MenuEntry entry_{};
 #ifdef DELUGE_HOST
 	/// What the last `after_render` drained, in order (`drain_trace`).
 	std::array<DrainBand, 9> drain_trace_{};

@@ -604,7 +604,7 @@ bool automated_at(::Song& song, const project::ParamAddress& address) {
 		return false;
 	}
 	const project::DocAutoParam* doc =
-	    lane->kind == params::Kind::PatchCable ? doc_of(*lane) : lane->collection->findDocParamForKey(lane->param_id);
+	    lane->kind == params::Kind::PatchCable ? doc_of(*lane) : lane->collection->readDocParamForKey(lane->param_id);
 	return doc != nullptr && !doc->nodes().empty();
 }
 

@@ -47,8 +47,8 @@ NON_UI = (
 
 # The `scenes-no-root-ui` row's alternatives, named rather than inlined so `--audit-symbols` can
 # check that each one is a symbol the source actually has. Every entry below was taken from an
-# `extern <T> <name>;` declaration in `src/deluge/gui/views/*.h`, `src/deluge/gui/ui/**/*.h` or
-# `src/deluge/gui/context_menu/*.h` whose type is a `UI` subclass -- i.e. from the declarations,
+# `extern <T> <name>;` declaration in `src/deluge/gui/views/*.h` or `src/deluge/gui/ui/**/*.h`
+# whose type is a `UI` subclass -- i.e. from the declarations,
 # not from memory.
 #
 # The legacy `View` global has a row of its own, `no-view-global`, which matches its declaration rather than the
@@ -93,16 +93,14 @@ STEM_EXPORT_PROCESS_CALLS = (
     "stopStemExportProcess",
     "abortStemExportProcess",
 )
-# The `scenes-no-legacy-waveform` row's alternative, named here for the same reason
-# `ROOT_UI_GLOBALS` is: `--audit-symbols` checks it is a global the source really declares, from its
-# `extern` declaration: `extern WaveformRenderer waveformRenderer` (`gui/waveform/waveform_renderer.h`).
+# The `scenes-no-legacy-waveform` row's alternative: legacy's waveform renderer, which drew into `PadLEDs`'
+# images. `gui-gaps-transitions` keeps it out of `src` and `tests`, so `--audit-symbols` has nothing of it to
+# audit; this row keeps the scenes and the toolkit from growing one.
 #
 # The waveform's arithmetic (columns, peaks, scroll and zoom) is `src/ui/views/waveform/`'s, and its scan is
-# `model/sample/waveform_scan.h`'s, both of which `src/ui/scenes` may reach; the drawing into `PadLEDs`'
-# images stays in `gui/waveform/waveform_renderer.h`, which the scenes layer draws around through
-# `ui/widgets/grid/`. This row is what keeps the split split. It is a SYMBOL row for the same reason
-# `scenes-no-root-ui` is: `scenes-includes-gui` already forbids the header, so the way a regression
-# would actually be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
+# `model/sample/waveform_scan.h`'s, both of which `src/ui/scenes` may reach; the scenes draw it through
+# `ui/widgets/grid/`. It is a SYMBOL row for the same reason `scenes-no-root-ui` is: the way a regression
+# would be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
 LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
 # The legacy HID OUTPUT DRIVERS the `scenes-no-legacy-hid-drivers` row forbids -- the five
 # spellings by which legacy code lights an LED, arms a UI timer, or asks for a redraw. Named
@@ -344,6 +342,8 @@ SHELL_HOST_GLUE = (
     "src/deluge/gui/ui/shell_host/engine_host.h",
     "src/deluge/gui/ui/shell_host/guest_scenes.cpp",
     "src/deluge/gui/ui/shell_host/host_ports.h",
+    # The Indicators port's presenter: the one place the shell host writes the LEDs and the pads' indicators.
+    "src/deluge/gui/ui/shell_host/indicators.cpp",
     "src/deluge/gui/ui/shell_host/load_browsers.cpp",
     "src/deluge/gui/ui/shell_host/performance_root.cpp",
     "src/deluge/gui/ui/shell_host/ports.cpp",
@@ -1021,7 +1021,7 @@ RULES = [
         # No scene raises `Action::Kind::LockInput`. It is the shell's own
         # word (`ui/shell/scene.h`'s `Action` enum carries the warning), and the scenes library has
         # @warnings saying "must not, and does not" (`browser/browser_scene.h`,
-        # `marker/marker_scene.h`, `recorder/recorder_scene.h`, `overlay/count_in_scene.h`); this
+        # `marker/marker_scene.h`, `recorder/recorder_scene.h`); this
         # row is the mechanism behind them.
         #
         # A scene that takes the lock across an operation it cannot release from `on_exit` leaves the whole UI deaf.
@@ -1060,8 +1060,8 @@ RULES = [
         # * `src/ui/shell/scene.h` is excluded because it DEFINES `RepaintSurfaces` and is where
         #   `Scene::timer_repaints()`'s `{true, true}` base body lives. It declares no `Service`.
         #
-        # Still NOT `src/ui/scenes/**`: four SCENES (`ParamPopupScene`, `CountInScene`,
-        # `ScreensaverScene`, and the menu's own) legitimately claim `{.oled = true}` and have
+        # Still NOT `src/ui/scenes/**`: three SCENES (`ParamPopupScene`, `ScreensaverScene`, and
+        # the menu's own) legitimately claim `{.oled = true}` and have
         # `oled_paintable` standing behind them.
         #
         # REGEX. `return {.grid = true};` and `return {};` are SAFE (`RepaintSurfaces`' members
@@ -1166,6 +1166,107 @@ RULES = [
         "symbol",
         ADAPTER_UI_STACK_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",
+    ),
+    (
+        # A clip view's transition is the shell's, from the view's own source: nothing draws a frame into the pad
+        # driver's transition store.
+        "gui-gaps-clip-frames",
+        ("src/**",),
+        "symbol",
+        r"\b(clip_transition_frame|FrameUse|copy_image_into_store|renderAudioClipSidebar)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-clip-frames",
+        ("tests/**",),
+        "symbol",
+        r"\b(clip_transition_frame|FrameUse|copy_image_into_store|renderAudioClipSidebar)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        # The pad driver keeps no clip transition, zoom, scroll or fade of its own, and no waveform renderer draws
+        # into it: the shell plays them all.
+        "gui-gaps-transitions",
+        "src/**",
+        "symbol",
+        r"\b(session_transitions|WaveformRenderer|waveformRenderer|renderExplodeAnimation|renderClipExpandOrCollapse|renderAudioClipExpandOrCollapse|animatedRowGoingTo|explodeAnimationTargetUI|renderFade|recordTransitionBegin|getTransitionProgress|transitionTakingPlaceOnRow|renderZoom|renderNoteRowExpandOrCollapse|waveformColumns|sessionTransitionRow|padsIntoTransitionStore)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        # The tests' side, less the oracles that transcribe the legacy functions by name.
+        "gui-gaps-transitions",
+        (
+            "tests/**",
+            "tests/unit/ui/gfx/tween_oracle.h",
+            "tests/unit/ui/gfx/tween_spec.cpp",
+            "tests/unit/ui/gfx/clip_transition_spec.cpp",
+            "tests/unit/ui/gfx/contract_spec.cpp",
+            "tests/unit/ui/widgets/row_collapse_spec.cpp",
+            "tests/unit/ui/widgets/waveform_grid_spec.cpp",
+        ),
+        "symbol",
+        r"\b(session_transitions|WaveformRenderer|waveformRenderer|renderExplodeAnimation|renderClipExpandOrCollapse|renderAudioClipExpandOrCollapse|animatedRowGoingTo|explodeAnimationTargetUI|renderFade|recordTransitionBegin|getTransitionProgress|transitionTakingPlaceOnRow|renderZoom|renderNoteRowExpandOrCollapse|waveformColumns|sessionTransitionRow|padsIntoTransitionStore)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        # The type LEDs a track's type change leaves are an outcome the engine host presents through the Indicators
+        # port: nothing calls a forwarder for them.
+        "gui-gaps-output-blink",
+        ("src/deluge/**",),
+        "symbol",
+        r"\bblink_output_type\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-waveform-row",
+        ("src/deluge/**",),
+        "symbol",
+        r"\b(renderAsSingleRow|renderFullScreen)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-drain-alerts",
+        ("src/deluge/gui/ui/notify_drain.cpp",),
+        "symbol",
+        r"\b(notifyPlaybackBegun|playbackEnded|indicateAlertOnLed|notice_popup|StemExportFinished)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-resting-screen",
+        ("src/**",),
+        "symbol",
+        r"\bsession(DrawTempo|DrawRootNoteAndScale|ShowRootNoteAndScale|DisplayPotentialTempoChange)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-context-menu",
+        ("src/**",),
+        "symbol",
+        r"\b(audioInputSelector|AudioInputSelector|deluge::gui::ContextMenu)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-context-menu",
+        ("tests/**",),
+        "symbol",
+        r"\b(audioInputSelector|AudioInputSelector|deluge::gui::ContextMenu)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-menu-entry",
+        ("src/deluge/**",),
+        "symbol",
+        r"\bkitGlobalFxLatch\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        # The arranger's and the automation view's playheads are their scenes' frames: no root sends tick squares to
+        # the pad driver.
+        "gui-gaps-tick-squares",
+        ("src/deluge/gui/**",),
+        "symbol",
+        r"\b(send_tick_squares|setTickSquares|audio_clip_cursor|instrument_clip_cursor)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.
@@ -1306,7 +1407,6 @@ def load_baseline() -> dict[tuple[str, str], int]:
 # from). `--audit-symbols` reads each directory and checks each name really appears there.
 AUDITED_SYMBOLS = (
     ("scenes-no-root-ui", (*ROOT_UI_GLOBALS, *UI_STACK_CALLS), "src/deluge/gui"),
-    ("scenes-no-legacy-waveform", LEGACY_WAVEFORM_GLOBALS, "src/deluge/gui/waveform"),
     (
         "scenes-no-stem-export-process",
         STEM_EXPORT_PROCESS_CALLS,

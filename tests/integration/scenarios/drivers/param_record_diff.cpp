@@ -331,6 +331,15 @@ void tickLatch(ModelStackWithAutoParam* msap, std::span<const int32_t> positions
 	}
 }
 
+// Whether the script's take left @p lane as #5425's setLiveValue leaves a lane it records: its clip value
+// @p baseBefore, under the nodes the take wrote, and the last value recorded playing. An @p mpe value plays as a
+// temporary one, which only a player holds: in a set no player plays, the lane shows its clip value.
+bool leftClipValue(const ModelStackWithAutoParam& lane, int32_t baseBefore, bool mpe = false) {
+	const bool held = !mpe || lane.paramCollection->binding() != nullptr;
+	const int32_t played = held ? std::ranges::rbegin(script)->value : baseBefore;
+	return base_of(lane) == baseBefore && !lane.doc()->nodes().empty() && deluge::players::shownValue(lane) == played;
+}
+
 // What a recorded run left: the lane's nodes, base and played value.
 struct Take {
 	std::vector<ParamNode> nodes;
@@ -365,9 +374,9 @@ void clipCase(const char* name, ModelStackWithAutoParam* msap, Clip* clip, bool 
 	const uint32_t undoBefore = renderUndoCallsNow();
 	const uint32_t growthsBefore = renderNodeGrowthsNow();
 	recordScript(msap, clip->loopLength(), mpe);
-	if (base_of(*msap) != deluge::players::shownValue(*msap)) {
-		std::fprintf(io.err, "%s: base %ld, played %ld after recording\n", name, (long)base_of(*msap),
-		             (long)deluge::players::shownValue(*msap));
+	if (!leftClipValue(*msap, initial.base, mpe)) {
+		std::fprintf(io.err, "%s: base %ld (was %ld), played %ld after recording\n", name, (long)base_of(*msap),
+		             (long)initial.base, (long)deluge::players::shownValue(*msap));
 		probeFailed = true;
 	}
 	probeFailed |= renderLoggedUndo(undoBefore, name);
@@ -602,14 +611,24 @@ void shiftWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	probeFailed |= !kept;
 }
 
+// Set @p clip's length to @p length as the app does, in a step of its own: a lane write no step holds clears the
+// history, which the cases after undo in. @return Whether the length was set.
+bool setClipLength(InstrumentClip& clip, int32_t length) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetClipLength edit{*deluge::edits::clipAddressFor(clip), static_cast<uint32_t>(length)};
+	const ActionType type =
+	    length < clip.loopLength() ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
+	return deluge::edits::apply(ctx, edit,
+	                            deluge::edits::StepOpening{.type = type, .addition = ActionAddition::NOT_ALLOWED})
+	       == Error::NONE;
+}
+
 // The clip's length halved while a lane records: the node recorded past the new end is trimmed, and a value recorded
 // after is there. The length is set back after. Checked on stderr.
 void halveWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 300000000, len * 3 / 4);
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLength shorter{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len / 2)};
-	const bool applied = deluge::edits::apply(ctx, shorter, static_cast<Action*>(nullptr)) == Error::NONE;
+	const bool applied = setClipLength(*clip, len / 2);
 	renderBlockStart();
 	recordAt(lane, 600000000, len / 8);
 	const auto& nodes = lane->doc()->nodes();
@@ -618,8 +637,7 @@ void halveWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	const bool kept = applied && trimmed && valueAt(lane, len / 8, len / 2) == 600000000;
 	std::fprintf(io.err, "halve-while-recording: %s\n", kept ? "kept" : "LOST");
 	probeFailed |= !kept;
-	deluge::edits::SetClipLength back{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len)};
-	(void)deluge::edits::apply(ctx, back, static_cast<Action*>(nullptr));
+	(void)setClipLength(*clip, len);
 	renderBlockStart();
 }
 
@@ -628,17 +646,14 @@ void halveWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 void lengthWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 200000000, len / 4);
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetClipLength longer{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len * 2)};
-	const bool applied = deluge::edits::apply(ctx, longer, static_cast<Action*>(nullptr)) == Error::NONE;
+	const bool applied = setClipLength(*clip, len * 2);
 	renderBlockStart();
 	recordAt(lane, -500000000, len * 3 / 2);
 	const bool kept =
 	    applied && valueAt(lane, len / 4, len * 2) == 200000000 && valueAt(lane, len * 3 / 2, len * 2) == -500000000;
 	std::fprintf(io.err, "length-while-recording: %s\n", kept ? "kept" : "LOST");
 	probeFailed |= !kept;
-	deluge::edits::SetClipLength back{*deluge::edits::clipAddressFor(*clip), static_cast<uint32_t>(len)};
-	(void)deluge::edits::apply(ctx, back, static_cast<Action*>(nullptr));
+	(void)setClipLength(*clip, len);
 	renderBlockStart();
 }
 
@@ -980,16 +995,17 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	// The song's set plays from its track player while the arrangement records, as on the device: the latch the script
 	// takes is the player's (a set no player plays has no transient state)
 	deluge::players::playBlock(*song);
+	const int32_t baseBefore = base_of(*msap);
 	recordScript(msap, 0, false);
 	probeFailed |= renderLoggedUndo(undoBefore, "song-global");
 	probeFailed |= renderGrewNodes(growthsBefore, "song-global");
 	dumpParam("after-record", msap);
 
-	// The engine edit method also writes the owner's DOM store scalar, so save can read the store. After the recorded
-	// edits, the store's base must equal the engine cursor. To stderr so the stdout baseline is unaffected.
-	if (base_of(*msap) != deluge::players::shownValue(*msap)) {
-		std::fprintf(io.err, "PHASE1 FAIL: store current_value=%ld != engine currentValue=%ld\n", (long)base_of(*msap),
-		             (long)deluge::players::shownValue(*msap));
+	// The take leaves the clip value under the automation it records, and plays the last value recorded. To stderr so
+	// the stdout baseline is unaffected.
+	if (!leftClipValue(*msap, baseBefore)) {
+		std::fprintf(io.err, "PHASE1 FAIL: store base=%ld (was %ld), played %ld after recording\n",
+		             (long)base_of(*msap), (long)baseBefore, (long)deluge::players::shownValue(*msap));
 		return 3;
 	}
 

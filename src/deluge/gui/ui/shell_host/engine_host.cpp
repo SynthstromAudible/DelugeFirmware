@@ -11,9 +11,9 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/indicators.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
@@ -50,6 +50,7 @@
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/follow.h"
+#include "ui/scenes/services/output_type_leds.h"
 #include "util/functions.h"
 #include <etl/string.h>
 
@@ -342,10 +343,20 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		if (blink == nullptr) {
 			return;
 		}
-		blink_output_type(static_cast<OutputType>(blink->output_type),
-		                  blink->clip == base::notify::kNoId || currentSong == nullptr
-		                      ? nullptr
-							  : currentSong->clipForId(blink->clip));
+		const ::Clip* const clip = blink->clip == base::notify::kNoId || currentSong == nullptr
+		                               ? nullptr
+		                               : currentSong->clipForId(blink->clip);
+		std::optional<::deluge::ui::scenes::services::OutputTypeClip> shown;
+		if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
+			const auto& ic = static_cast<const InstrumentClip&>(*clip);
+			shown = ::deluge::ui::scenes::services::OutputTypeClip{.instrument = true,
+			                                                       .on_keyboard = ic.onKeyboardScreen,
+			                                                       .in_scale_mode = ic.inScaleMode,
+			                                                       .kit = ic.output->type == OutputType::KIT,
+			                                                       .wrap_editing = ic.wrapEditing};
+		}
+		indicators().show_output_type(::deluge::ui::scenes::services::output_type_leds(
+		    trackKindOf(static_cast<OutputType>(blink->output_type)), shown));
 		return;
 	}
 	case OutcomeKind::SyncScalingChanged:

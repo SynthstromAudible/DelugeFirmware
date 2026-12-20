@@ -266,8 +266,7 @@ void letGoOfSong(Song* song) {
 		sound.letGoWithSong = true;
 		anyMarked = true;
 	};
-	for (Output* first :
-	     {song->live.media.first_output, static_cast<Output*>(song->live.media.first_hibernating_instrument)}) {
+	for (Output* first : {song->live.media.first_output, song->live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type == OutputType::SYNTH) {
 				mark(*static_cast<SoundInstrument*>(output));
@@ -2551,8 +2550,7 @@ void retire(Song* song) {
 #endif
 	handOver(RetireRequest{.song = song}, song, [](void* p) {
 		auto* s = static_cast<Song*>(p);
-		for (Output* first :
-		     {s->live.media.first_output, static_cast<Output*>(s->live.media.first_hibernating_instrument)}) {
+		for (Output* first : {s->live.media.first_output, s->live.parked.parked().head()}) {
 			for (Output* output = first; output != nullptr; output = output->next) {
 				checkLetGoBeforeDestroy(output, nullptr);
 			}

@@ -660,6 +660,54 @@ class TreeLock(unittest.TestCase):
             self.assertEqual(held, [True])
 
 
+class CurrentDatabase(unittest.TestCase):
+    """current_database(): a tree's compile database as its build would have it now. A gate that read it before a
+    changed CMakeLists.txt regenerated it would check against the build before: a file new since has no entry."""
+
+    def test_the_tree_regenerates_holding_its_lock_before_the_database_is_read(self):
+        with tempfile.TemporaryDirectory() as tree:
+            database = Path(tree) / "compile_commands.json"
+            database.write_text("[]")
+            seen = []
+
+            def run(command, **kwargs):
+                with open(Path(tree) / ".build.lock", "w") as other:
+                    try:
+                        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        locked = False
+                    except BlockingIOError:
+                        locked = True
+                seen.append((command, locked))
+                database.write_text('[{"file": "new.cpp"}]')
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with mock.patch.object(ts, "cmake_of", return_value="cmake"):
+                self.assertEqual(
+                    ts.current_database(database, run), [{"file": "new.cpp"}]
+                )
+            self.assertEqual(
+                seen,
+                [(["cmake", "--build", tree, "--target", "build.ninja"], True)],
+            )
+
+    def test_a_missing_database_says_to_configure(self):
+        with tempfile.TemporaryDirectory() as tree:
+            problem = ts.current_database(Path(tree) / "compile_commands.json")
+        self.assertIn("./dbt configure", problem)
+
+    def test_a_failed_regeneration_is_the_problem(self):
+        with tempfile.TemporaryDirectory() as tree:
+            database = Path(tree) / "compile_commands.json"
+            database.write_text("[]")
+
+            def run(command, **kwargs):
+                return subprocess.CompletedProcess(command, 1, "", "CMake Error: x")
+
+            with mock.patch.object(ts, "cmake_of", return_value="cmake"):
+                problem = ts.current_database(database, run)
+        self.assertIn("CMake Error: x", problem)
+
+
 class ModuleBuild(unittest.TestCase):
     """build_modules(): each checked entry's module map, then the modules the maps name: by path where ninja names the
     path (std's, which belong to no target), else by the target whose objects make them (a library's)."""

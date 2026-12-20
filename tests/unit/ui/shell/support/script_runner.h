@@ -92,11 +92,7 @@ using deluge::ui::shell::ShellConfig;
 ///     with `Shell::set_services`, which is what an application's own boot does. See
 ///     `tests/integration/ui/scenes/support/real_services.h`'s `RealServices` for the shape.
 ///   * `before_tick` -- run immediately before each `Shell::tick`, with that tick's clock. The stand-in for a model
-///     that moves on its own: `overlay::CountInScene` is a **poll** of `playbackHandler.count_in_visual()`
-///     (`ui/scenes/overlay/count_in_scene.h`), and the only thing that moves that number is
-///     `PlaybackHandler::actionSwungTick`'s count-in branch, which needs a running `AudioEngine` a spec process does
-///     not have. `tests/integration/ui/scenes/count_in_spec.cpp` writes the field directly for the same reason; this is
-///     that, at level 2.
+///     that moves on its own, such as a transport field only a running `AudioEngine` would move.
 struct RunOptions {
 	/// Milliseconds between successive `Shell::tick` calls.
 	uint32_t tick_ms = 10;
@@ -293,10 +289,10 @@ inline std::optional<uint8_t> encoder_index_of(const BoardProfile& profile,
 inline std::optional<deluge::base::notify::Dirty> dirty_by_name(std::string_view name) {
 	using deluge::base::notify::Dirty;
 	static constexpr const char* kNames[] = {
-	    "GridMain",    "GridSidebar",    "Oled",        "ClipContent",        "NoteRows",
-	    "SampleReady", "PlaybackState",  "SongSwapped", "OutputChanged",      "ParamAutomation",
-	    "ModTarget",   "SelectedDrum",   "MidiLearn",   "StemExportFinished", "RowColours",
-	    "FillMode",    "ClipNavigation", "ClipArming",  "ViewLeds",           "PlayedAutomation",
+	    "GridMain",      "GridSidebar",        "Oled",          "ClipContent",     "NoteRows",       "SampleReady",
+	    "PlaybackState", "SongSwapped",        "OutputChanged", "ParamAutomation", "ModTarget",      "SelectedDrum",
+	    "MidiLearn",     "StemExportFinished", "RowColours",    "FillMode",        "ClipNavigation", "ClipArming",
+	    "ViewLeds",      "PlayedAutomation",   "TickSquares",   "CountIn",
 	};
 	static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Dirty::Count));
 	for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); i++) {

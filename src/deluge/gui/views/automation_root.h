@@ -22,7 +22,6 @@
 ///        the view asks of it. Each question is a free function (the root view is a `ShellRootView`, a template that
 ///        takes no members of its own).
 
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "project/owner_plugin.h"
@@ -92,12 +91,6 @@ extern AutomationRootView automationView;
 [[nodiscard]] RootUI& automation_root_view();
 /// @brief Whether @p ui is the automation view.
 [[nodiscard]] bool automation_is(const UI* ui);
-/// @brief The scene's main pads for a transition, written into its store rows @p image (with their occupancy
-///        @p occupancy): as the scene draws them now, or as it would draw them opened on the current clip when the
-///        view is not the root yet. It draws no undefined-area grey: past the clip's end the param editor shows the
-///        lane's value now, as `main`'s transitions draw it.
-void automation_transition_pads(deluge::ui::gfx::Color (*image)[kDisplayWidth + kSideBarWidth],
-                                uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]);
 /// @}
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)

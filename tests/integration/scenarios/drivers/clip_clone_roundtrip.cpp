@@ -357,7 +357,7 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 						uint32_t cid = kClone->id();
 						check(cid != 0, "kit clone: the runtime clip carries a durable id");
 						deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*kClone->output->id());
-						deluge::project::DocParamManager* mgr = song->project.backed_params.find(owner, cid);
+						const deluge::project::DocParamManager* mgr = song->project.backed_params.find(owner, cid);
 						check(mgr != nullptr && unpatchedStore(*mgr).has_value(),
 						      "kit clone: doc() relocated clip-level FX into the tree (not the fallback)");
 						if (mgr != nullptr && unpatchedStore(*mgr).has_value()) {

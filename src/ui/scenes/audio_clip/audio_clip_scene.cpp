@@ -33,6 +33,7 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 
 #include "base/notify/notice_queue.h"
@@ -250,6 +251,10 @@ bool AudioClipScene::on_enter(const SceneId& id) {
 	// Nor a slide: the view opens settled, with nothing on the pads yet to slide from.
 	finish_slides();
 	slides_.forget();
+	// Nor a scroll: legacy's `renderOLED` on opening set the name's side-scrollers up afresh, so a name too wide starts
+	// at its start and pauses, whatever the last visit left.
+	name_scroll_ = {};
+	info_scroll_ = {};
 	focus_regained();
 	return true;
 }
@@ -343,6 +348,12 @@ bool AudioClipScene::scrollable_and_zoomable() const {
 // Input
 
 Result AudioClipScene::handle(const UiEvent& event, const UiContext& ctx) {
+	// Under a clip transition into the view or out of it, the view takes no press or turn, as legacy's modes made it.
+	if (deluge::ui::scenes::services::transition_refuses(ports_, event)) {
+		Result taken;
+		taken.handled = true;
+		return taken;
+	}
 	const int32_t before_scroll = timeline_.x_scroll;
 	const uint32_t before_zoom = timeline_.x_zoom;
 	// `maybeStartShortcutOverview` and `stopShortcutOverview` run first in the arms that call them.
@@ -1335,7 +1346,8 @@ void AudioClipScene::paint_main(GridFrame& main, GridFrame& retry_frame) {
 		return;
 	}
 	// `renderOneCol`'s coloured arm: `rgb` is engaged on this call site (`AudioClipView::renderMainPads`), so
-	// `brightness` is 256 (`waveform_renderer.cpp`). Then the "grey regions + flashing columns" loop over it.
+	// `brightness` is 256 (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`). Then the "grey regions +
+	// flashing columns" loop over it.
 	const deluge::ui::views::grid::ClipMarkers markers = present_markers();
 	deluge::ui::views::grid::waveform(main, present_waveform(*wf, markers, clip_fact->reversed),
 	                                  deluge::ui::widgets::grid::kWaveformBarBrightnessColoured, present_colour());

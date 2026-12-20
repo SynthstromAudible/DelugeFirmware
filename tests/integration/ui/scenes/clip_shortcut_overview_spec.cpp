@@ -28,6 +28,20 @@ namespace clip_overview = deluge::ui::scenes::spec::clip_overview;
 
 namespace {
 
+/// @brief The overview as main's `renderClipShortcutsOverview` drew it into the pad image: the colours, and every main
+///        pad occupied.
+void render_overview(Color image[][kDisplayWidth + kSideBarWidth],
+                     uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
+	Color colours[kDisplayHeight][kDisplayWidth]{};
+	deluge::gui::ui::clipShortcutsOverviewColours(colours);
+	for (int32_t y = 0; y < kDisplayHeight; y++) {
+		for (int32_t x = 0; x < kDisplayWidth; x++) {
+			image[y][x] = colours[y][x];
+			occupancyMask[y][x] = 64;
+		}
+	}
+}
+
 spec::OracleTable& table() {
 	return spec::OracleTable::named("clip_shortcut_overview");
 }
@@ -39,7 +53,7 @@ std::string differences(clip_overview::Case c, int32_t& lit) {
 	(void)clip_overview::set_up(c);
 	Color got[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 	uint8_t gotOccupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-	deluge::gui::ui::renderClipShortcutsOverview(got, gotOccupancy);
+	render_overview(got, gotOccupancy);
 	const std::string path = "overview/" + std::string{clip_overview::name_of(c)};
 	std::string bad;
 	lit = 0;
@@ -129,7 +143,7 @@ describe clip_shortcut_overview("the clip view's SHIFT shortcut overview paints 
 			(void)clip_overview::set_up(c);
 			Color got[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			uint8_t gotOccupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			deluge::gui::ui::renderClipShortcutsOverview(got, gotOccupancy);
+			render_overview(got, gotOccupancy);
 			return clip_overview::rgb_text(got[0][11]);
 		};
 		expect(arp_rate_pad(clip_overview::Case::KitAffectEntireUnlatched)).not_().to_equal(std::string{"0,0,0"});

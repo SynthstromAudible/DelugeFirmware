@@ -181,7 +181,7 @@ std::optional<Error> write_clip_value(::Song& song, const project::ParamAddress&
 		if (!lane) {
 			return Error::UNSPECIFIED;
 		}
-		if (landed != address || song.project.resolveParam(address) == nullptr) {
+		if (landed != address || song.project.read_param(address) == nullptr) {
 			return std::nullopt;
 		}
 		// A param whose changes undo never holds (tempo's, say) is written with no step, as its lane edit was
@@ -189,7 +189,7 @@ std::optional<Error> write_clip_value(::Song& song, const project::ParamAddress&
 	}
 	// A turn that leaves the value where it is (a knob at its range's end) writes nothing and opens no step, as a lane
 	// edit records no unchanged value
-	if (const project::DocAutoParam* lane = song.project.resolveParam(address);
+	if (const project::DocAutoParam* lane = song.project.read_param(address);
 	    lane != nullptr && project::clip_value(project::baseline_for(song.project, address), *lane) == value) {
 		// The reverb's sidechain reads its copies again on any write, as after a lane edit
 		if (const std::optional<bridge::LaneTarget> engine = bridge::lane_exact(song, address);
@@ -241,7 +241,7 @@ bool follows_automation(::Song& song, const project::ParamAddress& address) {
 	if (!playbackHandler.isEitherClockActive()) {
 		return false;
 	}
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.read_param(address);
 	if (lane == nullptr || lane->nodes().empty()) {
 		return false;
 	}
@@ -254,7 +254,7 @@ bool follows_automation(::Song& song, const project::ParamAddress& address) {
 /// range keeps what lies past it and the same value sent again changes nothing; a route's is clamped to its strength
 /// range. A lane of absolute nodes (tempo's) takes @p sent as it is.
 int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, int64_t sent) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.read_param(address);
 	const std::optional<bridge::LaneTarget> engine = bridge::lane_at(song, address);
 	if (lane == nullptr || lane->nodes().empty() || lane->absolute_nodes || !engine) {
 		return sent;
@@ -321,7 +321,7 @@ Error control_write_kit(::Song& song, uint32_t kit_output, uint32_t clip_id, con
 		                   && instruments::classic::is_cable_depth(write.address.id);
 		bool held = true;
 		(void)for_each_kit_drum(song, kit_output, clip_id, [&](uint32_t drum) {
-			held = held && (route || song.project.resolveParam(drum_address(drum)) != nullptr);
+			held = held && (route || song.project.read_param(drum_address(drum)) != nullptr);
 			return Error::NONE;
 		});
 		if (held) {
@@ -358,7 +358,7 @@ std::optional<int32_t> control_value(::Song& song, const project::ParamAddress& 
 			break;
 		}
 		// The control reads the layer it edits (#5425): the clip value, not what its automation plays now
-		if (const project::DocAutoParam* lane = song.project.resolveParam(address)) {
+		if (const project::DocAutoParam* lane = song.project.read_param(address)) {
 			const bool route =
 			    address.space == project::ParamSpace::ENGINE && instruments::classic::is_cable_depth(address.id);
 			return project::clamp_to(route ? project::kCableDepthRange : project::kFullRange,

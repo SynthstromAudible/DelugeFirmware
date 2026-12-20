@@ -15,20 +15,24 @@ Runs on the machine the J-Trace is plugged into (its trace data needs the probe'
      power cycle is needed if that fails (a watchdog reset does not clear them);
   4. find the PTM, funnel, ETF and TPIU from the ROM tables and program them: TPIU 4 bits, continuous
      formatting; ETF as a hardware FIFO; the PTM cycle-accurate, tracing only the given address ranges;
-  5. RAWTRACE START, run until an RTT line matches --until (by default the bench's `bench: parked`, after
+  5. RAWTRACE START, run until the RTT text matches --until (by default the bench's `BENCH-PARKED`, after
      which the device is dark) or the timeout, halt, stop the PTM and flush, RAWTRACE STOP, read every
      byte the probe holds;
   6. clear TRCMUX_SEL and check the flash reads again, resume the core, so a bench image stays parked dark,
      and close.
 
-The trace starts at the first RTT line, not at the entry, because that line is the proof that the loader has
+The trace starts at the first RTT bytes, not at the entry, because they are the proof that the loader has
 handed off and no longer reads the SPI flash, which the trace pins take; the app has run since the hand-off. A
-run that ends before the trace started (its --until or --fail-on line was the first, or no line came) is not a
+run that ends before the trace started (its --until or --fail-on matched the first bytes, or none came) is not a
 capture: it exits 3 as `no-trace`.
+
+The RTT bytes are the event stream's frames, undecoded: --until and --fail-on search the text a Rust log record or a
+panic carries in its frame, in a whole line or in the unfinished one. A C++ site's frame carries only its arguments,
+so no pattern can match a site.
 
 QSPI flash is never written: the image goes to RAM only.
 
-Output, in --out: trace.bin (the raw port bytes), rtt.txt (the target's RTT lines), meta.json (the
+Output, in --out: trace.bin (the raw port bytes), rtt.txt (the target's RTT text, undecoded), meta.json (the
 probe, the components found, the PTM register values used, the ranges and every DLL return code), and
 jlink.log (the DLL's own log).
 
@@ -59,8 +63,11 @@ from elf import Elf
 
 # SEGGER_RTT_CB with one up and one down buffer, the "SEGGER RTT" signature first.
 RTT_CONTROL_BLOCK_BYTES = 0x30
-DEFAULT_UNTIL = r"^bench: parked"
-DEFAULT_FAIL = (r"panicked at", r"^BENCH-ERROR")
+# The RTT bytes are the event stream's frames, read here undecoded. A Rust log record and a panic carry their text in
+# their frame, so these defaults search for it anywhere in a line; a C++ site carries only its arguments, so no pattern
+# finds one (BENCH-ERROR among them).
+DEFAULT_UNTIL = r"BENCH-PARKED"
+DEFAULT_FAIL = (r"panicked at",)
 
 
 class MemBus:
@@ -376,28 +383,36 @@ def main(argv: list[str] | None = None) -> int:
 
 
 class RttWatch:
-    """The target's RTT lines, matched against the --until and --fail-on patterns as they complete."""
+    """The target's RTT text, matched against the --until and --fail-on patterns: each line as it completes, and the
+    unfinished one after every read, since a frame of the event stream need not end a line."""
 
     def __init__(self, untils, fails) -> None:
         self.untils, self.fails = untils, fails
         self.lines: list[str] = []
         self.pending = ""
+        self.seen = False
         self.outcome: tuple[int, str] | None = None
+
+    def match(self, text: str) -> None:
+        if any(p.search(text) for p in self.fails):
+            self.outcome = (1, "fail")
+        elif any(p.search(text) for p in self.untils):
+            self.outcome = (0, "pattern")
 
     def poll(self, link: jlink.JLink) -> None:
         chunk = link.rtt_read()
         if not chunk:
             time.sleep(0.02)
             return
+        self.seen = True
         self.pending += chunk.decode("utf-8", "replace")
         while "\n" in self.pending and self.outcome is None:
             line, self.pending = self.pending.split("\n", 1)
             line = line.rstrip("\r")
             self.lines.append(line)
-            if any(p.search(line) for p in self.fails):
-                self.outcome = (1, "fail")
-            elif any(p.search(line) for p in self.untils):
-                self.outcome = (0, "pattern")
+            self.match(line)
+        if self.outcome is None and self.pending:
+            self.match(self.pending)
 
 
 def run(link, args, image, ranges, rtt_addr, out, meta, calls, finish) -> int:
@@ -414,15 +429,15 @@ def run(link, args, image, ranges, rtt_addr, out, meta, calls, finish) -> int:
     try:
         started = time.monotonic()
         link.rtt_start(rtt_addr)
-        # The app's first RTT line says the loader has handed off, so the SPI flash is no longer read:
+        # The app's first RTT bytes say the loader has handed off, so the SPI flash is no longer read:
         # only now may the trace pins take its pins.
         while (
-            not rtt.lines
+            not rtt.seen
             and rtt.outcome is None
             and time.monotonic() - started < args.timeout
         ):
             rtt.poll(link)
-        if rtt.lines and rtt.outcome is None:
+        if rtt.seen and rtt.outcome is None:
             link.halt()
             # The loader's last flash read can leave the flash selected, driving a pin the trace port is about to
             # take: deselect it first.
@@ -486,7 +501,8 @@ def run(link, args, image, ranges, rtt_addr, out, meta, calls, finish) -> int:
             print(f"capture: could not resume the core: {exc}", file=sys.stderr)
 
     (out / "trace.bin").write_bytes(bytes(trace))
-    (out / "rtt.txt").write_text("\n".join(rtt.lines) + ("\n" if rtt.lines else ""))
+    text = rtt.lines + ([rtt.pending] if rtt.pending else [])
+    (out / "rtt.txt").write_text("\n".join(text) + ("\n" if text else ""))
     meta["trace_bytes"] = len(trace)
     meta["rtt_lines"] = len(rtt.lines)
     meta["trace_started"] = path is not None

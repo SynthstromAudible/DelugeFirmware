@@ -64,7 +64,8 @@ pub fn field<'a>(site: &Site, bytes: &'a [u8], name: &str) -> Option<Value<'a>> 
     values.into_iter().nth(index)
 }
 
-fn json_string(out: &mut String, s: &str) {
+/// Appends @p s to @p out as a JSON string literal.
+pub fn json_string(out: &mut String, s: &str) {
     out.push('"');
     for c in s.chars() {
         match c {
@@ -88,6 +89,18 @@ fn json_value(out: &mut String, value: &Value) {
     }
 }
 
+/// The event a format (or a Rust `log` message) names: its first word, when that is capitals, digits and dashes and
+/// at least two characters long. Tools find events by it, as site ids change with every build.
+pub fn event_name(text: &str) -> Option<&str> {
+    let word = text.split(' ').next()?;
+    let mut chars = word.chars();
+    let first = chars.next()?;
+    (word.len() >= 2
+        && first.is_ascii_uppercase()
+        && chars.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-'))
+    .then_some(word)
+}
+
 /// The event as one JSON object: channel, level, rendered text and every argument by name (or index).
 pub fn render_json(site: &Site, bytes: &[u8]) -> String {
     let mut out = String::from("{\"channel\":");
@@ -100,6 +113,10 @@ pub fn render_json(site: &Site, bytes: &[u8]) -> String {
             .copied()
             .unwrap_or("?"),
     );
+    if let Some(name) = event_name(site.format) {
+        out.push_str(",\"event\":");
+        json_string(&mut out, name);
+    }
     out.push_str(",\"text\":");
     json_string(&mut out, &render_text(site, bytes));
     out.push_str(",\"fields\":{");

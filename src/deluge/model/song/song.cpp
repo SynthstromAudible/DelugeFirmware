@@ -60,6 +60,7 @@
 #include "model/edits/runtime_follow_ups.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/chain_params.h"
@@ -88,6 +89,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/note_spelling.h"
+#include "model/song/track_reconciler.h"
 #include "model/timeline_counter.h"
 #include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
@@ -165,7 +167,6 @@
 #include <etl/string.h>
 #include <hid/buttons.h>
 #include <stdint.h>
-#include <strings.h>
 
 import std;
 import deluge.dsp.core;
@@ -260,8 +261,7 @@ namespace {
 /// song as @p context.
 void drumRecordWritten(const uint32_t& id, void* context) {
 	auto& song = *static_cast<Song*>(context);
-	for (Output* const first :
-	     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (Output* const first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type != OutputType::KIT) {
 				continue;
@@ -323,8 +323,6 @@ Song::Song() {
 	anyOutputsSoloingInArrangement = false;
 
 	live.media.first_output = nullptr;
-	live.media.first_hibernating_instrument = nullptr;
-	live.media.hibernating_midi_instrument = nullptr;
 
 	persistentView.lastClipInstanceEnteredStartPos = -1;
 	persistentView.arrangerAutoScrollModeActive = false;
@@ -411,7 +409,7 @@ Song::~Song() {
 	deluge::channel::forget_recording_changes_of(*this); // nor what a take of it changed
 	deluge::channel::forget_dropped_clips();             // nor a discard of a clip it frees with itself
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
-	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
+	    || anySoundRegistered(live.parked.parked().head())) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
 	}
 
@@ -432,9 +430,7 @@ Song::~Song() {
 	deleteAllBackedUpParamManagers();
 
 	deleteAllOutputs(&live.media.first_output);
-	deleteAllOutputs((Output**)&live.media.first_hibernating_instrument);
-
-	deleteHibernatingMIDIInstrument();
+	live.parked.let_go_all(*this);
 }
 
 #include "host/chains/params.h"
@@ -541,11 +537,7 @@ void Song::setupDefault() {
 	takeSongBaselines();
 }
 
-/// Report a splice of this song's output or hibernation list to the structural-edit probe. Every splice runs inside an
-/// AudioExcludedSection, so the render never walks a half-relinked list. Only the current song's lists are walked by
-/// the render, so a splice to any other song (one being built by a load, or torn down at reclaim)
-/// is not counted. The MIDI mapping index offers only playing outputs' bindings, so a splice marks it stale.
-static void noteOutputListEdit(const Song* song) {
+void noteOutputListEdit(const Song* song) {
 	if (song == currentSong) {
 		deluge::noteStructuralEdit(deluge::StructuralContainer::OUTPUT_LIST);
 		deluge::markMappingIndexStale();
@@ -1487,6 +1479,12 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		// A drum read from a file is adopted before its element is read, and adopts what that read settles then.
 		deluge::bridge::adoptSoundState(
 		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, *this);
+		// What a load made of its ranges before the song held it (a synth preset read into a kit row: an end clamped to
+		// its sample's length, a file found in another folder) is what it plays, and its record takes that before the
+		// drum plays the record back below, which would build the ranges again without the files they hold.
+		for (int32_t s = 0; s < kNumSources; s++) {
+			sound->recordHeldRanges(s);
+		}
 		auto controls = deluge::bridge::controlsOf(*sound);
 		drum->writeDoc()->controls.write() = std::move(controls); // its knobs are its record's from now on
 	}
@@ -1554,6 +1552,13 @@ static_assert(!std::is_copy_constructible_v<Song> && !std::is_copy_assignable_v<
 static_assert(!std::is_copy_constructible_v<Kit> && !std::is_copy_assignable_v<Kit>);
 static_assert(!std::is_copy_constructible_v<AudioOutput> && !std::is_copy_assignable_v<AudioOutput>);
 
+void Song::claimOutputId(Output& output) {
+	if (!output.id().has_value()
+	    || (!readingFromFile_ && output.doc() == nullptr && project.output_structure.find(*output.id()) != nullptr)) {
+		output.setId(generateNewOutputId());
+	}
+}
+
 // Bind an output to its DOM-owned DocOutput in project.output_structure (mint an id only if it lacks one, as
 // assignMissingIds does via generateNewOutputId), seed the record from the engine output via
 // seedDocOutputIdentity(), and bind it to the song's model. Idempotent: an output already bound returns immediately, so
@@ -1565,15 +1570,15 @@ void Song::adoptOutput(Output* output) {
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // an output with its id now: an address may name it
-	// Outside this song's own read, an id another output's record already holds (a preset file that names one, which
-	// only a song's own outputs should) is not this output's: it gets one of its own, so two outputs never share a
-	// record. The song's read keeps its file's ids, except a second output the file names with one id (a song saved
-	// while two outputs shared a record).
+	// The song's read keeps its file's ids, except a second output the file names with one id (a song saved while two
+	// outputs shared a record).
 	const bool takenInRead =
 	    readingFromFile_ && output->id() && std::ranges::find(outputIdsRead_, *output->id()) != outputIdsRead_.end();
-	if (!output->id().has_value() || takenInRead
-	    || (!readingFromFile_ && project.output_structure.find(*output->id()) != nullptr)) {
+	if (takenInRead) {
 		output->setId(generateNewOutputId());
+	}
+	else {
+		claimOutputId(*output);
 	}
 	if (readingFromFile_) {
 		outputIdsRead_.push_back(*output->id());
@@ -2236,7 +2241,7 @@ loadOutput:
 				// docForParam/save read the same nodes). The tree store is seeded from what the file read into the
 				// engine set. Clips always have a durable id (ctor-minted), so relocate keyed by it.
 				if (std::optional<uint32_t> id = thisClip->id()) {
-					deluge::project::DocParamManager& mgr = project.clip_params.getOrCreate(*id);
+					deluge::project::DocParamManager& mgr = project.clip_params.write(*id);
 					relocateParamStoreToTree(unpatched, mgr,
 					                         {.model = &project, .owner = deluge::project::ClipId{*id}});
 				}
@@ -2263,7 +2268,7 @@ loadOutput:
 					relocate = true;
 				}
 				if (relocate) {
-					deluge::project::DocParamManager& mgr = project.backed_params.getOrCreate(instrOwner, clipKey);
+					deluge::project::DocParamManager& mgr = project.backed_params.write(instrOwner, clipKey);
 					const deluge::bridge::ParamStoreHandle handle{
 					    .model = &project,
 					    .owner = deluge::project::BackedParamKey{.owner = instrOwner, .clip_id = clipKey}};
@@ -2303,8 +2308,7 @@ loadOutput:
 								continue;
 							}
 							deluge::project::OwnerId drumOwner = deluge::project::OwnerId::drum(*drumId);
-							deluge::project::DocParamManager& dmgr =
-							    project.backed_params.getOrCreate(drumOwner, clipKey);
+							deluge::project::DocParamManager& dmgr = project.backed_params.write(drumOwner, clipKey);
 							const deluge::bridge::ParamStoreHandle drumHandle{
 							    .model = &project,
 							    .owner = deluge::project::BackedParamKey{.owner = drumOwner, .clip_id = clipKey}};
@@ -2505,7 +2509,7 @@ loadOutput:
 						MIDIParamCollection* midi = thisClip->paramManager.getMIDIParamCollection();
 						// Clips always have a durable id (ctor-minted), so relocate keyed by it.
 						if (std::optional<uint32_t> id = thisClip->id()) {
-							deluge::project::DocParamManager& mgr = project.clip_params.getOrCreate(*id);
+							deluge::project::DocParamManager& mgr = project.clip_params.write(*id);
 							mgr.midi_params = deluge::bridge::toDocMidiParams(*midi);
 							// A pre-V2.0 file's CCs interpolated: made good in the model, before the collection reads
 							// it
@@ -2768,8 +2772,7 @@ void Song::deleteSoundsWhichWontSound() {
 		}
 	}
 
-	deleteAllOutputs((Output**)&live.media.first_hibernating_instrument);
-	deleteHibernatingMIDIInstrument();
+	live.parked.let_go_all(*this);
 
 	// Can't delete the ones with no Clips, cos these might be needed by their ModControllables
 	deleteAllBackedUpParamManagersWithClips();
@@ -3650,25 +3653,44 @@ uint32_t Song::getTimePerTimerTickRounded() {
 void Song::addOutput(Output* output, bool atStart) {
 	deluge::model::RecordOperation operation{*this}; // the render reads the new output when the add ends
 
-	if (atStart) {
-		{
-			AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-			noteOutputListEdit(this);
-			output->next = live.media.first_output;
-			live.media.first_output = output;
-		}
-
-		persistentView.arrangementYScroll++;
-	}
-	else {
+	if (readingFromFile_) {
+		// The read lists its outputs as its file names them: its records' tracks are seeded from the list at its end
 		Output** prevPointer = &live.media.first_output;
-		while (*prevPointer) {
-			prevPointer = &(*prevPointer)->next;
+		if (!atStart) {
+			while (*prevPointer) {
+				prevPointer = &(*prevPointer)->next;
+			}
 		}
 		AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
 		noteOutputListEdit(this);
-		output->next = nullptr;
+		output->next = *prevPointer;
 		*prevPointer = output;
+	}
+	else {
+		// Its id first, by adoptOutput()'s rule: its track is named by it
+		if (output->doc() == nullptr && (!output->id() || project.output_structure.find(*output->id()) != nullptr)) {
+			output->setId(generateNewOutputId());
+		}
+		if (!live.parked.is_parked(*output)) {
+			live.parked.hand_in(*output);
+		}
+		{
+			const deluge::project::DefaultWriteScope record_scope{
+			    deluge::project::LaneWrite::Load}; // the track the list follows; the step that adds it holds it
+			deluge::project::Topology& topology = project.topology;
+			const deluge::project::TrackId id{*output->id()};
+			const std::size_t place = atStart ? 0 : topology.track_count();
+			if (topology.track(id) != nullptr) {
+				topology.move_track(id, place); // a track an edit made ahead of its output (writes::swap)
+			}
+			else {
+				(void)topology.add_track(deluge::bridge::track_of(*output), place);
+			}
+		}
+		deluge::model::reconcile_tracks(*this);
+	}
+	if (atStart) {
+		persistentView.arrangementYScroll++;
 	}
 
 	if (output->soloingInArrangementMode) {
@@ -3708,17 +3730,6 @@ int32_t Song::removeOutputFromMainList(
 	bool wasSoloing = output->soloingInArrangementMode;
 	bool seenAnyOtherSoloing = false;
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
-
-	if (stopAnyAuditioningFirst) { // See comment above.
-		output->stopAnyAuditioning(modelStack);
-	}
-	// A kit off the list holds its rows itself
-	if (output->type == OutputType::KIT) {
-		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(output));
-	}
-
 	// Remove the Output from the main list
 	Output** prevPointer;
 	int32_t outputIndex = 0;
@@ -3733,25 +3744,39 @@ int32_t Song::removeOutputFromMainList(
 		outputIndex++;
 	}
 
-	{
-		AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-		noteOutputListEdit(this);
-		*prevPointer = output->next;
+	const std::optional<deluge::project::TrackId> track =
+	    output->id() ? std::optional{deluge::project::TrackId{*output->id()}} : std::nullopt;
+	if (readingFromFile_ || !track || project.topology.track(*track) == nullptr) {
+		// The read's own list (its records are seeded at its end), or an output no track names
+		releaseFromList(*output, stopAnyAuditioningFirst);
+		{
+			AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
+			noteOutputListEdit(this);
+			*prevPointer = output->next;
+		}
+		deluge::model::note_list_built(*this);
+		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+	}
+	else {
+		// Its track goes: the list follows, and the output it lets go of is the caller's. A kit's rows are its own
+		// first, read from the track it leaves.
+		deluge::model::RecordOperation operation{*this};
+		releaseFromList(*output, stopAnyAuditioningFirst);
+		{
+			const deluge::project::DefaultWriteScope record_scope{
+			    deluge::project::LaneWrite::Load}; // the track the list follows; the step that removes it holds it
+			project.topology.remove_track(*track);
+		}
+		deluge::model::reconcile_tracks(*this);
+		(void)live.parked.unpark(*this, *output);
+		// The walk below goes on from the place the output left
+		prevPointer = &live.media.first_output;
+		for (int32_t i = 0; i < outputIndex && *prevPointer != nullptr; ++i) {
+			prevPointer = &(*prevPointer)->next;
+		}
 	}
 
-	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-
-	int32_t bottomYDisplay = -persistentView.arrangementYScroll;
-	int32_t topYDisplay = bottomYDisplay + getNumOutputs();
-
-	bottomYDisplay = std::max(0_i32, bottomYDisplay);
-	topYDisplay = std::min(kDisplayHeight - 1, topYDisplay);
-
-	int32_t yDisplay = outputIndex - persistentView.arrangementYScroll;
-
-	if (yDisplay - bottomYDisplay < topYDisplay - yDisplay) {
-		persistentView.arrangementYScroll--;
-	}
+	scrollArrangementAfterTrackLeft(outputIndex);
 
 	// If the removed Output was soloing, and we haven't yet seen any other soloing Outputs, we'd better check out
 	// the rest
@@ -3769,11 +3794,41 @@ allDone:
 	return outputIndex;
 }
 
+void Song::scrollArrangementAfterTrackLeft(int32_t outputIndex) {
+	int32_t bottomYDisplay = -persistentView.arrangementYScroll;
+	int32_t topYDisplay = bottomYDisplay + getNumOutputs();
+
+	bottomYDisplay = std::max(0_i32, bottomYDisplay);
+	topYDisplay = std::min(kDisplayHeight - 1, topYDisplay);
+
+	const int32_t yDisplay = outputIndex - persistentView.arrangementYScroll;
+
+	if (yDisplay - bottomYDisplay < topYDisplay - yDisplay) {
+		persistentView.arrangementYScroll--;
+	}
+}
+
 // Hibernates or deletes old one.
 // Any audio routine calls that happen during the course of this function won't have access to either the old or new
 // Instrument, because neither will be in the master list when they happen
 void Song::moveOutput(Output* output, int32_t direction) {
 	deluge::model::RecordOperation operation{*this}; // the render reads the new order when the move ends
+	deluge::project::Topology& topology = project.topology;
+	if (!readingFromFile_ && output->id()) {
+		const deluge::project::TrackId id{*output->id()};
+		const auto tracks = topology.tracks();
+		const auto at = std::ranges::find(tracks, id, &deluge::project::Track::id);
+		if (at != tracks.end()) {
+			const auto place = std::distance(tracks.begin(), at) + (direction >= 0 ? 1 : -1);
+			{
+				const deluge::project::DefaultWriteScope record_scope{
+				    deluge::project::LaneWrite::Load}; // the order the list follows; the step that moves it holds it
+				topology.move_track(id, static_cast<std::size_t>(std::max<std::ptrdiff_t>(place, 0)));
+			}
+			deluge::model::reconcile_tracks(*this);
+			return;
+		}
+	}
 	if (direction >= 0) {
 		Output** prevPointer = &live.media.first_output;
 		while (*prevPointer != output) {
@@ -3798,9 +3853,58 @@ void Song::moveOutput(Output* output, int32_t direction) {
 		lower->next = output->next;
 		output->next = lower;
 	}
+	deluge::model::note_list_built(*this); // the read's own order, or an output no track names
+}
+
+void Song::releaseFromList(Output& output, bool stopAuditioning) {
+	live.track_list.released.push_back(&output); // the reconciler lets go of it no second time
+	if (stopAuditioning) {
+		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		output.stopAnyAuditioning(setupModelStackWithSong(modelStackMemory, this));
+	}
+	// A kit off the list holds its rows itself
+	if (output.type == OutputType::KIT) {
+		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(&output));
+	}
+	// An audio track off the list monitors nothing: the track it records from renders itself
+	if (output.type == OutputType::AUDIO) {
+		static_cast<AudioOutput&>(output).letGoOfSource();
+	}
+}
+
+void Song::setupWokenOutput(Output& output) {
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	output.setupWithoutActiveClip(setupModelStackWithSong(modelStackMemory, this));
+	if (output.type == OutputType::AUDIO) {
+		static_cast<AudioOutput&>(output).takeUpSource(*this);
+	}
+	if (this == currentSong) {
+		output.resyncLFOs(); // synced LFOs roll even with no active clip
+	}
+}
+
+void Song::followReplacement(Output& old, Output& replacement, int32_t place) {
+	if (readingFromFile_ || place < 0 || !replacement.id()) {
+		return; // the read's records are seeded from its list at its end
+	}
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the tracks the list follows; the step that replaces holds them
+	deluge::project::Topology& topology = project.topology;
+	const deluge::project::TrackId id{*replacement.id()};
+	if (old.id() && old.id() != replacement.id()) {
+		topology.remove_track(deluge::project::TrackId{*old.id()});
+	}
+	if (topology.track(id) != nullptr) {
+		topology.move_track(id, static_cast<std::size_t>(place)); // made by the instances' swap
+	}
+	else {
+		(void)topology.add_track(deluge::bridge::track_of(replacement), static_cast<std::size_t>(place));
+	}
 }
 
 void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput) {
+	// The list held as this splices it: the records follow below, before the list's reconcile when the hold ends
+	deluge::model::TrackListHold hold{*this};
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // an instrument taking another's place adopts its records
 	// One structural change: no refresh runs while the old output is off the list and still holds the instances
@@ -3828,22 +3932,15 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 	}
 
 	// Remove the oldInstrument from the list of Instruments
-	Output** prevPointer;
-	for (prevPointer = &live.media.first_output; *prevPointer != oldOutput; prevPointer = &(*prevPointer)->next) {}
-	{
-		AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-		noteOutputListEdit(this);
-		newOutput->next = oldOutput->next;
-		*prevPointer = oldOutput->next;
-	}
+	const int32_t place = hold.take_out(*oldOutput);
 
 	Clip* favourClipForCloningParamManager = nullptr;
 
-	// The song's table follows each binding the runtime hands over below: the replacing instrument needs its id for
-	// that before it joins the model.
+	// The song's table follows each binding the runtime hands over below, and the records list the replacing instrument
+	// in the old one's place: both name it by the id it joins the model with, so it has that id from here on.
 	const bool tableFollows = !readingFromFile_ && oldOutput->id().has_value();
-	if (tableFollows && !newOutput->id()) {
-		newOutput->setId(generateNewOutputId());
+	if (!readingFromFile_) {
+		claimOutputId(*newOutput);
 	}
 	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldOutput);
 	// The kit replaced takes its hibernated drums with it (nothing can re-add its rows), and holds its rows itself
@@ -3983,12 +4080,9 @@ traverseClips:
 	// Properly do away with the oldInstrument
 	deleteOrAddToHibernationListOutput(oldOutput);
 
-	// Put the newInstrument into the master list
-	{
-		AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-		noteOutputListEdit(this);
-		*prevPointer = newOutput;
-	}
+	// Put the newInstrument into the master list, and its track in the records in the old one's place
+	hold.put_in(*newOutput, place);
+	followReplacement(*oldOutput, *newOutput, place);
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	// The replacing instrument joins the model as an added one does.
 	if (!readingFromFile_) {
@@ -4106,7 +4200,7 @@ void Song::moveInstrumentToHibernationList(Instrument* instrument) {
 	removeOutputFromMainList(instrument);
 
 	if (instrument->type == OutputType::MIDI_OUT) {
-		setHibernatingMIDIInstrument((MIDIInstrument*)instrument);
+		live.parked.keep_spare_midi(*static_cast<MIDIInstrument*>(instrument));
 	}
 	else {
 		addInstrumentToHibernationList(instrument);
@@ -4114,31 +4208,11 @@ void Song::moveInstrumentToHibernationList(Instrument* instrument) {
 }
 
 void Song::addInstrumentToHibernationList(Instrument* instrument) {
-	instrument->prepareForHibernationOrDeletion();
-	{
-		AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-		noteOutputListEdit(this);
-		instrument->next = live.media.first_hibernating_instrument;
-		live.media.first_hibernating_instrument = instrument;
-	}
-	instrument->setActiveClip(nullptr); // Just be sure!
-	instrument->inValidState = false;
+	live.parked.park(*this, *instrument);
 }
 
 void Song::removeInstrumentFromHibernationList(Instrument* instrument) {
-
-	// Remove the Instrument from the list of Instruments of this type
-	Instrument** prevPointer;
-	for (prevPointer = &live.media.first_hibernating_instrument; *prevPointer != instrument;
-	     prevPointer = (Instrument**)&(*prevPointer)->next) {
-		if (*prevPointer == nullptr) {
-			return; // Shouldn't be necessary, but better to safeguard
-		}
-	}
-
-	AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-	noteOutputListEdit(this);
-	*prevPointer = (Instrument*)instrument->next;
+	(void)live.parked.unpark(*this, *instrument);
 }
 
 void Song::deleteOrHibernateOutputIfNoClips(Output* output) {
@@ -4155,33 +4229,7 @@ void Song::deleteOrHibernateOutputIfNoClips(Output* output) {
 }
 
 void Song::deleteHibernatingInstrumentWithSlot(OutputType outputType, char const* name) {
-
-	// Remove the Instrument from the list of Instruments of this type
-	Instrument** prevPointer = &live.media.first_hibernating_instrument;
-	while (true) {
-		Instrument* instrument = *prevPointer;
-
-		if (instrument == nullptr) {
-			return; // Shouldn't be necessary, but better to safeguard
-		}
-
-		if (instrument->type == outputType) {
-
-			if (!strcasecmp(name, instrument->name.c_str())) {
-				{
-					AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-					noteOutputListEdit(this);
-					*prevPointer = (Instrument*)instrument->next;
-				}
-
-				deleteOutput(instrument);
-
-				return;
-			}
-		}
-
-		prevPointer = (Instrument**)&instrument->next;
-	}
+	live.parked.let_go_named(*this, outputType, name);
 }
 
 void Song::markAllInstrumentsAsEdited() {
@@ -4224,7 +4272,7 @@ Instrument* Song::getInstrumentFromPresetSlot(OutputType outputType, int32_t cha
 	}
 
 	if (searchHibernating) {
-		for (Output* thisOutput = live.media.first_hibernating_instrument; thisOutput; thisOutput = thisOutput->next) {
+		for (Output* thisOutput : live.parked.wakeable()) {
 			bool match = thisOutput->matchesPreset(outputType, channel, channelSuffix, name, dirPath);
 			if (match) {
 				return (Instrument*)thisOutput;
@@ -4780,32 +4828,8 @@ bool Song::isOutputActiveInArrangement(Output* output) {
 	        || (!getAnyOutputsSoloingInArrangement() && !output->mutedInArrangementMode));
 }
 
-void Song::setHibernatingMIDIInstrument(MIDIInstrument* newInstrument) {
-	deleteHibernatingMIDIInstrument();
-
-	live.media.hibernating_midi_instrument = newInstrument;
-}
-
-void Song::deleteHibernatingMIDIInstrument() {
-	if (live.media.hibernating_midi_instrument) {
-		void* toDealloc = dynamic_cast<void*>(live.media.hibernating_midi_instrument);
-		live.media.hibernating_midi_instrument->~MIDIInstrument();
-		delugeDealloc(toDealloc);
-		live.media.hibernating_midi_instrument = nullptr;
-	}
-}
-
 MIDIInstrument* Song::grabHibernatingMIDIInstrument(int32_t channel, int32_t channelSuffix) {
-	MIDIInstrument* toReturn = live.media.hibernating_midi_instrument;
-	live.media.hibernating_midi_instrument = nullptr;
-	if (toReturn) {
-		toReturn->setActiveClip(nullptr, PgmChangeSend::NEVER); // Not really necessary?
-		toReturn->inValidState = false;
-
-		toReturn->setChannel(channel);
-		toReturn->setChannelSuffix(channelSuffix);
-	}
-	return toReturn;
+	return live.parked.take_spare_midi(channel, channelSuffix);
 }
 
 void Song::stopAllMIDIAndGateNotesPlaying() {
@@ -4855,11 +4879,11 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 	}
 
 	// And hibernating Instruments
-	for (Instrument* thisInstrument = live.media.first_hibernating_instrument; thisInstrument;
-	     thisInstrument = (Instrument*)thisInstrument->next) {
-		if (thisInstrument->type != OutputType::SYNTH && thisInstrument->type != OutputType::KIT) {
-			continue;
+	for (Output* parkedOutput : live.parked.parked()) {
+		if (parkedOutput->type != OutputType::SYNTH && parkedOutput->type != OutputType::KIT) {
+			continue; // the pool parks audio tracks too
 		}
+		auto* thisInstrument = static_cast<Instrument*>(parkedOutput);
 
 		// If has Clip, it shouldn't!
 		if (getClipWithOutput(thisInstrument)) {
@@ -5409,7 +5433,7 @@ AudioOutput* Song::getFirstAudioOutput() {
 
 AudioInputChannel defaultAudioOutputInputChannel = AudioInputChannel::UNSET;
 
-AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
+AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records follow a new audio output
 	int32_t highestNumber = 0;
@@ -5475,6 +5499,9 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
 
 	deluge::bridge::hold_params(*newOutput, nullptr, &newParamManager, true);
 
+	if (!list) {
+		return newOutput; // a new track's: a CreateTrack lists it
+	}
 	// The render reads the output on the list, with its id, when the add ends
 	deluge::model::RecordOperation operation{*this};
 	if (replaceOutput) {
@@ -5537,26 +5564,15 @@ Output* Song::getNextAudioOutput(int32_t offset, Output* oldOutput, Availability
 
 // Unassign all Voices first
 void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
+	// The list held as this splices it: the records follow below, before the list's reconcile when the hold ends
+	deluge::model::TrackListHold hold{*this};
 	// One structural change: no refresh runs while the old output is off the list and still holds the instances
 	deluge::modulation::LaneOperation operation;
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
+	releaseFromList(*oldOutput, true);
 
-	oldOutput->stopAnyAuditioning(modelStack);
-	// A kit off the list holds its rows itself
-	if (oldOutput->type == OutputType::KIT) {
-		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(oldOutput));
-	}
-
-	Output** prevPointer;
-	for (prevPointer = &live.media.first_output; *prevPointer != oldOutput; prevPointer = &(*prevPointer)->next) {}
-	{
-		AudioExcludedSection section; // the render walks this list: see noteOutputListEdit()
-		noteOutputListEdit(this);
-		newOutput->next = oldOutput->next;
-		*prevPointer = newOutput;
-	}
+	const int32_t place = hold.take_out(*oldOutput);
+	hold.put_in(*newOutput, place);
 
 	// Migrate all the instances from oldInstrument to newInstrument (its id first: the records hold its track by it,
 	// and adoptOutput() below keeps an id already given)
@@ -5592,6 +5608,8 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 	if (!readingFromFile_) {
 		adoptOutput(newOutput);
 	}
+
+	followReplacement(*oldOutput, *newOutput, place);
 
 	// Properly do away with the oldInstrument
 	deleteOrAddToHibernationListOutput(oldOutput);
@@ -5667,14 +5685,15 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	// A gesture's delete of a clip that is no pending overdub, whose track keeps a clip (another, or this one in the
 	// arrangement-only list when instances play it), is one undo step of Edits: the merge of an instance's back-to-back
 	// repeats, a unique clone handed in for each further instance, then the RemoveClip, which keeps the clip unlisted
-	// or moves it to the arrangement-only list. A track's last clip takes its track with it, which waits for the track
-	// Edits; such a gesture's delete, which records nothing, clears the history instead.
+	// or moves it to the arrangement-only list. A track's last clip takes its track with it, by a DeleteTrack in the
+	// same step; the song's last track cannot go, so a gesture's delete of its last clip, which records nothing, clears
+	// the history instead.
 	bool track_keeps_another = false;
 	for (Clip* other : AllClips::everywhere(this)) {
 		track_keeps_another = track_keeps_another || (other != clip && other->output == clip->output);
 	}
-	const bool by_edit =
-	    undoable && !clip->isPendingOverdub && (track_keeps_another || clip->output->clipHasInstance(*this, clip));
+	const bool takes_track = !track_keeps_another && !clip->output->clipHasInstance(*this, clip);
+	const bool by_edit = undoable && !clip->isPendingOverdub && (!takes_track || getNumOutputs() > 1);
 	if (undoable && !by_edit) {
 		actionLogger.deleteAllLogs();
 	}
@@ -5798,7 +5817,17 @@ mergedAll:
 	if (by_edit) {
 		// With instances it moves to the arrangement-only list, in no section
 		deluge::edits::RemoveClip remove{deluge::project::ClipId{clip->id()}, 0, deluge::edits::RemoveClip::kNoSection};
-		(void)apply_in_step(remove);
+		if (apply_in_step(remove) == Error::NONE && takes_track) {
+			output->cutAllSound();
+			const int32_t place = getOutputIndex(output);
+			deluge::edits::DeleteTrack delete_track{track};
+			if (apply_in_step(delete_track) == Error::NONE) {
+				scrollArrangementAfterTrackLeft(place);
+				if (Action* step = actionLogger.firstAction[BEFORE]; step != nullptr) {
+					actionLogger.updateAction(step); // a redo scrolls as the gesture did
+				}
+			}
+		}
 	}
 
 	// If there was at least one instance, don't properly delete the Clip - just put it in the arranger only. But do
@@ -6386,9 +6415,11 @@ void Song::setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity) {
 		}
 	}
 
-	for (Instrument* instrument = live.media.first_hibernating_instrument; instrument;
-	     instrument = (Instrument*)instrument->next) {
-		instrument->setDefaultVelocity(newDefaultVelocity);
+	for (Output* output : live.parked.parked()) {
+		if (output->type == OutputType::AUDIO) {
+			continue;
+		}
+		static_cast<Instrument*>(output)->setDefaultVelocity(newDefaultVelocity);
 	}
 }
 
@@ -6462,12 +6493,8 @@ void Song::displayCurrentRootNoteAndScaleName() {
 		bool isSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
 		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-			// The session's own screen shows it; under the arranger, drawn over the screen it borrows.
-			if (sessionShowRootNoteAndScale()) {
-				return;
-			}
-			sessionDrawRootNoteAndScale(deluge::hid::display::OLED::main, popupMsg.c_str(), true);
-			deluge::hid::display::OLED::markChanged();
+			// The session's and the arranger's resting screen show the root note and scale as they stand.
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 			return;
 		}
 	}

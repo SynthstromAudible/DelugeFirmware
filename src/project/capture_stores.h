@@ -19,12 +19,15 @@
 /// @brief The record stores an undo step holds versions of. A store declares itself once, as a traits struct (its key,
 /// its record, how a capture frame reaches it); the capture (version_capture.h) and the step's pairs walk the list.
 
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_store_map.h"
 #include "project/record_store.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
@@ -80,11 +83,41 @@ struct TrackRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief The topology's track order. It has no parts: a change behind the step is a clash.
+struct TrackOrderRecord {
+	using Key = std::monostate;
+	using Record = TrackOrder;
+	using Noted = Topology::OrderNoted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
 /// @brief The kit rows' drum records, by drum id.
 struct DrumRecords {
 	using Key = uint32_t;
 	using Record = DocDrum;
 	using Noted = RecordStore<Key, Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief Each clip's own param manager (an audio or MIDI clip's), by clip id.
+struct ClipParamRecords {
+	using Key = uint32_t;
+	using Record = DocParamManager;
+	using Noted = ParamStoreMap<Key>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief Each instrument's and drum's param managers: its clipless one, and one per clip of it.
+struct BackedParamRecords {
+	using Key = BackedParamKey;
+	using Record = DocParamManager;
+	using Noted = ParamStoreMap<Key>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version);
 	static Noted on_noted(Song& song, Noted noted);
@@ -110,8 +143,9 @@ struct MappingRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
-/// @brief The stores a song's undo steps hold versions of.
-using CapturedStores =
-    StoreList<OutputRecords, BaselineRecords, TrackRecords, DrumRecords, MasterChainRecord, MappingRecords>;
+/// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, and
+/// the param managers after the drums, so a kit row's drum is there when its managers follow.
+using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords,
+                                 ClipParamRecords, BackedParamRecords, MasterChainRecord, MappingRecords>;
 
 } // namespace deluge::project

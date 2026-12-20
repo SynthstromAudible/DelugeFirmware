@@ -10,6 +10,8 @@
 #include "model/action/action_logger.h"
 #include "model/control_layer.h"
 #include "model/control_write.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
@@ -26,6 +28,7 @@
 #include "project/param_automation.h"
 
 #include "support/layered_songs.h"
+#include "support/param_store_digest.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
@@ -33,6 +36,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -90,7 +95,7 @@ bool automated(Song& song, const project::ParamAddress& address) {
 
 /// Fill @p clip's set with cables of no route, to a voice's limit.
 void fill(Song& song, const Loaded& loaded, const Clip* clip) {
-	project::DocParamManager* set = song.project.backed_params.find(loaded.owner, clip->id());
+	project::DocParamManager* set = song.project.backed_params.writable(loaded.owner, clip->id());
 	for (uint32_t c = 0; set != nullptr && set->cables.size() < project::kMaxRoutesPerSet; c++) {
 		set->cables.push_back({.depth = deluge::plugin::ParamId{0x7F000000u + c}, .polarity = 1});
 	}
@@ -105,6 +110,28 @@ struct Transport {
 		playbackHandler.recording = recording;
 	}
 };
+
+/// @brief A versioned edit running @p write: its undo is the versions of the records it replaced.
+class Run final : public deluge::edits::ReversibleEdit {
+public:
+	explicit Run(std::function<void(deluge::edits::Context&)> write) : write_{std::move(write)} {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
+		write_(ctx);
+		return deluge::edits::Inverse{};
+	}
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	std::function<void(deluge::edits::Context&)> write_;
+};
+
+/// @brief @p edit applied in an undo step of its own.
+Error in_new_step(Song& song, deluge::edits::ReversibleEdit& edit) {
+	deluge::edits::Context ctx{song, song.project};
+	return deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED});
+}
 
 } // namespace
 
@@ -166,6 +193,69 @@ describe control_write("control_write", ${
 		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
 		deluge::modulation::commitRecording(song);
 		expect(automated(song, lpf)).to_equal(true);
+		spec::make_current(nullptr);
+	});
+
+	it("a recording's commit notes no unheld record edit", _ {
+		Loaded loaded = open({lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		Song& song = *loaded.song;
+		Clip& clip = *loaded.clips[0];
+		const Transport saved;
+		clip.armedForRecording = true;
+		clip.activeIfNoSolo = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		const project::ParamAddress lpf = lpf_of(loaded, &clip);
+		const ControlWrite write{.address = lpf, .value = 0x30000000, .source = ControlSource::Knob};
+		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		deluge::project::reset_unheld_record_edits();
+		deluge::modulation::commitRecording(song);
+		expect(deluge::project::unheld_record_edits()).to_equal(uint32_t{0});
+		spec::make_current(nullptr);
+	});
+
+	it("a take between two versioned steps of its clip's params: three undos bring both stores back, none refused", _ {
+		Loaded loaded = open({lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		Song& song = *loaded.song;
+		Clip& clip = *loaded.clips[0];
+		actionLogger.deleteAllLogs();
+		const std::string before = deluge::ui::scenes::spec::param_store_digest(song.project);
+		const auto cable = [&](uint8_t polarity) {
+			return Run{[&, polarity](deluge::edits::Context& ctx) {
+				ctx.model.backed_params.write(loaded.owner, clip.id()).cables.push_back(
+				    {.depth = deluge::plugin::ParamId{0x7F000000u}, .polarity = polarity});
+			}};
+		};
+		Run first = cable(1);
+		expect(in_new_step(song, first)).to_equal(Error::NONE);
+		const std::string cabled = deluge::ui::scenes::spec::param_store_digest(song.project);
+		{
+			const Transport saved;
+			clip.armedForRecording = true;
+			clip.activeIfNoSolo = true;
+			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+			playbackHandler.recording = RecordingMode::NORMAL;
+			const ControlWrite write{.address = lpf_of(loaded, &clip), .value = 0x30000000, .source = ControlSource::Knob};
+			expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+			deluge::modulation::commitRecording(song);
+		}
+		const std::string taken = deluge::ui::scenes::spec::param_store_digest(song.project);
+		Run second = cable(0);
+		expect(in_new_step(song, second)).to_equal(Error::NONE);
+		expect(taken).not_().to_equal(cabled); // the take recorded into the lane
+		const bool undone = actionLogger.revert(BEFORE, false, false) && actionLogger.revert(BEFORE, false, false)
+		                    && actionLogger.revert(BEFORE, false, false);
+		expect(std::pair{undone, deluge::ui::scenes::spec::param_store_digest(song.project)})
+		    .to_equal(std::pair{true, before});
+		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
 

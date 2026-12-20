@@ -1,0 +1,9 @@
+Disabled
+Left input
+Right input
+Stereo input
+Balanced input
+USB input
+Deluge mix (no fx)
+Deluge output (fx)
+Specific Track

@@ -14,6 +14,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -73,6 +74,15 @@ using deluge::project::TrackKind;
 using deluge::ui::scenes::bind::EditRefusal;
 
 namespace {
+
+/// @return The type of each step the undo log holds, newest first: a new track is one TRACK_EDIT step.
+std::vector<ActionType> step_types() {
+	std::vector<ActionType> types;
+	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
+		types.push_back(a->type);
+	}
+	return types;
+}
 
 /// @brief A song of four tracks, in its order (bottom of the arranger up): a MIDI track on channel 5 with no clip, a
 ///        MIDI track on channel 0, a kit with a note, and an empty synth; each clip active on its track, the
@@ -264,7 +274,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(again.f.song->persistentView.arrangementYScroll).to_equal(0);
 	});
 
-	it("deletes a track with no clips, wiping the undo log, and refuses one with a session clip", _ {
+	it("deletes a track with no clips in a step of its own, the older step kept, and refuses one with a session clip", _ {
 		FourTracks song;
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
 		expect(with_an_undo_step(song)).to_equal(1);
@@ -274,7 +284,8 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(ss::undo_steps()).to_equal(1);
 		expect(refusal_of(tracks.delete_track(song.track(0)))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kFirstDeleted});
-		expect(ss::undo_steps()).to_equal(0);
+		expect(ss::undo_steps()).to_equal(2);
+		expect(step_types().front()).to_equal(ActionType::TRACK_EDIT);
 	});
 
 	it("makes a synth at place 2 once its preset lands, and first and last as the arranger's empty rows do", _ {
@@ -284,6 +295,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(song.order()).to_equal(std::string{kFour});
 		run_out();
 		expect(song.order()).to_equal(std::string{kNewAtTwo});
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
 		FourTracks last;
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(4)))
 		    .to_equal(static_cast<int>(EditRefusal::Pending));
@@ -378,6 +390,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		scroll_to(song, 2);
 		run_out();
 		expect(song.order()).to_equal(std::string{kNewAtEnd});
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
 		FourTracks first;
 		scroll_to(first, -1);
 		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(0)))
@@ -404,7 +417,7 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
-	it("moves a track up the song's order with +1, and wipes the history as main does", _ {
+	it("moves a track up the song's order with +1, keeping the history: the move a step above the older one", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
 		setRootUILowLevel(&arrangerView);
 		const auto kit = ar::track(1);
@@ -413,9 +426,16 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		    ar::bar());
 		expect(made.has_value()).to_equal(true);
 		expect(ar::undo_depth()).to_equal(1);
+		const Action* const older = actionLogger.firstAction[BEFORE];
 		expect(deluge::gui::shell_host::track_edits().move_track(kit, 1)).to_equal(true);
 		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
-		expect(ar::undo_depth()).to_equal(0);
+		expect(ar::undo_depth()).to_equal(2);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		if (actionLogger.firstAction[BEFORE] == nullptr || actionLogger.firstAction[BEFORE]->nextAction == nullptr) {
+			return;
+		}
+		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::TRACK_EDIT);
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(older);
 		nullifyUIs();
 	});
 

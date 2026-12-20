@@ -18,6 +18,7 @@
 #pragma once
 
 #include "bench/memory_cases.h"
+#include "bench/runner.h"
 
 import std.compat;
 
@@ -60,8 +61,8 @@ using FindRoutine = const char* (*)(const char* text, int c);
 [[nodiscard]] uint32_t check_find(FindRoutine find);
 
 /// @brief Runs every check on the routines the image links, memcpy, memmove and memset under their run-time ABI names
-/// as well, passing each count to @p log as `BENCH-INFO rtcheck_mem_<routine>_failures=0x<count>` as soon as it is
-/// known, so a routine that faults is named by the last line before the fault.
-void memory_check(void (*log)(std::string_view line));
+/// as well, passing each count to @p info as `rtcheck_mem_<routine>_failures` as soon as it is known, so a routine that
+/// faults is named by the last value reported before the fault.
+void memory_check(InfoSink info);
 
 } // namespace deluge::bench

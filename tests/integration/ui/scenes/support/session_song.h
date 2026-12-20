@@ -3,6 +3,7 @@
 /// @brief The songs the session's differential rigs play on: the boot song, and eight clips of every type over three
 ///        sections, built the same for the session view's rig and the performance view's.
 
+#include "arp/params.h"
 #include "base/error.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -74,7 +75,7 @@ inline InstrumentClip* add_instrument_clip(Song* song, OutputType type, uint8_t 
 		instrument = StorageManager::createNewInstrument(OutputType::MIDI_OUT, &params);
 		break;
 	default:
-		params.setupMIDI();
+		params.setupArpOnly(deluge::arp::Owner::CLIP); // a CV clip holds its arp's set alone
 		instrument = StorageManager::createNewNonAudioInstrument(OutputType::CV, 0, 0);
 		break;
 	}

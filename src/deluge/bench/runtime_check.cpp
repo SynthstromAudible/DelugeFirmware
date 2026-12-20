@@ -261,32 +261,31 @@ template <typename T, typename Word>
 	return out;
 }
 
-void print(void (*log)(std::string_view), std::string_view key, uint32_t value) {
-	std::array<char, kLineCapacity> buffer{};
-	log(format_info_line(buffer, key, value));
+void print(InfoSink info, std::string_view key, uint32_t value) {
+	info(key, value);
 }
 
-void print(void (*log)(std::string_view), std::string_view key, const Fnv& hash) {
-	print(log, key, hash.value());
+void print(InfoSink info, std::string_view key, const Fnv& hash) {
+	info(key, hash.value());
 }
 
-/// @brief Prints a sweep as three lines: its two hashes, compared across images, and its failures, which must be 0 on
-/// every image.
-void print(void (*log)(std::string_view), std::string_view key, const Sweep& sweep) {
+/// @brief Reports a sweep as three values: its two hashes, compared across images, and its failures, which must be 0
+/// on every image.
+void print(InfoSink info, std::string_view key, const Sweep& sweep) {
 	std::array<char, 48> name{};
 	const auto line = [&](std::string_view suffix) {
 		const std::size_t n = key.copy(name.data(), name.size());
 		const std::size_t m = suffix.copy(name.data() + n, name.size() - n);
 		return std::string_view{name.data(), n + m};
 	};
-	print(log, line("_text"), sweep.text);
-	print(log, line("_read"), sweep.read);
-	print(log, line("_failures"), sweep.failures);
+	print(info, line("_text"), sweep.text);
+	print(info, line("_read"), sweep.read);
+	print(info, line("_failures"), sweep.failures);
 }
 
 } // namespace
 
-void runtime_check(void (*log)(std::string_view line)) {
+void runtime_check(InfoSink info) {
 	Fnv llround_in;
 	Fnv lround_in;
 	for (const double v : kRoundDoubles) {
@@ -337,24 +336,24 @@ void runtime_check(void (*log)(std::string_view line)) {
 		read_real<double>(from_chars_edges, text);
 	}
 
-	print(log, "rtcheck_llround", llround_in);
-	print(log, "rtcheck_llround_out_of_range", llround_out);
-	print(log, "rtcheck_lround", lround_in);
-	print(log, "rtcheck_lround_out_of_range", lround_out);
-	print(log, "rtcheck_lroundf", lroundf_in);
-	print(log, "rtcheck_lroundf_out_of_range", lroundf_out);
-	print(log, "rtcheck_strtol", strtol_hash);
-	print(log, "rtcheck_strtoll", strtoll_hash);
-	print(log, "rtcheck_atoi", atoi_hash);
-	print(log, "rtcheck_to_chars_f32", to_chars_f32);
-	print(log, "rtcheck_from_chars_f32", from_chars_f32);
-	print(log, "rtcheck_to_chars_f64", to_chars_f64);
-	print(log, "rtcheck_from_chars_f64", from_chars_f64);
-	print(log, "rtcheck_from_chars_edges", from_chars_edges);
-	print(log, "rtcheck_sweep_f32", sweep_reals<float, uint32_t>());
-	print(log, "rtcheck_sweep_f64", sweep_reals<double, uint64_t>());
-	print(log, "rtcheck_sweep_int", sweep_integers());
-	memory_check(log);
+	print(info, "rtcheck_llround", llround_in);
+	print(info, "rtcheck_llround_out_of_range", llround_out);
+	print(info, "rtcheck_lround", lround_in);
+	print(info, "rtcheck_lround_out_of_range", lround_out);
+	print(info, "rtcheck_lroundf", lroundf_in);
+	print(info, "rtcheck_lroundf_out_of_range", lroundf_out);
+	print(info, "rtcheck_strtol", strtol_hash);
+	print(info, "rtcheck_strtoll", strtoll_hash);
+	print(info, "rtcheck_atoi", atoi_hash);
+	print(info, "rtcheck_to_chars_f32", to_chars_f32);
+	print(info, "rtcheck_from_chars_f32", from_chars_f32);
+	print(info, "rtcheck_to_chars_f64", to_chars_f64);
+	print(info, "rtcheck_from_chars_f64", from_chars_f64);
+	print(info, "rtcheck_from_chars_edges", from_chars_edges);
+	print(info, "rtcheck_sweep_f32", sweep_reals<float, uint32_t>());
+	print(info, "rtcheck_sweep_f64", sweep_reals<double, uint64_t>());
+	print(info, "rtcheck_sweep_int", sweep_integers());
+	memory_check(info);
 }
 
 } // namespace deluge::bench

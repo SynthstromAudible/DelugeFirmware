@@ -13,13 +13,11 @@
 #include "support/instrument_clip_ledger.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
 
-#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
+#include "gui/views/clip_view_transitions.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/model_stack.h"
@@ -28,6 +26,7 @@
 #include "model/song/song.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/row_composite.h"
 #include "ui/widgets/grid/rows.h"
@@ -48,6 +47,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.clip_transition;
 
 using deluge::ui::gfx::Color;
 
@@ -154,20 +154,12 @@ std::string composite_render_text(uint32_t zoom, uint32_t triplets_level) {
 	       + composite_text("undefined area", grey);
 }
 
-/// @brief The transition stores, cleared.
-void clear_transition_stores() {
-	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
-		std::ranges::fill(PadLEDs::imageStore[y], Color{});
-		std::ranges::fill(PadLEDs::occupancyMaskStore[y], uint8_t{0});
-	}
-}
-
-/// @brief The transition stores' occupancy as the frozen occupancy file holds it.
-std::string store_occupancy_text() {
+/// @brief @p image's occupancy as the frozen occupancy file holds the transition store's.
+std::string occupancy_text(const deluge::ui::gfx::grid::MarginedImage& image) {
 	std::string out;
-	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			out += std::format("{}{:02x}", x == 0 ? "" : " ", PadLEDs::occupancyMaskStore[y][x]);
+	for (size_t y = 0; y < deluge::ui::gfx::grid::kMarginedRows; ++y) {
+		for (size_t x = 0; x < deluge::ui::gfx::grid::kMarginedCols; ++x) {
+			out += std::format("{}{:02x}", x == 0 ? "" : " ", image.occupancy[y][x]);
 		}
 		out += '\n';
 	}
@@ -311,7 +303,7 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 		}
 	});
 
-	it("draws the transition stores for an open as legacy's frozen image, each lit pad occupied", _ {
+	it("takes the transition source for an open as legacy's frozen image, each lit pad occupied", _ {
 		for (const icl::TransitionCase& tc : icl::kTransitionCases) {
 			const std::optional<std::vector<diff::Frame>> image = icl::frozen(icl::transition_file_name(tc.name));
 			const std::optional<std::vector<diff::Frame>> occupancy =
@@ -323,17 +315,17 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 			}
 			icl::with_transition_case(tc, [&](InstrumentClip& clip) {
 				const project::ClipAddress at = address_of(clip);
-				clear_transition_stores();
-				(void)deluge::gui::shell_host::clip_transition_frame(at, deluge::gui::shell_host::FrameUse::EXPAND);
-				expect(ne::store_digest()).to_equal(image->front().model, std::string{tc.name} + ": the expand");
-				expect(store_occupancy_text()).to_equal(occupancy->front().model, std::string{tc.name} + ": its occupancy");
-				// An explode leaves the screen rows' sidebar as it was
-				clear_transition_stores();
-				(void)deluge::gui::shell_host::clip_transition_frame(at, deluge::gui::shell_host::FrameUse::EXPLODE);
-				expect(ne::store_digest()).to_equal(without_screen_sidebar(image->front().model, "000000"),
-				                                    std::string{tc.name} + ": the explode");
-				expect(store_occupancy_text()).to_equal(without_screen_sidebar(occupancy->front().model, "00"),
-				                                        std::string{tc.name} + ": its occupancy");
+				const deluge::ui::gfx::grid::MarginedImage expand =
+				    deluge::gui::transition_source(deluge::gui::ClipView::INSTRUMENT_CLIP, at, deluge::gui::SourceUse::EXPAND);
+				expect(ne::image_digest(expand)).to_equal(image->front().model, std::string{tc.name} + ": the expand");
+				expect(occupancy_text(expand)).to_equal(occupancy->front().model, std::string{tc.name} + ": its occupancy");
+				// An explode takes no sidebar
+				const deluge::ui::gfx::grid::MarginedImage explode =
+				    deluge::gui::transition_source(deluge::gui::ClipView::INSTRUMENT_CLIP, at, deluge::gui::SourceUse::EXPLODE);
+				expect(ne::image_digest(explode)).to_equal(without_screen_sidebar(image->front().model, "000000"),
+				                                           std::string{tc.name} + ": the explode");
+				expect(occupancy_text(explode)).to_equal(without_screen_sidebar(occupancy->front().model, "00"),
+				                                         std::string{tc.name} + ": its occupancy");
 			});
 		}
 	});

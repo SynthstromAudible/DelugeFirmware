@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/arranger_root.h"
+#include "base/notify/outcome.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
@@ -26,27 +27,23 @@
 #include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
-#include "gui/ui/shell_host/clip_commands.h"
-#include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/guest_scenes.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/instance_lookup.h"
-#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/clip_view_transitions.h"
 #include "gui/views/performance_root.h"
-#include "gui/waveform/waveform_renderer.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -57,15 +54,21 @@
 #include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
-#include "processing/audio_output.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/widgets/grid/waveform_collapse.h"
+#include "util/outcome.h"
 #include "util/pattern_load_open.h"
 
 #include "board_config.h"
@@ -105,19 +108,10 @@ using deluge::ui::scenes::arranger::arranger_scene;
 ///        shares in `main`): a change past half a beat a minute redraws it.
 float shown_tempo = 0;
 
-/// @brief While the fade into the arranger runs (an implode has ended), the arranger's pads as the scene draws them
-///        into the transition store's fade-to rows: what the fade ends on.
-void pads_into_fade_store() {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
-		return;
-	}
-	deluge::gui::ui::padsIntoTransitionStore(arranger_scene().transition_pads(), kDisplayHeight);
-}
-
 /// @brief The root view's half of its focus coming back, on the shared `View` and the LEDs: the
 ///        automation view's arranger context over, the knobs on the song unless an instance is held (a track's
-///        audition leaves them on the song too), the LEDs a clip's view lit put out, the song played from the
-///        arrangement, and an implode's fade ending on the scene's pads.
+///        audition leaves them on the song too), the LEDs a clip's view lit put out, and the song played from the
+///        arrangement.
 void arranger_focus_regained() {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	if (!arranger_scene().held_instance()) {
@@ -127,31 +121,16 @@ void arranger_focus_regained() {
 	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
-	pads_into_fade_store();
 }
 
-/// @brief The scene's tick squares sent beside the frame, after the follow's step when @p follow: only while the pad
-///        driver flashes the cursor, the follow stepping only then.
-void send_tick_squares(bool follow) {
-	if (PadLEDs::flashCursor == FLASH_CURSOR_OFF) {
-		return;
-	}
-	const auto ticks = follow ? arranger_scene().frame_ticks() : arranger_scene().present_ticks();
-	std::array<uint8_t, kDisplayHeight> squares{};
-	std::array<uint8_t, kDisplayHeight> colours{};
-	for (size_t y = 0; y < squares.size(); ++y) {
-		squares[y] = ticks[y].col;
-		colours[y] = std::to_underlying(ticks[y].colour);
-	}
-	PadLEDs::setTickSquares(squares.data(), colours.data());
-}
-
-/// @brief The root view's graphics routine: the compressor's LEDs, the VU meter, the tick squares, and the
-///        screen drawn again for the tempo it shows. The tempo rule is `main`'s session screen's
+/// @brief The root view's graphics routine: the compressor's LEDs, the VU meter, the follow's step and the frame's
+///        tick squares, and the screen drawn again for the tempo it shows. The tempo rule is `main`'s session screen's
 ///        (`SessionView::displayPotentialTempoChange`): only while the view is the current UI, not under an instance
 ///        held alone (X held over it does not count) nor a permanent popup, and once the tempo has moved by more than
 ///        half a beat a minute from the one shown. A whole-screen render of the song's screen shows the tempo as it
-///        stands, which the comparison starts from again. The follow steps only when @p follow.
+///        stands, which the comparison starts from again.
+/// @param follow Step the follow before the tick squares are chosen: both only while the pad driver flashes the
+///               cursor.
 void graphics_routine_following(bool follow) {
 	auto& scene = arranger_scene();
 	if (scene.take_song_screen_rendered()) {
@@ -165,7 +144,10 @@ void graphics_routine_following(bool follow) {
 	}
 	deluge::gui::shell_host::updateCompressorLeds();
 	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
-	send_tick_squares(follow);
+	scene.follow_vu_meter();
+	if (scene.flash_cursor() != deluge::project::FlashCursor::OFF) {
+		scene.frame_ticks(follow);
+	}
 	if (!arrangerIs(getCurrentUI()) || scene.holding_instance_alone()
 	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
 		return;
@@ -188,6 +170,26 @@ constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCO
 	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 }
 
+/// @brief The audio input selector opened over the root for @p output's track, the rows of the root that do not show
+///        it greyed (`AudioInputSelector`, which the arranger's learn arm opened).
+/// @return Whether it opened.
+bool open_audio_input_menu(::Output& output) {
+	const std::optional<uint32_t> id = output.id();
+	if (!id || output.type != OutputType::AUDIO) {
+		return false;
+	}
+	namespace cm = deluge::ui::scenes::context_menu;
+	deluge::ui::scenes::menu::MenuContext ctx{};
+	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.model = &currentSong->project;
+	ctx.is_audio_clip = true;
+	ctx.addresses.track = deluge::project::TrackAddress{.output_id = *id};
+	cm::context_menu_scene().open(ctx);
+	cm::context_menu_scene().grey_rows(getRootUI()->getGreyedOutRowsNotRepresentingOutput(&output));
+	return deluge::gui::shell_host::open_guest_scene(
+	    {.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(cm::DescriptorId::AudioSource)});
+}
+
 /// @brief An audition pad of row @p y under MIDI learn: an instrument's input learns from the pad, an audio track's
 ///        press opens its input's choice instead.
 void learn_audition_pad(int32_t y, int32_t velocity) {
@@ -204,9 +206,7 @@ void learn_audition_pad(int32_t y, int32_t velocity) {
 	}
 	if (velocity != 0) {
 		deluge::gui::ui::sharedMidiLearn().end();
-		deluge::gui::context_menu::audioInputSelector.audioOutput = static_cast<AudioOutput*>(output);
-		deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
-		openUI(&deluge::gui::context_menu::audioInputSelector);
+		(void)open_audio_input_menu(*output);
 	}
 }
 
@@ -225,7 +225,9 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	if (held && held != before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		if (Output* const output = deluge::gui::shell_host::output_for(*held)) {
-			deluge::gui::shell_host::blink_output_type(output->type, nullptr);
+			deluge::outcome::raise(
+			    deluge::outcome::OutcomeKind::OutputTypeBlink,
+			    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(output->type), deluge::base::notify::kNoId});
 			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 		}
 	}
@@ -496,7 +498,6 @@ void arrangerHoldFromSession(Output& output, deluge::project::InstanceId instanc
 }
 
 bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t instance_start) {
-	namespace host = deluge::gui::shell_host;
 	if (entered == nullptr) {
 		// Its clip went before the way in could begin: the scene's hold, kept for the way in, ends.
 		arranger_scene().clip_entry_refused();
@@ -529,56 +530,60 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		              deluge::base::trunc_div(deluge::base::divide(into_clip, loop_length).remainder, screen) * screen);
 	}
 
-	currentUIMode = UI_MODE_EXPLODE_ANIMATION;
 	const deluge::project::ClipAddress address{clip.id()};
-	if (host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP) {
-		auto& audio = static_cast<AudioClip&>(clip);
-		if (audio.sampleHolder.audioFile == nullptr) {
+	const deluge::gui::ClipView view = deluge::gui::clip_view(address);
+	std::optional<deluge::ui::widgets::grid::WaveformTransition> waveform;
+	if (view == deluge::gui::ClipView::AUDIO_CLIP) {
+		waveform = deluge::ui::scenes::services::waveform_source(deluge::gui::shell_host::host_ports(),
+		                                                         currentSong->project, address, y);
+		if (!waveform) {
 			currentUIMode = UI_MODE_NONE; // no sample: straight there
 			changeRootUI(&audioClipView);
 			return true;
 		}
-		waveformRenderer.collapseAnimationToWhichRow = y;
-		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(&audio);
-	}
-	else {
-		PadLEDs::explodeAnimationYOriginBig = y << 16;
 	}
 
-	// Always a frame: the clip is the instance's, so the song has it, and it is current, which is all
-	// `clip_transition_frame` asks.
-	const host::ClipFrame frame = *host::clip_transition_frame(address, host::FrameUse::EXPLODE);
+	const deluge::gui::ClipTimeWindow window = deluge::gui::clip_time_window();
 	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
 	// The repeat of the clip the pressed column falls in (16.16 squares).
-	int64_t x_start_big = int64_t{arrangement_column(instance_start + frame.window.start)} << 16;
+	int64_t x_start_big = int64_t{arrangement_column(instance_start + window.start)} << 16;
 	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
 	if (clip_length_big != 0) {
 		while (((x_start_big + clip_length_big) >> 16) <= x) {
 			x_start_big += clip_length_big;
 		}
 	}
-	PadLEDs::explodeAnimationXStartBig = static_cast<int32_t>(x_start_big);
-	PadLEDs::explodeAnimationXWidthBig =
-	    static_cast<int32_t>(deluge::base::trunc_div(frame.window.end - frame.window.start, arrangement_zoom) << 16);
-
-	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
-	PadLEDs::explodeAnimationDirection = 1;
-	if (frame.pads_drawn) {
-		PadLEDs::renderExplodeAnimation(0);
+	using deluge::ui::scenes::services::ClipTransitionSpec;
+	ClipTransitionSpec spec{
+	    .x_start_big = static_cast<int32_t>(x_start_big),
+	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
+	    .y_origin_big = y << 16,
+	    .duration_ms = kClipCollapseSpeed};
+	if (waveform) {
+		// No fade after it: the audio clip view has no sidebar to fade in.
+		spec.kind = ClipTransitionSpec::Kind::WaveformExplode;
+		spec.waveform = *waveform;
+		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION, {.root = &audioClipView});
 	}
 	else {
-		PadLEDs::renderAudioClipExplodeAnimation(0);
+		const bool keyboard = view == deluge::gui::ClipView::KEYBOARD;
+		spec.kind = ClipTransitionSpec::Kind::Explode;
+		spec.source = deluge::gui::transition_source(view, address, deluge::gui::SourceUse::EXPLODE);
+		// A clip view fades its sidebar in, unless its arrival zooms; the keyboard shows it as it arrives.
+		spec.then_fade_ms =
+		    !keyboard && !deluge::gui::clip_arrival_would_zoom() ? deluge::ui::scenes::services::kTransitionFadeMs : 0;
+		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION,
+		                                  {.root = deluge::gui::clip_view_root(view), .zooms = !keyboard});
 	}
-	PadLEDs::sendOutSidebarColours(); // the first explode frame cleared them
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
 	return true;
 }
 
 bool arrangerTransitionToArrangementEditor() {
-	namespace host = deluge::gui::shell_host;
 	Clip* const clip = getCurrentClip();
 	const deluge::project::ClipAddress address{clip->id()};
-	const bool audio = host::clip_destination(address) == host::ClipDestination::AUDIO_CLIP;
+	const deluge::gui::ClipView view = deluge::gui::clip_view(address);
+	const bool audio = view == deluge::gui::ClipView::AUDIO_CLIP;
 	if (audio && getCurrentAudioClip()->sampleHolder.audioFile == nullptr) {
 		changeRootUI(&arrangerView); // no sample: straight back
 		return true;
@@ -586,40 +591,26 @@ bool arrangerTransitionToArrangementEditor() {
 
 	Output& output = *clip->output;
 	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
-	const std::optional<deluge::model::InstanceView> instance = host::instance_at(
+	const std::optional<deluge::model::InstanceView> instance = deluge::gui::shell_host::instance_at(
 	    output, instances.first_at_or_after(currentSong->persistentView.lastClipInstanceEnteredStartPos));
 	if (!instance || instance->clip != clip) {
 		return false;
 	}
-	const std::optional<host::ClipFrame> frame = host::clip_transition_frame(address, host::FrameUse::IMPLODE);
-	if (!frame) {
-		return false;
-	}
-	currentUIMode = UI_MODE_IMPLODE_ANIMATION;
 
-	// The instance's track on screen: the rows scrolled the least that shows it.
+	// The instance's track on screen: the rows scrolled the least that shows it. The scroll is made once nothing
+	// below can refuse the implode.
 	auto& persistent = currentSong->persistentView;
 	int32_t row = currentSong->getOutputIndex(&output) - persistent.arrangementYScroll;
-	if (row < 0 || row >= kDisplayHeight) {
-		const int32_t by = row < 0 ? row : row - kDisplayHeight + 1;
-		host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
-		                                 persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll + by);
-		row -= by;
-	}
-	if (audio) {
-		waveformRenderer.collapseAnimationToWhichRow = row;
-		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(getCurrentAudioClip());
-	}
-	else {
-		PadLEDs::explodeAnimationYOriginBig = row << 16;
-	}
+	const int32_t scroll_by = row < 0 ? row : (row >= kDisplayHeight ? row - kDisplayHeight + 1 : 0);
+	row -= scroll_by;
 
 	// Of the instance's repeats, the one whose middle lies nearest the screen's middle (16.16 squares).
+	const deluge::gui::ClipTimeWindow window = deluge::gui::clip_time_window();
 	const int32_t loop_length = clip->loopLength();
 	const uint32_t arrangement_zoom = persistent.xZoom[NAVIGATION_ARRANGEMENT];
 	const int64_t clip_length_big = deluge::base::trunc_div(int64_t{loop_length} << 16, arrangement_zoom);
 	constexpr int64_t kMiddleBig = int64_t{kDisplayWidth >> 1} << 16;
-	int64_t x_start_big = int64_t{arrangement_column(instance->pos + frame->window.start)} << 16;
+	int64_t x_start_big = int64_t{arrangement_column(instance->pos + window.start)} << 16;
 	const int64_t extra_repeats = deluge::base::trunc_div(instance->length - 1, loop_length);
 	int64_t distance = 0;
 	for (int64_t i = 0; i < extra_repeats; ++i) {
@@ -636,18 +627,35 @@ bool arrangerTransitionToArrangementEditor() {
 		x_start_big = next;
 		distance = next_distance;
 	}
-	PadLEDs::explodeAnimationXStartBig = static_cast<int32_t>(x_start_big);
-	PadLEDs::explodeAnimationXWidthBig =
-	    static_cast<int32_t>(deluge::base::trunc_div(frame->window.end - frame->window.start, arrangement_zoom) << 16);
 
-	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
-	PadLEDs::explodeAnimationDirection = -1;
-	// The clip views but the audio clip's take their sidebar away first.
-	if (getCurrentUI() != &audioClipView) {
-		PadLEDs::clearSideBar();
+	using deluge::ui::scenes::services::ClipTransitionSpec;
+	ClipTransitionSpec spec{
+	    .x_start_big = static_cast<int32_t>(x_start_big),
+	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
+	    .y_origin_big = row << 16,
+	    .duration_ms = kClipCollapseSpeed,
+	    .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs};
+	if (audio) {
+		const std::optional<deluge::ui::widgets::grid::WaveformTransition> waveform =
+		    deluge::ui::scenes::services::waveform_source(deluge::gui::shell_host::host_ports(), currentSong->project,
+			                                              address, row);
+		if (!waveform) {
+			return false;
+		}
+		spec.kind = ClipTransitionSpec::Kind::WaveformImplode;
+		spec.waveform = *waveform;
 	}
-	PadLEDs::explodeAnimationTargetUI = &arrangerView;
-	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 35);
+	else {
+		spec.kind = ClipTransitionSpec::Kind::Implode;
+		spec.source = deluge::gui::transition_source(view, address, deluge::gui::SourceUse::IMPLODE);
+	}
+	if (scroll_by != 0) {
+		deluge::gui::shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+		                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT],
+		                                                    persistent.arrangementYScroll + scroll_by);
+	}
+	deluge::gui::play_clip_transition(spec, UI_MODE_IMPLODE_ANIMATION,
+	                                  {.root = &arrangerView, .no_fade_if_following = true});
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
 	return true;

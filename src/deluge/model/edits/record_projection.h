@@ -21,9 +21,16 @@
 /// store's Follow says how its pairs are put back and what of the runtime reads them again.
 
 #include "model/edits/edit.h"
+#include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/shared.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
 
 namespace deluge::edits {
@@ -56,22 +63,36 @@ struct FollowDefault {
 template <class S>
 struct Follow : FollowDefault<S> {};
 
-/// Each output re-reads its record (Output::projectRecord).
+/// Each output re-reads its record (Output::projectRecord). An output's record lives as long as the output (listed, or
+/// in the song's pool): an undo erases none whose output is still there, and refuses to bring one back whose output is
+/// gone.
 template <>
 struct Follow<project::OutputRecords> : FollowDefault<project::OutputRecords> {
+	static bool admits(const Context& ctx, const uint32_t& key, const project::Shared<project::DocOutput>& back);
+	static project::Shared<project::DocOutput> settled(const Context& ctx, const uint32_t& key,
+	                                                   project::Shared<project::DocOutput> back,
+	                                                   const project::Shared<project::DocOutput>& current);
 	static void restored(Context& ctx, const project::PairsOf<project::OutputRecords>& restored);
 };
 
-/// Each owner's params follow its baselines; the reverb's sidechain reads its params again.
+/// Each owner's params follow its baselines; the reverb's sidechain reads its params again. An output's baselines live
+/// as long as the output, as its record does.
 template <>
 struct Follow<project::BaselineRecords> : FollowDefault<project::BaselineRecords> {
+	static bool admits(const Context& ctx, const project::OwnerId& key,
+	                   const project::Shared<project::DocBaselines>& back);
+	static project::Shared<project::DocBaselines> settled(const Context& ctx, const project::OwnerId& key,
+	                                                      project::Shared<project::DocBaselines> back,
+	                                                      const project::Shared<project::DocBaselines>& current);
 	static void restored(Context& ctx, const project::PairsOf<project::BaselineRecords>& restored);
 };
 
-/// The tracks are put back inside one RecordOperation, at whose end the kits follow their rows and the track table
-/// republishes: a track's restore is followed as it is made.
+/// The tracks and their order are put back inside one RecordOperation (restore_and_follow), at whose end the list
+/// follows them, the kits follow their rows and the track table republishes. An undo refuses to bring back a track
+/// whose output the song no longer holds (listed or in its pool).
 template <>
 struct Follow<project::TrackRecords> : FollowDefault<project::TrackRecords> {
+	static bool admits(const Context& ctx, const project::TrackId& key, const project::Shared<project::Track>& back);
 	static void restore(Context& ctx, const project::PairsOf<project::TrackRecords>& pairs);
 };
 
@@ -85,6 +106,25 @@ struct Follow<project::DrumRecords> : FollowDefault<project::DrumRecords> {
 	                                                 project::Shared<project::DocDrum> back,
 	                                                 const project::Shared<project::DocDrum>& current);
 	static void restored(Context& ctx, const project::PairsOf<project::DrumRecords>& restored);
+};
+
+/// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses
+/// to bring one back for a clip that is gone. The clip's sets follow the manager (follow_param_set): each lane
+/// republished, each cable and CC that came or went patched again. A manager erased leaves them reading no lanes.
+template <>
+struct Follow<project::ClipParamRecords> : FollowDefault<project::ClipParamRecords> {
+	static bool admits(const Context& ctx, const uint32_t& key, const project::Shared<project::DocParamManager>& back);
+	static void restored(Context& ctx, const project::PairsOf<project::ClipParamRecords>& restored);
+};
+
+/// An instrument's or drum's param managers go back while the owner is there (listed or parked, in a kit or
+/// hibernated); an undo refuses to bring one back for an owner that is gone. Each set bound to a manager follows it, as
+/// a clip's does.
+template <>
+struct Follow<project::BackedParamRecords> : FollowDefault<project::BackedParamRecords> {
+	static bool admits(const Context& ctx, const project::BackedParamKey& key,
+	                   const project::Shared<project::DocParamManager>& back);
+	static void restored(Context& ctx, const project::PairsOf<project::BackedParamRecords>& restored);
 };
 
 /// The master channel plays the chain as it stands now (model::followRecord).

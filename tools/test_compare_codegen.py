@@ -919,6 +919,47 @@ class SameNamedSymbols(MainHarness, unittest.TestCase):
         with self.assertRaises(ValueError):
             number_twins(nm, listing)
 
+    def test_an_adr_past_a_zero_size_label_names_the_copy_objdump_printed(self):
+        # Two zero-size except-table labels share a name. objdump names the adr's target by the nearest symbol before
+        # it: 0x10 past the second label. Thumb adr at 0x20001008: Align(0x2000100c, 4) + 0x204 = 0x20001210.
+        nm = (
+            "20001000 00000018 T foo\n"
+            "20001100 00000000 r GCC_except_table39\n"
+            "20001200 00000000 r GCC_except_table39\n"
+        )
+        listing = (
+            "20001000 <foo>:\n20001000:      \tpush\t{r4, lr}\n"
+            "20001008:      \tadr\tr0, #516 <GCC_except_table39+0x10>\n"
+            "20001010:      \tpop\t{r4, pc}\n"
+        )
+        nm_out, out = number_twins(nm, listing)
+        second = next(
+            line.split()[-1]
+            for line in nm_out.splitlines()
+            if line.startswith("20001200")
+        )
+        self.assertIn(f"<{second}+0x10>", out)
+
+    def test_table_bytes_decoded_as_an_adr_name_the_nearest_copy_below(self):
+        # Except tables in a section without $d mapping symbols disassemble as Thumb; a decoded adr's printed offset
+        # need not lead back to a copy. Align(0x20001026, 4) + 0xa8 = 0x200010cc, nearest copy below: 0x20001040.
+        nm = (
+            "20001014 00000000 r GCC_except_table38\n"
+            "20001040 00000000 r GCC_except_table39\n"
+            "20001104 00000000 r GCC_except_table39\n"
+        )
+        listing = (
+            "20001014 <GCC_except_table38>:\n"
+            "20001022:      \tadr\tr0, #168 <GCC_except_table39+0x10>\n"
+        )
+        nm_out, out = number_twins(nm, listing)
+        first = next(
+            line.split()[-1]
+            for line in nm_out.splitlines()
+            if line.startswith("20001040")
+        )
+        self.assertIn(f"<{first}+0x10>", out)
+
 
 class DataObjects(MainHarness, unittest.TestCase):
     """Sized data objects compare word by word, a word that holds an address read as the symbol it names."""

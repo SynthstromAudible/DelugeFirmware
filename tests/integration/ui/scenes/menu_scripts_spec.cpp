@@ -1013,7 +1013,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 		expect(context_menu::context_menu_scene().descriptor_id()).to_equal(context_menu::DescriptorId::AudioSource);
 		// `initial_audio_source` (`ui/scenes/context_menu/context_menu_scene.cpp`, as
-		// `AudioInputSelector::setupAndCheckAvailability` in `gui/context_menu/audio_input_selector.cpp` does) opened
+		// `AudioInputSelector::setupAndCheckAvailability` in `origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp` does) opened
 		// it on the output's own `inputChannel`, and the two Select detents walked from there -- `step()`'s clamp is at
 		// 7, which this does not reach.
 		expect(static_cast<int>(context_menu::context_menu_scene().selection().option)).to_equal(3);

@@ -50,6 +50,22 @@ project::DocParamManager* lanes_of(project::Song& model, const project::OwnerKey
 	case project::OwnerId::Kind::SONG:
 		return &model.master_params;
 	case project::OwnerId::Kind::CLIP:
+		return model.clip_params.writable(set.owner.id);
+	case project::OwnerId::Kind::INSTRUMENT:
+	case project::OwnerId::Kind::DRUM:
+		return model.backed_params.writable(set.owner, set.clip_id);
+	case project::OwnerId::Kind::NOTE_ROW:
+		return nullptr;
+	}
+	return nullptr;
+}
+
+/// The model's lanes of @p set, to read, or null where the song holds none.
+const project::DocParamManager* read_lanes_of(const project::Song& model, const project::OwnerKey& set) {
+	switch (set.owner.kind) {
+	case project::OwnerId::Kind::SONG:
+		return &model.master_params;
+	case project::OwnerId::Kind::CLIP:
 		return model.clip_params.find(set.owner.id);
 	case project::OwnerId::Kind::INSTRUMENT:
 	case project::OwnerId::Kind::DRUM:
@@ -76,10 +92,13 @@ std::optional<int64_t> tempo_of(project::Song& model, const project::OwnerKey& s
 
 void follow_param_set(::Song& song, const project::OwnerKey& set, const project::DocParamManager& before) {
 	modulation::markLanesChanged(song, set, project::ParamSpace::ENGINE);
-	const project::DocParamManager* now = lanes_of(song.project, set);
-	if (now == nullptr) {
+	if (set.owner.kind == project::OwnerId::Kind::NOTE_ROW) {
 		return;
 	}
+	// A manager the song no longer holds (an undo erased it) has no lanes: its cables and CCs went
+	static const project::DocParamManager kNone;
+	const project::DocParamManager* const held = read_lanes_of(song.project, set);
+	const project::DocParamManager* now = held != nullptr ? held : &kNone;
 	bool cables_moved = false;
 	const auto mark_missing = [&](const std::vector<project::DocCable>& from,
 	                              const std::vector<project::DocCable>& in) {
@@ -184,7 +203,7 @@ std::expected<Inverse, Error> ResetParamValues::apply(Context& ctx) {
 }
 
 bool ResetParamValues::changes(Context& ctx, const project::OwnerKey& set) {
-	const project::DocParamManager* lanes = lanes_of(ctx.model, set);
+	const project::DocParamManager* lanes = read_lanes_of(ctx.model, set);
 	if (lanes == nullptr) {
 		return false;
 	}

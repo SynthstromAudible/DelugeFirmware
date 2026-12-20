@@ -13,6 +13,7 @@
 #include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "ui/scenes/arranger/arranger_state.h"
@@ -22,6 +23,7 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/clip_launch.h"
+#include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -94,6 +96,7 @@ public:
 	/// @brief The status column: a mute, solo or arm lands at the press.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
+	/// @brief The pads, then the tick squares over them as `main`'s pad driver paints them: last.
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
@@ -131,8 +134,6 @@ public:
 	/// @brief The arrangement's scroll set to @p x_scroll, its zoom already changed from @p zoom_before (undo's zoom),
 	///        and the change slid when @p slide.
 	void slide_zoom_to(int32_t x_scroll, uint32_t zoom_before, bool slide);
-	/// @brief The arranger's pads as the scene draws them now, main and sidebar, for a transition into a clip.
-	[[nodiscard]] gfx::grid::PadGrid transition_pads();
 	/// @brief The sidebar as the scene draws it now, for a root that draws the arranger's sidebar beside its own pads
 	///        (the automation view's arranger context).
 	[[nodiscard]] gfx::grid::PadGrid sidebar_pads() const;
@@ -152,9 +153,16 @@ public:
 	[[nodiscard]] std::optional<uint8_t> pressed_x() const;
 	/// @brief Every hold ends as a release that does nothing ends it: the playback and the transitions end them so.
 	void exit_sub_mode();
-	/// @brief Each frame while the scene's view is shown (the root view's graphics routine): the screen follows the
-	///        play cursor while it should, then the tick squares to send beside the frame (`present_ticks`).
-	[[nodiscard]] std::array<widgets::grid::TickSquare, kRows> frame_ticks();
+	/// @brief Each frame while the flash cursor shows (the root view's graphics routine, under the automation view's
+	///        arrangement context too): the screen follows the play cursor when @p follow, then the tick squares the
+	///        frame shows are chosen (`present_ticks`), as `main`'s view sends them to the pad driver once a frame.
+	void frame_ticks(bool follow);
+	/// @brief The tick squares the last frame chose, which the pads show until the next: none until one has, and none
+	///        again once playback stops.
+	[[nodiscard]] const std::array<widgets::grid::TickSquare, kRows>& shown_ticks() const { return shown_ticks_; }
+	/// @brief Each frame while the scene's view is shown: the sidebar drawn again when the knobs' mode buttons have
+	///        shown or hidden the VU meter, which they do outside the scene's input.
+	void follow_vu_meter();
 	/// @brief Playback has stopped: a followed arrangement's screen goes back to where its playback began, or to the
 	///        cursor's screen there when that lies further than the near bound from it; sliding only while the view
 	///        is @p shown (the current UI).
@@ -256,8 +264,10 @@ public:
 	/// @brief The tick squares the root view sends beside the frame, which the pad driver paints over it (and keeps
 	///        while another view draws, until it sends its own): while the arrangement plays and no transition runs,
 	///        each row's column of the play position, none on a row that does not solo while another does; each row's
-	///        colour red recording, muted muted.
+	///        colour red recording, muted muted. None while the flash cursor is off.
 	[[nodiscard]] std::array<widgets::grid::TickSquare, kRows> present_ticks() const;
+	/// @brief The flash cursor setting (`pads/playCursor`).
+	[[nodiscard]] project::FlashCursor flash_cursor() const;
 	/// @brief Main's screen: a running stem export's count, the held track's names, the held instance's names and clip
 	///        line, otherwise the session's resting screen.
 	/// @note Not const: the resting screen takes the tempo a whole-screen render made due.
@@ -265,6 +275,11 @@ public:
 	/// @}
 
 private:
+	/// @brief Open the audio input selector for @p track over the view, its rows not showing the track greyed
+	///        (`AudioInputSelector`, which `ArrangerView`'s learn arm opened).
+	shell::Result open_audio_input(project::TrackId track);
+	/// @brief The arrangement's pads and its tracks' sidebar, under the tick squares.
+	void render_pads(widgets::grid::GridFrame& frame);
 	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
@@ -367,6 +382,9 @@ private:
 	}
 	/// @brief The instance hold ends: its step closed, the knobs back on the song.
 	void end_held_instance();
+	/// @brief The held track let go with no other ending (a rename, the browser, the view left): its moves' step
+	///        closes, so its next hold is a step of its own.
+	void drop_held_track();
 	/// @brief The track hold ends: its audition note off, the knobs back on the song.
 	void end_held_track();
 	/// @}
@@ -412,9 +430,18 @@ private:
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool hold_carries_ = false;  ///< the performance view leaves for this scene: a held track stays held
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
-	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
-	bool names_drawn_ = false;   ///< the screen shows a hold's names, until the root's whole-screen render ends them
-	bool landed_names_ = false;  ///< those names are a track's that landed over another row's hold
+	/// The tick squares the last frame chose (`frame_ticks`).
+	std::array<widgets::grid::TickSquare, kRows> shown_ticks_{};
+	services::PlaybackEdges edges_; ///< playback's start and stop, as `on_model_changed` last saw them
+	/// The flash latch: each row's square at the last flash.
+	std::array<uint8_t, kRows> flashed_ticks_ = [] {
+		std::array<uint8_t, kRows> a{};
+		a.fill(widgets::grid::kNoTickSquare);
+		return a;
+	}();
+	bool export_shown_ = false; ///< the screen last drawn as a stem export's count
+	bool names_drawn_ = false;  ///< the screen shows a hold's names, until the root's whole-screen render ends them
+	bool landed_names_ = false; ///< those names are a track's that landed over another row's hold
 	/// The scene asked for the next whole-screen render itself. Under a UI over the view that render draws the UI, so
 	/// the view's return (or entry) drops the ask: the render the UI's closing brings is the root's own.
 	bool own_render_pending_ = false;

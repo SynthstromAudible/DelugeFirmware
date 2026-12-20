@@ -20,7 +20,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_settings_app.h"
 #include "io/stall_bound.h"
@@ -38,12 +37,14 @@
 #include "storage/existence_policy.h"
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
+#include "storage/settings_log.h"
 #include "storage/startup_song_policy.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/notify.h"
 
 import std.compat;
+import deluge.base.log;
 
 using deluge::storage::load::songLoader;
 using deluge::storage::load::SongLoadOutcome;
@@ -111,7 +112,8 @@ bool g_settingsGaveUp = false;
 
 void settingsReadDone(void* /*ctx*/, deluge::storage::bytes::SettingsOutcome outcome) {
 	// 0 parsed, 1 absent, 2 unreadable (byte_channel.h's SettingsOutcome).
-	D_PRINTLN("card settings: read outcome=%d", static_cast<int>(outcome));
+	using namespace deluge::log::literals;
+	settings_log::info("CARD-SETTINGS outcome={outcome}"_f, static_cast<uint8_t>(outcome));
 	g_settingsDone++;
 	deluge::runtime::appLoop.request(startupSongJob);
 }

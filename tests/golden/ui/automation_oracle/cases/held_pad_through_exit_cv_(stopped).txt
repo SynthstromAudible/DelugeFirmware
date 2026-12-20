@@ -192,7 +192,7 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 ff0000
 
 model 192
-lanes: [c0 p2 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 @ 7
 model 192
-lanes: [c0 p2 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 

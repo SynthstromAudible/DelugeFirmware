@@ -91,8 +91,7 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 	// The model's lane, else the published one (a set whose model holds no store of its own); the render reads only
 	// the published one
 	const bool render = memory::onRenderTier();
-	if (const project::DocAutoParam* lane =
-	        render ? nullptr : const_cast<ParamCollection&>(collection).findDocParamForKey(key)) {
+	if (const project::DocAutoParam* lane = render ? nullptr : collection.readDocParamForKey(key)) {
 		const int32_t baseline = const_cast<ParamCollection&>(collection).baselineOf(key);
 		const project::ParamRange range = const_cast<ParamCollection&>(collection).paramRange();
 		return at(project::LaneView::of(*lane, baseline, range), project::base_value(baseline, *lane, range));
@@ -121,7 +120,7 @@ bool containsSomething(const ParamCollection& collection, int32_t key, uint32_t 
 		const modulation::PublishedLane* lane = published != nullptr ? published->find(key) : nullptr;
 		return (lane != nullptr && lane->count != 0) || static_cast<uint32_t>(shownValue(collection, key)) != neutral;
 	}
-	const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key);
+	const project::DocAutoParam* lane = collection.readDocParamForKey(key);
 	return (lane != nullptr && !lane->nodes().empty()) || static_cast<uint32_t>(shownValue(collection, key)) != neutral;
 }
 

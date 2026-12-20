@@ -47,6 +47,8 @@ public:
 	[[nodiscard]] Drum* take(project::KitRowId id);
 	/// @brief Whether a drum is kept for @p id.
 	[[nodiscard]] bool holds(project::KitRowId id) const;
+	/// @brief Whether an undo step holds the row @p id.
+	[[nodiscard]] bool held(project::KitRowId id) const;
 	/// @brief Let go of the drum kept for @p id: its record, backed-up params, automation owner and mappings go with
 	///        it, and the drum is retired. Nothing when none is kept.
 	void let_go(::Song& song, project::KitRowId id);

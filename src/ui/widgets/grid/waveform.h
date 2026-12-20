@@ -85,6 +85,49 @@ using core::PeakCol;
 constexpr int32_t kWaveformBarBrightnessColoured = 256;
 constexpr int32_t kWaveformBarBrightnessMono = 128;
 
+/// @brief The pads one column's vertical bar lights, from @p min24 to @p max24.
+///
+/// The bar is centred on a column @p half * 2 pads tall: `>> 24` floors toward minus infinity for its negative half,
+/// and `y << 24` rebuilds a row's floor, so the end rows' partial coverage measures how far into the row the bar
+/// reaches. Each lit pad's colour is its coverage, squared, of @p brightness over @p rgb.
+///
+/// @param min24      The bar's bottom, Q8.24 pads from the centre.
+/// @param max24      The bar's top, Q8.24.
+/// @param brightness The bar's brightness, out of 256; at most 128 when @p rgb is empty (`waveform_full`).
+/// @param rgb        The bar's colour, or `nullopt` for monochrome.
+/// @param half       Half the column's height, in pads.
+/// @param paint      Called `paint(row, colour)` per lit pad, `row` counted from the column's bottom.
+template <class Paint>
+void waveform_col_bar(int32_t min24, int32_t max24, int32_t brightness, std::optional<gfx::Color> rgb, int32_t half,
+                      Paint paint) {
+	const int32_t y_start = std::max<int32_t>(min24 >> 24, -half);
+	const int32_t y_stop = std::min<int32_t>((max24 >> 24) + 1, half);
+
+	for (int32_t y = y_start; y < y_stop; y++) {
+		int32_t colour_amount = 0; // Out of 256; every branch below assigns it
+
+		if (y == (min24 >> 24)) {                                           // bottom row, partially covered
+			const int32_t how_much_this_square = (min24 - (y << 24)) >> 16; // 8-bit
+			colour_amount = brightness - ((how_much_this_square * brightness) >> 8);
+		}
+		else if (y < (max24 >> 24)) { // fully covered
+			colour_amount = brightness;
+		}
+		else { // top row, partially covered
+			const int32_t how_much_this_square = (max24 - (y << 24)) >> 16;
+			colour_amount = ((how_much_this_square * brightness) >> 8);
+		}
+
+		const int32_t value_here = (colour_amount * colour_amount) >> 8;
+		// `Color::monochrome` takes a uint8_t and the mono path relies on brightness never exceeding 128, where
+		// value_here peaks at 64: `waveform_full` states that as a precondition rather than clamping it here.
+		const gfx::Color color =
+		    rgb.has_value() ? rgb.value().transform([value_here](auto channel) { return (value_here * channel) >> 8; })
+			                : gfx::Color::monochrome(static_cast<uint8_t>(value_here));
+		paint(y + half, color);
+	}
+}
+
 /// @brief Paint a full-height waveform, one vertical bar per column.
 ///
 /// Clears the whole frame first, then draws a bar for every `valid` column. A main column past the

@@ -80,7 +80,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
-#include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/services/record_arming.h"
@@ -179,7 +178,6 @@ deluge::ui::scenes::services::RecordArming& shared_record_arming() {
 void install_scene_ports() {
 	const deluge::ui::scenes::bind::Ports& ports = deluge::gui::shell_host::host_ports();
 	shared_record_arming().set_change_hook(&arrangerArmingModeFollows);
-	deluge::ui::scenes::overlay::count_in_scene().set_transport(ports.transport);
 	deluge::ui::scenes::overlay::screensaver_scene().set_device(ports.device);
 	deluge::ui::scenes::slicing::slicer_scene().set_ports(&ports);
 	deluge::ui::scenes::audio_clip::audio_clip_scene().set_ports(&ports);

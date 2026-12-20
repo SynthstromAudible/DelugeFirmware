@@ -453,9 +453,22 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				    << diff::frozen_encode(diff::record(lc.c, recorder));
 				continue;
 			}
-			const std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
+			std::optional<std::vector<diff::Frame>> frames = frozen(lc.c.name);
 			if (!frames) {
 				continue; // reported above
+			}
+			// A held track's moves are an undo step (TRACK_EDIT, 33) where legacy cleared the history: from the turn
+			// on, legacy's frames read the step kept. Each frame must still hold legacy's text, so a frozen frame that
+			// moves shows. P5-5 2b.
+			if (lc.c.name == "arranger_vertical_held") {
+				for (std::size_t at = 2; at < frames->size(); ++at) {
+					std::string& model = (*frames)[at].model;
+					const std::size_t found = model.find("undo=0 last=-");
+					expect(found).not_().to_equal(std::string::npos);
+					if (found != std::string::npos) {
+						model.replace(found, std::string_view{"undo=0 last=-"}.size(), "undo=1 last=33");
+					}
+				}
 			}
 			// The grid jump leaves for the session, a root the scene's own shell cannot show (it stays on the performance
 			// view's last frame): its way out is compared through the root view below, as the device takes it. The VU

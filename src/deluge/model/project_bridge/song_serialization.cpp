@@ -223,6 +223,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	if (error != Error::NONE) {
 		return error;
 	}
+	seed_tracks_from_list(song); // the records' tracks are the read list's, before any write the list follows
 	if (layers && layers->failure != Error::NONE) {
 		return layers->failure;
 	}

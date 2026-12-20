@@ -141,8 +141,8 @@ std::vector<project::OwnerKey> kept_sets(::Song& song, const save::WrittenValues
 
 /// @brief The set of @p model @p key names: a backed set, or a clip's own.
 project::DocParamManager* set_of(project::Song& model, const project::OwnerKey& key) {
-	return key.owner.kind == project::OwnerId::Kind::CLIP ? model.clip_params.find(key.owner.id)
-	                                                      : model.backed_params.find(key.owner, key.clip_id);
+	return key.owner.kind == project::OwnerId::Kind::CLIP ? model.clip_params.writable(key.owner.id)
+	                                                      : model.backed_params.writable(key.owner, key.clip_id);
 }
 
 /// @brief What an edit's undo or redo record holds of each kept set takes the set's move (a reset's restore holds the

@@ -126,6 +126,8 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
+	/// @copydoc ParamCollection::readDocParamForKey
+	[[nodiscard]] const deluge::project::DocAutoParam* readDocParamForKey(int32_t paramId) const override;
 	/// @copydoc ParamCollection::forEachStoredLane
 	void
 	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
@@ -141,8 +143,12 @@ private:
 	/// this collection resolves its CCs inline. See bindTreeMidi().
 	std::optional<deluge::bridge::ParamStoreHandle> treeMidi_;
 
-	/// @brief The model's CC list the handle finds, or nullptr.
-	[[nodiscard]] std::vector<deluge::project::DocMidiParam>* boundList() const {
+	/// @brief The model's CC list the handle finds, to write (the handle's write path), or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocMidiParam>* boundList() {
+		return treeMidi_ ? treeMidi_->write_midi_params() : nullptr;
+	}
+	/// @brief The model's CC list the handle finds, to read, or nullptr.
+	[[nodiscard]] const std::vector<deluge::project::DocMidiParam>* readList() const {
 		return treeMidi_ ? treeMidi_->midiParams() : nullptr;
 	}
 
@@ -157,13 +163,16 @@ private:
 	///        model edit (edits::midi_ccs) and the collection follows.
 	/// @pre boundList() != nullptr.
 	/// @param cc The CC number.
-	/// @return The entry, or null where the list holds none.
-	deluge::project::DocMidiParam* findDomMidi(uint8_t cc) const;
-	/// @brief The current nodes for @p cc in the bound external store; read-only use (copying live nodes when
-	///        cloning a bound collection).
+	/// @return The entry to write (copied first while an undo step holds it), or null where the list holds none.
+	deluge::project::DocMidiParam* findDomMidi(uint8_t cc);
+	/// @brief As findDomMidi(), to read: never copies.
+	[[nodiscard]] const deluge::project::DocMidiParam* readDomMidi(uint8_t cc) const;
+	/// @brief The current nodes for @p cc in the bound external store, to write.
 	/// @param cc The CC number.
 	/// @return The nodes, or nullptr if unbound or absent.
-	deluge::project::DocAutoParam* findDomMidiNodes(uint8_t cc) const;
+	deluge::project::DocAutoParam* findDomMidiNodes(uint8_t cc);
+	/// @brief As findDomMidiNodes(), to read (copying live nodes when cloning a bound collection): never copies.
+	[[nodiscard]] const deluge::project::DocAutoParam* readDomMidiNodes(uint8_t cc) const;
 
 	void deleteAllParams(Action* action = NULL, bool deleteStorageToo = true);
 };

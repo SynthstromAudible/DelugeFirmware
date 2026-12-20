@@ -46,7 +46,6 @@
 
 #include "hid/display/screensaver.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
-#include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
@@ -400,23 +399,6 @@ describe boot_services("the three services, installed into the guest's own Shell
 });
 
 describe boot_overlays("the overlays', the slicer's and the audio clip scene's ports, installed with the services", $ {
-	it("gives the count-in the app's transport: a count-in the playback handler holds shows as its digit", _ {
-		auto& scene = deluge::ui::scenes::overlay::count_in_scene();
-		const int32_t saved = playbackHandler.currentVisualCountForCountIn;
-		scene.set_transport(nullptr);
-		deluge::gui::ui::wireShellGuestServices();
-		playbackHandler.currentVisualCountForCountIn = 3;
-		scene.tick(0);
-		expect(scene.showing()).to_be_true();
-		expect(std::string{scene.shown_text()}).to_equal("3");
-		// Back to idle: the count ends, and the scene files its removal.
-		playbackHandler.currentVisualCountForCountIn = 0;
-		scene.tick(0);
-		(void)scene.after_render();
-		expect(scene.showing()).to_be_false();
-		playbackHandler.currentVisualCountForCountIn = saved;
-	});
-
 	it("gives the screensaver the app's device settings: it shows the mode the flash storage holds", _ {
 		auto& scene = deluge::ui::scenes::overlay::screensaver_scene();
 		const ScreensaverMode saved = FlashStorage::screensaverMode;

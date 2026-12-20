@@ -190,11 +190,10 @@ void apply_preset_rebase(Song& song, PresetRebase rebase) {
 	for (OwnerMove& move : rebase.moves) {
 		for (auto& [key, set] : move.sets) {
 			if (key.owner.kind == OwnerId::Kind::CLIP) {
-				song.clip_params.by_id[key.owner.id] = std::move(set);
+				song.clip_params.put(key.owner.id, std::move(set));
 			}
 			else {
-				song.backed_params.by_owner[BackedParamKey{.owner = key.owner, .clip_id = key.clip_id}] =
-				    std::move(set);
+				song.backed_params.put(BackedParamKey{.owner = key.owner, .clip_id = key.clip_id}, std::move(set));
 			}
 		}
 		replace_baselines(song, move.owner, std::move(move.after));

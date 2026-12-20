@@ -78,12 +78,10 @@ mod device {
         Instant::now().as_micros()
     }
 
-    /// Writes one whole line to RTT channel 0, beside the log lines. In the channel's NoBlockSkip
-    /// mode a line that does not fit is skipped whole, which the host sees as a gap in `seq`.
+    /// Writes one whole line to the event stream's text frames, beside the log. A frame that does not fit is dropped
+    /// whole, so the host sees a gap in `seq`, and the decoder drops the partial line.
     pub(crate) fn emit(line: &str) {
-        rtt_target::with_terminal_channel(|t| {
-            let _ = t.write(0).write_str(line);
-        });
+        crate::trace::text(line.as_bytes());
     }
 
     fn line(f: impl FnOnce(&mut heapless::String<{ wire::MAX_LINE }>) -> core::fmt::Result) {
@@ -169,6 +167,10 @@ mod device {
             Command::NoPresses => control::try_queue_event(event(KIND_NO_PRESSES, 0, 0, 0)),
             Command::Resend => {
                 resend();
+                true
+            }
+            Command::Level { hash, level } => {
+                crate::trace::channels::apply(hash, level);
                 true
             }
         }

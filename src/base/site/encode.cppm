@@ -1,17 +1,60 @@
 /// @file
-/// @brief Argument types and their wire encoding: each at its exact width, little-endian; `bool` one byte; a string a
-///        `u8` length and at most 64 bytes.
+/// @brief Site kinds and levels, argument types and their wire encoding: each at its exact width, little-endian;
+///        `bool` one byte; a string a `u8` length and at most 64 bytes, or a capped text's own cap.
+
+module;
+#include "deluge_base_events.h"
 
 export module deluge.base.site:encode;
 import std;
 
 export namespace deluge::site {
 
+/// @brief What a site emits.
+enum class Kind : std::uint8_t { Log = DELUGE_EVENTS_KIND_LOG };
+
+/// @brief Event levels, lowest first; `Off` is only a threshold.
+enum class Level : std::uint8_t {
+	Trace = DELUGE_EVENTS_TRACE,
+	Debug = DELUGE_EVENTS_DEBUG,
+	Info = DELUGE_EVENTS_INFO,
+	Warn = DELUGE_EVENTS_WARN,
+	Error = DELUGE_EVENTS_ERROR,
+	Off = DELUGE_EVENTS_OFF,
+};
+
 /// @brief An argument's type, by the code a signature carries (`deluge_base_events.h`'s DELUGE_EVENTS_*).
 enum class ArgType : std::uint8_t { U8 = 1, U16, U32, U64, I8, I16, I32, I64, Bool, F32, F64, Str };
 
 /// @brief The most bytes of a string argument a frame carries.
 inline constexpr std::size_t kMaxStringBytes = 64;
+
+/// @brief Text cut to at most @p N bytes: a name or word of bounded length, so a call carrying several fits one frame.
+///        On the wire it is any string (a `u8` length, then the bytes); only the frame budget counts it as N + 1 bytes
+///        rather than 65.
+template <std::size_t N>
+struct Capped {
+	static_assert(N >= 1 && N <= kMaxStringBytes, "a capped text holds 1 to 64 bytes");
+	static constexpr std::size_t kMax = N;
+	constexpr explicit Capped(std::string_view text) : text{text} {}
+	std::string_view text;
+};
+
+/// @brief @p text as an argument of at most @p N bytes.
+template <std::size_t N>
+constexpr Capped<N> capped(std::string_view text) {
+	return Capped<N>{text};
+}
+
+/// @brief @p text as an argument of at most @p N bytes; a null pointer logs as `(null)`.
+template <std::size_t N>
+constexpr Capped<N> capped(const char* text) {
+	return Capped<N>{text == nullptr ? std::string_view{"(null)"} : std::string_view{text}};
+}
+
+/// @brief A Capped text, of any cap.
+template <class T>
+concept capped_text = requires(const T& v) { []<std::size_t N>(const Capped<N>&) {}(v); };
 
 /// @brief A type that logs as another: an ADL-found `log_value(const T&)` returning a supported type.
 template <class T>
@@ -39,7 +82,7 @@ consteval ArgType arg_type_of() {
 	else if constexpr (std::same_as<U, double>) {
 		return ArgType::F64;
 	}
-	else if constexpr (std::convertible_to<const U&, std::string_view>) {
+	else if constexpr (capped_text<U> || std::convertible_to<const U&, std::string_view>) {
 		return ArgType::Str;
 	}
 	else if constexpr (std::is_pointer_v<U>) {
@@ -57,6 +100,9 @@ consteval ArgType arg_type_of() {
 /// @brief The most bytes an argument of type @p T takes in a frame.
 template <class T>
 consteval std::size_t max_encoded_size() {
+	if constexpr (capped_text<std::remove_cvref_t<T>>) {
+		return 1 + std::remove_cvref_t<T>::kMax;
+	}
 	switch (arg_type_of<T>()) {
 	case ArgType::U8:
 	case ArgType::I8:
@@ -100,8 +146,11 @@ public:
 	template <class T>
 	void put(const T& value) {
 		using U = std::remove_cvref_t<T>;
-		if constexpr (arg_type_of<U>() == ArgType::Str) {
-			put_string(value);
+		if constexpr (capped_text<U>) {
+			put_string(value.text, U::kMax);
+		}
+		else if constexpr (arg_type_of<U>() == ArgType::Str) {
+			put_string(value, kMaxStringBytes);
 		}
 		else if constexpr (std::is_enum_v<U>) {
 			put(std::to_underlying(value));
@@ -125,7 +174,7 @@ public:
 
 private:
 	template <class S>
-	void put_string(const S& value) {
+	void put_string(const S& value, std::size_t cap) {
 		std::string_view text;
 		if constexpr (std::is_pointer_v<S>) {
 			text = value == nullptr ? std::string_view{"(null)"} : std::string_view{value};
@@ -133,7 +182,7 @@ private:
 		else {
 			text = std::string_view{value};
 		}
-		std::size_t n = std::min(text.size(), kMaxStringBytes);
+		std::size_t n = std::min(text.size(), cap);
 		// Cut back to a UTF-8 boundary: never end inside a multi-byte character.
 		while (n > 0 && n < text.size() && (static_cast<std::uint8_t>(text[n]) & 0xc0) == 0x80) {
 			--n;

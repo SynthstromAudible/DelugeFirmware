@@ -60,6 +60,7 @@
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -98,6 +99,7 @@
 
 #include "support/printers/color_printer.h"
 #include "synth/modulation/cable.h" // CableTarget -- a cable's id in the automation view's numbering
+#include "ui/views/grid/note_keyboard.h"
 #include "util/sound_menu_open.h"
 
 #include "ui/scenes/session/session_scene.h"
@@ -1282,11 +1284,10 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		deluge::edits::recordRanges(*sound, 0);
 		fx.clip->onKeyboardScreen = true;
 		// The pads with no menu up: nothing highlighted, so every lit difference later is the +35.
-		Color plain[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		setRootUILowLevel(&keyboardScreen);
 		(void)keyboardScreen.opened(); // the scene opens with the view, as `changeRootUI` opens it
-		keyboardTransitionPads(plain, occupancy, false);
+		const deluge::ui::views::grid::NoteKeyboardPads plain =
+		    deluge::ui::scenes::keyboard::keyboard_scene().transition_pads();
 		expect(open_shortcut_over(&keyboardScreen, fx.clip, 0, 5)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::multi_range);
 		shellHostUI.shell().tick(1);
@@ -1308,12 +1309,12 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		to_be_at_least(expect(pressed), 0); // some pad's note fell in the other range, and moved the picker
 		const int32_t now = static_cast<int32_t>(menu_scene().menu_context().range_index);
 
-		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		keyboardTransitionPads(image, occupancy, false);
+		const deluge::ui::views::grid::NoteKeyboardPads image =
+		    deluge::ui::scenes::keyboard::keyboard_scene().transition_pads();
 		int32_t brighter = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
-				brighter += image[y][x].r > plain[y][x].r ? 1 : 0;
+				brighter += image.colour[x][y].r > plain.colour[x][y].r ? 1 : 0;
 			}
 		}
 		expect(brighter).to_be_greater_than(0);

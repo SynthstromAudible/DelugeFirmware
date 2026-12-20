@@ -20,7 +20,8 @@ rows once, as a first recording for that check alone, and only while the baselin
 is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows are recorded. A library or
 directory marked clean allows no finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
-Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
+Needs build/compile_commands.json (`./dbt configure`; the tree regenerates what a changed CMakeLists.txt left stale
+before it is read) and the clang-tidy installed with the compiler it names, at the
 compiler's version and at least tidy_scope.TIDY_MIN_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
@@ -40,7 +41,6 @@ Gate shape:
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
@@ -60,6 +60,7 @@ from tidy_scope import (
     Finding,
     build_compiler,
     build_modules,
+    current_database,
     in_scope,
     parse_findings,
     scope_files,
@@ -206,15 +207,12 @@ def write_baseline(path: Path, counts: Counts) -> None:
 
 def default_runner(repo: Path, config: check_layers.Config) -> Runner | str:
     """clang-tidy over one file with the shape checks only, or why it cannot run."""
-    database_path = repo / "build" / "compile_commands.json"
-    if not database_path.exists():
-        return (
-            "check_shape: build/compile_commands.json is missing; run ./dbt configure"
-        )
+    database = current_database(repo / "build" / "compile_commands.json")
+    if isinstance(database, str):
+        return f"check_shape: {database}"
     problem = version_problem(tidy_binary(), build_compiler())
     if problem:
         return f"check_shape: {problem}"
-    database = json.loads(database_path.read_text())
     # The pass is the one the clang-tidy and includes gates share (shared_pass()): its other checks' findings count
     # nothing here (shape_counts()).
 

@@ -29,13 +29,21 @@ import std.compat;
 
 namespace deluge::bridge {
 
-project::DocParamManager* ParamStoreHandle::manager() const {
-	if (model == nullptr) {
-		return nullptr;
-	}
+namespace {
+
+/// @return Whether the caller is on the render, which reads published lanes only: a lookup there is a counted fault.
+bool render_fault() {
 	if (memory::onRenderTier()) {
-		// The render reads the stores' lanes from what is published to it: a lookup here is a fault, and finds nothing
 		modulation::noteRenderModelRead();
+		return true;
+	}
+	return false;
+}
+
+} // namespace
+
+const project::DocParamManager* ParamStoreHandle::find() const {
+	if (model == nullptr || render_fault()) {
 		return nullptr;
 	}
 	if (std::holds_alternative<SongMaster>(owner)) {
@@ -47,33 +55,89 @@ project::DocParamManager* ParamStoreHandle::manager() const {
 	if (found.held && found.stamp == stamp) {
 		return found.slot;
 	}
-	project::DocParamManager* const slot = find_tree_slot(*model, key);
+	const project::DocParamManager* const slot = read_tree_slot(*model, key);
 	found = {.slot = slot, .stamp = stamp, .held = true};
 	return slot;
 }
 
-project::DocParamSet* ParamStoreHandle::set(plugin::ParamKind kind) const {
-	project::DocParamManager* const found = manager();
-	if (found == nullptr) {
+project::DocParamManager* ParamStoreHandle::write() const {
+	if (model == nullptr || render_fault()) {
 		return nullptr;
 	}
-	std::optional<project::DocParamSet>* const store = storeFor(*found, kind);
+	if (std::holds_alternative<SongMaster>(owner)) {
+		return &model->master_params;
+	}
+	// Looked up each time: a version an undo step or a copy of the store shares is copied before it is written
+	return find_tree_slot(*model, std::get<ParamOwnerKey>(owner));
+}
+
+const project::DocParamSet* ParamStoreHandle::set(plugin::ParamKind kind) const {
+	const project::DocParamManager* const manager = find();
+	if (manager == nullptr) {
+		return nullptr;
+	}
+	const std::optional<project::DocParamSet>* const store = storeFor(*manager, kind);
 	return (store != nullptr && store->has_value()) ? &**store : nullptr;
 }
 
-std::vector<project::DocCableDepth>* ParamStoreHandle::cableDepths() const {
-	project::DocParamManager* const found = manager();
-	return found != nullptr ? &found->cable_depths : nullptr;
+const std::vector<project::DocCableDepth>* ParamStoreHandle::cableDepths() const {
+	const project::DocParamManager* const manager = find();
+	return manager != nullptr ? &manager->cable_depths : nullptr;
 }
 
-std::vector<project::DocCable>* ParamStoreHandle::cables() const {
-	project::DocParamManager* const found = manager();
-	return found != nullptr ? &found->cables : nullptr;
+const std::vector<project::DocCable>* ParamStoreHandle::cables() const {
+	const project::DocParamManager* const manager = find();
+	return manager != nullptr ? &manager->cables : nullptr;
 }
 
-std::vector<project::DocMidiParam>* ParamStoreHandle::midiParams() const {
-	project::DocParamManager* const found = manager();
-	return found != nullptr ? &found->midi_params : nullptr;
+const std::vector<project::DocMidiParam>* ParamStoreHandle::midiParams() const {
+	const project::DocParamManager* const manager = find();
+	return manager != nullptr ? &manager->midi_params : nullptr;
+}
+
+project::DocParamSet* ParamStoreHandle::write_set(plugin::ParamKind kind) const {
+	// Read first: a set the manager does not hold is not written for
+	if (set(kind) == nullptr) {
+		return nullptr;
+	}
+	project::DocParamManager* const manager = write();
+	std::optional<project::DocParamSet>* const store = storeFor(*manager, kind);
+	return &**store;
+}
+
+project::DocParamSet* ParamStoreHandle::make_set(plugin::ParamKind kind, std::size_t params) const {
+	if (model == nullptr || render_fault()) {
+		return nullptr;
+	}
+	project::DocParamManager& manager = std::holds_alternative<SongMaster>(owner)
+	                                        ? model->master_params
+	                                        : tree_slot(*model, std::get<ParamOwnerKey>(owner));
+	std::optional<project::DocParamSet>* const store = storeFor(manager, kind);
+	if (store == nullptr) {
+		return nullptr;
+	}
+	if (!store->has_value()) {
+		project::DocParamSet made;
+		made.first = firstParamId(kind);
+		made.params.resize(params);
+		*store = std::move(made);
+	}
+	return &**store;
+}
+
+std::vector<project::DocCableDepth>* ParamStoreHandle::write_cable_depths() const {
+	project::DocParamManager* const manager = write();
+	return manager != nullptr ? &manager->cable_depths : nullptr;
+}
+
+std::vector<project::DocCable>* ParamStoreHandle::write_cables() const {
+	project::DocParamManager* const manager = write();
+	return manager != nullptr ? &manager->cables : nullptr;
+}
+
+std::vector<project::DocMidiParam>* ParamStoreHandle::write_midi_params() const {
+	project::DocParamManager* const manager = write();
+	return manager != nullptr ? &manager->midi_params : nullptr;
 }
 
 } // namespace deluge::bridge

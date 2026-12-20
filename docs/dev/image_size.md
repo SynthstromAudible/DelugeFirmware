@@ -399,7 +399,8 @@ unless marked measured.
    - The menu items, `menus.cpp` and `SoundEditor` are deleted; the menu is `MenuScene` over node tables (see the
      scenes' section under [Measured levers](#measured-levers)). Most of their cost had already moved to SDRAM with the
      GUI's code, so the SRAM heap gained 27,808 B.
-   - The context menus (12.4 KB at the audit) are still classes under `src/deluge/gui/context_menu/`.
+   - The context menus (12.4 KB at the audit) are the context-menu scene's descriptor table; their classes are
+     deleted.
 5. **Finish the domain split, 50–70 KB.**
    - **Measured:** the legacy streaming `read*/write*File` methods are 46.9 KB (209 functions; `Song::readFromFile`
      alone is 5.6 KB). The bridge is 19 KB, and the streaming XML/JSON backends about 9 KB. The new codecs (about

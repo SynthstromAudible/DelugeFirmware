@@ -271,10 +271,10 @@ pads 1008
 000000 000000 000000 000000 00ff00 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 ff0000
 
 model 191
-lanes: [c0 p2 k1 n=3: 93/0 96/922746880 120/0] | sel song=- c0=0:1:1@15,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k1 n=3: 93/0 96/922746880 120/0] | sel song=- c0=0:1:1@15,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 @ 11
 model 191
-lanes: [c0 p2 k1 n=3: 93/0 96/922746880 120/0] | sel song=- c0=0:1:1@15,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k1 n=3: 93/0 96/922746880 120/0] | sel song=- c0=0:1:1@15,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 @ 12
 oled 1597
 P1hex 128 48

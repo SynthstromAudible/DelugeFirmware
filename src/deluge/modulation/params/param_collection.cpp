@@ -82,7 +82,7 @@ deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 		const deluge::modulation::PublishedLane* lane = snapshot != nullptr ? snapshot->find(paramId) : nullptr;
 		return (lane != nullptr) ? lane->view(frame) : deluge::project::LaneView{};
 	}
-	const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
+	const deluge::project::DocAutoParam* lane = readDocParamForKey(paramId);
 	return (lane != nullptr) ? deluge::project::LaneView::of(*lane, baselineOf(paramId), paramRange())
 	                         : deluge::project::LaneView{};
 }
@@ -163,12 +163,12 @@ void ParamCollection::forEachLaneAppended(
 	// The keys the repeat changes: those the other collection has nodes to repeat in
 	std::vector<int32_t> appended;
 	forEachAppendedKey(other, otherSummary, [&](int32_t key) {
-		const deluge::project::DocAutoParam* src = other.findDocParamForKey(key);
+		const deluge::project::DocAutoParam* src = other.readDocParamForKey(key);
 		if (src == nullptr || src->nodes().empty()) {
 			return;
 		}
 		appended.push_back(key);
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(key);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(key);
 		deluge::project::DocAutoParam copy = lane != nullptr ? *lane : deluge::project::DocAutoParam{};
 		deluge::project::appendParam(frameOf(key), copy, *src, oldLength, reverseThisRepeatWithLength,
 		                             pingpongingGenerally);

@@ -63,8 +63,7 @@ using serialization::Value;
 			return output;
 		}
 	}
-	for (::Output* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
-	     sleeping = sleeping->next) {
+	for (::Output* sleeping : song.live.parked.parked()) {
 		if (sleeping->id() == id) {
 			return sleeping;
 		}
@@ -1159,8 +1158,7 @@ std::optional<project::LaneAddress> laneAddressOf(::Drum& drum, ::Song& song) {
 		return std::nullopt;
 	}
 	// A hibernating kit keeps its rows' records, as a playing one does.
-	for (::Output* first :
-	     {song.live.media.first_output, static_cast<::Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (::Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (::Output* output = first; output != nullptr; output = output->next) {
 			if (output->type == OutputType::KIT && output->id() && findDrum(song, *output->id(), *drum_id) == &drum) {
 				return project::LaneAddress{.kit_id = *output->id(), .drum_id = *drum_id};

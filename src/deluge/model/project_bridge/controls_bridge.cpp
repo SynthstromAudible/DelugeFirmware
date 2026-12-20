@@ -272,7 +272,7 @@ void forEachOutput(::Song& song, Visit visit) {
 			return;
 		}
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		if (visit(*output)) {
 			return;
 		}

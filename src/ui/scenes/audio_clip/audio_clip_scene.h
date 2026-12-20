@@ -232,7 +232,8 @@ public:
 	/// @brief Every column, sidebar included, while the shortcut overview shows (`ClipView::getGreyoutColsAndRows`);
 	///        nothing otherwise.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override;
-	/// @brief True while the overview shows, whose greyout `renderClipShortcutsOverview` applies at once; it fades
+	/// @brief True while the overview shows, whose greyout main's `SoundEditor::renderMainShortcutsOnly` applies at
+	/// once; it fades
 	///        out when the overview goes (`reassessGreyout`).
 	bool greyout_changes_instantly() const override { return overview_shown_; }
 

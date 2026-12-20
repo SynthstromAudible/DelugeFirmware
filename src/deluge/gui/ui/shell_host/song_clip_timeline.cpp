@@ -22,7 +22,7 @@ deluge::ui::scenes::timeline::TimelineState song_clip_timeline() {
 }
 
 bool clip_arrival_zoom(bool in_only) {
-	// The slide renders the instrument clip view's grid into the zoom's stores, as every clip root's arrival has.
+	// The clip navigation zoomed as the instrument clip view zooms it; the clip scenes slide their own grids there.
 	return instrumentClipZoomToMax(in_only);
 }
 

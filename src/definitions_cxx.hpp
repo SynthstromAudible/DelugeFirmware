@@ -173,6 +173,9 @@ constexpr int32_t kMaxOutputTickMagnitude = 5;
 
 constexpr int32_t kZoomSpeed = 110;
 constexpr int32_t kClipCollapseSpeed = 200;
+/// The step of a clip expand or collapse, in ms: its rows move a long way in a short time, so the steps keep them
+/// close to one row apart.
+constexpr uint32_t kClipExpandCollapseRefreshMs = 25;
 constexpr int32_t kFadeSpeed = 300;
 
 constexpr int32_t kNoteRowCollapseSpeed = 150;

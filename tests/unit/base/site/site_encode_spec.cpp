@@ -61,6 +61,17 @@ describe site_encode("deluge.base.site argument encoding", ${
 		expect(encoded(static_cast<const char*>(nullptr))).to_equal(Bytes{6, '(', 'n', 'u', 'l', 'l', ')'});
 	});
 
+	it("cuts a capped text at its own cap and counts only that against the frame", _ {
+		static_assert(arg_type_of<Capped<8>>() == ArgType::Str);
+		static_assert(max_encoded_size<Capped<8>>() == 9);
+		static_assert(max_encoded_size<Capped<64>>() == 65);
+		expect(encoded(capped<4>("abcdefgh"))).to_equal(Bytes{4, 'a', 'b', 'c', 'd'});
+		expect(encoded(capped<8>(std::string_view{"ok"}))).to_equal(Bytes{2, 'o', 'k'});
+		expect(encoded(capped<8>(static_cast<const char*>(nullptr)))).to_equal(Bytes{6, '(', 'n', 'u', 'l', 'l', ')'});
+		// "é" is two bytes: a cap of 2 after "a" keeps "a" whole and drops the half character.
+		expect(encoded(capped<2>("a\xc3\xa9"))).to_equal(Bytes{1, 'a'});
+	});
+
 	it("writes LEB128", _ {
 		Body<16> body;
 		body.put_leb(300);

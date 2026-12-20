@@ -56,6 +56,7 @@ enum class MergeKey : uint8_t {
 	                   ///< take in the next edit's, keeping each record's oldest version.
 	SETTING_RUN, ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
 	             ///< run).
+	TrackOrder,  ///< A run of one held track's moves through the song's order: one step (scoped by the track).
 };
 
 /// @brief A run a plain Edit's writes belong to: a step joins the newest one only while it holds the same run.
@@ -207,9 +208,13 @@ struct StepOpening {
 	/// What the step belongs to: with it, the step is the owner's (ActionLogger::step_for()), and @ref addition and
 	/// @ref join_same_scope_only do not apply.
 	std::optional<StepOwner> owner;
-	/// A plain Edit's run: with @ref join_same_scope_only, the edit joins the newest step only when it holds this run.
+	/// The run the edit belongs to (a plain Edit's, or a versioned ReversibleEdit's): with @ref join_same_scope_only,
+	/// the edit joins the newest step only when it holds this run.
 	std::optional<RunKey> run;
 };
+
+/// @return Whether @p step holds the record pairs of run @p run.
+[[nodiscard]] bool holds_run(const Action& step, const RunKey& run);
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.
 /// @param opening The step to open, or join (no step opens outside a root view: the edit is then not undoable).

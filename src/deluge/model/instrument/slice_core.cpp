@@ -289,6 +289,10 @@ void SliceCore::begin_slice(const Target& target, std::string_view path, Preview
 	AudioFileHolder* holder = deluge::model::audioFileHolderFor(target_);
 	holder->setAudioFile(nullptr);
 	holder->filePath = std::string{path};
+	// The record names the file too: a setting written before the slice (the drum's name, its loop mode) rebuilds
+	// ranges that differ from the record, and a rebuilt range has lost the file the load binds.
+	deluge::edits::recordRanges(*target_.sound, target_.sourceIndex);
+	holder = deluge::model::audioFileHolderFor(target_);
 	slice_load_.request(
 	    deluge::storage::SampleDemand{
 	        .holder = holder,

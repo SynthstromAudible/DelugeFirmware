@@ -1,18 +1,26 @@
 #! /usr/bin/env python3
 import argparse
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 import util
+
+TOOLS = Path(__file__).resolve().parents[2] / "tools"
+sys.path.insert(0, str(TOOLS))
+
+import deluge_events
+import sysex_events
 
 
 def argparser():
     parser = argparse.ArgumentParser(
         prog="sysex-logging",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description="Listen to console logs via MIDI",
-        epilog="""\nusage example: dbt sysex-logging 123
-                  start listening to console logs on MIDI port # 123""",
+        description="Read the device's event stream over the MIDI debug cable, decoded by deluge-events",
+        epilog="""\nusage example: dbt sysex-logging --elf build/Debug/deluge.elf 123
+                  read the events on MIDI port # 123, against the ELF the device runs""",
         exit_on_error=False,
     )
     parser.group = "Development"
@@ -26,77 +34,61 @@ def argparser():
                 available ports""",
         type=int,
     )
+    parser.add_argument(
+        "--elf",
+        type=Path,
+        help="the ELF the device runs; without it, deluge-events finds it by build id in --elf-dir",
+    )
+    parser.add_argument(
+        "--elf-dir",
+        type=Path,
+        action="append",
+        default=[],
+        help="a directory deluge-events searches for the ELF by build id (repeatable)",
+    )
+    parser.add_argument(
+        "--level",
+        action="append",
+        default=[],
+        metavar="NAME=LEVEL",
+        help="set a log channel's runtime level first (repeatable; levels "
+        + ", ".join(deluge_events.LEVELS)
+        + ")",
+    )
     return parser
 
 
-def unpack_7bit_to_8bit(bytes):
-    output = bytearray()
-
-    for b in bytes:
-        # Extract 7-bit value
-        value = b & 0x7F
-
-        # Extend to 8-bit
-        if value & 0x40:
-            value |= 0x80
-
-        output.append(value)
-
-        result = []
-        for byte in bytes:
-            result.append(byte & 0x7F)
-            result.append(byte >> 7)
-        return bytearray(result)
+def parse_level(text):
+    name, _, level = text.partition("=")
+    return sysex_events.level_message(name, level)
 
 
-def sysex_console(midiout, midiin):
+def sysex_console(midiout, midiin, decoder_args, levels):
+    """Turns the drain on, sets the levels, and feeds each message's frames to deluge-events until Ctrl-C."""
     midiin.ignore_types(False, True, True)
-
-    with midiout:
-        data = bytearray(9)
-        # main Deluge header
-        data[0] = 0xF0  # sysex message
-        data[1] = 0x00
-        data[2] = 0x21
-        data[3] = 0x7B
-        data[4] = 0x01
-
-        data[5] = 0x03  # debug namespace
-        data[6] = 0x00  # 0x00 is the command for sysex logging configuration
-        data[7] = 0x01  # 0x01 = enable, 0x00 = disable
-        data[8] = 0xF7
-        midiout.send_message(data)
-    del midiout
-
-    while True:
-        msg_and_dt = midiin.get_message()
-        if msg_and_dt:
-            # unpack the msg and time tuple
-            (msg, _) = msg_and_dt
-            if (
-                msg[0] == 0xF0
-                and len(msg) > 8
-                and msg[0:8]
-                == [
-                    # main Deluge sysex header
-                    0xF0,
-                    0x00,
-                    0x21,
-                    0x7B,
-                    0x01,
-                    # debug namespace
-                    0x03,
-                    # debug log message command
-                    0x40,
-                    0x00,
-                ]
-            ):
-                target_bytes = unpack_7bit_to_8bit(msg[5:-1])
-                decoded = target_bytes.decode("ascii").replace("\n", "")
-                print(decoded, flush=True)
-        else:
-            # add a short sleep so the while loop doesn't hammer your cpu
-            time.sleep(0.01)
+    decoder = subprocess.Popen(
+        [str(deluge_events.binary()), *decoder_args, "-"], stdin=subprocess.PIPE
+    )
+    midiout.send_message(sysex_events.enable_message(True))
+    for message in levels:
+        midiout.send_message(message)
+    try:
+        while decoder.poll() is None:
+            msg_and_dt = midiin.get_message()
+            if not msg_and_dt:
+                # A short sleep, so the loop does not spin on an idle port.
+                time.sleep(0.01)
+                continue
+            frames = sysex_events.frames_of(msg_and_dt[0])
+            if frames:
+                decoder.stdin.write(frames)
+                decoder.stdin.flush()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        midiout.send_message(sysex_events.enable_message(False))
+        decoder.stdin.close()
+        decoder.wait()
 
 
 def main():
@@ -124,6 +116,7 @@ def main():
         )
         inport = util.ensure_midi_port("input ", midiin, inport, prefer="Deluge SysEx")
 
+        levels = [parse_level(text) for text in args.level]
         midiout.open_port(outport)
         midiin.open_port(inport)
         ok = True
@@ -135,7 +128,11 @@ def main():
             util.report_available_midi_ports("input", midiin)
             sys.exit(1)
 
-    sysex_console(midiout, midiin)
+    decoder_args = [*(["--elf", str(args.elf)] if args.elf else [])]
+    for d in args.elf_dir:
+        decoder_args += ["--elf-dir", str(d)]
+    with midiout:
+        sysex_console(midiout, midiin, decoder_args, levels)
 
 
 if __name__ == "__main__":

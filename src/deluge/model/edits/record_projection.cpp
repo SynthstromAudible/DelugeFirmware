@@ -19,7 +19,9 @@
 #include "model/drum/drum.h"
 
 #include "model/baselines.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
+#include "model/edits/reset_param_values.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
@@ -27,13 +29,57 @@
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
+#include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
 
 namespace deluge::edits {
+
+namespace {
+
+/// @return Whether the output @p id is there: on @p ctx's song's list, or in its pool.
+[[nodiscard]] bool output_there(const Context& ctx, uint32_t id) {
+	return ctx.song.outputForId(id) != nullptr || ctx.song.live.parked.find(project::TrackId{id}) != nullptr;
+}
+
+} // namespace
+
+bool Follow<project::OutputRecords>::admits(const Context& ctx, const uint32_t& key,
+                                            const project::Shared<project::DocOutput>& back) {
+	return !back || output_there(ctx, key);
+}
+
+project::Shared<project::DocOutput>
+Follow<project::OutputRecords>::settled(const Context& ctx, const uint32_t& key,
+                                        project::Shared<project::DocOutput> back,
+                                        const project::Shared<project::DocOutput>& current) {
+	return back || !output_there(ctx, key) ? back : current;
+}
+
+bool Follow<project::BaselineRecords>::admits(const Context& ctx, const project::OwnerId& key,
+                                              const project::Shared<project::DocBaselines>& back) {
+	return !back || key.kind != project::OwnerId::Kind::INSTRUMENT || output_there(ctx, key.id);
+}
+
+project::Shared<project::DocBaselines>
+Follow<project::BaselineRecords>::settled(const Context& ctx, const project::OwnerId& key,
+                                          project::Shared<project::DocBaselines> back,
+                                          const project::Shared<project::DocBaselines>& current) {
+	return back || key.kind != project::OwnerId::Kind::INSTRUMENT || !output_there(ctx, key.id) ? back : current;
+}
+
+bool Follow<project::TrackRecords>::admits(const Context& ctx, const project::TrackId& key,
+                                           const project::Shared<project::Track>& back) {
+	return !back || output_there(ctx, std::to_underlying(key));
+}
 
 void Follow<project::OutputRecords>::restored(Context& ctx, const project::PairsOf<project::OutputRecords>& restored) {
 	for (const auto& pair : restored) {
@@ -90,6 +136,50 @@ void Follow<project::DrumRecords>::restored(Context& ctx, const project::PairsOf
 	}
 }
 
+namespace {
+
+/// @return Whether the clip @p id is there: listed in @p ctx's song, or kept unlisted for an undo.
+[[nodiscard]] bool clip_there(const Context& ctx, uint32_t id) {
+	return ctx.song.clipForId(id) != nullptr || ctx.song.live.unlisted_clips.holds(project::ClipId{id});
+}
+
+/// @brief The sets bound to @p set follow its manager, which was @p before (none: an empty one).
+void follow_manager(Context& ctx, const project::OwnerKey& set,
+                    const project::Shared<project::DocParamManager>& before) {
+	static const project::DocParamManager kNone;
+	follow_param_set(ctx.song, set, before ? *before : kNone);
+}
+
+} // namespace
+
+bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,
+                                               const project::Shared<project::DocParamManager>& back) {
+	return !back || clip_there(ctx, key);
+}
+
+void Follow<project::ClipParamRecords>::restored(Context& ctx,
+                                                 const project::PairsOf<project::ClipParamRecords>& restored) {
+	for (const auto& pair : restored) {
+		follow_manager(ctx, {.owner = project::OwnerId::clip(pair.key), .clip_id = std::nullopt}, pair.before);
+	}
+}
+
+bool Follow<project::BackedParamRecords>::admits(const Context& ctx, const project::BackedParamKey& key,
+                                                 const project::Shared<project::DocParamManager>& back) {
+	if (!back) {
+		return true;
+	}
+	return key.owner.kind == project::OwnerId::Kind::DRUM ? drum_there(ctx, key.owner.id)
+	                                                      : output_there(ctx, key.owner.id);
+}
+
+void Follow<project::BackedParamRecords>::restored(Context& ctx,
+                                                   const project::PairsOf<project::BackedParamRecords>& restored) {
+	for (const auto& pair : restored) {
+		follow_manager(ctx, {.owner = pair.key.owner, .clip_id = pair.key.clip_id}, pair.before);
+	}
+}
+
 void Follow<project::MasterChainRecord>::restored(Context& ctx,
                                                   const project::PairsOf<project::MasterChainRecord>& restored) {
 	if (!restored.empty()) {
@@ -105,8 +195,17 @@ void Follow<project::MappingRecords>::restored(Context& ctx,
 }
 
 void restore_and_follow(Context& ctx, const project::CapturedVersions& restored) {
-	project::for_each_store(project::CapturedStores{},
-	                        [&]<class S>(S /*store*/) { Follow<S>::restore(ctx, restored.template of<S>()); });
+	// The tracks and their order go back in one operation: the list follows both at its end, once
+	std::optional<model::RecordOperation> tracks;
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		if constexpr (std::is_same_v<S, project::TrackRecords>) {
+			tracks.emplace(ctx.song);
+		}
+		Follow<S>::restore(ctx, restored.template of<S>());
+		if constexpr (std::is_same_v<S, project::TrackOrderRecord>) {
+			tracks.reset();
+		}
+	});
 	project_restored(ctx, restored);
 }
 

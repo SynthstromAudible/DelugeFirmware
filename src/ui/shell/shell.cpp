@@ -45,19 +45,21 @@ constexpr int32_t kGreyoutAmountFull = 6500000;
 
 /// @brief Does \p f name a surface the shell can invalidate on its own?
 ///
-/// `Oled` names the OLED surfaces; the four grid facts name the grid. Deliberately a *denylist*:
+/// `Oled` names the OLED surfaces; the grid facts (`TickSquares` among them: the playhead is drawn over the main pads)
+/// name the grid. Deliberately a *denylist*:
 /// a fact added to `notify::Dirty` later is untargeted until someone says otherwise, which
 /// over-invalidates. An allowlist of the untargeted facts would instead leave a new fact
 /// repainting nothing at all -- the one failure mode a dirty flag must not have.
 bool names_a_surface(Dirty f) {
 	return f == Dirty::Oled || f == Dirty::GridMain || f == Dirty::GridSidebar || f == Dirty::ClipContent
-	       || f == Dirty::NoteRows;
+	       || f == Dirty::NoteRows || f == Dirty::TickSquares;
 }
 
 /// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
-///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting.
+///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting; `CountIn` tells the global
+///        controls the count-in's popup moved.
 bool is_service_fact(Dirty f) {
-	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation;
+	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation || f == Dirty::CountIn;
 }
 
 /// @brief Does \p dirty carry a fact that names no particular surface?
@@ -168,18 +170,26 @@ uint32_t tween_cadence_ms(ActiveTween::Kind kind) {
 		return 50;
 	case ActiveTween::Kind::ScrollH:
 		// `horizontal::renderScroll` re-arms at `UI_MS_PER_REFRESH_SCROLLING`
-		// (`hid/led/pad_leds.cpp`; 7 ms, `board_config.h`).
+		// (`origin/main:src/deluge/hid/led/pad_leds.cpp`; 7 ms, `board_config.h`).
 		return 7;
 	case ActiveTween::Kind::ScrollV:
-		// `vertical::renderScroll` (`hid/led/pad_leds.cpp`) re-arms no timer of its own
+		// `vertical::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) re-arms no timer of its own
 		// at all -- its caller drives each step directly. `UI_MS_PER_REFRESH` (50 ms) is this
 		// port's own choice for "how often to ask", not a legacy value; there is none to cite.
 		return 50;
 	case ActiveTween::Kind::GreyOut:
 		// The greyout ramp re-arms at `UI_MS_PER_REFRESH` too (`timerRoutine` in `pad_leds.cpp`; 50 ms).
 		return 50;
+	case ActiveTween::Kind::Painted:
+		// A painted tween names its own (`ActiveTween::cadence_ms`); this is the fallback.
+		return 50;
 	}
 	return 50;
+}
+
+/// @brief @p tw's step cadence: its own, else its kind's.
+uint32_t cadence_of(const ActiveTween& tw) {
+	return tw.cadence_ms != 0 ? tw.cadence_ms : tween_cadence_ms(tw.kind);
 }
 
 } // namespace
@@ -769,7 +779,7 @@ void Shell::apply_dirty(const base::notify::DirtySet& dirty, std::optional<uint3
 		}
 	}
 	if (dirty.has(Dirty::GridMain) || dirty.has(Dirty::GridSidebar) || dirty.has(Dirty::ClipContent)
-	    || dirty.has(Dirty::NoteRows) || untargeted) {
+	    || dirty.has(Dirty::NoteRows) || dirty.has(Dirty::TickSquares) || untargeted) {
 		request(surfaces_.grid().gate);
 	}
 }
@@ -1160,11 +1170,18 @@ void Shell::render_grid(uint32_t now_ms) {
 
 	// A grid tween blends the whole composed frame above -- scenes and greyout alike
 	// -- so it runs last, from the snapshot `start_tween` took of the grid at the moment it was
-	// called toward *this* tick's freshly composed grid (which plays "to").
-	if (g.tween.has_value() && tween_from_.has_value()) {
-		const ActiveTween& tw = *g.tween;
-		const uint32_t elapsed = now_ms - tw.start_ms;
-		if (elapsed >= tw.duration_ms) {
+	// called toward *this* tick's freshly composed grid (which plays "to"). A painted tween draws over it instead.
+	if (g.tween.has_value() && (g.tween->kind == ActiveTween::Kind::Painted || tween_from_.has_value())) {
+		ActiveTween& tw = *g.tween;
+		if (tw.stepped() && now_ms - tw.step_ms >= cadence_of(tw)) {
+			tw.step_ms = now_ms;
+		}
+		const uint32_t drawn_ms = tw.stepped() ? tw.step_ms : now_ms;
+		const uint32_t elapsed = drawn_ms - tw.start_ms;
+		if (elapsed >= tw.duration_ms && tw.kind == ActiveTween::Kind::Painted) {
+			end_painted_tween(tw, grid, now_ms);
+		}
+		else if (elapsed >= tw.duration_ms) {
 			if (greyout_tween_active && greys_here) {
 				// The ramp has reached its target; settle at full strength once, matching legacy's
 				// `amountDone > 1` snap to `setGreyoutAmount(1)` (`timerRoutine` in `pad_leds.cpp`) -- the
@@ -1174,10 +1191,15 @@ void Shell::render_grid(uint32_t now_ms) {
 				    ui::widgets::grid::root_grid_frame(grid, lowering_.ctx(), widgets::core::InputMask::none());
 				ui::widgets::grid::greyout(frame, greyout_, kGreyoutAmountFull);
 			}
-			// Otherwise the live grid above is already the final frame; nothing left to blend.
+			// Otherwise the live grid above is already the final frame; nothing left to blend. A fade chained after a
+			// painted tween ends it.
+			TweenPainter* const painter = tw.kind == ActiveTween::Kind::Fade ? tw.painter : nullptr;
 			g.tween.reset();
 			tween_from_.reset();
 			tween_scratch_.reset();
+			if (painter != nullptr) {
+				painter->finished(now_ms);
+			}
 		}
 		else {
 			const uint16_t t = tween_progress(elapsed, tw.duration_ms);
@@ -1212,11 +1234,14 @@ void Shell::render_grid(uint32_t now_ms) {
 				}
 				break;
 			}
+			case ActiveTween::Kind::Painted:
+				tw.painter->paint(t, grid);
+				break;
 			}
 			// Still mid-tween: ask for another frame at this kind's step cadence so the animation
 			// keeps stepping even with no input and no model change -- and so `next_wake()` can
 			// actually see it (`request_repaint()` alone arms no deadline).
-			g.gate.request_repaint_after(tween_cadence_ms(tw.kind), now_ms);
+			g.gate.request_repaint_after(cadence_of(tw), drawn_ms);
 		}
 	}
 }
@@ -1326,16 +1351,72 @@ void Shell::start_tween(ActiveTween tw) {
 		tween_scratch_.reset();
 		return;
 	}
-	tween_from_.emplace(g.grid());
-	tween_scratch_.emplace(g.grid().dims());
+	// A painted tween paints from what its painter captured, and needs no snapshot.
+	if (tw.kind == ActiveTween::Kind::Painted) {
+		tween_from_.reset();
+		tween_scratch_.reset();
+	}
+	else {
+		tween_from_.emplace(g.grid());
+		tween_scratch_.emplace(g.grid().dims());
+	}
 	g.tween = tw;
+	g.tween->step_ms = tw.start_ms;
 	// Arms the deadline `next_wake()` needs to see, not just the request `needs_frame` consumes --
-	// `request_repaint()` alone leaves no deadline for a scheduler to wake on.
-	g.gate.request_repaint_after(tween_cadence_ms(tw.kind), tw.start_ms);
+	// `request_repaint()` alone leaves no deadline for a scheduler to wake on. A painted tween's first frame is due at
+	// its start, as legacy drew a transition's first frame as it began.
+	g.gate.request_repaint_after(tw.kind == ActiveTween::Kind::Painted ? 0 : cadence_of(tw), tw.start_ms);
 	// `next_wake()` is otherwise only refreshed at the end of `tick()`; a caller starting a tween
 	// from outside the tick loop (e.g. in response to some external event) needs an up-to-date
 	// answer without first forcing a whole tick just to find out.
 	next_wake_ = compute_next_wake(tw.start_ms);
+}
+
+void Shell::stop_tween() {
+	GridSurface& g = surfaces_.grid();
+	g.tween.reset();
+	tween_from_.reset();
+	tween_scratch_.reset();
+	g.gate.request_repaint();
+}
+
+const TweenPainter* Shell::tween_painter() const {
+	const std::optional<ActiveTween>& tween = surfaces_.grid().tween;
+	return tween.has_value() ? tween->painter : nullptr;
+}
+
+bool Shell::painted_tween_ends_at(uint32_t now_ms) const {
+	const std::optional<ActiveTween>& tw = surfaces_.grid().tween;
+	if (!tw.has_value() || tw->kind != ActiveTween::Kind::Painted) {
+		return false;
+	}
+	// The step `render_grid` would draw at @p now_ms.
+	const uint32_t step_ms = now_ms - tw->step_ms >= cadence_of(*tw) ? now_ms : tw->step_ms;
+	return step_ms - tw->start_ms >= tw->duration_ms;
+}
+
+void Shell::end_painted_tween(ActiveTween ended, ui::gfx::grid::PadGrid& grid, uint32_t now_ms) {
+	GridSurface& g = surfaces_.grid();
+	TweenPainter* const painter = ended.painter;
+	const uint32_t fade_ms = ended.then_fade_ms;
+	if (fade_ms == 0) {
+		// The tick it ends on shows the live grid, as legacy's last step drew the view it ended in.
+		g.tween.reset();
+		painter->finished(now_ms);
+		return;
+	}
+	// Legacy's fade after an explode or a collapse: from the animation's end state toward what the entered view draws.
+	tween_from_.emplace(grid.dims());
+	painter->paint_end(*tween_from_);
+	tween_scratch_.emplace(grid.dims());
+	g.tween = ActiveTween{.kind = ActiveTween::Kind::Fade,
+	                      .start_ms = now_ms,
+	                      .duration_ms = fade_ms,
+	                      .param = 0,
+	                      .painter = painter,
+	                      .step_ms = now_ms};
+	ui::gfx::grid::fade(*tween_from_, grid, 0, grid);
+	g.gate.request_repaint_after(tween_cadence_ms(ActiveTween::Kind::Fade), now_ms);
 }
 
 void Shell::flush(uint32_t now_ms) {

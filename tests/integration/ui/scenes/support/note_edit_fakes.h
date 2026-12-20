@@ -26,6 +26,7 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -644,6 +645,7 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	}
 	[[nodiscard]] bool any_soloing() const override { return soloing; }
 	[[nodiscard]] bool vu_meter() const override { return vu; }
+	[[nodiscard]] bind::PadColour muted_tick_colour() const override { return {}; }
 };
 
 /// @brief A recording `bind::ArrangementScroll`: every write is a line in `calls`; with `rows` set, a navigation

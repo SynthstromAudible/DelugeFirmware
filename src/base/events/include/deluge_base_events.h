@@ -58,6 +58,14 @@ enum {
 	DELUGE_EVENTS_OFF = 5,
 };
 
+/// A channel's loaded record in `.deluge.channels` (device builds): the FNV-1a hash of its name, and the address of
+/// its runtime level (one byte, a DELUGE_EVENTS_* level). Setting a level by hash sets every record with that hash, so
+/// a C++ channel and a Rust channel of one name move together.
+typedef struct DelugeEventsChannel {
+	uint32_t hash;
+	void* level;
+} DelugeEventsChannel;
+
 /// One call site's record in host form: what a frame's argument bytes mean.
 typedef struct DelugeEventsSite {
 	uint8_t kind;             ///< A DELUGE_EVENTS_KIND_* value.
@@ -70,6 +78,28 @@ typedef struct DelugeEventsSite {
 	const char* format;       ///< The format text, not NUL-terminated.
 	size_t format_len;        ///< Bytes in format.
 } DelugeEventsSite;
+
+/// Reserved site ids: the event stream's frames that no call-site record describes.
+enum {
+	DELUGE_EVENTS_SITE_HEARTBEAT = 0,
+	DELUGE_EVENTS_SITE_DROP = 1,
+	DELUGE_EVENTS_SITE_RUST_LOG = 2,
+	DELUGE_EVENTS_SITE_PANIC = 3,
+	DELUGE_EVENTS_SITE_TEXT = 4,
+	DELUGE_EVENTS_FIRST_RECORD = 16,
+};
+
+/// A device-form call-site record's header, in `.deluge.sites` at the record's id. Then come arg_count type codes,
+/// channel_len channel bytes and format_len format bytes; the next record starts at a 4-byte boundary.
+typedef struct DelugeEventsDeviceSite {
+	uint32_t at;         ///< The call site's address: a label in the calling code, for symbolizing.
+	uint8_t kind;        ///< A DELUGE_EVENTS_KIND_* value.
+	uint8_t level;       ///< A level, DELUGE_EVENTS_TRACE … DELUGE_EVENTS_ERROR.
+	uint8_t arg_count;   ///< Type codes after the header.
+	uint8_t channel_len; ///< Channel bytes after the type codes.
+	uint16_t format_len; ///< Format bytes after the channel.
+	uint16_t reserved;   ///< Zero.
+} DelugeEventsDeviceSite;
 
 /// One decoded argument. Only the member type selects is meaningful.
 typedef struct DelugeEventsValue {

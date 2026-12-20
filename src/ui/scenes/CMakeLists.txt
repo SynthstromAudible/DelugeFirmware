@@ -100,13 +100,9 @@ add_library(deluge_ui_scenes STATIC
     # menu-driven half (its output-recording half stays on the legacy object; see the header).
     recorder/recorder_scene.cpp
     recorder/present.cpp
-    # the mod-encoder value popup -- the first of the three overlay scenes.
+    # the mod-encoder value popup -- the first of the two overlay scenes.
     overlay/param_popup_scene.cpp
-    # the record count-in digit -- the second of the three overlay scenes. Not a port of
-    # a `View`/UI method; the popup lifecycle lives in `gui/ui/notify_drain.cpp`'s drain, and the
-    # count itself moves in `playback::PlaybackHandler`. See `overlay/count_in_scene.h`.
-    overlay/count_in_scene.cpp
-    # the idle animation -- the third overlay scene, and the only one registered under a
+    # the idle animation -- the second overlay scene, and the only one registered under a
     # kind of the SHELL's own (`SceneKind::Screensaver`), because `shell::Screensaver` pushes it by
     # name. The two animations it draws moved out of `hid/display/` to `ui/widgets/oled/` in the same task.
     overlay/screensaver_scene.cpp
@@ -141,7 +137,11 @@ add_library(deluge_ui_scenes STATIC
     services/track_ops.cpp
     # The presenters of the engines' outcomes. See services/load_save_presenter.h.
     services/load_save_presenter.cpp
+    services/clip_transition.cpp
     services/edit_presenter.cpp
+    services/output_type_leds.cpp
+    # The menu entry's pure decisions: a shortcut pad's press and the SHIFT overview. See `services/menu_entry.h`.
+    services/menu_entry.cpp
     # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
     session/session_scene.cpp
     session/present.cpp
@@ -211,6 +211,7 @@ add_library(deluge_ui_scenes STATIC
     automation/walk.cpp
     automation/arrangement.cpp
     automation/present_grid.cpp
+    automation/present_ticks.cpp
     automation/present_oled.cpp
     performance/performance_gestures.cpp
     performance/performance_layout.cpp

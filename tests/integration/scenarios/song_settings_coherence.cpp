@@ -145,8 +145,7 @@ void forEachSettingAddress(
 	for (::Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		visitOutput(*output);
 	}
-	for (::Output* sleeping = song.live.media.first_hibernating_instrument; sleeping != nullptr;
-	     sleeping = sleeping->next) {
+	for (::Output* sleeping = song.live.parked.parked().head(); sleeping != nullptr; sleeping = sleeping->next) {
 		visitOutput(*sleeping);
 	}
 	for (::Clip* clip : AllClips::everywhere(&song)) {
@@ -383,8 +382,7 @@ std::string mappingIncoherence(::Song& song) {
 	if (std::string what = knobsIncoherence(song, {ControlsAddress::Kind::SONG, 0}); !what.empty()) {
 		return what;
 	}
-	for (::Output* first :
-	     {song.live.media.first_output, static_cast<::Output*>(song.live.media.first_hibernating_instrument)}) {
+	for (::Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
 		for (::Output* output = first; output != nullptr; output = output->next) {
 			if (std::string what = outputMappingIncoherence(song, *output); !what.empty()) {
 				return what;

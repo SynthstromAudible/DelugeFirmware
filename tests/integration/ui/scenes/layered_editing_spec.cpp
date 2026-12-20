@@ -57,6 +57,7 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
+#include "project/version_capture.h"
 #include "storage/document_format.h"
 #include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
@@ -1352,6 +1353,7 @@ describe layered_editing("Layered editing", ${
 			{
 				// The same nodes, written anew: a new version
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+				const deluge::project::ParamStoresShield own_records{loaded.song->project}; // a lane write: no step's
 				(void)deluge::bridge::doc_of(*lane)->write_nodes();
 			}
 			expect(published()).not_().to_equal(first);

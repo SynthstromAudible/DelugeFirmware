@@ -212,6 +212,9 @@ struct Frame {
 	std::array<std::array<Rgb, Mask::kColumns>, Mask::kRows> pads{}; ///< [y][x], sidebar included
 	std::string model;                                               ///< the side's model digest, as text
 	std::string popups; ///< the popups the step raised or cancelled, one a line
+	/// Pads a fixed oracle frame cannot speak for, left out of the comparison: what legacy lit there hid what lies
+	/// under it.
+	std::bitset<Mask::kColumns * Mask::kRows> pads_left_out{};
 };
 
 /// @brief The side of a run: a legacy view, or the scene that ports it.
@@ -268,7 +271,7 @@ struct Divergence {
 	for (size_t row = 0; row < Mask::kRows; ++row) {
 		const size_t y = Mask::kRows - 1 - row;
 		for (size_t x = 0; x < Mask::kColumns; ++x) {
-			if (mask.pads.test(y * Mask::kColumns + x)) {
+			if (mask.pads.test(y * Mask::kColumns + x) || f.pads_left_out.test(y * Mask::kColumns + x)) {
 				out += "------ ";
 				continue;
 			}
@@ -364,7 +367,8 @@ struct Divergence {
 	const bool pads_masked = mask.pads_when.empty() || legacy.model.find(mask.pads_when) != std::string::npos;
 	for (size_t y = 0; y < Mask::kRows; ++y) {
 		for (size_t x = 0; x < Mask::kColumns; ++x) {
-			if (!(pads_masked && mask.pads.test(y * Mask::kColumns + x)) && !(legacy.pads[y][x] == scene.pads[y][x])) {
+			if (!(pads_masked && mask.pads.test(y * Mask::kColumns + x))
+			    && !legacy.pads_left_out.test(y * Mask::kColumns + x) && !(legacy.pads[y][x] == scene.pads[y][x])) {
 				return "pads";
 			}
 		}

@@ -139,6 +139,8 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
+	/// @copydoc ParamCollection::readDocParamForKey
+	[[nodiscard]] const deluge::project::DocAutoParam* readDocParamForKey(int32_t paramId) const override;
 	/// @copydoc ParamCollection::cableStructure
 	[[nodiscard]] deluge::modulation::CableStructure cableStructure() const override;
 	/// @copydoc ParamCollection::forEachStoredLane
@@ -175,7 +177,7 @@ public:
 	bool doesDestinationDescriptorHaveAnyCables(deluge::synth::CableTarget destination);
 	/// @brief The index of the cable from @p from to @p destination, usable or not.
 	/// @return The index, or 255 when there is none.
-	uint8_t getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination);
+	[[nodiscard]] uint8_t getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) const;
 	/// @brief Delete cable @p c and its automation, then re-place the rest.
 	void deletePatchCable(Sound& sound, ParamManager& paramManager, uint8_t c);
 	void removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p);
@@ -281,13 +283,21 @@ private:
 	std::vector<deluge::project::DocCable> ownCables_;
 	/// Where the owner's cable list is in the model, found again at each use; nullopt until bindCables().
 	std::optional<deluge::bridge::ParamStoreHandle> treeCables_;
-	/// @brief The model's depth lanes the handle finds, or nullptr.
-	[[nodiscard]] std::vector<deluge::project::DocCableDepth>* treeDepthList() const {
+	/// @brief The model's depth lanes the handle finds, to read, or nullptr.
+	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>* treeDepthList() const {
 		return treeDepths_ ? treeDepths_->cableDepths() : nullptr;
 	}
-	/// @brief The model's cable list the handle finds, or nullptr.
-	[[nodiscard]] std::vector<deluge::project::DocCable>* treeCableList() const {
+	/// @brief The model's cable list the handle finds, to read, or nullptr.
+	[[nodiscard]] const std::vector<deluge::project::DocCable>* treeCableList() const {
 		return treeCables_ ? treeCables_->cables() : nullptr;
+	}
+	/// @brief The model's depth lanes, to write (the handle's write path), or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocCableDepth>* writableDepthList() const {
+		return treeDepths_ ? treeDepths_->write_cable_depths() : nullptr;
+	}
+	/// @brief The model's cable list, to write (the handle's write path), or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocCable>* writableCableList() const {
+		return treeCables_ ? treeCables_->write_cables() : nullptr;
 	}
 	/// The derived cables followBaselines() last took (see listWithDerived()).
 	std::vector<deluge::project::DocCable> derived_;

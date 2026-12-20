@@ -194,12 +194,13 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 	});
 
 	it("marks it through the context's controls sink", _ {
+		// The sinks outlive the guard: its pop runs the menu's exit, which ends the writes' run
+		deluge::ui::scenes::bind::test::RecordingWrites writes;
+		deluge::ui::scenes::bind::test::RecordingControlsSink recording;
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		deluge::ui::scenes::bind::test::RecordingWrites writes;
-		deluge::ui::scenes::bind::test::RecordingControlsSink recording;
 		menu::MenuContext ctx = spec::menu_context_at(fx, menu::MenuContext::Root::Sound);
 		ctx.ports.writes = &writes;
 		ctx.ports.controls_sink = &recording;
@@ -214,11 +215,11 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 	});
 
 	it("marks nothing where the context has no controls sink", _ {
+		deluge::ui::scenes::bind::test::RecordingWrites writes; // outlives the guard, whose pop ends its run
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		deluge::ui::scenes::bind::test::RecordingWrites writes;
 		menu::MenuContext ctx = spec::menu_context_at(fx, menu::MenuContext::Root::Sound);
 		ctx.ports.writes = &writes;
 		ctx.ports.controls_sink = nullptr;
@@ -342,7 +343,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		nullifyUIs();
 		Instrument* edited = fx.instrument;
 		fx.song->replaceInstrument(edited, loose_synth(*fx.song)); // `Song::replaceInstrument`, a preset scroll's
-		expect(fx.song->live.media.first_hibernating_instrument).to_equal(edited);
+		expect(fx.song->live.parked.parked().head()).to_equal(edited);
 	});
 
 	it("deletes an unedited synth on a preset change, the control", _ {
@@ -355,7 +356,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		spec::GlobalGuestGuard::empty_guest_stack();
 		nullifyUIs();
 		fx.song->replaceInstrument(fx.instrument, loose_synth(*fx.song));
-		expect(fx.song->live.media.first_hibernating_instrument).to_be_null();
+		expect(fx.song->live.parked.parked().head()).to_be_null();
 	});
 });
 describe menu_edited_rule("menu::select_turn_edits_instrument, MenuItem::selectEncoderActionEditsInstrument", $ {

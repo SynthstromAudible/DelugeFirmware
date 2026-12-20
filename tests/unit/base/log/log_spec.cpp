@@ -1,9 +1,11 @@
 // deluge.base.log on the host sink: captures, runtime levels and the unexpected-error count.
+#include "libdeluge/trace.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
 import std;
 import deluge.base.log;
+import deluge.base.site;
 
 using namespace deluge;
 using namespace deluge::log::literals;
@@ -45,6 +47,18 @@ describe log_core("deluge.base.log", ${
 		    R"({"channel":"spec_storage","level":"warn","text":"kick.wav moved by -3","fields":{"name":"kick.wav","delta":-3}})");
 	});
 
+	it("names an event in its JSON by its format's first word", _ {
+		const log::Capture logs;
+		spec_storage::info("SPEC-EVENT n={n}"_f, std::uint32_t{3});
+		expect(logs.records().size()).to_equal(1U);
+		if (logs.records().empty()) {
+			return;
+		}
+		expect(logs.records().front().json())
+		    .to_equal(R"({"channel":"spec_storage","level":"info","event":"SPEC-EVENT","text":"SPEC-EVENT n=3",)"
+		              R"("fields":{"n":3}})");
+	});
+
 	it("drops a call below the channel's runtime level", _ {
 		const log::Capture logs;
 		spec_quiet::info("not shown"_f);
@@ -59,6 +73,16 @@ describe log_core("deluge.base.log", ${
 		log::set_level_from("spec_quiet=warn");
 		spec_quiet::warn("shown again"_f);
 		expect(logs.text()).to_equal("shown again");
+	});
+
+	it("takes a level by the channel name's hash, as a device's level command names it", _ {
+		const log::Capture logs;
+		deluge_trace_set_level(deluge::site::channel_hash("spec_quiet"), 4);
+		spec_quiet::warn("hidden"_f);
+		spec_quiet::error("shown"_f);
+		deluge_trace_set_level(deluge::site::channel_hash("spec_quiet"), 3);
+		spec_quiet::warn("shown again"_f);
+		expect(logs.text()).to_equal("shown\nshown again");
 	});
 
 	it("sends records to the innermost capture only", _ {

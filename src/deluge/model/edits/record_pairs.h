@@ -30,19 +30,20 @@ public:
 	RecordPairs& operator=(const RecordPairs&) = delete;
 	RecordPairs(RecordPairs&&) = delete;
 	RecordPairs& operator=(RecordPairs&&) = delete;
-	/// Releases its rows' holds: the drum of a row no other step names is let go of.
+	/// Releases its rows' and outputs' holds: the drum of a row, and the output of a track, no other step names is let
+	/// go of (an output as the pool settles it).
 	~RecordPairs() override;
 
 	/// @return The pairs the other way: each record's version before this apply and after it.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] Error refusal(Context& ctx) const override;
 	[[nodiscard]] bool may_refuse() const noexcept override { return !pairs_.empty(); }
-	/// @return Itself, for each pair the parts its two versions do not share, and the hibernated drums of the rows it
-	///         holds.
+	/// @return Itself, for each pair the parts its two versions do not share, the hibernated drums of the rows it
+	///         holds, and the outputs it holds.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RECORD_PAIRS; }
 	/// @brief Takes in @p newer's pairs (a RecordPairs): each record keeps this one's before and takes @p newer's
-	/// after.
+	///        after.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 
 	/// @brief Writes into @p into each baselines record's outcome (what apply() gives back), so the step's other
@@ -52,6 +53,11 @@ public:
 	///        save rebased is at its after version still, and gives back its before, moved as the save moved it.
 	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
 	                    const project::DocBaselines& after) override;
+
+	/// @brief Both versions held of @p set's param manager take the save's move: each offset keeps the value it gave
+	///        over @p before, over @p after (project::keep_values), so undoing gives back the values it held.
+	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+	                 const project::DocBaselines& after) override;
 
 	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song.
 	void fold(project::CapturedVersions newer, ::Song& song);
@@ -66,14 +72,19 @@ private:
 	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
 	///        releases the rows it held before.
 	void hold_rows(::Song& song);
+	/// @brief Holds in @p song's pool the output of each track a pair makes or erases (one side empty): it stays,
+	/// parked
+	///        or listed, while this lives, for the step to bring its track back; releases the outputs it held before.
+	void hold_outputs(::Song& song);
 	/// @brief Counts into pair_bytes_ what its pairs hold.
 	void count() noexcept;
 
 	project::CapturedVersions pairs_;
-	::Song* song_{nullptr};                         ///< The song whose hibernation holds held_.
-	project::model_vector<project::KitRowId> held_; ///< The kit rows it holds.
-	std::optional<RunKey> run_;                     ///< The run its pairs are of, or none.
-	std::size_t pair_bytes_{0};                     ///< What its pairs hold (count()).
+	::Song* song_{nullptr};                                ///< The song whose hibernation holds held_.
+	project::model_vector<project::KitRowId> held_;        ///< The kit rows it holds.
+	project::model_vector<project::TrackId> held_outputs_; ///< The tracks whose outputs it holds.
+	std::optional<RunKey> run_;                            ///< The run its pairs are of, or none.
+	std::size_t pair_bytes_{0};                            ///< What its pairs hold (count()).
 };
 
 } // namespace deluge::edits

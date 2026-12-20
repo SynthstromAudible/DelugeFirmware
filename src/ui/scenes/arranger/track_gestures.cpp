@@ -4,6 +4,7 @@
 ///        move; MIDI learn on the audition pads; RECORD's arming view and, with SAVE held, the stem export.
 
 #include "project/clip_address.h"
+#include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
@@ -19,6 +20,8 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/track_notices.h"
@@ -97,11 +100,11 @@ Result ArrangerScene::audition_pad(uint8_t y, bool on) {
 			return handled();
 		}
 		if (t->kind == project::TrackKind::AUDIO) {
-			if (on && ports_ != nullptr && ports_->root_views != nullptr) {
-				learn_->end();
-				ports_->root_views->open_audio_input(t->track);
+			if (!on || ports_ == nullptr) {
+				return repaint();
 			}
-			return repaint();
+			learn_->end();
+			return open_audio_input(t->track);
 		}
 		learn_->thing_pressed(services::LearnTarget::instrument_input(std::to_underlying(t->track)), on);
 		return repaint();
@@ -229,7 +232,7 @@ void ArrangerScene::held_track_pad(uint8_t x, uint8_t y, bool on) {
 	// The audition ends with the hold, and its type LED with it, the knobs left on the track; the name's rename opens
 	// over the view.
 	const project::TrackId track = held_track_->track;
-	held_track_.reset();
+	drop_held_track();
 	if (ports_->track_audition != nullptr) {
 		ports_->track_audition->end_audition(track);
 	}
@@ -253,7 +256,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			if (browse) {
 				// The preset browser opens over the view, its audition ended: the hold is over, the knobs left on the
 				// track until the view is back.
-				held_track_.reset();
+				drop_held_track();
 			}
 		}
 		return repaint();
@@ -291,7 +294,7 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			const std::expected<void, bind::EditRefusal> deleted = ports_->track_edits->delete_track(track);
 			services::show_track_refusal(deleted, services::TrackRefusalFrom::Delete);
 			if (deleted) {
-				held_track_.reset();
+				drop_held_track();
 				held_instance_.reset();
 				after_hold(false);
 				if (ports_->session_edits != nullptr) {
@@ -391,8 +394,27 @@ Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	}
 	nav.y_scroll += offset;
 	ports_->arrangement_scroll->set_navigation(nav);
+	if (held_track_) {
+		ports_->track_edits->track_moves_scrolled(held_track_->track); // its step keeps the scroll for a redo
+	}
 	refresh_rows();
 	return repaint();
+}
+
+shell::Result ArrangerScene::open_audio_input(project::TrackId track) {
+	menu::MenuContext ctx{};
+	ctx.ports = *ports_;
+	ctx.model = model_;
+	ctx.is_audio_clip = true;
+	ctx.addresses.track = project::TrackAddress{.output_id = std::to_underlying(track)};
+	context_menu::context_menu_scene().open(ctx);
+	context_menu::context_menu_scene().grey_rows(rows_not_showing(track));
+	shell::Result r = repaint();
+	(void)r.actions.push_back(
+	    shell::Action{.kind = shell::Action::Kind::Push,
+		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
+		                                   .arg = std::to_underlying(context_menu::DescriptorId::AudioSource)}});
+	return r;
 }
 
 } // namespace deluge::ui::scenes::arranger

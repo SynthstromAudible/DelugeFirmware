@@ -35,6 +35,7 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -1064,6 +1065,207 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 
 /// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // The pads show the shell's clip transition from its start, as the board's do: legacy's side re-renders the session
+    // beneath its pad animation.
+    {.run = "qn7_grid_audio_on_automation (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "qn7_grid_audio_on_automation (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit automation (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit automation (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi automation (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi automation (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth automation (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth automation (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid audio (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid audio (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit clip (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit clip (playing)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit clip (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit clip (stopped)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (playing)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (stopped)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (playing)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (stopped)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_rows audio (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows audio (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows audio (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit automation (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit automation (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger kit keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi automation (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi automation (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger midi keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth automation (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth automation (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger synth keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger audio (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_arranger audio (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit automation (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit automation (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi automation (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi automation (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth automation (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth automation (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "qn7_grid_audio_on_automation (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "qn7_grid_audio_on_automation (stopped)", .step = 4, .field = "pads", .lingers = true},
+    // The transition store's rows: legacy's store also held what its zoom drew after an arrival and the frame its fade
+    // ends on, where the digest reads the image the shell's transition moved, which nothing draws over.
+    {.run = "qn7_grid_audio_on_automation (playing)", .step = 7, .field = "model", .lingers = true},
+    {.run = "qn7_grid_audio_on_automation (stopped)", .step = 7, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit automation (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit automation (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit clip (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit clip (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi automation (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi automation (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi clip (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi clip (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth automation (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth automation (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth clip (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth clip (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_grid kit automation (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid kit automation (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid midi automation (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid midi automation (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid synth automation (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid synth automation (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi keyboard (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi keyboard (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth keyboard (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth keyboard (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows kit automation (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows kit automation (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows midi automation (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows midi automation (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows synth automation (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows synth automation (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "qn7_grid_audio_on_automation (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "qn7_grid_audio_on_automation (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_arranger audio (playing)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger audio (stopped)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit automation (playing)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit automation (stopped)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit clip (playing)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit clip (stopped)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit keyboard (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger kit keyboard (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi automation (playing)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi automation (stopped)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi clip (playing)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger midi clip (stopped)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth automation (playing)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth automation (stopped)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth clip (playing)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_arranger synth clip (stopped)", .step = 3, .field = "model", .lingers = true},
+    {.run = "transition_grid kit automation (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid kit automation (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid kit clip (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid kit clip (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid midi automation (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid midi automation (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid midi clip (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid midi clip (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid synth automation (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid synth automation (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid synth clip (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid synth clip (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid audio (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid audio (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid kit clip (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid kit clip (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid midi clip (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid midi clip (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid synth clip (playing)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid synth clip (stopped)", .step = 5, .field = "model", .lingers = true},
+    {.run = "transition_grid kit keyboard (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid kit keyboard (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid midi keyboard (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid midi keyboard (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid synth keyboard (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_grid synth keyboard (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "transition_rows audio (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows audio (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows kit clip (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows kit clip (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows midi clip (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows midi clip (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows synth clip (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows synth clip (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows kit keyboard (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows kit keyboard (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows midi keyboard (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows midi keyboard (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows synth keyboard (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "transition_rows synth keyboard (stopped)", .step = 6, .field = "model", .lingers = true},
     // The knob's banner over the note editor, which the frozen frames drew into the panel and kept over the cancel two
     // steps on: the frames compared here leave every banner out, as legacy's display kept it on its popup layer.
     {.run = "walk 3 synth (stopped)", .step = 79, .field = "oled", .lingers = true},
@@ -1184,8 +1386,8 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 	});
 
 	// The explode is the destination's: the automation view's pads gathered into the clip's grid square, not the
-	// one-square waveform explode a waveform left set up by an earlier open of the clip in its own view would draw.
-	it("draws the grid's first explode frame into an audio clip on the automation view from the store", _ {
+	// one-square waveform explode an audio clip opened in its own view plays.
+	it("explodes an audio clip opened on the automation view from the grid out of the automation view's pads", _ {
 		// The main pads, top row first, every pad dark but one.
 		const auto one_lit = [](int32_t lit_x, int32_t lit_y, std::string_view colour) {
 			std::string out;
@@ -1202,27 +1404,25 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 		rig.start = ne::Start::SESSION_GRID;
 		rig.prepare = audio_on_automation;
 		live.enter();
-		// The waveform an earlier open of the audio clip in its own view left set up.
-		PadLEDs::setupAudioClipCollapseOrExplodeAnimation(rig.audio);
 		const std::vector<diff::Step> steps = Steps{}.pad(17, 6).pad(1, 7).s;
 		uint32_t at = diff::kFirstFrameMs;
 		for (const diff::Step& step : steps) {
 			at += 1;
 			live.feed(step, at);
 		}
-		// What the explode's first frame left on the LEDs: that frame as the store draws it.
-		const auto image_text = [] {
-			std::string out;
-			for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
-				for (int32_t x = 0; x < kDisplayWidth; ++x) {
-					const Color& c = PadLEDs::image[y][x];
-					out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
-				}
-				out += '\n';
+		using Kind = deluge::ui::scenes::services::ClipTransitionSpec::Kind;
+		expect(deluge::ui::scenes::services::clip_transition().spec().kind).to_equal(Kind::Explode);
+		// The explode's first frame: the automation view's pads gathered into the clip's square.
+		const diff::Frame first = live.frame(at);
+		std::string shown;
+		for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
+			for (int32_t x = 0; x < kDisplayWidth; ++x) {
+				const diff::Frame::Rgb& c = first.pads[y][x];
+				shown += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 			}
-			return out;
-		};
-		expect(image_text()).to_equal(one_lit(1, 7, "070707"));
+			shown += '\n';
+		}
+		expect(shown).to_equal(one_lit(1, 7, "070707"));
 	});
 
 	it("agrees with the frozen frames on every case, stopped and playing", _ {

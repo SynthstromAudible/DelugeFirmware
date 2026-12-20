@@ -379,6 +379,39 @@ class HostAppArm(Product):
         return steps
 
 
+LOG_ROUND_TRIP_ARM_TREE = Path("build") / "log-round-trip-arm"
+
+
+class LogRoundTripArm(Product):
+    """The log round trip's device half: the fixture with device-form records, cross-built for arm-linux."""
+
+    def steps(self, root: Path) -> list[Step]:
+        tree = root / LOG_ROUND_TRIP_ARM_TREE
+        source = root / "tests/component/log-round-trip/arm"
+        steps = []
+        if needs_configure(tree, source, llvm_root.host_compilers()["CXX"]):
+            steps.append(
+                Step(
+                    "configure",
+                    [
+                        "cmake",
+                        "-S",
+                        str(source),
+                        "-B",
+                        str(tree),
+                        "-G",
+                        "Ninja",
+                        f"-DCMAKE_TOOLCHAIN_FILE={root / 'cmake/arm-linux-clang.cmake'}",
+                    ],
+                    root,
+                )
+            )
+        steps.append(
+            Step("build", ["ninja", "-C", str(tree), "log_round_trip_device"], root)
+        )
+        return steps
+
+
 class GoldenVtRenderArm(Product):
     """golden_vt_render for armv7 Linux, linked against the arm-linux host app, run under qemu."""
 
@@ -532,6 +565,9 @@ def products(root: Path) -> dict[str, Product]:
         ),
         "host-app-arm": HostAppArm(
             "host-app-arm", [], ["cmake", "clang", "arm-linux-gnueabihf-gcc"], {}
+        ),
+        "log-round-trip-arm": LogRoundTripArm(
+            "log-round-trip-arm", [], ["cmake", "clang", "arm-linux-gnueabihf-gcc"], {}
         ),
         "golden-vt-render-arm": GoldenVtRenderArm(
             "golden-vt-render-arm",

@@ -192,10 +192,10 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 ff0000
 
 model 192
-lanes: [c0 p2 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 @ 3
 model 192
-lanes: [c0 p2 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k0 n=3: 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 @ 4
 oled 1597
 P1hex 128 48
@@ -315,10 +315,10 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 ff0000
 
 model 219
-lanes: [c0 p2 k0 n=6: 93/0 96/-301989888 120/0 213/0 216/1543503872 240/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k0 n=6: 93/0 96/-301989888 120/0 213/0 216/1543503872 240/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=cv presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 @ 9
 model 219
-lanes: [c0 p2 k0 n=6: 93/0 96/-301989888 120/0 213/0 216/1543503872 240/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k0 n=6: 93/0 96/-301989888 120/0 213/0 216/1543503872 240/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 @ 10
 oled 1597
 P1hex 128 48
@@ -383,7 +383,7 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 ff0000
 
 model 197
-lanes: [c0 p2 k0 n=4: 0/0 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=3 redo=0 last=15 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
+lanes: [c0 p1 k0 n=4: 0/0 93/0 96/-301989888 120/0] | sel song=- c0=0:1:0@14,7 c1=- | type=P undo=3 redo=0 last=15 | mode=p ctx=cv presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b7 b1 
 popups 24
 popup Automation pasted
 

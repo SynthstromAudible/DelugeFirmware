@@ -403,6 +403,29 @@ size_t MidiEngine::send_buffer_space(const deluge::midi::Device& device) const {
 	return routes.empty() ? 0 : deluge_midi_write_room(routes.front().port);
 }
 
+bool MidiEngine::can_send_sysex(const deluge::midi::Device& device) const {
+	const auto routes = device.routes().entries();
+	if (routes.empty() || !routes.front().may_send || device.policy().sends == deluge::midi::Sends::Nothing) {
+		return false;
+	}
+	const auto port = static_cast<DelugeMidiPort>(routes.front().port);
+	if (port == usbPeripheralPort() && !deluge::midi::usb_endpoints().computer_connected()) {
+		return false;
+	}
+	if (port == DELUGE_MIDI_DIN) {
+		return !outgoingSysex[kDinSender].sender.busy();
+	}
+	const auto pooled = std::span{outgoingSysex}.subspan(kDinSender + 1);
+	const uint8_t cable = routes.front().group;
+	if (const auto it = std::ranges::find_if(
+	        pooled, [port, cable](const PooledSender& p) { return p.claimed && p.port == port && p.cable == cable; });
+	    it != pooled.end()) {
+		return !it->sender.busy();
+	}
+	// No sender of its own yet: one is claimed on the send if any is free.
+	return std::ranges::any_of(pooled, [](const PooledSender& p) { return !p.claimed; });
+}
+
 void MidiEngine::send_rpn(deluge::midi::Device& device, uint8_t channel, uint16_t number, uint8_t value) {
 	for (const Message& message : deluge::midi::rpn_messages(channel, number, value)) {
 		send(device, message);

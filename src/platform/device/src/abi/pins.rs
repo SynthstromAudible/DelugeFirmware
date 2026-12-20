@@ -101,6 +101,9 @@ abi_layout!(deluge_base_events::abi::DelugeEventsSite => DelugeEventsSite { kind
     arg_types, channel, channel_len, format, format_len });
 #[cfg(feature = "host_app")]
 abi_layout!(deluge_base_events::abi::DelugeEventsValue => DelugeEventsValue { type_code, u, i, f, b, text, text_len });
+#[cfg(feature = "host_app")]
+abi_layout!(deluge_base_events::device_site::Header => DelugeEventsDeviceSite { at, kind, level, arg_count,
+    channel_len, format_len, reserved });
 
 abi_layout!(deluge_audio_format::abi::DelugeOptionalF32 => DelugeOptionalF32 { has, value });
 // `midi_note` is itself a crate-defined header type, hence `as`.

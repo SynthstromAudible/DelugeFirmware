@@ -24,6 +24,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
@@ -152,6 +153,8 @@ public:
 	bool on_enter(const shell::SceneId& id) override;
 	void on_resume() override;
 	void on_model_changed(const base::notify::DirtySet& dirty) override;
+	/// @brief Playback began or ended (@p edge), or neither: the held auditions are judged again.
+	void playback_edge(std::optional<services::PlaybackEdge> edge);
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	[[nodiscard]] bool frame_driven() const override;
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
@@ -434,6 +437,7 @@ private:
 	const bind::Ports* ports_ = nullptr;
 	const project::Song* model_ = nullptr;
 	std::optional<project::ClipAddress> clip_;
+	services::PlaybackEdges edges_; ///< playback's start and stop, as `on_model_changed` last saw them
 	InstrumentClipState state_{};
 	timeline::TimelineState timeline_{};
 	widgets::grid::Slides slides_;

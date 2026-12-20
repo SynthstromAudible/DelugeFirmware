@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -68,14 +69,14 @@ struct QuantizeOn {
 /// @brief The graphics routine run once, the tick squares it sent as a line: a column (or `--`) and its colour per row
 ///        from the bottom.
 std::string tick_squares() {
-	PadLEDs::flashCursor = FLASH_CURSOR_FAST;
+	PadLEDs::flashCursor = FLASH_CURSOR_FAST; // the scene reads pads/playCursor, which the host maps to this
 	PadLEDs::clearTickSquares(/*shouldSend=*/false);
 	AutomationRootHooks::graphics_routine();
+	const auto ticks = deluge::ui::scenes::automation::automation_scene().shown_ticks();
 	std::string out;
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		out += PadLEDs::slowFlashSquares[y] == 255 ? std::string{"--"}
-		                                           : std::format("{:02}", PadLEDs::slowFlashSquares[y]);
-		out += std::format(":{} ", PadLEDs::slowFlashColours[y]);
+		out += ticks[y].col == 255 ? std::string{"--"} : std::format("{:02}", ticks[y].col);
+		out += std::format(":{} ", static_cast<int32_t>(ticks[y].colour));
 	}
 	return out;
 }

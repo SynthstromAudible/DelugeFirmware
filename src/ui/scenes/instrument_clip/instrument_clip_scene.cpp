@@ -12,9 +12,12 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -99,6 +102,10 @@ bool InstrumentClipScene::on_enter(const shell::SceneId& id) {
 	// Every way into the view leaves no button latch of the view's own behind.
 	reset();
 	focus_regained();
+	// An edge while the view was away was not this view's: the next one counts from here.
+	if (ports_ != nullptr && ports_->transport != nullptr) {
+		(void)edges_.observe(ports_->transport->playing());
+	}
 	return true;
 }
 
@@ -119,11 +126,36 @@ void InstrumentClipScene::on_model_changed(const base::notify::DirtySet& dirty) 
 	if (dirty.has(base::notify::Dirty::ClipNavigation)) {
 		navigation_restored();
 	}
+	if (dirty.has(base::notify::Dirty::PlaybackState) && ports_ != nullptr && ports_->transport != nullptr) {
+		playback_edge(edges_.observe(ports_->transport->playing()));
+	}
+}
+
+void InstrumentClipScene::playback_edge(std::optional<services::PlaybackEdge> edge) {
+	services::NoteEditSession* const s = session();
+	if (!edge || !clip_ || s == nullptr || ports_->audition_voices == nullptr) {
+		return;
+	}
+	// A start counts while the view is on screen, or under the note or note-row editor so note edits stay audible; a
+	// stop always.
+	const bool in_editor =
+	    s->owner() == services::NoteSurface::MENU_NOTE || s->owner() == services::NoteSurface::MENU_NOTE_ROW;
+	const bool shown = ports_->ui == nullptr || ports_->ui->root_current() || in_editor;
+	if (*edge == services::PlaybackEdge::Ended || shown) {
+		// `InstrumentClipView::notifyPlaybackBegun` / `playbackEnded`: the held auditions are judged again.
+		services::Auditions{*s, *ports_->audition_voices}.reassess_all(*clip_);
+	}
 }
 
 shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const shell::UiContext& ctx) {
 	// An event's clock is newer than the last tick's when the scene sat idle, and a blink it starts runs from it
 	now_ms_ = ctx.now_ms;
+	// Under a clip transition into the view or out of it, the view takes no press or turn, as legacy's modes made it.
+	if (services::transition_refuses(ports_, event)) {
+		shell::Result taken;
+		taken.handled = true;
+		return taken;
+	}
 	const shell::Result r = handle_input(event, ctx);
 	// What the services after the scene read of its mode, the event having been taken
 	publish_mode(ctx);

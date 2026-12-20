@@ -22,13 +22,18 @@
 
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
 #include "project/backed_params.h"
 #include "project/baseline_names.h"
 #include "project/baselines.h"
+#include "project/controller_mapping.h"
 #include "project/document.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_codec.h"
 #include "project/song_codec.h"
+#include "project/timeline_limits.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -58,11 +63,19 @@ constexpr std::string_view kWriter = "c2.0.0";
 template <class Map>
 std::string first_differing_id(const Map& a, const Map& b) {
 	for (const auto& [id, record] : a) {
-		auto it = b.find(id);
-		if (it == b.end()) {
+		const auto* other = [&] {
+			if constexpr (std::is_pointer_v<decltype(b.find(id))>) {
+				return b.find(id); // a record store: the payload, or nullptr
+			}
+			else {
+				const auto it = b.find(id);
+				return it == b.end() ? nullptr : &it->second;
+			}
+		}();
+		if (other == nullptr) {
 			return std::format("{} missing after the round trip", id);
 		}
-		if (!(it->second == record)) {
+		if (!(*other == record)) {
 			return std::format("{} differs", id);
 		}
 	}
@@ -141,12 +154,12 @@ std::string differing_backed_set(const SongDocument& song, const BackedParams& a
 		                   key.clip_id ? std::to_string(*key.clip_id) : std::string{"none"});
 	};
 	for (const auto& [key, set] : a.by_owner) {
-		const auto found = b.by_owner.find(key);
-		if (found == b.by_owner.end()) {
+		const DocParamManager* const found = b.by_owner.find(key);
+		if (found == nullptr) {
 			return name(key) + " missing after the round trip";
 		}
-		if (!(found->second == set)) {
-			return name(key) + ": " + set_difference(set, found->second);
+		if (!(*found == set)) {
+			return name(key) + ": " + set_difference(set, *found);
 		}
 	}
 	for (const auto& [key, set] : b.by_owner) {
@@ -240,9 +253,9 @@ std::string difference(const SongDocument& a, const SongDocument& b) {
 	}
 	if (!(a.clip_params == b.clip_params)) {
 		for (const auto& [id, set] : a.clip_params.by_id) {
-			const auto found = b.clip_params.by_id.find(id);
-			if (found != b.clip_params.by_id.end() && !(found->second == set)) {
-				return std::format("params of clip {}: {}", id, set_difference(set, found->second));
+			const auto* const found = b.clip_params.by_id.find(id);
+			if (found != nullptr && !(*found == set)) {
+				return std::format("params of clip {}: {}", id, set_difference(set, *found));
 			}
 		}
 		return "params of clip " + first_differing_id(a.clip_params.by_id, b.clip_params.by_id);
@@ -369,14 +382,48 @@ void as_saved(DocParamManager& set) {
 	}
 }
 
-/// @p song as a save keeps it (as_saved of each set): what the firmware's own save of a file it did not write leaves
-/// out, which no write of the document can keep.
-SongDocument as_saved(SongDocument song) {
-	for (auto& [key, set] : song.backed_params.by_owner) {
-		as_saved(set);
+/// Whether @p key's set in @p song is an audio track's clipless set holding every param at its start: what a read of
+/// none makes for a track with no instances, and what a save leaves out.
+bool audio_track_at_starts(const SongDocument& song, const BackedParamKey& key, const DocParamManager& set) {
+	if (key.owner.kind != OwnerId::Kind::INSTRUMENT || key.clip_id) {
+		return false;
 	}
-	for (auto& [id, set] : song.clip_params.by_id) {
-		as_saved(set);
+	const auto output = std::ranges::find(song.output_order, key.owner.id, &SongDocument::OutputEntry::id);
+	if (output == song.output_order.end() || output->element != "audioTrack") {
+		return false;
+	}
+	static const CodecPlugins plugins = test::test_plugins();
+	static const DocParamManager starts =
+	    new_store(ParamRead{.naming = plugin::naming_for(plugins.namings, plugin::kGlobalEffectable),
+		                    .arp = std::nullopt,
+		                    .up_to = kMaxSequenceLength,
+		                    .plugins = &plugins});
+	return set == starts;
+}
+
+/// @p song as a save keeps it (as_saved of each set): what the firmware's own save of a file it did not write leaves
+/// out, which no write of the document can keep. The document keeps no arranger instances, so an audio track whose
+/// clips are all instances reads back as one with nothing to play, with a clipless set at its starts; a save leaves
+/// that set out, so it counts as none.
+SongDocument as_saved(SongDocument song) {
+	std::vector<BackedParamKey> backed;
+	for (const auto& [key, set] : song.backed_params.by_owner) {
+		backed.push_back(key);
+	}
+	for (const BackedParamKey& key : backed) {
+		if (audio_track_at_starts(song, key, *song.backed_params.by_owner.find(key))) {
+			song.backed_params.by_owner.erase(key);
+		}
+		else {
+			as_saved(*song.backed_params.by_owner.writable(key));
+		}
+	}
+	std::vector<uint32_t> clips;
+	for (const auto& [id, set] : song.clip_params.by_id) {
+		clips.push_back(id);
+	}
+	for (const uint32_t id : clips) {
+		as_saved(*song.clip_params.writable(id));
 	}
 	return song;
 }

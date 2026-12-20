@@ -292,7 +292,7 @@ void rebuild_clipless(project::Song& project, const ParamOwner& owner, const pro
 	// Built aside, then swapped in under the render's exclusion: the render never reads a half-made or freed set
 	ParamManagerForTimeline built;
 	const ParamOwnerKey key{project::BackedParamKey{id, std::nullopt}};
-	const bool made = find_tree_slot(project, key) != nullptr && build_from_model(project, owner, key, built);
+	const bool made = read_tree_slot(project, key) != nullptr && build_from_model(project, owner, key, built);
 	AudioExcludedSection section;
 	*clipless_view_flag_of(owner) = false;
 	slot->destructAndForgetParamCollections();
@@ -343,10 +343,9 @@ void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 	    || std::holds_alternative<project::ClipId>(*key) || any_clip_on(song, owner)) {
 		return;
 	}
-	auto& entries = song.project.backed_params.by_owner;
-	for (auto it = entries.lower_bound({*id, std::nullopt}); it != entries.end() && it->first.owner == *id; ++it) {
-		if (it->first.clip_id && parked(song, owner, *it->first.clip_id)) {
-			if (build_from_model(song.project, owner, ParamOwnerKey{it->first}, *clipless)) {
+	for (const project::BackedParamKey& entry : song.project.backed_params.keys_of(*id)) {
+		if (entry.clip_id && parked(song, owner, *entry.clip_id)) {
+			if (build_from_model(song.project, owner, ParamOwnerKey{entry}, *clipless)) {
 				*clipless_view_flag_of(owner) = true;
 			}
 			return;
@@ -421,7 +420,7 @@ bool take_parked_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamM
 		return true;
 	}
 	// Its own parked lanes
-	if (find_tree_slot(song.project, *key) != nullptr && parked(song, owner, clip.id())) {
+	if (read_tree_slot(song.project, *key) != nullptr && parked(song, owner, clip.id())) {
 		return build_from_model(song.project, owner, *key, into);
 	}
 	// The owner's clipless set, moved in (an audio clip's lanes are its own: it takes no other's). A view of parked
@@ -442,13 +441,12 @@ bool take_parked_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamM
 		return false;
 	}
 	// The first parked lanes of another of the owner's clips, moved to this clip's key
-	auto& entries = song.project.backed_params.by_owner;
-	for (auto it = entries.lower_bound({*id, std::nullopt}); it != entries.end() && it->first.owner == *id; ++it) {
-		if (!it->first.clip_id || *it->first.clip_id == clip.id() || !parked(song, owner, *it->first.clip_id)) {
+	for (const project::BackedParamKey& entry : song.project.backed_params.keys_of(*id)) {
+		if (!entry.clip_id || *entry.clip_id == clip.id() || !parked(song, owner, *entry.clip_id)) {
 			continue;
 		}
-		const ParamOwnerKey from{it->first};
-		const std::optional<uint32_t> source = it->first.clip_id;
+		const ParamOwnerKey from{entry};
+		const std::optional<uint32_t> source = entry.clip_id;
 		copy_lanes(song.project, from, *key);
 		if (!build_from_model(song.project, owner, *key, into)) {
 			return false; // the other clip keeps its lanes
@@ -471,7 +469,7 @@ void clip_destroyed(::Song& song, Clip& clip) {
 			copy.expression.reset();
 			{
 				const project::EditGuard guard{project::ModelEdit::ParamStore};
-				project.backed_params.getOrCreate(owner, std::nullopt) = std::move(copy);
+				project.backed_params.write(owner, std::nullopt) = std::move(copy);
 			}
 			rebuild_clipless(project, clip.output, owner);
 		}
@@ -496,16 +494,16 @@ void clip_destroyed(::Song& song, Clip& clip) {
 		if (owner) {
 			end_clipless(*owner); // nothing bound to the (owner, none) lanes as they go
 		}
-		auto& entries = project.backed_params.by_owner;
-		decltype(project.backed_params.by_owner)::node_type dropped; // its lanes are freed after the section
-		{
-			const project::EditGuard guard{project::ModelEdit::ParamStore};
-			dropped = entries.extract(project::BackedParamKey{owner_key, std::nullopt});
-			auto node = entries.extract(project::BackedParamKey{owner_key, clipId});
-			node.key().clip_id = std::nullopt;
-			node.mapped().expression.reset(); // a clip's expression set owns its store once parked
-			entries.insert(std::move(node));  // under its clipless key: a manager bound to the clip's key finds none
+		// The clip's lanes move under the owner's clipless key, so a manager bound to the clip's key finds none
+		const project::DocParamManager* const lanes = project.backed_params.find(owner_key, clipId);
+		if (lanes == nullptr) {
+			continue; // gone with the owner's clipless lanes: nothing of the clip's left to move
 		}
+		project::DocParamManager moved = *lanes;
+		moved.expression.reset(); // a clip's expression set owns its store once parked
+		project.backed_params.remove(owner_key, clipId);
+		project.backed_params.put(project::BackedParamKey{.owner = owner_key, .clip_id = std::nullopt},
+		                          std::move(moved));
 		if (owner) {
 			rebuild_clipless(project, *owner, owner_key);
 		}
@@ -520,10 +518,9 @@ void for_each_parked(::Song& song, const ParamOwner& owner,
 		return;
 	}
 	std::vector<ParamOwnerKey> keys;
-	auto& entries = song.project.backed_params.by_owner;
-	for (auto it = entries.lower_bound({*id, std::nullopt}); it != entries.end() && it->first.owner == *id; ++it) {
-		if (it->first.clip_id && parked(song, owner, *it->first.clip_id)) {
-			keys.emplace_back(it->first);
+	for (const project::BackedParamKey& entry : song.project.backed_params.keys_of(*id)) {
+		if (entry.clip_id && parked(song, owner, *entry.clip_id)) {
+			keys.emplace_back(entry);
 		}
 	}
 	for (const ParamOwnerKey& key : keys) {
@@ -558,7 +555,7 @@ void bind_all_clipless(::Song& song) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		bind_output(*output);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		bind_output(*output);
 	}
 }
@@ -584,7 +581,7 @@ void drop_clip_keyed_params(::Song& song) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		add_output(*output);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		add_output(*output);
 	}
 	for (const ParamOwner& owner : owners) {
@@ -596,10 +593,9 @@ void drop_clip_keyed_params(::Song& song) {
 			continue;
 		}
 		std::vector<std::optional<uint32_t>> parked_keys;
-		auto& entries = song.project.backed_params.by_owner;
-		for (auto it = entries.lower_bound({*id, std::nullopt}); it != entries.end() && it->first.owner == *id; ++it) {
-			if (it->first.clip_id && parked(song, owner, *it->first.clip_id)) {
-				parked_keys.push_back(it->first.clip_id);
+		for (const project::BackedParamKey& entry : song.project.backed_params.keys_of(*id)) {
+			if (entry.clip_id && parked(song, owner, *entry.clip_id)) {
+				parked_keys.push_back(entry.clip_id);
 			}
 		}
 		for (const std::optional<uint32_t>& clip : parked_keys) {
@@ -627,13 +623,11 @@ bool has_params(::Song& song, const ParamOwner& owner) {
 	if (!id) {
 		return false;
 	}
-	auto& entries = song.project.backed_params.by_owner;
-	const auto it = entries.lower_bound({*id, std::nullopt});
-	return it != entries.end() && it->first.owner == *id;
+	return song.project.backed_params.holds_owner(*id);
 }
 
 void copy_lanes(project::Song& project, const ParamOwnerKey& from, const ParamOwnerKey& to) {
-	const project::DocParamManager* source = find_tree_slot(project, from);
+	const project::DocParamManager* source = read_tree_slot(project, from);
 	if (source == nullptr) {
 		return;
 	}
@@ -679,7 +673,7 @@ void for_each_tree_manager(::Song& song, deluge::base::function_ref<void(const P
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		frame_output(*output);
 	}
-	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+	for (Output* output : song.live.parked.parked()) {
 		frame_output(*output);
 	}
 }

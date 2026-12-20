@@ -41,7 +41,6 @@
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
-#include "gui/waveform/waveform_renderer.h"
 #include "hid/display/screensaver.h"
 #include "hid/led/pad_leds.h"
 #include "instruments/classic/cables.h"
@@ -124,6 +123,8 @@
 #include "ui/views/waveform/peaks.h"
 #include <cstdint>
 #include <span>
+
+#include "unit/ui/gfx/support/golden.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -257,6 +258,21 @@ struct PreviewSound {
 /// @brief The app's waveforms port, as the app's ports hold it.
 const bind::Waveforms& app_waveforms() {
 	return *deluge::gui::shell_host::host_ports().waveforms;
+}
+} // namespace
+
+namespace {
+/// @brief The main pads of @p at(x, y) as text: one row a line, top row first, each pad `rrggbb`.
+template <typename At>
+std::string main_pads_text(At at) {
+	std::string out;
+	for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			const Color c = at(x, y);
+			out += std::format("{:02x}{:02x}{:02x}{}", c.r, c.g, c.b, x + 1 == kDisplayWidth ? "\n" : " ");
+		}
+	}
+	return out;
 }
 } // namespace
 
@@ -1348,20 +1364,11 @@ describe waveforms_host("the app's waveforms port, by address", ${
 			    deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
 		}
 
-		Color legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)waveformRenderer.renderFullScreen(sample, static_cast<uint64_t>(view.scroll()),
-		                                        static_cast<uint64_t>(view.zoom()), legacy);
-		int32_t differ = 0;
-		int32_t lit = 0;
-		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				const Color ours = rig.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-				differ += ours == legacy[y][x] ? 0 : 1;
-				lit += legacy[y][x] == Color{} ? 0 : 1;
-			}
-		}
-		expect(lit).to_be_greater_than(0);
-		expect(differ).to_equal(0);
+		// The pads main's `WaveformRenderer::renderFullScreen` (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`)
+		// draws for the same view: recorded from that renderer.
+		expect_golden(self, "ui/scenes/ports_preview_waveform.txt", main_pads_text([&](int32_t x, int32_t y) {
+			              return rig.grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		              }));
 		sound.hold(nullptr);
 	});
 
