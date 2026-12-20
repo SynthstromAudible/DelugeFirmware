@@ -1890,7 +1890,7 @@ describe physical(
 
 		        // Its first block clears out to its reach, a period + 3 back, as it starts; its samples move that on
 		        voice.render(37, 37);
-		        const uint32_t reach = voice.state.coefficients.payload.string.period + 3;
+		        const uint32_t reach = voice.state.coefficients.payload.string.coeffs.period + 3;
 		        expect(voice.state.resonator.clean).to_equal(reach + 37);
 		        expect(at(reach + 37)).to_equal(0.f);
 		        expect(at(reach + 38)).to_equal(123.f);

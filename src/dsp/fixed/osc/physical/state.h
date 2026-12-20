@@ -190,21 +190,35 @@ struct ResonatorState {
 	float allpass2;
 };
 
+/// A string's settings for a block (string.h's string_coeffs()). Not over-aligned: it's returned by value, and ARM GCC
+/// can put a call's result temporary at only the stack's 8-byte alignment (the glide_coeffs() results in part.cpp's
+/// plan_glide() were, and the 16-byte-aligned store of the taps into one took a data abort)
+struct StringCoeffs {
+	std::array<float, 4> taps; ///< The FIR at delays period − 1 .. period + 2, loop gain included
+	uint32_t period;           ///< The taps' whole samples
+	float period_samples;      ///< The taps' samples, fraction and all
+	/// The loop's samples at the fundamental: period_samples, plus the allpasses' delay there if it has them
+	float loop_samples;
+	/// The allpass's coefficient (string.h's stiff_loop()): 0 for none, the loop the taps alone
+	float allpass;
+	/// A second allpass's (string.h's stiff_loop(): a low string's), after the first: 0 for none
+	float allpass2;
+};
+static_assert(alignof(StringCoeffs) <= 8);
+
 /// One source's last resonator coefficients. Raw floats keep the voice state independent of the DSP vector headers.
 struct CoefficientCache {
 	enum class Kind : uint8_t { NONE, STRING, MODAL };
 
+	/// A string's coefficients and the inputs they were worked out from (part.cpp's cached_string_coeffs()). The four
+	/// key fields are those inputs: the period after legal_string_period(), the damping held to 1e-12 .. 1, the tone
+	/// and the stiffness. coeffs is the result, worked out again whenever one of them changes
 	struct String {
 		float period_input;
 		float damping;
 		float tone;
 		float stiffness;
-		float taps[4];
-		uint32_t period;
-		float period_samples;
-		float loop_samples;
-		float allpass;
-		float allpass2;
+		StringCoeffs coeffs; ///< What string.h's string_coeffs() made of the four above
 	};
 
 	struct Modal {

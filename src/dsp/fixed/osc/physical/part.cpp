@@ -193,15 +193,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	CoefficientCache::String& saved = cache.payload.string;
 	if (saved.period_input != effective_period || saved.damping != effective_damping || saved.tone != tone
 	    || saved.stiffness != stiffness) {
-		const StringCoeffs computed = string_coeffs(effective_period, effective_damping, tone, stiffness);
-		for (size_t i = 0; i < 4; i++) {
-			saved.taps[i] = computed.taps[i];
-		}
-		saved.period = computed.period;
-		saved.period_samples = computed.period_samples;
-		saved.loop_samples = computed.loop_samples;
-		saved.allpass = computed.allpass;
-		saved.allpass2 = computed.allpass2;
+		saved.coeffs = string_coeffs(effective_period, effective_damping, tone, stiffness);
 		saved.period_input = effective_period;
 		saved.damping = effective_damping;
 		saved.tone = tone;
@@ -211,14 +203,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	else {
 		PHYSICAL_COUNT(string_hits);
 	}
-	return {
-	    .taps = {saved.taps[0], saved.taps[1], saved.taps[2], saved.taps[3]},
-	    .period = saved.period,
-	    .period_samples = saved.period_samples,
-	    .loop_samples = saved.loop_samples,
-	    .allpass = saved.allpass,
-	    .allpass2 = saved.allpass2,
-	};
+	return saved.coeffs;
 }
 
 /// A source's modal coefficients (modal_coeffs()), recomputing only the parts whose inputs change.
@@ -597,12 +582,12 @@ struct StringRun {
 /// - the period passes more than kMaxGlideWholes wholes, or more than the block has room for runs of eight.
 uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& to, float damping, float tone,
                     int32_t n, float clear, std::array<StringRun, kMaxGlideWholes + 1>& runs) {
-	const float p0 = before.period_samples;
+	const float p0 = before.coeffs.period_samples;
 	const float p1 = to.period_samples;
 	if (p0 > clear) {
 		return 0;
 	}
-	if (p0 == p1 && std::equal(std::begin(before.taps), std::end(before.taps), to.taps.begin())) {
+	if (p0 == p1 && before.coeffs.taps == to.taps) {
 		return 0;
 	}
 	const bool up = p1 > p0;
@@ -637,14 +622,10 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 		}
 	}
 
-	const StringCoeffs was{
-	    .taps = {before.taps[0], before.taps[1], before.taps[2], before.taps[3]},
-	    .period = before.period,
-	    .period_samples = before.period_samples,
-	    .loop_samples = before.loop_samples,
-	    .allpass = to.allpass,
-	    .allpass2 = to.allpass2,
-	};
+	// The last block's taps, through this block's allpasses
+	StringCoeffs was = before.coeffs;
+	was.allpass = to.allpass;
+	was.allpass2 = to.allpass2;
 	const float extra = to.loop_samples - to.period_samples;
 	for (uint32_t j = 0; j <= wholes; j++) {
 		const float a = points[j];

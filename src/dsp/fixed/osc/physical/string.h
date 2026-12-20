@@ -54,22 +54,6 @@
 /// the fundamental, so that stays in tune. Its recursion runs four samples at a time (render_string_wide()).
 namespace deluge::dsp::fixed::physical {
 
-/// A string's settings for a block (string_coeffs()). Not over-aligned: it's returned by value, and ARM GCC can put a
-/// call's result temporary at only the stack's 8-byte alignment (plan_glide()'s glide_coeffs() results were, and the
-/// 16-byte-aligned store of the taps into one took a data abort)
-struct StringCoeffs {
-	std::array<float, 4> taps; ///< The FIR at delays period − 1 .. period + 2, loop gain included
-	uint32_t period;           ///< The taps' whole samples
-	float period_samples;      ///< The taps' samples, fraction and all
-	/// The loop's samples at the fundamental: period_samples, plus the allpasses' delay there if it has them
-	float loop_samples;
-	/// The allpass's coefficient (stiff_loop()): 0 for none, the loop the taps alone
-	float allpass;
-	/// A second allpass's (stiff_loop(): a low string's), after the first: 0 for none
-	float allpass2;
-};
-static_assert(alignof(StringCoeffs) <= 8);
-
 /// How far sharp a string plucked or struck at kStringStretchLevel starts: a harder one pulls it tighter, so higher,
 /// and it settles back as it rings out (part.cpp's string_stretch()). Never past twice this. Noise, which drives it
 /// evenly, leaves it at pitch. To be tuned by ear
