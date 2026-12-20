@@ -49,8 +49,8 @@ import std.compat;
 /// failure unless the song loaded is the one asked for: a browser that cannot find the file loads the nearest one),
 /// `STREAM-BENCH-LOADPHASE {phase} {steps} {step_ms} {span_ms}` for each load phase a load stepped through, and
 /// `STREAM-BENCH-ARMED {ms}` when the second load arms its swap. Then `STREAM-BENCH-DONE {failures}`. Each failure (a
-/// stage that cannot finish, the wrong song loaded) is a `STREAM-BENCH-FAIL` event at the error level, before DONE.
-/// tools/stream_bench.py boots the image and collects the events.
+/// load or stage that cannot finish, the wrong song loaded) is a `STREAM-BENCH-FAIL` event at the error level, before
+/// DONE. tools/stream_bench.py boots the image and collects the events.
 
 namespace deluge::bench {
 

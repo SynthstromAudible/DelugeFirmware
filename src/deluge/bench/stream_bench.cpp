@@ -365,6 +365,7 @@ void reportLoaded(const char* path) {
 	const char* got = currentSong->project.metadata.name.c_str();
 	sb_log::info("STREAM-BENCH-LOADED song={song} ok={ok}"_f, capped<64>(got), g.load_ok);
 	if (!g.load_ok) {
+		sb_log::error("STREAM-BENCH-FAIL the load of {asked} did not finish"_f, capped<56>(path));
 		g.failures++;
 	}
 	else if (expectedName(path) != std::string_view{got}) {
