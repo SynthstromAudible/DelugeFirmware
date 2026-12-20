@@ -104,7 +104,10 @@ char const* findLineSplitPoint(char const* wordStart, int32_t maxWidthPerLine, d
 		if (*space == '\n' || *space == ' ' || *space == 0 || *space == '_') {
 			break;
 		}
+		int32_t widthBefore = lineWidth - charSpacing;
 		if (!addCharacterToLine(*space, maxWidthPerLine, font, lineWidth, lineLength, charSpacing)) {
+			wordWidth = widthBefore;
+			wordLength = lineLength - 1;
 			return space;
 		}
 		space++;
@@ -130,8 +133,9 @@ void addLine(TextLineBreakdown* b, char const* lineStart, int32_t lineWidth, int
 	b->numLines++;
 }
 
-/// main's breakStringIntoLines, `goto` and all, with the one fix the port makes: a word that fits when only the space
-/// after it overruns stays on its line (main dropped it).
+/// main's breakStringIntoLines, `goto` and all, with the two fixes the port makes: a word that fits when only the space
+/// after it overruns stays on its line (main dropped it), and a word split for being wider than the line reports its
+/// first part's own width (main reported the full line width).
 void breakStringIntoLines(char const* text, TextLineBreakdown* textLineBreakdown, deluge::ui::gfx::oled::FontId font) {
 	textLineBreakdown->numLines = 0;
 	textLineBreakdown->longestLineLength = 0;
@@ -176,6 +180,21 @@ findNextStringSplitPoint:
 			return;
 		}
 		wordStart = lineStart = space + 1;
+		lineWidth = 0;
+		lineLength = 0;
+		charSpacing = 0;
+		goto findNextStringSplitPoint;
+	}
+	else if (lineLengthBeforeThisWord <= 0) {
+		int32_t splitLength = wordLength > 0 ? wordLength : 1;
+		int32_t splitWidth =
+		    wordLength > 0 ? wordWidth : std::min<int32_t>(lineWidth, textLineBreakdown->maxWidthPerLine);
+		addLine(textLineBreakdown, lineStart, splitWidth, splitLength);
+		if (textLineBreakdown->numLines == TEXT_MAX_NUM_LINES) {
+			return;
+		}
+		lineStart += splitLength;
+		wordStart = lineStart;
 		lineWidth = 0;
 		lineLength = 0;
 		charSpacing = 0;

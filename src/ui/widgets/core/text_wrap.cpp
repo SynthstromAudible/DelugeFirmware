@@ -32,9 +32,9 @@ bool add_character_to_line(char c, int32_t max_width_px, gfx::oled::FontId font,
 	return line_width <= max_width_px;
 }
 
-// Ports legacy `findLineSplitPoint`, returning an index instead of a pointer. A word that fits also reports, in
-// `word_width` and `word_length`, the line through its last glyph (without the gap after it), for the case where only
-// the separator after it overruns.
+// Ports legacy `findLineSplitPoint`, returning an index instead of a pointer. It also reports, in `word_width` and
+// `word_length`, the line through the word's last glyph that fits (without the gap after it): the whole word when only
+// the separator after it overruns, or the part that fits when the word itself does.
 size_t find_line_split_point(std::string_view text, size_t word_start, int32_t max_width_px, gfx::oled::FontId font,
                              int32_t& line_width, int32_t& line_length, int32_t& char_spacing, int32_t& word_width,
                              int32_t& word_length) {
@@ -44,7 +44,10 @@ size_t find_line_split_point(std::string_view text, size_t word_start, int32_t m
 		if (c == '\n' || c == ' ' || c == '\0' || c == '_') {
 			break; // end of a word
 		}
+		const int32_t width_before = line_width - char_spacing;
 		if (!add_character_to_line(c, max_width_px, font, line_width, line_length, char_spacing)) {
+			word_width = width_before;
+			word_length = line_length - 1;
 			return space; // this character took us over the line width
 		}
 		space++;
@@ -126,6 +129,21 @@ WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unu
 				break;
 			}
 			word_start = line_start = space + 1;
+			line_width = 0;
+			line_length = 0;
+			char_spacing = 0;
+		}
+		else if (line_length_before_this_word <= 0) {
+			// The word alone is wider than the line: it is split, keeping on this line the part that fits (at least one
+			// character, so the wrap always advances). Main reported the line at the full width here; this reports the
+			// part's own width.
+			const int32_t length = word_length > 0 ? word_length : 1;
+			const int32_t width = word_length > 0 ? word_width : std::min(line_width, max_width_px);
+			add_line(out, text, line_start, width, length);
+			if (out.count == kWrapMaxLines) {
+				break;
+			}
+			word_start = line_start = line_start + static_cast<size_t>(length);
 			line_width = 0;
 			line_length = 0;
 			char_spacing = 0;

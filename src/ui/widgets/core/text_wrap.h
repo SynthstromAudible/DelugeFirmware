@@ -43,6 +43,8 @@ struct WrappedLines {
 ///  - A word that fits when only the `' '` after it overruns stays on the line, committed at
 ///    its width through that word's last glyph, and the space is dropped rather than starting
 ///    the next line. No character but that space is ever lost.
+///  - A word wider than the line on its own is split: the line keeps the part that fits (at
+///    least one character) at that part's width, and the rest continues on the next line.
 ///  - `'\n'` ends a line unconditionally, and the trailing inter-character spacing is subtracted
 ///    off first, so a line's width does not include a gap after its last glyph.
 ///  - **Overflow is silent truncation.** At `kWrapMaxLines` committed lines the routine returns

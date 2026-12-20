@@ -17,7 +17,8 @@ using deluge::ui::widgets::core::wrap_lines;
 using deluge::ui::widgets::core::WrappedLines;
 
 // Properties of the popup line breaker that hold whatever the glyph widths are: no character is lost or reordered,
-// every line fits when no word is wider than the line, a newline always ends a line, and the line count is capped.
+// every line fits when no word is wider than the line, a word wider than the line is split across lines, a newline
+// always ends a line, and the line count is capped.
 
 namespace {
 
@@ -94,6 +95,18 @@ describe text_wrap_behaviour("ui::widgets::core::wrap_lines", $ {
 		expect(int{w.count}).to_equal(1);
 		expect(letters(w.lines[0])).to_equal(std::string{"hi"});
 		expect(w.longest).to_equal(w.widths[0]);
+	});
+
+	it("splits a word wider than the line across lines, keeping every letter and fitting every line", _ {
+		const std::string_view text = "so abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz ok";
+		const WrappedLines w = wrap_popup(text);
+		expect(int{w.count}).to_be_greater_than(2);
+		expect(int{w.count}).to_be_less_than(int{kWrapMaxLines});
+		expect(letters_of(w)).to_equal(letters(text));
+		for (uint8_t i = 0; i < w.count; ++i) {
+			expect(w.lines[i].empty()).to_be_false();
+			to_be_at_most(expect(w.widths[i]), kPopupWidth);
+		}
 	});
 
 	it("stops at the line cap and never reports more lines than it", _ {
