@@ -53,7 +53,7 @@ public:
 	static constexpr auto kPhysicalTypes = deluge::model::voice::kPhysicalOscillatorTypes;
 
 	/// Whether the mode offers its own short list of types (kAnalogTypes or kPhysicalTypes)
-	static bool analog() { return synth_mode::hasWarpers(soundEditor.currentSound->synthMode); }
+	static bool paired() { return synth_mode::hasPairedSources(soundEditor.currentSound->synthMode); }
 	static bool physical() { return synth_mode::usesPhysicalModels(soundEditor.currentSound->synthMode); }
 
 	/// Which of kAnalogTypes @p type plays as (the engine's own rule: see voice_virtual_analog.cpp)
@@ -75,7 +75,7 @@ public:
 	}
 
 	void readCurrentValue() override {
-		if (analog()) {
+		if (paired()) {
 			const OscType type = soundEditor.currentSound->sources[sourceId_].oscType;
 			setValue(physical() ? physicalIndex(type) : analogIndex(type));
 			return;
@@ -89,9 +89,9 @@ public:
 	void writeCurrentValue() override {
 		OscType oldValue = soundEditor.currentSound->sources[sourceId_].oscType;
 		auto newValue = physical() ? kPhysicalTypes[std::clamp<int32_t>(getValue(), 0, kPhysicalTypes.size() - 1)]
-		                : analog() ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)]
+		                : paired() ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)]
 		                           : getValue<OscType>();
-		if (!analog() && !mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
+		if (!paired() && !mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
 			newValue = static_cast<OscType>(static_cast<int32_t>(newValue) + 1);
 		}
 
@@ -125,7 +125,7 @@ public:
 		if (physical()) {
 			return {l10n::getView(STRING_FOR_PLUCK), l10n::getView(STRING_FOR_STRIKE), l10n::getView(STRING_FOR_NOISE)};
 		}
-		if (analog()) {
+		if (paired()) {
 			return {l10n::getView(STRING_FOR_SINE), l10n::getView(STRING_FOR_SQUARE), l10n::getView(STRING_FOR_SAW)};
 		}
 		deluge::vector options = {

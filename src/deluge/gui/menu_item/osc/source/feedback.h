@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
+#include "gui/menu_item/paired_sound.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
@@ -35,13 +35,13 @@ public:
 		if (editingPhysicalSound()) {
 			return l10n::getView(l10n::String::STRING_FOR_POSITION);
 		}
-		return editingSoundWithWarpers() ? l10n::getView(l10n::String::STRING_FOR_SHAPE) : PatchedParam::getName();
+		return editingPairedSound() ? l10n::getView(l10n::String::STRING_FOR_SHAPE) : PatchedParam::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
 		if (editingPhysicalSound()) {
 			return physical_title_.title();
 		}
-		return editingSoundWithWarpers() ? analog_title_.title() : FormattedTitle::title();
+		return editingPairedSound() ? analog_title_.title() : FormattedTitle::title();
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
 

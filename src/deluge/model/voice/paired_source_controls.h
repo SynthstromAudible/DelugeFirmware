@@ -190,7 +190,7 @@ struct PairedSourceBlock {
 };
 
 /// @p sound's PairedSourceBlock for the block about to render (voice_virtual_analog.cpp)
-PairedSourceBlock pairedSourceBlock(const Sound& sound);
+PairedSourceBlock virtualAnalogBlock(const Sound& sound);
 
 /// The same for a physical sound (voice_physical.cpp): its exciters for models, its resonators for warp types
 PairedSourceBlock physicalBlock(const Sound& sound);

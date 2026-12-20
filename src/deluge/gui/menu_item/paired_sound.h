@@ -25,8 +25,8 @@ namespace deluge::gui::menu_item {
 /// Whether the sound being edited is in a mode with paired-source warpers (SynthMode::VIRTUAL_ANALOG, PHYSICAL). There
 /// some oscillator and modulator params are the engine's timbre, colour and shape, and their menus take those names
 /// (see voice_virtual_analog.cpp and voice_physical.cpp for the mappings)
-inline bool editingSoundWithWarpers() {
-	return soundEditor.currentSound != nullptr && synth_mode::hasWarpers(soundEditor.currentSound->synthMode);
+inline bool editingPairedSound() {
+	return soundEditor.currentSound != nullptr && synth_mode::hasPairedSources(soundEditor.currentSound->synthMode);
 }
 
 /// Whether the sound being edited is in SynthMode::PHYSICAL: its oscillators are exciters, its warpers resonators

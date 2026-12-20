@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
+#include "gui/menu_item/paired_sound.h"
 #include "gui/menu_item/source/transpose.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -27,9 +27,9 @@
 
 namespace deluge::gui::menu_item::modulator {
 
-/// In SynthMode::VIRTUAL_ANALOG this is the modulator's ratio (Sound::analogWarpRatios): its pitch as a ratio of its
-/// target's, in hundredths. Turning steps by halves (landing on them from a finer ratio), unless a finer or coarser
-/// digit is picked
+/// In SynthMode::VIRTUAL_ANALOG and PHYSICAL this is the modulator's ratio (Sound::analogWarpRatios): its pitch as a
+/// ratio of its target's, in hundredths. Turning steps by halves (landing on them from a finer ratio), unless a finer
+/// or coarser digit is picked
 class Transpose final : public source::Transpose, public FormattedTitle {
 public:
 	Transpose(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
@@ -37,21 +37,21 @@ public:
 	      ratio_title_(l10n::String::STRING_FOR_MOD_RATIO_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
-		return editingSoundWithWarpers() ? l10n::getView(l10n::String::STRING_FOR_RATIO) : source::Transpose::getName();
+		return editingPairedSound() ? l10n::getView(l10n::String::STRING_FOR_RATIO) : source::Transpose::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingSoundWithWarpers() ? ratio_title_.title() : FormattedTitle::title();
+		return editingPairedSound() ? ratio_title_.title() : FormattedTitle::title();
 	}
 
 	[[nodiscard]] int32_t getMinValue() const override {
-		return editingSoundWithWarpers() ? 1 : source::Transpose::getMinValue();
+		return editingPairedSound() ? 1 : source::Transpose::getMinValue();
 	}
 	[[nodiscard]] int32_t getMaxValue() const override {
-		return editingSoundWithWarpers() ? kMaxWarpRatio : source::Transpose::getMaxValue();
+		return editingPairedSound() ? kMaxWarpRatio : source::Transpose::getMaxValue();
 	}
 
 	void selectEncoderAction(int32_t offset) override {
-		if (editingSoundWithWarpers() && getNumberEditSize() == kHalf) {
+		if (editingPairedSound() && getNumberEditSize() == kHalf) {
 			// From between halves, the first step lands on the next half that way
 			const int32_t value = this->getValue();
 			const int32_t past = value % kHalf;
@@ -64,7 +64,7 @@ public:
 
 	void readCurrentValue() override {
 		const Sound& sound = *soundEditor.currentSound;
-		if (editingSoundWithWarpers()) {
+		if (editingPairedSound()) {
 			this->setValue(warpRatioHundredths(sound.analogWarpRatios[source_id_], sound.modulatorTranspose[source_id_],
 			                                   sound.modulatorCents[source_id_]));
 			return;
@@ -75,7 +75,7 @@ public:
 
 	bool usesAffectEntire() override { return true; }
 	void writeCurrentValue() override {
-		if (editingSoundWithWarpers()) {
+		if (editingPairedSound()) {
 			writeRatio(this->getValue());
 			return;
 		}
@@ -124,19 +124,19 @@ protected:
 	/// The digit turning changes: a whole ratio's becomes a half's
 	int32_t getNumberEditSize() override {
 		const int32_t size = source::Transpose::getNumberEditSize();
-		return editingSoundWithWarpers() && size == 2 * kHalf ? kHalf : size;
+		return editingPairedSound() && size == 2 * kHalf ? kHalf : size;
 	}
 
 private:
 	static constexpr int32_t kHalf = 50; ///< Half a ratio, in hundredths
 
-	/// Sets the ratio: the kit's analog sounds' too if affect-entire is held
+	/// Sets the ratio: the kit's paired-source sounds' too if affect-entire is held
 	void writeRatio(int32_t ratio) {
 		if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()) {
 			for (Drum* drum = getCurrentKit()->firstDrum; drum != nullptr; drum = drum->next) {
 				if (drum->type == DrumType::SOUND) {
 					auto* soundDrum = static_cast<SoundDrum*>(drum);
-					if (synth_mode::hasWarpers(soundDrum->synthMode)) {
+					if (synth_mode::hasPairedSources(soundDrum->synthMode)) {
 						soundDrum->analogWarpRatios[source_id_] = ratio;
 					}
 				}

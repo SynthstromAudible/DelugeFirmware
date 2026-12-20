@@ -2660,9 +2660,9 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	std::span sound_mono{sound_memory, output.size()};
 	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
 
-	if (synth_mode::hasWarpers(synthMode) && !voices_.empty()) [[unlikely]] {
+	if (synth_mode::hasPairedSources(synthMode) && !voices_.empty()) [[unlikely]] {
 		pairedSourceBlock =
-		    synth_mode::usesPhysicalModels(synthMode) ? physicalBlock(*this) : ::pairedSourceBlock(*this);
+		    synth_mode::usesPhysicalModels(synthMode) ? physicalBlock(*this) : virtualAnalogBlock(*this);
 	}
 
 	// Which saturation the voices run. The smooth one's ramp is updated even with no voices, so the next voice doesn't
@@ -4985,7 +4985,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("transpose", modulatorTranspose[0]);
 		writer.writeAttribute("cents", modulatorCents[0]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[0]);
-		if (synth_mode::hasWarpers(synthMode)) {
+		if (synth_mode::hasPairedSources(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[0]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[0], modulatorTranspose[0], modulatorCents[0]));
@@ -4997,7 +4997,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("cents", modulatorCents[1]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[1]);
 		writer.writeAttribute("toModulator1", modulator1ToModulator0);
-		if (synth_mode::hasWarpers(synthMode)) {
+		if (synth_mode::hasPairedSources(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));

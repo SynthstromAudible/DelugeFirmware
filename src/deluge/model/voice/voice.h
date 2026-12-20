@@ -82,8 +82,8 @@ public:
 	std::array<int32_t, kNumSources> sourceAmplitudesLastTime;
 	std::array<int32_t, kNumModulators> modulatorAmplitudeLastTime;
 	std::array<uint32_t, kNumSources> sourceWaveIndexesLastTime;
-	/// SynthMode::VIRTUAL_ANALOG: controls the last block rendered with, for ramp starts
-	PairedSourceControls pairedSourceControls;
+	/// SynthMode::VIRTUAL_ANALOG: the controls the last block rendered with
+	PairedSourceControls virtualAnalogLastTime;
 	/// SynthMode::PHYSICAL: the exciters' and resonators' state
 	PhysicalVoiceMemory physical_;
 

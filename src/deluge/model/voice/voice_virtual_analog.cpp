@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief SynthMode::VIRTUAL_ANALOG's voice glue: the engine (src/dsp/fixed/osc/analog) driven from the FM mode's
-/// params. In this mode those params' menus take the engine's names (menu_item/analog_sound.h).
+/// params. In this mode those params' menus take the engine's names (menu_item/paired_sound.h).
 ///
 /// | Unit       | timbre (or a warper's ratio) | colour                    | shape                    |
 /// |------------|------------------------------|---------------------------|--------------------------|
@@ -115,7 +115,7 @@ Scratch scratch;
 
 } // namespace virtual_analog_internal
 
-PairedSourceBlock pairedSourceBlock(const Sound& sound) {
+PairedSourceBlock virtualAnalogBlock(const Sound& sound) {
 	using namespace virtual_analog_internal;
 	const std::array<Model, kNumSources> models{modelFor(sound.sources[0].oscType), modelFor(sound.sources[1].oscType)};
 	PairedSourceBlock block{
@@ -159,7 +159,7 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 	            .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
 	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME],
 	            .warperTimbres = &paramFinalValues[params::LOCAL_MODULATOR_0_PHASE_WIDTH]},
-	           block, pairedSourceControls, firstRender, setups, warpers);
+	           block, virtualAnalogLastTime, firstRender, setups, warpers);
 	rampGains(amplitudes, amplitudesAtEnd, setups);
 	for (int32_t i = 0; i < 2; i++) {
 		setups[i].model = static_cast<Model>(block.models[i]);

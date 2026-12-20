@@ -1283,7 +1283,7 @@ skipAutoRelease: {}
 				// The virtual analog and physical engines read a warper's level themselves (as its colour), so they
 				// skip this ramp. Virtual analog ramps the level across the block itself; physical takes the block's
 				// current value.
-				if (modulatorsActive[m] && !synth_mode::hasWarpers(synthMode)) {
+				if (modulatorsActive[m] && !synth_mode::hasPairedSources(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
 					                                    - modulatorAmplitudeLastTime[m]),
@@ -1308,7 +1308,7 @@ skipAutoRelease: {}
 
 	// The virtual analog and physical engines read the wave index themselves (as the oscillator's colour), so they skip
 	// this ramp. Virtual analog ramps the wave index across the block itself; physical takes the block's current value.
-	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::hasWarpers(synthMode)) {
+	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::hasPairedSources(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
 			    (int32_t)(paramFinalValues[params::LOCAL_OSC_A_WAVE_INDEX + s] - sourceWaveIndexesLastTime[s]),
@@ -1378,7 +1378,7 @@ skipAutoRelease: {}
 	// Otherwise, clear the buffer. Not for the virtual analog and physical engines, whose first part writes over it
 	// instead (but with stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's
 	// own overhead
-	else if (!synth_mode::hasWarpers(synthMode) || stereoUnison) {
+	else if (!synth_mode::hasPairedSources(synthMode) || stereoUnison) {
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
 	}
 	else {

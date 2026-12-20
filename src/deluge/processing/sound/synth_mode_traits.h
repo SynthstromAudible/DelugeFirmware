@@ -235,7 +235,7 @@ constexpr bool usesAnalogOscillators(SynthMode mode) {
 /// resonator), and the FM mode's params are their timbre, colour and shape (the virtual analog engine's mapping,
 /// voice_virtual_analog.cpp). So a modulator has a warp type and a ratio, saved with it; the oscillator and modulator
 /// menus take the pair's names; and the engine ramps those params itself.
-constexpr bool hasWarpers(SynthMode mode) {
+constexpr bool hasPairedSources(SynthMode mode) {
 	switch (mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
@@ -302,7 +302,8 @@ static_assert(appliesOverallAmplitudeAfterFilter(S) && !appliesOverallAmplitudeA
 static_assert(allowsFilterCycling(S) && !allowsFilterCycling(F) && allowsFilterCycling(R) && allowsFilterCycling(V));
 static_assert(!usesAnalogOscillators(S) && !usesAnalogOscillators(F) && !usesAnalogOscillators(R)
               && usesAnalogOscillators(V) && !usesAnalogOscillators(P));
-static_assert(!hasWarpers(S) && !hasWarpers(F) && !hasWarpers(R) && hasWarpers(V) && hasWarpers(P));
+static_assert(!hasPairedSources(S) && !hasPairedSources(F) && !hasPairedSources(R) && hasPairedSources(V)
+              && hasPairedSources(P));
 static_assert(!usesPhysicalModels(S) && !usesPhysicalModels(F) && !usesPhysicalModels(R) && !usesPhysicalModels(V)
               && usesPhysicalModels(P));
 } // namespace pinned

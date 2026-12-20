@@ -16,8 +16,8 @@
  */
 #pragma once
 #include "gui/l10n/l10n.h"
-#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
+#include "gui/menu_item/paired_sound.h"
 #include "gui/menu_item/selection.h"
 #include "gui/ui/sound_editor.h"
 #include "model/instrument/kit.h"
@@ -61,7 +61,7 @@ public:
 					auto* soundDrum = static_cast<SoundDrum*>(drum);
 					// Only those of the same mode: the types are the mode's
 					if (synth_mode::usesPhysicalModels(soundDrum->synthMode) == physical
-					    && synth_mode::hasWarpers(soundDrum->synthMode)) {
+					    && synth_mode::hasPairedSources(soundDrum->synthMode)) {
 						soundDrum->setAnalogWarpType(modulator_, type, currentSong);
 					}
 				}
@@ -87,7 +87,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return synth_mode::hasWarpers(sound->synthMode);
+		return synth_mode::hasPairedSources(sound->synthMode);
 	}
 
 private:
