@@ -17,7 +17,8 @@ constexpr std::size_t kFramesMax = 512;
 } // namespace
 
 void drainEvents() {
-	if (Debug::midiDebugCable == nullptr) {
+	// The frames leave the ring when they are taken, so only take them when the cable's sender will send them.
+	if (Debug::midiDebugCable == nullptr || !midiEngine.can_send_sysex(*Debug::midiDebugCable)) {
 		return;
 	}
 	const std::size_t fits = framesFitting(midiEngine.send_buffer_space(*Debug::midiDebugCable), kFramesMax);

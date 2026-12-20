@@ -20,7 +20,8 @@ std::size_t framesFitting(std::size_t room, std::size_t cap);
 std::uint32_t hashFrom7Bit(std::span<const std::uint8_t, 5> bytes);
 
 /// @brief The app-loop job: while the MIDI debug cable is on, send the event ring's frames down it, as many as its
-///        send buffer has room for. What does not fit stays in the ring for the next run.
+///        send buffer has room for, and only when its SysEx sender will take them. What it leaves stays in the ring for
+///        the next run.
 void drainEvents();
 
 } // namespace deluge::debug

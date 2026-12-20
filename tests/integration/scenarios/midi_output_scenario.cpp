@@ -310,6 +310,38 @@ void leg_usb_paused() {
 	check("USB-PAUSED", sysex_bytes(on_cable(take_usb(), 1)), sysex);
 }
 
+// A SysEx is taken only while its route's sender is idle: can_send_sysex says so before the send, so a caller whose
+// message cannot be made again (the event drain) waits instead of losing it.
+void leg_sysex_ready() {
+	fresh();
+	const auto ready = [](deluge::midi::Device& cable) {
+		return Bytes{static_cast<uint8_t>(midiEngine.can_send_sysex(cable) ? 1 : 0)};
+	};
+	deluge::midi::Device& usb = MIDIDeviceManager::upstreamUSBMIDICable1;
+	Bytes got = ready(usb);
+	// A full queue holds the SysEx in its sender, as in leg_usb_paused.
+	deluge_host_midi_out_stall(kUsbPort, true);
+	for (int32_t i = 0; i < 1000; i++) {
+		midiEngine.send(usb, Message::note_on(0, 0x3C, 0x40));
+	}
+	send_sysex(usb, sysex_of(600));
+	const Bytes busy = ready(usb);
+	got.insert(got.end(), busy.begin(), busy.end());
+	deluge_host_midi_out_stall(kUsbPort, false);
+	drain(20);
+	const Bytes done = ready(usb);
+	got.insert(got.end(), done.begin(), done.end());
+	send_sysex(MIDIDeviceManager::dinMIDIPorts, sysex_of(2000));
+	const Bytes din_busy = ready(MIDIDeviceManager::dinMIDIPorts);
+	got.insert(got.end(), din_busy.begin(), din_busy.end());
+	drain();
+	const Bytes din_done = ready(MIDIDeviceManager::dinMIDIPorts);
+	got.insert(got.end(), din_done.begin(), din_done.end());
+	(void)take_usb();
+	(void)take_din();
+	check("SYSEX-READY", got, {1, 0, 1, 0, 1});
+}
+
 // Fix 2: a DIN SysEx larger than the DIN queue was refused; it goes.
 void leg_din_large() {
 	fresh();
@@ -1125,6 +1157,7 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_din_paused,
                                leg_usb_paused,
                                leg_din_large,
+                               leg_sysex_ready,
                                leg_f1f3,
                                leg_din_interleave,
                                leg_busy,
