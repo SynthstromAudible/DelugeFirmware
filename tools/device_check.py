@@ -9,23 +9,26 @@ ELF defaults to build/RelWithDebInfo/deluge.elf. The rig (`--host`, `$DELUGE_PRO
 restarted first (tools/rig.py), the image is loaded into RAM through tools/deluge_jlink.py (QSPI is never
 written, and no breakpoint is set), and RTT is captured until `--window` seconds after the start (the load
 takes about 15). Before the core starts, the program stack is painted with `kStackPaint`
-(src/deluge/memory/memory_report.h); the image's "memory report" job sees the paint and logs a `MEM` line
+(src/deluge/memory/memory_report.h); the image's "memory report" job sees the paint and logs a `MEM` event
 every two seconds: each heap's size, free bytes and their low-water mark, and the stack's high-water mark.
 Afterwards the panel is parked dark (tools/rig.py park) and the remote server stopped, unless --no-park.
 
-The report, printed as JSON and written to DIR/device-check.json with the raw capture beside it:
-    boot.main_loop_s        firmware time of "going into main loop"
-    boot.first_frame_s      firmware time of the app's first OLED frame ("first OLED frame sent")
+The capture is the decoder's events (tools/deluge-events, tools/device_events.py names the ones read here). The
+report, printed as JSON and written to DIR/device-check.json with the events beside it as
+device-check.events.jsonl:
+    boot.main_loop_s        stream time of BOOT-MAIN-LOOP, the app entering its main loop
+    boot.first_frame_s      stream time of BOOT-FIRST-FRAME, the app's first OLED frame
     boot.sdram_ready        the boot zeroed the SDRAM .bss with the loader's content in place
                             ("SDRAM memory image ready")
-    errors                  panics, freezes, ERROR-level lines; `warnings` holds WARN-level lines
-    settings.flash          the flash settings read ("flash settings: ...")
-    settings.card           each card settings file's outcome (0 parsed, 1 absent, 2 unreadable), and the SD
-                            card's boot state
-    memory                  the last MEM line, plus the run's lowest heap free and highest stack use. The SRAM
+    errors                  panics, freezes, error-level events; `warnings` holds warn-level ones
+    settings.flash          the flash settings read: FLASH-SETTINGS's fields
+    settings.card           each card settings file's CARD-SETTINGS fields (outcome 0 parsed, 1 absent,
+                            2 unreadable)
+    settings.sd             the SD card's boot state
+    memory                  the last MEM event's fields, plus the run's lowest heap free and highest stack use. The SRAM
                             heap is opportunistic (alloc_fast falls back to SDRAM), so it normally fills at
                             boot: its size (`sram`) is the number to watch, not its free bytes
-    stack_guard_max_used    the deepest program stack the existing guard saw (stack_guard.cpp)
+    stack_guard_max_used    the deepest program stack the existing guard saw (stack_guard.cpp's STACK)
     harness                 a rig-harness image's first `@R` and last `@T` (microseconds since boot); with
                             --expect-harness, `harness_ready` and `harness_streaming` (a heartbeat after the
                             first frame) are checks
@@ -47,6 +50,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
+import deluge_events
 import rig
 import rig_lock
 
@@ -64,13 +68,12 @@ NM = (
 # src/deluge/memory/memory_report.h's kStackPaint.
 STACK_PAINT = 0x57ACC0DE
 
-# A C++ log line: "<seconds>: <file>:<line>: <text>".
-APP_LINE = re.compile(r"^(?P<t>\d+\.\d+): (?P<where>\S+?:\d+): (?P<text>.*)$")
+# Text the device writes outside a site or a Rust log record when it stops: a freeze, a stack collision, a fault.
 FATAL = re.compile(
     r"panicked at|FREEZE|freezeWithError|COLLISION|HardFault|data abort|prefetch abort|undefined instr",
     re.IGNORECASE,
 )
-KV = re.compile(r"(\w+)=(-?\d+)")
+SD_STATES = ("sd: boot_init", "sd: init failed", "sd: card ready")
 
 
 def symbols(elf: Path) -> dict[str, int]:
@@ -85,15 +88,7 @@ def symbols(elf: Path) -> dict[str, int]:
     return found
 
 
-def app_time(line: str, text: str) -> float | None:
-    """The firmware time of the first C++ log line `line` whose text contains `text`."""
-    m = APP_LINE.match(line)
-    if m and text in m.group("text"):
-        return float(m.group("t"))
-    return None
-
-
-def analyse(rtt: list[str]) -> dict:
+def analyse(events: list[dict]) -> dict:
     report: dict = {
         "boot": {"main_loop_s": None, "first_frame_s": None, "sdram_ready": False},
         "errors": [],
@@ -103,50 +98,50 @@ def analyse(rtt: list[str]) -> dict:
         "stack_guard_max_used": None,
         "harness": {"ready_us": None, "last_heartbeat_us": None},
     }
+    boot = report["boot"]
     mems = []
-    for line in rtt:
+    for event in events:
+        kind, text = event.get("kind"), event.get("text", "")
+        shown = event.get("display") or text
         # A rig-harness line (tools/rig_session.py): panel state, never a log line.
-        if line.startswith("@"):
-            fields = line.split()
+        if kind == "text" and text.startswith("@"):
+            words = text.split()
             harness = report["harness"]
-            if fields[0] == "@R" and harness["ready_us"] is None and len(fields) > 2:
-                harness["ready_us"] = int(fields[2])
-            elif fields[0] == "@T" and len(fields) > 2:
-                harness["last_heartbeat_us"] = int(fields[2])
+            if words[0] == "@R" and harness["ready_us"] is None and len(words) > 2:
+                harness["ready_us"] = int(words[2])
+            elif words[0] == "@T" and len(words) > 2:
+                harness["last_heartbeat_us"] = int(words[2])
             continue
-        boot = report["boot"]
-        for key, text in (
-            ("main_loop_s", "going into main loop"),
-            ("first_frame_s", "first OLED frame sent"),
+        name = deluge_events.event_name(event)
+        level = event.get("level")
+        if (
+            name == "panic"
+            or level == "error"
+            or (kind == "text" and FATAL.search(text))
         ):
-            if boot[key] is None:
-                boot[key] = app_time(line, text)
-        if "SDRAM memory image ready" in line:
-            boot["sdram_ready"] = True
-        if FATAL.search(line) or line.startswith("ERROR"):
-            report["errors"].append(line)
-        elif line.startswith("WARN"):
-            report["warnings"].append(line)
-        m = APP_LINE.match(line)
-        text = m.group("text") if m else line
-        if text.startswith("flash settings:"):
-            report["settings"]["flash"] = text
-        elif text.startswith("card settings:"):
-            report["settings"]["card"].append(text)
-        elif (
-            "sd: boot_init" in line
-            or "sd: init failed" in line
-            or "sd: card ready" in line
-        ):
-            report["settings"]["sd"].append(line.split("] ", 1)[-1])
-        elif text.startswith("MEM "):
-            mems.append({k: int(v) for k, v in KV.findall(text)})
-        g = re.search(r"(\d+) bytes in stack", text)
-        if g:
-            used = int(g.group(1))
+            report["errors"].append(shown)
+        elif level == "warn":
+            report["warnings"].append(shown)
+        fields = event.get("fields", {}) if kind == "log" else {}
+        if name == "BOOT-MAIN-LOOP" and boot["main_loop_s"] is None:
+            boot["main_loop_s"] = event["t"]
+        elif name == "BOOT-FIRST-FRAME" and boot["first_frame_s"] is None:
+            boot["first_frame_s"] = event["t"]
+        elif name == "FLASH-SETTINGS":
+            report["settings"]["flash"] = fields
+        elif name == "CARD-SETTINGS":
+            report["settings"]["card"].append(fields)
+        elif name == "MEM":
+            mems.append(fields)
+        elif name == "STACK":
             report["stack_guard_max_used"] = max(
-                report["stack_guard_max_used"] or 0, used
+                report["stack_guard_max_used"] or 0, fields["used"]
             )
+        elif kind == "rust-log":
+            if "SDRAM memory image ready" in text:
+                boot["sdram_ready"] = True
+            if any(state in text for state in SD_STATES):
+                report["settings"]["sd"].append(text)
     if mems:
         last = dict(mems[-1])
         last["reports"] = len(mems)
@@ -269,23 +264,23 @@ def check(args: argparse.Namespace, lo: int, hi: int) -> int:
         sys.executable, str(REPO / "tools" / "deluge_jlink.py"), str(args.elf),
         "--select", f"IP={rig.probe_address(args.host)}",
         "--timeout", str(args.window), "--json", "--quiet",
-        "--fail-on", "panicked at",
+        "--fail-on-event", "panic",
         "--paint", paint_arg(lo, hi),
     ]  # fmt: skip
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     try:
         run = json.loads(proc.stdout)
     except json.JSONDecodeError:
-        run = {"exit": "probe-error", "error": proc.stderr.strip()[-500:], "rtt": []}
-    rtt = run.get("rtt", [])
-    (args.out / "device-check.rtt.txt").write_text("\n".join(rtt) + "\n")
+        run = {"exit": "probe-error", "error": proc.stderr.strip()[-500:], "events": []}
+    events = run.get("events", [])
+    deluge_events.write_events(args.out / "device-check.events.jsonl", events)
 
     report = {
         "elf": str(args.elf),
         "probe_exit": run.get("exit"),
         "probe_error": run.get("error"),
     }
-    report.update(analyse(rtt))
+    report.update(analyse(events))
     report["checks"] = verdict(
         report, args.min_sdram_free, args.min_stack_headroom, args.expect_harness
     )

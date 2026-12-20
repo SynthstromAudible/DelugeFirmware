@@ -18,6 +18,7 @@
 #include "deluge.h"
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
+#include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
@@ -64,6 +65,7 @@
 #include "storage/save/save_job.h"
 #include "ui/scenes/bind/ports/root_views.h"
 import std.compat;
+import deluge.base.log;
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -745,7 +747,10 @@ static void deluge_boot(const DelugeBoard* board) {
 	// The guest's panels take the card's menu highlighting; its writers push it again on every change.
 	deluge::gui::ui::pushShellHighlighting();
 
-	D_PRINTLN("going into main loop");
+	{
+		using namespace deluge::log::literals;
+		deluge::boot_log::info("BOOT-MAIN-LOOP"_f);
+	}
 	deluge_board_unlock_data_cache();
 	// (The SD-routine reentrancy flag is scheduler-owned and starts clear; no reset needed here.)
 }

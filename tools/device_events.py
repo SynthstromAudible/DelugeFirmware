@@ -91,6 +91,17 @@ DECLARED: tuple[Event, ...] = (
     _event("STREAM-BENCH-BUILD", "begin_ms bind_ms geometry_ms finish_ms kib path"),
     _event("LOAD-STAGE", "parse_ms"),
     _event("LOAD-BEGIN", "teardown_ms construct_ms read_ms claim_ms"),
+    # The boot, settings and memory reports (src/deluge/deluge.cpp, hid/display/oled.cpp, storage/, memory/), read by
+    # tools/device_check.py and, for BOOT-MAIN-LOOP, tools/rig_session.py.
+    _event("BOOT-MAIN-LOOP"),
+    _event("BOOT-FIRST-FRAME"),
+    _event("FLASH-SETTINGS", "saved type major minor patch"),
+    _event("CARD-SETTINGS", "outcome"),
+    _event(
+        "MEM",
+        "sram sram_free sram_min frunk frunk_free frunk_min sdram_free sdram_min stack stack_hw",
+    ),
+    _event("STACK", "used free", "at"),
     # The audio-timing probes' records (src/platform/device/src/audio), read by tools/audio_timing.py.
     _event("AUDIO-TIMING", rust=True),
     _event("USB-AUDIO-TIMING", rust=True),
