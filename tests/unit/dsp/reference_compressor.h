@@ -34,8 +34,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp" // kSampleRate
-#include "dsp/core/kernel.h"   // EmptyBlock
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h" // CompressorKnobs, RmsFeedbackCompressor::View
 #include "dsp/fixed/filter/one_pole.h"
@@ -53,6 +51,7 @@
 #include <cstdlib>
 #include <span>
 #include <type_traits>
+import deluge.dsp.core;
 
 namespace compressor_reference {
 

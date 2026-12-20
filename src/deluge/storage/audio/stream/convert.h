@@ -1,8 +1,7 @@
 #pragma once
 #include "storage/audio/audio_file_format.h" // RawDataFormat
 import std.compat;
-#include <argon.hpp>
-#include <argon/helpers/size.hpp> // argon::helpers::vectorizeable_size (not pulled in by argon.hpp itself)
+import argon;
 
 namespace deluge::audio::stream {
 /// @brief Convert a single 4-byte word from `format` to native representation.

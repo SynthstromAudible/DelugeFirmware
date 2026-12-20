@@ -17,14 +17,14 @@
 
 #pragma once
 
-#include "dsp/core/control.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/state.h"
 
 #include <cassert>
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::effects {
 

@@ -38,8 +38,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/vca/pan.h"
@@ -54,6 +52,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+import deluge.dsp.core;
 
 namespace deluge::dsp::test {
 

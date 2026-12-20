@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
 #include "effects/delay.h"
@@ -45,6 +43,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 namespace chain_workloads {
 

@@ -28,14 +28,13 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|arm64|aarch64)$")
   set(DELUGE_TEST_NEON_NATIVE ON)
 endif()
 
-# Link `target` against argon. A host with a real <arm_neon.h> needs nothing more. Any other host reaches NEON through
+# The NEON backend for `target`. A host with a real <arm_neon.h> needs nothing. Any other host reaches NEON through
 # SIMDe, set up the way the host sim sets it up (src/platform/host/CMakeLists.txt), so a spec exercises the same backend
 # the golden renders through: src/platform/host/compat's <arm_neon.h> shim, SIMDe's root for <simde/arm/neon.h> and its
 # simde/ subdirectory for argon's bare <arm/neon.h>. On Linux SIMDE_NO_NATIVE selects SIMDe's portable path, which is
 # what the golden captures were made against: the native path would compute through the host's own vector
 # instructions instead.
-function(deluge_test_neon target)
-  target_link_libraries(${target} PRIVATE argon)
+function(_deluge_test_neon_backend target)
   if(DELUGE_TEST_NEON_NATIVE)
     return()
   endif()
@@ -49,6 +48,15 @@ function(deluge_test_neon target)
   if(UNIX AND NOT APPLE)
     target_compile_definitions(${target} PRIVATE SIMDE_NO_NATIVE)
   endif()
+endfunction()
+
+# The named module `argon` is compiled, so it takes the same backend as its importers.
+_deluge_test_neon_backend(argon_module)
+
+# Link `target` against argon (the module `argon_module` and its headers), on the NEON backend above.
+function(deluge_test_neon target)
+  target_link_libraries(${target} PRIVATE argon_module)
+  _deluge_test_neon_backend(${target})
 endfunction()
 
 # Opt-in dynamic analysis for a tree's spec drivers: -DDELUGE_TEST_SANITIZERS=ON.
@@ -170,7 +178,10 @@ function(deluge_specs_driver name)
     target_compile_definitions(${name} PRIVATE ${arg_DEFINITIONS})
   endif()
   deluge_golden_root(${name})
-  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec ${arg_LIBRARIES})
+  # The base and DSP modules (deluge_dsp_vector brings deluge_dsp_core): the spec printers and the fixed-point and
+  # sample types every layer's headers name import them, and the DSP specs import the drivers.
+  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_modules deluge_dsp_vector deluge_dsp_drivers
+                                        ${arg_LIBRARIES})
   # The precompiled header holds CppSpec's macro-free DSL and matcher headers. cppspec.hpp stays out: its `context`, `$`
   # and `_` macros must come after the project headers (spec_main.h), and with #pragma once the later include of
   # cppspec.hpp adds just the macros. Only the specs get it: SOURCES (the code under test and mocks) never include

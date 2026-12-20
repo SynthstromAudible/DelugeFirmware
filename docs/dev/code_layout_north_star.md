@@ -27,7 +27,9 @@ directories.
 include/libdeluge/        the platform interface: what the platform, the app and deluge-sdk define
 third_party/              unmodified vendor code: gsl, printf, the CLAP headers, foreign-engine sources
 src/                      directories and CMakeLists.txt only
-  base/                   deluge::base       leaf utilities, standard library only
+  base/                   deluge::base       leaf utilities, standard library only; the fixed-point formats
+                                             (deluge.base.fixed_point), which the project's values and the knob
+                                             math use as well as dsp
     notify/               the model→UI dirty-set and notice queue
     alloc/                allocator (crate)
   serialization/          deluge::serialization  value tree, XML/JSON read and write, semver
@@ -35,7 +37,10 @@ src/                      directories and CMakeLists.txt only
   music/                  deluge::music      scales, keys, note lengths
   plugin/                 deluge::plugin     the host↔plugin contract, CLAP-shaped
     types/                the shared param, setting, sync and display vocabulary
-  dsp/                    deluge::dsp        L0 kernels: core/, fixed/, float/
+  dsp/                    deluge::dsp        L0 kernels: core/, vector/, drivers/, fixed/, float/
+    core/                 deluge.dsp.core: the vocabulary and the kernel framework
+    vector/               deluge.dsp.vector: the vector machinery, over Argon (imported as the module argon)
+    drivers/              deluge.dsp.drivers: the loops that run kernels over blocks
   synth/                  deluge::synth      the voice-building library, templated over a numeric backend
     sources/              L1 sources
     engines/              L1 engines and the engine API; foreign engines' adapters
@@ -154,7 +159,7 @@ paths in the left column are the pre-relocation ones.
 
 | file | target | why |
 |---|---|---|
-| `divide.h` | `base/divide.h`, beside `dsp/core/divide.h`'s reciprocal divide | the A9 has no integer divide; every layer needs the workaround |
+| `divide.h` | `base/divide.h`, with the small-divisor reciprocal divide | the A9 has no integer divide; every layer needs the workaround |
 | `peaks.h`, `view.h` | `ui/views/waveform/` | what the screen shows of a waveform: UI value types, owned by the consumer |
 | `peak_cache.h` | deleted | the sample-owned peak index (`storage/sample/peaks/`) replaced the host's cache |
 
@@ -312,5 +317,3 @@ The audit counts includes, not symbols. A unit that fits by its includes can sti
 ## Open
 
 - The instruments' names, `classic` and `modern`, are working names.
-- Whether `fixed_point` belongs in `base/` or stays in `dsp/core/`: `base/` if a non-audio library (the project's
-  values, the knob math) needs it, as `target_architecture.md` §3.2 has it.

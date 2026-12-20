@@ -17,13 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/curves/exp_curve.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief ShelfPair: the EQ's bass and treble shelves over stereo frames, as a processor kernel.

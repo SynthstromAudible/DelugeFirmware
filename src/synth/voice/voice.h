@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/noise/cong.h"
 #include "effects/saturation.h"
@@ -44,10 +43,7 @@
 #include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
-
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

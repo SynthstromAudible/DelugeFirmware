@@ -6,7 +6,7 @@
 /// (src/deluge/CMakeLists.txt) and the cases time the delay's feedback as the delay runs it: in place.
 
 #include "bench/cases.h"
-#include "dsp/core/detail/raw_ops.h"
+#include "bench/raw_ops.h"
 #include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
@@ -14,7 +14,7 @@ import std.compat;
 namespace deluge::bench {
 
 // The raw feedback reference the typed kernel is benched against.
-using deluge::dsp::detail::multiply_32x32_rshift32;
+using deluge::bench::raw::multiply_32x32_rshift32;
 
 namespace {
 

@@ -2,7 +2,6 @@
 // output level at block 40, release at block 70 and a rate edit at block 100, for each parameter set at three rate
 // scalings and two extra rates; then the retune quirk.
 
-#include "dsp/core/control.h"
 #include "dsp/fixed/dx7/envelope.h"
 #include "dsp/fixed/dx7/envelope_params.h"
 #include "dx7_workloads.h"
@@ -15,6 +14,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Control;

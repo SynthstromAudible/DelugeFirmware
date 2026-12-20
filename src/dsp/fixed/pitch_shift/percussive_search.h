@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Where a pitched-up hop starts: the stretch back from now with the most percussive input.

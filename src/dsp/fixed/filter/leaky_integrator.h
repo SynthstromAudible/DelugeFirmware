@@ -17,11 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief LeakyIntegrator: the forward-Euler one-pole low-pass, y += (x − y)·c, as a processor kernel.

@@ -29,7 +29,6 @@
 
 #include "compressor_workload_records.h"
 #include "compressor_workloads.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
 #include "raw_frame.h"
 #include "raw_words.h"
@@ -46,6 +45,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 

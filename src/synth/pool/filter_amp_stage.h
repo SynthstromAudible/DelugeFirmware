@@ -16,11 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
@@ -30,6 +25,9 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a
@@ -356,11 +354,11 @@ struct FilterAmpStage {
 			while (i < n) {
 				const std::size_t m = run_length(shared, coefficients, state, n - i);
 				prepare_run(shared, coefficients, state, m);
-				StateT<V> looped = dsp::detail::looped(state);
+				StateT<V> looped = dsp::looped_state(state);
 				for (const std::size_t end = i + m; i < end; ++i) {
 					io[i] = St::template step<V>(coefficients, block, prepared, looped, io[i]);
 				}
-				dsp::detail::copy_stepped(state, looped);
+				dsp::copy_stepped(state, looped);
 			}
 		});
 	}

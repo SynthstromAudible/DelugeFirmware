@@ -17,13 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief FeedbackShaper: the delay's feedback gain and saturation, analog or digital, as a processor kernel.

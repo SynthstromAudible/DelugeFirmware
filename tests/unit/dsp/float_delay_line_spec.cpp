@@ -18,11 +18,8 @@
 // The float delay-line helpers (float/delay/delay_line.h): reads, writes, Hermite and the allpass over V in both line
 // layouts, against stmlib's DelayLine reimplemented here, and every pack lane equal to the scalar line bit for bit.
 
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/pack.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
+#include "dsp/float/flush_to_zero.h"
 
 #include <algorithm>
 #include <array>
@@ -36,6 +33,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 using fp::delay::Layout;

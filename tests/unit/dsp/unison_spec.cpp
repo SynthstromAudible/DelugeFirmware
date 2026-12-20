@@ -1,4 +1,3 @@
-#include "dsp/core/fixed_point.h"
 #include "modulation/params/param.h"
 #include "support/oracles/phase_increment_fine_tuner.h"
 #include "synth/matrix/param_format.h"
@@ -12,6 +11,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using deluge::synth::derive_unison;
 using deluge::synth::UnisonLayout;

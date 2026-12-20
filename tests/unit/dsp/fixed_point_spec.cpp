@@ -14,7 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/core/fixed_point.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -29,6 +28,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 
@@ -230,6 +230,13 @@ describe fixed_point_add("fixed_point add/sub/clamp", ${
 		expect(neg_sat(r(5)).raw()).to_equal(-5);
 		expect(neg_wrap(UQ<32>::from_raw(1u)).raw()).to_equal(UINT32_MAX);
 	});
+	it("steps a ramp by the wrapped difference over the samples, rounding toward zero", _ {
+		expect(ramp_step(r(0), r(1'000), 10).raw()).to_equal(100);
+		expect(ramp_step(r(1'000), r(0), 3).raw()).to_equal(-333);
+		expect(ramp_step(r(0), r(1'000'000), 1'000).raw()).to_equal(1'000);
+		// max − min wraps to −1, which truncates to 0 over two samples
+		expect(ramp_step(r(INT32_MIN), r(INT32_MAX), 2).raw()).to_equal(0);
+	});
 	it("clamps to N signed or unsigned bits", _ {
 		std::size_t bad = 0;
 		for (auto [a, b] : pairs()) {
@@ -362,6 +369,13 @@ describe fixed_point_format("fixed_point reformat and scale", ${
 		expect(bad).to_equal(std::size_t{0});
 		expect(as_sat<Q<31>>(Q<30>::max()).raw()).to_equal(INT32_MAX);
 		expect(as_clamp_then_shift<Q<31>>(Q<30>::max()).raw()).to_equal(INT32_MAX - 1);
+	});
+	it("scales by 2^n after clamping to 32 − n bits, and leaves a zero shift alone", _ {
+		const auto x = Q<31>::from_raw(0x4000'0000);
+		expect(scale_shl_clamp_then_shift(x, 0).raw()).to_equal(0x4000'0000);
+		expect(scale_shl_clamp_then_shift(x, 1).raw()).to_equal(0x7FFF'FFFE);
+		expect(scale_shl_clamp_then_shift(Q<31>::from_raw(3), 25).raw()).to_equal(3 << 25);
+		expect(scale_shl_clamp_then_shift(Q<31>::from_raw(1 << 10), 25).raw()).to_equal(((1 << 6) - 1) << 25);
 	});
 	it("narrows by flooring or rounding half up, never wrapping", _ {
 		std::size_t bad = 0;

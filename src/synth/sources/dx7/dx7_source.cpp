@@ -15,9 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/dx7/dx7_source.h"
-#include "dsp/core/fixed_point.h"
 #include "synth/sources/source.h"
 import std;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

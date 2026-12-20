@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/pitch/fine_tune.h"
 #include "modulation/params/param.h"
 #include "synth/matrix/param_format.h"
 #include "synth/types/limits.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief How a sound's unison parts sit in pitch and across the field.

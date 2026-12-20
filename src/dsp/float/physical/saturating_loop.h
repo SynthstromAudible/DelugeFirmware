@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/math/clamp.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::SaturatingLoop: the layered drum's string loop, a saturating delay line with an inverted centre tap, over

@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
 #include "dsp/float/physical/modal_bank.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The physical-modelling voicing layer: Mutable Instruments' knob curves (structure, brightness, damping,

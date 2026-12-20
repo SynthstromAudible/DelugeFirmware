@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "modulation/params/param.h"
 #include "synth/matrix/descriptors.h" // kParamNeutral
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Each patched param's final value in its own format, and the accessors that read it.

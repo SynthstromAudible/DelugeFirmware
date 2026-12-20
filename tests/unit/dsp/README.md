@@ -8,8 +8,8 @@ SIMDe's (`unit`); the A9 under qemu, with real NEON (`unit-arm`); and the host u
 ## Drivers
 
 Each directory is one executable (`deluge_specs_driver`, `tests/support/cmake/specs.cmake`) holding its specs, and
-one ctest test per spec file, named after the file. `core/` is the fixed-point core's A9 ISA spec and codegen probe
-(`dsp_core_specs`, ARM tree), outside this table's flag sets.
+one ctest test per spec file, named after the file. The fixed-point operations' A9 ISA spec and codegen probe live
+with the operations, in `tests/unit/base/fixed_point/` (`fixed_point_isa_specs`, ARM tree).
 
 | Directory | Driver | Trees | Flags |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ library's link closure holds nothing of the app.
 
 1. Write `<name>_spec.cpp` in the directory whose flags it needs, with CppSpec (`// clang-format off` before the
    first `describe`), and end it with `DELUGE_SPEC(<name>_spec, <describe>...)` from `"support/spec_main.h"`, included
-   after every project header (CppSpec's `context`, `_` and `$` macros break headers such as `kernel.h`). A `describe`
+   after every project header (CppSpec's `context`, `_` and `$` macros break headers such as `delay_kernel.h`). A `describe`
    cannot be named `<name>_spec` (that is the entry point); `<name>_spec_body` is the convention.
 2. Nothing to list: the driver picks the file up on the next build. A spec that reaches app code outside the linked
    libraries adds that source to its driver's `SOURCES`.

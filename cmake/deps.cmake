@@ -1,8 +1,7 @@
 # Every third-party dependency the firmware, the host sim and the tests fetch, pinned in one place.
 #
 # Declaring is all this does: each tree calls FetchContent_MakeAvailable for what it uses. FetchContent keeps the
-# first declaration of a name, so nothing downstream can re-pin one. src/storage/sample/convert/build.rs fetches
-# argon and SIMDe itself and must name the same revisions.
+# first declaration of a name, so nothing downstream can re-pin one.
 include_guard(GLOBAL)
 include(FetchContent)
 
@@ -17,9 +16,12 @@ function(deluge_argon_headers_are_system)
   set_target_properties(argon PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${includes}")
 endfunction()
 
+# stellar-aria's argon, its cxx-module branch: deluge/opaque with the named module `argon` (argon_module, which every
+# user imports) and SIMDe's statement-expression intrinsics called as functions.
+set(ARGON_BUILD_MODULE ON CACHE BOOL "Build the argon C++ module (argon_module)")
 FetchContent_Declare(argon
         GIT_REPOSITORY https://github.com/stellar-aria/argon
-        GIT_TAG f30fbdd26b8fac1be91e804c9f57659e32814c49
+        GIT_TAG bab6ca9b4166d0b99b98bd22a59990e5400aaefd
 )
 # NEON intrinsics on non-ARM hosts: argon's <arm/neon.h> and src/platform/host/compat's <arm_neon.h> resolve into it.
 # stellar-aria's fork, its deluge branch: upstream master (bf2fb00) with vabs_f32/vabs_f64/vabsh_f16 clearing the sign

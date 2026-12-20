@@ -16,11 +16,11 @@
  */
 
 #include "dsp/float/wavetable/quantise.h"
-#include "dsp/core/sample.h"
 
 import std.compat;
-#include <argon.hpp>
 #include <cassert>
+import deluge.dsp.core;
+import argon;
 
 namespace deluge::dsp::fp::wavetable {
 

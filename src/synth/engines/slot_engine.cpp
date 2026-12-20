@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/slot_engine.h"
-#include "dsp/core/fixed_point.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/source_slot.h"
@@ -27,6 +26,7 @@
 #include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

@@ -1,6 +1,6 @@
 # Fixed-point formats and operations
 
-The Deluge instrument computes in fixed point. `src/dsp/core/fixed_point.h` gives each value a type that
+The Deluge instrument computes in fixed point. `src/base/fixed_point.cppm` (the module `deluge.base.fixed_point`) gives each value a type that
 carries its format, and gives each operation a name that states its overflow and rounding. This page covers the
 notation, how to choose an operation, the Cortex-A9 instructions behind them, and the rules at the edges.
 
@@ -73,11 +73,11 @@ Every operation is plain C or an ACLE intrinsic that clang 23 compiles to the in
 The app's files are Thumb-2; the DSP library's own libraries are ARM. Two kinds of inline asm remain: the high-word multiplies
 (below) and the fixed-point VFP `vcvt`, which clang does not form by itself.
 
-`tests/unit/dsp/core` disassembles each operation in both instruction sets, built with
+`tests/unit/base/fixed_point` disassembles each operation in both instruction sets, built with
 `-O2 -fno-inline-functions`, which inlines only always_inline functions: stricter than either of the image's inliners.
 It fails on any other instruction sequence, on a wrong immediate where one matters, and on any call. It also reports,
 without failing, which loop shapes the compiler auto-vectorizes; the multiply loops stay scalar.
-`tests/unit/dsp/core/fixed_point_isa_spec.cpp` compares every operation, and every portable form, against
+`tests/unit/base/fixed_point/fixed_point_isa_spec.cpp` compares every operation, and every portable form, against
 the real instruction under qemu.
 
 | Operation | A9 instruction |
@@ -102,8 +102,8 @@ they compile to their instruction under any inliner, the probes' included.
 
 ### The high-word multiplies are asm
 
-`src/dsp/core/high_word_asm.h` holds `smmul`, `smmulr`, `smmla`, `smmlar`, `smmls` and `smmlsr` as inline
-asm, the one implementation behind both `detail/raw_ops.h`'s raw helpers and, at run time on ARM, `fixed_point.h`'s
+`src/base/high_word_asm.h` holds `smmul`, `smmulr`, `smmla`, `smmlar`, `smmls` and `smmlsr` as inline
+asm, the one implementation behind both `bench/raw_ops.h`'s raw helpers and, at run time on ARM, `deluge.base.fixed_point`'s
 `mul` family. Moving a kernel from the helpers to the types therefore leaves its instructions as they were. The portable
 C bodies are the constant-evaluated and host forms.
 
@@ -120,7 +120,7 @@ model, and a scalar ×2 unroll that is 22–30% faster on the A9.
 
 ## Lane packs
 
-`src/dsp/core/fixed_point_lanes.h` gives the 32-bit arithmetic above on `Pack<Q<F>, N>` (and `UQ`): the
+`deluge.dsp.core:lanes` (`src/dsp/core/lanes.cppm`) gives the 32-bit arithmetic above on `Pack<Q<F>, N>` (and `UQ`): the
 sums, clamps, multiplies, reformats and scales. The header lists what isn't lifted yet: the 64-bit narrows, the Q16
 forms and the float conversions. `Pack` itself gives the comparisons. Each operation applies its scalar operation
 lane by lane, so a kernel's step written once over its value type reads the same for one stream as for N:
@@ -138,7 +138,7 @@ two-lane comparison, which clang's SLP vectorizer pairs into `vcgt.s32`. NEON ke
 
 ## Vectors
 
-`src/dsp/core/fixed_point_neon.h` holds N lanes of one format in one NEON register, with Argon as the
+`src/dsp/vector/fixed_point.cppm` holds N lanes of one format in one NEON register, with Argon as the
 storage: `FixedVec<Lane, N>`. As with the scalars, a vector has no arithmetic operators, and each operation has the name
 of the scalar operation with the same per-lane meaning:
 
@@ -229,9 +229,8 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   1.125 (an eighth as a `UQ<32>` multiplier), its passes run on the Q30 scaled input read as Q31, and the blend is three
   times its Q30 sum read as Q31. The shelf pair's gains are Q29 (the treble's one at a flat knob, the bass's the excess
   over one); its bass step is the Q30 product read as Q31, half the treble's. The reciprocals are double divisions and
-  stay raw, as do `quick_log`'s octaves and the table positions. The high-pass ladder places its saturator with
-  `detail/raw_ops.h`'s asm saturate: the builtin a typed saturate compiles to is sunk out of the loop, and the
-  rescheduled loop ran slower on the A9.
+  stay raw, as do `quick_log`'s octaves and the table positions. The high-pass ladder places its saturator's input
+  with `scale_shl_clamp_then_shift`.
 - **Delay:** the analog impulse response's taps are Q31 and its sums Q30 (`mul_r`, `mla_r`), the output their bits read
   as Q31; the feedback shaper's products are Q30, the digital clip `clamp_bits<29>` then `scale_shl_wrap<2>` read as
   Q31, and the run-time-drive tanh reads the Q30 product's bits as its input. The resampled read lifts its 16.16
@@ -306,7 +305,7 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   adjust reaches the sound and the audio clip as Q24. The recorder's input gain is a run-time
   `scale_shl_clamp_then_shift`. What stays integer: the 64-bit tick and increment arithmetic, MIDI and menu scalings,
   and the UI's display mappings.
-- **The DSP library's interfaces** are typed: `q31` is `Q<31>`, and `fixed::Buffer` and `Signal` are spans of it. A fixed-point
+- **The DSP library's interfaces** are typed: the fixed-point sample is `Q<31>`, and `fixed::Buffer` and `Signal` are spans of it. A fixed-point
   kernel's value type is a `Q<F>` (the DX7 engine's `Q<24>`) stepped as itself or as `QVec<F>`, or a `StereoSample`
   stepped as itself or as `StereoVector`; the float kernels step `f32` as `Argon<float>`. The component framework has no
   raw-integer path. `fixed::SeededNoise` gives raw noise words, the specs' and benches' inputs.
@@ -338,13 +337,13 @@ source change, so an empty result is not the gate. Each changed function is clas
 
 - **Buffers** are declared as `Q<F>` arrays by the code that owns them. A single audited raw `int32_t` view sits at the
   codec/DMA edge. There is no `may_alias`.
-- **The seam view** (`dsp/core/buffer_view.h`): `typed_view<T = Q<31>>(span<int32_t>)` views raw words as a 32-bit
+- **The seam view** (`deluge.dsp.core:buffer_view`): `typed_view<T = Q<31>>(span<int32_t>)` views raw words as a 32-bit
   format and `raw_view(span<Q<F>>)` views them back, over the same storage (a `Q<F>` is standard layout with its
   `int32_t` as its only member). Raw machine code takes it: the DX7 graph's call into the device's NEON kernel and the
   supersaw's Argon passes over raw words, the only views outside the specs. The specs view their raw references' buffers
   with it.
 - **`scripts/check_fixed_point_raw.py`** counts three things per file outside the core headers that define them
-  (`fixed_point.h`, `fixed_point_neon.h`, `buffer_view.h`, `high_word_asm.h` and `detail/raw_ops.h`):
+  (`base/fixed_point.cppm`, `vector/fixed_point.cppm`, `dsp/core/buffer_view.cppm`, `high_word_asm.h` and `bench/raw_ops.h`):
   - raw sites, meaning raw helper calls and DSP-instruction asm;
   - seam views, meaning `typed_view` and `raw_view` calls;
   - boundary crossings, meaning `from_raw`, `.raw()`, `->raw()` and `reinterpret_bits`.
@@ -354,10 +353,9 @@ source change, so an empty result is not the gate. Each changed function is clas
   crossing fails until another in the same file is removed, or until a `--write --allow-growth` is justified in review;
   each crossing that stays says why in a comment where it crosses, for one of the reasons below. Moving a file onto the
   typed operations is the unit of progress.
-- **The raw helpers** (`dsp/core/detail/raw_ops.h`, in `deluge::dsp::detail`) are the arithmetic of the raw
-  references the typed operations are checked against, and of the few raw sites that say why they are raw: the high-pass
-  ladder's asm saturate, the granular grain size and the wavetable chunker's index scaling, integer products of a count
-  and a fraction. They are not for new code. The specs reach them through `tests/unit/dsp/raw_words.h`, with the full-scale
+- **The raw helpers** (`src/deluge/bench/raw_ops.h`, in `deluge::bench::raw`) are the arithmetic of the raw
+  references the typed operations are checked against: the bench's reference chains and the specs'. No production code
+  uses them, and new code does not. The specs reach them through `tests/unit/dsp/raw_words.h`, with the full-scale
   words the references were written with.
 - **The words that stay** outside the DSP library, each with its reason in a comment where it crosses:
   - codec and DMA words: the audio engine's input and output rings, the CV DAC, the MIDI wire;

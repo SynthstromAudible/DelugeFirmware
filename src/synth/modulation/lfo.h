@@ -17,14 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/waves.h" // square, triangle
 #include "dsp/fixed/noise/cong.h"        // the noise stream the random waves draw from
 #include "dsp/fixed/osc/sine_table.h"    // kSineTable
 #include "synth/modulation/lfo_state.h"
 #include "synth/types/lfo_type.h"
 import std.compat;
+import deluge.dsp.core;
 
 /// The individual LFO waveform generators.
 ///

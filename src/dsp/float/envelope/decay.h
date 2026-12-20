@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::Decay: MI's decay envelope as a block-rate control kernel.

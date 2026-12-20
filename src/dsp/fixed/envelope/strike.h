@@ -33,11 +33,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Strike: a delayed pulse that decays geometrically, with a pedestal while it waits, as a generator kernel.

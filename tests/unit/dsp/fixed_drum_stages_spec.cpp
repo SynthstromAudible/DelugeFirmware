@@ -18,9 +18,6 @@
 // The analog drums' small stages: fixed::Clip, fixed::Multiply and fixed::LeakyIntegrator, and fixed::DryWetBlend as
 // MI's Mix.
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/fixed/filter/leaky_integrator.h"
 #include "dsp/fixed/mix/dry_wet.h"
 #include "dsp/fixed/shaping/clip.h"
@@ -28,7 +25,6 @@
 
 #include "analog_drum_kernel_records.h"
 #include "analog_drum_spec_helpers.h"
-#include "dsp/core/mono.h"
 #include "reference_mi_drums.h"
 
 #include <algorithm>
@@ -44,6 +40,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;
@@ -72,8 +70,8 @@ std::vector<typename K::value_type> process(Mono<K>& m, const std::vector<typena
 }
 
 template <class K>
-std::vector<typename K::value_type> mix(Mono<K>& m, const std::vector<typename K::value_type>& a,
-                                        const std::vector<typename K::value_type>& b) {
+std::vector<typename K::value_type> mix_block(Mono<K>& m, const std::vector<typename K::value_type>& a,
+                                              const std::vector<typename K::value_type>& b) {
 	std::vector<typename K::value_type> out(a.size());
 	for (std::size_t i = 0; i < a.size(); i += 128) {
 		const std::size_t n = std::min<std::size_t>(128, a.size() - i);
@@ -144,7 +142,7 @@ describe fixed_drum_stages_spec_body("the drums' small stages", ${
 				}
 			}
 			Mono<fixed::Multiply<N>> m;
-			const std::vector<Q<N>> out = mix(m, a, g);
+			const std::vector<Q<N>> out = mix_block(m, a, g);
 			for (std::size_t i = 0; i < out.size(); ++i) {
 				// The product rounds half up at Q(2N − 31), then saturates into Q<N>.
 				const auto p = static_cast<long double>(a[i].raw()) * g[i].raw();
@@ -199,7 +197,7 @@ describe fixed_drum_stages_spec_body("the drums' small stages", ${
 			Mono<DryWetBlend> blend{{.level = Q<31>::from_raw(static_cast<int32_t>(uint32_t{balance} << 15U))}};
 			for (const int16_t a : samples) {
 				for (const int16_t b : samples) {
-					const std::vector<Q<31>> out = mix(blend, {Q<31>::from_raw(a * kLsbQ31)}, {Q<31>::from_raw(b * kLsbQ31)});
+					const std::vector<Q<31>> out = mix_block(blend, {Q<31>::from_raw(a * kLsbQ31)}, {Q<31>::from_raw(b * kLsbQ31)});
 					const double t = balance / 65536.0;
 					const double want = a * (1.0 - t) + b * t;
 					to_be_at_most(expect(std::fabs(mi_units(out[0]) - want)), 1.0);
@@ -216,7 +214,7 @@ describe fixed_drum_stages_spec_body("the drums' small stages", ${
 		expect(digest(raws<27>(process(clip, in)))).to_equal(records::kClip27);
 		Mono<fixed::Multiply<27>> mul;
 		std::vector<Q<27>> g(in.rbegin(), in.rend());
-		expect(digest(raws<27>(mix(mul, in, g)))).to_equal(records::kMultiply27);
+		expect(digest(raws<27>(mix_block(mul, in, g)))).to_equal(records::kMultiply27);
 		Mono<LeakyIntegrator> lp{{.cutoff_hz = 900.F, .sample_rate = 44100.F}};
 		expect(digest(raws<27>(process(lp, in)))).to_equal(records::kLeakyIntegrator);
 	});

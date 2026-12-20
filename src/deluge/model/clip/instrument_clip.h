@@ -34,6 +34,7 @@ import std.compat;
 
 import deluge.music.key_change;
 import deluge.ui.gfx.color;
+import deluge.dsp.core;
 
 struct DetachedRow;
 class Song;
@@ -46,9 +47,6 @@ struct AcquireResult;
 struct AcquireWalkSpec;
 } // namespace deluge::storage
 class Drum;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class ParamManagerForTimeline;
 class Sound;

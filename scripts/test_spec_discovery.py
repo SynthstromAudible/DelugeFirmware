@@ -35,7 +35,11 @@ deluge_spec_directories(${CMAKE_CURRENT_LIST_DIR}/${FIXTURE_BASE})
 STUBS = {
     "stubs/cppspec/CMakeLists.txt": "add_library(c++spec INTERFACE)\n",
     "stubs/argon/CMakeLists.txt": "add_library(argon INTERFACE)\n"
-    "target_include_directories(argon INTERFACE ${CMAKE_CURRENT_LIST_DIR})\n",
+    "target_include_directories(argon INTERFACE ${CMAKE_CURRENT_LIST_DIR})\n"
+    # The module `argon`'s library, which specs.cmake gives the NEON backend; the fixture is configured, never built.
+    "add_library(argon_module STATIC ${CMAKE_CURRENT_LIST_DIR}/argon_module.cpp)\n"
+    "target_link_libraries(argon_module PUBLIC argon)\n",
+    "stubs/argon/argon_module.cpp": "",
 }
 
 # The directories every tree reads: what each tree builds from them is in TREES below.

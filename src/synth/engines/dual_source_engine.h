@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/slot_engine.h"
 #include "synth/sources/source.h"
@@ -26,6 +25,7 @@
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

@@ -16,12 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/types.h"
-
 #include <array>
 #include <cstddef>
+import deluge.dsp.core;
 
 /// @file
 /// @brief N scalar copies of a kernel, stepped as Poly steps its lanes: what Poly and Bank must equal bit for bit,

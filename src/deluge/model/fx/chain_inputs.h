@@ -24,7 +24,6 @@
 #include "processing/players/param_reads.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "effects/filter.h"
 #include "effects/master_chain.h"
@@ -33,6 +32,7 @@
 #include "model/fx/effects_binding.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 class ParamManager;
 class Song;

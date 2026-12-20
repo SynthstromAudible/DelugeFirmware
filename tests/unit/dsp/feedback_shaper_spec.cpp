@@ -24,13 +24,9 @@
 // hardware's do. Across blocks switching analog, digital and back, the response's State is bit for bit untouched by a
 // digital block, and the next analog block resumes from it.
 
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
 
 #include "bench/reference_impulse_response.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/noise/noise.h"
 #include "raw_words.h"
@@ -48,6 +44,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;
@@ -66,8 +64,8 @@ static_assert(processor_kernel<FeedbackShaper>);
 static_assert(moded_kernel<FeedbackShaper>);
 static_assert(!std::is_polymorphic_v<FeedbackShaper>);
 static_assert(processor<Stereo<FeedbackShaper>>);
-static_assert(deluge::dsp::detail::plain_value<FeedbackShaper::State>
-              && deluge::dsp::detail::plain_value<FeedbackShaper::Coefficients>);
+static_assert(deluge::dsp::plain_value<FeedbackShaper::State>
+              && deluge::dsp::plain_value<FeedbackShaper::Coefficients>);
 static_assert(deluge::dsp::detail::first_mode_v<FeedbackShaper::Modes> == Mode::DIGITAL,
               "the default mode is listed first");
 static_assert(FeedbackShaper::Coefficients{}.mode == Mode::DIGITAL);

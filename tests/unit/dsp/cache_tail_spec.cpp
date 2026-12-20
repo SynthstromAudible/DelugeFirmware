@@ -18,7 +18,6 @@
 // The time stretcher's cache tail (dsp/fixed/timestretch/cache_tail.h) against the legacy stretcher's records: its
 // limit (C1) over the goldens and a sweep of a chunk's end, the copy of the cache's words (C2), and its mix (C4).
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 
 #include "time_stretcher_records.h"

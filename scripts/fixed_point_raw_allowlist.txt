@@ -1,10 +1,10 @@
-# Raw fixed-point arithmetic per file (scripts/check_fixed_point_raw.py), outside dsp/core/fixed_point.h and
-# detail/raw_ops.h. `raw`: raw_ops.h helper calls, DSP-instruction inline asm, NEON arithmetic intrinsics and Argon's
-# fixed-point methods. `view`: buffer_view.h's typed_view()/raw_view() calls, written only where there are any.
+# Raw fixed-point arithmetic per file (scripts/check_fixed_point_raw.py), outside base/fixed_point.cppm and
+# bench/raw_ops.h. `raw`: raw_ops.h helper calls, DSP-instruction inline asm, NEON arithmetic intrinsics and Argon's
+# fixed-point methods. `view`: buffer_view.cppm's typed_view()/raw_view() calls, written only where there are any.
 # `boundary`: from_raw()/.raw()/reinterpret_bits<> crossings, each with its reason at the crossing.
 #
 # Every count may only SHRINK: a count above its entry, a raw site, a view or a crossing in a file not on the list, or
-# an entry with headroom left fails the check. After moving a file's arithmetic onto fixed_point.h's typed operations
+# an entry with headroom left fails the check. After moving a file's arithmetic onto fixed_point.cppm's typed operations
 # or typing its buffers, rewrite with
 #   scripts/check_fixed_point_raw.py --write
 # which refuses to raise a count or add a counted file; --allow-growth overrides it, for a growth justified in review.
@@ -59,9 +59,9 @@ src/deluge/processing/sound/sound_voices.cpp raw=0 boundary=1
 src/deluge/storage/audio/stream/convert.cpp raw=0 boundary=1
 src/deluge/storage/wave_table/wave_table_cycle_reader.cpp raw=0 boundary=1
 src/deluge/util/functions.h raw=0 boundary=4
-src/dsp/core/fixed_point_lanes.h raw=0 boundary=5
-src/dsp/core/mono.h raw=0 boundary=2
-src/dsp/core/phasor.h raw=0 boundary=2
+src/dsp/core/lanes.cppm raw=0 boundary=5
+src/dsp/core/phasor.cppm raw=0 boundary=2
+src/dsp/drivers/mono.cppm raw=0 boundary=2
 src/dsp/fixed/curves/exp_curve.h raw=0 boundary=6
 src/dsp/fixed/curves/instant_tan.h raw=0 boundary=5
 src/dsp/fixed/curves/param_curve.h raw=0 boundary=10
@@ -91,11 +91,11 @@ src/dsp/fixed/fft/radix.h raw=0 boundary=15
 src/dsp/fixed/fft/real_dft.cpp raw=0 boundary=6
 src/dsp/fixed/filter/filter_modes.h raw=0 boundary=2
 src/dsp/fixed/filter/filter_set.cpp raw=0 boundary=6
-src/dsp/fixed/filter/high_pass_ladder.h raw=1 boundary=18
+src/dsp/fixed/filter/high_pass_ladder.h raw=0 boundary=18
 src/dsp/fixed/filter/low_pass_ladder.h raw=0 boundary=30
 src/dsp/fixed/filter/shelf_pair.h raw=0 boundary=6
 src/dsp/fixed/filter/svf.h raw=0 boundary=6
-src/dsp/fixed/granular/granular_kernel.h raw=1 boundary=20
+src/dsp/fixed/granular/granular_kernel.h raw=0 boundary=21
 src/dsp/fixed/interpolation/interpolator.cpp raw=0 boundary=5
 src/dsp/fixed/interpolation/sinc_interpolation.h raw=0 boundary=4
 src/dsp/fixed/interpolation/table_interpolation.h raw=0 boundary=4
@@ -122,7 +122,7 @@ src/dsp/fixed/sample_read/native_quads.h raw=8 boundary=3
 src/dsp/fixed/sample_read/quad_mix.h raw=0 boundary=17
 src/dsp/fixed/sample_read/read_head.h raw=0 boundary=25
 src/dsp/fixed/shaping/analog_drum_overdrive.h raw=0 boundary=2
-src/dsp/fixed/shaping/antialiased_tanh.h raw=0 boundary=6
+src/dsp/fixed/shaping/antialiased_tanh.h raw=0 boundary=4
 src/dsp/fixed/shaping/bit_depth.h raw=0 boundary=6
 src/dsp/fixed/shaping/sample_rate_reducer.h raw=0 boundary=16
 src/dsp/fixed/shaping/tanh.h raw=0 boundary=4
@@ -131,7 +131,7 @@ src/dsp/fixed/stutter/stutter_kernel.h raw=0 boundary=2
 src/dsp/fixed/sync/sync_windower.h raw=0 boundary=18
 src/dsp/fixed/sync/synced_phasor.h raw=0 boundary=8
 src/dsp/fixed/timestretch/cache_tail.h raw=0 boundary=3
-src/dsp/fixed/timestretch/crossfade.h raw=0 boundary=4
+src/dsp/fixed/timestretch/crossfade.h raw=0 boundary=2
 src/dsp/fixed/timestretch/hop_planner.h raw=0 boundary=15
 src/dsp/fixed/timestretch/hop_tuning.h raw=0 boundary=4
 src/dsp/fixed/timestretch/perc_analysis.h raw=0 boundary=1
@@ -141,7 +141,7 @@ src/dsp/fixed/vca/crude_amplitude.h raw=0 boundary=2
 src/dsp/fixed/vca/pan.h raw=0 boundary=7
 src/dsp/fixed/vca/send_and_volume.h raw=0 boundary=3
 src/dsp/fixed/wavetable/band_builder.cpp raw=0 boundary=4
-src/dsp/fixed/wavetable/wavetable_cycle_chunker.h raw=2 boundary=7
+src/dsp/fixed/wavetable/wavetable_cycle_chunker.h raw=0 boundary=10
 src/dsp/fixed/wavetable/wavetable_oscillator.h raw=0 boundary=5
 src/dsp/fixed/wavetable/wavetable_sync_oscillator.h raw=0 boundary=1
 src/dsp/float/dynamics/level_detector.cpp raw=0 boundary=2
@@ -166,12 +166,12 @@ src/instruments/classic/composed_state.cpp raw=0 boundary=2
 src/serialization/schema/raw_word.h raw=0 boundary=5
 src/synth/engines/block_controls.h raw=0 boundary=2
 src/synth/engines/dual_source_engine.cpp raw=0 boundary=3
-src/synth/engines/dx7_engine.cpp raw=0 boundary=6
-src/synth/engines/fm_engine.cpp raw=2 boundary=34
+src/synth/engines/dx7_engine.cpp raw=0 boundary=3
+src/synth/engines/fm_engine.cpp raw=2 boundary=28
 src/synth/engines/pitch.h raw=0 boundary=2
 src/synth/engines/ring_mod_engine.cpp raw=0 boundary=1
 src/synth/engines/slot_engine.cpp raw=0 boundary=5
-src/synth/engines/subtractive_engine.cpp raw=0 boundary=4
+src/synth/engines/subtractive_engine.cpp raw=0 boundary=1
 src/synth/matrix/evaluator.cpp raw=0 boundary=1
 src/synth/matrix/matrix_fixed.h raw=0 boundary=18
 src/synth/matrix/param_format.h raw=0 boundary=1
@@ -196,6 +196,6 @@ src/synth/sources/supersaw/supersaw_source.h raw=0 boundary=4
 src/synth/sources/va/va_shapes.cpp raw=0 boundary=15
 src/synth/sources/wavetable/wavetable_source.cpp raw=0 boundary=11
 src/synth/voice/unison.h raw=0 boundary=1
-src/synth/voice/voice.cpp raw=0 boundary=29
+src/synth/voice/voice.cpp raw=0 boundary=26
 src/ui/scenes/menu/nodes/sound_compressor.cpp raw=0 boundary=5
 src/ui/scenes/services/knob_push.cpp raw=0 boundary=6

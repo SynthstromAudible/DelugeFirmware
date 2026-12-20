@@ -8,7 +8,6 @@
 // Exit: 0 every check holds; 1 the file does not load; 2 usage/IO; 3 a check fails.
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/mod_fx.h"
 #include "effects/plugin.h"
 #include "effects/settings.h"
@@ -53,6 +52,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 using deluge::effects::LpfMode;
 

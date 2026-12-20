@@ -19,7 +19,6 @@
 // MI's own, and MI's resonator curves over fp::ModalBank's settings: the 0.49 ceiling and active count, Q against
 // brightness, the stereo spread, the lane deinterleave, and frequencies in Hz at either sample rate.
 
-#include "dsp/core/sample.h"
 #include "dsp/float/physical/modal_bank.h"
 #include "dsp/float/physical/string.h"
 #include "dsp/float/physical/voicing.h"
@@ -33,6 +32,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 namespace voicing = deluge::dsp::fp::voicing;

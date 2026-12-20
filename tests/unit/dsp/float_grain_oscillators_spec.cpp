@@ -19,11 +19,7 @@
 // MI sample by sample (and, on the host, its spectral envelope and alias floor); the reset BLEP removes the reset's
 // step; every Poly lane equals its Mono; NaN settings clamp; digests pin the outputs.
 
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/grainlet.h"
 #include "dsp/float/osc/z_oscillator.h"
 
@@ -42,6 +38,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

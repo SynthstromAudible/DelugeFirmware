@@ -20,8 +20,6 @@
 // directions, both ways first and backward only (quirk Q10), at shifted rates and none, on histories over several
 // laps and under one (quirk Q4), mono and stereo.
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "pitch_shift_histories.h"
 #include "pitch_shift_workloads.h"
@@ -39,6 +37,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 namespace ps = deluge::dsp::fixed::pitch_shift;

@@ -1,4 +1,3 @@
-#include "dsp/core/fixed_point.h"
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
@@ -15,6 +14,7 @@
 #include <utility>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::effects;
 using deluge::serialization::Value;

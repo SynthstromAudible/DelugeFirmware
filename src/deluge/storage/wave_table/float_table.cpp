@@ -18,7 +18,6 @@
 #include "storage/wave_table/float_table.h"
 #include "base/error.h"
 #include "base/int_limits.h"
-#include "dsp/core/sample.h"
 #include "dsp/fixed/wavetable/band_builder.h" // kCycleHeadroomBits
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/osc/saw_bands.h"
@@ -28,6 +27,7 @@
 #include "storage/wave_table/float_table_cache.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::storage {
 

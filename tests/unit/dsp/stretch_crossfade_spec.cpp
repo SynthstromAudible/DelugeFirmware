@@ -19,7 +19,6 @@
 // stretcher's records: each ramp's step (X1) over the goldens and a sweep of frame counts, and each segment's head
 // gains (X2) over the goldens.
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 
 #include "time_stretcher_records.h"
@@ -29,6 +28,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Q;

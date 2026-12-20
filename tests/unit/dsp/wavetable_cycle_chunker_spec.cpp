@@ -20,8 +20,6 @@
 // asserting the chunk tiling + cycle walk in isolation; the per-sample sinc render is golden-covered.
 // Dual-arch (x86 SIMDe + ARM/QEMU) via CTest — pure index logic, kept dual-arch for parity.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_cycle_chunker.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
@@ -36,6 +34,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Q;

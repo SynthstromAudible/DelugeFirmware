@@ -20,9 +20,6 @@
 // foundation the persistent voice model relies on; the band reselected by configure is the key hazard.
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/saw.h"
 #include "dsp/fixed/bandlimited/square.h"
 #include "dsp/fixed/bandlimited/table.h"
@@ -39,6 +36,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Phasor;

@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "synth/types/osc_type.h"
 
 import std;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The live histories an input oscillator owns, and the view of them its voices read.

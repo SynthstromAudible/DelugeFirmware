@@ -19,9 +19,7 @@
 // via CTest (every assertion is therefore an x86-vs-NEON cross-check). Bit-exact equivalence
 // with the legacy waveRenderingFunctionPulse on the real square tables is the golden's job.
 
-#include "dsp/core/constexpr_for.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/phasor.h"
+#include "base/constexpr_for.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "oscillator_kernels.h"
@@ -35,6 +33,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace reference {
 using deluge::dsp::Phasor;
@@ -68,7 +67,7 @@ public:
 
 		Argon<uint32_t> pair_a{0U};
 		Argon<uint32_t> pair_b{0U};
-		deluge::dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] () {
+		deluge::base::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] () {
 			uint32_t here = phase + increment * (i + 1);
 			uint32_t index_a = here >> (32 - magnitude_);
 			uint32_t word_a;

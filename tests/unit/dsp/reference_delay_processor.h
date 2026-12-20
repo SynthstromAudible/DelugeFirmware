@@ -23,10 +23,6 @@
 
 #pragma once
 
-#include "dsp/core/chain.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
@@ -49,14 +45,16 @@
 /// off in its body (and only there), wherever it is inlined.
 #define DELUGE_REFERENCE_LEGACY_ARITHMETIC __attribute__((no_sanitize("signed-integer-overflow")))
 #endif
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace delay_reference {
 
 using deluge::dsp::Chain;
-using deluge::dsp::Pinned;
 using deluge::dsp::Q;
 using deluge::dsp::Stereo;
 using deluge::dsp::StereoSample;
+using deluge::dsp::WithMode;
 using deluge::dsp::fixed::DelayBlock;
 using deluge::dsp::fixed::DelayBlockResult;
 using deluge::dsp::fixed::DelayTape;
@@ -110,7 +108,7 @@ public:
 	static constexpr size_t kMaxBlockFrames = 128;
 
 	/// @brief The feedback's stages, Q31: shaped by the amount and saturated, then high-passed.
-	using FeedbackChain = Chain<FeedbackShaper, Pinned<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>>;
+	using FeedbackChain = Chain<FeedbackShaper, WithMode<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>>;
 
 	/// @brief The high-pass's memories to 0 in both channels; the impulse response's history is kept.
 	void reset_high_pass() { feedback_.on<&FeedbackChain::reset_part<1>>(); }

@@ -569,6 +569,54 @@ class Flags(unittest.TestCase):
             _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-fmodule-file=std=thumb/std.bmi"])
 
+    def test_a_borrowed_entry_takes_modules_built_in_its_own_instruction_set(self):
+        # A library built in ARM mode (-marm after the tree's -mthumb) gets its own synthesized BMI of each module it
+        # imports; a Thumb file borrowing an entry whose target has built no maps yet must not load it.
+        with tempfile.TemporaryDirectory() as build:
+            db = []
+            for target, flag in (("arm_lib", "-marm"), ("thumb_lib", "-mthumb")):
+                maps = Path(build) / "lib" / "CMakeFiles" / f"{target}.dir" / "Debug"
+                maps.mkdir(parents=True)
+                (maps / "a.cpp.o.modmap").write_text(
+                    f'-fmodule-file="m={target}/m.bmi"\n'
+                )
+                db.append(
+                    {
+                        "directory": build,
+                        "file": f"/r/src/other/{target}.cpp",
+                        "arguments": [
+                            "cc",
+                            "-mthumb",
+                            flag,
+                            f"@lib/CMakeFiles/{target}.dir/Debug/a.cpp.o.modmap",
+                            "-o",
+                            f"lib/CMakeFiles/{target}.dir/Debug/a.cpp.o",
+                            "-c",
+                            f"/r/src/other/{target}.cpp",
+                        ],
+                    }
+                )
+            db.insert(
+                0,
+                {
+                    "directory": build,
+                    "file": "/r/src/lib/x.cpp",
+                    "arguments": [
+                        "cc",
+                        "-mthumb",
+                        "-o",
+                        "lib/CMakeFiles/own_lib.dir/Debug/x.cpp.o",
+                        "-c",
+                        "/r/src/lib/x.cpp",
+                    ],
+                },
+            )
+            (Path(build) / "compile_commands.json").write_text(json.dumps(db))
+            ts.built_modules.cache_clear()
+            ts.map_instruction_sets.cache_clear()
+            _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
+        self.assertEqual(flags, ["-mthumb", "-fmodule-file=m=thumb_lib/m.bmi"])
+
     def test_a_nested_build_tree_lends_no_modules(self):
         with tempfile.TemporaryDirectory() as build:
             own = Path(build) / "lib" / "Debug"

@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/envelope/envelope.h"
 #include "instruments/float/state.h"
 #include "plugin/instrument.h"
@@ -27,6 +26,7 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief A float engine row: a whole voice chain for the float voice pool, its sound (the choices that pick code),

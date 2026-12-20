@@ -56,6 +56,20 @@ namespace detail {
 	return static_cast<uint64_t>(d);
 }
 
+/// @brief The largest divisor @ref divide_by_small divides by a table's reciprocal.
+inline constexpr int32_t kMaxSmallDivisor = 256;
+
+/// @brief For each divisor n, m = ceil(2^(31 + l) / n) with l = bit_width(n - 1). By Granlund & Montgomery,
+/// floor(m * a / 2^(31 + l)) = floor(a / n) for every 0 <= a < 2^31, and m fits in 32 bits.
+inline constexpr std::array<uint32_t, kMaxSmallDivisor + 1> kSmallDivisorMagic = [] {
+	std::array<uint32_t, kMaxSmallDivisor + 1> magic{};
+	for (uint32_t n = 2; n <= kMaxSmallDivisor; n++) {
+		const uint32_t l = std::bit_width(n - 1);
+		magic[n] = static_cast<uint32_t>(((uint64_t{1} << (31 + l)) + n - 1) / n);
+	}
+	return magic;
+}();
+
 } // namespace detail
 
 /// @brief @p a / @p b, rounded toward zero, with its remainder.
@@ -98,6 +112,26 @@ namespace detail {
 /// @return The quotient.
 [[nodiscard]] constexpr int64_t trunc_div(int64_t a, int64_t b) {
 	return divide(a, b).quotient;
+}
+
+/// @brief @p x / @p divisor, rounded toward zero as integer `/` rounds, for a divisor that is usually small: a block's
+/// length in samples.
+/// @details Up to 256 a multiply by a reciprocal from a table, then a shift; a larger divisor divides in double on the
+/// FPU, inline. For 32-bit operands the truncated double quotient is exact: when a / b lies below a whole number k,
+/// it lies at least 1 / b below it, at least 2^-31 of k, far more than a double's rounding moves it.
+/// @param x The dividend; any value but `INT32_MIN`.
+/// @param divisor The divisor, at least 1.
+/// @return The quotient.
+[[nodiscard]] [[gnu::always_inline]] constexpr int32_t divide_by_small(int32_t x, int32_t divisor) {
+	using detail::kMaxSmallDivisor;
+	if (static_cast<uint32_t>(divisor - 2) > static_cast<uint32_t>(kMaxSmallDivisor - 2)) [[unlikely]] {
+		return (divisor == 1) ? x : static_cast<int32_t>(static_cast<double>(x) / static_cast<double>(divisor));
+	}
+	const uint32_t magnitude = (x < 0) ? 0u - static_cast<uint32_t>(x) : static_cast<uint32_t>(x);
+	const auto high =
+	    static_cast<uint32_t>((static_cast<uint64_t>(detail::kSmallDivisorMagic[divisor]) * magnitude) >> 32);
+	const uint32_t quotient = high >> (std::bit_width(static_cast<uint32_t>(divisor - 1)) - 1);
+	return (x < 0) ? -static_cast<int32_t>(quotient) : static_cast<int32_t>(quotient);
 }
 
 /// @brief @p a / @p b rounded toward negative infinity.

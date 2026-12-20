@@ -26,12 +26,9 @@
 // Measured 2026-12-11 (x86; the A9 under qemu passes the same examples): over the grid, look-ahead's outputs were the
 // nearer to double in every cell (fc 0.3, Q 40: exact 8.3e-6, ahead 7.1e-6; fc 0.49, Q 40: 1.1e-5 against 3.7e-6).
 
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/stage.h"
@@ -50,6 +47,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 namespace dsp = deluge::dsp;
 namespace fp = deluge::dsp::fp;
@@ -360,7 +360,7 @@ double stage_block(const typename S::Shared& shared, const typename S::template 
 				St::look_run(l, c, s);
 				run_into(d, s);
 				std::array<double, kGroup> want{};
-				auto looped = dsp::detail::looped(s);
+				auto looped = dsp::looped_state(s);
 				std::size_t j = 0;
 				if (ahead) {
 					stepped = true;
@@ -379,7 +379,7 @@ double stage_block(const typename S::Shared& shared, const typename S::template 
 					io[i + j] = St::template step<f32>(c, b, p, looped, io[i + j]);
 					worst = std::max(worst, std::fabs(static_cast<double>(io[i + j]) - w));
 				}
-				dsp::detail::copy_stepped(s, looped);
+				dsp::copy_stepped(s, looped);
 				i += m;
 			}
 		}

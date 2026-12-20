@@ -8,8 +8,9 @@
 The table holds four kinds of entry, and this script checks each:
 
 - a library ([[library]]) may include only the C++ standard library, the system headers it lists, its own headers
-  and the dependencies it declares. A file belongs to the deepest library whose root holds it. A quoted include is
-  read as the compiler finds it: beside the including file first, then as written. Any #include that is not a plain
+  and the dependencies it declares, and import only those and the third-party modules it lists. A file belongs to
+  the deepest library whose root holds it. A quoted include is read as the compiler finds it: beside the including
+  file first, then as written. Any #include that is not a plain
   <name> or "name" is a violation, so a macro or a comment cannot slip a header past the check, and so is any path
   with "..";
 - a rule ([[rule]]) counts the includes matching its pattern in the files its globs cover. With transitive = true it
@@ -206,7 +207,8 @@ class Library:
     """A declared-dependency library: where it lives, its own include prefix, and what else it may include.
 
     A may_include entry ending in "/" admits every header under it; any other entry admits that one header. system
-    lists the non-C++ headers (C headers, intrinsics) it may include in angle brackets. clean marks a library with
+    lists the non-C++ headers (C headers, intrinsics) it may include in angle brackets, and modules the third-party
+    modules it may import (`import argon;`). clean marks a library with
     no shape findings left, which check_shape.py then holds at none.
     """
 
@@ -215,6 +217,7 @@ class Library:
     prefix: str
     may_include: tuple[str, ...] = ()
     system: tuple[str, ...] = ()
+    modules: tuple[str, ...] = ()
     clean: bool = False
 
 
@@ -274,6 +277,7 @@ def load_config(path: Path) -> Config:
             prefix=entry["prefix"],
             may_include=tuple(entry.get("may_include", ())),
             system=tuple(entry.get("system", ())),
+            modules=tuple(entry.get("modules", ())),
             clean=entry.get("clean", False),
         )
         for entry in raw.get("library", [])
@@ -513,6 +517,8 @@ def library_violations(config: Config, repo: Path) -> list[str]:
                 if not ok:
                     found.append(f"{library.name}: {rel_path}:{number}: {line.strip()}")
             for number, line, name in imported_modules(path):
+                if name in library.modules:
+                    continue
                 interface = index.get(name) if name is not None else None
                 logical = (
                     logical_of(repo, config, interface)

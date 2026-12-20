@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief The band-limited triangle set: the saw set's layout, so saw_band_for picks a band for either.

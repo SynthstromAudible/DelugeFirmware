@@ -17,17 +17,6 @@
 // The component framework steps kernels written over Q<31>: each typed kernel here renders, through Mono, Linked and
 // Stereo, what its arithmetic run by hand on the raw words renders, bit for bit, for every block length a loop splits
 // differently (whole vectors, chained groups, a partial last vector).
-#include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_lanes.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/frame.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/linked.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 
 #include <algorithm>
 #include <array>
@@ -37,11 +26,13 @@
 #include <span>
 #include <vector>
 
-#include "dsp/core/vector_step.h"
 #include "support/printers/fixed_point_printer.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

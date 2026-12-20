@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief The warps that process an oscillator's rendered samples: ring, AM, fold, drive, and the dry/wet mix.

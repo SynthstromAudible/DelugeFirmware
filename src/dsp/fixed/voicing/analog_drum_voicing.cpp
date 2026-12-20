@@ -32,12 +32,11 @@
  */
 
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/sample.h"
 #include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/filter/chamberlin_svf.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed::analog_drum {
 

@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/osc/click.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 /// @brief The metronome: a click on each beat and a higher one on each bar, at the defaults menu's volume scaled by
 /// the song's.

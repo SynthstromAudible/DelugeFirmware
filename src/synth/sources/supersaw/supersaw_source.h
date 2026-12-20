@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/osc/supersaw.h"          // deluge::dsp::fixed::Supersaw
 #include "synth/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
 #include "synth/sources/source.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

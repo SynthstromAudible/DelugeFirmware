@@ -18,7 +18,6 @@
 #include "model/sample/pitch_scan.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "deluge_storage_sample_reader.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
 #include "definitions_cxx.hpp"
@@ -31,6 +30,7 @@
 #include "processing/engines/audio_engine.h"
 #include "util/lookuptables/lookuptables.h" // hanningWindow
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::sample {
 

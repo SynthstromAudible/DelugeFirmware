@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/supersaw.h"
 #include "synth/engines/engine_table.h"
@@ -33,6 +31,7 @@
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The kinds of source an oscillator slot plays, one row each: the slot's note-on, build, lookup, binding and

@@ -36,11 +36,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/dx7/envelope_params.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The DX7 operator envelope: four stages of level in log steps, as one control kernel.

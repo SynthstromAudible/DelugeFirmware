@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/core/supersaw_tuning.h"
-#include "dsp/core/types.h" // deluge::dsp::fixed::Buffer
+#include "dsp/fixed/osc/supersaw_tuning.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 
-/// The supersaw's tuning (dsp/core/supersaw_tuning.h), under the names the kernel and its spec use.
+/// The supersaw's tuning (dsp/fixed/osc/supersaw_tuning.h), under the names the kernel and its spec use.
 namespace supersaw_internal {
 using supersaw::centre_mix;
 using supersaw::kDetuneOffsets;

@@ -1,14 +1,3 @@
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/stereo.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/noise/noise.h"
 
 #include <array>
@@ -23,6 +12,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 
@@ -33,19 +24,20 @@ fixed::SeededNoise shared_noise{99};
 
 /// A noise policy reading shared_noise.
 struct SharedSeeded {
-	[[gnu::always_inline]] static q31 render() { return q31::from_raw(shared_noise.render()); }
+	[[gnu::always_inline]] static Q<31> render() { return Q<31>::from_raw(shared_noise.render()); }
 };
 
 /// A processor kernel adding one draw of @p Noise to each sample.
 template <typename Noise>
 struct NoisyAdd {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return add_wrap(x, Noise::render());
 	}
 };
@@ -53,37 +45,37 @@ struct NoisyAdd {
 /// A processor kernel whose prepare draws one sample of @p Noise per block, added to every sample of the block.
 template <typename Noise>
 struct NoisyPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
 	struct Block {
-		q31 offset; ///< The block's draw.
+		Q<31> offset; ///< The block's draw.
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
 	static Block prepare(const Coefficients& /*c*/, State& /*s*/, std::size_t /*n*/) {
 		return {.offset = Noise::render()};
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& b, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& b, State& /*s*/, Q<31> x) {
 		return add_wrap(x, b.offset);
 	}
 };
 
 /// A processor kernel without modes or prepare: a Q31 gain (Q1.31, scaled ×2 to reach unity).
 struct Gain {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {
-		q31 gain; ///< Q1.31.
+		Q<31> gain; ///< Q1.31.
 	};
 	struct Coefficients {
-		q31 gain; ///< Q1.31.
+		Q<31> gain; ///< Q1.31.
 	};
 	struct State {};
 	static Coefficients coefficients(const Settings& s) { return {.gain = s.gain}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& c, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
-		return mul_as_wrap<q31>(x, c.gain);
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& /*s*/, Q<31> x) {
+		return mul_as_wrap<Q<31>>(x, c.gain);
 	}
 };
 
@@ -92,8 +84,8 @@ int coefficient_calls = 0;
 
 /// A pass-through kernel whose coefficients() counts its calls.
 struct CountingCoefficients {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {};
@@ -101,15 +93,16 @@ struct CountingCoefficients {
 		++coefficient_calls;
 		return {};
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A pass-through kernel whose prepare counts the blocks it is called for.
 struct CountingPrepare {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
@@ -120,22 +113,23 @@ struct CountingPrepare {
 		++s.prepares;
 		return {};
 	}
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& /*s*/,
+	                                         Q<31> x) {
 		return x;
 	}
 };
 
 /// A processor kernel returning the running sum of its input.
 struct Accumulate {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	struct Settings {};
 	struct Coefficients {};
 	struct State {
-		q31 acc; ///< The sum so far.
+		Q<31> acc; ///< The sum so far.
 	};
 	static Coefficients coefficients(const Settings& /*s*/) { return {}; }
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const EmptyBlock& /*b*/, State& s, Q<31> x) {
 		s.acc = add_wrap(s.acc, x);
 		return s.acc;
 	}
@@ -144,8 +138,8 @@ struct Accumulate {
 /// A moded processor with a state-dependent Block: accumulates its input halved or doubled by mode, and offsets
 /// each output by a sixteenth of the sum at the start of the block.
 struct ModedBiased {
-	using value_type = q31;
-	using step_type = q31;
+	using value_type = Q<31>;
+	using step_type = Q<31>;
 	enum class Mode : uint8_t { HALF, DOUBLE };
 	using Modes = ModeList<Mode::HALF, Mode::DOUBLE>;
 	struct Settings {
@@ -155,17 +149,17 @@ struct ModedBiased {
 		Mode mode;
 	};
 	struct State {
-		q31 acc; ///< The sum so far.
+		Q<31> acc; ///< The sum so far.
 	};
 	struct Block {
-		q31 bias; ///< A sixteenth of the sum at the start of the block.
+		Q<31> bias; ///< A sixteenth of the sum at the start of the block.
 	};
 	static Coefficients coefficients(const Settings& s) { return {.mode = s.mode}; }
 	static Block prepare(const Coefficients& /*c*/, State& s, std::size_t /*n*/) {
 		return {.bias = scale_shr_floor<4>(s.acc)};
 	}
 	template <Mode M>
-	[[gnu::always_inline]] static q31 step(const Coefficients& /*c*/, const Block& b, State& s, q31 x) {
+	[[gnu::always_inline]] static Q<31> step(const Coefficients& /*c*/, const Block& b, State& s, Q<31> x) {
 		if constexpr (M == Mode::HALF) {
 			s.acc = add_wrap(s.acc, scale_shr_floor<1>(x));
 		}
@@ -184,10 +178,10 @@ static_assert(!std::is_polymorphic_v<Stereo<Gain>>);
 // An owning temporary would leave the view dangling; a non-q31 range is not samples at all.
 template <typename R>
 concept viewable_as_frames = requires(R&& r) { as_frames(std::forward<R>(r)); };
-static_assert(!viewable_as_frames<std::vector<q31>>);
+static_assert(!viewable_as_frames<std::vector<Q<31>>>);
 static_assert(!viewable_as_frames<std::vector<float>&>);
-static_assert(viewable_as_frames<std::vector<q31>&>);
-static_assert(viewable_as_frames<std::span<q31>>);
+static_assert(viewable_as_frames<std::vector<Q<31>>&>);
+static_assert(viewable_as_frames<std::span<Q<31>>>);
 
 /// A deterministic test input of @p n stereo frames, distinct per @p seed and per channel.
 std::vector<StereoSample> frames_of(std::size_t n, int32_t seed) {
@@ -200,15 +194,15 @@ std::vector<StereoSample> frames_of(std::size_t n, int32_t seed) {
 }
 
 /// One hand step of ModedBiased at @p mode.
-q31 moded_biased_step(ModedBiased::Mode mode, const ModedBiased::Block& b, ModedBiased::State& s, q31 x) {
+Q<31> moded_biased_step(ModedBiased::Mode mode, const ModedBiased::Block& b, ModedBiased::State& s, Q<31> x) {
 	const ModedBiased::Coefficients c{.mode = mode};
 	return mode == ModedBiased::Mode::HALF ? ModedBiased::step<ModedBiased::Mode::HALF>(c, b, s, x)
 	                                       : ModedBiased::step<ModedBiased::Mode::DOUBLE>(c, b, s, x);
 }
 
 /// The left (or right) channel of @p frames.
-std::vector<q31> channel(const std::vector<StereoSample>& frames, bool right) {
-	std::vector<q31> v(frames.size());
+std::vector<Q<31>> channel(const std::vector<StereoSample>& frames, bool right) {
+	std::vector<Q<31>> v(frames.size());
 	for (std::size_t i = 0; i < frames.size(); ++i) {
 		v[i] = right ? frames[i].r : frames[i].l;
 	}
@@ -349,10 +343,10 @@ describe stereo("stereo frames and Stereo<K>", ${
 				const std::vector<StereoSample> in = frames_of(n, 0x00012345 * (block + 1));
 				std::vector<StereoSample> out(n);
 				st.render_block(in, out);
-				const std::vector<q31> l_in = channel(in, false);
-				const std::vector<q31> r_in = channel(in, true);
-				std::vector<q31> l_out(n);
-				std::vector<q31> r_out(n);
+				const std::vector<Q<31>> l_in = channel(in, false);
+				const std::vector<Q<31>> r_in = channel(in, true);
+				std::vector<Q<31>> l_out(n);
+				std::vector<Q<31>> r_out(n);
 				left.render_block(l_in, l_out);
 				right.render_block(r_in, r_out);
 				const ModedBiased::Coefficients c{.mode = mode};
@@ -391,7 +385,7 @@ describe stereo("stereo frames and Stereo<K>", ${
 	});
 
 	it("renders every frame of a block of 1 to 9 frames and nothing past it", _ {
-		const Gain::Settings settings{.gain = q31::from_raw(0x30000000)};
+		const Gain::Settings settings{.gain = Q<31>::from_raw(0x30000000)};
 		const Gain::Coefficients c = Gain::coefficients(settings);
 		for (std::size_t n = 1; n <= 9; ++n) {
 			const std::vector<StereoSample> in = frames_of(n + 1, 0x00321fed);
@@ -410,7 +404,7 @@ describe stereo("stereo frames and Stereo<K>", ${
 
 	it("configures both channels from one setting and renders a block", _ {
 		Stereo<Gain> st;
-		st.configure({.gain = q31::from_raw(0x40000000)});
+		st.configure({.gain = Q<31>::from_raw(0x40000000)});
 		expect(st.coefficients().gain.raw()).to_equal(0x40000000);
 		std::array<int32_t, 4> raw{2000, 4000, 6000, 8000};
 		auto frames = as_frames(typed_view(std::span{raw}));

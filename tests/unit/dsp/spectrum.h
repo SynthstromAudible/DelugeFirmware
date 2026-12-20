@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
-
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -26,6 +24,7 @@
 #include <numbers>
 #include <span>
 #include <vector>
+import deluge.dsp.core;
 
 /// @file
 /// @brief Spectra for the character checks: a Hann-windowed magnitude spectrum by a direct DFT in double, and the

@@ -8,7 +8,6 @@
 // synth::Voice played on the host, with nothing of the app: notes through the kernel's lifecycle, rendered from a
 // RenderConfig, with fake ports behind its sources.
 
-#include "dsp/core/fixed_point.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix/compiler.h"
@@ -35,6 +34,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::synth;
 using namespace deluge::synth::test;

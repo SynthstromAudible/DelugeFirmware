@@ -5,7 +5,7 @@ follows. `src/dsp/` is the L0 DSP library: freestanding,
 header-first C++23 that may include only `base/`, `plugin/types/`, Argon, the
 standard library and its own headers, plus the root `board_config.h`
 (`scripts/layers.toml`'s `dsp` library). Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
-`arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/core/fixed_point_neon.h`,
+`arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/vector/fixed_point.cppm`,
 and an operation Argon lacks is added to Argon. The constants it once took from
 `definitions_cxx.hpp` are its own: the sample format in `fixed/sample_format.h`,
 the interpolator's widest kernel in `fixed/interpolation/limits.h` and the pitch
@@ -31,32 +31,31 @@ with its verbs, callbacks and globals, is not a component, however bit-exact it
 is. The shape (the concepts, kernels and their wrappers, the settings convention,
 injected noise) is what the review gates on.
 
-## Layer 1: types (`core/sample.h`, `core/types.h`, `core/stereo_sample.h`)
+## Layer 1: types (`deluge.dsp.core`: `:blocks`, `:stereo_pair`)
 
 ```cpp
-template <class T> using Sample = T;
+using f32 = float;                                     // the float backend's sample
 template <class T> using Buffer = std::span<T>;        // writable block
 template <class T> using Signal = std::span<const T>;  // read-only block
-struct StereoSample { q31 l, r; };                     // one interleaved frame
+template <class T> struct StereoPair { T l, r; };      // a left/right pair
+using StereoSample = StereoPair<Q<31>>;                // one interleaved frame
 ```
 
-- `sample.h` holds the scalars (`q31`, `f32`, `SampleType`, the conversions);
-  `types.h` builds the block vocabulary on it.
-- The backend namespaces carry concrete aliases. `fixed` is the bit-exact q31
-  backend (`fixed::Sample`, `fixed::Buffer`, `fixed::Signal`,
-  `fixed::StereoSignal`, `fixed::StereoBuffer`). `fp` is the float edge backend
-  (`fp::Sample`, `fp::Buffer`, `fp::Signal`). The kernels live in the same
-  namespaces (`fixed::sine`, `fixed::TableOscillator`, ...).
-- The sample type at component interfaces is **`q31` (= `int32_t`)**, so app
-  buffers pass straight in, until the fixed-point rollout types it as `Q<31>`
-  (`core/fixed_point.h`; see [fixed_point.md](fixed_point.md)).
-- `types.h` includes no Argon, so code that names only block types (the effects
-  library, for one) needs no Argon on its include path. The SIMD stereo form,
-  `StereoVector`, lives in `core/stereo_vector.h`.
+- The fixed-point sample is `Q<31>` (`deluge.base.fixed_point`, `src/base/fixed_point.cppm`; see
+  [fixed_point.md](fixed_point.md)), which `deluge.dsp.core` declares in `deluge::dsp` too. App buffers are
+  `int32_t` storage, which `typed_view` views as `Q<31>` (`:buffer_view`).
+- The backend namespaces carry concrete aliases. `fixed` is the bit-exact Q<31>
+  backend (`fixed::Buffer`, `fixed::Signal`, `fixed::StereoSignal`,
+  `fixed::StereoBuffer`). `fp` is the float edge backend (`fp::Buffer`,
+  `fp::Signal`). The kernels live in the same namespaces (`fixed::sine`,
+  `fixed::TableOscillator`, ...).
+- `deluge.dsp.core` reaches no Argon, so code that names only block types (the
+  effects library, for one) needs no Argon on its include path. The SIMD stereo
+  form, `StereoVector` (`StereoPair<QVec<31>>`), lives in `vector/stereo.cppm`.
 
 ## Layer 2: concepts and dispatch (`core/`)
 
-### Concepts (`core/concepts.h`)
+### Concepts (`deluge.dsp.core:concepts`)
 
 Each family has a block concept, a per-sample concept, and the composite of the two:
 
@@ -70,7 +69,7 @@ and two more:
 - **`control_generator`**: `advance(std::size_t n) -> value_type` returns the
   value after `n` samples. It is for block-rate control signals, whose
   arithmetic is per block, so it has no per-sample `render`. `Control<K>`
-  ([Wrappers](#controlk-corecontrolh)) satisfies it.
+  ([Wrappers](#controlk-delugedspdriverscontrol)) satisfies it.
 
   `advance(n)` is reserved for these block-rate sources. A source whose
   arithmetic is per sample exposes `render()`. The one exception is
@@ -81,13 +80,13 @@ Every component exposes `value_type`. A stateful component is checked against it
 concept by a `static_assert` next to its definition, together with
 `!std::is_polymorphic_v<C>`.
 
-The `sample_*` concepts take `value_type` (`q31`), so a SIMD component, whose
+The `sample_*` concepts take `value_type` (`Q<31>`), so a SIMD component, whose
 `render` takes and returns a `QVec<F>` (four `Q<F>` lanes), satisfies only the `block_*` concept and
 is asserted against that. Vector-aware `sample_*` concepts are a follow-up.
 
 ### Components are kernels
 
-Every component is a kernel (see [Kernels](#kernels-corekernelh-coremodeh)),
+Every component is a kernel (see [Kernels](#kernels-delugedspcorekernel-mode)),
 driven by `Mono`, `Stereo` or `Control`, or by `Linked`, `Poly` or `Bank` over
 them. A kernel writes only its arithmetic; the wrapper's loop picks the path
 (scalar, SIMD, SIMD stereo) from the kernel's `step_type`, and its block call is
@@ -101,7 +100,7 @@ and at the ThinLTO link (`CMakeLists.txt`), so a function above that stays a
 call unless it is `always_inline`. The wrappers are header templates instantiated in those
 translation units, so the DSP library's own `-finline-functions` does not reach
 them. Every function a kernel calls per sample or per vector (its `step`, the
-`Phasor` accessors, `dsp::constexpr_for` and its lane lambdas, the noise
+`Phasor` accessors, `base::constexpr_for` and its lane lambdas, the noise
 step) is therefore `[[gnu::always_inline]]`. Code that runs once per block needs
 no attribute.
 
@@ -127,7 +126,7 @@ The crude oscillators and `CrudeAmplitude` are per-sample arithmetic that still
 carries hand-written block loops; they move onto kernels next, and they are not
 a precedent.
 
-## Kernels (`core/kernel.h`, `core/mode.h`)
+## Kernels (`deluge.dsp.core:kernel`, `:mode`)
 
 A **kernel** is a stateless type holding a component's arithmetic. It owns no
 data and runs in no loop of its own: the wrappers ([Mono, Stereo and
@@ -139,15 +138,15 @@ block-staged arithmetic as a `process`, a block-rate signal as an `advance`.
 This is a documented pattern checked by the `kernel` concepts, not a base
 class.
 
-Kernels compose into kernels. [`Chain<K1, …, Kn>`](#chain-and-pinned-corechainh)
+Kernels compose into kernels. [`Chain<K1, …, Kn>`](#chain-and-withmode-delugedspdriverschain)
 steps its parts one after another on each sample, in one pass, and is itself a
-kernel any wrapper takes; `Pinned<K, M>` is a moded kernel with its mode fixed
+kernel any wrapper takes; `WithMode<K, M>` is a moded kernel with its mode fixed
 at compile time, so a chain dispatches on the modes that vary and not on the
 ones that never do.
 
 ### The parts
 
-- **`value_type`**: a block's sample (`q31` or `StereoSample`).
+- **`value_type`**: a block's sample (`Q<31>` or `StereoSample`).
 - **`step_type`**: what `step` takes and returns. It is `value_type` for a
   scalar kernel, `QVec<F>` (four `Q<F>` lanes) for a vector kernel over `Q<F>` blocks, and
   `StereoVector` for a vector kernel over stereo frames. These are the pairs the
@@ -267,7 +266,7 @@ instantiates it.
 whose step writes memory it does not own. It is a processor kernel of stereo
 frames, rendered in place as `Mono<Delay>::render_block(block, block)`. Each
 frame reads the primary tape at its head, runs the feedback chain
-(`Chain<FeedbackShaper, Pinned<ShiftTracker<11>, REMOVE>>`, stepped once per
+(`Chain<FeedbackShaper, WithMode<ShiftTracker<11>, REMOVE>>`, stepped once per
 channel), mixes, and writes the primary (and a growing secondary) before the
 next frame is read.
 
@@ -296,7 +295,7 @@ next frame is read.
   cold call rather than code inlined into all eight loops. The bench's `growing`
   case uses a native secondary, so the resampled-growth path is not benched.
 - **It declares `kStateInPlace`.** Its State is two response histories, about
-  424 bytes; see [`Mono<K>`](#monok-coremonoh).
+  424 bytes; see [`Mono<K>`](#monok-delugedspdriversmono).
 
 ### Block arithmetic in `prepare`, block inputs by event: `Compressor`
 
@@ -641,7 +640,7 @@ The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`f
   9-19% faster. Freeverb is a block-staged kernel: `process` runs the block in NEON passes of four lines per vector,
   148 against 249 cycles per channel-sample for the frame kernel, which still renders a block's last frames when the
   block is not a multiple of four; see `a9_dsp_performance.md`, "Reverb".
-- **Freeverb's DC blocker is a nested part.** `Pinned<ShiftTracker<11>, REMOVE>`, stepped through
+- **Freeverb's DC blocker is a nested part.** `WithMode<ShiftTracker<11>, REMOVE>`, stepped through
   `kernel_ops::step_at` on each send sample. A `Chain` cannot hold it: it filters the mono send, not the frame the
   chain steps. The blocked sample is not written back into the send: nothing reads the send after the reverb, and a
   poison fill there leaves every golden and render gate unchanged.
@@ -769,7 +768,7 @@ the codec and the UI.
   22 bits, bit 23 the sign; three non-fused multiply-adds in x², each rounding (the A9's NEON has none fused); the
   product with the gain converted with 24 bits, truncating and saturating, NaN to 0; the sign applied as a bitwise
   NOT (−y − 1); the accumulator added with wrapping. No denormal arises. `Mono` runs it three vectors at a time
-  (`kChains`, see [`Mono<K>`](#monok-coremonoh)), each stage written for the three in turn as the kernel does,
+  (`kChains`, see [`Mono<K>`](#monok-delugedspdriversmono)), each stage written for the three in turn as the kernel does,
   with the gain ramp's order held by a register barrier. So stepped it keeps pace with the kernel on ops with no
   input, but not on ops reading a bus: the kernel issues each block's loads a block ahead, which the compiler cannot
   do for the step without spilling (`a9_dsp_performance.md`, "DX7"), so the device keeps the kernel. The
@@ -823,7 +822,7 @@ static value_type advance(const Coefficients&, State&, std::size_t n);
 - **Events are functions on `State`.** What happens between blocks (a hit, a
   stop) is a function taking the kernel's `State` (and optionally its
   `Coefficients` first), run on the wrapper's state through `Control::on` (see
-  [`Control<K>`](#controlk-corecontrolh)).
+  [`Control<K>`](#controlk-delugedspdriverscontrol)).
 
 `fixed::DuckEnvelope` (`fixed/dynamics/duck_envelope.h`) is the reference control
 kernel: the sidechain's duck, with `advance`, the events `hit`, `hit_at` and
@@ -868,7 +867,7 @@ A kernel composes by nesting. A kernel built from others holds their
 ordinary kernel that `Mono`, `Stereo` or `Control` wraps. There is no
 inheritance and no runtime composition. It reaches its parts through the same
 calls the wrappers (`Mono`, `Stereo` and `Control`) make, in
-`deluge::dsp::kernel_ops` (`core/kernel.h`):
+`deluge::dsp::kernel_ops` (`deluge.dsp.core:kernel`):
 
 - **`Coefficients`**: its `coefficients()` calls each part's and stores the
   results as members.
@@ -895,11 +894,11 @@ calls the wrappers (`Mono`, `Stereo` and `Control`) make, in
 `SeriesPoles` in `tests/unit/dsp/mono_spec.cpp` is the reference: a moded one-pole
 and a one-pole with a `Block`, in series, checked against a hand loop over the
 parts. A composite that only runs its parts in series is a
-[`Chain`](#chain-and-pinned-corechainh), which does all of the above for any
+[`Chain`](#chain-and-withmode-delugedspdriverschain), which does all of the above for any
 parts; write a composite by hand only when its step does more than thread one
 value through its parts.
 
-### `Chain` and `Pinned` (`core/chain.h`)
+### `Chain` and `WithMode` (`deluge.dsp.drivers:chain`)
 
 `Chain<K1, …, Kn>` is a kernel made of kernels: each sample (or vector) goes
 through part 1's `step`, then part 2's on what part 1 returned, and so on, every
@@ -912,7 +911,7 @@ alone.
 
 - **Loop state.** A part declaring `kLoopState` steps on that member of its
   State, through `kernel_ops::loop_state`. The chain declares none, so a
-  wrapper copies the chain's whole State around its loop. `Pinned<K, M>`
+  wrapper copies the chain's whole State around its loop. `WithMode<K, M>`
   declares K's `kLoopState` when K does.
 - **Composition and arity.** Two or more parts, all stepping the same
   `step_type` over the same `value_type`, so a chain never converts between
@@ -938,10 +937,10 @@ alone.
   block, so each combination is a loop of its own. Rebuild the Coefficients
   through `coefficients(settings)` (every wrapper's `configure` does): the chain
   reads its own `mode`, never a part's.
-- **`Pinned<K, M>`** takes a part out of the product. It is K with its mode fixed
+- **`WithMode<K, M>`** takes a part out of the product. It is K with its mode fixed
   to M: unmoded, its `step` is `K::step<M>`, and its Settings, Coefficients,
   State, `prepare` and `reset` are K's. The delay's high-pass is
-  `Pinned<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>`: a tracker that only
+  `WithMode<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>`: a tracker that only
   ever removes adds no mode, so the delay's chain has two loops (analog and
   digital), not four.
 - **Per block and reset.** `prepare` runs each declaring part's `prepare` in part
@@ -986,7 +985,7 @@ alone.
   needs a chain that steps a stereo frame, with a `Packed`/`PerChannel` adaptor
   for its per-channel parts, and is deferred to the mod-FX rewrite
   (`.superpowers/findings/fir-form-spike/`).
-  Likewise `Stereo<Chain<OnePole, Pinned<ShiftTracker<11>, REMOVE>>>` in
+  Likewise `Stereo<Chain<OnePole, WithMode<ShiftTracker<11>, REMOVE>>>` in
   HIGH_PASS and ALL_PASS stores the two channels' outputs separately, one store
   more per frame than `Stereo<OnePole>`, from the chain's register pressure.
   Bench a chain against its passes before relying on the fusion.
@@ -1031,7 +1030,7 @@ with `n` equal to the lane count; a counted kernel must be correct for that.
 
 ## Wrappers
 
-### `Mono<K>` (`core/mono.h`)
+### `Mono<K>` (`deluge.dsp.drivers:mono`)
 
 `Mono<K>` is a kernel as a mono component: one `Coefficients`, one `State`. It
 is a generator, processor or mixer to match `K`'s step arity (`render` and
@@ -1125,7 +1124,7 @@ per-sample loop, so a `Mono` of one would be inert.
   per sample nests it (see [Composition](#composition)). The same holds for
   `Stereo<K>::render`.
 
-### `Linked<K, N>` (`core/linked.h`)
+### `Linked<K, N>` (`deluge.dsp.drivers:linked`)
 
 `Linked<K, N, F>` runs one scalar kernel on N independent streams at once (channels, voices, a ladder's sections): one
 `Coefficients` shared by every lane, one `State` per lane. It is a generator, processor or mixer to match `K`'s step
@@ -1136,7 +1135,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   one stream is one chain of dependent instructions, bound by its latency; N streams stepped in one loop give the core
   other lanes' instructions to issue while each chain waits. Rule 3 of
   [a9_dsp_performance.md](a9_dsp_performance.md#what-follows-for-kernels) gives the N that hides the latency.
-- **Frames.** A block is a span of interleaved N-lane frames, lane 0 first: `Frame<q31, N>` (`core/frame.h`) by
+- **Frames.** A block is a span of interleaved N-lane frames, lane 0 first: `Frame<Q<31>, N>` (`deluge.dsp.core:frame`) by
   default, or any F with that layout (`StereoSample` is two q31 lanes, left in lane 0). One input pointer per input
   block (none for a generator, two for a mixer) and one output pointer step over whole frames, with paired or multiple
   loads and stores. There is no form over N separate
@@ -1148,16 +1147,16 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   kernel can be stepped this way. A kernel drawing from a stream every lane shares (noise) draws in lane order on every
   frame.
 - **Op-major, the opt-in.** A kernel written once over its value type steps a whole frame as one
-  `Pack<q31, N>` (`core/pack.h`), each operation across every lane before the next. Each pack operation is
+  `Pack<Q<31>, N>` (`deluge.dsp.core:pack`), each operation across every lane before the next. Each pack operation is
   its scalar operation applied lane by lane, so op-major equals lane by lane bit for bit, and `linked_spec` checks every
   opted-in kernel against its lane-by-lane form. A kernel opts in by declaring:
   - `static constexpr bool kLanePackable = true`;
-  - `template <class V> struct StateT`, every member a V, with `using State = StateT<q31>`;
+  - `template <class V> struct StateT`, every member a V, with `using State = StateT<Q<31>>`;
   - `template <Mode M, class V> static V step(const Coefficients&, const EmptyBlock&, StateT<V>&,
     std::type_identity_t<V> x)` (without M for a kernel without modes), its arithmetic called unqualified
     (`add_wrap`, `sub_wrap`, the fixed-point multiplies) so that it resolves for `Q<F>` and for a `QVec<F>`.
 
-  `lane_packable<K>` (`core/kernel.h`) detects the opt-in. A kernel with a `prepare` or a `reset` quirk stays lane by
+  `lane_packable<K>` (`deluge.dsp.core:kernel`) detects the opt-in. A kernel with a `prepare` or a `reset` quirk stays lane by
   lane, since both act on one lane's State. A kernel that declares the opt-in without its state and step written over
   V fails to compile in `Linked` rather than falling back.
 
@@ -1210,11 +1209,11 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   10–60%, and a compiler upgrade can undo a win. The measured figures are in
   [a9_dsp_performance.md](a9_dsp_performance.md#lanes).
 
-### `Stereo<K>` (`core/stereo.h`)
+### `Stereo<K>` (`deluge.dsp.drivers:stereo`)
 
 `Stereo<K>` runs a mono q31 processor kernel on both channels of a `StereoSample` block. It is
 `Linked<K, 2, StereoSample>` with the channels named: `left()` and `right()` are `state(0)` and `state(1)`. Everything
-in [`Linked`](#linkedk-n-corelinkedh) holds for it:
+in [`Linked`](#linkedk-n-delugedspdriverslinked) holds for it:
 
 - **Shared coefficients, a state per channel.** `configure` calls `K::coefficients` once and both channels step with
   the result; `reset()` resets both.
@@ -1223,7 +1222,7 @@ in [`Linked`](#linkedk-n-corelinkedh) holds for it:
 - It is constrained on `processor_kernel<K>` at the class, so a generator, mixer or control kernel is a compile error,
   not an inert class.
 
-### `Control<K>` (`core/control.h`)
+### `Control<K>` (`deluge.dsp.drivers:control`)
 
 `Control<K>` is a control kernel as a block-rate control signal: one
 `Coefficients`, one `State`, one `advance` per block. It satisfies
@@ -1264,7 +1263,7 @@ is the block.
 ### The shared glue
 
 `Mono`, `Linked` (so `Stereo`) and `Control` call a kernel only through
-`kernel_ops` (`core/kernel.h`): `prepare_block`, `dispatch_mode`, then
+`kernel_ops` (`deluge.dsp.core:kernel`): `prepare_block`, `dispatch_mode`, then
 `step_at`, `process_at` or `advance_at` for the kernel's form, or
 `dispatch_mode` then `step_packed_at` for an op-major `Linked`. So the
 `prepare`, mode dispatch and form call exist once, and a composed kernel calls
@@ -1275,16 +1274,16 @@ overloads it on non-const `Coefficients`.
 ## Stereo
 
 - **Frames.** A stereo block is a span of `StereoSample` frames
-  (`fixed::StereoSignal`, `fixed::StereoBuffer`). `core/stereo_sample.h` asserts
+  (`fixed::StereoSignal`, `fixed::StereoBuffer`). `deluge.dsp.core:stereo_pair` asserts
   the layout (standard layout, `l` at offset 0, `r` at 4, size 8), so a block of
   frames is an interleaved array of q31, left first. That one assert covers both
   `as_frames` and the SIMD stereo path.
-- **`as_frames`** (`core/stereo.h`) views an interleaved app buffer as frames:
+- **`as_frames`** (`deluge.dsp.drivers:stereo`) views an interleaved app buffer as frames:
   `size / 2` frames, an odd trailing sample outside the view. It takes any
   contiguous, sized range of q31. A const range gives a `StereoSignal`, a
   mutable one a `StereoBuffer`. A range that owns its storage must be an lvalue
   (or the range borrowed), since a view of a temporary would dangle.
-- **`Stereo<K>`** (`core/stereo.h`) runs a mono q31 processor kernel on each
+- **`Stereo<K>`** (`deluge.dsp.drivers:stereo`) runs a mono q31 processor kernel on each
   channel: one `State` per channel and one shared `Coefficients`. It is
   `Linked<K, 2, StereoSample>`, a `processor` over `StereoSample`. Each frame steps
   the left channel and then the right, so a shared noise stream is drawn left
@@ -1320,7 +1319,7 @@ overloads it on non-const `Coefficients`.
   [the kernel's Context](#the-kernels-context). Components that draw a handful
   of values per call (the LFO's random waves, DX7's note-on) take a `Cong&`
   directly.
-- **`SeededNoise`** wraps a `Cong` as a `sample_generator<q31>`, for specs and
+- **`SeededNoise`** wraps a `Cong` as a `sample_generator<Q<31>>`, for specs and
   anything that wants a private stream.
 - **The draw order is part of the output.** Every voice draws from the one
   stream, so one draw more or less, or two draws swapped, shifts everything
@@ -1346,11 +1345,11 @@ These rules bind every kernel that runs across lanes, and every component rewrit
 1. **`Coefficients` and `State` are plain value structs**, with no pointers and no hidden members. A kernel declares
    `template <class V> struct CoefficientsT` and `StateT`, aliased at `f32` as `Coefficients` and `State`, and each
    names its V members in `static constexpr auto fields`, a tuple of member pointers. `set_lane(packed, lane, scalar)`
-   and `get_lane<S>(packed, lane)` (`core/poly_kernel.h`) copy one lane between a packed struct and a scalar one
+   and `get_lane<S>(packed, lane)` (`deluge.dsp.drivers:poly_kernel`) copy one lane between a packed struct and a scalar one
    through `fields`, so the scalar `coefficients(settings)` is the only coefficient code and every lane's arithmetic is
    the scalar kernel's. A member that is not a V is not a field; `mode` is the one such member, because every lane of
    an adaptor shares it.
-2. **Mode is a per-block policy** (see [Kernels](#kernels-corekernelh-coremodeh)). The adaptor dispatches the one
+2. **Mode is a per-block policy** (see [Kernels](#kernels-delugedspcorekernel-mode)). The adaptor dispatches the one
    mode once per block, over the kernel's `Modes`. Copies must agree on mode, never on settings: `configure` asserts a
    lane's mode matches the others', and `set_mode` changes every lane's from the next block.
 3. **Nothing is hidden**: no globals, and a kernel that draws noise is not a `poly_kernel` (it declares no Context),
@@ -1365,11 +1364,11 @@ These rules bind every kernel that runs across lanes, and every component rewrit
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
 
-- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`core/pack_f32.h`), which is fused where the
+- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`vector/pack_f32.cppm`), which is fused where the
   target has a fused float multiply-add (`kFusedMulAdd`: AArch64, ARMv7 with VFPv4, an x86 host built with `-mfma`) and
   unfused on the Cortex-A9. The `f32` overload follows the same constant, so `Mono` and every lane fuse together. A
   step, a `prepare` and a `coefficients` function open with `#pragma clang fp contract(off) reassociate(off)
-  reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations: `core/pack_f32.h` builds the pack on Argon's
+  reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations: `vector/pack_f32.cppm` builds the pack on Argon's
   vectors, whose float operator bodies open with the same pragma (`ARGON_STRICT_FLOAT`). Clang fixes an operation's float semantics where its body is compiled, so the compiler
   neither fuses, reorders nor takes a reciprocal on its own, whatever flags the including translation unit has (a
   `-funsafe-math-optimizations` build's among them). Their `_unsafe_math` spec twins hold every lane to `Mono`
@@ -1377,7 +1376,7 @@ Two rules on the arithmetic itself, because a float kernel's result depends on h
   ARM); it can change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the
   unfused host build equals the A9); fused against unfused is held to a tolerance spec.
 - **Flush-to-zero everywhere.** ARMv7 NEON always flushes denormals; scalar VFP, AArch64 NEON and x86 SSE do only when
-  told. `fp::FlushToZero` (`core/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
+  told. `fp::FlushToZero` (`float/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
   scalar reference and the float instrument hold it, so every lane agrees with the reference.
 
 The float kernels are `fp::OnePole`, `fp::Smoother` and `fp::Svf` (`float/filter/`):
@@ -1395,14 +1394,14 @@ fc (`k·v1` is the unity-gain band-pass). `Smoother`'s `prepare` starts each blo
 takes the ramp's length from the block's n, so `LINEAR` lands exactly on the target at the last sample of whatever
 block is rendered.
 
-### `Poly<K, N>` (`core/poly.h`)
+### `Poly<K, N>` (`deluge.dsp.drivers:poly`)
 
 `Poly<K, N>` is N copies of a `poly_kernel`, N = 2 or 4, each with its own settings and its own signal. Each frame, lane
 l carries copy l's sample, and one step over `Pack<f32, N>` steps all of them.
 
 - **Settings per lane.** `configure(lane, settings)` runs K's scalar `coefficients` and writes the result into that
   lane through `fields`. `reset(lane)` returns a lane's state to K's reset state, and `state(lane)` reads it back as
-  a scalar `State`. The shared per-lane code is `detail::Copies<K, N>` (`core/copies.h`), which `Bank` uses too.
+  a scalar `State`. The shared per-lane code is `detail::Copies<K, N>` (`deluge.dsp.drivers:copies`), which `Bank` uses too.
 - **One mode.** Every lane runs one mode, dispatched once per block. `configure` and `set_mode` set it; `configure`
   asserts it matches once any lane is configured. The mode stays the last one set, even when every lane is parked.
 - **Per block.** A K that declares `prepare` has it called once per block on the packed coefficients and state
@@ -1427,7 +1426,7 @@ l carries copy l's sample, and one step over `Pack<f32, N>` steps all of them.
   zero on a parked lane. The step takes the inputs in that order, so a kernel with an excitation and a noise input
   (the string) runs under `Poly` without a `Context`, which `poly_kernel` still excludes.
 
-### Lanes as samples: `SampleLanes<K, N>` (`core/sample_lanes.h`)
+### Lanes as samples: `SampleLanes<K, N>` (`deluge.dsp.drivers:sample_lanes`)
 
 `SampleLanes<K, N>` runs one copy of a kernel with N of its consecutive samples in the lanes: one step over
 `Pack<f32, N>` renders samples i … i + N − 1 of one voice. It is bit for bit `Mono<K>`, so a pool may pick either
@@ -1474,9 +1473,9 @@ layout per bank without moving a sample.
   decides it from the rig: on 2026-12-11 look-ahead was 7.7 to 12.9 cycles per sample slower warm on every SvfAmp
   voice and no faster cold (docs/dev/a9_dsp_performance.md, "Look-ahead on the SvfAmp tail"), so every chain is off.
 
-### Stereo-output kernels (`core/stereo_of.h`)
+### Stereo-output kernels (`deluge.dsp.core:kernel`)
 
-A float kernel whose `step` returns `StereoOf<V>` — `{left, right}`, or out and aux — is a `stereo_output_kernel`. Its
+A float kernel whose `step` returns `StereoPair<V>` — `{l, r}`, or out and aux — is a `stereo_output_kernel`. Its
 `value_type` and `step_type` stay `f32`; only the step's return changes, so a generator, processor or mixer can each
 have two outputs. The wrappers give it two-buffer `render_block`s and keep its one-output ones out of reach:
 
@@ -1539,7 +1538,7 @@ Which kernel form an effect takes follows from where its state is shared:
 An effect with several bands, taps or voices per channel is a bank of independent recurrences or a set of reads of one
 line.
 
-### `Bank<K, N, Mix>` (`core/bank.h`)
+### `Bank<K, N, Mix>` (`deluge.dsp.drivers:bank`)
 
 `Bank<K, N, Mix>` is N copies of a `poly_kernel`, each with its own settings, reading one input: each sample is
 broadcast to every lane, one step over `Pack<f32, N>` steps every copy, and `Mix` reduces the lanes to the output.
@@ -1570,7 +1569,7 @@ A bank is for copies that each carry their own state. Reads that share one line 
 
 `Taps<T, N>` is the name for N reads of one shared line: taps or heads on one buffer (chorus, ensemble, multi-tap
 delay). Nothing is implemented. The design is one `StereoSample` kernel templated on the tap count, with a
-`Pack<q31, 2 * Taps>` of reads (L0 R0 L1 R1 …) inside `step` and per-tap settings as packs in its `Coefficients`.
+`Pack<Q<31>, 2 * Taps>` of reads (L0 R0 L1 R1 …) inside `step` and per-tap settings as packs in its `Coefficients`.
 
 - A runtime tap count is a mode (`TAPS_2`, `TAPS_4`). `State` is sized for the maximum, and the mode is dispatched once
   per block.
@@ -1605,7 +1604,7 @@ linearly interpolated, and has no mode. Under `Poly` each lane reads its own ban
 per sample are `gather(table, index)`: the index pack is built from `trunc_nonnegative(position)` (the whole part of a
 non-negative value below 2^23, a NEON convert), and the gather loads one `f32` per lane. A lane's `offset`, the band's
 first sample in the set, is a coefficient field. The scalar `gather` and `trunc_nonnegative` overloads in
-`core/pack_f32.h` make the same reads for `Mono`.
+`vector/pack_f32.cppm` make the same reads for `Mono`.
 
 **The band set** (`float/osc/saw_bands.h`) is 11 bands of 2048 samples plus a repeated first sample, so an
 interpolation at the top of the cycle reads inside the band. Band b holds harmonics 1 … 2^(10 − b): band 0 is the
@@ -1709,7 +1708,7 @@ float generator kernel with runs, no modes and no per-block values; the Vca `sta
 
 ### Chain over V, and `part_event`
 
-A `Chain` whose parts are all `poly_kernel`s is itself one (see [`Chain` and `Pinned`](#chain-and-pinned-corechainh)):
+A `Chain` whose parts are all `poly_kernel`s is itself one (see [`Chain` and `WithMode`](#chain-and-withmode-delugedspdriverschain)):
 its Coefficients and State are built from the parts' `CoefficientsT<V>` and `StateT<V>`, so `Poly<Chain<…>, N>` steps
 the whole voice once per frame on a `Pack`, and `set_lane` and `get_lane` move one lane part by part. A moded part's
 mode sits beside the parts, shared by every lane.
@@ -1750,7 +1749,7 @@ host-only spec (`tests/unit/dsp/mi_physical_reference_spec.cpp`) holds them to t
 
 M band-pass modes per copy, each fp::Svf's section (through `svf_tick`, so it rounds as `Svf` does) at its own
 frequency and Q, its band-pass added into left and right through its own two gains, in mode order. A processor with a
-stereo output (`StereoOf<V>`).
+stereo output (`StereoPair<V>`).
 
 - **Placements.** `Mono<ModalBank<64>>` is one 64-mode resonator. `Poly<ModalBank<64>, 4>` is four, lanes as voices.
   `Bank<ModalBank<16>, 4, mix::Sum>` is one 64-mode resonator with lanes as modes, mode i in lane i mod 4
@@ -1839,8 +1838,8 @@ order with masks (`float/math/events.h`: `both`, `either`, `event_time`), so the
 each is corrected by a polyBLEP placed at its time (`float/math/blep.h`, `osc/reset_blep.h`).
 
 **Division and roots.** `Pack<f32, N>` has no division: per-sample reciprocals use `reciprocal` and reciprocal square
-roots `rsqrt` (`core/pack_f32.h`), NEON's estimate refined by two Newton steps, with exact scalar emulations of
-VRECPE/VRECPS and VRSQRTE/VRSQRTS (`core/recip_estimate.h`, held to the instructions by
+roots `rsqrt` (`vector/pack_f32.cppm`), NEON's estimate refined by two Newton steps, with exact scalar emulations of
+VRECPE/VRECPS and VRSQRTE/VRSQRTS (`vector/recip_estimate.cppm`, held to the instructions by
 `tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp`), so a host and every lane take the device's value.
 Sines are `sine_unit` (`float/math/sine.h`), an odd degree-9 polynomial on a quarter period, within 2e-6.
 
@@ -1996,7 +1995,7 @@ energy points) within 2 %, octave-band spectrum within 1 dB; the FM drum's decay
 
 Each oscillator is a **stateful generator** that owns its phase:
 
-- `Phasor` (`core/phasor.h`): the phase accumulator (`advance()`, `seek()`,
+- `Phasor` (`deluge.dsp.core:phasor`): the phase accumulator (`advance()`, `seek()`,
   `set_increment()`), the single home for phase state.
 - `fixed::sine`: the sine kernel.
 - `TableOscillator`: holds the table as a raw pointer and its magnitude; `render()` is the synth's exact table gather and interpolation.
@@ -2145,8 +2144,8 @@ These are the reference blocks that later rewrites compose rather than re-derive
 - **`dry_wet_blend` / `DryWetBlend`** (`mix/dry_wet.h`): the dry/wet crossfade. The filters' fade runs it; the
   compressor's `BLEND` step writes the same arithmetic with the dry level taken once per configure, pointing at it.
   `FULL_WET` returns the wet sample unchanged, because the blend at `Q<31>::max()` is not an identity.
-- **`wrapping_add` / `wrapping_sub`** (`core/wrapping.h`): raw-word add and subtract with two's-complement wrap,
-  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`core/fixed_point.h`).
+- **`wrapping_add` / `wrapping_sub`** (`deluge.dsp.core:wrapping`): raw-word add and subtract with two's-complement wrap,
+  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`).
 - **The tables** (`tables/`): `kSineSmall` (one turn of sine, Q15, 257 entries with the wrap) and `kDecaySmall4` /
   `kDecaySmall8` (the decay curves, UQ16), `constexpr` arrays the DSP library owns. The control-rate sine, the real DFT, the
   sine band and the decay lookups read them.
@@ -2211,7 +2210,7 @@ memory.
     `Stereo<Svf>`, and `Stereo<HighPassLadder>` or `Stereo<Svf>`. A change of family rebuilds the member with a
     zero State.
   - **Blocks.** A stereo block runs the wrapper over its frames. A mono block runs lane 0 alone through `render_lane`
-    ([`Linked`](#linkedk-n-corelinkedh)), so the one object keeps both channels' state across a voice's mono and stereo
+    ([`Linked`](#linkedk-n-delugedspdriverslinked)), so the one object keeps both channels' state across a voice's mono and stereo
     blocks.
   - **The fades.** Each slot's fade is a `Mono<FadeInMono>` held beside the union, not inside it. A family change
     mid-fade rebuilds the filter and leaves the fade running, with nothing to copy.
@@ -2598,8 +2597,8 @@ gates:
   has `Settings`, `Coefficients` and `State`, not the legacy class's members and
   verbs.
 - Are constants and bit-exactness quirks named?
-- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`core/fixed_point.h`, and their
-  `QVec` forms in `core/fixed_point_neon.h`), or `wrapping_add` / `wrapping_sub` (`core/wrapping.h`) on raw words, because
+- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`, and their
+  `QVec` forms in `vector/fixed_point.cppm`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on raw words, because
   signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling back from Q30, a
   feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
 - Are there callback sinks, raw-pointer heads, out-parameters, or globals? (Noise
@@ -2611,7 +2610,7 @@ gates:
   block-staged arithmetic (the delay's tape I/O) a staged kernel's `process`,
   wrapped by `Mono` or `Stereo`, and a block-rate signal a control kernel's
   `advance`, wrapped by `Control` (see
-  [Kernels](#kernels-corekernelh-coremodeh)).
+  [Kernels](#kernels-delugedspcorekernel-mode)).
 - Are there public verbs beyond `render`, `render_block`, `configure`,
   `coefficients`, `reset`, `advance` and `on`, other than accessors?
 - Is there a per-sample branch on mode, where a per-block policy belongs?
@@ -2635,7 +2634,7 @@ gates:
 - Is a `std::array` read on a per-step path? Its accessors inline only if the
   app's inliner judges them cheap enough. An Argon load that
   returns a `std::array` of vectors (an interleaved stereo load) goes through
-  `detail::to_stereo` (`core/stereo_vector.h`), a `__builtin_bit_cast`, as
+  `detail::to_stereo` (`vector/stereo.cppm`), a `__builtin_bit_cast`, as
   `Mono` does; any other such result is bit-cast the same way. A
   kernel's own arrays (taps, a history, a window) are `std::array`s, read by
   subscript or through a pointer taken once per step.
@@ -2667,11 +2666,11 @@ gates:
   shared blocks are padded, with a `static_assert` that no two are a 1 KB
   multiple apart, so their figures do not depend on where the linker puts them.
 - Do two or more kernels run back to back over one buffer, each a pass of its
-  own? Chain them (`Chain`, with `Pinned` for a part whose mode never varies),
+  own? Chain them (`Chain`, with `WithMode` for a part whose mode never varies),
   unless a part must run alone (see
-  [`Chain` and `Pinned`](#chain-and-pinned-corechainh)), and bench the chain
+  [`Chain` and `WithMode`](#chain-and-withmode-delugedspdriverschain)), and bench the chain
   against its passes.
 - Does each new use of `Linked` have a bench case at its N? Does a kernel opt in to
   op-major without a probe showing its op-major loop beating lane by lane, or a
   `Pack` specialisation lane by lane cannot reach? See
-  [`Linked<K, N>`](#linkedk-n-corelinkedh).
+  [`Linked<K, N>`](#linkedk-n-delugedspdriverslinked).

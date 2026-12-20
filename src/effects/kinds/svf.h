@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/param_ramp.h"
 #include "effects/kinds/kind_support.h"
@@ -32,6 +30,8 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief deluge.fx.svf: fp::Svf as a slot kind, stereo, its coefficients gliding across a block.

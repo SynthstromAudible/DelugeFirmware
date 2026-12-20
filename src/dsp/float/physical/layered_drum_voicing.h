@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/chamberlin_svf.h"
 #include "dsp/float/physical/bore.h"
 #include "dsp/float/physical/feedback_comb.h"
 #include "dsp/float/physical/saturating_loop.h"
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The layered-drum voicing: the layered drum's knobs turned into its kernels' physical settings, once per
