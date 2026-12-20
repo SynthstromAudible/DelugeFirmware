@@ -2,8 +2,13 @@
 // the modulator's warp reads it, as its menu shows only then, and changing the type sets the patching up again so a
 // cable stops or starts acting at once.
 #include "CppUTest/TestHarness.h"
+#include "gui/menu_item/value_scaling.h"
 #include "instruments.h"
+#include "model/voice/paired_source_setup.h"
+#include "model/voice/physical_pool.h"
+#include "model/voice/voice.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "render_values.h"
 
 namespace {
 
@@ -131,8 +136,8 @@ TEST(WarperControlTests, ChangingAWarpersTypeSetsItsCablesUpAgain) {
 	CHECK_EQUAL(withFm, usableCables(world));
 }
 
-// A resonator reads its level (its damping), its ratio and its feedback (its stiffness or structure) at any value, and
-// the lowest damping rings longest: cables to them act with the level and feedback at their bottom
+// A resonator reads its level (its output level), its ratio and its feedback (its stiffness or structure) at any value:
+// cables to them act with the level and feedback at their bottom
 TEST(WarperControlTests, AResonatorsCablesActAtAnyLevel) {
 	Instruments world;
 	physicalSynth(world, AnalogWarpType::STRING, kLow);
@@ -154,7 +159,7 @@ TEST(WarperControlTests, AnOffResonatorTakesNoCables) {
 	}
 }
 
-// No resonator reads its modulator's pulse width
+// No resonator takes a cable to its modulator's pulse width
 TEST(WarperControlTests, AResonatorsPulseWidthTakesNoCable) {
 	Instruments world;
 	physicalSynth(world, AnalogWarpType::STRING, kUp);
@@ -180,4 +185,147 @@ TEST(WarperControlTests, ChangingAResonatorsTypeSetsItsCablesUpAgain) {
 
 	world.synth->setAnalogWarpType(0, AnalogWarpType::OFF, world.song);
 	CHECK_EQUAL(withOff, usableCables(world));
+}
+
+// A physical sound's routing: which of its resonators sound whatever their own exciters do, and what a voice keeps for
+// one whose exciter isn't part of the note
+TEST_GROUP(PhysicalRoutingTests){};
+
+namespace {
+// The synth in the physical mode with resonators @p first and @p second and @p routing
+void routedSynth(Instruments& world, AnalogWarpType first, AnalogWarpType second, PhysicalRouting routing) {
+	world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
+	world.synth->analogWarpTypes = {first, second};
+	world.synth->physicalRouting = routing;
+}
+
+// The stack the synth's clip is edited and played through
+ModelStackWithThreeMainThings* synthStack(Instruments& world, std::array<char, MODEL_STACK_MAX_SIZE>& memory) {
+	return world.stack(memory)
+	    ->addTimelineCounter(world.synth_clip)
+	    ->addOtherTwoThingsButNoNoteRow(world.synth, &world.synth_clip->paramManager);
+}
+} // namespace
+
+// Pairs feeds each resonator from its own exciter alone. Chain and Parallel feed a resonator from the other exciter, or
+// Chain's second from the first resonator, but for an OFF one, which only passes its own exciter out
+TEST(PhysicalRoutingTests, AResonatorIsNeededWhereTheRoutingFeedsItFromElsewhere) {
+	using enum AnalogWarpType;
+	Instruments world;
+	routedSynth(world, STRING, BELL, PhysicalRouting::PAIRS);
+	CHECK_FALSE(physicalResonatorNeeded(*world.synth, 0));
+	CHECK_FALSE(physicalResonatorNeeded(*world.synth, 1));
+	for (const PhysicalRouting routing : {PhysicalRouting::CHAIN, PhysicalRouting::PARALLEL}) {
+		routedSynth(world, STRING, BELL, routing);
+		CHECK_TRUE(physicalResonatorNeeded(*world.synth, 0));
+		CHECK_TRUE(physicalResonatorNeeded(*world.synth, 1));
+		routedSynth(world, OFF, DRUM, routing);
+		CHECK_FALSE(physicalResonatorNeeded(*world.synth, 0));
+		CHECK_TRUE(physicalResonatorNeeded(*world.synth, 1));
+		routedSynth(world, BAR, OFF, routing);
+		CHECK_TRUE(physicalResonatorNeeded(*world.synth, 0));
+		CHECK_FALSE(physicalResonatorNeeded(*world.synth, 1));
+	}
+	// Another mode's sound has no resonators, whatever it holds
+	routedSynth(world, STRING, BELL, PhysicalRouting::PARALLEL);
+	world.synth->setSynthMode(SynthMode::VIRTUAL_ANALOG, world.song);
+	world.synth->analogWarpTypes = {STRING, BELL};
+	CHECK_FALSE(physicalResonatorNeeded(*world.synth, 0));
+	CHECK_FALSE(physicalResonatorNeeded(*world.synth, 1));
+}
+
+// Switching into the physical mode leaves both resonators undamped, their modulators' pulse widths at their menus'
+// bottom, and at full level, their modulators' levels at 50: so its first note rings as long as it can, as loud as a
+// resonator was before it had a level
+TEST(PhysicalRoutingTests, SwitchingIntoThePhysicalModeLeavesTheResonatorsUndampedAtFullLevel) {
+	Instruments world;
+	PatchedParamSet& set = *world.synth_clip->paramManager.getPatchedParamSet();
+	for (const int32_t p : {LOCAL_MODULATOR_0_PHASE_WIDTH, LOCAL_MODULATOR_1_PHASE_WIDTH, LOCAL_MODULATOR_0_VOLUME,
+	                        LOCAL_MODULATOR_1_VOLUME}) {
+		set.params[p].setCurrentValueBasicForSetup(0);
+	}
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	CHECK(world.synth->changeSynthMode(SynthMode::PHYSICAL, world.song, synthStack(world, memory)) == Error::NONE);
+	for (const int32_t p : {LOCAL_MODULATOR_0_PHASE_WIDTH, LOCAL_MODULATOR_1_PHASE_WIDTH}) {
+		CHECK_EQUAL(kMinMenuRelativeValue, computeCurrentValueForPan(world.ofSynth(p)));
+		// A voice reads it as −1, the bottom of a hybrid param's final values: no damping
+		CHECK_EQUAL(-(1 << 30), render_values::patched(*world.synth, world.synth_clip->paramManager, p));
+	}
+	for (const int32_t p : {LOCAL_MODULATOR_0_VOLUME, LOCAL_MODULATOR_1_VOLUME}) {
+		CHECK_EQUAL(kMaxMenuValue, computeCurrentValueForStandardMenuItem(world.ofSynth(p)));
+		// A voice reads it as level 1
+		CHECK_EQUAL(static_cast<int32_t>(paired_source_setup::kFullLevel),
+		            render_values::patched(*world.synth, world.synth_clip->paramManager, p));
+	}
+}
+
+// In Parallel, a resonator whose exciter is silent (its osc's volume at 0) still sounds, fed by the other exciter: its
+// source gets the note's pitch, though it stays inactive, its exciter no part of the note
+TEST(PhysicalRoutingTests, AResonatorOnlySourceGetsItsPitchAndStaysInactive) {
+	Instruments world;
+	routedSynth(world, AnalogWarpType::STRING, AnalogWarpType::BAR, PhysicalRouting::PARALLEL);
+	world.synth_clip->paramManager.getPatchedParamSet()
+	    ->params[params::LOCAL_OSC_B_VOLUME]
+	    .setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::min());
+	auto* voice = create<Voice>(*world.synth);
+	voice->noteCodeAfterArpeggiation = 60;
+	for (VoiceUnisonPartSource& source : voice->unisonParts[0].sources) {
+		source.active = false;
+		source.phaseIncrementStoredValue = 0;
+	}
+	voice->unisonParts[0].sources[0].active = true;
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	voice->calculatePhaseIncrements(synthStack(world, memory)->addSoundFlags());
+	const VoiceUnisonPartSource& exciter = voice->unisonParts[0].sources[0];
+	const VoiceUnisonPartSource& resonatorOnly = voice->unisonParts[0].sources[1];
+	const bool exciterActive = exciter.active;
+	const uint32_t exciterIncrement = exciter.phaseIncrementStoredValue;
+	const bool resonatorActive = resonatorOnly.active;
+	const uint32_t resonatorIncrement = resonatorOnly.phaseIncrementStoredValue;
+	voice->~Voice();
+	delugeDealloc(voice);
+	CHECK_TRUE(exciterActive);
+	CHECK(exciterIncrement != 0);
+	CHECK_FALSE(resonatorActive);
+	CHECK(resonatorIncrement != 0);
+	CHECK_EQUAL(exciterIncrement, resonatorIncrement); // neither osc is transposed
+}
+
+// A note in Parallel asks for the line of a string only the other exciter feeds, its own osc's volume at 0, as for an
+// active source, and takes it, though the source stays inactive
+TEST(PhysicalRoutingTests, ANoteTakesTheLineOfAStringOnlyTheRoutingFeeds) {
+	Instruments world;
+	routedSynth(world, AnalogWarpType::BAR, AnalogWarpType::STRING, PhysicalRouting::PARALLEL);
+	world.synth_clip->paramManager.getPatchedParamSet()
+	    ->params[params::LOCAL_OSC_B_VOLUME]
+	    .setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::min());
+	auto* voice = create<Voice>(*world.synth);
+	voice->noteCodeAfterArpeggiation = 60;
+	for (VoiceUnisonPartSource& source : voice->unisonParts[0].sources) {
+		source.active = false;
+	}
+	voice->unisonParts[0].sources[0].active = true; // as Voice::noteOn() sets them, before the pitches
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	voice->calculatePhaseIncrements(synthStack(world, memory)->addSoundFlags());
+	const PhysicalVoiceMemory::SourceRequests requests = physicalSourceRequests(*world.synth, voice->unisonParts[0]);
+	const bool prepared = voice->physical_.prepare(requests) == 1;
+	const bool stringLine = voice->physical_.line(0, 1) != nullptr;
+	const bool barLine = voice->physical_.line(0, 0) != nullptr;
+	const bool resonatorOnlyActive = voice->unisonParts[0].sources[1].active;
+	voice->~Voice();
+	delugeDealloc(voice);
+	// The lines and part go back to the pools' spares: free them, as once no physical sound's left
+	const uint32_t later = AudioEngine::audioSampleTimer + PhysicalPool::kSpareLingerSamples;
+	stringLinePool().maintain(false, later);
+	physicalPartPool().maintain(false, later);
+
+	CHECK_TRUE(requests[0].active);
+	CHECK_FALSE(requests[0].stringSelected);
+	CHECK_TRUE(requests[1].active);
+	CHECK_TRUE(requests[1].stringSelected);
+	CHECK(requests[1].baseIncrement != 0);
+	CHECK_TRUE(prepared);
+	CHECK_TRUE(stringLine);
+	CHECK_FALSE(barLine);
+	CHECK_FALSE(resonatorOnlyActive);
 }

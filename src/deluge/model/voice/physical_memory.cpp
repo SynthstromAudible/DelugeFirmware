@@ -56,7 +56,8 @@ int32_t PhysicalVoiceMemory::prepare(const SourceRequests& requests) {
 	Part& part = parts_[0];
 	for (int32_t source = 0; source < 2; source++) {
 		const SourceRequest& request = requests[source];
-		part.selectedStrings[source] = request.stringSelected;
+		// A string whose source isn't asked for isn't in use, so selectString() takes it a line once it comes to be
+		part.selectedStrings[source] = request.active && request.stringSelected;
 		const bool wantsLine = request.active && request.stringSelected && request.baseIncrement != 0
 		                       && request.baseIncrement < 0x80000000u;
 		if (wantsLine && part.lines[source] == nullptr) {

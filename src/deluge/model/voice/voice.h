@@ -193,3 +193,8 @@ private:
 	void setupPorta(const Sound& sound);
 	int32_t combineExpressionValues(const Sound& sound, int32_t expressionDimension) const;
 };
+
+/// What a physical @p sound's note asks of its PhysicalVoiceMemory at its start, from its unison part @p part once its
+/// sources' activity and pitches are worked out: each source whose exciter is part of the note, or whose resonator the
+/// routing feeds from elsewhere (physicalResonatorNeeded()), at its pitch, and its string. In voice_physical.cpp
+PhysicalVoiceMemory::SourceRequests physicalSourceRequests(const Sound& sound, const VoiceUnisonPart& part);

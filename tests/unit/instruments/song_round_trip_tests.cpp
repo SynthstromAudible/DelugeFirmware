@@ -408,3 +408,53 @@ TEST(SongRoundTripTests, AnOldSongsAutomationSelectionIsRenumbered) {
 		CHECK_EQUAL(c.now, id);
 	}
 }
+
+namespace {
+
+// The synth's routing after a save and load of @p world's song, with @p edit applied to the saved text between them
+template <class Edit>
+PhysicalRouting routingAfterLoad(Instruments& world, Edit edit) {
+	std::string text = save(*world.song);
+	edit(text);
+	Song* loaded = load(text);
+	auto* synth = static_cast<SoundInstrument*>(clipFor(*loaded, OutputType::SYNTH)->output);
+	const bool physical = synth->synthMode == SynthMode::PHYSICAL;
+	const PhysicalRouting routing = synth->physicalRouting;
+	loaded->~Song();
+	delugeDealloc(loaded);
+	CHECK_TRUE(physical);
+	return routing;
+}
+
+} // namespace
+
+// A physical synth's routing loads back as saved
+TEST(SongRoundTripTests, APhysicalSynthsRoutingLoadsBackAsSaved) {
+	for (const PhysicalRouting routing : {PhysicalRouting::CHAIN, PhysicalRouting::PARALLEL, PhysicalRouting::PAIRS}) {
+		Instruments world;
+		world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
+		world.synth->physicalRouting = routing;
+		CHECK_TRUE(routingAfterLoad(world, [](std::string&) {}) == routing);
+	}
+}
+
+// A physical synth saved without a routing, from before there was one, or with one this firmware doesn't know, loads
+// as Pairs
+TEST(SongRoundTripTests, APhysicalSynthWithoutAKnownRoutingLoadsAsPairs) {
+	for (char const* replacement : {"", "routing=\"spiral\""}) {
+		Instruments world;
+		world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
+		world.synth->physicalRouting = PhysicalRouting::CHAIN;
+		const PhysicalRouting routing =
+		    routingAfterLoad(world, [&](std::string& text) { replaceOnce(text, "routing=\"chain\"", replacement); });
+		CHECK_TRUE(routing == PhysicalRouting::PAIRS);
+	}
+}
+
+// A sound in another mode writes no routing, whatever it holds
+TEST(SongRoundTripTests, AVirtualAnalogSynthWritesNoRouting) {
+	Instruments world;
+	world.synth->setSynthMode(SynthMode::VIRTUAL_ANALOG, world.song);
+	world.synth->physicalRouting = PhysicalRouting::PARALLEL;
+	CHECK_EQUAL(std::string::npos, save(*world.song).find("routing=\""));
+}

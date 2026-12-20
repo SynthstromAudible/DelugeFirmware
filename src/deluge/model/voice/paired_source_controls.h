@@ -55,7 +55,7 @@ enum class WarperControl : uint8_t {
 
 /// Whether a warper of type @p type reads @p control, as the engines have it: FM and ring read a sine's ratio, depth
 /// and feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
-/// that starts where its retrigger phase says. A resonator reads its ratio, its damping and its stiffness or structure
+/// that starts where its retrigger phase says. A resonator reads its ratio, its level and its stiffness or structure
 /// (physical/part.h). A resonator has no wave of its own, so it has no retrigger phase. A new warp type fails the build
 /// here (-Werror=switch) until its row is filled in
 constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
@@ -141,6 +141,37 @@ inline AnalogWarpType stringToWarpType(char const* string) {
 	return AnalogWarpType::FM;
 }
 
+/// Which of a physical sound's exciters feed which of its resonators (the Mod 2 destination menu in the physical mode).
+/// Its values are physical::Routing's (voice_physical.cpp checks). Saved as physicalRoutingToString()
+enum class PhysicalRouting : uint8_t {
+	PAIRS,    ///< Each exciter into its own resonator
+	CHAIN,    ///< Both exciters into resonator 1, which sounds through resonator 2
+	PARALLEL, ///< Both exciters into both resonators
+};
+
+constexpr char const* physicalRoutingToString(PhysicalRouting routing) {
+	switch (routing) {
+	case PhysicalRouting::PAIRS:
+		return "pairs";
+	case PhysicalRouting::CHAIN:
+		return "chain";
+	case PhysicalRouting::PARALLEL:
+		return "parallel";
+	}
+	return "pairs";
+}
+
+/// The routing @p string names, and Pairs for anything else
+inline PhysicalRouting stringToPhysicalRouting(char const* string) {
+	if (!strcmp(string, "chain")) {
+		return PhysicalRouting::CHAIN;
+	}
+	if (!strcmp(string, "parallel")) {
+		return PhysicalRouting::PARALLEL;
+	}
+	return PhysicalRouting::PAIRS;
+}
+
 /// The most a modulator's ratio goes to, in hundredths
 inline constexpr int32_t kMaxWarpRatio = 3200;
 
@@ -204,3 +235,10 @@ PairedSourceBlock virtualAnalogBlock(const Sound& sound);
 
 /// The same for a physical sound (voice_physical.cpp): its exciters for models, its resonators for warp types
 PairedSourceBlock physicalBlock(const Sound& sound);
+
+/// Whether @p sound's resonator @p s sounds whatever its own exciter does, fed by the other exciter or by resonator 1
+/// (voice_physical.cpp): in a physical sound whose routing isn't Pairs, any resonator that isn't OFF. Chain with one
+/// resonator OFF hears the other alone, and an OFF resonator only passes its own exciter out, so neither needs anything
+/// of its source. A needed resonator's source has its pitch, its state and its string line while its exciter isn't
+/// part of the note
+bool physicalResonatorNeeded(const Sound& sound, int32_t s);

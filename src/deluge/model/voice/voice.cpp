@@ -430,20 +430,11 @@ activenessDetermined:
 		}
 	}
 
-	// Take the part and the lines this note's strings need now. Rendering takes one more line only if a held source is
-	// switched to String (PhysicalVoiceMemory::selectString()). This must come after source activity and base pitch are
-	// known: the requests read source.active and phaseIncrementStoredValue.
+	// Take the part and the lines this note's strings need now. Rendering takes one more line only if a held source's
+	// string comes into use (PhysicalVoiceMemory::selectString()). This must come after source activity and base pitch
+	// are known: the requests read source.active and phaseIncrementStoredValue.
 	if (synth_mode::usesPhysicalModels(sound.synthMode)) {
-		PhysicalVoiceMemory::SourceRequests requests{};
-		for (int32_t s = 0; s < kNumSources; s++) {
-			const VoiceUnisonPartSource& source = unisonParts[0].sources[s];
-			requests[s].stringSelected = sound.analogWarpTypes[s] == AnalogWarpType::STRING;
-			if (source.active) {
-				requests[s].active = true;
-				requests[s].baseIncrement = source.phaseIncrementStoredValue;
-			}
-		}
-		physical_.prepare(requests);
+		physical_.prepare(physicalSourceRequests(sound, unisonParts[0]));
 		if (resetEnvelopes) {
 			physical_.retrigger();
 		}
@@ -570,15 +561,29 @@ void Voice::calculatePhaseIncrements(ModelStackWithSoundFlags* modelStack) {
 
 	int32_t noteCodeWithMasterTranspose = noteCodeAfterArpeggiation + sound.transpose;
 
+	// A physical source's pitch is worked out whether its exciter's part of the note or not: a resonator the routing
+	// feeds from elsewhere (physicalResonatorNeeded()) renders at it, from the note's start or from a routing change
+	// while it's held. The source stays inactive. Too high, its pitch is 0, which renders nothing
+	const bool physical = synth_mode::usesPhysicalModels(sound.synthMode);
+
 	for (int32_t s = 0; s < kNumSources; s++) {
 
-		if (!noteLocks.sourceEverActive(modelStack, s)) { // Sets all unison parts inactive by default
+		const bool everActive = noteLocks.sourceEverActive(modelStack, s);
+		if (!everActive && !physical) { // Sets all unison parts inactive by default
 
 makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 			for (int32_t u = 0; u < sound.numUnison; u++) {
 				unisonParts[u].sources[s].active = false;
+				if (physical) {
+					unisonParts[u].sources[s].phaseIncrementStoredValue = 0;
+				}
 			}
 			continue;
+		}
+		if (!everActive) {
+			for (int32_t u = 0; u < sound.numUnison; u++) {
+				unisonParts[u].sources[s].active = false; // its resonator alone, if anything
+			}
 		}
 
 		Source* source = &sound.sources[s];
@@ -1280,9 +1285,8 @@ skipAutoRelease: {}
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
 
-				// The virtual analog and physical engines read a warper's level themselves (as its colour), so they
-				// skip this ramp. Virtual analog ramps the level across the block itself; physical takes the block's
-				// current value.
+				// The virtual analog and physical engines read a warper's level themselves (as its colour, and as a
+				// resonator's output level), so they skip this ramp. Each ramps it across the block itself.
 				if (modulatorsActive[m] && !synth_mode::hasPairedSources(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
