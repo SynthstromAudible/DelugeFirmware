@@ -93,16 +93,14 @@ STEM_EXPORT_PROCESS_CALLS = (
     "stopStemExportProcess",
     "abortStemExportProcess",
 )
-# The `scenes-no-legacy-waveform` row's alternative, named here for the same reason
-# `ROOT_UI_GLOBALS` is: `--audit-symbols` checks it is a global the source really declares, from its
-# `extern` declaration: `extern WaveformRenderer waveformRenderer` (`gui/waveform/waveform_renderer.h`).
+# The `scenes-no-legacy-waveform` row's alternative: legacy's waveform renderer, which drew into `PadLEDs`'
+# images. It is gone (`gui-gaps-transitions` keeps it out of `src` and `tests`), so `--audit-symbols` no
+# longer audits it; this row stays so the scenes and the toolkit never grow one back.
 #
 # The waveform's arithmetic (columns, peaks, scroll and zoom) is `src/ui/views/waveform/`'s, and its scan is
-# `model/sample/waveform_scan.h`'s, both of which `src/ui/scenes` may reach; the drawing into `PadLEDs`'
-# images stays in `gui/waveform/waveform_renderer.h`, which the scenes layer draws around through
-# `ui/widgets/grid/`. This row is what keeps the split split. It is a SYMBOL row for the same reason
-# `scenes-no-root-ui` is: `scenes-includes-gui` already forbids the header, so the way a regression
-# would actually be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
+# `model/sample/waveform_scan.h`'s, both of which `src/ui/scenes` may reach; the scenes draw it through
+# `ui/widgets/grid/`. It is a SYMBOL row for the same reason `scenes-no-root-ui` is: the way a regression
+# would be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
 LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
 # The legacy HID OUTPUT DRIVERS the `scenes-no-legacy-hid-drivers` row forbids -- the five
 # spellings by which legacy code lights an LED, arms a UI timer, or asks for a redraw. Named
@@ -1186,6 +1184,31 @@ RULES = [
         "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (
+        # The pad driver keeps no clip transition, zoom, scroll or fade of its own, and no waveform renderer draws
+        # into it: the shell plays them all.
+        "gui-gaps-transitions",
+        "src/**",
+        "symbol",
+        r"\b(session_transitions|WaveformRenderer|waveformRenderer|renderExplodeAnimation|renderClipExpandOrCollapse|renderAudioClipExpandOrCollapse|animatedRowGoingTo|explodeAnimationTargetUI|renderFade|recordTransitionBegin|getTransitionProgress|transitionTakingPlaceOnRow|renderZoom|renderNoteRowExpandOrCollapse|waveformColumns|sessionTransitionRow|padsIntoTransitionStore)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        # The tests' side, less the oracles that transcribe the legacy functions by name.
+        "gui-gaps-transitions",
+        (
+            "tests/**",
+            "tests/unit/ui/gfx/tween_oracle.h",
+            "tests/unit/ui/gfx/tween_spec.cpp",
+            "tests/unit/ui/gfx/clip_transition_spec.cpp",
+            "tests/unit/ui/gfx/contract_spec.cpp",
+            "tests/unit/ui/widgets/row_collapse_spec.cpp",
+            "tests/unit/ui/widgets/waveform_grid_spec.cpp",
+        ),
+        "symbol",
+        r"\b(session_transitions|WaveformRenderer|waveformRenderer|renderExplodeAnimation|renderClipExpandOrCollapse|renderAudioClipExpandOrCollapse|animatedRowGoingTo|explodeAnimationTargetUI|renderFade|recordTransitionBegin|getTransitionProgress|transitionTakingPlaceOnRow|renderZoom|renderNoteRowExpandOrCollapse|waveformColumns|sessionTransitionRow|padsIntoTransitionStore)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
         # The type LEDs a track's type change leaves are an outcome the engine host presents through the Indicators
         # port: nothing calls a forwarder for them.
         "gui-gaps-output-blink",
@@ -1384,7 +1407,6 @@ def load_baseline() -> dict[tuple[str, str], int]:
 # from). `--audit-symbols` reads each directory and checks each name really appears there.
 AUDITED_SYMBOLS = (
     ("scenes-no-root-ui", (*ROOT_UI_GLOBALS, *UI_STACK_CALLS), "src/deluge/gui"),
-    ("scenes-no-legacy-waveform", LEGACY_WAVEFORM_GLOBALS, "src/deluge/gui/waveform"),
     (
         "scenes-no-stem-export-process",
         STEM_EXPORT_PROCESS_CALLS,

@@ -987,22 +987,6 @@ private:
 	bool forwarding_ = false;
 };
 
-/// @brief A root scene's pads, @p pads, into the transition store from row @p first on: every lit pad occupied, the
-///        sidebar's occupancy as `PadLEDs` reads it. Row `kDisplayHeight` on is what a fade ends on.
-inline void padsIntoTransitionStore(const deluge::ui::gfx::grid::PadGrid& pads, int32_t first) {
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		deluge::ui::gfx::Color* const row = PadLEDs::imageStore[first + y];
-		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[first + y];
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-		}
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != deluge::ui::gfx::Color{} ? 64 : 0;
-		}
-		PadLEDs::refreshSidebarOccupancy(row, occupancy);
-	}
-}
-
 /// @brief Gold knob @p which's turn by @p offset handed to the root scene, whichever UI is current: for a root whose
 ///        own editor claims the gold knobs ahead of the shared ones.
 /// @return Whether the root scene took it.

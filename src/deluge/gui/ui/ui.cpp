@@ -420,7 +420,7 @@ void doAnyPendingGridRendering() {
 	}
 
 	bool horizontalScroll = currentUIMode == UI_MODE_HORIZONTAL_SCROLL;
-	if (currentUIMode == UI_MODE_HORIZONTAL_ZOOM || (horizontalScroll && PadLEDs::horizontal::isSidebarScrolling())) {
+	if (currentUIMode == UI_MODE_HORIZONTAL_ZOOM) {
 		return;
 	}
 	// Make a local copy of our instructions

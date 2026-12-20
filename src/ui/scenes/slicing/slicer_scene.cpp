@@ -687,7 +687,7 @@ void SlicerScene::render_pads(deluge::ui::widgets::grid::GridFrame& f) {
 	// and the 64-slot grid is four pages of 4x4 laid out by `(i % 4) + (i / 16) * 4`
 	// and `(i / 4) % 4`, which has no meaning at any other size. `drawColBar` centres
 	// its bars on `kDisplayHeight >> 1` too (`WaveformRenderer::drawColBar`,
-	// `gui/waveform/waveform_renderer.cpp`), not on whatever height it was handed -- so
+	// `origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`), not on whatever height it was handed -- so
 	// asking for exactly `kDisplayHeight` is what makes `views::grid::waveform`, whose bars centre on
 	// `f.bounds().h >> 1`, agree with it.
 	//

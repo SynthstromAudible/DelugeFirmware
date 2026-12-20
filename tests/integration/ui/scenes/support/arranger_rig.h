@@ -782,7 +782,6 @@ public:
 		nullifyUIs();
 		currentUIMode = UI_MODE_NONE;
 		uiTimerManager.unsetTimer(TimerName::MATRIX_DRIVER);
-		PadLEDs::explodeAnimationTargetUI = nullptr;
 		deluge::gui::ui::wireShellGuestServices();
 		changeRootUI(&arranger);
 	}

@@ -22,7 +22,6 @@
 ///        graphics routine the scene cannot take, what the code outside the view asks of it, and its transitions into
 ///        a clip's view and back.
 
-#include "board_layout.hpp"
 #include "gui/ui/shell_root_view.h"
 
 import std.compat;
@@ -98,12 +97,6 @@ void sessionEditNumRepeatsTilLaunch(int32_t offset);
 void sessionTransitionToViewForClip(Clip* clip = nullptr);
 /// @brief Back from the current clip's view (`transitionToSessionView`): the rows' collapse or the grid's implode.
 void sessionTransitionToSessionView();
-/// @brief A transition back has ended (`finishedTransitioningHere`): the session the root, fading in from the store.
-void sessionFinishedTransitioningHere();
-/// @brief The rows layout's row @p yDisplay as the session draws it, into @p row and @p occupancy (`renderRow`, for
-///        the audio clip's collapse onto it).
-void sessionTransitionRow(uint8_t yDisplay, deluge::ui::gfx::Color row[kDisplayWidth + kSideBarWidth],
-                          uint8_t occupancy[kDisplayWidth + kSideBarWidth]);
 /// @brief Where @p clip scrolls to for @p overviewScroll at @p xZoom: its last screen at most (`getClipLocalScroll`).
 [[nodiscard]] uint32_t sessionClipLocalScroll(Clip* clip, uint32_t overviewScroll, uint32_t xZoom);
 /// @}

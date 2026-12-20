@@ -170,10 +170,10 @@ uint32_t tween_cadence_ms(ActiveTween::Kind kind) {
 		return 50;
 	case ActiveTween::Kind::ScrollH:
 		// `horizontal::renderScroll` re-arms at `UI_MS_PER_REFRESH_SCROLLING`
-		// (`hid/led/pad_leds.cpp`; 7 ms, `board_config.h`).
+		// (`origin/main:src/deluge/hid/led/pad_leds.cpp`; 7 ms, `board_config.h`).
 		return 7;
 	case ActiveTween::Kind::ScrollV:
-		// `vertical::renderScroll` (`hid/led/pad_leds.cpp`) re-arms no timer of its own
+		// `vertical::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) re-arms no timer of its own
 		// at all -- its caller drives each step directly. `UI_MS_PER_REFRESH` (50 ms) is this
 		// port's own choice for "how often to ask", not a legacy value; there is none to cite.
 		return 50;

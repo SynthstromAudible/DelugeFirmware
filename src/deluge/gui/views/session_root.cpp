@@ -288,11 +288,6 @@ using deluge::ui::scenes::session::session_scene;
 	return y >= kDisplayHeight ? -1 : y;
 }
 
-/// @brief The session's pads, as its scene draws them, into the transition store's row @p first onwards.
-void sessionPadsInto(int32_t first) {
-	deluge::gui::ui::padsIntoTransitionStore(session_scene().transition_pads(), first);
-}
-
 namespace services = deluge::ui::scenes::services;
 using deluge::gui::clip_view;
 using deluge::gui::clip_view_root;
@@ -511,24 +506,4 @@ void sessionTransitionToSessionView() {
 	spec.collapse = rowsCollapse(*clip, keyboard, toRow, false);
 	play_clip_transition(spec, UI_MODE_INSTRUMENT_CLIP_COLLAPSING, toSession());
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
-}
-
-void sessionFinishedTransitioningHere() {
-	currentUIMode = UI_MODE_ANIMATION_FADE;
-	PadLEDs::recordTransitionBegin(kFadeSpeed);
-	changeRootUI(&sessionView);
-	sessionPadsInto(kDisplayHeight); // what the fade goes to
-	PadLEDs::timerRoutine();
-}
-
-void sessionTransitionRow(uint8_t yDisplay, Color row[kDisplayWidth + kSideBarWidth],
-                          uint8_t occupancy[kDisplayWidth + kSideBarWidth]) {
-	if (yDisplay >= kDisplayHeight) {
-		return;
-	}
-	const deluge::ui::gfx::grid::PadGrid pads = session_scene().transition_pads();
-	for (int32_t x = 0; x < kDisplayWidth; ++x) {
-		row[x] = pads.at(static_cast<uint8_t>(x), yDisplay);
-		occupancy[x] = row[x] != Color{} ? 64 : 0;
-	}
 }
