@@ -52,11 +52,6 @@ extern "C" DelugeTier deluge_tier_current() noexcept {
 void AudioEngine::retireModel(deluge::project::RetireLink* link) noexcept {
 	link->destroy(link);
 }
-// The firmware's panic, reached by RenderingDrums' misuse checks: a stress run that hits one fails loudly.
-extern "C" void freezeWithError(char const* errmsg) {
-	std::fprintf(stderr, "freezeWithError(%s)\n", errmsg);
-	std::abort();
-}
 
 namespace deluge::memory {
 void* alloc_fast(std::size_t size, std::size_t) {

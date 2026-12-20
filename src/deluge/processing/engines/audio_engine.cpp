@@ -119,6 +119,9 @@
 #include <libdeluge/scheduler.h>
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
@@ -364,9 +367,7 @@ void pushOrOverflow(const RetireRequest& r) {
 /// (the song swap, if it ever runs there) would need its own render-to-interaction handover of the destroy; that is
 /// left to the Song/Clip deletion work, and until then it freezes rather than corrupt the list.
 void handOver(RetireRequest r, void* object, void (*destroy)(void*)) {
-	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
-		FREEZE_WITH_ERROR("E473");
-	}
+	deluge::contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E473"_f);
 	const bool renderHasRun = renderDomain_.audio_epoch() != 0;
 	if (!renderHasRun) {
 		letGo(r);
@@ -398,9 +399,7 @@ void reserveRetirements(size_t count) {
 }
 
 void retireMemory(void* object, void (*destroy)(void*)) {
-	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
-		FREEZE_WITH_ERROR("E473");
-	}
+	deluge::contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E473"_f);
 	if (renderDomain_.audio_epoch() == 0) {
 		destroy(object);
 		return;
@@ -2496,9 +2495,9 @@ void retire(Clip* clip) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 #if ALPHA_OR_BETA_VERSION
-	if (clip->type == ClipType::AUDIO && static_cast<AudioClip*>(clip)->recorder != nullptr) {
-		FREEZE_WITH_ERROR("i001"); // Trying to diversify Qui's E278
-	}
+	// Trying to diversify Qui's E278
+	deluge::contract::check(!(clip->type == ClipType::AUDIO && static_cast<AudioClip*>(clip)->recorder != nullptr),
+	                        "i001"_f);
 #endif
 	// The references the interaction tier itself reads and writes are cleared here, at once, as ~Clip() used to: no
 	// handler that runs before the render's next block may see the retired (detached, possibly output-less) clip as
@@ -2530,9 +2529,7 @@ void retire(Clip* clip) {
 }
 
 void retire(Song* song) {
-	if (song == currentSong) {
-		FREEZE_WITH_ERROR("E472");
-	}
+	deluge::contract::check(song != currentSong, "E472"_f);
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// As retire(Clip*): the gold knobs' focus may still be on the old song (an armed swap on the render only asks for
@@ -2565,14 +2562,10 @@ void retire(Song* song) {
 void awaitRetired() {
 	// Only the interaction tier may wait here: from the render, a single-executor host's inline drive would re-enter
 	// the render. The same code as a retire from the wrong tier.
-	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
-		FREEZE_WITH_ERROR("E473");
-	}
+	deluge::contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E473"_f);
 	// Inside an AudioExcludedSection the render cannot run a block (on host it waits for the section's lock; on the
 	// device the section masks its interrupt), so waiting for it would never end.
-	if (deluge_audio_excluded_depth() != 0) {
-		FREEZE_WITH_ERROR("E460");
-	}
+	deluge::contract::check(deluge_audio_excluded_depth() == 0, "E460"_f);
 	// The render is the higher tier: waiting on it here is allowed, and runs no other interaction task, so whatever
 	// the caller left in between (currentSong null during a stopped-clock load) is never seen by one.
 	const double start = getSystemTime();
@@ -2594,7 +2587,7 @@ void awaitRetired() {
 			             retireOverflow.size());
 			std::fflush(stderr);
 #endif
-			FREEZE_WITH_ERROR("E474");
+			deluge::contract::fail("E474"_f);
 		}
 		deluge_audio_await_block();
 		reclaimRetired();

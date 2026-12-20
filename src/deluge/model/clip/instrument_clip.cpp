@@ -19,7 +19,6 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "base/function_ref.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -125,6 +124,9 @@ import std.compat;
 import deluge.midi.protocol;
 import deluge.music.key_change;
 import deluge.ui.gfx.color;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::ui::gfx::Color;
 
@@ -1823,7 +1825,7 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 			Error error = paramManager.setupMIDI();
 			if (error != Error::NONE) {
 				if (ALPHA_OR_BETA_VERSION) {
-					FREEZE_WITH_ERROR("E052");
+					deluge::contract::fail("E052"_f);
 				}
 				return error;
 			}
@@ -1981,16 +1983,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	    setInstrument(newInstrument, modelStack->song, newParamManager,
 		              favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here
 		                                                 // in changeInstrumentPreset() after all Drums matched up
-	if (error != Error::NONE) {
-		FREEZE_WITH_ERROR("E039");
-		// The clip has left its old instrument and failed to take the new one. Past a resumed freeze the audio tick
-		// stays held for the rest of the session rather than render that half-swapped state.
-		static std::optional<AudioEngine::AudioTickHold> heldAfterFailedSwap;
-		if (!heldAfterFailedSwap) {
-			heldAfterFailedSwap.emplace();
-		}
-		return error; // TODO: we'll need to get the old Instrument back...
-	}
+	deluge::contract::check(error == Error::NONE, "E039"_f);
 	if (carriedArp) {
 		if (ArpParamSet* arp = paramManager.getArpParamSet()) {
 			for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
@@ -2458,7 +2451,7 @@ Error InstrumentClip::undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimel
 
 			if (!success) {
 				if (ALPHA_OR_BETA_VERSION) {
-					FREEZE_WITH_ERROR("E229");
+					deluge::contract::fail("E229"_f);
 				}
 				return Error::BUG;
 			}
@@ -2552,7 +2545,7 @@ Error InstrumentClip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* mo
 
 		if (!paramManager.containsAnyMainParamCollections()) {
 			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E230");
+				deluge::contract::fail("E230"_f);
 			}
 			return Error::BUG;
 		}
@@ -3570,9 +3563,10 @@ bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 					// genuinely active voices could still reach the SoundDrum branch below on release. What actually
 					// guards that build is AudioEngine::retire()'s let-go, which kills a drum's voices
 					// unconditionally before it is ever destroyed.
-					if (ALPHA_OR_BETA_VERSION && noteRow->drum->type == DrumType::SOUND
-					    && static_cast<SoundDrum*>(noteRow->drum)->hasActiveVoices()) {
-						FREEZE_WITH_ERROR("E176");
+					if constexpr (ALPHA_OR_BETA_VERSION) {
+						deluge::contract::check(!(noteRow->drum->type == DrumType::SOUND
+						                          && static_cast<SoundDrum*>(noteRow->drum)->hasActiveVoices()),
+						                        "E176"_f);
 					}
 
 					Drum* drum = noteRow->drum;
@@ -3788,10 +3782,7 @@ NoteRow* InstrumentClip::find_row(deluge::project::NoteRowId row_id, int32_t* pl
 }
 
 int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
-	if (!noteRow) {
-		FREEZE_WITH_ERROR("E380");
-		return noteRowIndex; // If resumed, don't dereference NULL below
-	}
+	deluge::contract::check(noteRow, "E380"_f);
 	if (output->type == OutputType::KIT) {
 		return noteRowIndex;
 	}
@@ -3802,9 +3793,7 @@ int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
 
 NoteRow* InstrumentClip::getNoteRowFromId(int32_t id) {
 	if (output->type == OutputType::KIT) {
-		if (id < 0 || id >= std::ssize(noteRows)) {
-			FREEZE_WITH_ERROR("E177");
-		}
+		deluge::contract::check(!(id < 0 || id >= std::ssize(noteRows)), "E177"_f);
 		return &noteRows[id];
 	}
 
@@ -4367,7 +4356,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 						// If wasn't enough RAM, we're really in trouble
 						if (error != Error::NONE) {
-							FREEZE_WITH_ERROR("E011");
+							deluge::contract::fail("E011"_f);
 haveNoDrum:
 							thisNoteRow->drum = nullptr;
 							thisNoteRow->sync_kit_row();

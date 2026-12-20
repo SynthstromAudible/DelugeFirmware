@@ -188,7 +188,8 @@ fn link_closure(build_dir: &Path, archive: &Path) {
 }
 
 /// Re-adds the C and C++ runtime, which rustc's `-nodefaultlibs` leaves out, grouped for the
-/// libstdc++ ↔ libc ↔ libgcc cycle. glibc's libstdc++ brings libsupc++ with it.
+/// libstdc++ ↔ libc ↔ libgcc cycle. glibc's libstdc++ brings libsupc++ with it, and stdc++exp holds
+/// `std::stacktrace`, which a host contract violation prints (`src/base/contract/violation_host.cpp`).
 ///
 /// libstdc++ also goes out as a library, which rustc places before every link argument and so before the app's
 /// archives: the host app takes the C++ runtime's global `operator new`. The scenes spec library carries the app's
@@ -197,7 +198,7 @@ fn link_closure(build_dir: &Path, archive: &Path) {
 fn link_runtime() {
     println!("cargo:rustc-link-lib=dylib=stdc++");
     println!("cargo:rustc-link-arg=-Wl,--start-group");
-    for l in ["-lstdc++", "-lm", "-lc", "-lgcc"] {
+    for l in ["-lstdc++", "-lstdc++exp", "-lm", "-lc", "-lgcc"] {
         println!("cargo:rustc-link-arg={l}");
     }
     println!("cargo:rustc-link-arg=-Wl,--end-group");

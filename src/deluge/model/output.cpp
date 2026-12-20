@@ -16,7 +16,6 @@
  */
 
 #include "model/output.h"
-#include "base/panic.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
@@ -51,6 +50,9 @@
 #include "util/string.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 const deluge::project::DocOutput* Output::doc() const {
 	return model_ != nullptr && id_ ? model_->output_structure.find(*id_) : nullptr;
@@ -339,9 +341,7 @@ ParamManager* Output::getParamManager(Song* song) {
 	}
 	else {
 		ParamManager* paramManager = deluge::bridge::held_params(*this, nullptr);
-		if (!paramManager) {
-			FREEZE_WITH_ERROR("E170");
-		}
+		deluge::contract::check(paramManager, "E170"_f);
 		return paramManager;
 	}
 }
@@ -629,11 +629,11 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 		const std::optional<deluge::channel::OpenTakeInstance> take = deluge::channel::open_take_instance(*this);
 		if (!take || take->clip != activeClip) {
 			if (!take) {
-				FREEZE_WITH_ERROR("E261");
+				deluge::contract::fail("E261"_f);
 			}
 			else {
 				// Michael B got, in 3.2.0-alpha10. Possibly a general memory corruption thing?
-				FREEZE_WITH_ERROR("E262");
+				deluge::contract::fail("E262"_f);
 			}
 
 			// If resumed, don't touch (or dereference) the instance - that would corrupt the arrangement. Just stop

@@ -17,7 +17,6 @@
 
 #include "ui/controls/pages.h"
 
-#include "base/panic.h"
 #include "plugin/remote_controls_publisher.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/remote_controls.h"
@@ -32,6 +31,9 @@
 #include "ui/controls/page.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::ui::controls {
 
@@ -128,10 +130,7 @@ std::vector<Page> sound_cycle(uint8_t mode, const Publisher& publisher) {
 ChainView chain_view(const KnobFocus& focus, const project::FxChain* chain, uint8_t mode, const Publisher& publisher,
                      const PageSources& sources) {
 	// No reading is a caller that never set `PageSources::chain_view`: no chain page would follow its view.
-	if (sources.chain_view == nullptr) {
-		freezeWithError("E-chainview");
-		return {};
-	}
+	deluge::contract::check(sources.chain_view != nullptr, "E-chainview"_f);
 	return sources.chain_view(chain, focus.comp, publisher.context.song, mode);
 }
 
@@ -181,9 +180,7 @@ std::vector<Page> chain_cycle(uint8_t mode, const Publisher& publisher) {
 Page midi_page(const project::Song& song, const MidiFocus& focus, uint8_t mode, const Board& board) {
 	Page out{.section = mode};
 	// A board with no slots is a caller that never set `PageSources::board`: no page would name a CC.
-	if (board.slots == 0) {
-		freezeWithError("E-board");
-	}
+	deluge::contract::check(board.slots != 0, "E-board"_f);
 	const size_t knobs = std::min<size_t>(board.slots, out.slots.size());
 	for (size_t knob = 0; knob < knobs; knob++) {
 		out.slots[knob].press = plugin::PressAction::MidiCcSelect;

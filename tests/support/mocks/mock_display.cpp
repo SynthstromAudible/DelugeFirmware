@@ -1,5 +1,4 @@
 #include "mock_display.h"
-#include "../freeze_count.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "hid/display/display.h"
@@ -30,7 +29,7 @@ public:
 	void cancelPopup() override {}
 	void freezeWithError(char const* text) override {
 		std::cout << text << std::endl;
-		deluge::test::note_freeze(text);
+		std::abort();
 	}
 	// Host builds never halt through the hook: a violation aborts, or throws inside an ExpectViolation scope.
 	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {

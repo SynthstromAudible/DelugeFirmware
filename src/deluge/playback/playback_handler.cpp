@@ -19,7 +19,6 @@
 #include "base/function_ref.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "base/panic.h"
 #include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -122,6 +121,9 @@
 import std.compat;
 import deluge.midi.protocol;
 import deluge.midi.wire;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 PlaybackHandler playbackHandler{};
 
@@ -1456,11 +1458,9 @@ int64_t PlaybackHandler::getCurrentInternalTickCount(uint32_t* timeRemainder) {
 	}
 
 #if ALPHA_OR_BETA_VERSION
-	if (internalTickCount < 0) {
-		// Trying to narrow down "nofg" error, which Ron got most recently (Nov 2021). Wait no, he didn't have
-		// playback on!
-		FREEZE_WITH_ERROR("E429");
-	}
+	// Trying to narrow down "nofg" error, which Ron got most recently (Nov 2021). Wait no, he didn't have
+	// playback on!
+	deluge::contract::check(internalTickCount >= 0, "E429"_f);
 #endif
 
 	return internalTickCount;
@@ -1509,8 +1509,8 @@ goAgain:
 
 		// Should now be impossible for them to be at the same time, since we should be looking at one in the future
 		// and one not
-		if (ALPHA_OR_BETA_VERSION && timeBetweenInputTicks <= 0) {
-			FREEZE_WITH_ERROR("E337");
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(timeBetweenInputTicks > 0, "E337"_f);
 		}
 
 		currentInputTick =

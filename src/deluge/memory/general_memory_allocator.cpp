@@ -16,7 +16,6 @@
  */
 
 #include "memory/general_memory_allocator.h"
-#include "base/panic.h"
 #include "deluge_base_alloc.h"
 
 #include "definitions_cxx.hpp"
@@ -27,6 +26,9 @@
 #include "storage/audio/audio_file_manager.h" // setCardRead() — commit the cluster size before slab sizing
 #include "storage/cluster/cluster.h"          // kChunkPayloadOffset/kChunkTrailingGuard + Cluster::size: slab slot
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace {
 // Under DELUGE_DETERMINISTIC_ALLOC (the off-target sim / golden builds only) every block is zeroed before it's
@@ -213,7 +215,5 @@ void GeneralMemoryAllocator::checkEverythingOk(char const* errorString) {
 	// as the old walk did.
 	bool ok = deluge_heap_check(deluge::memory::sram_heap()) && deluge_heap_check(deluge::memory::sdram_heap())
 	          && deluge_heap_check(deluge::memory::frunk_heap());
-	if (!ok) [[unlikely]] {
-		FREEZE_WITH_ERROR(errorString);
-	}
+	deluge::contract::check(ok, "{}"_f, errorString);
 }

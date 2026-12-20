@@ -18,7 +18,6 @@
 #include "model/clip/clip_reconciler.h"
 
 #include "base/error.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
@@ -38,6 +37,9 @@
 #include "util/notify.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::model {
 namespace {
@@ -175,10 +177,8 @@ void match_lists(::Song& song, ClipStagePending& pending) {
 		}
 		const auto source = std::ranges::find(sources, id, &std::pair<ClipId, ClipId>::first);
 #if ALPHA_OR_BETA_VERSION
-		if (source == sources.end()) {
-			// The records name a clip that is neither kept nor to be cloned: a runtime list writer did not record
-			FREEZE_WITH_ERROR("E482");
-		}
+		// The records name a clip that is neither kept nor to be cloned: a runtime list writer did not record
+		deluge::contract::check(source != sources.end(), "E482"_f);
 #endif
 		::Clip* original = source != sources.end() ? find(before, source->second) : nullptr;
 		::Clip* clip = original != nullptr ? clone_of(song, *original, id) : nullptr;

@@ -1,6 +1,6 @@
 # deluge_project — the project model: a song's persistent musical state as host data (deluge::project).
 #
-# Standalone: it depends only on the standalone libraries below (plus base/panic.h), and
+# Standalone: it depends only on the standalone libraries below (plus deluge.base.contract), and
 # scripts/check_layers.py (its library in scripts/layers.toml) holds it to that with no allowlist. What a host supplies — the memory model
 # containers use, its out-of-memory exception, and the edit guard around structural edits the render may observe —
 # comes through the link-time hooks in model_memory.h and edit_guard.h.
@@ -28,7 +28,8 @@ if(DEFINED DELUGE_CXX_STANDARD)
                                                   CXX_EXTENSIONS ON)
 endif()
 
-target_link_libraries(deluge_project PUBLIC deluge_plugin_types deluge_plugin deluge_serialization deluge_music deluge_arp)
+target_link_libraries(deluge_project PUBLIC deluge_plugin_types deluge_plugin deluge_serialization deluge_music deluge_arp
+    deluge_base_contract)
 
 target_compile_options(deluge_project PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 

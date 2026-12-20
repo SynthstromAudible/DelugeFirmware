@@ -20,9 +20,11 @@
  */
 
 #include "util/algorithm/quick_sorter.h"
-#include "base/panic.h"
 #include "definitions.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <string.h>
 
 QuickSorter::QuickSorter(int32_t newElementSize, int32_t keyNumBits, void* newMemory)
@@ -96,9 +98,7 @@ void QuickSorter::sort(int32_t numElements) {
 	int32_t lastKey = getKey(0);
 	for (int32_t i = 1; i < numElements; i++) {
 		int32_t keyHere = getKey(i);
-		if (keyHere < lastKey) {
-			FREEZE_WITH_ERROR("SORT");
-		}
+		deluge::contract::check(keyHere >= lastKey, "SORT"_f);
 		lastKey = keyHere;
 	}
 #endif

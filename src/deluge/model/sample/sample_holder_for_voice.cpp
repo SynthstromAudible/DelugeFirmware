@@ -16,7 +16,6 @@
  */
 
 #include "model/sample/sample_holder_for_voice.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
@@ -25,6 +24,9 @@
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 SampleHolderForVoice::SampleHolderForVoice() {
 	loopStartPos = 0;
@@ -60,7 +62,7 @@ void SampleHolderForVoice::claimClusterReasons(bool reversed, int32_t clusterLoa
 
 	if (!audioFile) {
 		if (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("i030"); // Trying to narrow down E368 that Kevin F got
+			deluge::contract::fail("i030"_f); // Trying to narrow down E368 that Kevin F got
 		}
 		return; // No Sample, so no Clusters to claim
 	}

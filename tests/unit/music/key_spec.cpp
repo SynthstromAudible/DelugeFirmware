@@ -1,5 +1,3 @@
-#include "mock_panic.h"
-#include "support/freeze_count.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 
@@ -10,7 +8,10 @@
 
 import deluge.music.core;
 
+#include "support/matchers/contract_matchers.h"
 #include <cppspec.hpp>
+
+using deluge::test::matchers::calling;
 
 using namespace deluge::music;
 
@@ -158,11 +159,8 @@ describe key("PitchClassSet, the preset scales, Key and ScaleMapper", ${
 		expect(static_cast<int>(change.offset(2))).to_equal(-1);
 		expect(change.target()).to_equal(PitchClassSet{0, 2, 3, 5, 7, 9, 11});
 		expect(change.is_identity()).to_be_false();
-		const deluge::test::ExpectFreeze expected;
-		deluge::test::clear_freeze();
 		ScaleChange outside{major, major};
-		outside.set_offset(PitchClassSet::kSize, 1);
-		expect(deluge::test::last_freeze()).to_equal(std::string{"SC01"});
+		to_violate_contract(expect(calling([&] { outside.set_offset(PitchClassSet::kSize, 1); })), "SC01");
 	});
 
 	it("maps the notes in use from major to pentatonic", _ {
@@ -182,20 +180,15 @@ describe key("PitchClassSet, the preset scales, Key and ScaleMapper", ${
 		ScaleMapper mapper;
 		const PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
 		const PitchClassSet pentatonic{0, 2, 4, 7, 9};
-		const deluge::test::ExpectFreeze expected;
-		deluge::test::clear_freeze();
-		expect(mapper.change(PitchClassSet{2, 4, 7, 9, 11}, major, pentatonic).has_value()).to_be_false();
-		expect(deluge::test::last_freeze()).to_equal(std::string{"SM01"});
+		to_violate_contract(
+		    expect(calling([&] { (void)mapper.change(PitchClassSet{2, 4, 7, 9, 11}, major, pentatonic); })), "SM01");
 	});
 
 	it("reports no change where today's mapper returned false: a note in use is not in the source scale", _ {
 		ScaleMapper mapper;
 		const PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
 		const PitchClassSet pentatonic{0, 2, 4, 7, 9};
-		const deluge::test::ExpectFreeze expected;
-		deluge::test::clear_freeze();
-		expect(mapper.change(PitchClassSet{3}, major, pentatonic).has_value()).to_be_false();
-		expect(deluge::test::last_freeze()).to_equal(std::string{"SM01"});
+		to_violate_contract(expect(calling([&] { (void)mapper.change(PitchClassSet{3}, major, pentatonic); })), "SM01");
 	});
 });
 

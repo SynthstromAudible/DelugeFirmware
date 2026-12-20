@@ -17,7 +17,6 @@
 
 #include "ui/controls/knob_focus.h"
 
-#include "base/panic.h"
 #include "project/clip_address.h"
 #include "project/doc_output.h"
 #include "project/param_address.h"
@@ -26,6 +25,9 @@
 #include "ui/controls/board.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::ui::controls {
 
@@ -34,9 +36,7 @@ namespace {
 /// @p mode, or @p board's last section past it.
 uint8_t capped(uint8_t mode, const Board& board) {
 	// A board with no sections is a caller that never named its board: no mode would be a section of it.
-	if (board.sections == 0) {
-		freezeWithError("E-board");
-	}
+	deluge::contract::check(board.sections != 0, "E-board"_f);
 	return std::min<uint8_t>(mode, board.sections - 1);
 }
 

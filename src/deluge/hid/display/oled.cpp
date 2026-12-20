@@ -17,7 +17,6 @@
 
 #include "oled.h"
 #include "base/error.h"
-#include "base/panic.h"
 #include "board_config.h"
 #include "boot_log.h"
 #include "definitions.h"
@@ -41,6 +40,9 @@
 #include "util/etl_string.h"
 import std.compat;
 import deluge.base.log;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <etl/string.h>
 #include <string.h>
 
@@ -191,9 +193,7 @@ bool hasConsoleItems() {
 class ConsoleItemAccessor {
 public:
 	ConsoleItem& operator[](size_t index) {
-		if (index < 0 || MAX_NUM_CONSOLE_ITEMS <= index) [[unlikely]] {
-			FREEZE_WITH_ERROR("D003");
-		}
+		deluge::contract::check(!(index < 0 || MAX_NUM_CONSOLE_ITEMS <= index), "D003"_f);
 		return consoleItemStoreDontAccessDirectly[index];
 	}
 };
@@ -333,15 +333,13 @@ void copyRowWithMask(uint8_t destMask, uint8_t sourceRow[], uint8_t destRow[], i
 
 void copyBackgroundAroundForeground(ImageStore backgroundImage, ImageStore foregroundImage, int32_t minX, int32_t minY,
                                     int32_t maxX, int32_t maxY) {
-	if (maxX < 0 || minX < 0 || maxX < minX || minX >= OLED_MAIN_WIDTH_PIXELS || maxX >= OLED_MAIN_WIDTH_PIXELS)
-	    [[unlikely]] {
-		// D for Display
-		FREEZE_WITH_ERROR("D001");
-	}
-	if (maxY < 0 || minY < 0 || maxY < minY || minY >= OLED_MAIN_HEIGHT_PIXELS || maxY >= OLED_MAIN_HEIGHT_PIXELS)
-	    [[unlikely]] {
-		FREEZE_WITH_ERROR("D002");
-	}
+	// D for Display
+	deluge::contract::check(
+	    !(maxX < 0 || minX < 0 || maxX < minX || minX >= OLED_MAIN_WIDTH_PIXELS || maxX >= OLED_MAIN_WIDTH_PIXELS),
+	    "D001"_f);
+	deluge::contract::check(
+	    !(maxY < 0 || minY < 0 || maxY < minY || minY >= OLED_MAIN_HEIGHT_PIXELS || maxY >= OLED_MAIN_HEIGHT_PIXELS),
+	    "D002"_f);
 	// Copy everything above
 	int32_t firstRow = minY >> 3;
 	int32_t lastRow = maxY >> 3;

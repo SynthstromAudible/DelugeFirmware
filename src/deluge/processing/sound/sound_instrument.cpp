@@ -16,7 +16,6 @@
  */
 
 #include "processing/sound/sound_instrument.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "libdeluge/system.h"
@@ -54,6 +53,9 @@
 #include "util/misc.h"
 #include <cstddef>
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace params = deluge::modulation::params;
 
@@ -245,9 +247,7 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 	setupPatching(modelStackWithTimelineCounter);
 
 	ParamManager* paramManager = deluge::bridge::held_params(this, NULL);
-	if (!paramManager) {
-		FREEZE_WITH_ERROR("E173");
-	}
+	deluge::contract::check(paramManager, "E173"_f);
 	bindPlayer();
 
 	// Clear mono expression params

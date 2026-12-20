@@ -16,13 +16,15 @@
  */
 
 #include "memory/stack_guard.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "io/debug/log.h"
 #include "memory/memory_log.h"
 import std.compat;
 import deluge.base.log;
 import deluge.base.site;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 // NOLINTBEGIN — addresses are only meaningful via &symbol
 extern uint32_t program_stack_start;
@@ -67,7 +69,7 @@ void checkStack(char const* caller) {
 	// single compare since it's called from the audio render path.
 	if (distance < 200) {
 		D_PRINTLN("COLLISION at %s", caller);
-		FREEZE_WITH_ERROR("E338");
+		deluge::contract::fail("E338"_f);
 	}
 
 #if ALPHA_OR_BETA_VERSION

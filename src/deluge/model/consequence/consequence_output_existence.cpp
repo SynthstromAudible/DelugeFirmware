@@ -16,13 +16,15 @@
  */
 
 #include "model/consequence/consequence_output_existence.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "util/misc.h"
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 ConsequenceOutputExistence::ConsequenceOutputExistence(Output* newOutput, ExistenceChangeType newType) {
 	output = newOutput;
@@ -39,8 +41,8 @@ Error ConsequenceOutputExistence::revert(TimeType time, ModelStack* modelStack) 
 	else { // Re-delete
 
 		outputIndex = modelStack->song->removeOutputFromMainList(output);
-		if (ALPHA_OR_BETA_VERSION && outputIndex == -1) {
-			FREEZE_WITH_ERROR("E263");
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(outputIndex != -1, "E263"_f);
 		}
 
 		output->prepareForHibernationOrDeletion();

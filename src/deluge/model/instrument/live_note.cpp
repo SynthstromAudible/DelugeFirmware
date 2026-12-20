@@ -1,7 +1,6 @@
 #include "model/instrument/live_note.h"
 
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -18,6 +17,9 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::model::live_note {
 
@@ -178,9 +180,10 @@ bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const N
 		clip->recordNoteOn(with_row, on.velocity, false, on.record_mpe ? on.mpe.data() : nullptr);
 		notify_recorded(*clip);
 	}
-	if (row != nullptr && drum.type == DrumType::SOUND && !row->paramManager.containsAnyMainParamCollections()) {
-		FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
-	}
+	// Trying to catch an E313 that Vinz got
+	deluge::contract::check(
+	    !(row != nullptr && drum.type == DrumType::SOUND && !row->paramManager.containsAnyMainParamCollections()),
+	    "E326"_f);
 	kit.audition_on(*stack.song, clip, *drum.lane(), on.velocity, on.mpe.data(), on.midi_channel);
 	return true;
 }

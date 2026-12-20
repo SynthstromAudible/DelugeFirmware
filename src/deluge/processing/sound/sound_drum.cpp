@@ -16,7 +16,6 @@
  */
 
 #include "processing/sound/sound_drum.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -45,6 +44,9 @@
 #include "util/misc.h"
 #include <cstddef>
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <cstring>
 
 const std::string& SoundDrum::path() const {
@@ -235,9 +237,7 @@ SoundDrum::~SoundDrum() {
 #if ALPHA_OR_BETA_VERSION
 	// Still in its kit's rendering list: the render would walk into freed memory. Whatever destroys a drum takes it out
 	// first (the render's let-go of a retired drum does, by ending its voices).
-	if (static_cast<RenderingDrumsLink*>(this)->is_linked()) {
-		FREEZE_WITH_ERROR("E461");
-	}
+	deluge::contract::check(!static_cast<RenderingDrumsLink*>(this)->is_linked(), "E461"_f);
 #endif
 }
 

@@ -22,8 +22,6 @@
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/shell/scene.h"
 
-#include "support/freeze_count.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -78,7 +76,7 @@ struct QuietDisplay final : deluge::hid::Display {
 	void popupText(char const* /*text*/, PopupType /*type*/) override {}
 	void popupTextTemporary(char const* /*text*/, PopupType /*type*/) override {}
 	void cancelPopup() override {}
-	void freezeWithError(char const* text) override { deluge::test::note_freeze(text); }
+	void freezeWithError(char const* /*text*/) override {}
 	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
 	}
 	void displayError(Error /*error*/) override {}
@@ -231,7 +229,6 @@ private:
 		}
 		void freezeWithError(char const* text) override {
 			capture_->add(PopupEvent::Kind::FREEZE, text != nullptr ? text : "", PopupEvent::Route::DISPLAY);
-			deluge::test::note_freeze(text);
 		}
 		void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/,
 		              DelugeTier /*context*/) override {}

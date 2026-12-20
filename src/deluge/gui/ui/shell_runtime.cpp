@@ -45,6 +45,7 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/input.h"
+#include "util/finally.h"
 
 import std.compat;
 
@@ -108,9 +109,13 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	shell_.set_owns_notices(getCurrentUI() == owner);
 	drawNoticePopupsFor(owner);
 	deluge::gui::clip_transition_before_tick(now_ms);
-	const bool outer = std::exchange(ticking_, true);
-	shell_.tick(now_ms);
-	ticking_ = outer;
+	{
+		// Restored however the tick leaves, a host violation's unwind included, so a spec's teardown that runs
+		// between ticks is not taken for one inside it.
+		const bool outer = std::exchange(ticking_, true);
+		const auto restore = util::finally([this, outer] { ticking_ = outer; });
+		shell_.tick(now_ms);
+	}
 	mirrorShellLearnUiMode();
 	deluge::gui::clip_transition_after_tick();
 }

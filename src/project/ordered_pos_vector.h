@@ -17,10 +17,12 @@
 
 #pragma once
 
-#include "base/panic.h"
 #include "project/containers.h"
 #include "project/edit_guard.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::project {
 
@@ -366,15 +368,13 @@ public:
 	}
 
 	/// @brief Test that the keys in this array are sorted in ascending order. Used in assert-like fashion.
-	/// @param errorCode Code passed to FREEZE_WITH_ERROR when the order is broken (debug builds only).
+	/// @param errorCode The violation's message when the order is broken (debug builds only).
 	void testSequentiality([[maybe_unused]] char const* errorCode) const {
 #if !defined(NDEBUG)
 		int32_t lastKey = -2147483648;
 		for (int32_t i = 0; i < static_cast<int32_t>(elements_.size()); i++) {
 			int32_t key = std::invoke(keyMember, elements_[i]);
-			if (key <= lastKey) {
-				FREEZE_WITH_ERROR(errorCode);
-			}
+			deluge::contract::check(key > lastKey, "{}"_f, errorCode);
 			lastKey = key;
 		}
 #endif

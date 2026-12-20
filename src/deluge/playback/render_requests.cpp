@@ -19,7 +19,6 @@
 #include "base/notify/dirty_set.h"
 #include "project/edit_keep_alive.h"
 
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_follow.h"
@@ -36,6 +35,9 @@
 #include "util/spsc_ring.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::storage::load::songLoader;
 
@@ -197,7 +199,7 @@ void postRequest(RenderRequest request) {
 /// The interaction-owned state has one writer, the interaction tier, and the queue one producer, the render: any other
 /// tier here is a call made from the wrong place.
 void wrongTier() {
-	FREEZE_WITH_ERROR("E464");
+	deluge::contract::fail("E464"_f);
 }
 
 /// [render] or [interaction] Apply @p request at once on the interaction tier, after what the render asked for first;

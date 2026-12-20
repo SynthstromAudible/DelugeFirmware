@@ -16,7 +16,6 @@
  */
 
 #include "model/voice/voice_sample.h"
-#include "base/panic.h"
 #include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -47,6 +46,9 @@
 #include "synth/sources/sample/stretch_mix.h"
 #include "synth/sources/sample/stretch_position.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 extern "C" {}
 
@@ -137,7 +139,7 @@ void VoiceSample::setupCacheLoopPoints(SamplePlaybackGuide* guide, Sample* sampl
 			D_PRINTLN("%d", cacheEndPointBytes);
 			D_PRINTLN("%d", cache->waveformLengthBytes);
 			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E128");
+				deluge::contract::fail("E128"_f);
 			}
 			// Clamp, or cache writing would run past the end of the cache's Cluster array
 			cacheEndPointBytes = cache->waveformLengthBytes;
@@ -205,19 +207,17 @@ LateStartAttemptStatus VoiceSample::attemptLateSampleStart(SamplePlaybackGuide* 
 		return LateStartAttemptStatus::FAILURE;
 	}
 
-	if ((int64_t)(startAtByte - voiceSource->startPlaybackAtByte) * voiceSource->playDirection < 0) {
-		FREEZE_WITH_ERROR("E439"); // Chasing "E366".
-	}
+	// Chasing "E366".
+	deluge::contract::check((int64_t)(startAtByte - voiceSource->startPlaybackAtByte) * voiceSource->playDirection >= 0,
+	                        "E439"_f);
 
 	uint32_t startAtClusterIndex = startAtByte >> Cluster::size_magnitude;
-	if (startAtClusterIndex >= sample->getFirstClusterIndexWithNoAudioData()) {
-		// This can occur if some overflowing happened on the previous check due to an
-		// insanely high rawSamplesSinceStart being supplied due to some other bug.
-		// This was a problem around V3.1.0 release, so currently keeping this check
-		// even outside of ALPHA_OR_BETA_VERSION.
-		// Sven got! 4.0.0-beta4.
-		FREEZE_WITH_ERROR("E366");
-	}
+	// This can occur if some overflowing happened on the previous check due to an
+	// insanely high rawSamplesSinceStart being supplied due to some other bug.
+	// This was a problem around V3.1.0 release, so currently keeping this check
+	// even outside of ALPHA_OR_BETA_VERSION.
+	// Sven got! 4.0.0-beta4.
+	deluge::contract::check(startAtClusterIndex < sample->getFirstClusterIndexWithNoAudioData(), "E366"_f);
 
 	int32_t finalClusterIndex = voiceSource->getFinalClusterIndex(sample, cache); // Think this is right...
 
@@ -860,11 +860,13 @@ readCachedWindow:
 			// D_PRINTLN("Reached end of what's been cached");
 
 			// If we're here, then timeStretchRatio should be kMaxSampleValue, and phaseIncrement should *not*
-			if (ALPHA_OR_BETA_VERSION && timeStretchRatio != kMaxSampleValue) {
-				FREEZE_WITH_ERROR("E240"); // This should have been caught and dealt with above
+			// This should have been caught and dealt with above
+			if constexpr (ALPHA_OR_BETA_VERSION) {
+				deluge::contract::check(timeStretchRatio == kMaxSampleValue, "E240"_f);
 			}
-			if (ALPHA_OR_BETA_VERSION && phaseIncrement == kMaxSampleValue) {
-				FREEZE_WITH_ERROR("E241"); // If this were the case, there'd be no reason to have a cache
+			// If this were the case, there'd be no reason to have a cache
+			if constexpr (ALPHA_OR_BETA_VERSION) {
+				deluge::contract::check(phaseIncrement != kMaxSampleValue, "E241"_f);
 			}
 
 			if (!stopReadingFromCache()) {
@@ -909,7 +911,7 @@ readCachedWindow:
 		// This shouldn't happen - it gets checked for up at the start
 		else if (bytesTilCacheEnd < 0) {
 			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E164");
+				deluge::contract::fail("E164"_f);
 			}
 			return false; // Would otherwise read past the end of the cache Cluster
 		}
@@ -918,9 +920,9 @@ readCachedWindow:
 		int32_t bytePosWithinCluster = cacheBytePos & (Cluster::size - 1);
 
 		ComputedChunk* cacheCluster = cache->getCluster(cachedClusterIndex);
-		if (ALPHA_OR_BETA_VERSION
-		    && !cacheCluster) { // If it got stolen - but we should have already detected this above
-			FREEZE_WITH_ERROR("E157");
+		// If it got stolen - but we should have already detected this above
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(cacheCluster, "E157"_f);
 		}
 		int32_t* __restrict__ readPos =
 		    (int32_t*)cacheCluster->frame_read_origin(bytePosWithinCluster, kCacheByteDepth);
@@ -955,8 +957,8 @@ readCachedWindow:
 			    samplesTilThisWindowEnd; // Only do this after we're sure we're not cancelling caching
 		}
 
-		if (ALPHA_OR_BETA_VERSION && numSamplesThisCacheRead <= 0) {
-			FREEZE_WITH_ERROR("E156");
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(numSamplesThisCacheRead > 0, "E156"_f);
 		}
 
 		// Ok, now we know how many samples we can read from the cache right now. Do it.
@@ -1133,9 +1135,9 @@ uncachedPlayback:
 			}
 
 			ComputedChunk* cacheCluster = cache->getCluster(cacheClusterIndex);
-			if (ALPHA_OR_BETA_VERSION && !cacheCluster) {
-				// Check that the Cluster hasn't been stolen - but this should have been detected right at the start
-				FREEZE_WITH_ERROR("E166");
+			// Check that the Cluster hasn't been stolen - but this should have been detected right at the start
+			if constexpr (ALPHA_OR_BETA_VERSION) {
+				deluge::contract::check(cacheCluster, "E166"_f);
 			}
 			cacheWritePos = reinterpret_cast<char*>(cacheCluster->payload().data()) + bytePosWithinCluster;
 
@@ -1162,8 +1164,8 @@ uncachedPlayback:
 				    cachingSamplesTilUncachedReadEnd; // Only do this after we're sure we're not cancelling caching
 			}
 
-			if (ALPHA_OR_BETA_VERSION && numSamplesThisUncachedRead <= 0) {
-				FREEZE_WITH_ERROR("E155");
+			if constexpr (ALPHA_OR_BETA_VERSION) {
+				deluge::contract::check(numSamplesThisUncachedRead > 0, "E155"_f);
 			}
 		}
 
@@ -1195,10 +1197,7 @@ uncachedPlaybackNotWriting:
 					stretcher->wrap_to(stretchPort, stretchContext, step.restart,
 					                   stretchPart(numSamplesThisUncachedRead, numChannelsInOutputBuffer));
 					// Without this bound, a tiny loop at an extreme stretch could hang the audio routine forever
-					if (turns >= deluge::synth::kMaxLoopTurns) {
-						FREEZE_WITH_ERROR("E169");
-						return false;
-					}
+					deluge::contract::check(turns < deluge::synth::kMaxLoopTurns, "E169"_f);
 					turns++;
 				}
 			}

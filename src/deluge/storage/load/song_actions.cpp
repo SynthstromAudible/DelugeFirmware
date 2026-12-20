@@ -20,7 +20,6 @@
 
 #include "storage/load/song_actions.h"
 #include "base/notify/outcome.h"
-#include "base/panic.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/fx/chain_params.h"
@@ -39,6 +38,9 @@
 import std.compat;
 
 import deluge.music.core;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 extern void deleteOldSongBeforeLoadingNew();
 
 namespace deluge::storage::load {
@@ -61,8 +63,7 @@ public:
 
 /// @brief No memory for the new song: the old one may be gone already and every UI is down, so nothing can go on.
 [[noreturn]] void freezeOutOfMemory() {
-	FREEZE_WITH_ERROR("E458");
-	for (;;) {}
+	deluge::contract::fail("E458"_f);
 }
 
 } // namespace

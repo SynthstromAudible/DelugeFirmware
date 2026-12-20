@@ -16,7 +16,6 @@
  */
 
 #include "model/sample/sample_holder.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
@@ -28,6 +27,9 @@
 #include "playback/playback_handler.h"
 #include "storage/audio/audio_file_holder.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 static DelugeLoadMode loadModeFor(int32_t clusterLoadInstruction) {
 	switch (clusterLoadInstruction) {
@@ -53,9 +55,8 @@ SampleHolder::~SampleHolder() {
 	if ((Sample*)audioFile) {
 		unassignAllClusterReasons(true);
 #if ALPHA_OR_BETA_VERSION
-		if (!audioFile->isProjectReferenced()) {
-			FREEZE_WITH_ERROR("E219"); // I put this here to try and catch an E004 Luc got
-		}
+		// I put this here to try and catch an E004 Luc got
+		deluge::contract::check(audioFile->isProjectReferenced(), "E219"_f);
 #endif
 		audioFile->removeReason("E396");
 	}
@@ -146,9 +147,8 @@ void SampleHolder::setAudioFile(AudioFile* newSample, bool reversed, bool manual
 
 		sampleBeenSet(reversed, manuallySelected);
 
-		if (!audioFile) {
-			FREEZE_WITH_ERROR("i031"); // Trying to narrow down E368 that Kevin F got
-		}
+		// Trying to narrow down E368 that Kevin F got
+		deluge::contract::check(audioFile, "i031"_f);
 
 		claimClusterReasons(reversed, clusterLoadInstruction);
 	}
@@ -160,10 +160,7 @@ constexpr int32_t kMarkerSamplesBeforeToClaim = 150;
 // Ensure there is a sample before you call this.
 void SampleHolder::claimClusterReasons(bool reversed, int32_t clusterLoadInstruction) {
 
-	if (!audioFile) {
-		FREEZE_WITH_ERROR("E368");
-		return; // audioFile is dereferenced below
-	}
+	deluge::contract::check(audioFile, "E368"_f);
 
 	// unassignAllReasons(); // This now happens as part of reassessPosForMarker(), called below
 

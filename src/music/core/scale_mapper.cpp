@@ -1,9 +1,10 @@
 module;
 
-#include "base/panic.h"
-
 module deluge.music.core;
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::music {
 
@@ -19,10 +20,7 @@ int32_t step_or_none(PitchClassSet scale, uint8_t degree) {
 } // namespace
 
 std::optional<ScaleChange> ScaleMapper::change(PitchClassSet notes, PitchClassSet from, PitchClassSet to) {
-	if (notes.scale_size() > to.scale_size() || !notes.is_subset_of(from)) {
-		FREEZE_WITH_ERROR("SM01");
-		return std::nullopt;
-	}
+	deluge::contract::check(notes.scale_size() <= to.scale_size() && notes.is_subset_of(from), "SM01"_f);
 	// The scale of from's size this mapper arrived at before changing on to from, or from itself
 	const PitchClassSet initial = initial_transition_scale(from);
 	const ScaleChange::Offsets into_initial = initial_offsets(from, initial);
@@ -38,10 +36,8 @@ std::optional<ScaleChange> ScaleMapper::change(PitchClassSet notes, PitchClassSe
 	while (size != to.count()) {
 		transition = next_transition_scale(transition_notes, transition, to);
 		const uint8_t next_size = transition.count();
-		if (next_size == size) {
-			FREEZE_WITH_ERROR("SM02"); // no progress
-			return std::nullopt;
-		}
+		// no progress
+		deluge::contract::check(next_size != size, "SM02"_f);
 		size = next_size;
 	}
 	last_transition_notes_ = transition_notes;

@@ -17,7 +17,6 @@
 
 #include "model/song/track_reconciler.h"
 
-#include "base/panic.h"
 #include "libdeluge/system.h"
 #include "model/output.h"
 #include "model/song/output_pool.h"
@@ -27,6 +26,9 @@
 #include "project/topology/topology.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::model {
 
@@ -89,7 +91,7 @@ void reconcile_tracks(::Song& song) {
 		// Spliced behind the records' back: the records win, and the splice is undone below
 		++state.desyncs;
 #ifndef NDEBUG
-		FREEZE_WITH_ERROR("E488");
+		deluge::contract::fail("E488"_f);
 #endif
 	}
 	std::vector<Output*> wanted;
@@ -100,7 +102,7 @@ void reconcile_tracks(::Song& song) {
 		if (output == nullptr) {
 			// A track whose output the song holds nowhere: a step's hold keeps this from happening
 #ifndef NDEBUG
-			FREEZE_WITH_ERROR("E489");
+			deluge::contract::fail("E489"_f);
 #endif
 			continue;
 		}

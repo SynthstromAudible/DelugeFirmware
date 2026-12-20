@@ -207,7 +207,7 @@ clean = true
 may_include = [
     "plugin/",
     "serialization/",
-    "base/panic.h",
+    "base/contract/",
     # the engine's rate, which the chain's tail converts the compressor's release with
     "base/sample_rate.h",
     "dsp/",
@@ -293,7 +293,7 @@ root = "src/music/core"
 prefix = "music/core/"
 clean = true
 may_include = [
-    "base/panic.h",
+    "base/contract/",
 ]
 
 [[library]]
@@ -364,7 +364,7 @@ may_include = [
     "plugin/sync_codec.h",
     "serialization/",
     "music/",
-    "base/panic.h",
+    "base/contract/",
     # the FPU division helpers: an iterance steps its cycle with no integer divide
     "base/divide.h",
     # an integer type's limits as constants
@@ -403,7 +403,7 @@ may_include = [
     "project/",
     "plugin/",
     "serialization/",
-    "base/panic.h",
+    "base/contract/",
 ]
 
 [[library]]

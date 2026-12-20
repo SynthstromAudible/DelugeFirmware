@@ -18,7 +18,6 @@
 #include "processing/sound/sound.h"
 #include "arp/params.h"
 #include "base/function_ref.h"
-#include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "effects/compressor.h"
@@ -142,6 +141,9 @@
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 
@@ -3026,8 +3028,8 @@ void Sound::wontBeRenderedForAWhile() {
 	reassessRenderSkippingStatus(nullptr, true);
 
 	// If it still thinks it's meant to be rendering, we did something wrong
-	if (ALPHA_OR_BETA_VERSION && !skippingRendering) {
-		FREEZE_WITH_ERROR("E322");
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		deluge::contract::check(skippingRendering, "E322"_f);
 	}
 }
 

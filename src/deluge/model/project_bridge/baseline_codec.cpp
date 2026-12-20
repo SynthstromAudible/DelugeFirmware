@@ -22,7 +22,6 @@
 #include "project/containers.h"
 #include "project/lane_write_scope.h"
 
-#include "base/panic.h"
 #include "definitions.h"
 #include "host/chains/naming.h"
 #include "instruments/classic/naming.h"
@@ -45,6 +44,9 @@
 #include "util/functions.h" // sourceToString, stringToSource
 
 import std;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::bridge {
 
@@ -58,7 +60,7 @@ using project::BaselineHolder;
 /// every clip of its owner by it. Every param and route a baseline is taken for has one, so this is a bug.
 void skippedBaseline() {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		FREEZE_WITH_ERROR("E484");
+		deluge::contract::fail("E484"_f);
 	}
 }
 

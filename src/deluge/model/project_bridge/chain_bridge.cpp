@@ -19,7 +19,6 @@
 
 #include "model/project_bridge/clean_entries.h"
 
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
@@ -45,6 +44,9 @@
 #include "serialization/value.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::bridge {
 
@@ -80,7 +82,7 @@ void encodeChain(const FxChain& chain, deluge::serialization::Value& element, in
 		// Every chain record is made by binding its owner, which gives it the owner's effects: one without them would
 		// save an owner element with no effects.
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E470");
+			deluge::contract::fail("E470"_f);
 		}
 		return;
 	}

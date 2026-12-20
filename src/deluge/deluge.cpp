@@ -17,7 +17,6 @@
 
 #include "deluge.h"
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
@@ -68,6 +67,9 @@
 #include "ui/scenes/bind/ports/root_views.h"
 import std.compat;
 import deluge.base.log;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -362,12 +364,9 @@ void setUIForNewSong(Song* song) {
 
 void setupBlankSong() {
 	void* songMemory = deluge::memory::alloc_fast(sizeof(Song));
-	if (songMemory == nullptr) {
-		// No RAM for even a blank Song. This is the last-resort fallback (we get here when we have no song at all), so
-		// there's nothing left to do but fail loudly with a code rather than placement-new a Song into a null pointer.
-		FREEZE_WITH_ERROR("E454");
-		return;
-	}
+	// No RAM for even a blank Song. This is the last-resort fallback (we get here when we have no song at all), so
+	// there's nothing left to do but fail loudly with a code rather than placement-new a Song into a null pointer.
+	deluge::contract::check(songMemory != nullptr, "E454"_f);
 	preLoadedSong = new (songMemory) Song();
 
 	preLoadedSong->paramManager.setupUnpatched(); // TODO: error checking
@@ -774,7 +773,7 @@ extern "C" void deluge_app_init(const DelugeBoard* board) noexcept {
 	} catch (...) {
 		// A boot that ran out of memory cannot go on; freeze with a code rather than terminate silently. The throw may
 		// come before the display exists, which freezeWithError() handles.
-		FREEZE_WITH_ERROR("BOOT");
+		deluge::contract::fail("BOOT"_f);
 	}
 }
 

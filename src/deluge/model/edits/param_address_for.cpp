@@ -5,7 +5,6 @@
 #include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/param_tree.h"
 
-#include "base/panic.h"        // FREEZE_WITH_ERROR
 #include "definitions_cxx.hpp" // ALPHA_OR_BETA_VERSION
 #include "memory/heaps.h"      // onRenderTier
 #include "model/clip/clip.h"
@@ -29,6 +28,9 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::edits {
 
@@ -145,9 +147,7 @@ std::optional<deluge::project::ParamAddress> addressFor(const deluge::bridge::La
 	// Safety net for the threaded `kind`: every ModelStack builder that sets paramCollection must set kind to
 	// match. A mismatch means a builder (or the oracle stub) missed it — catch it loudly before it mis-resolves a
 	// ParamAddress against the wrong tree entry.
-	if (lane.collection != nullptr && lane.kind != lane.collection->getParamKind()) {
-		FREEZE_WITH_ERROR("DkND");
-	}
+	deluge::contract::check(!(lane.collection != nullptr && lane.kind != lane.collection->getParamKind()), "DkND"_f);
 #endif
 	return deluge::bridge::addressOf(owner->owner, lane.kind, lane.param_id, owner->clip_id);
 }
@@ -264,9 +264,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 	// Every clip's manager is bound to its tree key when it is made (bridge::bind_to_tree); a clip's collection found
 	// unbound here is one a make path missed. An expression set is made on demand (MPE input, with no owner in hand)
 	// and binds here on its first touch.
-	if (!pc->domStoreIsExternal() && !deluge::bridge::binds_on_first_touch(*pc)) {
-		FREEZE_WITH_ERROR("PBND");
-	}
+	deluge::contract::check(!(!pc->domStoreIsExternal() && !deluge::bridge::binds_on_first_touch(*pc)), "PBND"_f);
 #endif
 	const bool isCable = deluge::bridge::isCableCollection(lane.collection);
 	const bool isMidi = !isCable && address->space == deluge::project::ParamSpace::MIDI_CC;

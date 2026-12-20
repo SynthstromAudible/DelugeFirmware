@@ -21,7 +21,6 @@
 #include "util/outcome.h"
 
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/legacy_ui_modes.h"
@@ -56,6 +55,9 @@
 #include "definitions.h"
 #include "project/clip_address.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 using deluge::model::output_swaps::change_output_type;
 
@@ -433,7 +435,7 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 		clip_index = currentSong->live.clips.session_clips.getIndexForClip(instrument_clip);
 		if (clip_index == -1) {
 			if (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E266");
+				deluge::contract::fail("E266"_f);
 			}
 			return std::unexpected{EditRefusal::InstrumentHasClips};
 		}

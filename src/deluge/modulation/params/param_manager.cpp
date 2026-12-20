@@ -17,7 +17,6 @@
 
 #include "modulation/params/param_manager.h"
 #include "arp/params.h"
-#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -37,6 +36,9 @@
 #include "project/owner_key.h"
 #include "util/played_automation.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 ParamManager::ParamManager() {
 	for (auto& summary : summaries) {
@@ -73,8 +75,7 @@ ParamManager::~ParamManager() {
 }
 
 ParamManagerForTimeline* ParamManager::toForTimeline() {
-	FREEZE_WITH_ERROR("E407");
-	return nullptr;
+	deluge::contract::fail("E407"_f);
 }
 
 ParamManagerForTimeline* ParamManagerForTimeline::toForTimeline() {
@@ -192,9 +193,7 @@ void ParamManager::receiveMains(ParamManager& made) {
 }
 
 void ParamManager::takeFrom(ParamManager* other, bool stealExpressionParams) {
-	if (!other) {
-		FREEZE_WITH_ERROR("E413");
-	}
+	deluge::contract::check(other, "E413"_f);
 	// don't steal from ourselves
 	if (other == this) {
 		return;
@@ -485,9 +484,7 @@ ExpressionParamSet* ParamManager::getOrCreateExpressionParamSet(bool forDrum) {
 }
 
 ModelStackWithParamCollection* ParamManager::getPatchCableSet(ModelStackWithThreeMainThings const* modelStack) {
-	if (!summaries[2].paramCollection) {
-		FREEZE_WITH_ERROR("E412");
-	}
+	deluge::contract::check(summaries[2].paramCollection, "E412"_f);
 	return modelStack->addParamCollection(summaries[2].paramCollection, &summaries[2]);
 }
 
@@ -495,9 +492,7 @@ ParamManagerForTimeline::ParamManagerForTimeline() = default;
 
 // Even if it's just expression params.
 void ParamManagerForTimeline::ensureSomeParamCollections() {
-	if (!summaries[0].paramCollection) {
-		FREEZE_WITH_ERROR("E408");
-	}
+	deluge::contract::check(summaries[0].paramCollection, "E408"_f);
 }
 
 #define FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START                                                      \

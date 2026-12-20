@@ -58,6 +58,9 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 
@@ -591,9 +594,8 @@ Clip* AudioOutput::createNewClipForArrangementRecording(ModelStack* modelStack) 
 	// caller handles NULL as insufficient RAM.
 	if (error != Error::NONE || !newClip->paramManager.summaries[0].paramCollection) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			if (error == Error::NONE) {
-				FREEZE_WITH_ERROR("E422"); // Trying to diversify Leo's E410
-			}
+			// Trying to diversify Leo's E410
+			deluge::contract::check(error != Error::NONE, "E422"_f);
 		}
 		newClip->~AudioClip();
 		delugeDealloc(clipMemory);

@@ -16,7 +16,6 @@
  */
 #include "model/note/note_row.h"
 #include "arp/params.h"
-#include "base/panic.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -82,6 +81,9 @@
 #include "util/string.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <string.h>
 
 using deluge::project::Iterance;
@@ -1126,7 +1128,7 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
 	}
 	else if (numToDelete < 0) { // If we overshot somehow
-		FREEZE_WITH_ERROR("E329");
+		deluge::contract::fail("E329"_f);
 	}
 
 	// Swap the new temporary note data into the permanent place
@@ -3156,17 +3158,14 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 						paramManager.cloneParamCollectionsFrom(paramManagerForDrum, false, true);
 
 						// If there also was no RAM...
-						if (!paramManager.containsAnyMainParamCollections()) {
-							FREEZE_WITH_ERROR("E101");
-						}
+						deluge::contract::check(paramManager.containsAnyMainParamCollections(), "E101"_f);
 					}
 
 					// If there is no NoteRow for this Drum... Oh dear. Make a blank ParamManager and pray?
 					else {
 						Error error = paramManager.setupWithPatching();
-						if (error != Error::NONE) {
-							FREEZE_WITH_ERROR("E010"); // If there also was no RAM, we're really in trouble.
-						}
+						// If there also was no RAM, we're really in trouble.
+						deluge::contract::check(error == Error::NONE, "E010"_f);
 						Sound::initParams(&paramManager);
 
 						// This is at least not ideal, so we'd better tell the user
@@ -3216,9 +3215,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 	// A MIDI or gate drum's row holds its own arp's set, as a sound drum's row holds its sound's, starting at its
 	// drum's values.
 	else if (newDrum != nullptr && paramManager.getArpParamSet() == nullptr) {
-		if (paramManager.setupArpOnly(deluge::arp::Owner::ROW) != Error::NONE) {
-			FREEZE_WITH_ERROR("E010"); // If there was no RAM, we're really in trouble.
-		}
+		// If there was no RAM, we're really in trouble.
+		deluge::contract::check(paramManager.setupArpOnly(deluge::arp::Owner::ROW) == Error::NONE, "E010"_f);
 		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.host_values);
 	}
 

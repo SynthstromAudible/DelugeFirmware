@@ -17,7 +17,6 @@
 
 #include "model/project_bridge/clean_entries.h"
 
-#include "base/panic.h"
 #include "definitions.h"
 #include "effects/chain.h"
 #include "effects/plugin.h"
@@ -36,6 +35,9 @@
 #include "serialization/schema/writer.h"
 
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::bridge {
 
@@ -59,7 +61,7 @@ void writeChainEntries(const deluge::project::FxChain& chain, deluge::serializat
 	if (states == nullptr) {
 		// As encodeChain: every chain record holds its owner's effects.
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E470");
+			deluge::contract::fail("E470"_f);
 		}
 		out.begin_record();
 		out.end_record();
@@ -90,7 +92,7 @@ void writeInstrumentEntries(const deluge::plugin::StateHandle& state, deluge::se
 	if (sound == nullptr) {
 		// The Deluge instrument's slot always holds a DelugeSynth state; anything else is a bridge fault.
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E486");
+			deluge::contract::fail("E486"_f);
 		}
 		out.begin_record();
 		out.end_record();

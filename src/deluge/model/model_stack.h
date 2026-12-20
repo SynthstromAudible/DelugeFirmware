@@ -17,12 +17,14 @@
 
 #pragma once
 
-#include "base/panic.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h" // ParamCollection::getParamKind() — called by the builders below
 #include "modulation/params/param_manager.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 class Song;
 class TimelineCounter;
@@ -151,9 +153,7 @@ public:
 	inline bool timelineCounterIsSet() const { return timelineCounter; }
 
 	inline TimelineCounter* getTimelineCounter() const {
-		if (!timelineCounter) {
-			FREEZE_WITH_ERROR("E369");
-		}
+		deluge::contract::check(timelineCounter, "E369"_f);
 		return timelineCounter;
 	}
 
@@ -198,9 +198,7 @@ public:
 	}
 
 	inline NoteRow* getNoteRow() const {
-		if (!noteRow) {
-			FREEZE_WITH_ERROR("E379");
-		}
+		deluge::contract::check(noteRow, "E379"_f);
 		return noteRow;
 	}
 

@@ -16,13 +16,15 @@
  */
 
 #include "project/topology/topology.h"
-#include "base/panic.h"
 #include "project/edit_guard.h"
 #include "project/record_store.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
 
 import std;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 
 namespace deluge::project {
 
@@ -85,9 +87,9 @@ void Topology::restore_order(Shared<TrackOrder> version) {
 		return static_cast<std::size_t>(named - order.begin()); // an id the order omits ranks after every one it names
 	};
 #ifndef NDEBUG
-	if (!std::ranges::all_of(order, [&](TrackId id) { return find_track(tracks_, id) != tracks_.end(); })) {
-		FREEZE_WITH_ERROR("E487"); // an order naming a track the topology lacks: its track's restore did not run first
-	}
+	// an order naming a track the topology lacks: its track's restore did not run first
+	deluge::contract::check(
+	    std::ranges::all_of(order, [&](TrackId id) { return find_track(tracks_, id) != tracks_.end(); }), "E487"_f);
 #endif
 	{
 		const EditGuard guard{ModelEdit::Records};

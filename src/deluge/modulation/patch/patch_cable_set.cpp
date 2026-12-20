@@ -17,7 +17,6 @@
 
 #include "modulation/patch/patch_cable_set.h"
 #include "base/function_ref.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
@@ -58,6 +57,9 @@
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <libdeluge/system.h>
 #include <string.h>
 
@@ -790,9 +792,7 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	static deluge::synth::RoutingBuild build;
 	deluge::synth::compile_routing(records_.records(), usable, build);
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (build.missing_range_link) {
-			FREEZE_WITH_ERROR("E434");
-		}
+		deluge::contract::check(!build.missing_range_link, "E434"_f);
 	}
 	if (compiled_ == nullptr || !compiled_->routes_as(build, numPatchCables)) {
 		// A new routing, which the set's snapshot takes at the next publish; one that routes the same is kept, so a

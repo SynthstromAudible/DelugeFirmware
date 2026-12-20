@@ -19,7 +19,6 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "base/notify/dirty_set.h"
-#include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -97,6 +96,9 @@
 #include "util/structural_edit_probe.h"
 import std.compat;
 import deluge.midi.protocol;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 
@@ -258,9 +260,7 @@ Kit::~Kit() {
 	    deluge::project::LaneWrite::Load}; // the records follow a kit going
 #if ALPHA_OR_BETA_VERSION
 	// A drum still in the rendering list here would be walked by the render after it is destroyed below.
-	if (!renderingDrums.empty()) {
-		FREEZE_WITH_ERROR("E462");
-	}
+	deluge::contract::check(renderingDrums.empty(), "E462"_f);
 #endif
 	// Reset arpeggiator
 	arpeggiator.reset();
@@ -675,7 +675,7 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 		// song at all) would be in no row
 		if (!pool_.add(newDrum)) {
 #if ALPHA_OR_BETA_VERSION
-			FREEZE_WITH_ERROR("E477");
+			deluge::contract::fail("E477"_f);
 #endif
 			// The kit cannot hold it, and its caller has let go of it: it goes, unbound and never rendered
 			if (song != nullptr && newDrum->doc() != nullptr) {
@@ -768,7 +768,7 @@ void Kit::drumRemoved(Drum* drum) {
 	// renderContent() would use it after it's freed. Remove it in all builds.
 	if (drum->type == DrumType::SOUND && renderingDrums.contains(static_cast<SoundDrum*>(drum))) {
 		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E321");
+			deluge::contract::fail("E321"_f);
 		}
 		renderingDrums.remove(static_cast<SoundDrum*>(drum));
 	}
@@ -824,13 +824,13 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 		// Only SoundDrums may be in this list - don't render anything else as one
 		if (thisDrum->type != DrumType::SOUND) {
 			if constexpr (ALPHA_OR_BETA_VERSION) {
-				FREEZE_WITH_ERROR("E253");
+				deluge::contract::fail("E253"_f);
 			}
 			return;
 		}
 
-		if (ALPHA_OR_BETA_VERSION && soundDrum->skippingRendering) {
-			FREEZE_WITH_ERROR("E254");
+		if constexpr (ALPHA_OR_BETA_VERSION) {
+			deluge::contract::check(!soundDrum->skippingRendering, "E254"_f);
 		}
 
 		ParamManager* drumParamManager;
@@ -1139,9 +1139,7 @@ void Kit::setupWithoutActiveClip(ModelStack* modelStack) {
 			SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 
 			ParamManager* paramManager = deluge::bridge::held_params(soundDrum, nullptr);
-			if (!paramManager) {
-				FREEZE_WITH_ERROR("E174");
-			}
+			deluge::contract::check(paramManager, "E174"_f);
 		}
 	}
 	bindPlayer();
@@ -1183,9 +1181,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 				SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 
 				ParamManager* paramManager = deluge::bridge::held_params(soundDrum, nullptr);
-				if (!paramManager) {
-					FREEZE_WITH_ERROR("E172");
-				}
+				deluge::contract::check(paramManager, "E172"_f);
 
 				soundDrum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(
 				    (ParamManagerForTimeline*)paramManager, modelStack->song);
@@ -2048,13 +2044,13 @@ void Kit::audition_on(Song& song, InstrumentClip* clip, deluge::project::KitRowI
 		if (noteRow->isDroning(stack->getLoopLength()) && noteRow->sequenced) {
 			return;
 		}
-		if (!noteRow->paramManager.containsAnyMainParamCollections() && drum->type == DrumType::SOUND) {
-			FREEZE_WITH_ERROR("E313"); // Vinz got this!
-		}
+		// Vinz got this!
+		deluge::contract::check(
+		    !(!noteRow->paramManager.containsAnyMainParamCollections() && drum->type == DrumType::SOUND), "E313"_f);
 	}
 	else if (drum->type == DrumType::SOUND && stack->paramManager == nullptr) {
 		// Ron got this, June 2020, while "dragging" a row vertically in arranger
-		FREEZE_WITH_ERROR("E314");
+		deluge::contract::fail("E314"_f);
 	}
 
 	noteOnPreKitArp(stack, drum, velocity, mpe, from_channel);
@@ -2085,9 +2081,9 @@ void Kit::audition_off(Song& song, InstrumentClip* clip, deluge::project::KitRow
 		return;
 	}
 
-	if (drum->type == DrumType::SOUND && noteRow == nullptr && stack->paramManager == nullptr) {
-		FREEZE_WITH_ERROR("E312"); // Should make ALPHA_OR_BETA_VERSION after V3.0.0 release
-	}
+	// Should make ALPHA_OR_BETA_VERSION after V3.0.0 release
+	deluge::contract::check(!(drum->type == DrumType::SOUND && noteRow == nullptr && stack->paramManager == nullptr),
+	                        "E312"_f);
 
 	noteOffPreKitArp(stack, drum);
 
