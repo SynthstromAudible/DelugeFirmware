@@ -133,18 +133,15 @@ may_include = [
     "base/",
     "plugin/types/",
     "board_config.h",
-    # Argon, which one header names in quotes
-    "argon.hpp",
 ]
 system = [
-    "argon.hpp",
-    "argon/vectorize/first_n.hpp",
-    "argon/vectorize/for_each.hpp",
     "arm_acle.h",
     "arm_neon.h",
     "math.h",
     "xmmintrin.h",
 ]
+# Argon, which the kernels import as the named module `argon`.
+modules = ["argon"]
 
 [[library]]
 name = "plugin"

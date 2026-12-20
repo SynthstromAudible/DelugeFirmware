@@ -19,9 +19,9 @@
 #include "base/constexpr_for.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/bandlimited/table.h"
-#include <argon.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 namespace deluge::dsp::fixed {
 

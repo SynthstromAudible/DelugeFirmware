@@ -49,7 +49,6 @@
 
 #pragma once
 
-#include "argon.hpp"
 #include "definitions_cxx.hpp"
 #include "raw_frame.h"
 #include "raw_words.h"
@@ -70,6 +69,7 @@
 #include <span>
 #include <type_traits>
 #include <variant>
+import argon;
 
 #ifndef DELUGE_REFERENCE_LEGACY_ARITHMETIC
 /// @brief Marks a reference function whose legacy signed sums may overflow at full scale: UBSan's overflow check is

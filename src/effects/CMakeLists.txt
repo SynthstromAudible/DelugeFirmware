@@ -13,7 +13,7 @@ target_link_libraries(deluge_effects PUBLIC deluge_plugin)
 # kernel core it reaches includes the NEON vector wrappers. A tree without real NEON gets SIMDe through each consumer:
 # tests/support/cmake/specs.cmake's deluge_test_neon() adds it PRIVATE to the target it is called on, so this library
 # does not pass it on.
-target_link_libraries(deluge_effects PUBLIC argon)
+target_link_libraries(deluge_effects PUBLIC argon_module)
 # The filter, the compressor and the sidechain run the DSP library's compiled filter set, compressor and duck envelope
 # (deluge_dsp_fixed), which every tree that builds this library builds: the device, the host sim and the spec trees.
 # Link-only: the DSP library's compile definitions stay out of this library.

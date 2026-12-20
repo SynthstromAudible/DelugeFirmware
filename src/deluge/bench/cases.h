@@ -88,10 +88,9 @@
 #include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <argon.hpp>
-
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 namespace deluge::bench {
 

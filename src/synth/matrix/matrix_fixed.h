@@ -23,9 +23,9 @@
 #include "synth/matrix/param_functions.h" // final_parameter_value_exp_with_dumb_envelope_hack
 #include "synth/modulation/cable_depth.h" // apply_range
 
-#include <argon.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 namespace deluge::synth::matrix {
 

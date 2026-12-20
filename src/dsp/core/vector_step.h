@@ -18,10 +18,9 @@
 #pragma once
 
 #include "dsp/core/fixed_point_neon.h"
-#include <argon.hpp>
-#include <argon/vectorize/for_each.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief The vectors a block loop steps, and how one step loads and stores them: the vocabulary of Mono's

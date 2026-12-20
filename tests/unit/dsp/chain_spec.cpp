@@ -30,7 +30,6 @@
 #include "loop_state_kernels.h"
 
 #include <algorithm>
-#include <argon.hpp>
 #include <array>
 #include <bit>
 #include <concepts>
@@ -49,6 +48,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import argon;
 
 using namespace deluge::dsp;
 

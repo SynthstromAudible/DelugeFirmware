@@ -22,8 +22,8 @@
 import std.compat;
 #include <cassert>
 
-#include <argon.hpp>
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief Pack<f32, 2> and Pack<f32, 4> on a NEON d or q register, as Argon's vectors, and mul_add, fused where the

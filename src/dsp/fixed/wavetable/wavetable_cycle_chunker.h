@@ -20,9 +20,9 @@
 #include "dsp/fixed/interpolation/sinc_interpolation.h"   // windowed_sinc_apply, SincWindow
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h" // kWindowedSincKernel
 #include "dsp/fixed/wavetable/wave_table_data.h"
-#include <argon.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 namespace deluge::dsp::fixed {
 

@@ -106,7 +106,7 @@ QVec<31> load4(const std::vector<Q<31>>& v, int32_t at) {
 	for (int32_t i = 0; i < 4; i++) {
 		raw[i] = at + i < static_cast<int32_t>(v.size()) ? v[at + i].raw() : 0x7777'7777;
 	}
-	return QVec<31>::from_raw(vld1q_s32(raw.data()));
+	return QVec<31>::from_raw(neon::load1<int32x4_t>(raw.data()));
 }
 
 /// The quad mix of @p frames frames against the scalar: "" when the output, cache bytes and amplitude agree.

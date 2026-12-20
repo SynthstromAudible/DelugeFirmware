@@ -18,9 +18,9 @@
 
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/vca/ramp.h"
-#include <argon.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 namespace deluge::dsp::fixed {
 

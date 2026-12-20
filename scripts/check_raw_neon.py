@@ -15,9 +15,9 @@ Counts per C/C++ file under src/, comments excluded:
 - a GCC NEON builtin call (__builtin_neon_...) and a GNU or Clang vector type (vector_size, neon_vector_type).
 NEON mnemonics in an asm string with no "w" operand are not counted: such asm cannot take a vector operand, and the
 house's NEON assembly lives in .s files.
-src/dsp/core/fixed_point_neon.h (its move to Argon waits on LLVM fixes) and the host's arm_neon.h shim
-(src/platform/host/compat/arm_neon.h, which maps the header to SIMDe) are exempt; neon_fm_kernel.s is assembly and is
-not scanned.
+src/dsp/core/fixed_point_neon.h (whose operations call Argon's neon:: wrappers on the NEON vector types it spells)
+and the host's arm_neon.h shim (src/platform/host/compat/arm_neon.h, which maps the header to SIMDe) are exempt;
+neon_fm_kernel.s is assembly and is not scanned.
 
 The counts are pinned in scripts/raw_neon_allowlist.txt and may only SHRINK: raw NEON in a file not on the list, a
 count above its entry, and an entry with headroom left all fail; rewrite the list with --write after moving code onto

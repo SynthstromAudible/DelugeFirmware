@@ -41,6 +41,7 @@ TABLE = textwrap.dedent(
     prefix = "lib/"
     may_include = ["dep/", "other/one.h"]
     system = ["stdint.h"]
+    modules = ["thirdparty"]
 
     [[library]]
     name = "lib-inner"
@@ -109,6 +110,10 @@ class LibraryCheck(unittest.TestCase):
 
     def test_accepts_a_listed_system_header(self):
         self.assertEqual(self.found("#include <stdint.h>\n"), [])
+
+    def test_accepts_a_listed_third_party_module_and_rejects_another(self):
+        self.assertEqual(self.found("import thirdparty;\n"), [])
+        self.assertEqual(len(self.found("import otherparty;\n")), 1)
 
     def test_rejects_an_app_header_in_quotes_or_angle_brackets(self):
         self.assertEqual(len(self.found('#include "definitions_cxx.hpp"\n')), 1)
@@ -937,7 +942,7 @@ class RealTable(unittest.TestCase):
         accepted = (
             '#include "dsp/core/stereo_sample.h"\n#include "base/divide.h"\n'
             '#include "plugin/types/sync.h"\n#include "board_config.h"\n'
-            "#include <argon.hpp>\n#include <arm_neon.h>\n#include <cstdint>\n"
+            "#include <arm_neon.h>\n#include <cstdint>\nimport argon;\n"
         )
         self.assertEqual(self.library_found("dsp", accepted), [])
         for outside in (
@@ -951,6 +956,7 @@ class RealTable(unittest.TestCase):
             '#include "plugin/plugin.h"\n',
             '#include "instruments/classic/instrument.h"\n',
             "#include <stdio.h>\n",
+            "#include <argon.hpp>\n",
         ):
             with self.subTest(outside=outside):
                 self.assertEqual(len(self.library_found("dsp", outside)), 1)

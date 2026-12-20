@@ -17,11 +17,9 @@
 
 #pragma once
 
-#include <argon.hpp>
-#include <argon/vectorize/first_n.hpp>
-#include <arm_neon.h>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief NEON vectors of the fixed_point.h formats, and the named operations on them.
@@ -64,28 +62,28 @@ struct neon_register<Q16x2<F>, 4> {
 // Wrapping lane adds and subtracts, one per register: the intrinsics, not the vector extension's operators, so that
 // the signed forms are defined wrapping on every backend.
 [[gnu::always_inline, nodiscard]] inline int32x4_t vec_add(int32x4_t a, int32x4_t b) noexcept {
-	return vaddq_s32(a, b);
+	return neon::add(a, b);
 }
 [[gnu::always_inline, nodiscard]] inline uint32x4_t vec_add(uint32x4_t a, uint32x4_t b) noexcept {
-	return vaddq_u32(a, b);
+	return neon::add(a, b);
 }
 [[gnu::always_inline, nodiscard]] inline int16x8_t vec_add(int16x8_t a, int16x8_t b) noexcept {
-	return vaddq_s16(a, b);
+	return neon::add(a, b);
 }
 [[gnu::always_inline, nodiscard]] inline int16x4_t vec_add(int16x4_t a, int16x4_t b) noexcept {
-	return vadd_s16(a, b);
+	return neon::add(a, b);
 }
 [[gnu::always_inline, nodiscard]] inline int32x4_t vec_sub(int32x4_t a, int32x4_t b) noexcept {
-	return vsubq_s32(a, b);
+	return neon::subtract(a, b);
 }
 [[gnu::always_inline, nodiscard]] inline uint32x4_t vec_sub(uint32x4_t a, uint32x4_t b) noexcept {
-	return vsubq_u32(a, b);
+	return neon::subtract(a, b);
 }
 [[gnu::always_inline, nodiscard]] inline int16x8_t vec_sub(int16x8_t a, int16x8_t b) noexcept {
-	return vsubq_s16(a, b);
+	return neon::subtract(a, b);
 }
 [[gnu::always_inline, nodiscard]] inline int16x4_t vec_sub(int16x4_t a, int16x4_t b) noexcept {
-	return vsub_s16(a, b);
+	return neon::subtract(a, b);
 }
 
 template <class Lane>
@@ -164,26 +162,26 @@ public:
 	requires detail::kIsQ16x2<Lane>
 	{
 		using Half = FixedVec<Q16<Lane::kFractionalBits>, 4>;
-		return Half::from_raw(vreinterpret_s16_u16(vmovn_u32(raw_)));
+		return Half::from_raw(neon::reinterpret<int16x4_t>(neon::move_narrow(raw_)));
 	}
 	/// @brief Each pair's high half: Q16x2Vec<F> → Q16Half<F> (`vshrn.i32 #16`).
 	[[gnu::always_inline, nodiscard]] auto hi() const noexcept
 	requires detail::kIsQ16x2<Lane>
 	{
 		using Half = FixedVec<Q16<Lane::kFractionalBits>, 4>;
-		return Half::from_raw(vreinterpret_s16_u16(vshrn_n_u32(raw_, 16)));
+		return Half::from_raw(neon::reinterpret<int16x4_t>(neon::shift_right_narrow<16>(raw_)));
 	}
 	/// @brief Lanes 0–3: Q16Vec<F> → Q16Half<F> (no instruction: the register's low d half).
 	[[gnu::always_inline, nodiscard]] auto lo() const noexcept
 	requires(detail::kIsQ16<Lane> && N == 8)
 	{
-		return FixedVec<Lane, 4>::from_raw(vget_low_s16(raw_));
+		return FixedVec<Lane, 4>::from_raw(neon::get_low(raw_));
 	}
 	/// @brief Lanes 4–7: Q16Vec<F> → Q16Half<F> (no instruction: the register's high d half).
 	[[gnu::always_inline, nodiscard]] auto hi() const noexcept
 	requires(detail::kIsQ16<Lane> && N == 8)
 	{
-		return FixedVec<Lane, 4>::from_raw(vget_high_s16(raw_));
+		return FixedVec<Lane, 4>::from_raw(neon::get_high(raw_));
 	}
 
 private:
@@ -223,14 +221,14 @@ template <class S, int F, std::size_t N>
 template <int A, int B>
 requires(A + B >= 31 && A + B - 31 <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 31> mul_doubling_sat(QVec<A> a, QVec<B> b) noexcept {
-	return QVec<A + B - 31>::from_raw(vqdmulhq_s32(a.raw(), b.raw()));
+	return QVec<A + B - 31>::from_raw(neon::multiply_double_saturate_high(a.raw(), b.raw()));
 }
 /// @brief sat((2 × a × b) >> 32) per lane, by one scalar: Q<A> × Q<B> → Q<A+B−31> (`vdup.32`, `vqdmulh.s32`; a
 /// loop hoists the `vdup`).
 template <int A, int B>
 requires(A + B >= 31 && A + B - 31 <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 31> mul_doubling_sat(QVec<A> a, Q<B> b) noexcept {
-	return QVec<A + B - 31>::from_raw(vqdmulhq_n_s32(a.raw(), b.raw()));
+	return QVec<A + B - 31>::from_raw(neon::multiply_double_saturate_high(a.raw(), b.raw()));
 }
 /// @brief sat((2 × a × b) >> 32) per lane, by lane @p I of @p b: Q<A> × Q<B> → Q<A+B−31> (`vqdmulh.s32` by a
 /// d-register lane). Only lane I of @p b is read, so its other lanes may hold other formats.
@@ -239,10 +237,11 @@ requires(I >= 0 && I < 4 && A + B >= 31 && A + B - 31 <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 31> mul_doubling_sat_lane(QVec<A> a, QVec<B> b) noexcept {
 	const int32x4_t lanes = b.raw();
 	if constexpr (I < 2) {
-		return QVec<A + B - 31>::from_raw(vqdmulhq_lane_s32(a.raw(), vget_low_s32(lanes), I));
+		return QVec<A + B - 31>::from_raw(neon::multiply_double_saturate_high_lane<I>(a.raw(), neon::get_low(lanes)));
 	}
 	else {
-		return QVec<A + B - 31>::from_raw(vqdmulhq_lane_s32(a.raw(), vget_high_s32(lanes), I - 2));
+		return QVec<A + B - 31>::from_raw(
+		    neon::multiply_double_saturate_high_lane<I - 2>(a.raw(), neon::get_high(lanes)));
 	}
 }
 /// @brief sat((2 × a × b) >> 16) per lane, by one scalar: Q16<A> × Q16<B> → Q16<A+B−15> (`vqdmulh.s16`). Only
@@ -250,20 +249,20 @@ requires(I >= 0 && I < 4 && A + B >= 31 && A + B - 31 <= 31)
 template <int A, int B>
 requires(A + B >= 15 && A + B - 15 <= 15)
 [[gnu::always_inline, nodiscard]] inline Q16Vec<A + B - 15> mul_doubling_sat(Q16Vec<A> a, Q16<B> b) noexcept {
-	return Q16Vec<A + B - 15>::from_raw(vqdmulhq_n_s16(a.raw(), b.raw()));
+	return Q16Vec<A + B - 15>::from_raw(neon::multiply_double_saturate_high(a.raw(), b.raw()));
 }
 /// @brief sat((2 × a × b + 2^31) >> 32) per lane: Q<A> × Q<B> → Q<A+B−31> (`vqrdmulh.s32`).
 template <int A, int B>
 requires(A + B >= 31 && A + B - 31 <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 31> mul_doubling_r_sat(QVec<A> a, QVec<B> b) noexcept {
-	return QVec<A + B - 31>::from_raw(vqrdmulhq_s32(a.raw(), b.raw()));
+	return QVec<A + B - 31>::from_raw(neon::multiply_double_round_saturate_high(a.raw(), b.raw()));
 }
 /// @brief sat((2 × a × b + 2^31) >> 32) per lane, by one scalar: Q<A> × Q<B> → Q<A+B−31> (`vdup.32`,
 /// `vqrdmulh.s32`; a loop hoists the `vdup`).
 template <int A, int B>
 requires(A + B >= 31 && A + B - 31 <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 31> mul_doubling_r_sat(QVec<A> a, Q<B> b) noexcept {
-	return QVec<A + B - 31>::from_raw(vqrdmulhq_n_s32(a.raw(), b.raw()));
+	return QVec<A + B - 31>::from_raw(neon::multiply_double_round_saturate_high(a.raw(), b.raw()));
 }
 
 /// @brief The high word of a × b per lane, rounded half up, as the scalar mul_r: Q<A> × Q<B> → Q<A+B−32>
@@ -275,8 +274,9 @@ requires(A + B >= 32)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 32> mul_r(QVec<A> a, QVec<B> b) noexcept {
 	const int32x4_t x = a.raw();
 	const int32x4_t y = b.raw();
-	return QVec<A + B - 32>::from_raw(vcombine_s32(vrshrn_n_s64(vmull_s32(vget_low_s32(x), vget_low_s32(y)), 32),
-	                                               vrshrn_n_s64(vmull_s32(vget_high_s32(x), vget_high_s32(y)), 32)));
+	return QVec<A + B - 32>::from_raw(
+	    neon::combine(neon::shift_right_round_narrow<32>(neon::multiply_long(neon::get_low(x), neon::get_low(y))),
+		              neon::shift_right_round_narrow<32>(neon::multiply_long(neon::get_high(x), neon::get_high(y)))));
 }
 
 /// @brief The high word of a × b per lane, rounded toward −∞, as the scalar mul: Q<A> × Q<B> → Q<A+B−32>
@@ -286,8 +286,9 @@ requires(A + B >= 32)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 32> mul(QVec<A> a, QVec<B> b) noexcept {
 	const int32x4_t x = a.raw();
 	const int32x4_t y = b.raw();
-	return QVec<A + B - 32>::from_raw(vcombine_s32(vshrn_n_s64(vmull_s32(vget_low_s32(x), vget_low_s32(y)), 32),
-	                                               vshrn_n_s64(vmull_s32(vget_high_s32(x), vget_high_s32(y)), 32)));
+	return QVec<A + B - 32>::from_raw(
+	    neon::combine(neon::shift_right_narrow<32>(neon::multiply_long(neon::get_low(x), neon::get_low(y))),
+		              neon::shift_right_narrow<32>(neon::multiply_long(neon::get_high(x), neon::get_high(y)))));
 }
 /// @brief The high word of a × b per lane by one scalar, rounded toward −∞: Q<A> × Q<B> → Q<A+B−32>
 /// (`vmull.s32` by a scalar and `vshrn.i64 #32` on each half).
@@ -295,8 +296,9 @@ template <int A, int B>
 requires(A + B >= 32)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B - 32> mul(QVec<A> a, Q<B> b) noexcept {
 	const int32x4_t x = a.raw();
-	return QVec<A + B - 32>::from_raw(vcombine_s32(vshrn_n_s64(vmull_n_s32(vget_low_s32(x), b.raw()), 32),
-	                                               vshrn_n_s64(vmull_n_s32(vget_high_s32(x), b.raw()), 32)));
+	return QVec<A + B - 32>::from_raw(
+	    neon::combine(neon::shift_right_narrow<32>(neon::multiply_long(neon::get_low(x), b.raw())),
+		              neon::shift_right_narrow<32>(neon::multiply_long(neon::get_high(x), b.raw()))));
 }
 /// @brief as_wrap<To>(mul(a, b)) per lane: the high word reformatted, wrapping, as the scalar mul_as_wrap.
 template <class To, int A, class B>
@@ -315,15 +317,15 @@ template <int F>
 [[gnu::always_inline, nodiscard]] inline QVec<F> add_pairs_wrap(QVec<F> a, QVec<F> b) noexcept {
 	const int32x4_t x = a.raw();
 	const int32x4_t y = b.raw();
-	return QVec<F>::from_raw(
-	    vcombine_s32(vpadd_s32(vget_low_s32(x), vget_high_s32(x)), vpadd_s32(vget_low_s32(y), vget_high_s32(y))));
+	return QVec<F>::from_raw(neon::combine(neon::pairwise_add(neon::get_low(x), neon::get_high(x)),
+	                                       neon::pairwise_add(neon::get_low(y), neon::get_high(y))));
 }
 
 /// @brief Lane @p I, in a register (`vmov.32`).
 template <int I, int F>
 requires(I >= 0 && I < 4)
 [[gnu::always_inline, nodiscard]] inline Q<F> get_lane(QVec<F> x) noexcept {
-	return Q<F>::from_raw(vgetq_lane_s32(x.raw(), I));
+	return Q<F>::from_raw(neon::get_lane<I>(x.raw()));
 }
 
 /// @brief Transposes four vectors as the rows of a 4×4 matrix: afterwards lane j of the i-th vector holds what lane i
@@ -333,62 +335,62 @@ template <class Lane>
                                              FixedVec<Lane, 4>& d) noexcept
 requires std::is_same_v<typename FixedVec<Lane, 4>::register_type, Argon<std::int32_t>>
 {
-	const int32x4x2_t ab = vtrnq_s32(a.raw(), b.raw());
-	const int32x4x2_t cd = vtrnq_s32(c.raw(), d.raw());
+	const int32x4x2_t ab = neon::transpose(a.raw(), b.raw());
+	const int32x4x2_t cd = neon::transpose(c.raw(), d.raw());
 	using V = FixedVec<Lane, 4>;
-	a = V::from_raw(vcombine_s32(vget_low_s32(ab.val[0]), vget_low_s32(cd.val[0])));
-	b = V::from_raw(vcombine_s32(vget_low_s32(ab.val[1]), vget_low_s32(cd.val[1])));
-	c = V::from_raw(vcombine_s32(vget_high_s32(ab.val[0]), vget_high_s32(cd.val[0])));
-	d = V::from_raw(vcombine_s32(vget_high_s32(ab.val[1]), vget_high_s32(cd.val[1])));
+	a = V::from_raw(neon::combine(neon::get_low(ab.val[0]), neon::get_low(cd.val[0])));
+	b = V::from_raw(neon::combine(neon::get_low(ab.val[1]), neon::get_low(cd.val[1])));
+	c = V::from_raw(neon::combine(neon::get_high(ab.val[0]), neon::get_high(cd.val[0])));
+	d = V::from_raw(neon::combine(neon::get_high(ab.val[1]), neon::get_high(cd.val[1])));
 }
 
 /// @brief x × 2^N per lane in the same format, wrapping (`vshl.i32 #N`).
 template <int N, int F>
 requires base::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> scale_shl_wrap(QVec<F> x) noexcept {
-	return QVec<F>::from_raw(vshlq_n_s32(x.raw(), N));
+	return QVec<F>::from_raw(neon::shift_left<N>(x.raw()));
 }
 /// @brief x / 2^N per lane in the same format, rounding toward −∞ (`vshr.s32 #N`).
 template <int N, int F>
 requires base::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> scale_shr_floor(QVec<F> x) noexcept {
-	return QVec<F>::from_raw(vshrq_n_s32(x.raw(), N));
+	return QVec<F>::from_raw(neon::shift_right<N>(x.raw()));
 }
 
 /// @brief acc + x / 2^N per lane in the same format: the shift rounds toward −∞, the add wraps (`vsra.s32 #N`).
 template <int N, int F>
 requires base::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> add_scale_shr_floor(QVec<F> acc, QVec<F> x) noexcept {
-	return QVec<F>::from_raw(vsraq_n_s32(acc.raw(), x.raw(), N));
+	return QVec<F>::from_raw(neon::shift_right_accumulate<N>(acc.raw(), x.raw()));
 }
 
 /// @brief Same value per lane, fewer fractional bits, rounding toward −∞: QVec<F> → QVec<T> (`vshr.s32 #(F−T)`).
 template <class To, int F>
 requires std::is_same_v<To, QVec<To::lane_type::kFractionalBits>> && (To::lane_type::kFractionalBits < F)
 [[gnu::always_inline, nodiscard]] inline To as_floor(QVec<F> x) noexcept {
-	return To::from_raw(vshrq_n_s32(x.raw(), F - To::lane_type::kFractionalBits));
+	return To::from_raw(neon::shift_right<F - To::lane_type::kFractionalBits>(x.raw()));
 }
 
 /// @brief Same value per lane, more fractional bits, wrapping: QVec<F> → QVec<T> (`vshl.i32 #(T−F)`).
 template <class To, int F>
 requires std::is_same_v<To, QVec<To::lane_type::kFractionalBits>> && (To::lane_type::kFractionalBits > F)
 [[gnu::always_inline, nodiscard]] inline To as_wrap(QVec<F> x) noexcept {
-	return To::from_raw(vshlq_n_s32(x.raw(), To::lane_type::kFractionalBits - F));
+	return To::from_raw(neon::shift_left<To::lane_type::kFractionalBits - F>(x.raw()));
 }
 
 /// @brief Each lane held to an N-bit signed word, [−2^(N−1), 2^(N−1)), in the same format (`vmax.s32`, `vmin.s32`).
 template <int N, int F>
 requires(N >= 1 && N <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<F> clamp_bits(QVec<F> x) noexcept {
-	return QVec<F>::from_raw(vminq_s32(vmaxq_s32(x.raw(), vdupq_n_s32(-(std::int32_t{1} << (N - 1)))),
-	                                   vdupq_n_s32((std::int32_t{1} << (N - 1)) - 1)));
+	return QVec<F>::from_raw(neon::min(neon::max(x.raw(), neon::duplicate<int32x4_t>(-(std::int32_t{1} << (N - 1)))),
+	                                   neon::duplicate<int32x4_t>((std::int32_t{1} << (N - 1)) - 1)));
 }
 
 /// @brief The same bits read as signed: UQVec<F> → QVec<T> (no instruction). A saw is its phase read as Q31.
 template <class To, int F>
 requires std::is_same_v<To, QVec<To::lane_type::kFractionalBits>>
 [[gnu::always_inline, nodiscard]] inline To reinterpret_bits(UQVec<F> x) noexcept {
-	return To::from_raw(vreinterpretq_s32_u32(x.raw()));
+	return To::from_raw(neon::reinterpret<int32x4_t>(x.raw()));
 }
 /// @brief The same bits read in another format: QVec<F> → QVec<T> (no instruction), as the scalar reinterpret_bits.
 template <class To, int F>
@@ -401,14 +403,14 @@ requires std::is_same_v<To, QVec<To::lane_type::kFractionalBits>>
 /// full-width form).
 template <int F>
 [[gnu::always_inline, nodiscard]] inline QVec<F + 16> from_q16(Q16Half<F> x) noexcept {
-	return QVec<F + 16>::from_raw(vshll_n_s16(x.raw(), 16));
+	return QVec<F + 16>::from_raw(neon::shift_left_long<16>(x.raw()));
 }
 /// @brief sat(2 × a × b) per lane, widened: Q16<A> × Q16<B> → Q<A+B+1> (`vqdmull.s16`). Q15 × Q15 is Q31; only
 /// −32768 × −32768 saturates.
 template <int A, int B>
 requires(A + B + 1 <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B + 1> mul_doubling_wide_sat(Q16Half<A> a, Q16Half<B> b) noexcept {
-	return QVec<A + B + 1>::from_raw(vqdmull_s16(a.raw(), b.raw()));
+	return QVec<A + B + 1>::from_raw(neon::multiply_double_saturate_long(a.raw(), b.raw()));
 }
 /// @brief sat(acc + sat(2 × a × b)) per lane, widened: the doubled product saturates, then the sum
 /// (`vqdmlal.s16`).
@@ -416,21 +418,21 @@ template <int A, int B>
 requires(A + B + 1 <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B + 1> mla_doubling_wide_sat(QVec<A + B + 1> acc, Q16Half<A> a,
                                                                                Q16Half<B> b) noexcept {
-	return QVec<A + B + 1>::from_raw(vqdmlal_s16(acc.raw(), a.raw(), b.raw()));
+	return QVec<A + B + 1>::from_raw(neon::multiply_double_add_saturate_long(acc.raw(), a.raw(), b.raw()));
 }
 /// @brief acc + a × b per lane, widened and wrapping: Q16<A> × Q16<B> → Q<A+B> (`vmlal.s16`).
 template <int A, int B>
 requires(A + B <= 31)
 [[gnu::always_inline, nodiscard]] inline QVec<A + B> mla_wide(QVec<A + B> acc, Q16Half<A> a, Q16Half<B> b) noexcept {
-	return QVec<A + B>::from_raw(vmlal_s16(acc.raw(), a.raw(), b.raw()));
+	return QVec<A + B>::from_raw(neon::multiply_add_long(acc.raw(), a.raw(), b.raw()));
 }
 
 /// @brief The four lanes' sum, wrapping: QVec<F> → Q<F> (`vadd.i32` of the halves, `vpadd.i32`, `vmov`).
 template <int F>
 [[gnu::always_inline, nodiscard]] inline Q<F> sum_wrap(QVec<F> x) noexcept {
 	const int32x4_t v = x.raw();
-	const int32x2_t halves = vadd_s32(vget_low_s32(v), vget_high_s32(v));
-	return Q<F>::from_raw(vget_lane_s32(vpadd_s32(halves, halves), 0));
+	const int32x2_t halves = neon::add(neon::get_low(v), neon::get_high(v));
+	return Q<F>::from_raw(neon::get_lane<0>(neon::pairwise_add(halves, halves)));
 }
 
 /// @brief Each lane as a float, rounded to nearest once, as the scalar to_float (`vcvt.f32.s32 #F`; plain `vcvt` for

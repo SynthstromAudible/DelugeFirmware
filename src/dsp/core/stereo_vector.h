@@ -17,9 +17,9 @@
 #pragma once
 
 #include "dsp/core/fixed_point_neon.h" // QVec
-#include <argon.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief The SIMD form of stereo frames, kept apart from deluge.dsp.core so that code naming only the block types

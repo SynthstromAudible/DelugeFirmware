@@ -21,10 +21,9 @@
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/vector_step.h"
 import std.compat;
-#include <argon.hpp>
-#include <argon/vectorize/for_each.hpp>
 #include <cassert>
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief Mono<K>: a kernel as a mono component, and the only loop a kernel runs in.

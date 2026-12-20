@@ -17,7 +17,7 @@ function(deluge_add_dsp_backend target dir output)
     set_target_properties(${target} PROPERTIES OUTPUT_NAME ${output})
     deluge_library_target(${target} ARM)
     target_link_libraries(${target} PUBLIC deluge_dsp_core)
-    target_link_libraries(${target} PRIVATE argon)
+    target_link_libraries(${target} PRIVATE argon_module)
 endfunction()
 
 deluge_add_dsp_backend(deluge_dsp_fixed fixed deluge-dsp-fixed)

@@ -19,8 +19,6 @@
 // Every group sweeps hand-picked edge cases plus a deterministic pseudo-random walk and asserts zero
 // mismatches, mirroring fixed_point_isa_spec.cpp's style.
 
-#include <argon.hpp>
-#include <argon/helpers/size.hpp>
 #include <bit>
 #include <cppspec.hpp>
 #include <cstdint>
@@ -30,6 +28,7 @@
 
 #include "unit/dsp/raw_words.h"
 #include "util/audio_format_helpers.h" // swapEndianness32, swapEndianness2x16
+import argon;
 
 namespace {
 

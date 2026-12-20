@@ -19,9 +19,9 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 
-#include <argon.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 namespace deluge::dsp::fixed::sample_read {
 

@@ -17,9 +17,9 @@
 #pragma once
 
 #include "dsp/core/fixed_point_neon.h"
-#include <argon.hpp>
 import std.compat;
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief Stateless q31 sine-table evaluator — the leaf oscillator math kernel.

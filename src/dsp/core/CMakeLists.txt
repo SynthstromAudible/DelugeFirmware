@@ -25,4 +25,4 @@ target_include_directories(deluge_dsp_core PUBLIC
 
 # argon's usage requirements (the NEON/SIMDe vector wrappers) propagate to every backend that links core: the drivers
 # and the vector headers use them.
-target_link_libraries(deluge_dsp_core PUBLIC argon deluge_base_modules)
+target_link_libraries(deluge_dsp_core PUBLIC argon_module deluge_base_modules)

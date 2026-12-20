@@ -23,8 +23,8 @@
 
 import std.compat;
 
-#include <argon.hpp>
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief The flat wavetable read (the wavetable design §2.2, T0's choice in §2.3): a frame-major int16 table read

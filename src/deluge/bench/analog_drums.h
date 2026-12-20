@@ -46,8 +46,8 @@
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
 
 import std.compat;
-#include <argon.hpp>
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief MI's four drums assembled from the fixed drum kernels and analog_drum_voicing: the layer above the kernels,

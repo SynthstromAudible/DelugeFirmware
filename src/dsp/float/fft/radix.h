@@ -51,8 +51,8 @@
 #include "dsp/float/fft/twiddles.h"
 
 import std.compat;
-#include <argon.hpp>
 import deluge.dsp.core;
+import argon;
 
 /// @file
 /// @brief The float FFT's radix kernels, stage loop and real splits: the fixed transform's (dsp/fixed/fft/radix.h),
