@@ -70,6 +70,42 @@ float shape_for(float position) {
 	return (position - 0.05f) / 0.45f;
 }
 
+/// The block the twang and bow specs render in
+constexpr int kTwangBlock = 128;
+
+/// Resonator 1's stretch as each block of @p seconds of a part under @p routing ends, in blocks of kTwangBlock, the
+/// coefficient cache's counts started afresh as block @p count_from begins
+std::vector<float> stretches(Routing routing, Voice* a, Voice* b, double seconds, int count_from = -1) {
+	std::vector<float> out;
+	render_two_with(
+	    routing, a, b, static_cast<int>(seconds * kSampleRate), kTwangBlock,
+	    [&](int done) {
+		    if (done == count_from * kTwangBlock) {
+			    engine::testing::reset_coefficient_cache_stats();
+		    }
+	    },
+	    [&](const engine::Scratch&, int) { out.push_back(a->state.resonator.stretch); });
+	return out;
+}
+
+/// The block in which @p seconds falls
+size_t block_at(double seconds) {
+	return static_cast<size_t>(seconds * kSampleRate) / kTwangBlock;
+}
+
+/// A bow: noise into nothing of its own (resonator 2 off), so it feeds resonator 1 in Parallel and also comes out as
+/// it is. A noise bow's energy wanders by tens of percent from block to block, and the bow's floor follows it down at
+/// once and up slowly, so what's above the floor wanders with it. So it's quiet and bright, its energy spread over the
+/// most harmonics to wander least: at the default osc volume, the energy over its floor wobbles a plucked string's
+/// pitch by up to some 15 cents and a struck drum's by semitones
+Voice bow() {
+	Voice b{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, 1.f, 1.f};
+	b.state = engine::SourceState::starting(9);
+	b.state.retrigger();
+	b.setup.gain = {kQuietGain, kQuietGain};
+	return b;
+}
+
 } // namespace
 
 describe physical_routing(
@@ -264,16 +300,17 @@ describe physical_routing(
 		        // start. A pluck from exciter 2 then comes in. Whether or not the noise has gone dull by then, the
 		        // pluck is scaled against the comb's held scale, so it comes out alike. Each pluck is the whole less
 		        // the noise on its own: the noise comes in every block either way, so the string takes out the pluck's
-		        // area alike (string.h's cancel_dc()). Resonator 2 is off, so the pluck also comes out as it is
+		        // area alike (string.h's cancel_dc()). Resonator 2 is off, so the pluck also comes out as it is. Both
+		        // quiet, so the pluck's twang over the noise stays under a cent and the string stays linear
 		        constexpr int kBlock = 128;
 		        constexpr int kSamples = 22050;
 		        const auto play = [&](bool pluck, bool dull) {
 			        Voice a{Exciter::NOISE, Resonator::STRING, 220., 0.5f, 0.f, 1.f, 1.f};
 			        a.setup.exciter_params.shape = 0.1f;
-			        a.setup.gain = {kTypicalGain, kTypicalGain};
+			        a.setup.gain = {kQuietGain, kQuietGain};
 			        Voice b{Exciter::PLUCK, Resonator::OFF, 220., 0.f, 0.f, 0.f, 0.f};
 			        b.setup.exciter_on = false;
-			        b.setup.gain = {kTypicalGain, kTypicalGain};
+			        b.setup.gain = {kQuietGain, kQuietGain};
 			        return render_two_with(
 			            Routing::PARALLEL, &a, &b, kSamples, kBlock,
 			            [&](int done) {
@@ -521,6 +558,69 @@ describe physical_routing(
 			            }
     });
 });
+
+context(
+    "physical_twang: twang and pitch drop with a bow", _ {
+	    it(
+	        "twangs a plucked string with a bow on it, then settles to the bow's pitch", _ {
+		        // Plucked hard at half scale (Voice's gain), an undamped string's twang lasts seconds on its own
+		        Voice a{Exciter::PLUCK, Resonator::STRING, 220., 0.f, 0.f, 1.f};
+		        Voice b = bow();
+		        const size_t settled = block_at(1.5);
+		        // The cache counted from the first block played at the stretch set as the settled span starts
+		        const std::vector<float> stretch =
+		            stretches(Routing::PARALLEL, &a, &b, 2., static_cast<int>(settled) + 1);
+		        expect(stretch[block_at(0.1)]).to_be_greater_than(engine::kStretchFloor);
+		        float worst = 0.f;
+		        for (size_t k = settled; k < stretch.size(); k++) {
+			        worst = std::max(worst, stretch[k]);
+		        }
+		        expect(worst).to_be_less_than(engine::kStretchFloor);
+		        expect(engine::testing::coefficient_cache_stats().string_recomputes).to_equal(0u);
+	        });
+
+	    it(
+	        "leaves a bowed string unbent", _ {
+		        Voice a{Exciter::PLUCK, Resonator::STRING, 220., 0.f, 0.f, 1.f};
+		        a.setup.exciter_on = false;
+		        Voice b = bow();
+		        const std::vector<float> stretch = stretches(Routing::PARALLEL, &a, &b, 2.);
+		        float worst = 0.f;
+		        for (const float s : stretch) {
+			        worst = std::max(worst, s);
+		        }
+		        expect(peak(render_two(Routing::PARALLEL, &a, &b, 4410))).to_be_greater_than(1e-3);
+		        expect(worst).to_equal(0.f);
+	        });
+
+	    it(
+	        "keeps a drum's pitch drop as it was without a bow", _ {
+		        Voice a{Exciter::STRIKE, Resonator::DRUM, 220., 0.3f, 0.5f, 1.f};
+		        a.setup.gain = {kTypicalGain, kTypicalGain};
+		        Voice b{Exciter::STRIKE, Resonator::OFF, 220., 0.f, 0.f};
+		        b.setup.exciter_on = false;
+		        Voice alone{a};
+		        const std::vector<float> parallel = stretches(Routing::PARALLEL, &a, &b, 2.);
+		        const std::vector<float> pairs = stretches(Routing::PAIRS, &alone, nullptr, 2.);
+		        expect(pairs[block_at(0.05)]).to_be_greater_than(engine::kStretchFloor);
+		        expect(parallel == pairs).to_be_true();
+	        });
+
+	    it(
+	        "settles a struck drum over a bow", _ {
+		        // Undamped, so it rings on well past 1.5 s
+		        Voice a{Exciter::STRIKE, Resonator::DRUM, 220., 0.f, 0.5f, 1.f};
+		        a.setup.gain = {kTypicalGain, kTypicalGain};
+		        Voice b = bow();
+		        const std::vector<float> stretch = stretches(Routing::PARALLEL, &a, &b, 2.);
+		        expect(stretch[block_at(0.05)]).to_be_greater_than(engine::kStretchFloor);
+		        float worst = 0.f;
+		        for (size_t k = block_at(1.5); k < stretch.size(); k++) {
+			        worst = std::max(worst, stretch[k]);
+		        }
+		        expect(worst).to_be_less_than(engine::kStretchFloor);
+	        });
+    });
 
 context(
     "physical_position_makeup: a modal resonator's make-up at a position", _ {

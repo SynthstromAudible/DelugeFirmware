@@ -382,23 +382,36 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	return static_cast<uint32_t>(std::min(stretched, 2147483520.f));
 }
 
-/// Set a modal resonator's stretch for its next block, from its head's energy after this block.
+/// How long a bow's floor (ResonatorState::bow_floor) takes to rise toward the resonator's energy: its time constant.
+/// To be tuned by ear
+constexpr float kBowFloorSeconds = 0.3f;
+
+/// What of a bowed resonator's @p energy, as its block of @p n samples ends, is above its bow's floor
+/// (ResonatorState::bow_floor), at least 0. The floor then follows the energy: down to it at once, or up 1 −
+/// e^(−n / (kBowFloorSeconds · 44100)) of the way to it. So it rises to a steady bow's energy with a time constant of
+/// kBowFloorSeconds. It rises toward a strike's energy just the same: a twang over a bow ends once the floor meets the
+/// strike's falling energy, whatever the bow's level, some 0.23 s in at 0.3 s for an undamped string or drum
+[[gnu::always_inline]] inline float above_bow_floor(ResonatorState& resonator, float energy, int32_t n) {
+	// −log2(e) over the time constant in samples: 2^(n times this) is e^(−n / (kBowFloorSeconds · 44100))
+	constexpr float kPerSample = -1.44269504f / (kBowFloorSeconds * 44100.f);
+	const Argon<float> floor{resonator.bow_floor};
+	const Argon<float> now{energy};
+	Argon<float> above = (now - floor).Max(Argon<float>{0.f});
+	const float rise = 1.f - exp2_lane(kPerSample * static_cast<float>(n));
+	resonator.bow_floor = floor.Min(now).MultiplyAdd(above, rise).GetLane<0>();
+	return above.GetLane<0>();
+}
+
+/// A modal resonator's head's energy after its block, which sets its stretch (modal_stretch()).
 ///
 /// @param coeffs What this block was rendered with, at its stretched pitch.
-/// @param depth How far sharp it is at kStretchEnergy.
 /// @param at_rest The fundamental's increment, unstretched.
 ///
 /// Each mode's energy is y1² − a1·y1·y2 + a2·y2², which is its amplitude² times sin² ω. So it holds steady through the
 /// mode's cycle, and it's weighted by the mode's frequency², as the stretch a mode makes is. The modes' sum is divided
 /// by the fundamental's ω² as it was tuned: @p at_rest times 1 + the stretch. That leaves each mode's amplitude² times
 /// its ratio², so the same strike stretches it as far whatever the note.
-///
-/// The stretch is depth · 2E / (E + kStretchEnergy). However much more comes in, from more osc volume or a harder
-/// strike, it's stretched further. At kStretchEnergy the stretch is @p depth, and it never goes past twice @p depth.
-///
-/// A bright hit's high modes stretch it most and die soonest. So the stretch falls fast at first, then settles slowly
-/// with the low modes.
-[[gnu::always_inline]] inline void modal_stretch(const ModalCoeffs& coeffs, ResonatorState& resonator, float depth,
+[[gnu::always_inline]] inline float modal_energy(const ModalCoeffs& coeffs, const ResonatorState& resonator,
                                                  uint32_t at_rest) {
 	Argon<float> sum{0.f};
 	for (size_t h = 0; h < 2; h++) {
@@ -413,9 +426,29 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	pairs = pairs.PairwiseAdd(pairs);
 	// The fundamental's ω as it was tuned (sin ω near enough ω, for any fundamental that rings)
 	const float omega = static_cast<float>(at_rest) * (6.28318531f / 4294967296.f) * (1.f + resonator.stretch);
-	const float energy = pairs.GetLane<0>() * reciprocal_lane(omega * omega);
-	// depth · 2E / (E + kStretchEnergy): depth at kStretchEnergy, twice it at most
-	resonator.stretch = 2.f * depth * energy * reciprocal_lane(energy + modal_internal::kStretchEnergy);
+	return pairs.GetLane<0>() * reciprocal_lane(omega * omega);
+}
+
+/// Set a modal resonator's stretch for its next block, from its head's @p energy after this block (modal_energy()).
+///
+/// @param depth How far sharp it is at kStretchEnergy.
+/// @param bowed Whether a bow feeds it: then only the energy above the bow's floor stretches it (above_bow_floor()),
+/// after a block of @p n samples.
+///
+/// The stretch is depth · 2E / (E + kStretchEnergy). However much more comes in, from more osc volume or a harder
+/// strike, it's stretched further. At kStretchEnergy the stretch is @p depth, and it never goes past twice @p depth.
+///
+/// A bright hit's high modes stretch it most and die soonest. So the stretch falls fast at first, then settles slowly
+/// with the low modes.
+[[gnu::always_inline]] inline void modal_stretch(ResonatorState& resonator, float energy, float depth, bool bowed,
+                                                 int32_t n) {
+	if (!bowed) {
+		// depth · 2E / (E + kStretchEnergy): depth at kStretchEnergy, twice it at most
+		resonator.stretch = 2.f * depth * energy * reciprocal_lane(energy + modal_internal::kStretchEnergy);
+		return;
+	}
+	const float above = above_bow_floor(resonator, energy, n);
+	resonator.stretch = 2.f * depth * above * reciprocal_lane(above + modal_internal::kStretchEnergy);
 }
 
 /// How far sharp a string starts when struck or plucked by @p exciter (string.h's kStringPitchDrop): none for noise,
@@ -525,6 +558,8 @@ constexpr uint32_t kResumBlocks = 32;
 /// @param energy From string_energy_after().
 /// @param period The loop's length in samples. @p energy over it is the mean square E.
 /// @param depth How far sharp it is at kStringStretchLevel.
+/// @param bowed Whether a bow feeds it: then only the mean square above the bow's floor stretches it
+/// (above_bow_floor()), after a block of @p n samples.
 ///
 /// The stretch is depth · 2E / (E + kStringStretchLevel²). A louder string is pulled tighter, so it's sharper, as a
 /// real string is. At kStringStretchLevel the stretch is @p depth, and it never goes past twice @p depth.
@@ -537,10 +572,16 @@ constexpr uint32_t kResumBlocks = 32;
 ///
 /// Limit: this goes by the string's displacement, not its slope, which is what a real string's stretch goes by. So a
 /// bright pluck goes no sharper than a dull one as loud.
-[[gnu::always_inline]] inline void string_stretch(ResonatorState& resonator, float energy, float period, float depth) {
+[[gnu::always_inline]] inline void string_stretch(ResonatorState& resonator, float energy, float period, float depth,
+                                                  bool bowed, int32_t n) {
 	const float mean_square = energy * reciprocal_lane(period);
 	constexpr float kEnergy = kStringStretchLevel * kStringStretchLevel;
-	resonator.stretch = 2.f * depth * mean_square * reciprocal_lane(mean_square + kEnergy);
+	if (!bowed) {
+		resonator.stretch = 2.f * depth * mean_square * reciprocal_lane(mean_square + kEnergy);
+		return;
+	}
+	const float above = above_bow_floor(resonator, mean_square, n);
+	resonator.stretch = 2.f * depth * above * reciprocal_lane(above + kEnergy);
 }
 
 /// The most whole periods a string's glide passes in a block: past that (a new note, a jump in pitch) it steps
@@ -678,7 +719,8 @@ struct Excitation {
 	bool written; ///< Whether the exciter wrote into it this block
 	/// How many of the note's harmonics the exciter reaches (exciter_coeffs()). An exciter's own block has it whenever
 	/// the exciter ran this block, written or not, and 0 when it didn't. A resonator's input (ResonatorDrive::input)
-	/// has its home exciter's, from its settings even while it's silent, whenever anything feeding it wrote
+	/// has its home exciter's, from its settings even while it's silent, whenever anything feeding it wrote. Chain's
+	/// resonator 2, fed by resonator 1, has 0
 	float bandwidth;
 };
 
@@ -744,31 +786,61 @@ struct CrossFeed {
 struct ResonatorDrive {
 	/// The resonator's input. Its samples are the block the resonator reads, and may write into; it's written if any
 	/// exciter feeding it wrote this block; its bandwidth is the home exciter's (exciter m for resonator m), whose
-	/// make-up at the resonator's position is folded into the resonator's own (the comb's scale, the modes' weights)
+	/// make-up at the resonator's position is folded into the resonator's own (the comb's scale, the modes' weights).
+	/// Chain's resonator 2 reads resonator 1's feed instead (feed), written whenever resonator 1 ran this block, with
+	/// bandwidth 0
 	Excitation input;
-	/// The home exciter's block if it wrote this block, else null. The input's samples, or a block it's summed from
+	/// The home exciter's block if it wrote this block, else null. The input's samples, or a block it's summed from.
+	/// Chain's resonator 2's is the feed, if resonator 1 ran this block
 	const float* home;
 	CrossFeed cross; ///< The other exciter, if it feeds the resonator: its samples null if not
 	/// Where the resonator is struck (strike_position()), from the home exciter's shape whichever exciters feed it
 	float position;
-	float depth; ///< How far sharp it's pulled at its stretch level (pitch_drop(), string_pitch_drop())
-	bool bowed;  ///< A noise exciter feeds it
+	/// How far sharp it's pulled at its stretch level: the deepest any exciter feeding it pulls it (drop_into()), 0
+	/// if only noise feeds it, or nothing (Chain's resonator 2)
+	float depth;
+	/// A noise exciter, a bow, feeds it: only its energy above the bow's floor stretches it (ResonatorState::bow_floor)
+	bool bowed;
 	/// Where the resonator's own samples, before its level, go on to another, times kChainFeed, or null. Zeroed past
 	/// the block to the next multiple of 8, as far as the loops read
 	float* feed;
 };
 
+/// How far sharp @p exciter pulls @p family at its stretch level (string_pitch_drop(), pitch_drop()): none for noise
+[[gnu::always_inline]] inline float drop_into(Resonator family, Exciter exciter) {
+	return family == Resonator::STRING ? string_pitch_drop(exciter) : pitch_drop(family, exciter);
+}
+
+/// Set @p drive's depth and bowed from the exciters feeding its resonator, @p family: @p home and @p other, either null
+/// if it doesn't feed it. An exciter feeds it while it's part of the note (SourceSetup::exciter_on), its strike or
+/// pluck over or not and its gain 0 or not, so a twang's depth holds for the note. The depth is the deepest either
+/// pulls it (drop_into()), by NEON's max, which keeps a lone exciter's bit for bit; bowed if either is noise
+[[gnu::always_inline]] inline void set_feeders(ResonatorDrive& drive, Resonator family, const SourceSetup* home,
+                                               const SourceSetup* other) {
+	Argon<float> depth{0.f};
+	bool bowed = false;
+	for (const SourceSetup* feeder : {home, other}) {
+		if (feeder == nullptr || !feeder->exciter_on) {
+			continue;
+		}
+		depth = depth.Max(Argon<float>{drop_into(family, feeder->exciter)});
+		bowed = bowed || feeder->exciter == Exciter::NOISE;
+	}
+	drive.depth = depth.GetLane<0>();
+	drive.bowed = bowed;
+}
+
 /// A source's resonator driven by its own exciter alone, @p excitation (Routing::PAIRS)
 [[gnu::always_inline]] inline ResonatorDrive home_drive(const SourceSetup& setup, const Excitation& excitation) {
-	const float depth = setup.resonator == Resonator::STRING ? string_pitch_drop(setup.exciter)
-	                                                         : pitch_drop(setup.resonator, setup.exciter);
-	return {.input = excitation,
-	        .home = excitation.written ? excitation.samples : nullptr,
-	        .cross = {.samples = nullptr, .strike = 1.f, .bandwidth = 0.f},
-	        .position = strike_position(setup.exciter_params.shape),
-	        .depth = depth,
-	        .bowed = false,
-	        .feed = nullptr};
+	ResonatorDrive drive{.input = excitation,
+	                     .home = excitation.written ? excitation.samples : nullptr,
+	                     .cross = {.samples = nullptr, .strike = 1.f, .bandwidth = 0.f},
+	                     .position = strike_position(setup.exciter_params.shape),
+	                     .depth = 0.f,
+	                     .bowed = false,
+	                     .feed = nullptr};
+	set_feeders(drive, setup.resonator, &setup, nullptr);
+	return drive;
 }
 
 /// Sum a resonator's input (ResonatorDrive::input) from the exciters feeding it, as far as the loops read: the home
@@ -927,7 +999,7 @@ template <class CrossScale>
 	if (following) {
 		const float energy = string_energy_after(string, setup.line, start, n, coeffs.period,
 		                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);
-		string_stretch(resonator, energy, coeffs.loop_samples, depth);
+		string_stretch(resonator, energy, coeffs.loop_samples, depth, drive.bowed, n);
 	}
 	else {
 		// At its pitch, and its window summed afresh when it's next followed
@@ -939,8 +1011,8 @@ template <class CrossScale>
 /// Render a modal resonator's block, a bar, bell or drum, added into @p out.
 ///
 /// A drum's modes are pulled sharp by how loud they ring. A bar's and a bell's never are, nor any driven by noise
-/// (pitch_drop()). The modes' coefficients come from the source's cache. The block's level says when the modes have
-/// gone quiet. Its output steps from the last block's output level to this one's (common.h's OutputLevel).
+/// alone (pitch_drop()). The modes' coefficients come from the source's cache. The block's level says when the modes
+/// have gone quiet. Its output steps from the last block's output level to this one's (common.h's OutputLevel).
 ///
 /// @param drive What drives it. Its input's bandwidth sets the modes' input weights. The other exciter, if it feeds it,
 /// is summed in once they're known (modal_cross_scale()). Its feed, if any, is stored as the modes play.
@@ -966,7 +1038,7 @@ template <class CrossScale>
 		pad_block(drive.feed, n);
 	}
 	if (depth > 0.f) {
-		modal_stretch(coeffs, resonator, depth, at_rest);
+		modal_stretch(resonator, modal_energy(coeffs, resonator, at_rest), depth, drive.bowed, n);
 	}
 	resonator.output_level = setup.level;
 	measure(resonator, loudest, excitation.written, n);
@@ -980,6 +1052,9 @@ template <class CrossScale>
 /// one with nothing coming in is passed zeros.
 bool render_resonator(int32_t* out, int32_t n, const SourceSetup& setup, const ResonatorDrive& drive) {
 	ResonatorState& resonator = setup.state->resonator;
+	if (!drive.bowed) {
+		resonator.bow_floor = 0.f; // only a bow holds it up
+	}
 	if ((setup.resonator == Resonator::STRING && setup.line == nullptr) || (!drive.input.written && resonator.quiet)) {
 		resonator.output_level = setup.level;
 		return false; // nothing coming in, nothing left ringing
@@ -1038,6 +1113,9 @@ void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& s
 /// bandwidth, from its settings even while it's silent, sets the resonator's own make-up whenever anything comes in,
 /// so it holds as either exciter ends. An OFF resonator takes in only its own exciter and passes it out as it is, as
 /// in Pairs, so with both OFF each exciter is heard once.
+///
+/// A resonator's twang or pitch drop comes from every exciter feeding it, and with a bow among them only its energy
+/// above the bow's floor pulls it sharp (set_feeders()).
 ///
 /// In Chain with both resonators on, resonator 2 takes in no exciter: its input is resonator 1's own samples, before
 /// its level, times kChainFeed (ResonatorDrive::feed), whenever resonator 1 ran this block. It's struck nowhere along
@@ -1105,6 +1183,7 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 		else {
 			const bool crossing = crosses[m] && excitations[other].written;
 			drive = home_drive(setup, excitations[m]);
+			set_feeders(drive, setup.resonator, takes[m] ? &setup : nullptr, crosses[m] ? setups[other] : nullptr);
 			if (crossing) {
 				drive.cross = {.samples = excitations[other].samples,
 				               .strike = cross_strike(coeffs[other], setups[other]->resonator, setup.resonator),
