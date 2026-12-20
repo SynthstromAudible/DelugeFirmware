@@ -49,15 +49,15 @@ enum class WarperControl : uint8_t {
 	RATIO,    ///< Its transpose (its ratio, in the virtual analog and physical modes)
 	LEVEL,    ///< Its level: a warper's colour
 	FEEDBACK, ///< Its feedback: a warper's shape
-	TIMBRE,   ///< Its pulse width: a warper's own timbre, which no warp reads yet
+	TIMBRE,   ///< Its pulse width: a warper's own timbre, a resonator's damping
 	PHASE,    ///< Its retrigger phase: where a warper's own wave starts
 };
 
 /// Whether a warper of type @p type reads @p control, as the engines have it: FM and ring read a sine's ratio, depth
 /// and feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
-/// that starts where its retrigger phase says. A resonator reads its ratio, its level and its stiffness or structure
-/// (physical/part.h). A resonator has no wave of its own, so it has no retrigger phase. A new warp type fails the build
-/// here (-Werror=switch) until its row is filled in
+/// that starts where its retrigger phase says. A resonator reads its ratio, its level, its stiffness or structure and
+/// its damping (physical/part.h). A resonator has no wave of its own, so it has no retrigger phase. A new warp type
+/// fails the build here (-Werror=switch) until its row is filled in
 constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 	using enum WarperControl;
 	switch (type) {
@@ -72,7 +72,7 @@ constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 	case AnalogWarpType::BAR:
 	case AnalogWarpType::BELL:
 	case AnalogWarpType::DRUM:
-		return control == RATIO || control == LEVEL || control == FEEDBACK;
+		return control != PHASE;
 	}
 	return false;
 }

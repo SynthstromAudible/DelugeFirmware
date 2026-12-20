@@ -2,13 +2,23 @@
 // the modulator's warp reads it, as its menu shows only then, and changing the type sets the patching up again so a
 // cable stops or starts acting at once.
 #include "CppUTest/TestHarness.h"
+#include "gui/menu_item/modulator/destination.h"
+#include "gui/menu_item/modulator/pulse_width.h"
+#include "gui/menu_item/osc/source/feedback.h"
 #include "gui/menu_item/value_scaling.h"
+#include "gui/ui/sound_editor.h"
 #include "instruments.h"
 #include "model/voice/paired_source_setup.h"
 #include "model/voice/physical_pool.h"
 #include "model/voice/voice.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "render_values.h"
+
+namespace deluge::gui {
+extern menu_item::modulator::Destination modulatorDestMenu;
+extern menu_item::modulator::PulseWidth modulator0PulseWidthMenu;
+extern menu_item::osc::source::Feedback source1FeedbackMenu;
+} // namespace deluge::gui
 
 namespace {
 
@@ -159,10 +169,13 @@ TEST(WarperControlTests, AnOffResonatorTakesNoCables) {
 	}
 }
 
-// No resonator takes a cable to its modulator's pulse width
-TEST(WarperControlTests, AResonatorsPulseWidthTakesNoCable) {
+// A resonator reads its modulator's pulse width as its damping, so it takes a cable to it. An off one reads nothing
+TEST(WarperControlTests, AResonatorsPulseWidthTakesACable) {
 	Instruments world;
 	physicalSynth(world, AnalogWarpType::STRING, kUp);
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_PHASE_WIDTH));
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_1_PHASE_WIDTH));
+	physicalSynth(world, AnalogWarpType::OFF, kUp);
 	CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_0_PHASE_WIDTH));
 	CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_1_PHASE_WIDTH));
 }
@@ -328,4 +341,66 @@ TEST(PhysicalRoutingTests, ANoteTakesTheLineOfAStringOnlyTheRoutingFeeds) {
 	CHECK_TRUE(stringLine);
 	CHECK_FALSE(barLine);
 	CHECK_FALSE(resonatorOnlyActive);
+}
+
+// The Destination menu is the routing in the physical mode, with three choices, and the FM mode's with two. No other
+// mode has it
+TEST(PhysicalRoutingTests, TheDestinationMenuIsTheRoutingInThePhysicalMode) {
+	Instruments world;
+	auto& menu = deluge::gui::modulatorDestMenu;
+	soundEditor.currentSound = world.synth;
+	for (const SynthMode mode : {SynthMode::FM, SynthMode::VIRTUAL_ANALOG, SynthMode::PHYSICAL}) {
+		world.synth->setSynthMode(mode, world.song);
+		const bool offered = mode != SynthMode::VIRTUAL_ANALOG;
+		CHECK_EQUAL(offered, menu.isRelevant(world.synth, 0));
+		CHECK_EQUAL(mode == SynthMode::PHYSICAL ? 3 : 2,
+		            menu.getOptions(deluge::gui::menu_item::Selection::OptType::FULL).size());
+	}
+	world.synth->physicalRouting = PhysicalRouting::PARALLEL;
+	menu.readCurrentValue();
+	CHECK_EQUAL(static_cast<int32_t>(PhysicalRouting::PARALLEL), menu.getValue());
+	soundEditor.currentSound = nullptr;
+}
+
+// A modulator's pulse width menu is its resonator's damping, shown over its whole range as 0 to 50, and the stored
+// value is the one the menu has always stored
+TEST(PhysicalRoutingTests, AResonatorsPulseWidthMenuIsItsDampingFromZeroToFifty) {
+	Instruments world;
+	auto& menu = deluge::gui::modulator0PulseWidthMenu;
+	soundEditor.currentSound = world.synth;
+	soundEditor.currentParamManager = &world.synth_clip->paramManager;
+	routedSynth(world, AnalogWarpType::STRING, AnalogWarpType::STRING, PhysicalRouting::PAIRS);
+	CHECK_TRUE(menu.isRelevant(world.synth, 0));
+	CHECK_EQUAL(0, menu.getMinValue());
+	CHECK_EQUAL(kMaxMenuValue, menu.getMaxValue());
+	CHECK_TRUE(menu.getRenderingStyle() == deluge::gui::menu_item::BAR);
+	CHECK(menu.getName() == deluge::l10n::getView(deluge::l10n::String::STRING_FOR_DAMPING));
+	CHECK(menu.getTitle() == "Mod1 damping");
+	world.synth_clip->paramManager.getPatchedParamSet()
+	    ->params[LOCAL_MODULATOR_0_PHASE_WIDTH]
+	    .setCurrentValueBasicForSetup(INT32_MIN);
+	menu.readCurrentValue();
+	CHECK_EQUAL(0, menu.getValue());
+	menu.setValue(50);
+	CHECK_EQUAL(computeFinalValueForPan(kMaxMenuRelativeValue), menu.getFinalValue());
+	menu.setValue(0);
+	CHECK_EQUAL(INT32_MIN, menu.getFinalValue());
+	// Another mode keeps the pan-style menu
+	world.synth->setSynthMode(SynthMode::VIRTUAL_ANALOG, world.song);
+	CHECK_EQUAL(kMinMenuRelativeValue, menu.getMinValue());
+	CHECK_TRUE(menu.getRenderingStyle() == deluge::gui::menu_item::PAN);
+	soundEditor.currentSound = nullptr;
+	soundEditor.currentParamManager = nullptr;
+}
+
+// Chain feeds the second resonator from the first, so the second exciter has no say in it: its position isn't shown
+TEST(PhysicalRoutingTests, TheSecondExcitersPositionIsHiddenInChain) {
+	Instruments world;
+	auto& menu = deluge::gui::source1FeedbackMenu;
+	routedSynth(world, AnalogWarpType::STRING, AnalogWarpType::STRING, PhysicalRouting::CHAIN);
+	CHECK_FALSE(menu.isRelevant(world.synth, 0));
+	world.synth->physicalRouting = PhysicalRouting::PARALLEL;
+	CHECK_TRUE(menu.isRelevant(world.synth, 0));
+	world.synth->physicalRouting = PhysicalRouting::PAIRS;
+	CHECK_TRUE(menu.isRelevant(world.synth, 0));
 }
