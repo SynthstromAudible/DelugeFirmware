@@ -33,8 +33,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
@@ -144,11 +142,6 @@ void redraw(bool oled, bool main, bool side) {
 	return nullptr;
 }
 
-/// @brief The tempo the screen last showed (`SessionView::lastDisplayedTempo`).
-float shownTempoForPopup = 0;
-/// @brief The root note the screen last showed (`SessionView::lastDisplayedRootNote`).
-int32_t shownRootNote = -1;
-
 } // namespace
 
 void sessionRequestRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
@@ -158,20 +151,6 @@ void sessionRequestRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideR
 	}
 	if (ui == &sessionView) {
 		redraw(false, whichMainRows != 0, whichSideRows != 0);
-	}
-}
-
-void sessionDisplayPotentialTempoChange(UI* ui) {
-	if (hostedIsRoot() && session_scene().held_clip()) {
-		return;
-	}
-	if (getCurrentUI() != ui || deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		return;
-	}
-	const float tempo = playbackHandler.calculateBPMForDisplay();
-	if (std::abs(tempo - shownTempoForPopup) > 0.5f) {
-		shownTempoForPopup = tempo;
-		redraw(true, false, false); // the resting screen draws the tempo as it stands
 	}
 }
 
@@ -224,17 +203,6 @@ void sessionSetLedStates() {
 	}
 }
 
-bool sessionShowRootNoteAndScale() {
-	if (getCurrentUI() != &sessionView || currentSong == nullptr) {
-		return false;
-	}
-	if (const int32_t root = currentSong->project.scale.key.root; root != shownRootNote) {
-		shownRootNote = root;
-		redraw(true, false, false); // the resting screen shows the root note and scale
-	}
-	return true;
-}
-
 void sessionEditNumRepeatsTilLaunch(int32_t offset) {
 	// Legacy redraws the screen only when the count stays inside its range; the clamp is the host's.
 	const int32_t wanted = session.numRepeatsTilLaunch + offset;
@@ -257,25 +225,4 @@ const char* sessionMacroKindName(deluge::project::SessionMacroKind kind) {
 	default:
 		return deluge::l10n::get(String::STRING_FOR_SONG_MACRO_KIND_NONE);
 	}
-}
-
-void sessionDrawTempo(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea) {
-	const int32_t yPos = OLED_MAIN_TOPMOST_PIXEL + 3;
-	constexpr int32_t kMetronomeIconSpacingX = 7 + 3;
-	if (clearArea) {
-		canvas.clearAreaExact(OLED_MAIN_WIDTH_PIXELS - (kTextSpacingX * 6) - kMetronomeIconSpacingX,
-		                      OLED_MAIN_TOPMOST_PIXEL, OLED_MAIN_WIDTH_PIXELS - 1, yPos + kTextSpacingY);
-	}
-	canvas.drawStringAlignRight(text, yPos, kTextSpacingX, kTextSpacingY);
-	const int32_t iconX =
-	    OLED_MAIN_WIDTH_PIXELS - (kTextSpacingX * static_cast<int32_t>(std::strlen(text))) - kMetronomeIconSpacingX;
-	canvas.drawGraphicMultiLine(deluge::hid::display::OLED::metronomeIcon, iconX, yPos, 7);
-}
-
-void sessionDrawRootNoteAndScale(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea) {
-	const int32_t yPos = OLED_MAIN_TOPMOST_PIXEL + 32;
-	if (clearArea) {
-		canvas.clearAreaExact(0, yPos, OLED_MAIN_WIDTH_PIXELS - 1, yPos + kTextSpacingY);
-	}
-	canvas.drawString(text, 0, yPos, kTextSpacingX, kTextSpacingY);
 }

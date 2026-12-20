@@ -6481,12 +6481,8 @@ void Song::displayCurrentRootNoteAndScaleName() {
 		bool isSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
 		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-			// The session's own screen shows it; under the arranger, drawn over the screen it borrows.
-			if (sessionShowRootNoteAndScale()) {
-				return;
-			}
-			sessionDrawRootNoteAndScale(deluge::hid::display::OLED::main, popupMsg.c_str(), true);
-			deluge::hid::display::OLED::markChanged();
+			// The session's and the arranger's resting screen show the root note and scale as they stand.
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 			return;
 		}
 	}

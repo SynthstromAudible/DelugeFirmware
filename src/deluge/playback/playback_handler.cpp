@@ -2690,12 +2690,10 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 	// except: if you're in arranger view and hodling a pad, show popup for tempo at the pad's position
 	if ((currentUI == &sessionView || arrangerShowsSongScreen(currentUI))
 	    && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		// The session's own screen draws the tempo as it moves (its graphics routine); the arranger's borrowed one
-		// has it drawn over it here.
+		// The session's own screen draws the tempo as it moves (its graphics routine). The arranger's song screen
+		// is the session's resting screen, which draws the tempo as it stands.
 		if (currentUI != &sessionView) {
-			getTempoStringForOLED(tempoBPM, text);
-			sessionDrawTempo(deluge::hid::display::OLED::main, text.c_str(), true);
-			deluge::hid::display::OLED::markChanged();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
 	}
 	else {

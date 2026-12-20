@@ -64,9 +64,6 @@ extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
 /// @brief @p ui's pads drawn again (`requestRendering`): the performance view's sidebar only, the hosted view's main
 ///        rows and sidebar as asked.
 void sessionRequestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-/// @brief The tempo the screen shows, redrawn once it has moved by more than half a beat a minute
-///        (`displayPotentialTempoChange`), while @p ui is the current UI and no clip or arrangement row is held.
-void sessionDisplayPotentialTempoChange(UI* ui);
 /// @brief The clip the held pad names (`getClipForLayout`): the grid's first pressed pad's or the rows' held row's.
 /// @return The clip, or null with none held.
 [[nodiscard]] Clip* sessionClipForLayout();
@@ -86,25 +83,11 @@ void sessionExitMacrosConfigMode();
 [[nodiscard]] int32_t sessionSelectedMacro();
 /// @brief The view's LEDs set again (`setLedStates`), as an undo leaves them.
 void sessionSetLedStates();
-/// @brief The song's root note and scale shown on the view's screen (`displayCurrentRootNoteAndScaleName`, and the
-///        MIDI transpose's `lastDisplayedRootNote` check): the screen drawn again when the root note has changed.
-/// @return Whether the view showed it (otherwise the caller pops it up).
-bool sessionShowRootNoteAndScale();
 /// @brief The launch's repeats moved by @p offset while the arranger waits on a session launch
 ///        (`editNumRepeatsTilLaunch`), the screen drawn again while the count stays in range.
 void sessionEditNumRepeatsTilLaunch(int32_t offset);
 /// @brief A song macro kind's name as the macros config shows it (`getMacroKindString`).
 [[nodiscard]] const char* sessionMacroKindName(deluge::project::SessionMacroKind kind);
-/// @}
-
-/// @name Parts of the session's resting screen as legacy drew it, which the playback side and the song draw over it.
-/// @{
-/// @brief The tempo @p text at the screen's top right with the metronome icon (`displayTempoBPM`), the area cleared
-///        first when @p clearArea.
-void sessionDrawTempo(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);
-/// @brief The root note and scale @p text on the screen's bottom line (`displayCurrentRootNoteAndScaleName`), the
-///        line cleared first when @p clearArea.
-void sessionDrawRootNoteAndScale(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);
 /// @}
 
 /// @name The session's transitions into a clip's view and back (legacy's `SessionView` ones), driving `PadLEDs`, the
