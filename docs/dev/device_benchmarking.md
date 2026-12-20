@@ -248,6 +248,9 @@ then says how much of the time ran after a gap. Trace a narrower `--range` (the 
 for the stacks to hold; `--function NAME` without `--profile` gives per-instruction timing of one
 function instead.
 
+What the trace, the PMU and the L2 cache's counters can each see, how they connect on the chip, and how to combine
+them for a cache question: [debug_and_trace.md](debug_and_trace.md).
+
 Main's own A/B bench lives in a shared clone of `main` (see the memory notes); its lines use the same
 format, so its captures summarise alongside ours.
 

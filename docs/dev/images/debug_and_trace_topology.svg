@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 820" width="1180" height="820" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title>RZ/A1L debug, trace and counter topology</title>
+  <defs>
+    <marker id="arrow-trace" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c05621"/>
+    </marker>
+    <marker id="arrow-mem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#718096"/>
+    </marker>
+    <marker id="arrow-ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2b6cb0"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #4a5568; stroke-width: 1.2; }
+      .ctl { fill: #ebf4ff; stroke: #2b6cb0; stroke-width: 1.2; }
+      .trc { fill: #fffaf0; stroke: #c05621; stroke-width: 1.2; }
+      .cnt { fill: #f0fff4; stroke: #2f855a; stroke-width: 1.6; }
+      .mem { fill: #f7fafc; stroke: #718096; stroke-width: 1.2; }
+      .unk { fill: #faf5ff; stroke: #805ad5; stroke-width: 1.2; stroke-dasharray: 4 3; }
+      .group { fill: none; stroke: #a0aec0; stroke-width: 1.2; stroke-dasharray: 6 4; }
+      .chip { fill: #fcfcfd; stroke: #2d3748; stroke-width: 2; }
+      .name { font-size: 13px; font-weight: 600; fill: #1a202c; }
+      .addr { font-size: 11.5px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; fill: #2d3748; }
+      .note { font-size: 11px; fill: #4a5568; }
+      .glabel { font-size: 12px; font-weight: 600; fill: #4a5568; }
+      .wire-ctl { stroke: #2b6cb0; stroke-width: 2; fill: none; }
+      .bus { stroke: #2b6cb0; stroke-width: 6; fill: none; stroke-linecap: round; }
+      .wire-trc { stroke: #c05621; stroke-width: 2.5; fill: none; }
+      .wire-mem { stroke: #718096; stroke-width: 2.5; fill: none; }
+      .wire-xt { stroke: #805ad5; stroke-width: 1.6; fill: none; stroke-dasharray: 5 4; }
+      .wlabel { font-size: 11px; fill: #4a5568; font-style: italic; }
+    </style>
+  </defs>
+
+  <!-- ===== Host side ===== -->
+  <text x="20" y="28" class="glabel">Rig (host side)</text>
+  <rect x="20" y="40" width="190" height="86" rx="6" class="box"/>
+  <text x="34" y="62" class="name">Raspberry Pi</text>
+  <text x="34" y="81" class="note">J-Link DLL, RAWTRACE</text>
+  <text x="34" y="97" class="note">OpenCSD decode</text>
+  <text x="34" y="113" class="note">tools/deluge_trace</text>
+
+  <rect x="20" y="170" width="190" height="96" rx="6" class="box"/>
+  <text x="34" y="192" class="name">J-Trace PRO</text>
+  <text x="34" y="211" class="note">SWD: debug access</text>
+  <text x="34" y="227" class="note">trace port in, 4 bits,</text>
+  <text x="34" y="243" class="note">TRACECLK 32.5 MHz</text>
+  <text x="34" y="259" class="note">(≈32 MB/s)</text>
+  <line x1="115" y1="126" x2="115" y2="170" class="wire-mem"/>
+  <text x="122" y="152" class="wlabel">USB</text>
+
+  <!-- Legend -->
+  <text x="20" y="420" class="glabel">Legend</text>
+  <line x1="20" y1="442" x2="60" y2="442" class="bus" style="stroke-width:4"/>
+  <text x="70" y="446" class="note">debug APB (control)</text>
+  <line x1="20" y1="466" x2="60" y2="466" class="wire-trc"/>
+  <text x="70" y="470" class="note">trace data (ATB, pins)</text>
+  <line x1="20" y1="490" x2="60" y2="490" class="wire-mem"/>
+  <text x="70" y="494" class="note">memory (AXI)</text>
+  <line x1="20" y1="514" x2="60" y2="514" class="wire-xt"/>
+  <text x="70" y="518" class="note">cross-trigger</text>
+  <rect x="20" y="532" width="40" height="18" rx="3" class="cnt"/>
+  <text x="70" y="545" class="note">has event counters</text>
+  <rect x="20" y="560" width="40" height="18" rx="3" class="unk"/>
+  <text x="70" y="573" class="note">found, role unconfirmed</text>
+  <text x="20" y="604" class="note">Addresses are the CPU's view;</text>
+  <text x="20" y="619" class="note">the probe sees 0xFC0xxxxx</text>
+  <text x="20" y="634" class="note">as 0x800xxxxx.</text>
+
+  <!-- ===== Chip ===== -->
+  <rect x="240" y="20" width="925" height="785" rx="10" class="chip"/>
+  <text x="258" y="44" class="name" style="font-size:15px">RZ/A1L (R7S721020)</text>
+
+  <!-- DAP -->
+  <rect x="262" y="170" width="150" height="80" rx="6" class="ctl"/>
+  <text x="276" y="192" class="name">DAP</text>
+  <text x="276" y="210" class="note">SW-DP + APB-AP</text>
+  <text x="276" y="226" class="note">every box on the bus is</text>
+  <text x="276" y="241" class="note">reachable from here</text>
+  <line x1="210" y1="200" x2="262" y2="200" class="wire-ctl" marker-end="url(#arrow-ctl)"/>
+  <text x="212" y="192" class="wlabel">SWD</text>
+
+  <!-- Debug APB bus -->
+  <path d="M412,200 L1140,200" class="bus"/>
+  <text x="430" y="222" class="wlabel">debug APB</text>
+
+  <!-- Row A: system debug components -->
+  <rect x="460" y="70" width="170" height="74" rx="6" class="ctl"/>
+  <text x="474" y="92" class="name">ROM table</text>
+  <text x="474" y="110" class="addr">0xFC000000</text>
+  <text x="474" y="128" class="note">root of the walk</text>
+  <line x1="545" y1="144" x2="545" y2="197" class="wire-ctl"/>
+
+  <rect x="650" y="70" width="200" height="74" rx="6" class="unk"/>
+  <text x="664" y="92" class="name">CTIs ×3</text>
+  <text x="664" y="110" class="addr">0xFC002000 · 0xFC008000</text>
+  <text x="664" y="126" class="addr">0xFC00C000</text>
+  <text x="664" y="140" class="note" style="font-size:10px">which block each serves: unknown</text>
+  <line x1="750" y1="144" x2="750" y2="197" class="wire-ctl"/>
+
+  <rect x="870" y="70" width="190" height="74" rx="6" class="ctl"/>
+  <text x="884" y="92" class="name">Renesas ICE regs</text>
+  <text x="884" y="110" class="addr">0xFC00F000</text>
+  <text x="884" y="128" class="note">JTTRCSEL: trace-pin mux</text>
+  <line x1="965" y1="144" x2="965" y2="197" class="wire-ctl"/>
+
+  <!-- Row B: Cortex-A9 cluster -->
+  <rect x="440" y="240" width="380" height="270" rx="8" class="group"/>
+  <text x="452" y="258" class="glabel">Cortex-A9 core and its debug slots</text>
+  <line x1="630" y1="203" x2="630" y2="240" class="wire-ctl"/>
+
+  <rect x="455" y="268" width="350" height="56" rx="6" class="cnt"/>
+  <text x="469" y="290" class="name">Cortex-A9 r3p0 + NEON</text>
+  <text x="469" y="310" class="note">L1 I 32 KB · L1 D 32 KB, 32-byte lines</text>
+
+  <rect x="455" y="340" width="170" height="76" rx="6" class="ctl"/>
+  <text x="469" y="362" class="name">Core debug</text>
+  <text x="469" y="380" class="addr">0xFC030000</text>
+  <text x="469" y="397" class="note">halt, breakpoints,</text>
+  <text x="469" y="411" class="note">DBGPCSR (PC sampling)</text>
+
+  <rect x="635" y="340" width="170" height="76" rx="6" class="cnt"/>
+  <text x="649" y="362" class="name">PMU</text>
+  <text x="649" y="380" class="addr">0xFC031000</text>
+  <text x="649" y="397" class="note">cycle counter +</text>
+  <text x="649" y="411" class="note">6 event counters</text>
+
+  <rect x="455" y="426" width="170" height="74" rx="6" class="ctl"/>
+  <text x="469" y="448" class="name">Core CTI</text>
+  <text x="469" y="466" class="addr">0xFC038000</text>
+  <text x="469" y="484" class="note">halt / restart triggers</text>
+
+  <rect x="635" y="426" width="170" height="74" rx="6" class="trc"/>
+  <text x="649" y="448" class="name">PTM-A9</text>
+  <text x="649" y="466" class="addr">0xFC03C000</text>
+  <text x="649" y="482" class="note">PFT 1.0, cycle-accurate,</text>
+  <text x="649" y="496" class="note">no timestamps</text>
+
+  <!-- Row B: trace subsystem -->
+  <rect x="860" y="240" width="290" height="270" rx="8" class="group"/>
+  <text x="872" y="258" class="glabel">Trace subsystem</text>
+  <line x1="1005" y1="203" x2="1005" y2="240" class="wire-ctl"/>
+
+  <rect x="875" y="268" width="125" height="58" rx="6" class="ctl"/>
+  <text x="887" y="290" class="name">2nd ROM</text>
+  <text x="887" y="308" class="addr">0xFC020000</text>
+
+  <rect x="1010" y="268" width="125" height="58" rx="6" class="ctl"/>
+  <text x="1022" y="290" class="name">CTI</text>
+  <text x="1022" y="308" class="addr">0xFC022000</text>
+
+  <rect x="875" y="342" width="260" height="44" rx="6" class="trc"/>
+  <text x="887" y="361" class="name">Funnel</text>
+  <text x="944" y="361" class="addr">0xFC024000</text>
+  <text x="887" y="378" class="note">enable port 0 (the PTM) only</text>
+
+  <rect x="875" y="400" width="260" height="44" rx="6" class="trc"/>
+  <text x="887" y="419" class="name">ETF (TMC)</text>
+  <text x="966" y="419" class="addr">0xFC021000</text>
+  <text x="887" y="436" class="note">hardware-FIFO mode</text>
+
+  <rect x="875" y="458" width="260" height="44" rx="6" class="trc"/>
+  <text x="887" y="477" class="name">TPIU</text>
+  <text x="930" y="477" class="addr">0xFC023000</text>
+  <text x="887" y="494" class="note">4-bit port, continuous formatting</text>
+
+  <line x1="1005" y1="386" x2="1005" y2="399" class="wire-trc" marker-end="url(#arrow-trace)"/>
+  <line x1="1005" y1="444" x2="1005" y2="457" class="wire-trc" marker-end="url(#arrow-trace)"/>
+
+  <!-- PTM -> funnel (ATB) -->
+  <path d="M805,470 L840,470 L840,364 L874,364" class="wire-trc" marker-end="url(#arrow-trace)"/>
+  <text x="826" y="356" class="wlabel">ATB</text>
+
+  <!-- Cross-trigger between core CTI and trace CTI -->
+  <path d="M455,470 L448,470 L448,522 L1157,522 L1157,297 L1136,297" class="wire-xt"/>
+  <text x="790" y="538" class="wlabel">CTI channels (wiring not checked)</text>
+
+  <!-- Row C: memory side -->
+  <path d="M455,296 L425,296 L425,600 L454,600" class="wire-mem" marker-end="url(#arrow-mem)"/>
+  <text x="418" y="450" class="wlabel" transform="rotate(-90 418 450)">AXI</text>
+
+  <rect x="455" y="560" width="350" height="96" rx="6" class="cnt"/>
+  <text x="469" y="582" class="name">L2C-310 r3p2 (PL310)</text>
+  <text x="469" y="600" class="addr">0x3FFFF000</text>
+  <text x="469" y="618" class="note">128 KB, 8 ways × 16 KB, 32-byte lines</text>
+  <text x="469" y="634" class="note">2 event counters · prefetch on (offset 0)</text>
+  <text x="469" y="649" class="note">memory-mapped, not on the debug APB</text>
+
+  <rect x="455" y="690" width="350" height="50" rx="6" class="mem"/>
+  <text x="469" y="712" class="name">SDRAM · on-chip SRAM</text>
+  <text x="469" y="730" class="note">DMA goes through the uncached mirror</text>
+  <line x1="630" y1="656" x2="630" y2="689" class="wire-mem" marker-end="url(#arrow-mem)"/>
+
+  <!-- Trace pins -->
+  <rect x="875" y="560" width="260" height="96" rx="6" class="trc"/>
+  <text x="887" y="582" class="name">Trace pins</text>
+  <text x="887" y="600" class="note">muxed over the SPI boot flash's</text>
+  <text x="887" y="616" class="note">pins (JTTRCSEL): the flash reads</text>
+  <text x="887" y="632" class="note">0xFF while trace is on; enable</text>
+  <text x="887" y="648" class="note">only after the app is running</text>
+  <line x1="1005" y1="502" x2="1005" y2="559" class="wire-trc" marker-end="url(#arrow-trace)"/>
+
+  <!-- Pins -> J-Trace -->
+  <path d="M1005,656 L1005,775 L226,775 L226,245 L212,245" class="wire-trc" marker-end="url(#arrow-trace)"/>
+  <text x="690" y="768" class="wlabel">TRACECLK + TRACEDATA[3:0]</text>
+</svg>
