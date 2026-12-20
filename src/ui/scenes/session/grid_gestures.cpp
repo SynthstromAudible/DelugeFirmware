@@ -189,6 +189,11 @@ Result SessionScene::grid_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 		}
 		return repaint();
 	}
+	// A press on a row that is no section (past either end of the sections) does nothing; releases still go through,
+	// and macro pads do not follow the sections (main's `gridHandlePads`).
+	if (on && grid_mode_ != GridMode::Macros && grid_section_at(y) < 0) {
+		return handled();
+	}
 	grid_mode_used_ = true;
 	if (grid_mode_ == GridMode::Macros) {
 		return macros_pad(x, y, on);

@@ -492,6 +492,19 @@ describe session_grid_scroll("scenes/session the grid scrolls inside its section
 		p.up(x, 0);
 	});
 
+	it("keeps a song file's grid scroll inside the sections: a top-row press makes a clip in the last section", _ {
+		// A song file's songGridScrollY is read as written; the grid scrolls no further than 24 sections less the screen.
+		Play p;
+		to_grid(p);
+		p.edit_mode();
+		currentSong->persistentView.songGridScrollY = 40;
+		const uint8_t x = p.grid_x(3);
+		p.down(x, 0);
+		expect(p.clips()).to_equal(9);
+		expect(p.section(0)).to_equal(23);
+		p.up(x, 0);
+	});
+
 	it("does not scroll the tracks sideways while six fit the screen", _ {
 		Play p;
 		to_grid(p);
