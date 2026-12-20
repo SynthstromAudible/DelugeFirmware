@@ -69,8 +69,8 @@ bool shell_transition_running() {
 	return deluge::ui::scenes::services::clip_transition().running();
 }
 
-void shell_transition_before_tick(deluge::ui::shell::Shell& shell) {
-	deluge::ui::scenes::services::clip_transition().drop_if_abandoned(shell);
+void shell_transition_before_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms) {
+	deluge::ui::scenes::services::clip_transition().before_tick(shell, now_ms);
 }
 
 void shell_transition_after_tick() {

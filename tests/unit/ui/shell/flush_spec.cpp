@@ -823,14 +823,11 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{});
 	});
 
-	it("arms the next wake at a painted tween's own cadence, and with no fade ends on its end state", _ {
+	it("arms the next wake at a painted tween's own cadence, and with no fade ends on the live grid", _ {
 		struct Painter final : TweenPainter {
 			std::optional<uint32_t> finished_at;
-			void paint(uint16_t /*t*/, deluge::ui::gfx::grid::PadGrid& /*live*/) override {}
-			void paint_end(deluge::ui::gfx::grid::PadGrid& out) override {
-				out.clear();
-				out.set(0, 0, Color{9, 9, 9});
-			}
+			void paint(uint16_t /*t*/, deluge::ui::gfx::grid::PadGrid& live) override { live.set(0, 0, Color{9, 9, 9}); }
+			void paint_end(deluge::ui::gfx::grid::PadGrid& out) override { out.clear(); }
 			void finished(uint32_t now_ms) override { finished_at = now_ms; }
 		} p;
 		deluge::base::notify::dirty().drain();
@@ -849,12 +846,15 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.shell.next_wake().value_or(0)).to_equal(uint32_t(1000));
 		r.shell.tick(1000);
 		expect(r.shell.next_wake().value_or(0)).to_equal(uint32_t(1025));
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{9, 9, 9});
+		// The tick that ends it is known before it runs: a step short of the duration does not end it.
+		expect(r.shell.painted_tween_ends_at(1199)).to_be_false();
+		expect(r.shell.painted_tween_ends_at(1200)).to_be_true();
 		r.shell.tick(1200);
 		expect(p.finished_at.value_or(0)).to_equal(uint32_t(1200));
-		// The tick it ends on shows its end state; the next, the live grid.
-		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{9, 9, 9});
-		r.shell.tick(1201);
+		// The tick it ends on shows the live grid.
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(Color{});
+		expect(r.shell.painted_tween_ends_at(1300)).to_be_false();
 	});
 
 	it("next_wake sees a running tween's step cadence", _ {

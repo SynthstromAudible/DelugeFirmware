@@ -1,20 +1,25 @@
 /// @file
-/// @brief The session's transitions into an instrument clip's view or the keyboard and back, frame by frame: the rows
-///        layout's expand and collapse and the grid's explode and implode, on the synth, kit and MIDI songs, as the
-///        pads show them every 5 ms from the press until the view has landed.
+/// @brief The session's transitions into a clip's view and back, frame by frame: the rows layout's expand and collapse
+///        and the grid's explode and implode, into an instrument clip's view or the keyboard on the synth, kit and MIDI
+///        songs, and into the audio clip's waveform (and straight there and back, its sample gone), as the pads show
+///        them every 5 ms from the press until the view has landed.
 ///
 /// Each record ends with where the transition landed: the root it left the UI on, the UI mode, and whether the shell is
 /// still playing it.
 
 #include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
 #include "ui/scenes/services/clip_transition.h"
 
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
+#include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
+#include "model/clip/audio_clip.h"
+#include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 
 #include "support/differential/differential.h"
@@ -50,7 +55,8 @@ constexpr uint32_t kSampleMs = 5;
 constexpr uint32_t kSamplesPerMs = 44;
 
 /// @brief A case's steps: the clip's pad (the grid's section pad first), its animation run out, then SESSION tapped.
-std::vector<diff::Step> case_steps(S start) {
+///        The audio clip is the instrument clip's neighbour: the row above it, the track right of it.
+std::vector<diff::Step> case_steps(S start, bool audio) {
 	std::vector<diff::Step> s;
 	const auto pad = [&](uint8_t x, uint8_t y) {
 		s.push_back(diff::Step::pad(x, y, true));
@@ -58,10 +64,10 @@ std::vector<diff::Step> case_steps(S start) {
 	};
 	if (start == S::SESSION_GRID) {
 		pad(17, 6);
-		pad(0, 7);
+		pad(audio ? 1 : 0, 7);
 	}
 	else {
-		pad(3, 6);
+		pad(3, audio ? 7 : 6);
 	}
 	s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(kWatchMs + 100));
 	s.push_back(diff::Step::press(ButtonId::Session, true));
@@ -135,6 +141,7 @@ struct Walk {
 		const char* const root_name = root == &sessionView          ? "session"
 		                              : root == &keyboardScreen     ? "keyboard"
 		                              : root == &instrumentClipView ? "instrument clip"
+		                              : root == &audioClipView      ? "audio clip"
 		                                                            : "other";
 		out += std::format("landed on {}, mode {}, {}\n", root_name, currentUIMode,
 		                   deluge::ui::scenes::services::clip_transition().running() ? "still playing" : "done");
@@ -146,10 +153,19 @@ const char* song_name(K k) {
 	return k == K::KIT ? "kit" : k == K::MIDI ? "midi" : "synth";
 }
 
+/// @brief Takes the audio clip's sample away: the session goes straight into its view and back.
+void without_sample() {
+	for (Clip* clip : currentSong->live.clips.session_clips) {
+		if (clip->type == ClipType::AUDIO) {
+			static_cast<AudioClip*>(clip)->sampleHolder.audioFile = nullptr;
+		}
+	}
+}
+
 } // namespace
 
 // clang-format off
-describe session_clip_transition("the session's transitions into an instrument clip's view and the keyboard, and back", $ {
+describe session_clip_transition("the session's transitions into a clip's view and back", $ {
 	it("plays each transition's frames on the shell and lands on its view", _ {
 		Walk w;
 		for (const K k : {K::SYNTH, K::KIT, K::MIDI}) {
@@ -161,7 +177,8 @@ describe session_clip_transition("the session's transitions into an instrument c
 					w.rig.start = start;
 					w.rig.opens_in = o;
 					w.rig.playing = false;
-					const std::vector<diff::Step> steps = case_steps(start);
+					w.rig.prepare = nullptr;
+					const std::vector<diff::Step> steps = case_steps(start, false);
 					const Triggers t = triggers(start, o == O::INSTRUMENT_CLIP);
 					const std::string open = w.watch(steps, t.open);
 					const std::string back = w.watch(steps, t.back);
@@ -170,6 +187,24 @@ describe session_clip_transition("the session's transitions into an instrument c
 				}
 			}
 		}
+		for (const bool sample : {true, false}) {
+			for (const S start : {S::SESSION_ROWS, S::SESSION_GRID}) {
+				const std::string name = std::format("{}_audio{}", start == S::SESSION_GRID ? "grid" : "rows",
+				                                     sample ? "" : "_no_sample");
+				w.rig.kind = K::SYNTH;
+				w.rig.start = start;
+				w.rig.opens_in = O::INSTRUMENT_CLIP;
+				w.rig.playing = false;
+				w.rig.prepare = sample ? nullptr : &without_sample;
+				const std::vector<diff::Step> steps = case_steps(start, true);
+				const Triggers t = triggers(start, true);
+				const std::string open = w.watch(steps, t.open);
+				const std::string back = w.watch(steps, t.back);
+				expect_golden(self, std::format("ui/scenes/clip_transition/{}_open.state", name), open);
+				expect_golden(self, std::format("ui/scenes/clip_transition/{}_back.state", name), back);
+			}
+		}
+		w.rig.prepare = nullptr;
 	});
 });
 // clang-format on

@@ -2,7 +2,8 @@
 /// @brief The clip transitions' ported frames (`deluge.ui.gfx.grid.clip_transition`,
 /// `widgets/grid/waveform_collapse.h`)
 ///        against the live `PadLEDs` renderers, on the inputs the open and the back really set up: the arranger's
-///        explode and implode, and the audio clip's waveform animations, which the pad driver still plays.
+///        explode and implode, of an instrument clip's image and of the audio clip's waveform, which the pad driver
+///        still plays.
 ///
 /// Each example walks a transition case of the note-edit rig up to the step that starts its animation, feeds it, and
 /// then, at every progress, draws the frame with the live renderer and with the port: the port is fed the transition
@@ -61,26 +62,13 @@ using O = ne::ClipOpensIn;
 
 constexpr std::array<int32_t, 8> kProgresses = {0, 1, 8192, 16384, 32768, 49152, 65535, 65536};
 
-/// @brief A case's steps, as `clip_frames_spec` walks them: the open, its animation run out, then SESSION tapped.
-std::vector<diff::Step> case_steps(S start, bool audio) {
+/// @brief A case's steps, as `clip_frames_spec` walks them: the arrangement's clip pad, its animation run out, then
+///        SESSION tapped.
+std::vector<diff::Step> case_steps() {
 	std::vector<diff::Step> s;
-	const auto pad = [&](uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
-		s.push_back(diff::Step::pad(x, y, false));
-	};
 	const auto idle = [&] { s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(600)); };
-	switch (start) {
-	case S::SESSION_ROWS:
-		pad(3, audio ? 7 : 6);
-		break;
-	case S::SESSION_GRID:
-		pad(17, 6);
-		pad(audio ? 1 : 0, 7);
-		break;
-	default:
-		pad(4, 0);
-		break;
-	}
+	s.push_back(diff::Step::pad(4, 0, true));
+	s.push_back(diff::Step::pad(4, 0, false));
 	idle();
 	s.push_back(diff::Step::press(ButtonId::Session, true));
 	s.push_back(diff::Step::press(ButtonId::Session, false));
@@ -93,9 +81,9 @@ struct Triggers {
 	size_t open;
 	size_t back;
 };
-Triggers triggers(S start, bool back_on_release) {
+Triggers triggers(bool back_on_release) {
 	const size_t release = back_on_release ? 1 : 0;
-	return start == S::SESSION_GRID ? Triggers{3, 5 + release} : Triggers{1, 3 + release};
+	return Triggers{1, 3 + release};
 }
 
 /// @brief A case walked up to a trigger, then the trigger fed: the animation set up and its first frame drawn.
@@ -241,43 +229,37 @@ describe clip_transition_frames("the clip transitions' ported frames against the
 		Walk w;
 		for (const K k : {K::SYNTH, K::KIT, K::MIDI}) {
 			for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD}) {
-				for (const S start : {S::ARRANGER}) {
-					const std::string name = std::format("{} {} {}", static_cast<int>(start), static_cast<int>(k),
-					                                     static_cast<int>(o));
-					w.rig.kind = k;
-					w.rig.start = start;
-					w.rig.opens_in = o;
-					w.rig.playing = false;
-					const std::vector<diff::Step> steps = case_steps(start, false);
-					const Triggers t = triggers(start, o == O::INSTRUMENT_CLIP);
-					w.fire(steps, t.open);
-					compare(self, name + " open");
-					currentUIMode = UI_MODE_NONE;
-					w.fire(steps, t.back);
-					compare(self, name + " back");
-					currentUIMode = UI_MODE_NONE;
-				}
+				const std::string name = std::format("arranger {} {}", static_cast<int>(k), static_cast<int>(o));
+				w.rig.kind = k;
+				w.rig.start = S::ARRANGER;
+				w.rig.opens_in = o;
+				w.rig.playing = false;
+				const std::vector<diff::Step> steps = case_steps();
+				const Triggers t = triggers(o == O::INSTRUMENT_CLIP);
+				w.fire(steps, t.open);
+				compare(self, name + " open");
+				currentUIMode = UI_MODE_NONE;
+				w.fire(steps, t.back);
+				compare(self, name + " back");
+				currentUIMode = UI_MODE_NONE;
 			}
 		}
 	});
 
-	it("draws the audio clip's waveform collapse and explode as the live renderers do", _ {
+	it("draws the audio clip's waveform explode and implode from the arranger as the live renderers do", _ {
 		Walk w;
-		for (const S start : {S::SESSION_ROWS, S::SESSION_GRID, S::ARRANGER_AUDIO}) {
-			const std::string name = std::format("audio {}", static_cast<int>(start));
-			w.rig.kind = K::SYNTH;
-			w.rig.start = start;
-			w.rig.opens_in = O::INSTRUMENT_CLIP;
-			w.rig.playing = false;
-			const std::vector<diff::Step> steps = case_steps(start, true);
-			const Triggers t = triggers(start, true);
-			w.fire(steps, t.open);
-			compare(self, name + " open");
-			currentUIMode = UI_MODE_NONE;
-			w.fire(steps, t.back);
-			compare(self, name + " back");
-			currentUIMode = UI_MODE_NONE;
-		}
+		w.rig.kind = K::SYNTH;
+		w.rig.start = S::ARRANGER_AUDIO;
+		w.rig.opens_in = O::INSTRUMENT_CLIP;
+		w.rig.playing = false;
+		const std::vector<diff::Step> steps = case_steps();
+		const Triggers t = triggers(true);
+		w.fire(steps, t.open);
+		compare(self, "arranger audio open");
+		currentUIMode = UI_MODE_NONE;
+		w.fire(steps, t.back);
+		compare(self, "arranger audio back");
+		currentUIMode = UI_MODE_NONE;
 	});
 });
 // clang-format on

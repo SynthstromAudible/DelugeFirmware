@@ -369,6 +369,9 @@ public:
 	void stop_tween();
 	/// @return The painter of the playing tween (a `Painted` one, or the fade chained after it), or null.
 	[[nodiscard]] const TweenPainter* tween_painter() const;
+	/// @return Whether a tick at @p now_ms ends the playing `Painted` tween's moving part: its step there reaches the
+	///         tween's duration.
+	[[nodiscard]] bool painted_tween_ends_at(uint32_t now_ms) const;
 
 	/// @name Feeding input
 	/// Called by the board poll loop between ticks; both open the lowering's tick window if it is

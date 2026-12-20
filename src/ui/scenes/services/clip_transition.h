@@ -5,6 +5,8 @@
 ///        rows expanding out of or collapsing into the session, or the waveform's, each with the fade legacy ran
 ///        after it.
 
+#include "project/clip_address.h"
+#include "project/song.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/surfaces.h"
@@ -34,6 +36,7 @@ struct ClipTransitionSpec {
 		WaveformCollapse, ///< the waveform back into it
 		WaveformExplode,  ///< the waveform out of its pad
 		WaveformImplode,  ///< the waveform back into its pad
+		Shown,            ///< no movement: the pads shown (`source`, margined rows 1 to 8), which its fade starts from
 	};
 	Kind kind = Kind::Explode;
 	gfx::grid::MarginedImage source{};            ///< the image the frames move (not the waveform kinds)
@@ -45,14 +48,13 @@ struct ClipTransitionSpec {
 	uint32_t duration_ms = 200;                   ///< `kClipCollapseSpeed`
 	uint32_t cadence_ms = 35;                     ///< the step legacy's pad timer re-armed at
 	uint32_t then_fade_ms = 0;                    ///< the fade after it toward the live pads; 0 for none
-	/// An explode with no fade ends on its view drawn whole, as legacy drew it: its last frame adds the source's
-	/// sidebar columns (margined rows 1 to 8), which the frames before leave dark.
-	bool lands_with_sidebar = false;
 };
 
 /// @brief Plays one clip transition on the shell at a time, and says when it has arrived and when it has landed.
 ///
-/// The host hears both from `deliver()`, after the shell's tick, never from inside it: arriving changes the root UI.
+/// The host hears both from `before_tick()` or `deliver()`, around the shell's tick, never from inside it: arriving
+/// changes the root UI. A transition with no fade arrives before the tick that ends it, so that tick draws the view it
+/// arrives in, as legacy's last step did; one with a fade arrives after the tick that starts the fade.
 class ClipTransition final : public shell::TweenPainter {
 public:
 	/// @brief What the host does at a transition's ends.
@@ -64,6 +66,9 @@ public:
 	/// @brief Start @p spec on @p shell at @p now_ms, the shell's clock when it was asked for (its steps count from
 	///        there, as legacy's pad timer counted from the press); @p ends says what to do as it arrives and lands.
 	void start(shell::Shell& shell, const ClipTransitionSpec& spec, uint32_t now_ms, Ends ends);
+	/// @brief Before @p shell ticks at @p now_ms: drop the transition if it is abandoned (`drop_if_abandoned`), and
+	///        tell the host of the arrival of one with no fade that the tick ends.
+	void before_tick(shell::Shell& shell, uint32_t now_ms);
 	/// @brief Tell the host what the last tick reached: the arrival, then the landing.
 	void deliver();
 	/// @brief Drop the transition, telling the host nothing, if the host no longer waits for it or @p shell no longer
@@ -117,5 +122,12 @@ struct SourceParts {
 ///        @p sidebar.
 [[nodiscard]] gfx::grid::MarginedImage keyboard_source(const views::grid::NoteKeyboardPads& pads, bool sidebar,
                                                        uint8_t first_row);
+
+/// @brief The audio clip @p clip's waveform as its transitions move it: the columns its view shows at the clip
+///        navigation's scroll and zoom, scaled as the view scales them, collapsing onto @p to_row
+///        (`setupAudioClipCollapseOrExplodeAnimation`).
+/// @return The waveform; none where the clip has no sample, which the session enters and leaves with no transition.
+[[nodiscard]] std::optional<widgets::grid::WaveformTransition>
+waveform_source(const bind::Ports& ports, const project::Song& model, project::ClipAddress clip, int32_t to_row);
 
 } // namespace deluge::ui::scenes::services

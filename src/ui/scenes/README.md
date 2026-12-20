@@ -833,8 +833,9 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
   UI over the view took ends the hold when the view comes back (`on_resume`).
 * **The grid's selected clip pulses** (`widgets::grid::selection_pulse`) every 50 ms while the grid shows and the view is
   current: the song's current clip, stepping with no mode up and while a clip is held or made.
-* **The way into a clip and back** is the host's transition over the scene's own pads (`session_transitions.cpp`,
-  `SessionScene::transition_pads`): the row expands, or the grid explodes, from what the scene draws.
+* **The way into a clip and back** is the shell's clip transition (`services::ClipTransition`, set up in
+  `session_root.cpp`) from the scene's own pads (`SessionScene::transition_pads`): the row expands, or the grid
+  explodes, from what the scene draws; the automation view's is still the pad driver's.
 * **The menus over it** are context-menu descriptors (New Clip Type, Clip Settings, Launch Style, the song menu's MIDI
   learn and macros windows); the view keeps drawing beneath them, and its redraws reach the pads they leave.
 * **SESSION's LED is the knobs'** (`ModKnobs::leds`, main's `View::setModLedStates`): the scene declares the type

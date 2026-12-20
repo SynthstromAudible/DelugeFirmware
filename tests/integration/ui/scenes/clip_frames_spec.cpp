@@ -226,52 +226,52 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		}
 	});
 
-	it("draws no pads for the audio clip's open, and implodes from the image on the LEDs", _ {
+	// The session's audio clip transitions read the waveform themselves (`services::waveform_source`); the arranger's
+	// still ask here.
+	it("draws no pads for the audio clip's open from the arranger, and implodes from the image on the LEDs", _ {
 		Walk w;
 		for (const bool playing : {false, true}) {
-			for (const S start : {S::SESSION_ROWS, S::SESSION_GRID, S::ARRANGER_AUDIO}) {
-				const std::string name = std::format("transition_{} audio ({})", start_name(start),
-				                                     playing ? "playing" : "stopped");
-				const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
-				const std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
-				expect(frames.has_value()).to_be_true(name + " is frozen");
-				if (!frames) {
-					continue;
-				}
-				w.rig.kind = K::SYNTH;
-				w.rig.start = start;
-				w.rig.opens_in = O::INSTRUMENT_CLIP;
-				w.rig.playing = playing;
-				const std::vector<diff::Step> steps = case_steps(start, true);
-				const Triggers t = triggers(start, true);
-				const bool rows = start == S::SESSION_ROWS;
-
-				w.to(steps, t.open);
-				// The caller makes the clip current before it asks.
-				currentSong->setCurrentClip(w.rig.audio);
-				const ClipAddress clip{w.rig.audio->id()};
-				expect(host::clip_destination(clip)).to_equal(host::ClipDestination::AUDIO_CLIP, name);
-				const std::optional<host::ClipFrame> open =
-				    host::clip_transition_frame(clip, rows ? host::FrameUse::EXPAND : host::FrameUse::EXPLODE);
-				expect(open.has_value()).to_be_true(name + " opens");
-				if (open) {
-					expect(*open).to_equal(host::ClipFrame{.destination = host::ClipDestination::AUDIO_CLIP,
-					                                       .window = navigation_window(),
-					                                       .pads_drawn = false},
-					                         name + ": the open");
-				}
-				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
-
-				w.to(steps, t.back); // a fresh song, its audio clip opened by the case's own steps
-				const ClipAddress again{w.rig.audio->id()};
-				const std::optional<host::ClipFrame> back =
-				    host::clip_transition_frame(again, rows ? host::FrameUse::COLLAPSE : host::FrameUse::IMPLODE);
-				expect(back.has_value()).to_be_true(name + " goes back");
-				if (back) {
-					expect(back->pads_drawn).to_be_false(name + ": the back draws no pads");
-				}
-				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
+			const S start = S::ARRANGER_AUDIO;
+			const std::string name = std::format("transition_{} audio ({})", start_name(start),
+			                                     playing ? "playing" : "stopped");
+			const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+			const std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
+			expect(frames.has_value()).to_be_true(name + " is frozen");
+			if (!frames) {
+				continue;
 			}
+			w.rig.kind = K::SYNTH;
+			w.rig.start = start;
+			w.rig.opens_in = O::INSTRUMENT_CLIP;
+			w.rig.playing = playing;
+			const std::vector<diff::Step> steps = case_steps(start, true);
+			const Triggers t = triggers(start, true);
+
+			w.to(steps, t.open);
+			// The caller makes the clip current before it asks.
+			currentSong->setCurrentClip(w.rig.audio);
+			const ClipAddress clip{w.rig.audio->id()};
+			expect(host::clip_destination(clip)).to_equal(host::ClipDestination::AUDIO_CLIP, name);
+			const std::optional<host::ClipFrame> open =
+			    host::clip_transition_frame(clip, host::FrameUse::EXPLODE);
+			expect(open.has_value()).to_be_true(name + " opens");
+			if (open) {
+				expect(*open).to_equal(host::ClipFrame{.destination = host::ClipDestination::AUDIO_CLIP,
+				                                       .window = navigation_window(),
+				                                       .pads_drawn = false},
+				                         name + ": the open");
+			}
+			expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
+
+			w.to(steps, t.back); // a fresh song, its audio clip opened by the case's own steps
+			const ClipAddress again{w.rig.audio->id()};
+			const std::optional<host::ClipFrame> back =
+			    host::clip_transition_frame(again, host::FrameUse::IMPLODE);
+			expect(back.has_value()).to_be_true(name + " goes back");
+			if (back) {
+				expect(back->pads_drawn).to_be_false(name + ": the back draws no pads");
+			}
+			expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
 		}
 	});
 

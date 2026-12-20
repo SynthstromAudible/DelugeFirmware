@@ -4,9 +4,10 @@
 /// @brief A clip's transition frame: what the view the clip opens in shows, drawn into `PadLEDs`' transition store for
 ///        the session's and the arranger's animations into and out of it.
 ///
-/// The callers (`session_transitions.cpp`, `arranger_root.cpp`) keep the animation's set-up (its origins, the audio
-/// clip's waveform collapse, the timers) and take the store's contents and the time window from here, so neither names
-/// the destination's view. Each destination's body is its own file, which that destination's root re-points.
+/// The callers (`session_root.cpp`, for the automation view, and `arranger_root.cpp`) keep the animation's set-up (its
+/// origins, the audio clip's waveform collapse, the timers) and take the store's contents and the time window from
+/// here, so neither names the destination's view. Each destination's body is its own file, which that destination's
+/// root re-points.
 
 #include "project/clip_address.h"
 
@@ -76,8 +77,9 @@ void copy_image_into_store();
 ///         stand aside while it does, though the UI holds their modes.
 [[nodiscard]] bool shell_transition_running();
 
-/// @brief Before @p shell ticks: let go of a clip transition the UI has left, so it neither plays on nor lands.
-void shell_transition_before_tick(deluge::ui::shell::Shell& shell);
+/// @brief Before @p shell ticks at @p now_ms: let go of a clip transition the UI has left, so it neither plays on nor
+///        lands, and hand the host the arrival of one with no fade that the tick ends, so the tick draws its view.
+void shell_transition_before_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms);
 
 /// @brief After the shell's tick: hand the host a clip transition's arrival and landing, which change the root UI and
 ///        so never run beneath the tick.

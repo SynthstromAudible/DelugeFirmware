@@ -1385,16 +1385,24 @@ const TweenPainter* Shell::tween_painter() const {
 	return tween.has_value() ? tween->painter : nullptr;
 }
 
+bool Shell::painted_tween_ends_at(uint32_t now_ms) const {
+	const std::optional<ActiveTween>& tw = surfaces_.grid().tween;
+	if (!tw.has_value() || tw->kind != ActiveTween::Kind::Painted) {
+		return false;
+	}
+	// The step `render_grid` would draw at @p now_ms.
+	const uint32_t step_ms = now_ms - tw->step_ms >= cadence_of(*tw) ? now_ms : tw->step_ms;
+	return step_ms - tw->start_ms >= tw->duration_ms;
+}
+
 void Shell::end_painted_tween(ActiveTween ended, ui::gfx::grid::PadGrid& grid, uint32_t now_ms) {
 	GridSurface& g = surfaces_.grid();
 	TweenPainter* const painter = ended.painter;
 	const uint32_t fade_ms = ended.then_fade_ms;
 	if (fade_ms == 0) {
-		// The end state holds the pads for this tick: the view it ends on takes them from the host's next.
-		painter->paint_end(grid);
+		// The tick it ends on shows the live grid, as legacy's last step drew the view it ended in.
 		g.tween.reset();
 		painter->finished(now_ms);
-		g.gate.request_repaint();
 		return;
 	}
 	// Legacy's fade after an explode or a collapse: from the animation's end state toward what the entered view draws.

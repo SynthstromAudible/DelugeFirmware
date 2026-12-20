@@ -1,11 +1,20 @@
 #include "ui/scenes/services/clip_transition.h"
 
 #include "base/divide.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "project/song.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/services/waveform_paint.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/shell/surfaces.h"
 #include "ui/views/grid/note_keyboard.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/widgets/grid/row_colour.h"
 #include "ui/widgets/grid/waveform_collapse.h"
 
 import std.compat;
@@ -85,6 +94,8 @@ bool ClipTransition::outward() const {
 	case K::WaveformCollapse:
 	case K::WaveformImplode:
 		return false;
+	case K::Shown:
+		return true;
 	}
 	return true;
 }
@@ -110,24 +121,30 @@ void ClipTransition::paint_progress(int32_t progress, gfx::grid::PadGrid& out) c
 		widgets::grid::waveform_explode(spec_.waveform, progress, spec_.x_start_big,
 		                                waveform_width_ratio(spec_.x_width_big, progress), out);
 		break;
+	case K::Shown:
+		for (int32_t y = 0; y < kRows; ++y) {
+			const auto& row = spec_.source.pads[y + 1];
+			for (int32_t x = 0; x < static_cast<int32_t>(gfx::grid::kMarginedCols); ++x) {
+				out.at(x, y) = row[x];
+			}
+		}
+		break;
 	}
 }
 
 void ClipTransition::paint(uint16_t t, gfx::grid::PadGrid& live) {
+	using K = ClipTransitionSpec::Kind;
+	// Legacy's waveform implode drew its first frame at the pad timer's first step, leaving the audio clip view up
+	// until then; the other implodes cleared the sidebar as they began, as their first frame does.
+	if (t == 0 && spec_.kind == K::WaveformImplode) {
+		return;
+	}
 	paint_progress(outward() ? int32_t{t} : 65536 - int32_t{t}, live);
 }
 
 void ClipTransition::paint_end(gfx::grid::PadGrid& out) {
 	// Legacy's end state, which the fade starts from: an explode or expand fully out, an implode or collapse fully in.
 	paint_progress(outward() ? 65536 : 0, out);
-	if (spec_.lands_with_sidebar) {
-		for (int32_t y = 0; y < kRows; ++y) {
-			const auto& row = spec_.source.pads[y + 1];
-			for (int32_t x = kMain; x < static_cast<int32_t>(gfx::grid::kMarginedCols); ++x) {
-				out.at(x, y) = row[x];
-			}
-		}
-	}
 	arrive();
 }
 
@@ -140,6 +157,15 @@ void ClipTransition::finished(uint32_t /*now_ms*/) {
 void ClipTransition::arrive() {
 	if (!std::exchange(arrived_, true)) {
 		arrival_due_ = true;
+	}
+}
+
+void ClipTransition::before_tick(shell::Shell& shell, uint32_t now_ms) {
+	drop_if_abandoned(shell);
+	if (running_ && !arrived_ && spec_.then_fade_ms == 0 && shell.tween_painter() == this
+	    && shell.painted_tween_ends_at(now_ms)) {
+		arrive();
+		deliver();
 	}
 }
 
@@ -200,6 +226,47 @@ gfx::grid::MarginedImage keyboard_source(const views::grid::NoteKeyboardPads& pa
 		}
 	}
 	return m;
+}
+
+std::optional<widgets::grid::WaveformTransition> waveform_source(const bind::Ports& ports, const project::Song& model,
+                                                                 project::ClipAddress clip, int32_t to_row) {
+	const project::DocClip* const record = model.resolveClip(clip);
+	if (ports.clips == nullptr || ports.waveforms == nullptr || record == nullptr) {
+		return std::nullopt;
+	}
+	const std::optional<bind::ClipNavigation> nav = ports.clips->clip_navigation();
+	const std::optional<bind::AudioClipFact> fact = ports.clips->audio_clip(clip);
+	if (!nav || !fact) {
+		return std::nullopt;
+	}
+	const auto [scroll, zoom] = ports.clips->audio_clip_samples(clip, nav->x_scroll, static_cast<int32_t>(nav->x_zoom));
+	const bind::WaveformAddress address{.kind = bind::WaveformAddress::Kind::AUDIO_CLIP, .clip = clip};
+	const std::optional<WaveformFrame> frame =
+	    read_waveform(*ports.waveforms, address, {.scroll = scroll, .zoom = zoom});
+	// The info after the read, which may have widened the waveform's range.
+	const std::optional<bind::WaveformInfo> info = ports.waveforms->info(address);
+	if (!frame || !info) {
+		return std::nullopt;
+	}
+	widgets::grid::WaveformTransition w;
+	for (int32_t x = 0; x < static_cast<int32_t>(w.columns.size()); ++x) {
+		const std::optional<views::waveform::Peak> peak = frame->read.column(x).peak();
+		if (!peak) {
+			continue;
+		}
+		const views::waveform::Bar bar = views::waveform::bar_of(*peak, frame->centre, frame->span);
+		w.columns[x] = {.min24 = bar.bottom,
+		                .max24 = bar.top,
+		                .brightness = views::waveform::single_row_brightness(*peak, info->max_peak_from_zero),
+		                .valid = true};
+	}
+	w.colour = gfx::Color::from_hue_pastel(widgets::grid::row_hue(record->colour_offset));
+	w.reversed = fact->reversed;
+	w.to_row = to_row;
+	// The first column past the clip's end (`renderAudioClipCollapseAnimation`'s grey start).
+	w.grey_start =
+	    timeline::divide_round_negative(record->loop_length - nav->x_scroll - 1, static_cast<int32_t>(nav->x_zoom)) + 1;
+	return w;
 }
 
 } // namespace deluge::ui::scenes::services

@@ -78,7 +78,8 @@ public:
 	/// @param t The tween's progress, Q16: 0..65535 over its duration.
 	virtual void paint(uint16_t t, ui::gfx::grid::PadGrid& live) = 0;
 	/// @brief Paint the end state (legacy's progress 65536) into @p out, black first: what the fade after the tween
-	///        starts from, or, with no fade, what the pads show on the tick it ends.
+	///        starts from. A tween with no fade ends on its last tick's live grid instead: a host whose view changes as
+	///        it ends changes it before that tick (`Shell::painted_tween_ends_at`).
 	virtual void paint_end(ui::gfx::grid::PadGrid& out) = 0;
 	/// @brief The tween has ended (its fade too, when it has one), on the tick's clock.
 	virtual void finished(uint32_t now_ms) = 0;

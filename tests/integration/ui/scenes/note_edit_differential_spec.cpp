@@ -1048,14 +1048,14 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 	return text ? diff::frozen_decode(*text) : std::nullopt;
 }
 
-/// @return Whether the shell plays @p lc's transition: the session's, into an instrument clip's view or the keyboard.
-///         It moves what it captured, so the transition store holds nothing of it.
+/// @return Whether the shell plays @p lc's transition: the session's, into an instrument clip's view, the keyboard or
+///         the audio clip's waveform (whose cases leave the opens-in at the instrument clip view). It moves what it
+///         captured, so the transition store holds nothing of it.
 bool shell_plays(const LedgerCase& lc) {
 	using S = ne::Start;
 	using O = ne::ClipOpensIn;
-	// The audio clip's cases open in the instrument clip view's place: their waveform is still the pad driver's.
 	return lc.group == Group::TRANSITIONS && (lc.start == S::SESSION_ROWS || lc.start == S::SESSION_GRID)
-	       && (lc.opens_in == O::INSTRUMENT_CLIP || lc.opens_in == O::KEYBOARD) && !lc.c.name.contains("audio");
+	       && (lc.opens_in == O::INSTRUMENT_CLIP || lc.opens_in == O::KEYBOARD);
 }
 
 /// @brief @p frames without the transition store's rows, which follow the model's first line.
@@ -1086,6 +1086,8 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     // The pads show the shell's clip transition from its start, as the board's do: legacy's side re-renders the session
     // beneath its pad animation.
+    {.run = "transition_grid audio (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid audio (stopped)", .step = 4, .field = "pads", .lingers = true},
     {.run = "transition_grid kit clip (playing)", .step = 4, .field = "pads", .lingers = true},
     {.run = "transition_grid kit clip (playing)", .step = 7, .field = "pads", .lingers = true},
     {.run = "transition_grid kit clip (stopped)", .step = 4, .field = "pads", .lingers = true},
@@ -1108,6 +1110,9 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     {.run = "transition_grid synth keyboard (playing)", .step = 6, .field = "pads", .lingers = true},
     {.run = "transition_grid synth keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
     {.run = "transition_grid synth keyboard (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_rows audio (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows audio (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows audio (stopped)", .step = 2, .field = "pads", .lingers = true},
     {.run = "transition_rows kit clip (playing)", .step = 2, .field = "pads", .lingers = true},
     {.run = "transition_rows kit clip (playing)", .step = 5, .field = "pads", .lingers = true},
     {.run = "transition_rows kit clip (stopped)", .step = 2, .field = "pads", .lingers = true},

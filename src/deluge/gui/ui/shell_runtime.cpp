@@ -107,7 +107,7 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	shell_.set_acceleration_clock_ms(accelerationClockMs());
 	shell_.set_owns_notices(getCurrentUI() == owner);
 	drawNoticePopupsFor(owner);
-	deluge::gui::shell_host::shell_transition_before_tick(shell_);
+	deluge::gui::shell_host::shell_transition_before_tick(shell_, now_ms);
 	const bool outer = std::exchange(ticking_, true);
 	shell_.tick(now_ms);
 	ticking_ = outer;

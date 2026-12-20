@@ -400,7 +400,7 @@ RuntimeFeatureSettings::RuntimeFeatureSettings() = default;
 // allocator keeps them honest rather than aborting: an empty vector frees nothing, and a spec that
 // somehow made one grow would still be correct instead of leaking.
 namespace deluge::gui::shell_host {
-void shell_transition_before_tick(deluge::ui::shell::Shell& /*shell*/) {
+void shell_transition_before_tick(deluge::ui::shell::Shell& /*shell*/, uint32_t /*now_ms*/) {
 }
 void shell_transition_after_tick() {
 }
