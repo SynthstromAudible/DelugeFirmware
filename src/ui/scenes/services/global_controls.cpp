@@ -741,6 +741,31 @@ void GlobalControls::on_model_changed(const deluge::base::notify::DirtySet& dirt
 	if (dirty.has(deluge::base::notify::Dirty::ClipArming)) {
 		arming_changed_ = true;
 	}
+	if (dirty.has(deluge::base::notify::Dirty::CountIn)) {
+		count_in_changed_ = true;
+	}
+}
+
+void GlobalControls::show_count_in() {
+	if (ports_ == nullptr || ports_->transport == nullptr) {
+		return;
+	}
+	const int32_t count_in = ports_->transport->count_in_visual();
+	if (count_in == shown_count_in_) {
+		return;
+	}
+	// The count-in's beats left as a persistent popup over whatever screen is up, as main's `PlaybackHandler` showed
+	// them (`origin/main:src/deluge/playback/playback_handler.cpp`); none left cancels it.
+	if (count_in > 0) {
+		std::array<char, 12> digits{};
+		const auto [end, ec] = std::to_chars(digits.data(), digits.data() + digits.size(), count_in);
+		(void)ec;
+		(void)deluge::base::notify::notice_popup(std::string_view{digits.data(), end}, 0, true);
+	}
+	else {
+		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
+	}
+	shown_count_in_ = count_in;
 }
 
 void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
@@ -774,6 +799,12 @@ void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 		if (until->has_value() && static_cast<int32_t>(now_ms - **until) >= 0) {
 			until->reset();
 		}
+	}
+	if (std::exchange(play_alert_requested_, false) && !play_alert_until_ms_.has_value()) {
+		alert_play(now_ms);
+	}
+	if (std::exchange(count_in_changed_, false)) {
+		show_count_in();
 	}
 }
 

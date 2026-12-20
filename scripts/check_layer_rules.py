@@ -1023,7 +1023,7 @@ RULES = [
         # No scene raises `Action::Kind::LockInput`. It is the shell's own
         # word (`ui/shell/scene.h`'s `Action` enum carries the warning), and the scenes library has
         # @warnings saying "must not, and does not" (`browser/browser_scene.h`,
-        # `marker/marker_scene.h`, `recorder/recorder_scene.h`, `overlay/count_in_scene.h`); this
+        # `marker/marker_scene.h`, `recorder/recorder_scene.h`); this
         # row is the mechanism behind them.
         #
         # A scene that takes the lock across an operation it cannot release from `on_exit` leaves the whole UI deaf.
@@ -1062,8 +1062,8 @@ RULES = [
         # * `src/ui/shell/scene.h` is excluded because it DEFINES `RepaintSurfaces` and is where
         #   `Scene::timer_repaints()`'s `{true, true}` base body lives. It declares no `Service`.
         #
-        # Still NOT `src/ui/scenes/**`: four SCENES (`ParamPopupScene`, `CountInScene`,
-        # `ScreensaverScene`, and the menu's own) legitimately claim `{.oled = true}` and have
+        # Still NOT `src/ui/scenes/**`: three SCENES (`ParamPopupScene`, `ScreensaverScene`, and
+        # the menu's own) legitimately claim `{.oled = true}` and have
         # `oled_paintable` standing behind them.
         #
         # REGEX. `return {.grid = true};` and `return {};` are SAFE (`RepaintSurfaces`' members

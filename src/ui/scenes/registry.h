@@ -17,8 +17,8 @@
 /// (`browser::kBrowserSceneKind`), `FirstApp + 4` the sample marker editor
 /// (`marker::kMarkerSceneKind`), `FirstApp + 5` the audio recorder
 /// (`recorder::kRecorderSceneKind`), `FirstApp + 6` the mod-encoder value popup
-/// (`overlay::kParamPopupSceneKind`), `FirstApp + 7` the record count-in digit
-/// (`overlay::kCountInSceneKind`), `FirstApp + 8` the slicer (`slicing::kSlicerSceneKind`),
+/// (`overlay::kParamPopupSceneKind`), `FirstApp + 7` is empty (it held the record
+/// count-in digit), `FirstApp + 8` the slicer (`slicing::kSlicerSceneKind`),
 /// `FirstApp + 9` the audio clip view (`audio_clip::kAudioClipSceneKind`) -- the first ROOT scene
 /// in this table -- `FirstApp + 10` the save browser (`save::kSaveSceneKind`), `FirstApp + 11` the song browser
 /// (`song_load::kSongLoadSceneKind`), `FirstApp + 12` the preset load browser (`preset_load::kPresetLoadSceneKind`) and
@@ -126,7 +126,7 @@ menu::MenuScene& menu_scene();
 ///         `by_kind[SceneKind::FirstApp + 4]` is `&marker_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 5]` is `&recorder_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 6]` is `&overlay::param_popup_scene()`, whose
-///         `by_kind[SceneKind::FirstApp + 7]` is `&overlay::count_in_scene()`, whose
+///         `by_kind[SceneKind::FirstApp + 7]` is null, whose
 ///         `by_kind[SceneKind::FirstApp + 8]` is `&slicing::slicer_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 9]` is `&audio_clip::audio_clip_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 10]` is `&save::save_scene()`, whose

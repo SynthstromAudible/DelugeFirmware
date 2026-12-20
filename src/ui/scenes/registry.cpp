@@ -38,7 +38,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
-#include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
@@ -92,8 +91,8 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		table[static_cast<size_t>(recorder::kRecorderSceneKind)] = &recorder::recorder_scene();
 		// `FirstApp + 6`, likewise.
 		table[static_cast<size_t>(overlay::kParamPopupSceneKind)] = &overlay::param_popup_scene();
-		// `FirstApp + 7`, likewise.
-		table[static_cast<size_t>(overlay::kCountInSceneKind)] = &overlay::count_in_scene();
+		// `FirstApp + 7` stays empty: it held the record count-in digit, which is now the global controls' popup. The
+		// kinds after it keep their numbers.
 		// `FirstApp + 8`, likewise.
 		table[static_cast<size_t>(slicing::kSlicerSceneKind)] = &slicing::slicer_scene();
 		// `FirstApp + 9`, likewise -- and the first entry in this table that is a ROOT scene

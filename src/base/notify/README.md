@@ -67,8 +67,10 @@ the first thing done under `pendingUIRenderingLock` — before grid/OLED renderi
 the drain itself triggers can't re-enter this function and drain a second time within the same
 pass. Besides draining `DirtySet` and `NoticeQueue`, every pass it also:
 
-- polls `playbackHandler.count_in_visual()` and `AudioEngine::cull_alert_pending` — these have
-  no `Dirty` bit; the drain just checks them unconditionally;
+- clears the count-in mode when `playbackHandler.count_in_visual()` reaches zero (the count-in's popup is
+  `services::GlobalControls`', on `Dirty::PlaybackState`);
+- hands `AudioEngine::cull_alert_pending` to `GlobalControls::request_play_alert` and arms the shell's tick — the flag
+  has no `Dirty` bit, so the drain checks it unconditionally;
 - re-dispatches the legacy `RootUI::notifyPlaybackBegun()`/`playbackEnded()` hooks on the
   playback-state edge (guarded exactly as the legacy call site was: only when the root UI is on
   screen, or the sound editor's note/note-row editor is open), because those overrides mutate

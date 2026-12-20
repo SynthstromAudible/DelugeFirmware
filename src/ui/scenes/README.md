@@ -40,7 +40,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 4` | `marker::MarkerScene` |
 | `FirstApp + 5` | `recorder::RecorderScene` |
 | `FirstApp + 6` | `overlay::ParamPopupScene` |
-| `FirstApp + 7` | `overlay::CountInScene` |
+| `FirstApp + 7` | none (held the count-in digit, now `services::GlobalControls`' popup) |
 | `FirstApp + 8` | `slicing::SlicerScene` |
 | `FirstApp + 9` | `audio_clip::AudioClipScene` (root) |
 | `FirstApp + 10` | `save::SaveScene` |
@@ -662,8 +662,8 @@ opened on the item alone (the drum creator's) leaves the menu.
 
 ### The overlays (`overlay/`)
 
-`ParamPopupScene` (the mod-encoder value popup) and `CountInScene` are input-transparent grid
-overlays. `ScreensaverScene` is the drawing half of legacy's `Screensaver`; the policy half (idle
+`ParamPopupScene` (the mod-encoder value popup) is an input-transparent grid overlay. The record count-in digit is
+no scene: `services::GlobalControls` shows it as a persistent popup over whatever screen is up. `ScreensaverScene` is the drawing half of legacy's `Screensaver`; the policy half (idle
 deadline, wake on input, the inhibitors) is `shell::Screensaver`. `Rainfall` and `Starfield` live in
 `ui/widgets/oled/`, and `tests/integration/ui/scenes/support/oracle_*` compare them frame by frame against a
 transcription of legacy's.

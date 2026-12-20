@@ -5,6 +5,7 @@
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/song_actions_port.h"
@@ -15,15 +16,12 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
-#include "util/c_string.h"
 #include "util/note_editor_open.h"
-#include "util/notify.h"
 import std.compat;
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	using namespace deluge::base::notify;
@@ -111,38 +109,24 @@ void drain_notifications() {
 		}
 	}
 
-	// The count-in popup. The tick tree only moves currentVisualCountForCountIn and raises
-	// PlaybackState; the digit is formatted and shown here, in task context.
-	static int32_t shown_count_in = 0;
+	// A count-in's end clears its mode (the global controls show and cancel its popup). Only the count-in mode is
+	// meaningfully set during a count-in. Must be the masked compare: UI_MODE_RECORD_COUNT_IN is exclusive (45) while
+	// UI_MODE_AUDITIONING is the (1 << 30) flag ORed on top, so during an audition-pad or keyboard take currentUIMode
+	// is 0x4000002D and an exact compare would leave the count-in mode set.
+	static int32_t cleared_count_in = 0;
 	const int32_t count_in = playbackHandler.count_in_visual();
-	if (count_in != shown_count_in) {
-		if (count_in > 0) {
-			char buffer[12];
-			intToString(count_in, buffer);
-			(void)deluge::base::notify::notice_popup(buffer, 0, true);
+	if (count_in != cleared_count_in) {
+		if (count_in == 0 && isUIModeActive(UI_MODE_RECORD_COUNT_IN)) {
+			currentUIMode &= UI_MODE_AUDITIONING;
 		}
-		else {
-			deluge::base::notify::notice_cancel_popup();
-			// Only clear the count-in mode -- it's the only mode meaningfully set during a count-in.
-			// Must be the masked compare: UI_MODE_RECORD_COUNT_IN is exclusive (45) while
-			// UI_MODE_AUDITIONING is the (1 << 30) flag ORed on top, so during an audition-pad or
-			// keyboard take currentUIMode is 0x4000002D and an exact compare would leave the
-			// count-in mode set.
-			if (isUIModeActive(UI_MODE_RECORD_COUNT_IN)) {
-				currentUIMode &= UI_MODE_AUDITIONING;
-			}
-		}
-		shown_count_in = count_in;
+		cleared_count_in = count_in;
 	}
 
-	// Voice culling asked for the Play LED alert; skip if a blink is already running (same guard
-	// the audio path applies itself). exchange(false, relaxed), not a load then a store: the
-	// audio render path can set the flag again between the two, and a plain store here would
-	// silently drop that re-raise.
+	// Voice culling asked for PLAY's alert; the global controls start it on their next tick. exchange(false), not a
+	// load then a store: the audio path can set the flag again between the two.
 	if (AudioEngine::cull_alert_pending.exchange(false, std::memory_order_relaxed)) {
-		if (indicator_leds::getLedBlinkerIndex(IndicatorLED::PLAY) == 255) {
-			indicator_leds::indicateAlertOnLed(IndicatorLED::PLAY);
-		}
+		deluge::gui::ui::requestPlayAlert();
+		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 
 	// With no UI current (a song swap) nothing ticks the shell, and no scene may read the song; its notices still show,

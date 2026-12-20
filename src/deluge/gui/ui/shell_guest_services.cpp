@@ -237,6 +237,10 @@ bool armFlashOn() {
 	return sharedGlobalControls().clip_arm_flash_on();
 }
 
+void requestPlayAlert() {
+	sharedGlobalControls().request_play_alert();
+}
+
 void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
                            deluge::ui::scenes::services::GlobalControls* controls,
                            deluge::ui::scenes::services::MidiLearn* learn) {

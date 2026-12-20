@@ -337,6 +337,9 @@ public:
 	void alert_play(uint32_t now_ms) { play_alert_until_ms_ = now_ms + kAlertMs; }
 	/// @brief PLAY's alert ends early: the view it blinked over gave way to one that sets PLAY's LED.
 	void end_play_alert() { play_alert_until_ms_.reset(); }
+	/// @brief PLAY's alert, asked for outside a tick (the engine culled a voice): started on the next tick's clock,
+	///        unless PLAY's alert already runs.
+	void request_play_alert() { play_alert_requested_ = true; }
 	/// @brief SESSION's alert blink: an audition of an instrument whose clip is not the one playing. See `kAlertMs`.
 	/// @param now_ms The clock the alert starts at.
 	void alert_session(uint32_t now_ms) { session_alert_until_ms_ = now_ms + kAlertMs; }
@@ -577,6 +580,12 @@ private:
 	std::optional<uint32_t> clip_view_alert_until_ms_;
 	/// PLAY's, likewise (`alert_play`).
 	std::optional<uint32_t> play_alert_until_ms_;
+	/// @brief Show the transport's count-in digit when it changed since the last shown (a persistent popup), or
+	///        cancel the popup once it reaches zero.
+	void show_count_in();
+	bool play_alert_requested_ = false; ///< `request_play_alert` came: the next tick starts PLAY's alert
+	bool count_in_changed_ = false;     ///< `Dirty::CountIn` came: the next tick looks at the count-in
+	int32_t shown_count_in_ = 0;        ///< the count-in digit last shown; 0 for none
 	/// SESSION's, likewise (`alert_session`).
 	std::optional<uint32_t> session_alert_until_ms_;
 

@@ -100,13 +100,9 @@ add_library(deluge_ui_scenes STATIC
     # menu-driven half (its output-recording half stays on the legacy object; see the header).
     recorder/recorder_scene.cpp
     recorder/present.cpp
-    # the mod-encoder value popup -- the first of the three overlay scenes.
+    # the mod-encoder value popup -- the first of the two overlay scenes.
     overlay/param_popup_scene.cpp
-    # the record count-in digit -- the second of the three overlay scenes. Not a port of
-    # a `View`/UI method; the popup lifecycle lives in `gui/ui/notify_drain.cpp`'s drain, and the
-    # count itself moves in `playback::PlaybackHandler`. See `overlay/count_in_scene.h`.
-    overlay/count_in_scene.cpp
-    # the idle animation -- the third overlay scene, and the only one registered under a
+    # the idle animation -- the second overlay scene, and the only one registered under a
     # kind of the SHELL's own (`SceneKind::Screensaver`), because `shell::Screensaver` pushes it by
     # name. The two animations it draws moved out of `hid/display/` to `ui/widgets/oled/` in the same task.
     overlay/screensaver_scene.cpp
