@@ -644,6 +644,19 @@ struct Recurrence {
 	return weights;
 }
 
+/// √(@p power / @p struck_power), each summed over its four lanes, at most 8: the make-up that brings modes struck at a
+/// position back to the power they'd have struck at an end (modal_input_weights())
+[[gnu::always_inline]] inline float struck_makeup(Argon<float> power, Argon<float> struck_power) {
+	// power·(1/√power)·(1/√struck power), with no divide
+	ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
+	sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
+	Argon<float> both{sums, sums};                                                 // (not const: GetLane() needs it so)
+	Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
+	return Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
+	    .Min(Argon<float>{8.f})
+	    .GetLane<0>();
+}
+
 /// sin ω for four modes at @p ratios, @p half_angle being the fundamental's ω/2 per sample. 0 for a mode that
 /// modal_recurrence() silences, at 0.45 of the sample rate or above. It is modal_recurrence()'s sin ω, for when the
 /// input coefficients are redone without the recurrence.
@@ -691,18 +704,40 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 		b[h] = sine[h] * weights;
 	}
 	if (struck) {
-		// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
-		ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
-		sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
-		Argon<float> both{sums, sums}; // (not const: GetLane() needs it so)
-		Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
-		const float makeup = Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
-		                         .Min(Argon<float>{8.f})
-		                         .GetLane<0>();
+		const float makeup = struck_makeup(power, struck_power);
 		b[0] = b[0] * makeup;
 		b[1] = b[1] * makeup;
 	}
 	return b;
+}
+
+/// The make-up modal_input_coeffs() folds into the modes' input coefficients, for an excitation reaching @p bandwidth
+/// of the note's harmonics struck at @p position: √(power / struck power), at most 8, 1 at position 0. The resonator's
+/// position shapes its weights, and each exciter feeding it has its own make-up there, by its own bandwidth.
+///
+/// @param family The modes' family: BAR, BELL or DRUM.
+/// @param ratios The modes' ratios to the fundamental, modal_ratios() under the bends at @p structure.
+/// @param structure How far the weights are blended from structure 0's to 1's, 0 to 1.
+/// @param position Where the modes are struck, 0 to 0.5 of the way along.
+/// @param bandwidth How many of the note's harmonics the excitation reaches, or 0 for none.
+[[gnu::always_inline]] inline float position_makeup(Resonator family, const std::array<Argon<float>, 2>& ratios,
+                                                    float structure, float position, float bandwidth) {
+	// Struck away from the end and reached by a bandwidth, each tested as modal_input_coeffs() tests it
+	if (!is_positive_bits(position)) {
+		return 1.f;
+	}
+	const Family& modes = family_of(family);
+	const float blend = structure_blend(structure);
+	const float over_bandwidth = is_positive_bits(bandwidth) ? reciprocal_lane(bandwidth) : 0.f;
+	Argon<float> power{0.f};
+	Argon<float> struck_power{0.f};
+	for (size_t h = 0; h < 2; h++) {
+		const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
+		const Argon<float> weights =
+		    w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
+		modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
+	}
+	return struck_makeup(power, struck_power);
 }
 
 /// The modes' input coefficients for @p family at @p structure, its modes at @p ratios (modal_ratios() under the bends

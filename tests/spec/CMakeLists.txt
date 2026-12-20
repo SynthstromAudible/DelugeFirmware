@@ -72,7 +72,7 @@ endif ()
 set_source_files_properties(va_part_spec.cpp va_glue_spec.cpp smooth_distortion_spec.cpp
   ../../src/dsp/fixed/osc/analog/part.cpp
   physical_exciter_spec.cpp physical_string_spec.cpp physical_modal_spec.cpp physical_part_spec.cpp
-  physical_bench_spec.cpp physical_transforms_spec.cpp ../../src/dsp/fixed/osc/physical/part.cpp
+  physical_bench_spec.cpp physical_transforms_spec.cpp physical_routing_spec.cpp ../../src/dsp/fixed/osc/physical/part.cpp
   PROPERTIES COMPILE_OPTIONS "${va_float_options}"
 )
 

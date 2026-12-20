@@ -64,6 +64,7 @@ struct Voice {
 		state.retrigger();
 		setup = {
 		    .exciter = exciter,
+		    .exciter_on = true,
 		    .resonator = resonator,
 		    .increment = increment_of(hz),
 		    .exciter_params = {.timbre = timbre, .colour = colour, .shape = 0.f},
@@ -102,7 +103,7 @@ struct Voice {
 					state.coefficients.kind = engine::CoefficientCache::Kind::NONE;
 				}
 			}
-			engine::render_part({&setup, nullptr},
+			engine::render_part({&setup, nullptr}, engine::Routing::PAIRS,
 			                    std::span{reinterpret_cast<deluge::dsp::q31*>(buffer.data()), static_cast<size_t>(n)},
 			                    engine::Output::REPLACE, scratch);
 			for (int i = 0; i < n; i++) {

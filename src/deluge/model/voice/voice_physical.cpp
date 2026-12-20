@@ -130,6 +130,7 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 		const PairedSourceParams& resonator = endpoints.warpers[s];
 		setups[s] = {
 		    .exciter = static_cast<Exciter>(block.models[s]),
+		    .exciter_on = true,
 		    .resonator = static_cast<Resonator>(block.warpTypes[0][s]),
 		    .increment = 0,
 		    .exciter_params = {exciter.timbre, exciter.colour, exciter.shape},
@@ -186,7 +187,7 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 			setup.line = setup.resonator == Resonator::STRING ? physical_.line(u, s) : nullptr;
 		}
 
-		render_part({&setups[0], &setups[1]}, out, output, scratch);
+		render_part({&setups[0], &setups[1]}, Routing::PAIRS, out, output, scratch);
 		if (!stereoUnison) {
 			output = Output::ADD; // onto the part before
 		}

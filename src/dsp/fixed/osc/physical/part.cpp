@@ -331,7 +331,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 }
 
 /// Prepare the string's comb history and cancellation for this block, then return whether the input was combed.
-/// @p excitation holds the exciter's block if @p excited, and zeros if not (render_source()).
+/// @p excitation holds the exciter's block if @p excited, and zeros if not (render_resonator()).
 [[gnu::always_inline]] inline bool prepare_string_comb(float* excitation, int32_t n, const StringCoeffs& coeffs,
                                                        float bandwidth, float position, bool excited, float* line,
                                                        StringState& string) {
@@ -652,7 +652,7 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 
 /// An exciter's block, as its resonator takes it
 struct Excitation {
-	/// The part's scratch block. A resonator is passed zeros in it when the exciter wrote nothing (render_source())
+	/// The part's scratch block. A resonator is passed zeros in it when nothing feeding it wrote (render_resonator())
 	float* samples;
 	bool written; ///< Whether the exciter wrote into it this block
 	/// How many of the note's harmonics the exciter reaches. Set whenever the exciter ran this block, written or not,
@@ -660,56 +660,169 @@ struct Excitation {
 	float bandwidth;
 };
 
-/// Render a source's exciter for a block of @p n samples into @p excitation, and return the block.
+/// Whether a source's exciter runs this block: it's part of the note, its gain isn't 0 and, for a strike or a pluck,
+/// it isn't over
+[[gnu::always_inline]] inline bool exciter_runs(const SourceSetup& setup) {
+	const bool over = setup.exciter != Exciter::NOISE && setup.state->exciter.position == ExciterState::kOver;
+	return setup.exciter_on && !setup.gain.is_zero() && !over;
+}
+
+/// Whether an exciter is taken in by its area into @p resonator, so scaled by 28·step: a strike into the modes, or
+/// into no resonator. The modes take in a strike's area where a string takes its height, and the area grows with the
+/// strike's length: brought back to the area of the 28-sample strike (timbre 0, where its height is 1), so a harder,
+/// shorter strike is louder on the modes as it is on the string
+[[gnu::always_inline]] inline bool by_area(const ExciterCoeffs& coeffs, Resonator resonator) {
+	return coeffs.type == Exciter::STRIKE && resonator != Resonator::STRING;
+}
+
+/// Render a source's exciter, which runs this block (exciter_runs()), for a block of @p n samples into @p excitation
+/// with its @p coeffs, and return the block.
 ///
-/// The exciter runs only while the source's gain isn't 0 and, for a strike or a pluck, until it's over. Its gain is the
-/// source's, averaged over the block. A written excitation is saturated if kSaturateExciters, and zeroed past @p n to
-/// the next multiple of 8, as far as the loops read.
-Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation) {
-	SourceState& state = *setup.state;
-	Excitation block{.samples = excitation, .written = false, .bandwidth = 0.f};
-	const bool over = setup.exciter != Exciter::NOISE && state.exciter.position == ExciterState::kOver;
-	if (!setup.gain.is_zero() && !over) {
-		const ExciterCoeffs coeffs = exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment);
-		block.bandwidth = coeffs.bandwidth;
-		constexpr float kQ31 = 1.f / 2147483648.f;
-		float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
-		// The modes take in a strike's area where a string takes its height, and the area grows with the strike's
-		// length: brought back to the area of the 28-sample strike (timbre 0, where its height is 1), so a harder,
-		// shorter strike is louder on the modes as it is on the string
-		if (setup.exciter == Exciter::STRIKE && setup.resonator != Resonator::STRING) {
-			gain *= 28.f * coeffs.step;
+/// Its gain is the source's, averaged over the block, and scaled by 28·step if its own resonator takes it in by its
+/// area (by_area()). A written excitation is saturated if kSaturateExciters, and zeroed past @p n to the next
+/// multiple of 8, as far as the loops read.
+Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& coeffs, int32_t n, float* excitation) {
+	Excitation block{.samples = excitation, .written = false, .bandwidth = coeffs.bandwidth};
+	constexpr float kQ31 = 1.f / 2147483648.f;
+	float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
+	if (by_area(coeffs, setup.resonator)) {
+		gain *= 28.f * coeffs.step;
+	}
+	block.written = render_exciter(coeffs, gain, n, setup.state->exciter, excitation);
+	if constexpr (kSaturateExciters) {
+		if (block.written) {
+			saturate(excitation, n, kExciterCeiling * gain);
 		}
-		block.written = render_exciter(coeffs, gain, n, state.exciter, excitation);
-		if constexpr (kSaturateExciters) {
-			if (block.written) {
-				saturate(excitation, n, kExciterCeiling * gain);
-			}
-		}
-		if (block.written && (n & 7) != 0) {
-			const int32_t rounded = (n + 7) & ~7;
-			std::fill(excitation + n, excitation + rounded, 0.f);
-		}
+	}
+	if (block.written && (n & 7) != 0) {
+		const int32_t rounded = (n + 7) & ~7;
+		std::fill(excitation + n, excitation + rounded, 0.f);
 	}
 	return block;
 }
 
-/// Render a string resonator's block, driven by @p excitation, added into @p out.
+/// What an exciter rendered for its own resonator, @p home, is scaled by into @p target: strike(e, t) / strike(e, e),
+/// strike being 28·step where a resonator takes it in by its area (by_area()) and 1 otherwise
+[[gnu::always_inline]] inline float cross_strike(const ExciterCoeffs& coeffs, Resonator home, Resonator target) {
+	const bool into_area = by_area(coeffs, target);
+	if (into_area == by_area(coeffs, home)) {
+		return 1.f;
+	}
+	const float area = 28.f * coeffs.step;
+	return into_area ? area : reciprocal_lane(area);
+}
+
+/// An exciter feeding a resonator other than its own (Routing::PARALLEL)
+struct CrossFeed {
+	const float* samples; ///< Its block, or null if it wrote nothing this block
+	float strike;         ///< Its strike scaling into the resonator over its own resonator's (cross_strike())
+	float bandwidth;      ///< Its bandwidth (exciter_coeffs()), for its make-up at the resonator's position
+};
+
+/// What drives a resonator for a block: whatever exciters feed it, and the settings that come from them
+struct ResonatorDrive {
+	/// The resonator's input. Its samples are the block the resonator reads, and may write into; it's written if any
+	/// exciter feeding it wrote this block; its bandwidth is the home exciter's (exciter m for resonator m), whose
+	/// make-up at the resonator's position is folded into the resonator's own (the comb's scale, the modes' weights)
+	Excitation input;
+	/// The home exciter's block if it wrote this block, else null. The input's samples, or a block it's summed from
+	const float* home;
+	CrossFeed cross; ///< The other exciter, if it feeds the resonator: its samples null if not
+	/// Where the resonator is struck (strike_position()), from the home exciter's shape whichever exciters feed it
+	float position;
+	float depth; ///< How far sharp it's pulled at its stretch level (pitch_drop(), string_pitch_drop())
+	bool bowed;  ///< A noise exciter feeds it
+	float* feed; ///< Where the resonator's output goes on to another, or null
+};
+
+/// A source's resonator driven by its own exciter alone, @p excitation (Routing::PAIRS)
+[[gnu::always_inline]] inline ResonatorDrive home_drive(const SourceSetup& setup, const Excitation& excitation) {
+	const float depth = setup.resonator == Resonator::STRING ? string_pitch_drop(setup.exciter)
+	                                                         : pitch_drop(setup.resonator, setup.exciter);
+	return {.input = excitation,
+	        .home = excitation.written ? excitation.samples : nullptr,
+	        .cross = {.samples = nullptr, .strike = 1.f, .bandwidth = 0.f},
+	        .position = strike_position(setup.exciter_params.shape),
+	        .depth = depth,
+	        .bowed = false,
+	        .feed = nullptr};
+}
+
+/// Sum a resonator's input (ResonatorDrive::input) from the exciters feeding it, as far as the loops read: the home
+/// exciter's block, and the other's times @p cross_scale(), which is called only if the other wrote. Nothing to do
+/// when the home exciter's block is the input as it stands
+template <class CrossScale>
+[[gnu::always_inline]] inline void sum_feeders(const ResonatorDrive& drive, int32_t n, CrossScale&& cross_scale) {
+	float* input = drive.input.samples;
+	const int32_t rounded = (n + 7) & ~7;
+	if (drive.cross.samples == nullptr) {
+		if (drive.home != nullptr && drive.home != input) {
+			std::copy_n(drive.home, rounded, input);
+		}
+		return;
+	}
+	const Argon<float> scale{cross_scale()};
+	if (drive.home != nullptr) {
+		for (int32_t i = 0; i < rounded; i += 4) {
+			const Argon<float> sum =
+			    Argon<float>::Load(drive.home + i) + (Argon<float>::Load(drive.cross.samples + i) * scale);
+			sum.StoreTo(input + i);
+		}
+	}
+	else {
+		for (int32_t i = 0; i < rounded; i += 4) {
+			(Argon<float>::Load(drive.cross.samples + i) * scale).StoreTo(input + i);
+		}
+	}
+}
+
+/// What the other exciter (ResonatorDrive::cross) is scaled by into a string: its strike scaling, and its comb make-up
+/// at the string's position over the scale the comb takes this block, so it comes out of the comb at its own. That's
+/// the comb's scale held for its run, or the home exciter's make-up it's about to be set to. 1 with no comb
+[[gnu::always_inline]] inline float string_cross_scale(const ResonatorDrive& drive, const StringCoeffs& coeffs,
+                                                       const StringState& string) {
+	if (comb_delay(drive.position, coeffs) == 0) {
+		return drive.cross.strike;
+	}
+	const float comb = string.comb.primed ? string.comb.scale : comb_makeup(drive.input.bandwidth, drive.position);
+	return drive.cross.strike * comb_makeup(drive.cross.bandwidth, drive.position) * reciprocal_lane(comb);
+}
+
+/// What the other exciter (ResonatorDrive::cross) is scaled by into the modes of @p family: its strike scaling, and its
+/// make-up at their position over the home exciter's, which the modes' input weights have folded in (@p saved, as
+/// cached_modal_coeffs() left it)
+[[gnu::always_inline]] inline float modal_cross_scale(const ResonatorDrive& drive, Resonator family,
+                                                      const CoefficientCache::Modal& saved) {
+	if (!is_positive_bits(drive.position)) {
+		return drive.cross.strike;
+	}
+	const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
+	                                         Argon<float>::Load(&saved.ratios[4])};
+	const float own =
+	    modal_internal::position_makeup(family, ratios, saved.structure, drive.position, drive.cross.bandwidth);
+	const float home =
+	    modal_internal::position_makeup(family, ratios, saved.structure, drive.position, drive.input.bandwidth);
+	return drive.cross.strike * own * reciprocal_lane(home);
+}
+
+/// Render a string resonator's block, driven by @p drive, added into @p out.
 ///
 /// The string is pulled sharp by how loud it is, and its taps glide from the last block's to this block's. What goes in
 /// is combed for where it's struck along the string. The block's level says when the string has gone quiet. While its
 /// energy is followed, that energy sets its stretch for the next block. Its output steps from the last block's output
 /// level to this one's (common.h's OutputLevel).
 ///
-/// @param excitation The exciter's block. Its bandwidth sets the comb's make-up. The comb writes into its samples.
+/// @param drive What drives it. Its input's bandwidth sets the comb's make-up. The other exciter, if it feeds it, is
+/// summed in once the comb's known (string_cross_scale()). The comb writes into the input's samples.
 [[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup,
-                                            const Excitation& excitation) {
+                                            const ResonatorDrive& drive) {
 	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
 	StringState& string = resonator.string;
 	const SourceParams& params = setup.resonator_params;
+	const Excitation& excitation = drive.input;
 	// Pulled sharp by how loud it is (string_stretch())
-	const float depth = string_pitch_drop(setup.exciter);
+	const float depth = drive.depth;
 	const uint32_t increment =
 	    stretched_increment(analog::ratio_increment(setup.increment, setup.ratio), depth, resonator);
 	// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
@@ -733,7 +846,8 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	// with (string.h's cancel_dc()) both, so the comb takes the same harmonics out of each. That goes on while
 	// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
 	// long before it's due
-	const float position = strike_position(setup.exciter_params.shape);
+	const float position = drive.position;
+	sum_feeders(drive, n, [&] { return string_cross_scale(drive, coeffs, string); });
 	const bool combed = prepare_string_comb(excitation.samples, n, coeffs, excitation.bandwidth, position,
 	                                        excitation.written, setup.line, string);
 	const bool input = excitation.written || combed;
@@ -799,19 +913,24 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 /// (pitch_drop()). The modes' coefficients come from the source's cache. The block's level says when the modes have
 /// gone quiet. Its output steps from the last block's output level to this one's (common.h's OutputLevel).
 ///
-/// @param excitation The exciter's block. Its bandwidth sets the modes' input weights.
+/// @param drive What drives it. Its input's bandwidth sets the modes' input weights. The other exciter, if it feeds it,
+/// is summed in once they're known (modal_cross_scale()).
 [[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup,
-                                           const Excitation& excitation) {
+                                           const ResonatorDrive& drive) {
 	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
 	const SourceParams& params = setup.resonator_params;
-	const float depth = pitch_drop(setup.resonator, setup.exciter);
+	const Excitation& excitation = drive.input;
+	const float depth = drive.depth;
 	const uint32_t at_rest = analog::ratio_increment(setup.increment, setup.ratio);
 	const uint32_t increment = stretched_increment(at_rest, depth, resonator);
 	const OutputLevel level = ramp_level(resonator.output_level, setup.level, n);
-	const ModalCoeffs coeffs =
-	    cached_modal_coeffs(state, setup.resonator, increment, params.colour, params.shape,
-	                        strike_position(setup.exciter_params.shape), excitation.bandwidth, excitation.written);
+	const ModalCoeffs coeffs = cached_modal_coeffs(state, setup.resonator, increment, params.colour, params.shape,
+	                                               drive.position, excitation.bandwidth, excitation.written);
+	if (excitation.written) {
+		sum_feeders(drive, n,
+		            [&] { return modal_cross_scale(drive, setup.resonator, state.coefficients.payload.modal); });
+	}
 	const float loudest = render_modal(out, n, level, excitation.samples, coeffs, resonator.modal);
 	if (depth > 0.f) {
 		modal_stretch(coeffs, resonator, depth, at_rest);
@@ -820,35 +939,101 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	measure(resonator, loudest, excitation.written, n);
 }
 
-/// Render a source's block, added into @p out.
+/// Render a source's resonator for a block from @p drive, added into @p out, and return whether it ran.
 ///
-/// A string with no delay line stays silent. Otherwise the exciter runs first, into the scratch block. A resonator
-/// with nothing coming in that has died away is skipped. Anything else goes through the source's resonator, or
-/// straight out with no resonator. A resonator's loop always takes a block in, so one whose exciter wrote nothing is
-/// passed zeros.
-void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& scratch) {
-	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
-		return;
+/// A string with no delay line stays silent, and a resonator with nothing coming in that has died away is skipped:
+/// either way it takes its output level as set, so it's heard from there when it next sounds. Anything else goes
+/// through the source's resonator, or straight out with no resonator. A resonator's loop always takes a block in, so
+/// one with nothing coming in is passed zeros.
+bool render_resonator(int32_t* out, int32_t n, const SourceSetup& setup, const ResonatorDrive& drive) {
+	ResonatorState& resonator = setup.state->resonator;
+	if ((setup.resonator == Resonator::STRING && setup.line == nullptr) || (!drive.input.written && resonator.quiet)) {
+		resonator.output_level = setup.level;
+		return false; // nothing coming in, nothing left ringing
 	}
-	const Excitation excitation = render_exciter_block(setup, n, scratch.excitation.data());
-	if (!excitation.written) {
-		if (setup.resonator == Resonator::OFF || setup.state->resonator.quiet) {
-			return; // nothing coming in, nothing left ringing
+	if (!drive.input.written) {
+		if (setup.resonator == Resonator::OFF) {
+			return false;
 		}
-		std::fill_n(excitation.samples, (n + 7) & ~7, 0.f); // as far as the loops read
+		std::fill_n(drive.input.samples, (n + 7) & ~7, 0.f); // as far as the loops read
 	}
 	switch (setup.resonator) {
 	case Resonator::OFF:
-		write_excitation(out, n, excitation.samples);
-		break;
+		sum_feeders(drive, n, [&] { return drive.cross.strike; });
+		write_excitation(out, n, drive.input.samples);
+		return true;
 	case Resonator::STRING:
-		render_string_source(out, n, setup, excitation);
-		break;
+		render_string_source(out, n, setup, drive);
+		return true;
 	case Resonator::BAR:
 	case Resonator::BELL:
 	case Resonator::DRUM:
-		render_modal_source(out, n, setup, excitation);
-		break;
+		render_modal_source(out, n, setup, drive);
+		return true;
+	}
+	return false;
+}
+
+/// Render a source's block, its exciter into its own resonator (Routing::PAIRS), added into @p out.
+///
+/// A string with no delay line stays silent, its exciter left where it is. Otherwise the exciter runs first, into the
+/// scratch's first block, then the resonator (render_resonator()).
+void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& scratch) {
+	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
+		setup.state->resonator.output_level = setup.level;
+		return;
+	}
+	float* block = scratch.blocks[0].data();
+	Excitation excitation{.samples = block, .written = false, .bandwidth = 0.f};
+	if (exciter_runs(setup)) {
+		excitation =
+		    render_exciter_block(setup, exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment), n, block);
+	}
+	render_resonator(out, n, setup, home_drive(setup, excitation));
+}
+
+/// Render a part's block with both exciters feeding both resonators (Routing::PARALLEL), added into @p out.
+///
+/// Each exciter is rendered once, for its own resonator, into the scratch block of its number. Resonator m's input is
+/// exciter m's samples plus the other's, scaled by the other's strike scaling and make-up for it (CrossFeed). The
+/// home exciter's bandwidth, from its settings even while it's silent, sets the resonator's own make-up whenever
+/// anything comes in, so it holds as either exciter ends. Resonator 1's input goes in the third block when it's
+/// summed, or when a string would write into exciter 1's, which resonator 2 reads after it; resonator 2's is summed in
+/// place.
+void render_parallel(const std::array<const SourceSetup*, 2>& sources, int32_t* out, int32_t n, Scratch& scratch) {
+	std::array<const SourceSetup*, 2> setups{};
+	std::array<ExciterCoeffs, 2> coeffs{};
+	std::array<Excitation, 2> excitations{};
+	for (size_t s = 0; s < 2; s++) {
+		const SourceSetup* setup = sources[s];
+		if (setup == nullptr || setup->state == nullptr || setup->increment == 0) {
+			continue;
+		}
+		setups[s] = setup;
+		coeffs[s] = exciter_coeffs(setup->exciter, setup->exciter_params, setup->increment);
+		float* block = scratch.blocks[s].data();
+		excitations[s] = exciter_runs(*setup) ? render_exciter_block(*setup, coeffs[s], n, block)
+		                                      : Excitation{.samples = block, .written = false, .bandwidth = 0.f};
+	}
+	for (size_t m = 0; m < 2; m++) {
+		if (setups[m] == nullptr) {
+			continue;
+		}
+		const SourceSetup& setup = *setups[m];
+		const size_t other = 1 - m;
+		const bool crossing = setups[other] != nullptr && excitations[other].written;
+		ResonatorDrive drive = home_drive(setup, excitations[m]);
+		if (crossing) {
+			drive.cross = {.samples = excitations[other].samples,
+			               .strike = cross_strike(coeffs[other], setups[other]->resonator, setup.resonator),
+			               .bandwidth = coeffs[other].bandwidth};
+		}
+		drive.input.written = excitations[m].written || crossing;
+		drive.input.bandwidth = drive.input.written ? coeffs[m].bandwidth : 0.f;
+		if (m == 0 && (crossing || setup.resonator == Resonator::STRING)) {
+			drive.input.samples = scratch.blocks[2].data();
+		}
+		render_resonator(out, n, setup, drive);
 	}
 }
 
@@ -865,19 +1050,25 @@ testing::CoefficientCacheStats testing::coefficient_cache_stats() {
 #endif
 #undef PHYSICAL_COUNT
 
-void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Output output, Scratch& scratch) {
+void render_part(const std::array<const SourceSetup*, 2>& sources, Routing routing, Buffer out, Output output,
+                 Scratch& scratch) {
 	using namespace physical_part_internal;
 	const auto n = static_cast<int32_t>(out.size());
 	int32_t* raw = raw_view(out).data();
-	// Every source adds to what's there, so the same loops serve both outputs
+	// Every resonator adds to what's there, so the same loops serve both outputs
 	if (output != Output::ADD) {
 		std::fill_n(raw, n, 0);
 	}
-	for (const SourceSetup* setup : sources) {
-		if (setup == nullptr || setup->state == nullptr || setup->increment == 0) {
-			continue;
+	if (routing == Routing::PAIRS) {
+		for (const SourceSetup* setup : sources) {
+			if (setup == nullptr || setup->state == nullptr || setup->increment == 0) {
+				continue;
+			}
+			render_source(raw, n, *setup, scratch);
 		}
-		render_source(raw, n, *setup, scratch);
+	}
+	else {
+		render_parallel(sources, raw, n, scratch);
 	}
 }
 

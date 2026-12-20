@@ -159,13 +159,15 @@ describe physical_part(
 		        output.fill(1234);
 		        auto out = std::span{reinterpret_cast<deluge::dsp::q31*>(output.data()), static_cast<size_t>(128)};
 		        engine::Scratch scratch{};
-		        engine::render_part({&missing.setup, nullptr}, out, engine::Output::ADD, scratch);
+		        engine::render_part({&missing.setup, nullptr}, engine::Routing::PAIRS, out, engine::Output::ADD,
+		                            scratch);
 		        bool untouched = missing.state.exciter.position == 0 && missing.state.exciter.noise == noise;
 		        untouched = untouched && std::all_of(output.begin(), output.begin() + 128, [](int32_t sample) {
 			                    return sample == 1234;
 		                    });
 		        output.fill(1234);
-		        engine::render_part({&missing.setup, nullptr}, out, engine::Output::REPLACE, scratch);
+		        engine::render_part({&missing.setup, nullptr}, engine::Routing::PAIRS, out, engine::Output::REPLACE,
+		                            scratch);
 		        untouched = untouched && missing.state.exciter.position == 0;
 		        untouched = untouched && std::all_of(output.begin(), output.begin() + 128, [](int32_t sample) {
 			                    return sample == 0;
@@ -366,6 +368,38 @@ describe physical_part(
 			            expect(peak(silent)).to_equal(0.);
 			            expect(peak(heard)).to_be_greater_than(1e-3);
 			            expect(voice.state.resonator.quiet).to_be_false();
+		            });
+
+		        it(
+		            "starts a strike at the level set while it was skipped", _ {
+			            // One rings a block at level 1 and the other at 0.25; then each is skipped, quiet with nothing
+			            // coming in or a string with no line, at 0.25. Struck again, the first's first block is at 0.25
+			            // all through, as the other's is
+			            struct Case {
+				            Resonator resonator;
+				            bool lineless;
+			            };
+			            for (const Case c : {Case{Resonator::BAR, false}, Case{Resonator::STRING, false},
+			                                 Case{Resonator::STRING, true}}) {
+				            Voice voice{Exciter::STRIKE, c.resonator, 220., 1.f, 0.5f};
+				            Voice reference{voice};
+				            reference.setup.level = 0.25f;
+				            for (Voice* v : {&voice, &reference}) {
+					            v->render(128, 128, 0.f); // nothing coming in: it's quiet after
+					            v->setup.level = 0.25f;
+					            if (c.lineless) {
+						            v->setup.line = nullptr;
+					            }
+					            v->render(256, 128, 0.f);
+					            expect(v->state.resonator.quiet || c.lineless).to_be_true();
+					            v->setup.line = v->line.data() + engine::kStringFront;
+					            v->state.retrigger();
+				            }
+				            const std::vector<double> struck = voice.render(128, 128, kTypicalGain);
+				            const std::vector<double> want = reference.render(128, 128, kTypicalGain);
+				            expect(peak(want)).to_be_greater_than(1e-4);
+				            expect(struck == want).to_be_true();
+			            }
 		            });
 
 		        it(
