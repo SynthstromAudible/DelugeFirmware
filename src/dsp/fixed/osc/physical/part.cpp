@@ -192,8 +192,8 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		cache.kind = CoefficientCache::Kind::STRING;
 	}
 	CoefficientCache::String& saved = cache.payload.string;
-	// The keys compare by their bits (same_bits()). The period is at least kMinStringPeriod and the damping 1e-12; the
-	// tone and stiffness, products of a constant and a difference or a NEON clamp, come out +0, never −0
+	// The keys compare by their bits, by same_bits(). The period is at least kMinStringPeriod and the damping 1e-12;
+	// the tone and stiffness, products of a constant and a difference or a NEON clamp, come out +0, never −0
 	if (!same_bits(saved.period_input, effective_period) || !same_bits(saved.damping, effective_damping)
 	    || !same_bits(saved.tone, tone) || !same_bits(saved.stiffness, stiffness)) {
 		saved.coeffs = string_coeffs(effective_period, effective_damping, tone, stiffness);
@@ -237,7 +237,7 @@ template <bool kInput>
 	const float effective_position = max_lane(position, 0.f);
 	const float effective_bandwidth = max_lane(bandwidth, 0.f);
 	const uint8_t family_key = static_cast<uint8_t>(family);
-	// The float keys compare by their bits (same_bits()). None of them can come out −0 here: the damping is at least
+	// The float keys compare by their bits, by same_bits(). None of them can come out −0 here: the damping is at least
 	// 1e-12, and NEON's max makes −0 +0 for the structure, position and bandwidth
 	const bool structure_changed = !same_bits(saved.structure, effective_structure);
 	const bool recurrence_changed = !saved.recurrence_valid || saved.family != family_key
