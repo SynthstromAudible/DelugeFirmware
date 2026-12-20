@@ -69,16 +69,40 @@ struct ColumnPair {
 	bool operator==(const ColumnPair&) const = default;
 };
 
+/// @brief Paints a `Painted` tween's steps from what it captured when it began: an animation no blend of two grids
+///        expresses (an explode, a collapse).
+class TweenPainter {
+public:
+	virtual ~TweenPainter() = default;
+	/// @brief Paint the step at @p t into @p live, which holds this tick's composed grid; the step draws over it.
+	/// @param t The tween's progress, Q16: 0..65535 over its duration.
+	virtual void paint(uint16_t t, ui::gfx::grid::PadGrid& live) = 0;
+	/// @brief Paint the end state (legacy's progress 65536) into @p out, black first: what the fade after the tween
+	///        starts from.
+	virtual void paint_end(ui::gfx::grid::PadGrid& out) = 0;
+	/// @brief The tween has ended (its fade too, when it has one), on the tick's clock.
+	virtual void finished(uint32_t now_ms) = 0;
+};
+
 /// @brief A grid animation the surface is playing, driven by the shell's tick rather than by the
 ///        control surface's own smear.
 struct ActiveTween {
-	enum class Kind : uint8_t { Fade, ScrollH, ScrollV, GreyOut } kind;
+	enum class Kind : uint8_t { Fade, ScrollH, ScrollV, GreyOut, Painted } kind;
 	uint32_t start_ms;
 	uint32_t duration_ms;
-	/// Meaning depends on `kind`: unused for `Fade`; a target scroll offset in pads for
+	/// Meaning depends on `kind`: unused for `Fade` and `Painted`; a target scroll offset in pads for
 	/// `ScrollH`/`ScrollV`; a target `Color::grey_out` proportion (the ~0..6500000 scale) for
 	/// `GreyOut`. See `Shell::start_tween`'s doc for the full per-kind table.
 	int32_t param;
+	/// `Painted`'s painter; on a `Fade` chained after a painted tween, the painter told when the fade ends.
+	TweenPainter* painter = nullptr;
+	/// The step cadence, in ms; 0 takes the kind's own.
+	uint32_t cadence_ms = 0;
+	/// `Painted`: a fade of this many ms after it, from its end state toward the live grid; 0 for none.
+	uint32_t then_fade_ms = 0;
+	/// The tween takes its `start_ms` from the next tick's clock, so a host starting it outside the tick needs no
+	/// clock of its own.
+	bool pending_start = false;
 };
 
 /// @brief The pad grid plus the send-side shadow of what was last pushed to the hardware.

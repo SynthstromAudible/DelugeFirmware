@@ -237,7 +237,8 @@ other; a scene that needs the raw event on both does not own it and reacts in `h
   showing the view, as with legacy's OLED-only popups.
 - **Tweens** (`Shell::start_tween`): `Fade`/`ScrollH`/`ScrollV` blend a snapshot toward the live
   grid; `GreyOut` ramps the greyout inside the stack's mask, replacing the static greyout while it
-  runs.
+  runs. `Painted` hands each step to a `TweenPainter`, which draws over the composed grid from what it
+  captured, at its own cadence, and may chain a `Fade` from its end state before it hears it finished.
 - **Timers**: `Scene::next_timer()` means "repaint me later" -- step 8b arms what
   `timer_repaints()` names, so overriding `next_timer()` is enough for a blink. The default claim is
   `{true, true}`, but `RepaintSurfaces`' members default to `false`, so `{.grid = true}` arms only

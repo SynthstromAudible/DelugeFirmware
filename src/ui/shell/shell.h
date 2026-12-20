@@ -355,6 +355,9 @@ public:
 	/// - `GreyOut`: `ui::widgets::grid::greyout(live, greyout_mask, param * t / 65536)`; `param` is the target
 	///   `Color::grey_out` proportion (the ~0..6500000 scale, e.g. `kGreyoutAmountFull`), reached at
 	///   `t == 65535`; ramps **in** only -- there is no ramp-out kind.
+	/// - `Painted`: `tw.painter->paint(t, live)` over the composed grid, needing no snapshot; at its end, with
+	///   `tw.then_fade_ms`, a `Fade` from `tw.painter->paint_end` toward the live grid, after which (or at once, with
+	///   none) `tw.painter->finished`.
 	///
 	/// Here `t` is `(now_ms - tw.start_ms) * 65536 / tw.duration_ms`, clamped to 0..65535.
 	/// `GreyOut` replaces (not stacks with) the tick's ordinary full-strength greyout pass while it
@@ -471,6 +474,8 @@ public:
 	///         that animates every frame (the audio clip's play cursor) costs one wake per frame, not one per tick,
 	///         and a host that schedules on this value runs at the frame rate.
 	std::optional<uint32_t> next_wake() const { return next_wake_; }
+	/// @brief The clock the last tick ran on.
+	[[nodiscard]] uint32_t last_tick_ms() const { return last_ms_; }
 	/// @brief The router, for a spec that asks what it dropped.
 	/// @return The router.
 	const Router& router() const { return router_; }
@@ -732,8 +737,13 @@ private:
 	widgets::grid::GreyoutMask greyout_{};
 	/// The sysex/MIDI display mirror `flush` drives after a real blit of the `Main` surface.
 	Mirror mirror_;
+	/// @brief The painted tween @p ended's end, on this tick's composed @p grid: its fade begins from the painter's end
+	///        state, or with none the painter hears it has finished.
+	void end_painted_tween(ActiveTween ended, ui::gfx::grid::PadGrid& grid, uint32_t now_ms);
+
 	/// The grid tween's "from" frame: a snapshot taken by `start_tween` of the grid as it stood at
-	/// that moment. `std::nullopt` whenever `GridSurface::tween` is, and cleared together with it;
+	/// that moment (none for a painted tween, until its fade). `std::nullopt` whenever `GridSurface::tween` is, and
+	/// cleared together with it;
 	/// held here rather than on `GridSurface` because it is a `Shell`-side concern (the surface
 	/// pool has no business owning a whole extra framebuffer) and `PadGrid` has no default
 	/// constructor for a plain array member to hold before a tween's first snapshot.
