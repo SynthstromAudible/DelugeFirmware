@@ -173,6 +173,12 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	return coeffs;
 }
 
+/// A source's string coefficients (string_coeffs()), recomputed only when their inputs change.
+///
+/// The cache key is the period after legal_string_period(), the damping clamped to 1e-12 to 1, the tone clamped to 0
+/// to 1, and the stiffness. string_coeffs() runs again whenever any of these differs from the last call. If the
+/// source's cache last held modal coefficients, it's reset first, so the first call always recomputes. The entry kept
+/// is also where a glide starts from (plan_glide()).
 [[gnu::always_inline]] inline StringCoeffs cached_string_coeffs(SourceState& source, float period, float damping,
                                                                 float tone, float stiffness) {
 	CoefficientCache& cache = source.coefficients;
@@ -218,6 +224,17 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	};
 }
 
+/// A source's modal coefficients (modal_coeffs()), recomputing only the parts whose inputs change.
+///
+/// The cache holds three parts, each with its own key:
+/// - The mode ratios (modal_ratios()), keyed on the family and the structure, held to at most 1. The pitch moves far
+///   more often than these.
+/// - The recurrence, a1 and −a2, keyed on the family, @p increment, the damping (clamped to 1e-12 to 1) and the
+///   structure.
+/// - The input weights b, only with kInput. Keyed on the position and bandwidth, each held to at least 0, and
+///   recomputed whenever the recurrence is. A recurrence recomputed without kInput marks the weights stale.
+///
+/// If the source's cache last held string coefficients, it's reset first. Without kInput, the b returned is 0.
 template <bool kInput>
 [[gnu::always_inline]] inline ModalCoeffs cached_modal_coeffs(SourceState& source, Resonator family, uint32_t increment,
                                                               float damping, float structure, float position,
@@ -392,13 +409,22 @@ template <class F>
 	return static_cast<uint32_t>(std::min(stretched, 2147483520.f));
 }
 
-/// A modal resonator's stretch for its next block, from its head's energy after this one, rendered with @p coeffs at
-/// its stretched pitch: each mode's y1² − a1·y1·y2 + a2·y2², its amplitude² times sin² ω, so steady through its cycle
-/// and weighted by its frequency², as the stretch a mode makes is; summed, and over the fundamental's ω² as it was
-/// tuned (@p at_rest, the increment unstretched, times 1 + the stretch), so the same strike stretches it as far
-/// whatever the note: its modes' amplitude² times their ratio². So however more comes in, from more osc volume or a
-/// harder strike, it's stretched further: @p depth at kStretchEnergy, and never past twice @p depth. A bright hit's
-/// high modes stretch it most and die soonest, so it falls fast at first and then settles slowly with the low ones
+/// Set a modal resonator's stretch for its next block, from its head's energy after this block.
+///
+/// @param coeffs What this block was rendered with, at its stretched pitch.
+/// @param depth How far sharp it is at kStretchEnergy.
+/// @param at_rest The fundamental's increment, unstretched.
+///
+/// Each mode's energy is y1² − a1·y1·y2 + a2·y2², which is its amplitude² times sin² ω. So it holds steady through the
+/// mode's cycle, and it's weighted by the mode's frequency², as the stretch a mode makes is. The modes' sum is divided
+/// by the fundamental's ω² as it was tuned: @p at_rest times 1 + the stretch. That leaves each mode's amplitude² times
+/// its ratio², so the same strike stretches it as far whatever the note.
+///
+/// The stretch is depth · 2E / (E + kStretchEnergy). However much more comes in, from more osc volume or a harder
+/// strike, it's stretched further. At kStretchEnergy the stretch is @p depth, and it never goes past twice @p depth.
+///
+/// A bright hit's high modes stretch it most and die soonest. So the stretch falls fast at first, then settles slowly
+/// with the low modes.
 [[gnu::always_inline]] inline void modal_stretch(const ModalCoeffs& coeffs, ResonatorState& resonator, float depth,
                                                  uint32_t at_rest) {
 	Argon<float> sum{0.f};
@@ -448,7 +474,7 @@ template <class F>
 	return total;
 }
 
-/// How often a string's energy's summed afresh, in blocks (ResonatorState::window_squares)
+/// How many blocks a string's energy is moved on between fresh sums (ResonatorState::resum)
 constexpr uint32_t kResumBlocks = 32;
 
 /// Whether a string's energy's to be summed afresh for this block of @p n samples, its window to be @p window samples,
@@ -480,11 +506,23 @@ constexpr uint32_t kResumBlocks = 32;
 	resonator.window_squares = std::max(resonator.window_squares - drop, 0.f);
 }
 
-/// And after it: its new samples counted in, or the whole window summed afresh (resum_energy()). Returns the string's
-/// energy: its window's, the sample just past it in as much as the period's @p fraction past the window (or a bright
-/// string's pulse, crossing the window's end as the period's fraction carries it round, comes and goes by a sample's
-/// worth), and its allpasses' (each one's state q's q² / (1 − a²), a its coefficient in @p coeffs: energy it's holding,
-/// which with the line's is what the loop keeps, losses aside, however a stiff string's dispersion reshapes its period)
+/// Update a string's energy after its block, and return the energy its loop holds.
+///
+/// The block's new samples are added to the window's sum. When resum_energy() says so, the whole window is summed
+/// afresh instead.
+///
+/// @param start Where the block's first sample went in @p line.
+/// @param window The window's new length: the taps' whole period.
+/// @param fraction How far the period runs past @p window, 0 to 1.
+/// @param coeffs The block's coefficients, for the allpasses' a.
+///
+/// The energy returned is the sum of three parts:
+/// - The window's squares (ResonatorState::window_squares).
+/// - The square of the sample just past the window, times @p fraction. Why: as the fraction carries a bright string's
+///   pulse round, the pulse crosses the window's end. Without this part, the energy would jump by a sample's worth.
+/// - Each allpass's held energy, q² / (1 − a²), with q its state and a its coefficient. Why: the line and the allpasses
+///   together hold what the loop keeps, losses aside. That stays true however a stiff string's dispersion reshapes its
+///   period.
 [[gnu::always_inline]] inline float string_energy_after(ResonatorState& resonator, const float* line, uint32_t start,
                                                         int32_t n, uint32_t window, float fraction,
                                                         const StringCoeffs& coeffs) {
@@ -508,14 +546,23 @@ constexpr uint32_t kResumBlocks = 32;
 	       + (q2 * q2 * neon::reciprocal<2>(Argon<float>{1.f - (b * b)}).GetLane<0>());
 }
 
-/// A string's stretch for its next block, from its @p energy (string_energy_after()) over its @p period: its mean
-/// square E. That pulls it tighter, so sharper, as a string's stretching does: depth · 2E / (E + kStringStretchLevel²),
-/// @p depth at that level, never past twice it. The energy the loop holds, not its peak or its squares over a period
-/// or a block: a stiff string's overtones go round faster than its fundamental, so the shape of its period, its peak
-/// and its squares over any stretch of samples keep changing where that doesn't (the stretch they set wandered by
-/// cents from one period to the next), and a low string's ring is a pulse a period, which a block catches or misses.
-/// Its displacement, not the slope a real string's stretch goes by, so a bright pluck goes no sharper than a dull one
-/// as loud
+/// Set a string's stretch for its next block, from the energy its loop holds.
+///
+/// @param energy From string_energy_after().
+/// @param period The loop's length in samples. @p energy over it is the mean square E.
+/// @param depth How far sharp it is at kStringStretchLevel.
+///
+/// The stretch is depth · 2E / (E + kStringStretchLevel²). A louder string is pulled tighter, so it's sharper, as a
+/// real string is. At kStringStretchLevel the stretch is @p depth, and it never goes past twice @p depth.
+///
+/// Why the energy the loop holds, not the peak or the squares over a period or a block:
+/// - A stiff string's overtones go round faster than its fundamental. So the shape of its period keeps changing, and
+///   with it the peak and the squares over any stretch of samples. The loop's energy doesn't. A stretch set from those
+///   wandered by cents from one period to the next.
+/// - A low string's ring is a pulse once a period, which a block catches or misses.
+///
+/// Limit: this goes by the string's displacement, not its slope, which is what a real string's stretch goes by. So a
+/// bright pluck goes no sharper than a dull one as loud.
 [[gnu::always_inline]] inline void string_stretch(ResonatorState& resonator, float energy, float period, float depth) {
 	const float mean_square = energy * neon::reciprocal<2>(Argon<float>{period}).GetLane<0>();
 	constexpr float kEnergy = kStringStretchLevel * kStringStretchLevel;
@@ -542,14 +589,26 @@ struct StringRun {
 	return string_coeffs_on(period, whole, damping, tone, period + extra, to.allpass, to.allpass2);
 }
 
-/// How a string's taps glide over a block of @p n samples, from where they were (@p before, the coefficient cache's)
-/// to @p to (worked out for @p damping and @p tone, effective as the cache keeps them), the period moving in a
-/// straight line. Every time it passes a whole number of samples a run starts, the taps moved onto the next whole
-/// (string_coeffs_on(): at a whole period, the same filter both ways); a run starts on a whole eight, as the
-/// eight-wide loop goes. Damping and tone move during the first run. Every run plays through @p to's allpass, its
-/// taps moved in as far as @p to's are. Returns how many runs: 0 to play the block on
-/// @p to throughout, if nothing's changed, the period was past @p clear (its taps would reach what the comb's
-/// kept), or it passes more than kMaxGlideWholes wholes or more than the block has room for runs of eight
+/// Plan how a string's taps glide across a block of @p n samples, and return how many runs it takes.
+///
+/// The period moves in a straight line from @p before's to @p to's. Each time it passes a whole number of samples, a
+/// new run starts with its taps on the next whole. That is seamless: at a whole period, the taps on either whole give
+/// the same filter (string_coeffs_on()).
+///
+/// @param before The taps as they were: the coefficient cache's.
+/// @param to The taps for the end of the block.
+/// @param damping What @p to was worked out for, as the cache keeps it. It moves to this during the first run.
+/// @param tone The same for the tone.
+/// @param clear The longest period whose taps stay off what the comb has kept.
+/// @param runs Filled with the runs: each one's start, length, and taps at both ends.
+///
+/// Every run starts on a multiple of 8, as the eight-wide loop goes. Every run plays through @p to's allpass, with its
+/// taps moved in as far as @p to's are.
+///
+/// Returns 0, to play the whole block on @p to, when:
+/// - nothing has changed;
+/// - the old period was past @p clear, so its taps would reach what the comb has kept;
+/// - the period passes more than kMaxGlideWholes wholes, or more than the block has room for runs of eight.
 uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& to, float damping, float tone,
                     int32_t n, float clear, std::array<StringRun, kMaxGlideWholes + 1>& runs) {
 	const float p0 = before.period_samples;

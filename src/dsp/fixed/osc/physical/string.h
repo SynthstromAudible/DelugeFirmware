@@ -79,6 +79,7 @@ inline constexpr float kStringPitchDrop = 0.005f;
 /// sharp; a strike about 6
 inline constexpr float kStringStretchLevel = 0.006f;
 
+/// Clamp @p period, in samples, to the loops a string can play: kMinStringPeriod to kMaxStringPeriod.
 [[gnu::always_inline]] inline float legal_string_period(float period) {
 	return Argon<float>{period}
 	    .Max(Argon<float>{static_cast<float>(kMinStringPeriod)})
@@ -86,10 +87,15 @@ inline constexpr float kStringStretchLevel = 0.006f;
 	    .GetLane<0>();
 }
 
-/// Four samples stored into a string's line at @p at (below kStringLength), and copied past the ring's ends
-/// (state.h): if they're among its first 7, past its end (four starting before 8 cover them); if among its last 3,
-/// before its start (four starting in the last 7). So any four samples' read is one contiguous run. Four starting
-/// within 3 of the end run on past it: the copy before the start puts the ones past it at the ring's start
+/// Store four samples @p y into a string's ring at @p at, and into the guard copies past the ring's ends.
+///
+/// The guard copies (state.h) make any four-sample read one contiguous load, even across an end of the ring. A read
+/// runs at most 7 samples past the ring's end, or starts at most 3 before its start.
+/// - Four starting below 8 are copied past the ring's end. That covers every store that writes the ring's first 7.
+/// - Four starting in the ring's last 7 are copied before its start. That covers every store that writes its last 3.
+///
+/// @param at Where the four start, below kStringLength. Four starting within 3 of the end run on past it. Their copy
+///        before the start puts the samples past the end at the ring's start, where they belong.
 [[gnu::always_inline]] inline void store_ring(float* line, Argon<float> y, uint32_t at) {
 	y.StoreTo(line + at);
 	if (at < 8) [[unlikely]] {
@@ -100,17 +106,21 @@ inline constexpr float kStringStretchLevel = 0.006f;
 	}
 }
 
-/// What a line's string could read that isn't known clean (ResonatorState::clean), zeroed: in @p line, the ring
-/// samples more than clean and at most @p reach behind where it writes next, and their copies past the ring's ends;
-/// then they're clean too. A line can be handed on from an old note without being cleared, so at first that's as far
-/// as the taps reach; after, only as far as the period's grown by since. Every sample's cleared once at most.
+/// Zero the part of a reused line that this block's taps could read but the string hasn't written.
 ///
-/// @p reach is the block's whole period + 3 (render_string()'s coefficients, or the largest whole of a glide's runs:
-/// the taps sit on it whatever the fraction, string_coeffs_on()), one past the farthest tap: lane 0's of the
-/// block's first four or eight, a period + 2 back (its taps run from a period − 1 to a period + 2 back, every other
-/// lane's are nearer, and each four or eight after reads at most what the block's written since). At most
-/// kMaxStringPeriod + 3, short of the ring, so it never comes round to what the string has written; nor, while a comb
-/// runs (a period of at most kCombMaxPeriod), to its history, kCombOffset ahead
+/// A line can be handed on from an old note without being cleared, so its ring may hold that note's samples.
+/// ResonatorState::clean says how far back from the write position the ring is known clean. This clears from there
+/// out to @p reach, refreshes the guard copies past the ring's ends, and sets clean to @p reach. Each sample is cleared
+/// at most once: on a new line that is as far as the taps reach, and after that only as far as the period has grown.
+///
+/// @param reach One past the farthest tap: the block's whole period + 3. With a glide, the largest whole period of its
+///        runs + 3. The taps sit on a run's whole period whatever its fraction (string_coeffs_on()).
+///
+/// Why period + 3 is enough: lane 0 of the block's first vector reads from period − 1 to period + 2 back. Every later
+/// lane and vector reads nearer samples, or samples this block has written.
+///
+/// Why it can't reach live samples: reach is at most kMaxStringPeriod + 3, short of the ring. While a comb runs the
+/// period is at most kCombMaxPeriod, which keeps it short of the comb's history kCombOffset ahead.
 inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) {
 	static_assert(kMaxStringPeriod + 3 < kStringLength);
 	if (reach <= state.clean) [[likely]] {
@@ -217,12 +227,15 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 /// the 8th 22; at 0.1 a third of that, at 0.2 over twice; at 0.5, 41, 81 and 113
 inline constexpr float kMaxStringStiffness = 0.5f;
 
-/// The longest loop (C3's) a string's stiffness is worked out for as a share of its harmonics (stiff_loop()). One
-/// allpass bends a string's partials up to a point and then spaces those above evenly again, a harmonic series of its
-/// own: from C3 up that point's among the partials the ear hears apart, but a lower note's would fall among its
-/// lowest, leaving the rest of it plain. So below C3 the allpass stays as it is at C3, and a second allpass takes the
-/// rest of the delay one would have had (the lowest partials' bend): it bends from the lowest partials up to C3's, as
-/// far in all as one would
+/// The longest loop that stiff_loop() fits a single allpass to: C3's, 44100 / 130.81 Hz samples.
+///
+/// One allpass bends a string's partials sharp up to a point. Above that point it spaces them evenly again, as a
+/// harmonic series of their own. From C3 up, that point falls among the partials the ear hears apart. On a lower note
+/// it would fall among the lowest partials, and the rest of the note would sound plain.
+///
+/// So below C3 the first allpass stays as it is at C3. A second allpass takes the rest of the delay that one allpass
+/// would have had, which is the bend of the lowest partials. The second bends the partials from the lowest up to C3's.
+/// Together the two bend as far in all as one would.
 inline constexpr float kStiffestLoop = 44100.f / 130.81f;
 
 /// An undamped string's tone (string_coeffs(): 1 the brightest, its overtones ringing as long as its fundamental; 0
@@ -238,13 +251,27 @@ struct StiffLoop {
 	float allpass2 = 0.f;
 };
 
-/// The allpass y = a·x + x₋₁ − a·y₋₁, with K = (1 − a) / (1 + a), delays ω by 2·atan(K·tan(ω/2)) / ω samples: K at 0
-/// Hz, falling towards 1 at Nyquist, if K is over 1. K = stiffness / tan(π / loop) puts the fundamental at
-/// 2·atan(stiffness) / ω (half its harmonics' atan(K·tan(k·ω/2)) = atan of about k·stiffness), so the overtones are as
-/// many cents sharp at every pitch, until the tangent's warp near Nyquist makes them less at the top. It's held to
-/// loop − kMinStringPeriod, so the taps, the loop less the fundamental's delay (at most K), are never nearer than
-/// kMinStringPeriod; where that or the stiffness leaves K at 1 or less (the top notes), there's no allpass. And to
-/// kStiffestLoop's K, a second allpass's K the rest of stiffness / tan(π / loop) (none from kStiffestLoop's pitch up)
+/// Work out the allpasses that make a loop sound stiff, and the taps' period that keeps its fundamental in tune.
+///
+/// @param loop The loop's period in samples, legal (legal_string_period()).
+/// @param stiffness 0 to kMaxStringStiffness.
+///
+/// The allpass is y = a·x + x₋₁ − a·y₋₁. Let K = (1 − a) / (1 + a). If K is over 1, the allpass delays a frequency ω
+/// by 2·atan(K·tan(ω/2)) / ω samples. That is K samples at 0 Hz, falling towards 1 at Nyquist.
+///
+/// Choosing K = stiffness / tan(π / loop) delays the fundamental by 2·atan(stiffness) / ω. Harmonic k's delay depends
+/// on K·tan(k·ω/2), which is about k·stiffness at any pitch. So the overtones are the same number of cents sharp at
+/// every pitch. Near Nyquist the tangent warps, so the top notes' overtones are less sharp.
+///
+/// Limits:
+/// - K is held to loop − kMinStringPeriod. The allpass delays the fundamental by at most K, so the taps are never
+///   nearer than kMinStringPeriod.
+/// - Where that limit or the stiffness leaves K at 1 or less, which happens on the top notes, there is no allpass.
+/// - On loops longer than kStiffestLoop, K stays at kStiffestLoop's. A second allpass takes the rest of
+///   stiffness / tan(π / loop), within what is left of the limit. From kStiffestLoop's pitch up there is no second.
+///
+/// Returns the taps' period, which is the loop less both allpasses' delay at the fundamental, and each allpass's
+/// coefficient, 0 for none.
 [[gnu::always_inline]] inline StiffLoop stiff_loop(float loop, float stiffness) {
 	// tan(π / kStiffestLoop): its Taylor series to x^5, the error far below a float's
 	constexpr float kStiffestX = 3.14159265f / kStiffestLoop;
@@ -373,11 +400,15 @@ struct StringLevel {
 	float peak;
 };
 
-/// A first order allpass, y = a·u + q₋₁, q = u − a·y, four samples at a time (render_string()): each output is a fixed
-/// mix of the four inputs (column j the weights of input j: a on the diagonal, (1 − a²)·(−a)^(d − 1) d below it),
-/// plus the state carried in from the four before, q of their last, times (−a)^i. The next q's lane 3 of u − a·y,
-/// worked out from the same mix (so it's one multiply-accumulate from the last q, the only step that waits on the four
-/// before)
+/// A first order allpass run four samples at a time, for render_string()'s stiff loop.
+///
+/// One sample at a time it is y = a·u + q₋₁, then q = u − a·y. Unrolled over four samples, each output is a fixed mix
+/// of the four inputs, plus the q carried in from the four before.
+/// - The mix: column j holds input j's weights. That is a on the diagonal, and (1 − a²)·(−a)^(d − 1) at d rows below.
+/// - The carried q is the last q of the four before. Output lane i takes it times (−a)^i.
+///
+/// Each lane's new q, u − a·y, comes from the same mix. Lane 3's is carried on to the next four. So only two steps wait
+/// on the four before, each one multiply-accumulate with the carried q: one for the outputs, one for the new q.
 struct FourAllpass {
 	Argon<float> column0;
 	Argon<float> column1;
@@ -425,22 +456,30 @@ struct FourAllpass {
 	}
 };
 
-/// The string, @p n samples into @p out (Q31), with @p input (floats, gain applied, if kInput) as its excitation.
-/// @p line is its delay line (kStringFront into its kStringStorage floats). Eight samples a loop, as two vectors
-/// whose chains of multiply-accumulates interleave (the A9's NEON unit issues in order, so one chain on its own leaves
-/// it waiting), if every tap of the second is far enough back not to need the first (kWide); four otherwise. @p out
-/// and @p input must have room for the block rounded up to 8. Returns how loud it was (StringLevel). Unless
-/// @p cancels_dc, the caller has already taken the excitation's area back out (cancel_dc()), into @p input: so the
-/// comb (comb_excitation()) can treat that as it does the rest
+/// Render @p n samples of a string into @p out (Q31), and return how loud they were (StringLevel).
 ///
-/// If kGlide, the taps move from @p from's (as they were just before the block) to @p coeffs' (for its last four
-/// samples) in a straight line, a step every four samples: so a period that's moving moves smoothly, not a block at a
-/// time. Both on the same whole period (string_coeffs_on()). Each step's taps are a mix of two filters whose gain is
-/// never above 1, so neither is theirs
+/// @param input The excitation: floats, gain applied. Read only if kInput.
+/// @param line The string's delay line, kStringFront floats into its kStringStorage.
+/// @param cancels_dc Whether to take the excitation's area back out here (cancel_dc()). If false, the caller has
+///        already done it, into @p input, so the comb (comb_excitation()) can treat that like the rest of the input.
+/// @param from With kGlide, the taps as they were just before the block.
 ///
-/// If kStiff, the taps' sum goes through @p coeffs' allpass (stiff_loop()) before the input's added: y = a·u + q₋₁,
-/// q = u − a·y, with u the taps' sum, its q as of the block's last sample kept in @p state. Without it that's left at
-/// 0, so an allpass starting up starts from silence. If kStiff2 as well, then through its second allpass too
+/// @p out and @p input need room for the block rounded up to 8.
+///
+/// kAdd: add to @p out instead of writing over it.
+///
+/// kWide: eight samples a loop, as two vectors whose chains of multiply-accumulates interleave. The A9's NEON unit
+/// issues in order, so one chain on its own leaves it waiting. Use it only when every tap of the second vector is far
+/// enough back not to need the first (kMinWideStringPeriod). Without kWide, four samples a loop.
+///
+/// kGlide: the taps move in a straight line from @p from's to @p coeffs', a step every four samples. @p coeffs' taps
+/// are those for the block's last four samples. So a moving period moves smoothly, not a block at a time. Both sets of
+/// taps must sit on the same whole period (string_coeffs_on()). Each step's taps are a mix of two filters whose gain is
+/// never above 1, so the mix's gain is never above 1 either.
+///
+/// kStiff: the taps' sum u goes through @p coeffs' allpass (stiff_loop()) before the input is added. The allpass is
+/// y = a·u + q₋₁, then q = u − a·y. Its q as of the block's last sample is kept in @p state. Without kStiff that q is
+/// left at 0, so an allpass that starts up starts from silence. kStiff2: through the second allpass too.
 template <bool kInput, bool kAdd, bool kWide, bool kGlide = false, bool kStiff = false, bool kStiff2 = false>
 [[gnu::noinline]] StringLevel render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
                                             float* line, ResonatorState& state, bool cancels_dc = true,

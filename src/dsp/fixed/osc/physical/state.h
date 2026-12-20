@@ -57,24 +57,31 @@ static_assert(kStringLineSlack + 4 >= kStringLineAlign);
 	return ring_wrap(at + static_cast<uint32_t>(kStringLength) - back);
 }
 
-/// The longest loop a string plays: past this its reads would reach samples already written over. 22 Hz. Right at
-/// it, lane 0's farthest tap (period + 2 back) is the slot 6 past where the string writes next, which the eight-wide
-/// loop's overrun past a block's end (up to 7) can have written over already. That's only safe because that tap's
-/// weight (taps[3]) is exactly 0 at a whole period, which string_coeffs() always has here: the period's clamped to
-/// this, so there's no fraction past it
+/// The longest loop a string plays, in samples: kStringLength − 8 = 2008, or 22 Hz.
+///
+/// Why it stops here: past it, the taps would read samples already written over.
+///
+/// Why right at it is safe: lane 0's farthest tap is period + 2 back. At this period that is the slot 6 past where the
+/// string writes next. The eight-wide loop runs up to 7 samples past a block's end, so it can already have written over
+/// that slot. But that tap's weight, taps[3], is exactly 0 at a whole period. The period is clamped to this value, so
+/// here it is always whole, with no fraction past it.
 inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
 /// The shortest: four samples are worked out at once, each from samples at least this far back. 8.8 kHz
 inline constexpr size_t kMinStringPeriod = 5;
 /// From this period up, eight at once (string.h): 4.9 kHz and below
 inline constexpr size_t kMinWideStringPeriod = 9;
-/// Comb bounds, independent of the string's ring guards:
-/// - kCombMaxDelay keeps writes ahead of samples the string has yet to read.
-/// - kCombMaxPeriod keeps the copied history away from the taps' unread ring samples: the history reaches
-///   kCombOffset + a block (kMaxBlock, 128) + 3 ahead of where the string writes, the taps a period + 2 back, so
-///   kCombOffset + kCombMaxPeriod + 134 within the ring keeps them apart. The largest multiple of 8 that allows: 1240
+/// Where the comb keeps its history in the string's line, and the bounds that keep it apart from the string.
+///
+/// The comb keeps the samples it needs from earlier blocks kCombOffset ahead of where the string writes
+/// (comb_excitation()). These bounds are separate from the string's ring guards.
+/// - kCombMaxDelay keeps the comb's writes ahead of samples the string has yet to read. A strike position's delay is
+///   capped at it too.
+/// - kCombMaxPeriod keeps the comb's history away from ring samples the taps have yet to read. The history reaches
+///   kCombOffset + kMaxBlock (128) + 3 ahead of where the string writes. The taps reach a period + 2 back. So
+///   kCombOffset + kCombMaxPeriod + 134 < kStringLength keeps them apart. 1240 is the largest multiple of 8 that allows
 ///   (35.6 Hz).
-/// - A strike position's delay is also capped at kCombMaxDelay.
-/// After the comb stops, since_comb keeps its history out of the taps until the string has written past it.
+/// - kCombClearPeriod: after the comb stops, ResonatorState::since_comb keeps the period below kCombClearPeriod +
+///   since_comb. That keeps the comb's old history out of the taps until the string has written past it.
 inline constexpr uint32_t kCombOffset = 640;
 inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
 inline constexpr uint32_t kCombMaxPeriod = 1240;
@@ -143,21 +150,28 @@ struct ResonatorState {
 	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
 	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
 	uint32_t since_comb;
-	/// How far back from write the string's line is known clean, up to kStringLength: every sample that near is the
-	/// string's own or zeroed. Further back, the line can still hold an old note's (a line's handed on without being
-	/// cleared), which are zeroed as the taps come to reach them (string.h's clear_unwritten(), which moves this out to
-	/// what it's cleared); each block's samples move it on by as many. Whoever attaches a line sets this to 0,
-	/// whatever's in it; a note on (retrigger()) leaves it, the line ringing on
+	/// How far back from write the string's line is known clean, up to kStringLength.
+	///
+	/// Every sample this near is the string's own or zeroed. Further back, the line can still hold an old note's
+	/// samples, because a line is handed on without being cleared.
+	/// - clear_unwritten() (string.h) zeroes those samples as the taps come to reach them, and moves this out as far.
+	/// - Each block moves this on by its own number of samples.
+	/// - Whoever attaches a line sets this to 0, whatever the line holds.
+	/// - A note on (retrigger()) leaves it alone, because the line rings on.
 	uint32_t clean;
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
 	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
 	/// (part.cpp's string_stretch())
 	float stretch;
-	/// A string's energy, which pulls it tight (part.cpp's string_stretch()): the squares of the samples in flight in
-	/// its line, its last window of them (0: not yet summed), summed as blocks come and go, and summed afresh every
-	/// kResumBlocks blocks (resum counts them down) so rounding never builds up
+	/// A string's energy, which pulls it tight (part.cpp's string_stretch()): the sum of the squares of the samples in
+	/// its line's last window. Kept up to date as blocks come and go, and now and then summed afresh (resum).
 	float window_squares;
+	/// How many samples back from write the window runs: the taps' whole period as of the last block. 0 means not
+	/// yet summed, so the next block sums it afresh.
 	uint32_t window;
+	/// Blocks left to move the window on before it is summed afresh, so rounding never builds up. Set to
+	/// kResumBlocks when summed, so a fresh sum comes at least every kResumBlocks + 1 blocks (part.cpp's
+	/// resum_energy()).
 	uint32_t resum;
 	/// A stiff string's allpass's state (string.h's render_string()): its last input less a times its last output; 0
 	/// while it has none

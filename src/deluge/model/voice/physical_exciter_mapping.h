@@ -20,15 +20,24 @@
 #include <array>
 #include <cstdint>
 
+/// @file
+/// @brief Which exciter the physical engine plays for each osc type.
+///
+/// In SynthMode::PHYSICAL the osc type menu chooses a source's exciter. Each exciter is stored as one of the osc types.
 namespace deluge::model::voice {
 
+/// The physical engine's exciters, in its own order (voice_physical.cpp static_asserts that they match)
 enum class PhysicalExciterKind : uint8_t { PLUCK, STRIKE, NOISE };
 
+/// One osc type and the exciter it plays as
 struct PhysicalExciterMapping {
 	OscType oscillator;
 	PhysicalExciterKind exciter;
 };
 
+/// Every osc type the physical engine maps to an exciter. The first three are the types its menu stores, in the
+/// exciters' order. ANALOG_SQUARE plays as noise too: a sound switched in from another mode can hold it, and it's a
+/// square.
 inline constexpr std::array kPhysicalExciterMappings{
     PhysicalExciterMapping{OscType::SAW, PhysicalExciterKind::PLUCK},
     PhysicalExciterMapping{OscType::SINE, PhysicalExciterKind::STRIKE},
@@ -36,12 +45,16 @@ inline constexpr std::array kPhysicalExciterMappings{
     PhysicalExciterMapping{OscType::ANALOG_SQUARE, PhysicalExciterKind::NOISE},
 };
 
+/// The osc types the physical mode's menu offers, one per exciter, in the exciters' order. Menu option i stores the
+/// type at i, and that type plays as exciter i.
 inline constexpr std::array<OscType, 3> kPhysicalOscillatorTypes{
     kPhysicalExciterMappings[0].oscillator,
     kPhysicalExciterMappings[1].oscillator,
     kPhysicalExciterMappings[2].oscillator,
 };
 
+/// The exciter @p oscillator plays as. Any type not in kPhysicalExciterMappings, which a sound switched in from another
+/// mode can hold, plays as a pluck.
 constexpr PhysicalExciterKind physicalExciterFor(OscType oscillator) {
 	for (const PhysicalExciterMapping& mapping : kPhysicalExciterMappings) {
 		if (mapping.oscillator == oscillator) {

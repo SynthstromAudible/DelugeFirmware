@@ -39,11 +39,10 @@
 /// another. The weights and the decay slope blend from structure 0's to 1's. Higher modes die away faster.
 namespace deluge::dsp::fixed::physical {
 
-/// A modal resonator's coefficients for a block (modal_coeffs()): one per mode for each of a1, −a2 and b
-/// the eight modes are in two vectors, [0] modes 0–3 and [1] modes 4–7
-/// each will resonate per
-/// y[n] = a1·y[n−1] − a2·y[n−2] + b·x[n]
-/// a1 = 2r·cos ω     a2 = r²     b = weight·sin ω
+/// A modal resonator's coefficients for a block (modal_coeffs()): a1, −a2 and b for each mode.
+///
+/// Each mode rings by y[n] = a1·y[n−1] − a2·y[n−2] + b·x[n], where a1 = 2r·cos ω, a2 = r² and b = weight·sin ω. The
+/// eight modes sit in two vectors: [0] holds modes 0–3 and [1] holds modes 4–7.
 struct ModalCoeffs {
 	std::array<Argon<float>, 2> a1;
 	std::array<Argon<float>, 2> minus_a2;
@@ -255,12 +254,27 @@ inline constexpr float kInputLevel = 1.f / 32.f;
 	cosine = Argon<float>{1.f}.MultiplyAdd(c, x2);
 }
 
+/// Four modes' recurrence coefficients (modal_recurrence()): a1, −a2, and sin ω, which the weights scale into b.
 struct Recurrence {
 	Argon<float> a1;
 	Argon<float> minus_a2;
 	Argon<float> sine;
 };
 
+/// Work out four modes' recurrence coefficients, and silence the modes too high to play.
+///
+/// @param ratios The four modes' ratios to the fundamental.
+/// @param half_angle The fundamental's half angle, ω/2 per sample.
+/// @param rate The fundamental's decay exponent per sample (decay_rate()).
+/// @param damping How much faster a mode decays per unit of its ratio above the fundamental: the family's slope.
+///
+/// Each mode's r is 2^(−rate·(1 + damping·(ratio − 1))). cos ω and sin ω come from sin and cos of ω/2, which keeps a
+/// low mode in tune (sin_cos()).
+///
+/// A mode whose half angle is 0.45π or more is silenced: its a1, −a2 and sin ω are 0. That is a mode at 0.45 of the
+/// sample rate or above, 0.9 of Nyquist. The code doesn't say why. The apparent reason: a mode at or past Nyquist
+/// can't be rendered, and the half angle given to sin_cos() is clamped there, at π/2, so past it the coefficients
+/// would be wrong. The margin keeps sin ω and the recurrence away from that edge.
 [[gnu::always_inline]] inline Recurrence modal_recurrence(Argon<float> ratios, float half_angle, float rate,
                                                           float damping) {
 	const Argon<float> half = ratios * half_angle;
@@ -281,6 +295,19 @@ struct Recurrence {
 	};
 }
 
+/// Weight four modes by where they're struck, and add their power before and after to the make-up's sums.
+///
+/// Struck at @p position, a mode at ratio r takes in |sin(π·r·p)| of its weight: nothing where it has a node. Returns
+/// @p weights times that.
+///
+/// @param ratios The four modes' ratios to the fundamental.
+/// @param weights Their weights as struck at an end.
+/// @param position Where they're struck, 0 to 0.5 of the way along.
+/// @param over_bandwidth 1 / the excitation's bandwidth in harmonics, or 0 for none.
+/// @param power Adds each mode's reached · weight²: its power as struck at an end.
+/// @param struck_power Adds each mode's reached · (weight · |sin(π·r·p)|)²: its power as struck at @p position.
+///
+/// reached is 1 / (1 + (r · over_bandwidth)²): how much of the mode the excitation reaches, a lowpass at the bandwidth.
 [[gnu::always_inline]] inline Argon<float> modal_input_weights(Argon<float> ratios, Argon<float> weights,
                                                                float position, float over_bandwidth,
                                                                Argon<float>& power, Argon<float>& struck_power) {
@@ -300,6 +327,9 @@ struct Recurrence {
 	return weights;
 }
 
+/// sin ω for four modes at @p ratios, @p half_angle being the fundamental's ω/2 per sample. 0 for a mode that
+/// modal_recurrence() silences, at 0.45 of the sample rate or above. For modal_input_coeffs(), which needs b without
+/// the recurrence.
 [[gnu::always_inline]] inline Argon<float> modal_sine(Argon<float> ratios, float half_angle) {
 	const Argon<float> half = ratios * half_angle;
 	Argon<float> sine;
