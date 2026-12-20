@@ -34,20 +34,16 @@ inline constexpr float kStretchFloor = 0.000578f;
 	return result.GetLane<0>();
 }
 
-/// @p x held to @p low .. @p high, by NEON's max then min, so it doesn't wait on a VFP compare as std::clamp would
+/// @p x held to @p low .. @p high, by NEON's max then min, so it doesn't wait on a VFP compare as std::clamp would; on
+/// the A9 NEON flushes a denormal to 0
 [[gnu::always_inline]] inline float clamp_lane(float x, float low, float high) {
 	return Argon<float>{x}.Max(Argon<float>{low}).Min(Argon<float>{high}).GetLane<0>();
 }
 
-/// @p x held to at most @p high, by NEON's min, so it doesn't wait on a VFP compare as std::min would
+/// @p x held to at most @p high, by NEON's min, so it doesn't wait on a VFP compare as std::min would; on the A9 NEON
+/// flushes a denormal to 0
 [[gnu::always_inline]] inline float min_lane(float x, float high) {
 	return Argon<float>{x}.Min(Argon<float>{high}).GetLane<0>();
-}
-
-/// @p x held to at least @p low, by NEON's max, so it doesn't wait on a VFP compare as a ternary would; held to at
-/// least 0, −0 comes out +0 and a NaN comes out a NaN
-[[gnu::always_inline]] inline float max_lane(float x, float low) {
-	return Argon<float>{x}.Max(Argon<float>{low}).GetLane<0>();
 }
 
 /// Whether @p a and @p b have the same bits, a cache key's test that it holds the value it was worked out from, by an
@@ -61,6 +57,13 @@ inline constexpr float kStretchFloor = 0.000578f;
 /// VFP's flags: −0 is not below 0, as < has it, but a NaN with its sign bit set counts as below
 [[gnu::always_inline]] inline bool is_negative_bits(float x) {
 	return std::bit_cast<uint32_t>(x) > 0x80000000u;
+}
+
+/// Whether @p x is above 0, by its bits as a signed integer, so it doesn't wait on the VFP's flags as > 0 would and no
+/// NEON flush can make a denormal 0: it is > 0 for every number, denormals included, −0 is not above 0, and a NaN
+/// with its sign bit clear counts as above
+[[gnu::always_inline]] inline bool is_positive_bits(float x) {
+	return static_cast<int32_t>(std::bit_cast<uint32_t>(x)) > 0;
 }
 
 /// Whether @p x is @p value bit for bit, by an integer compare that doesn't wait on the VFP's flags as == would, and

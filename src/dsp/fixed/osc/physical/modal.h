@@ -260,7 +260,7 @@ inline constexpr float kTimpaniStretch = 1.5f;
 
 /// How much faster the drum's radiating modes decay. A mode's decay factor is how many times as fast as the note it
 /// decays, and modal_decays() adds this to the factor of each mode that radiates, the thud and (0,2). With it the thud,
-/// which by the slope alone would ring longer than the note, decays about 2.4 times as fast, before kDrumDecay
+/// which by the slope alone would ring longer than the note, decays about 2.4 times as fast
 inline constexpr float kDrumRadiation = 2.f;
 
 /// How many times as fast the whole drum decays (to tune by ear): at 2.5 its longest setting (colour 0) falls 60 dB in
@@ -282,9 +282,10 @@ inline constexpr std::array<Family, 3> kFamilies{
                 }
             },
         },
-        // A minor-third church bell to a major-third one, by an octave warp. Apart from the hum, prime and nominal,
-        // on 0.5, 1 and 2, the church bell's partials are set by ear off whole-number ratios, so it doesn't sound like
-        // an organ. The major bell's character is its third, louder, and its longer ring (the shallower slope)
+        // A minor-third church bell to a major-third one, by an octave warp. The hum, prime and nominal sit on 0.5, 1
+        // and 2, octaves of each other. The church bell's other partials are set by ear off whole-number ratios, so it
+        // doesn't sound like an organ. The major bell's character is its third, louder, and its longer ring (the
+        // shallower slope)
         {
             .ratios = kChurchBell,
             .at_zero{.slope = 1.2f},
@@ -443,8 +444,8 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 
 /// @p family's mode ratios under @p bends: its base ratios through each transform in turn, power, stiffness, stretch,
 /// loading and warp, each skipped at its identity amount, so no bends leaves the base ratios exactly as they are.
-/// part.cpp's cached_modal_coeffs() works them out again only when the family or the structure changes, as the pitch
-/// moves on every block
+/// part.cpp's cached_modal_coeffs() works them out only on its first block, after its cache held a string's
+/// coefficients, and when the family or the structure changes, as the pitch moves on every block
 [[gnu::noinline]] inline std::array<Argon<float>, 2> modal_ratios(Resonator family, const ModeBends& bends) {
 	const Family& modes = family_of(family);
 	const ModeBends held = clamp_bends(bends);
@@ -674,10 +675,10 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
                    float structure, float position, float bandwidth) {
 	const Family& modes = family_of(family);
 	const float blend = structure_blend(structure);
-	// Struck away from the end, and reached by a bandwidth: each held to at least 0 and tested for non-zero by its
-	// bits, as > 0 decides for any number. A NaN position or bandwidth counts as non-zero, where > 0 says not
-	const bool struck = !is_zero_bits(max_lane(position, 0.f));
-	const bool lowpassed = struck && !is_zero_bits(max_lane(bandwidth, 0.f));
+	// Struck away from the end, and reached by a bandwidth: each tested by is_positive_bits(), which decides as > 0
+	// does for every number. A NaN position or bandwidth with its sign bit clear counts as above 0, where > 0 says not
+	const bool struck = is_positive_bits(position);
+	const bool lowpassed = struck && is_positive_bits(bandwidth);
 	const float over_bandwidth = lowpassed ? reciprocal_lane(bandwidth) : 0.f;
 	Argon<float> power{0.f};        // Σ reached · weight², as they'd be struck at an end ...
 	Argon<float> struck_power{0.f}; // ... and as they're struck at the position

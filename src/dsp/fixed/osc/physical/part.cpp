@@ -87,7 +87,8 @@ constexpr float kHoldDropPerPeriod = 0.3f;
 /// struck at an end, as if the position weren't there
 /// From 0.05 at the knob's first step, so that step isn't so near the end that hardly anything's left
 [[gnu::always_inline]] inline float strike_position(float shape) {
-	if (shape <= 0.f) {
+	// Not above 0, as <= 0 decides for every number: off. A NaN with its sign bit set is off too, where <= 0 says not
+	if (!is_positive_bits(shape)) {
 		return 0.f;
 	}
 	return 0.05f + (0.45f * min_lane(shape, 1.f));
@@ -233,12 +234,14 @@ template <bool kInput>
 	CoefficientCache::Modal& saved = cache.payload.modal;
 	const float effective_damping = clamp_lane(damping, 1e-12f, 1.f);
 	const float effective_structure = clamp_lane(structure, 0.f, 1.f);
-	// Held to at least 0: −0 comes out +0, as x > 0 ? x : 0 gives, so the keys don't flip between the two
-	const float effective_position = max_lane(position, 0.f);
-	const float effective_bandwidth = max_lane(bandwidth, 0.f);
+	// Each held to at least 0: the value itself when is_positive_bits() says it's above 0, as > 0 decides for every
+	// number, else +0, so −0 comes out +0 and the keys don't flip between the two. A NaN with its sign bit clear is
+	// kept as it is, where > 0 would give 0
+	const float effective_position = is_positive_bits(position) ? position : 0.f;
+	const float effective_bandwidth = is_positive_bits(bandwidth) ? bandwidth : 0.f;
 	const uint8_t family_key = static_cast<uint8_t>(family);
 	// The float keys compare by their bits, by same_bits(). None of them can come out −0 here: the damping is at least
-	// 1e-12, and NEON's max makes −0 +0 for the structure, position and bandwidth
+	// 1e-12, NEON's max makes −0 +0 for the structure, and the position and bandwidth are held as above
 	const bool structure_changed = !same_bits(saved.structure, effective_structure);
 	const bool recurrence_changed = !saved.recurrence_valid || saved.family != family_key
 	                                || saved.increment != increment || !same_bits(saved.damping, effective_damping)
