@@ -19,6 +19,8 @@
 #include "dsp/core/fast_math.h"
 #include "dsp/core/neon_estimates.h"
 #include <argon.hpp>
+#include <bit>
+#include <cstdint>
 
 namespace deluge::dsp::fixed::physical {
 
@@ -35,6 +37,22 @@ inline constexpr float kStretchFloor = 0.000578f;
 /// @p x held to @p low .. @p high, by NEON's max then min, so it doesn't wait on a VFP compare as std::clamp would
 [[gnu::always_inline]] inline float clamp_lane(float x, float low, float high) {
 	return Argon<float>{x}.Max(Argon<float>{low}).Min(Argon<float>{high}).GetLane<0>();
+}
+
+/// @p x held to at most @p high, by NEON's min, so it doesn't wait on a VFP compare as std::min would
+[[gnu::always_inline]] inline float min_lane(float x, float high) {
+	return Argon<float>{x}.Min(Argon<float>{high}).GetLane<0>();
+}
+
+/// Whether @p x is @p value bit for bit, by an integer compare that doesn't wait on the VFP's flags as == would, and
+/// for a @p value that's a number other than 0 decides as == does for every @p x, a NaN included
+[[gnu::always_inline]] inline bool is_bits(float x, float value) {
+	return std::bit_cast<uint32_t>(x) == std::bit_cast<uint32_t>(value);
+}
+
+/// Whether @p x is 0 or −0, as == 0 decides, by its bits less the sign so it doesn't wait on the VFP's flags
+[[gnu::always_inline]] inline bool is_zero_bits(float x) {
+	return (std::bit_cast<uint32_t>(x) << 1) == 0;
 }
 
 /// 1 / @p x, by NEON's estimate and two Newton steps, so it doesn't hold the A9 up as a VFP divide would

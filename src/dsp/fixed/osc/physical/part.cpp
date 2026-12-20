@@ -90,7 +90,7 @@ constexpr float kHoldDropPerPeriod = 0.3f;
 	if (shape <= 0.f) {
 		return 0.f;
 	}
-	return 0.05f + (0.45f * Argon<float>{shape}.Min(Argon<float>{1.f}).GetLane<0>());
+	return 0.05f + (0.45f * min_lane(shape, 1.f));
 }
 
 /// What a string's comb (string.h's comb_excitation()) is scaled by, for an excitation reaching @p bandwidth of the
@@ -144,7 +144,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	const float colour = clamp_lane(params.colour, -1.f, 1.f);
 	const float harmonics = exp2_lane(3.f + (3.f * colour));
 	const float cutoff = harmonics * static_cast<float>(increment) * (1.f / 4294967296.f); // over the sample rate
-	coeffs.pole = exp2_lane(std::min(cutoff, 1.f) * (-6.28318531f * 1.44269504f));
+	coeffs.pole = exp2_lane(min_lane(cutoff, 1.f) * (-6.28318531f * 1.44269504f));
 	// White noise comes out of the lowpass at √((1 − pole) / (1 + pole)) of its RMS: made up (to at most 16 times),
 	// so colour changes how bright noise is and not how loud
 	const Argon<float> pole{coeffs.pole};
@@ -751,7 +751,7 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	    stretched_increment(analog::ratio_increment(setup.increment, setup.ratio), depth, resonator);
 	// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
 	const auto clear = static_cast<float>(kCombClearPeriod - 1 + string.comb.since);
-	const float period = Argon<float>{period_of(increment)}.Min(Argon<float>{clear}).GetLane<0>();
+	const float period = min_lane(period_of(increment), clear);
 	// Gliding from the last block's taps to this one's, if they've changed (plan_glide())
 	const bool cached = state.coefficients.kind == CoefficientCache::Kind::STRING;
 	CoefficientCache::String before{};

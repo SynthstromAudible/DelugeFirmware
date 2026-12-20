@@ -346,7 +346,7 @@ static_assert(modes_stay_in_order(), "a family's base modes out of order");
 /// sharpened more the higher they are. Increasing: r² and the root of a product of increasing positive factors both
 /// are.
 [[gnu::always_inline]] inline Argon<float> bend_stiffness(Argon<float> r, float b) {
-	const Argon<float> q = (Argon<float>{1.f} + (Argon<float>{b} * r * r)) * Argon<float>{1.f / (1.f + b)};
+	const Argon<float> q = (Argon<float>{1.f} + (Argon<float>{b} * r * r)) * Argon<float>{reciprocal_lane(1.f + b)};
 	return r * q * neon::reciprocal_sqrt<2>(q);
 }
 
@@ -396,7 +396,7 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 
 /// @p bends with each amount held to its range
 [[gnu::always_inline]] inline ModeBends clamp_bends(const ModeBends& bends) {
-	const auto held = [](float amount, BendRange range) { return std::clamp(amount, range.low, range.high); };
+	const auto held = [](float amount, BendRange range) { return clamp_lane(amount, range.low, range.high); };
 	return {
 	    .power = held(bends.power, kPowerRange),
 	    .stiffness = held(bends.stiffness, kStiffnessRange),
@@ -409,20 +409,26 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 	};
 }
 
-/// @p family's bends at @p structure: each amount blended from structure 0's to 1's
+/// @p family's bends at @p structure: each amount blended from structure 0's to 1's, from + (to − from)·blend, four
+/// amounts to a vector
 [[gnu::always_inline]] inline ModeBends family_bends(Resonator family, float structure) {
-	const Family& modes = family_of(family);
-	const float blend = structure_blend(structure);
-	const auto between = [blend](float from, float to) { return from + ((to - from) * blend); };
+	const ModeBends& from = family_of(family).at_zero;
+	const ModeBends& to = family_of(family).at_one;
+	const Argon<float> blend{structure_blend(structure)};
+	const auto between = [blend](Argon<float> low, Argon<float> high) { return low + ((high - low) * blend); };
+	Argon<float> first = between(Argon<float>{from.power, from.stiffness, from.stretch, from.loading},
+	                             Argon<float>{to.power, to.stiffness, to.stretch, to.loading});
+	Argon<float> second = between(Argon<float>{from.warp, from.slope, from.radiation, from.decay},
+	                              Argon<float>{to.warp, to.slope, to.radiation, to.decay});
 	return {
-	    .power = between(modes.at_zero.power, modes.at_one.power),
-	    .stiffness = between(modes.at_zero.stiffness, modes.at_one.stiffness),
-	    .stretch = between(modes.at_zero.stretch, modes.at_one.stretch),
-	    .loading = between(modes.at_zero.loading, modes.at_one.loading),
-	    .warp = between(modes.at_zero.warp, modes.at_one.warp),
-	    .slope = between(modes.at_zero.slope, modes.at_one.slope),
-	    .radiation = between(modes.at_zero.radiation, modes.at_one.radiation),
-	    .decay = between(modes.at_zero.decay, modes.at_one.decay),
+	    .power = first.GetLane<0>(),
+	    .stiffness = first.GetLane<1>(),
+	    .stretch = first.GetLane<2>(),
+	    .loading = first.GetLane<3>(),
+	    .warp = second.GetLane<0>(),
+	    .slope = second.GetLane<1>(),
+	    .radiation = second.GetLane<2>(),
+	    .decay = second.GetLane<3>(),
 	};
 }
 
@@ -436,19 +442,19 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 	std::array<Argon<float>, 2> ratios;
 	for (size_t h = 0; h < 2; h++) {
 		Argon<float> r = Argon<float>::Load(&modes.ratios[4 * h]);
-		if (held.power != 1.f) {
+		if (!is_bits(held.power, 1.f)) {
 			r = bend_power(r, held.power);
 		}
-		if (held.stiffness != 0.f) {
+		if (!is_zero_bits(held.stiffness)) {
 			r = bend_stiffness(r, held.stiffness);
 		}
-		if (held.stretch != 1.f) {
+		if (!is_bits(held.stretch, 1.f)) {
 			r = bend_stretch(r, held.stretch);
 		}
-		if (held.loading != 0.f) {
+		if (!is_zero_bits(held.loading)) {
 			r = bend_loading(r, held.loading);
 		}
-		if (held.warp != 0.f) {
+		if (!is_zero_bits(held.warp)) {
 			r = bend_warp(r, held.warp);
 		}
 		ratios[h] = r;
