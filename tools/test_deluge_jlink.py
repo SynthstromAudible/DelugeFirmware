@@ -260,9 +260,13 @@ class FakeSocket:
     def __init__(self, chunks):
         self.chunks = list(chunks)
         self.closed = False
+        self.sent = []
 
     def recv(self, _n):
         return self.chunks.pop(0) if self.chunks else b""
+
+    def sendall(self, data):
+        self.sent.append(data)
 
     def close(self):
         self.closed = True
@@ -463,6 +467,27 @@ class RunDecodesTests(unittest.TestCase):
         self.assertTrue(
             any("see no events" in line for line in res["probe_log"]), res["probe_log"]
         )
+
+    def test_levels_are_sent_once_the_stream_runs_and_their_answers_kept(self):
+        boot = {"t": 0.0, "kind": "text", "text": "boot", "display": "boot"}
+        answer = {
+            "t": 0.1,
+            "kind": "rust-log",
+            "event": "CHANNEL-LEVEL",
+            "text": "CHANNEL-LEVEL hash=01ca9a66 level=3 records=2",
+            "display": "CHANNEL-LEVEL hash=01ca9a66 level=3 records=2",
+        }
+        line = lambda o: (json.dumps(o) + "\n").encode()
+        sock = FakeSocket([line(boot), line(answer)])
+        _, res, _ = self.run_with(
+            [sock], "--level", "storage=warn", "--level", "rust=info"
+        )
+        self.assertEqual(sock.sent[0], b"L 01ca9a66 3\n")
+        self.assertEqual(res["levels"], {"storage": 2, "rust": None})
+
+    def test_a_level_that_is_no_level_is_refused(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            deluge_jlink.build_parser().parse_args(["x.elf", "--level", "storage=loud"])
 
     def test_the_events_are_saved_as_jsonl(self):
         mem = {"t": 1.0, "kind": "log", "event": "MEM", "display": "MEM"}

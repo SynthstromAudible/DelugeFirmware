@@ -209,6 +209,25 @@ class ChannelHashTest(unittest.TestCase):
             self.assertEqual(deluge_events.channel_hash(name), want, name)
 
 
+class LevelLineTest(unittest.TestCase):
+    def test_a_level_line_names_the_channel_by_hash(self):
+        self.assertEqual(deluge_events.level_line("storage", "warn"), b"L 01ca9a66 3\n")
+        self.assertEqual(deluge_events.level_line("rust", "off"), b"L 1d3fbde7 5\n")
+
+    def test_an_unknown_level_is_refused(self):
+        with self.assertRaises(ValueError):
+            deluge_events.level_line("storage", "loud")
+
+    def test_a_level_answer_gives_its_hash_and_records(self):
+        answer = {
+            "kind": "rust-log",
+            "event": "CHANNEL-LEVEL",
+            "text": "CHANNEL-LEVEL hash=01ca9a66 level=3 records=2",
+        }
+        self.assertEqual(deluge_events.level_answer(answer), (0x01CA9A66, 2))
+        self.assertIsNone(deluge_events.level_answer({"kind": "log", "event": "MEM"}))
+
+
 class EventsTest(unittest.TestCase):
     def test_a_log_event_is_named_by_its_event_key_and_a_panic_by_its_kind(self):
         self.assertEqual(

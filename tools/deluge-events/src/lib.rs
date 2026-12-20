@@ -29,6 +29,9 @@ pub struct Args {
     /// Show heartbeats in text mode.
     #[arg(long)]
     pub meta: bool,
+    /// List the ELF's log channels, one `<hash> <name>` line each (the hash a level command names it by), and exit.
+    #[arg(long)]
+    pub channels: bool,
     /// The capture to read; standard input when absent or `-`.
     pub input: Option<PathBuf>,
 }
@@ -72,6 +75,37 @@ pub fn find_by_build_id(dirs: &[PathBuf], id: &[u8]) -> Option<PathBuf> {
         })
 }
 
+/// The channels @p ctx's image logs on, by name: each site record's channel and the Rust `log` backend's `rust`,
+/// with their hashes, then any `.deluge.channels` record whose hash none of them gives, as `(unnamed)`.
+pub fn channels(ctx: &Context) -> Vec<(u32, String)> {
+    use deluge_base_events::channel::channel_hash;
+    let mut names: std::collections::BTreeSet<String> = ctx
+        .sites
+        .values()
+        .map(|s| s.site().channel.to_string())
+        .collect();
+    names.insert("rust".into());
+    let mut found: Vec<(u32, String)> = names
+        .into_iter()
+        .map(|n| (channel_hash(n.as_bytes()), n))
+        .collect();
+    // A 32-bit image's records: a 4-byte hash, then a 4-byte level address.
+    let records = ctx
+        .elf
+        .as_ref()
+        .and_then(|e| e.section(".deluge.channels"))
+        .unwrap_or(&[]);
+    let mut unnamed: Vec<u32> = records
+        .chunks_exact(8)
+        .map(|r| u32::from_le_bytes([r[0], r[1], r[2], r[3]]))
+        .filter(|h| !found.iter().any(|(f, _)| f == h))
+        .collect();
+    unnamed.sort_unstable();
+    unnamed.dedup();
+    found.extend(unnamed.into_iter().map(|h| (h, "(unnamed)".into())));
+    found
+}
+
 /// Decodes @p input to @p out until it ends; diagnostics to @p err. The exit status.
 pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl Write) -> i32 {
     let mut ctx = match &args.elf {
@@ -84,6 +118,16 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
         },
         None => None,
     };
+    if args.channels {
+        let Some(c) = &ctx else {
+            let _ = writeln!(err, "deluge-events: --channels needs --elf");
+            return 2;
+        };
+        for (hash, name) in channels(c) {
+            let _ = writeln!(out, "{hash:08x} {name}");
+        }
+        return 0;
+    }
     let mut dirs = args.elf_dirs.clone();
     if let Some(archive) = std::env::var_os("DELUGE_ELF_ARCHIVE") {
         dirs.push(archive.into());
