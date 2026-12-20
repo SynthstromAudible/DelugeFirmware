@@ -48,6 +48,14 @@ def binary() -> Path:
     return TARGET_DIR / "release" / "deluge-events"
 
 
+def channel_hash(name: str) -> int:
+    """FNV-1a (32-bit) of a channel's name, as the device's channel records carry it."""
+    h = 0x811C9DC5
+    for b in name.encode():
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
 def event_name(event: dict) -> str | None:
     """The name a tool finds @p event by: a site's or a Rust message's first word (the decoder's `event`), or
     `panic` for a panic."""

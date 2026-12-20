@@ -196,6 +196,19 @@ class StreamsEventsTest(unittest.TestCase):
             self.assertIs(deluge_events.open_link(sock, "a.elf", "nm"), sock)
 
 
+class ChannelHashTest(unittest.TestCase):
+    def test_the_hash_is_fnv1a_32_as_the_device_computes_it(self):
+        for name, want in [
+            ("", 0x811C9DC5),
+            ("a", 0xE40C292C),
+            ("rust", 0x1D3FBDE7),
+            ("storage", 0x01CA9A66),
+            ("memory", 0x84E9F1AE),
+            ("stream_bench", 0xDE8A396C),
+        ]:
+            self.assertEqual(deluge_events.channel_hash(name), want, name)
+
+
 class EventsTest(unittest.TestCase):
     def test_a_log_event_is_named_by_its_event_key_and_a_panic_by_its_kind(self):
         self.assertEqual(
