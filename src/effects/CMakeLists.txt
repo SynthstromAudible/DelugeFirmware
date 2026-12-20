@@ -9,8 +9,8 @@ if(DEFINED DELUGE_CXX_STANDARD)
                                                   CXX_EXTENSIONS ON)
 endif()
 target_link_libraries(deluge_effects PUBLIC deluge_plugin)
-# argon, header-only, as the DSP library links it: the sidechain's public header holds a Control of the duck envelope, and the
-# kernel core it reaches includes the NEON vector wrappers. A tree without real NEON gets SIMDe through each consumer:
+# Argon, as the module argon: the sidechain's public header holds a Control of the duck envelope, a driver that reaches
+# Argon through deluge.dsp.vector. A tree without real NEON gets SIMDe through each consumer:
 # tests/support/cmake/specs.cmake's deluge_test_neon() adds it PRIVATE to the target it is called on, so this library
 # does not pass it on.
 target_link_libraries(deluge_effects PUBLIC argon_module)

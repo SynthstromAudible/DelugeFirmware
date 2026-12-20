@@ -940,7 +940,7 @@ class RealTable(unittest.TestCase):
 
     def test_the_dsp_library_includes_only_its_allow_list(self):
         accepted = (
-            '#include "dsp/core/stereo_sample.h"\n#include "base/divide.h"\n'
+            '#include "dsp/core/vectorize.h"\n#include "base/divide.h"\n'
             '#include "plugin/types/sync.h"\n#include "board_config.h"\n'
             "#include <arm_neon.h>\n#include <cstdint>\nimport argon;\n"
         )
@@ -962,7 +962,7 @@ class RealTable(unittest.TestCase):
                 self.assertEqual(len(self.library_found("dsp", outside)), 1)
 
     def test_the_effects_library_may_use_the_l0_dsp_library(self):
-        accepted = '#include "dsp/core/stereo_sample.h"\n#include "dsp/core/detail/raw_ops.h"\n'
+        accepted = '#include "dsp/core/vectorize.h"\n#include "dsp/fixed/filter/filter_set.h"\n'
         self.assertEqual(self.library_found("effects", accepted), [])
         self.assertEqual(
             len(self.library_found("effects", '#include "util/functions.h"\n')), 1

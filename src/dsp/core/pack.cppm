@@ -22,7 +22,7 @@
 /// streams at once, each operation across every lane before the next. The same expression resolves for both: the
 /// pack's operations are hidden friends, found by argument-dependent lookup on a pack and invisible otherwise, so they
 /// never hide the scalar functions a kernel reaches by ordinary lookup (deluge.base.fixed_point's `add_wrap`, `mul_r`,
-/// ...; fixed_point_lanes.h applies them to a pack). The scalar @ref select, @ref min and @ref max below complete the
+/// ...; `:lanes` applies them to a pack). The scalar @ref select, @ref min and @ref max below complete the
 /// set for a clamp.
 ///
 /// Every operation is a fixed-trip loop over the lanes, in lane order, applying the scalar operation, so a pack's
@@ -69,7 +69,7 @@ export namespace deluge::dsp {
 /// a T initialiser, so `V z{Q<31>{}}` is silence in every lane. `V z{}` is silence too, and is the form a StateT
 /// member uses: the converting constructor takes exactly a T. A default-initialised pack's lanes are indeterminate,
 /// as a T's would be. The comparisons give a pack of bool, which @ref select reads.
-/// @tparam T The lane type: a `Fixed` for fixed_point_lanes.h's operations, any arithmetic type for the ones here.
+/// @tparam T The lane type: a `Fixed` for `:lanes`' operations, any arithmetic type for the ones here.
 /// @tparam N The number of lanes. At least 1.
 template <class T, std::size_t N>
 requires(N >= 1)

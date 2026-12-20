@@ -16,7 +16,8 @@ add_library(deluge_base STATIC
 target_include_directories(deluge_base PUBLIC ${SHARED_INCLUDE})
 
 # deluge_base_modules — the base tier's C++ modules: deluge.base.contract (the leaf libraries' precondition trap),
-# deluge.base.bits (bit and shift helpers) and deluge.base.fixed_point (the fixed-point formats and their operations). Separate from deluge_base, which is C and reaches the BSP and HAL.
+# deluge.base.bits (bit and shift helpers) and deluge.base.fixed_point (the fixed-point formats and their
+# operations). Separate from deluge_base, which is C and reaches the BSP and HAL.
 add_library(deluge_base_modules STATIC)
 target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     bits.cppm

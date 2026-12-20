@@ -17,13 +17,13 @@
 module;
 
 /// @file
-/// @brief NEON vectors of the fixed_point.h formats, and the named operations on them.
+/// @brief NEON vectors of the deluge.base.fixed_point formats, and the named operations on them.
 ///
-/// `FixedVec<Lane, N>` holds N lanes of one fixed_point.h type in one NEON register, with Argon as its storage. As
-/// with the scalars, there are no arithmetic operators: each operation has the name of the scalar operation with the
-/// same per-lane meaning, and compiles to the NEON instructions its comment names, mostly one
-/// (tests/unit/dsp/core checks them). Kernels keep `Argon` at their interfaces and convert with from_raw()
-/// and raw(); helpers private to one family of kernels, such as the windowed sinc's SincWindow, may pass the vectors
+/// `FixedVec<Lane, N>` holds N lanes of one deluge.base.fixed_point type in one NEON register, with Argon as its
+/// storage. As with the scalars, there are no arithmetic operators: each operation has the name of the scalar operation
+/// with the same per-lane meaning, and compiles to the NEON instructions its comment names, mostly one
+/// (tests/unit/base/fixed_point checks them). Kernels keep `Argon` at their interfaces and convert with from_raw() and
+/// raw(); helpers private to one family of kernels, such as the windowed sinc's SincWindow, may pass the vectors
 /// between themselves. load() and store() move lanes between a vector and an array of its lane type.
 export module deluge.dsp.vector:fixed_point;
 
@@ -97,7 +97,7 @@ inline constexpr bool kIsQ16<Q16<F>> = true;
 
 export namespace deluge::dsp {
 
-/// @brief N lanes of @p Lane, a fixed_point.h type, in one NEON register.
+/// @brief N lanes of @p Lane, a deluge.base.fixed_point type, in one NEON register.
 /// @tparam Lane each lane's type: Q<F>, UQ<F> or Q16x2<F> with N = 4; Q16<F> with N = 8 (a full register) or 4 (half).
 /// @tparam N the lane count.
 template <class Lane, std::size_t N>

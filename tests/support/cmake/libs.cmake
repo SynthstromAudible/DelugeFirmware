@@ -119,8 +119,8 @@ target_link_libraries(deluge_instruments_float PRIVATE $<LINK_ONLY:deluge_test_d
 
 # The dsp, synth and effects libraries and their closures each get argon's backend (deluge_test_neon): the effects'
 # sidechain reaches argon through the vector module and the drivers, which a host without NEON reaches through SIMDe.
-foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_float deluge_synth deluge_instruments_float
-                deluge_effects deluge_test_dsp_closure)
+foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_float deluge_synth
+                deluge_instruments_float deluge_effects deluge_test_dsp_closure)
   deluge_test_neon(${library})
 endforeach()
 

@@ -167,12 +167,12 @@ the in-place digital chain.
 | Case | Form | n=32 | n=64 | n=128 |
 |---|---|---:|---:|---:|
 | `delay_feedback_legacy_analog` | stereo response (partial sums, both channels per tap), then a tanh loop, then a high-pass loop | 261.41 | 261.03 | 260.85 |
-| `delay_feedback_passes_analog` | `Stereo<FeedbackShaper>`, then `Stereo<Pinned<ShiftTracker<11>, REMOVE>>` | 171.96 | 166.85 | 164.41 |
-| `delay_feedback_chain_analog` | `Stereo<Chain<FeedbackShaper, Pinned<ShiftTracker<11>, REMOVE>>>` | 170.23 | 165.12 | 162.56 |
+| `delay_feedback_passes_analog` | `Stereo<FeedbackShaper>`, then `Stereo<WithMode<ShiftTracker<11>, REMOVE>>` | 171.96 | 166.85 | 164.41 |
+| `delay_feedback_chain_analog` | `Stereo<Chain<FeedbackShaper, WithMode<ShiftTracker<11>, REMOVE>>>` | 170.23 | 165.12 | 162.56 |
 | `delay_feedback_passes_digital` | the two passes, DIGITAL | 21.97 | 16.99 | 14.49 |
 | `delay_feedback_chain_digital` | the chain, DIGITAL | 18.25 | 13.38 | 10.94 |
 | `delay_feedback_chain_digital_out_of_place` | the chain, DIGITAL, from the input block into the output block | 18.63 | 13.55 | 11.02 |
-| `chain3_passes` | `Tanh<3>`, `Pinned<OnePole, LOW_PASS>`, `Pinned<ShiftTracker<11>, REMOVE>`: three `Mono` passes | 34.05 | 32.27 | 31.39 |
+| `chain3_passes` | `Tanh<3>`, `WithMode<OnePole, LOW_PASS>`, `WithMode<ShiftTracker<11>, REMOVE>`: three `Mono` passes | 34.05 | 32.27 | 31.39 |
 | `chain3_fused` | `Mono<Chain<…>>` of the same three | 31.16 | 30.60 | 30.29 |
 | `tanh3`, `one_pole_lp`, `shift_tracker` | each stage alone, `Mono` (sum) | 34.15 | 32.32 | 31.41 |
 
@@ -231,7 +231,7 @@ the in-place digital chain.
   frame's `strd`, and four spills: the frame pointer and the next one, the right input, and the left shaped sample,
   which the left high-pass output needs after the right channel's tap loop. Nothing else is stored between the two
   stages; the spills are register pressure from the tap loop's two accumulators, four pipelined loads and two
-  pointers. The digital loop keeps both memories in registers. Likewise `Stereo<Chain<OnePole, Pinned<ShiftTracker<11>,
+  pointers. The digital loop keeps both memories in registers. Likewise `Stereo<Chain<OnePole, WithMode<ShiftTracker<11>,
   REMOVE>>>` in HIGH_PASS and ALL_PASS stores the two channels' outputs separately (`str [r10, #4]`, then
   `str [r10], #8`) where LOW_PASS and a bare `Stereo<OnePole>` store one `strd`: one store more per frame, from the
   chain's register pressure (four state registers and a coefficient across both channels).

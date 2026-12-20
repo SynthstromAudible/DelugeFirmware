@@ -19,7 +19,7 @@ target_sources(deluge_dsp_core PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CUR
 target_compile_features(deluge_dsp_core PUBLIC cxx_std_23)
 
 target_include_directories(deluge_dsp_core PUBLIC
-    ${CMAKE_CURRENT_LIST_DIR}/../..        # src        : so #include "dsp/core/..." resolves
+    ${CMAKE_CURRENT_LIST_DIR}/../..        # src: every DSP consumer's include root (#include "dsp/...")
 )
 
 # deluge.dsp.core reaches no Argon: deluge.dsp.vector and deluge.dsp.drivers build on it with Argon.

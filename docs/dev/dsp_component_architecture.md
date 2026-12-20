@@ -1135,7 +1135,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   one stream is one chain of dependent instructions, bound by its latency; N streams stepped in one loop give the core
   other lanes' instructions to issue while each chain waits. Rule 3 of
   [a9_dsp_performance.md](a9_dsp_performance.md#what-follows-for-kernels) gives the N that hides the latency.
-- **Frames.** A block is a span of interleaved N-lane frames, lane 0 first: `Frame<q31, N>` (`deluge.dsp.core:frame`) by
+- **Frames.** A block is a span of interleaved N-lane frames, lane 0 first: `Frame<Q<31>, N>` (`deluge.dsp.core:frame`) by
   default, or any F with that layout (`StereoSample` is two q31 lanes, left in lane 0). One input pointer per input
   block (none for a generator, two for a mixer) and one output pointer step over whole frames, with paired or multiple
   loads and stores. There is no form over N separate
@@ -1147,11 +1147,11 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   kernel can be stepped this way. A kernel drawing from a stream every lane shares (noise) draws in lane order on every
   frame.
 - **Op-major, the opt-in.** A kernel written once over its value type steps a whole frame as one
-  `Pack<q31, N>` (`deluge.dsp.core:pack`), each operation across every lane before the next. Each pack operation is
+  `Pack<Q<31>, N>` (`deluge.dsp.core:pack`), each operation across every lane before the next. Each pack operation is
   its scalar operation applied lane by lane, so op-major equals lane by lane bit for bit, and `linked_spec` checks every
   opted-in kernel against its lane-by-lane form. A kernel opts in by declaring:
   - `static constexpr bool kLanePackable = true`;
-  - `template <class V> struct StateT`, every member a V, with `using State = StateT<q31>`;
+  - `template <class V> struct StateT`, every member a V, with `using State = StateT<Q<31>>`;
   - `template <Mode M, class V> static V step(const Coefficients&, const EmptyBlock&, StateT<V>&,
     std::type_identity_t<V> x)` (without M for a kernel without modes), its arithmetic called unqualified
     (`add_wrap`, `sub_wrap`, the fixed-point multiplies) so that it resolves for `Q<F>` and for a `QVec<F>`.
@@ -1319,7 +1319,7 @@ overloads it on non-const `Coefficients`.
   [the kernel's Context](#the-kernels-context). Components that draw a handful
   of values per call (the LFO's random waves, DX7's note-on) take a `Cong&`
   directly.
-- **`SeededNoise`** wraps a `Cong` as a `sample_generator<q31>`, for specs and
+- **`SeededNoise`** wraps a `Cong` as a `sample_generator<Q<31>>`, for specs and
   anything that wants a private stream.
 - **The draw order is part of the output.** Every voice draws from the one
   stream, so one draw more or less, or two draws swapped, shifts everything
@@ -1569,7 +1569,7 @@ A bank is for copies that each carry their own state. Reads that share one line 
 
 `Taps<T, N>` is the name for N reads of one shared line: taps or heads on one buffer (chorus, ensemble, multi-tap
 delay). Nothing is implemented. The design is one `StereoSample` kernel templated on the tap count, with a
-`Pack<q31, 2 * Taps>` of reads (L0 R0 L1 R1 …) inside `step` and per-tap settings as packs in its `Coefficients`.
+`Pack<Q<31>, 2 * Taps>` of reads (L0 R0 L1 R1 …) inside `step` and per-tap settings as packs in its `Coefficients`.
 
 - A runtime tap count is a mode (`TAPS_2`, `TAPS_4`). `State` is sized for the maximum, and the mode is dispatched once
   per block.

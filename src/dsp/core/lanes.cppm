@@ -16,14 +16,15 @@
  */
 
 /// @file
-/// @brief fixed_point.h's 32-bit arithmetic on lane packs: each operation applies its scalar operation lane by lane.
+/// @brief deluge.base.fixed_point's 32-bit arithmetic on lane packs: each operation applies its scalar operation lane
+/// by lane.
 ///
 /// Lifted: the wrapping and saturating sums, differences and negations, the clamps (`clamp_high`, `clamp_bits<N>`,
 /// `clamp_unsigned_bits<N>`), the multiplies (`mul`, `mul_r`, `mla`, `mla_r`, `mls`, `mls_r`, `mul_wide`, `mla_wide`,
 /// `mul_doubling_sat`, `mul_doubling_r_sat`), the reformats (`as_*`, `mul_as_*`) and the scales (`scale_*`, `halve_*`).
 /// Not lifted, as no lane kernel uses them yet: the 64-bit narrows and `widen`, the Q16 and Q16x2 forms (`mul_top`,
 /// `mul_bottom`, `dot*`, `to_q16_sat`, `from_q16`), the float conversions, `reinterpret_bits` and the run-time
-/// `clamp_bits(x, n)`. The comparisons are Pack's own (pack.h). @ref from_raw and @ref to_raw convert a raw
+/// `clamp_bits(x, n)`. The comparisons are Pack's own (`:pack`). @ref from_raw and @ref to_raw convert a raw
 /// scalar or pack and a typed one, for raw words meeting a lane step: the specs' and the codegen probes' references.
 ///
 /// A kernel's step written once over its value type V runs on a `Q<F>` for one stream and on `Pack<Q<F>, N>` for N

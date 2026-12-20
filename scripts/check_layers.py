@@ -8,8 +8,9 @@
 The table holds four kinds of entry, and this script checks each:
 
 - a library ([[library]]) may include only the C++ standard library, the system headers it lists, its own headers
-  and the dependencies it declares, and import only those and the third-party modules it lists. A file belongs to the deepest library whose root holds it. A quoted include is
-  read as the compiler finds it: beside the including file first, then as written. Any #include that is not a plain
+  and the dependencies it declares, and import only those and the third-party modules it lists. A file belongs to
+  the deepest library whose root holds it. A quoted include is read as the compiler finds it: beside the including
+  file first, then as written. Any #include that is not a plain
   <name> or "name" is a violation, so a macro or a comment cannot slip a header past the check, and so is any path
   with "..";
 - a rule ([[rule]]) counts the includes matching its pattern in the files its globs cover. With transitive = true it

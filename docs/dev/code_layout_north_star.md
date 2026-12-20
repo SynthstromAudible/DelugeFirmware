@@ -37,7 +37,7 @@ src/                      directories and CMakeLists.txt only
   music/                  deluge::music      scales, keys, note lengths
   plugin/                 deluge::plugin     the host↔plugin contract, CLAP-shaped
     types/                the shared param, setting, sync and display vocabulary
-  dsp/                    deluge::dsp        L0 kernels: core/, fixed/, float/
+  dsp/                    deluge::dsp        L0 kernels: core/, vector/, drivers/, fixed/, float/
     core/                 deluge.dsp.core: the vocabulary and the kernel framework
     vector/               deluge.dsp.vector: the vector machinery, over Argon (imported as the module argon)
     drivers/              deluge.dsp.drivers: the loops that run kernels over blocks

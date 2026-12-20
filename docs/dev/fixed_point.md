@@ -73,11 +73,11 @@ Every operation is plain C or an ACLE intrinsic that clang 23 compiles to the in
 The app's files are Thumb-2; the DSP library's own libraries are ARM. Two kinds of inline asm remain: the high-word multiplies
 (below) and the fixed-point VFP `vcvt`, which clang does not form by itself.
 
-`tests/unit/dsp/core` disassembles each operation in both instruction sets, built with
+`tests/unit/base/fixed_point` disassembles each operation in both instruction sets, built with
 `-O2 -fno-inline-functions`, which inlines only always_inline functions: stricter than either of the image's inliners.
 It fails on any other instruction sequence, on a wrong immediate where one matters, and on any call. It also reports,
 without failing, which loop shapes the compiler auto-vectorizes; the multiply loops stay scalar.
-`tests/unit/dsp/core/fixed_point_isa_spec.cpp` compares every operation, and every portable form, against
+`tests/unit/base/fixed_point/fixed_point_isa_spec.cpp` compares every operation, and every portable form, against
 the real instruction under qemu.
 
 | Operation | A9 instruction |
@@ -229,9 +229,8 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   1.125 (an eighth as a `UQ<32>` multiplier), its passes run on the Q30 scaled input read as Q31, and the blend is three
   times its Q30 sum read as Q31. The shelf pair's gains are Q29 (the treble's one at a flat knob, the bass's the excess
   over one); its bass step is the Q30 product read as Q31, half the treble's. The reciprocals are double divisions and
-  stay raw, as do `quick_log`'s octaves and the table positions. The high-pass ladder places its saturator with
-  `detail/raw_ops.h`'s asm saturate: the builtin a typed saturate compiles to is sunk out of the loop, and the
-  rescheduled loop ran slower on the A9.
+  stay raw, as do `quick_log`'s octaves and the table positions. The high-pass ladder places its saturator's input
+  with `scale_shl_clamp_then_shift`.
 - **Delay:** the analog impulse response's taps are Q31 and its sums Q30 (`mul_r`, `mla_r`), the output their bits read
   as Q31; the feedback shaper's products are Q30, the digital clip `clamp_bits<29>` then `scale_shl_wrap<2>` read as
   Q31, and the run-time-drive tanh reads the Q30 product's bits as its input. The resampled read lifts its 16.16
@@ -306,7 +305,7 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   adjust reaches the sound and the audio clip as Q24. The recorder's input gain is a run-time
   `scale_shl_clamp_then_shift`. What stays integer: the 64-bit tick and increment arithmetic, MIDI and menu scalings,
   and the UI's display mappings.
-- **The DSP library's interfaces** are typed: `q31` is `Q<31>`, and `fixed::Buffer` and `Signal` are spans of it. A fixed-point
+- **The DSP library's interfaces** are typed: the fixed-point sample is `Q<31>`, and `fixed::Buffer` and `Signal` are spans of it. A fixed-point
   kernel's value type is a `Q<F>` (the DX7 engine's `Q<24>`) stepped as itself or as `QVec<F>`, or a `StereoSample`
   stepped as itself or as `StereoVector`; the float kernels step `f32` as `Argon<float>`. The component framework has no
   raw-integer path. `fixed::SeededNoise` gives raw noise words, the specs' and benches' inputs.
@@ -354,10 +353,9 @@ source change, so an empty result is not the gate. Each changed function is clas
   crossing fails until another in the same file is removed, or until a `--write --allow-growth` is justified in review;
   each crossing that stays says why in a comment where it crosses, for one of the reasons below. Moving a file onto the
   typed operations is the unit of progress.
-- **The raw helpers** (`dsp/core/detail/raw_ops.h`, in `deluge::dsp::detail`) are the arithmetic of the raw
-  references the typed operations are checked against, and of the few raw sites that say why they are raw: the high-pass
-  ladder's asm saturate, the granular grain size and the wavetable chunker's index scaling, integer products of a count
-  and a fraction. They are not for new code. The specs reach them through `tests/unit/dsp/raw_words.h`, with the full-scale
+- **The raw helpers** (`src/deluge/bench/raw_ops.h`, in `deluge::bench::raw`) are the arithmetic of the raw
+  references the typed operations are checked against: the bench's reference chains and the specs'. No production code
+  uses them, and new code does not. The specs reach them through `tests/unit/dsp/raw_words.h`, with the full-scale
   words the references were written with.
 - **The words that stay** outside the DSP library, each with its reason in a comment where it crosses:
   - codec and DMA words: the audio engine's input and output rings, the CV DAC, the MIDI wire;

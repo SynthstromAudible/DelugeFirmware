@@ -28,8 +28,8 @@ export namespace deluge::dsp {
 
 /// @brief N samples, one per lane: a block of frames is N independent streams interleaved, lane 0 first in each frame.
 /// @details A trivially copyable aggregate whose layout is N @p T's in lane order, so `Frame<Q<31>, 2>` has a stereo
-/// frame's layout, left in lane 0 (stereo_frame.h converts the two).
-/// @tparam T The sample type: q31 for the fixed-point core.
+/// frame's layout, left in lane 0 (@ref to_frame and @ref to_stereo convert the two).
+/// @tparam T The sample type: `Q<31>` for the fixed-point core.
 /// @tparam N The number of lanes. At least 1.
 template <class T, std::size_t N>
 requires(N >= 1)

@@ -21,10 +21,12 @@ module;
 /// VRSQRTS.F32 as scalar C++, bit for bit, so a host (and the scalar form of a kernel written over V) takes the
 /// reciprocal and the reciprocal square root the device's NEON takes.
 /// @details Each follows the ARMv7-A Architecture Reference Manual's pseudocode (FPRecipEstimate, FPRecipStep,
-/// FPRSqrtEstimate, FPRSqrtStep) under the
-/// standard FPSCR value NEON always uses: round to nearest, flush-to-zero, default NaN. The arithmetic is integer, and
-/// recip_step's one product is formed exactly in double, so neither depends on the host's float modes or the including
-/// file's float flags. tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp holds them to the instructions.
+/// FPRSqrtEstimate, FPRSqrtStep) under the standard FPSCR value NEON always uses: round to nearest, flush-to-zero,
+/// default NaN. The arithmetic is integer, and recip_step's one product is formed exactly in double, so neither depends
+/// on the host's float modes or the including file's float flags.
+/// tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp holds them to the instructions. Only a host calls them (on
+/// NEON, pack_f32's reciprocal and rsqrt take the instructions), so their integer divides never reach the A9, which has
+/// no divide instruction: a device caller would call out to the run-time library's divide.
 export module deluge.dsp.vector:recip_estimate;
 
 import std.compat;
