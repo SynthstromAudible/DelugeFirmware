@@ -1048,6 +1048,26 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 	return text ? diff::frozen_decode(*text) : std::nullopt;
 }
 
+/// @return Whether the shell plays @p lc's transition: the session's, into an instrument clip's view or the keyboard.
+///         It moves what it captured, so the transition store holds nothing of it.
+bool shell_plays(const LedgerCase& lc) {
+	using S = ne::Start;
+	using O = ne::ClipOpensIn;
+	// The audio clip's cases open in the instrument clip view's place: their waveform is still the pad driver's.
+	return lc.group == Group::TRANSITIONS && (lc.start == S::SESSION_ROWS || lc.start == S::SESSION_GRID)
+	       && (lc.opens_in == O::INSTRUMENT_CLIP || lc.opens_in == O::KEYBOARD) && !lc.c.name.contains("audio");
+}
+
+/// @brief @p frames without the transition store's rows, which follow the model's first line.
+std::vector<diff::Frame> without_store(std::vector<diff::Frame> frames) {
+	for (diff::Frame& f : frames) {
+		if (const size_t at = f.model.find('\n'); at != std::string::npos) {
+			f.model.erase(at);
+		}
+	}
+	return frames;
+}
+
 /// @brief Set @p rig up for @p lc's run.
 void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 	rig.kind = lc.song;
@@ -1055,7 +1075,7 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 	rig.opens_in = lc.opens_in;
 	rig.prepare = lc.prepare;
 	rig.playing = playing;
-	rig.record_store = lc.group == Group::TRANSITIONS;
+	rig.record_store = lc.group == Group::TRANSITIONS && !shell_plays(lc);
 	rig.flash_cursor = FLASH_CURSOR_OFF;
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, default_quantize());
 }
@@ -1064,6 +1084,48 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 
 /// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // The pads show the shell's clip transition from its start, as the board's do: legacy's side re-renders the session
+    // beneath its pad animation.
+    {.run = "transition_grid kit clip (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit clip (playing)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit clip (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit clip (stopped)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid kit keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (playing)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi clip (stopped)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid midi keyboard (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (playing)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth clip (stopped)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (playing)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (stopped)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "transition_grid synth keyboard (stopped)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows kit keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows midi keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (playing)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (stopped)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth clip (stopped)", .step = 5, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth keyboard (playing)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "transition_rows synth keyboard (stopped)", .step = 2, .field = "pads", .lingers = true},
     // The knob's banner over the note editor, which the frozen frames drew into the panel and kept over the cancel two
     // steps on: the frames compared here leave every banner out, as legacy's display kept it on its popup layer.
     {.run = "walk 3 synth (stopped)", .step = 79, .field = "oled", .lingers = true},
@@ -1241,7 +1303,7 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 					continue; // reported by the example before
 				}
 				configure(rig, lc, playing);
-				diff::FrozenSide oracle{*frames};
+				diff::FrozenSide oracle{shell_plays(lc) ? without_store(*frames) : *frames};
 				const std::string report = diff::report_named(c, diff::run_named(c, oracle, live, kNamed));
 				if (lc.pending) {
 					expect(report).ignore().to_equal(std::string{});

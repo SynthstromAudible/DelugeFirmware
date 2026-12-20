@@ -12,6 +12,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/timeline/timeline.h"
 
 import std.compat;
@@ -62,6 +63,18 @@ ClipTimeWindow clip_time_window() {
 	// The instrument clip view's columns are the clip navigation's: its scroll and zoom, triplets included.
 	const deluge::ui::scenes::timeline::TimelineState timeline = song_clip_timeline();
 	return {.start = timeline.pos_from_square(0), .end = timeline.pos_from_square(kDisplayWidth)};
+}
+
+bool shell_transition_running() {
+	return deluge::ui::scenes::services::clip_transition().running();
+}
+
+void shell_transition_before_tick(deluge::ui::shell::Shell& shell) {
+	deluge::ui::scenes::services::clip_transition().drop_if_abandoned(shell);
+}
+
+void shell_transition_after_tick() {
+	deluge::ui::scenes::services::clip_transition().deliver();
 }
 
 } // namespace deluge::gui::shell_host

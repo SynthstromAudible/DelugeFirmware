@@ -78,7 +78,7 @@ public:
 	/// @param t The tween's progress, Q16: 0..65535 over its duration.
 	virtual void paint(uint16_t t, ui::gfx::grid::PadGrid& live) = 0;
 	/// @brief Paint the end state (legacy's progress 65536) into @p out, black first: what the fade after the tween
-	///        starts from.
+	///        starts from, or, with no fade, what the pads show on the tick it ends.
 	virtual void paint_end(ui::gfx::grid::PadGrid& out) = 0;
 	/// @brief The tween has ended (its fade too, when it has one), on the tick's clock.
 	virtual void finished(uint32_t now_ms) = 0;
@@ -100,9 +100,13 @@ struct ActiveTween {
 	uint32_t cadence_ms = 0;
 	/// `Painted`: a fade of this many ms after it, from its end state toward the live grid; 0 for none.
 	uint32_t then_fade_ms = 0;
-	/// The tween takes its `start_ms` from the next tick's clock, so a host starting it outside the tick needs no
-	/// clock of its own.
-	bool pending_start = false;
+	/// A stepped tween's (`Painted`, and a fade chained after one): when its frame was last stepped. It holds that
+	/// frame until a cadence has passed, then steps to the time it is drawn and counts its next step from there, as
+	/// legacy's pad timer re-armed from each of its fires.
+	uint32_t step_ms = 0;
+
+	/// @return Whether the tween steps (see `step_ms`) rather than drawing the time of each frame.
+	[[nodiscard]] bool stepped() const { return kind == Kind::Painted || (kind == Kind::Fade && painter != nullptr); }
 };
 
 /// @brief The pad grid plus the send-side shadow of what was last pushed to the hardware.
@@ -187,6 +191,7 @@ public:
 	OledSurface* oled(SurfaceRole r);
 	/// @brief The pad grid surface.
 	GridSurface& grid() { return grid_; }
+	[[nodiscard]] const GridSurface& grid() const { return grid_; }
 	/// @brief Restyle every surface's menu highlighting: legacy's renderers read
 	///        `FlashStorage::accessibilityMenuHighlighting` live (`HorizontalMenu::renderMenuItems` in
 	///        `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).

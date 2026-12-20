@@ -23,6 +23,7 @@
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
 #include "gui/ui/shell_guest_services.h"  // mirrorShellLearnUiMode
 #include "gui/ui/shell_guest_surfaces.h"
+#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -106,10 +107,12 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	shell_.set_acceleration_clock_ms(accelerationClockMs());
 	shell_.set_owns_notices(getCurrentUI() == owner);
 	drawNoticePopupsFor(owner);
+	deluge::gui::shell_host::shell_transition_before_tick(shell_);
 	const bool outer = std::exchange(ticking_, true);
 	shell_.tick(now_ms);
 	ticking_ = outer;
 	mirrorShellLearnUiMode();
+	deluge::gui::shell_host::shell_transition_after_tick();
 }
 
 void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {

@@ -44,6 +44,7 @@
 #include "model/song/song.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -894,17 +895,20 @@ private:
 	}
 
 	/// @return Whether legacy's pads are animating away from or into a view (a clip collapsing into the song, an
-	///         explode or implode).
+	///         explode or implode): not one the shell plays, which its tick draws.
 	[[nodiscard]] static bool legacyAnimating() {
-		return isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
-		       || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_EXPLODE_ANIMATION)
-		       || isUIModeActive(UI_MODE_IMPLODE_ANIMATION);
+		return (isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
+		        || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_EXPLODE_ANIMATION)
+		        || isUIModeActive(UI_MODE_IMPLODE_ANIMATION))
+		       && !deluge::ui::scenes::services::clip_transition().running();
 	}
 
-	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then.
+	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then: the pad driver's
+	///         animation, not one the shell plays over the view's own frame.
 	[[nodiscard]] bool leaving() const {
 		return traits_.blank_while_leaving
-		       && (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION));
+		       && (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION))
+		       && !deluge::ui::scenes::services::clip_transition().running();
 	}
 
 	/// @return Whether this view is the current UI (nothing open over it).

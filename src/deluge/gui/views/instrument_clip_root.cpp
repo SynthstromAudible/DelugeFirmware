@@ -33,6 +33,7 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -114,9 +115,10 @@ void redraw_scene() {
 } // namespace
 
 /// @brief While the fade at an explode's end runs, the clip's pads and sidebar into the transition store's fade-to
-///        rows, as the clip view draws them as it opens: what the fade ends on.
+///        rows, as the clip view draws them as it opens: what the fade ends on. The shell's fade needs none: it
+///        fades toward the live pads.
 static void pads_into_fade_store(const InstrumentClip& clip) {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
+	if (currentUIMode != UI_MODE_ANIMATION_FADE || deluge::gui::shell_host::shell_transition_running()) {
 		return;
 	}
 	static const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();

@@ -4,6 +4,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h"
@@ -398,6 +399,13 @@ RuntimeFeatureSettings::RuntimeFeatureSettings() = default;
 // whether or not they ever hold anything. The real pair is the GMA. Forwarding to the host
 // allocator keeps them honest rather than aborting: an empty vector frees nothing, and a spec that
 // somehow made one grow would still be correct instead of leaking.
+namespace deluge::gui::shell_host {
+void shell_transition_before_tick(deluge::ui::shell::Shell& /*shell*/) {
+}
+void shell_transition_after_tick() {
+}
+} // namespace deluge::gui::shell_host
+
 namespace deluge::memory {
 void* alloc_external(std::size_t size, std::size_t align) {
 	return ::operator new(size, std::align_val_t{align});

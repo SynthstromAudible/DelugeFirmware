@@ -12,6 +12,10 @@
 
 import std.compat;
 
+namespace deluge::ui::shell {
+class Shell;
+} // namespace deluge::ui::shell
+
 namespace deluge::gui::shell_host {
 
 /// @brief The view a clip opens in.
@@ -67,5 +71,16 @@ void copy_image_into_store();
 /// @brief The clip navigation's window, as every destination's body answers it: the first and past-the-last columns'
 ///        ticks at the clip's scroll and zoom, in triplets when they are on.
 [[nodiscard]] ClipTimeWindow clip_time_window();
+
+/// @return Whether the shell is playing a clip transition (or the fade after it): the pad driver's transition arms
+///         stand aside while it does, though the UI holds their modes.
+[[nodiscard]] bool shell_transition_running();
+
+/// @brief Before @p shell ticks: let go of a clip transition the UI has left, so it neither plays on nor lands.
+void shell_transition_before_tick(deluge::ui::shell::Shell& shell);
+
+/// @brief After the shell's tick: hand the host a clip transition's arrival and landing, which change the root UI and
+///        so never run beneath the tick.
+void shell_transition_after_tick();
 
 } // namespace deluge::gui::shell_host

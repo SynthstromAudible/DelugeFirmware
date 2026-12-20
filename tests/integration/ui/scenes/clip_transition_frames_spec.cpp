@@ -1,7 +1,8 @@
 /// @file
 /// @brief The clip transitions' ported frames (`deluge.ui.gfx.grid.clip_transition`,
 /// `widgets/grid/waveform_collapse.h`)
-///        against the live `PadLEDs` renderers, on the inputs the open and the back really set up.
+///        against the live `PadLEDs` renderers, on the inputs the open and the back really set up: the arranger's
+///        explode and implode, and the audio clip's waveform animations, which the pad driver still plays.
 ///
 /// Each example walks a transition case of the note-edit rig up to the step that starts its animation, feeds it, and
 /// then, at every progress, draws the frame with the live renderer and with the port: the port is fed the transition
@@ -9,14 +10,10 @@
 /// transitions read them. So the inputs are proved, not just the maths.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_host/status_pad.h"
 #include "gui/waveform/waveform_renderer.h"
-#include "ui/scenes/session/session_scene.h"
-#include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/grid/sidebar.h"
 #include "ui/widgets/grid/waveform_collapse.h"
 
 #include "base/divide.h"
@@ -53,7 +50,6 @@ using namespace deluge::ui::gfx::grid;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
-namespace host = deluge::gui::shell_host;
 namespace wg = deluge::ui::widgets::grid;
 using deluge::ui::shell::ButtonId;
 
@@ -157,32 +153,6 @@ MarginedImage store() {
 	return m;
 }
 
-/// @brief The collapse's inputs: the rows the open set moving, and the clip's facts as the transitions read them.
-ClipCollapse collapse_of(bool keyboard) {
-	ClipCollapse c;
-	c.rows = PadLEDs::numAnimatedRows;
-	for (size_t i = 0; i < c.rows; ++i) {
-		c.row_from[i] = PadLEDs::animatedRowGoingFrom[i];
-		c.row_to[i] = PadLEDs::animatedRowGoingTo[i];
-	}
-	c.expanding = isUIModeActive(UI_MODE_INSTRUMENT_CLIP_EXPANDING);
-	Clip& clip = *getCurrentClip();
-	c.mute_colour = wg::status_colour(host::status_pad_of(clip, true), host::status_colours());
-	const int32_t row = c.row_to[0];
-	if (keyboard && row >= 0 && row < kDisplayHeight) {
-		c.keyboard_section_colour = deluge::ui::scenes::session::session_scene().transition_pads().at(
-		    kDisplayWidth + 1, static_cast<uint8_t>(row));
-	}
-	const deluge::ui::scenes::timeline::TimelineState timeline = host::song_clip_timeline();
-	c.grey_start = timeline.square_from_pos(clip.loopLength() - 1) + 1;
-	for (int32_t x = 0; x < kDisplayWidth; ++x) {
-		if (!timeline.square_defined(x)) {
-			c.undefined_cols |= 1u << x;
-		}
-	}
-	return c;
-}
-
 /// @brief The audio clip's waveform as the transitions read it.
 wg::WaveformTransition waveform_of(AudioClip& clip) {
 	namespace wv = deluge::ui::views::waveform;
@@ -216,11 +186,8 @@ wg::WaveformTransition waveform_of(AudioClip& clip) {
 }
 
 /// @brief Which animation the fed trigger started, by the mode it left.
-enum class Animation : uint8_t { CLIP_COLLAPSE, EXPLODE, AUDIO_COLLAPSE, NONE };
+enum class Animation : uint8_t { EXPLODE, AUDIO_COLLAPSE, NONE };
 Animation animation_now() {
-	if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_EXPANDING) || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING)) {
-		return Animation::CLIP_COLLAPSE;
-	}
 	if (isUIModeActive(UI_MODE_EXPLODE_ANIMATION) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
 		return Animation::EXPLODE;
 	}
@@ -234,7 +201,7 @@ Animation animation_now() {
 
 // clang-format off
 describe clip_transition_frames("the clip transitions' ported frames against the live PadLEDs renderers", $ {
-	const auto compare = [](auto& self, const std::string& name, bool keyboard) {
+	const auto compare = [](auto& self, const std::string& name) {
 		const Animation a = animation_now();
 		expect(static_cast<int>(a)).not_().to_equal(static_cast<int>(Animation::NONE), name + " animates");
 		const MarginedImage from = store();
@@ -242,12 +209,6 @@ describe clip_transition_frames("the clip transitions' ported frames against the
 			PadGrid port{kDelugeGrid};
 			const std::string at = std::format("{} at {}", name, p);
 			switch (a) {
-			case Animation::CLIP_COLLAPSE: {
-				const ClipCollapse c = collapse_of(keyboard);
-				PadLEDs::renderInstrumentClipCollapseAnimation(0, kDisplayWidth + kSideBarWidth, p);
-				clip_collapse(from, c, p, port);
-				break;
-			}
 			case Animation::EXPLODE: {
 				Clip& clip = *getCurrentClip();
 				if (clip.type == ClipType::INSTRUMENT || clip.onAutomationClipView) {
@@ -275,11 +236,12 @@ describe clip_transition_frames("the clip transitions' ported frames against the
 		}
 	};
 
-	it("draws each instrument clip's expand, collapse, explode and implode as the live renderers do", _ {
+	// The session's transitions into these views play on the shell: `session_clip_transition_spec` records them.
+	it("draws each instrument clip's explode and implode from the arranger as the live renderers do", _ {
 		Walk w;
 		for (const K k : {K::SYNTH, K::KIT, K::MIDI}) {
 			for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD}) {
-				for (const S start : {S::SESSION_ROWS, S::SESSION_GRID, S::ARRANGER}) {
+				for (const S start : {S::ARRANGER}) {
 					const std::string name = std::format("{} {} {}", static_cast<int>(start), static_cast<int>(k),
 					                                     static_cast<int>(o));
 					w.rig.kind = k;
@@ -289,10 +251,10 @@ describe clip_transition_frames("the clip transitions' ported frames against the
 					const std::vector<diff::Step> steps = case_steps(start, false);
 					const Triggers t = triggers(start, o == O::INSTRUMENT_CLIP);
 					w.fire(steps, t.open);
-					compare(self, name + " open", o == O::KEYBOARD);
+					compare(self, name + " open");
 					currentUIMode = UI_MODE_NONE;
 					w.fire(steps, t.back);
-					compare(self, name + " back", o == O::KEYBOARD);
+					compare(self, name + " back");
 					currentUIMode = UI_MODE_NONE;
 				}
 			}
@@ -310,10 +272,10 @@ describe clip_transition_frames("the clip transitions' ported frames against the
 			const std::vector<diff::Step> steps = case_steps(start, true);
 			const Triggers t = triggers(start, true);
 			w.fire(steps, t.open);
-			compare(self, name + " open", false);
+			compare(self, name + " open");
 			currentUIMode = UI_MODE_NONE;
 			w.fire(steps, t.back);
-			compare(self, name + " back", false);
+			compare(self, name + " back");
 			currentUIMode = UI_MODE_NONE;
 		}
 	});

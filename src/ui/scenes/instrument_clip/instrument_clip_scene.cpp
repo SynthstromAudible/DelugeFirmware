@@ -13,6 +13,7 @@
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -149,6 +150,12 @@ void InstrumentClipScene::playback_edge(std::optional<services::PlaybackEdge> ed
 shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const shell::UiContext& ctx) {
 	// An event's clock is newer than the last tick's when the scene sat idle, and a blink it starts runs from it
 	now_ms_ = ctx.now_ms;
+	// Under a clip transition into the view or out of it, the view takes no press or turn, as legacy's modes made it.
+	if (services::transition_refuses(ports_, event)) {
+		shell::Result taken;
+		taken.handled = true;
+		return taken;
+	}
 	const shell::Result r = handle_input(event, ctx);
 	// What the services after the scene read of its mode, the event having been taken
 	publish_mode(ctx);

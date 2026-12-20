@@ -137,6 +137,7 @@ add_library(deluge_ui_scenes STATIC
     services/track_ops.cpp
     # The presenters of the engines' outcomes. See services/load_save_presenter.h.
     services/load_save_presenter.cpp
+    services/clip_transition.cpp
     services/edit_presenter.cpp
     services/output_type_leds.cpp
     # The menu entry's pure decisions: a shortcut pad's press and the SHIFT overview. See `services/menu_entry.h`.

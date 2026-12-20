@@ -365,6 +365,10 @@ public:
 	/// (`PadLEDs::timerRoutine` in `pad_leds.cpp`) feeding the same masked `prepareColour`.
 	/// @param tw The tween to play; `tw.start_ms` is the clock it is measured from.
 	void start_tween(ActiveTween tw);
+	/// @brief End the playing tween where it is, its painter told nothing: the grid shows the live frame again.
+	void stop_tween();
+	/// @return The painter of the playing tween (a `Painted` one, or the fade chained after it), or null.
+	[[nodiscard]] const TweenPainter* tween_painter() const;
 
 	/// @name Feeding input
 	/// Called by the board poll loop between ticks; both open the lowering's tick window if it is
@@ -474,8 +478,6 @@ public:
 	///         that animates every frame (the audio clip's play cursor) costs one wake per frame, not one per tick,
 	///         and a host that schedules on this value runs at the frame rate.
 	std::optional<uint32_t> next_wake() const { return next_wake_; }
-	/// @brief The clock the last tick ran on.
-	[[nodiscard]] uint32_t last_tick_ms() const { return last_ms_; }
 	/// @brief The router, for a spec that asks what it dropped.
 	/// @return The router.
 	const Router& router() const { return router_; }

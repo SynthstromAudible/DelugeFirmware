@@ -28,6 +28,7 @@
 #include "dsp/fixed/osc/sine_table.h"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_host/status_pad.h"
 #include "gui/ui/ui.h"
@@ -144,8 +145,6 @@ uint32_t transitionStartTime;
 
 uint32_t greyoutCols;
 uint32_t greyoutRows;
-
-constexpr uint32_t kClipExpandCollapseRefreshMs = 25;
 
 void init() {
 	memset(slowFlashSquares, 255, sizeof(slowFlashSquares));
@@ -909,7 +908,11 @@ void timerRoutine() {
 
 	int32_t progress;
 
-	if (isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {
+	if (deluge::gui::shell_host::shell_transition_running()) {
+		// The shell plays this transition on its own tick; the modes it holds are only for the readers of them.
+	}
+
+	else if (isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {
 		renderZoom();
 	}
 
