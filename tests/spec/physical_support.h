@@ -45,6 +45,9 @@ inline constexpr float kTypicalGain = 0x1p26f;
 /// for what's about a string at rest: its tuning, its tone, its being linear
 inline constexpr float kQuietGain = 0x1p22f;
 
+/// A resonator's output at full level, all through a block (common.h's OutputLevel)
+inline constexpr engine::OutputLevel kFullLevel{.start = 1.f, .step = 0.f};
+
 /// The phase increment of @p hz
 inline uint32_t increment_of(double hz) {
 	return static_cast<uint32_t>(std::lround(hz / kSampleRate * 4294967296.));
@@ -66,6 +69,7 @@ struct Voice {
 		    .exciter_params = {.timbre = timbre, .colour = colour, .shape = 0.f},
 		    .ratio = 1.f,
 		    .resonator_params = {.timbre = 0.f, .colour = damping, .shape = shape},
+		    .level = 1.f,
 		    .gain = {0x1p30f, 0x1p30f}, // half scale
 		    .state = &state,
 		    .line = line.data() + engine::kStringFront,

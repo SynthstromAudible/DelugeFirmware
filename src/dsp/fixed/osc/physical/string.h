@@ -466,10 +466,11 @@ struct FourAllpass {
 	       * neon::reciprocal<2>(Argon<float>{steps});
 }
 
-/// Four samples @p y added to what's at @p o, in Q31, and taken into @p highest and @p lowest
-[[gnu::always_inline]] inline void emit_string(Argon<float> y, int32_t* o, Argon<float>& highest,
+/// Four samples @p y, times @p level, added to what's at @p o, in Q31. @p y itself, unscaled, is taken into @p highest
+/// and @p lowest
+[[gnu::always_inline]] inline void emit_string(Argon<float> y, Argon<float> level, int32_t* o, Argon<float>& highest,
                                                Argon<float>& lowest) {
-	const Argon<int32_t> sample = y.ConvertTo<int32_t, 31>(); // saturates
+	const Argon<int32_t> sample = (y * level).ConvertTo<int32_t, 31>(); // saturates
 	Argon<int32_t>::Load(o).AddSaturate(sample).StoreTo(o);
 	highest = highest.Max(y);
 	lowest = lowest.Min(y);
@@ -517,6 +518,8 @@ struct FourAllpass {
 /// - It runs through both of @p to's allpasses. One the string has none of passes its samples through as they came
 ///   (loop_allpass()).
 ///
+/// @param level What the output's scaled by (common.h's OutputLevel): a step every four samples, from the first four
+///        on. Only the output is: the line, and the loudest sample returned, are the string's own.
 /// @param input The excitation: floats, gain applied, or zeros for none.
 /// @param to The block's coefficients. Its taps are those for the block's last four samples.
 /// @param from The taps as they were just before the block. Pass @p to itself for no glide.
@@ -534,14 +537,17 @@ struct FourAllpass {
 /// moves smoothly, not a block at a time. Both sets of taps must sit on the same whole period (string_coeffs_on()).
 /// Each step's taps are a mix of two filters whose gain is never above 1, so the mix's gain is never above 1 either.
 /// When @p from is @p to, the step is exactly 0 and the taps stay as they are.
-[[gnu::noinline]] inline float render_string_wide(int32_t* out, int32_t n, const float* input, const StringCoeffs& to,
-                                                  const StringCoeffs& from, float* line, StringState& state,
-                                                  bool excited, bool cancels_dc) {
+[[gnu::noinline]] inline float render_string_wide(int32_t* out, int32_t n, const OutputLevel& level, const float* input,
+                                                  const StringCoeffs& to, const StringCoeffs& from, float* line,
+                                                  StringState& state, bool excited, bool cancels_dc) {
 	// (not const: GetLane() needs it so)
 	Argon<float> taps = Argon<float>::Load(from.taps.data());
 	const Argon<float> glide = string_glide(n, to, from);
 	// The excitation's area coming back out (cancel_dc())
 	const Argon<float> dc{cancels_dc ? cancel_dc(input, n, to, state, excited) : 0.f};
+	// The output's level, stepped before each four it scales
+	Argon<float> scale{level.start};
+	const Argon<float> scale_step{level.step};
 	Argon<float> highest{-1e30f};
 	Argon<float> lowest{1e30f};
 	uint32_t write = state.write;
@@ -586,8 +592,10 @@ struct FourAllpass {
 		second = second + Argon<float>::Load(x + 4);
 		store_ring(line, first, write);
 		store_ring(line, second, ring_wrap(write + 4));
-		emit_string(first, o, highest, lowest);
-		emit_string(second, o + 4, highest, lowest);
+		const Argon<float> first_scale = scale + scale_step;
+		scale = first_scale + scale_step;
+		emit_string(first, first_scale, o, highest, lowest);
+		emit_string(second, scale, o + 4, highest, lowest);
 		write = ring_wrap(write + 8);
 	}
 	finish_string(state, n, true, allpass, allpass2);
@@ -598,7 +606,8 @@ struct FourAllpass {
 ///
 /// Those are notes above 4.9 kHz. It takes what render_string_wide() takes and does the same sums in the same order.
 /// The loudest sample it returns takes in the up to 3 samples past @p n that its last loop works out.
-[[gnu::noinline]] inline float render_string_narrow(int32_t* out, int32_t n, const float* input, const StringCoeffs& to,
+[[gnu::noinline]] inline float render_string_narrow(int32_t* out, int32_t n, const OutputLevel& level,
+                                                    const float* input, const StringCoeffs& to,
                                                     const StringCoeffs& from, float* line, StringState& state,
                                                     bool excited, bool cancels_dc) {
 	// (not const: GetLane() needs it so)
@@ -606,6 +615,9 @@ struct FourAllpass {
 	const Argon<float> glide = string_glide(n, to, from);
 	// The excitation's area coming back out (cancel_dc())
 	const Argon<float> dc{cancels_dc ? cancel_dc(input, n, to, state, excited) : 0.f};
+	// The output's level, stepped before each four it scales
+	Argon<float> scale{level.start};
+	const Argon<float> scale_step{level.step};
 	Argon<float> highest{-1e30f};
 	Argon<float> lowest{1e30f};
 	uint32_t write = state.write;
@@ -629,7 +641,8 @@ struct FourAllpass {
 		y = allpass2.run(y, allpass2.mix(y));
 		y = y + Argon<float>::Load(input + (4 * i));
 		store_ring(line, y, write);
-		emit_string(y, out + (4 * i), highest, lowest);
+		scale = scale + scale_step;
+		emit_string(y, scale, out + (4 * i), highest, lowest);
 		write = ring_wrap(write + 4);
 	}
 	finish_string(state, n, false, allpass, allpass2);

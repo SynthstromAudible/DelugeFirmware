@@ -82,6 +82,22 @@ inline constexpr float kStretchFloor = 0.000578f;
 	return neon::reciprocal<2>(Argon<float>{x}).GetLane<0>();
 }
 
+/// A resonator's output level across a block (SourceSetup::level). The four samples [4k, 4k + 4) are scaled by
+/// start + step·(k + 1), so the four holding the block's last sample are at its target, as string.h's string_glide()
+/// steps a string's taps
+struct OutputLevel {
+	float start; ///< The level the block steps on from: the last block's target
+	float step;  ///< What the level moves by every four samples
+};
+
+/// The level stepping from @p from to @p to over a block of @p n samples (n > 0). A @p from below 0, a source's first
+/// block, starts at @p to. The step is exactly 0 when it starts at @p to
+[[gnu::always_inline]] inline OutputLevel ramp_level(float from, float to, int32_t n) {
+	const float start = is_negative_bits(from) ? to : from;
+	const auto steps = static_cast<float>((n + 3) / 4);
+	return {.start = start, .step = (to - start) * reciprocal_lane(steps)};
+}
+
 /// The longest T60's decay rate, undamped: log2(1000) over 8 s in samples. It is decay_rate()'s rate at no damping,
 /// near enough. decay_rate() holds the damping to at least 1e-12, which is 1e-6 up the menu, so its rate there is about
 /// 2^(4e-6) times this

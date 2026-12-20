@@ -333,6 +333,75 @@ describe physical_part(
 		        drum.render(32, 32);
 		        expect(engine::testing::coefficient_cache_stats().modal_ratio_recomputes).to_equal(2u);
 	        });
+
+	    context(
+	        "physical_level: a resonator's output level", _ {
+		        it(
+		            "scales a resonator by its level", _ {
+			            // At the typical gain, so neither render saturates; its peak, its quiet and its stretch are
+			            // measured on the resonator's own samples, so both ring on alike
+			            for (const Resonator resonator : {Resonator::STRING, Resonator::BAR}) {
+				            Voice full{Exciter::STRIKE, resonator, 220., 0.25f, 0.5f};
+				            Voice half{Exciter::STRIKE, resonator, 220., 0.25f, 0.5f};
+				            full.setup.level = 1.f;
+				            half.setup.level = 0.5f;
+				            const std::vector<double> a = full.render(4410, 128, kTypicalGain);
+				            const std::vector<double> b = half.render(4410, 128, kTypicalGain);
+				            double furthest = 0.;
+				            for (size_t i = 0; i < a.size(); i++) {
+					            furthest = std::max(furthest, std::abs(b[i] - (a[i] * 0.5)));
+				            }
+				            expect(peak(a)).to_be_between(1e-3, 0.99);
+				            expect(furthest <= 0x1p-31).to_be_true();
+			            }
+		            });
+
+		        it(
+		            "keeps ringing while its level is 0", _ {
+			            Voice voice{Exciter::STRIKE, Resonator::BAR, 220., 0.25f, 0.5f};
+			            voice.setup.level = 0.f;
+			            const std::vector<double> silent = voice.render(2205);
+			            voice.setup.level = 1.f;
+			            const std::vector<double> heard = voice.render(2205);
+			            expect(peak(silent)).to_equal(0.);
+			            expect(peak(heard)).to_be_greater_than(1e-3);
+			            expect(voice.state.resonator.quiet).to_be_false();
+		            });
+
+		        it(
+		            "ramps the level with no step at block edges", _ {
+			            // The reference rings on at level 1; the other's level falls 1 → 0 over 40 blocks of 17, each
+			            // block's four samples at a time stepping from the last block's level to its own (common.h's
+			            // OutputLevel)
+			            Voice voice{Exciter::STRIKE, Resonator::BELL, 220., 0.f, 0.5f};
+			            voice.setup.level = 1.f;
+			            voice.render(4410, 128, kTypicalGain);
+			            Voice reference{voice};
+			            constexpr int kBlock = 17;
+			            constexpr int kBlocks = 40;
+			            const auto target = [](int block) {
+				            return 1.f - (static_cast<float>(block + 1) / static_cast<float>(kBlocks));
+			            };
+			            const std::vector<double> ref = reference.render(kBlock * kBlocks, kBlock, kTypicalGain);
+			            const std::vector<double> out =
+			                voice.render(kBlock * kBlocks, kBlock, kTypicalGain, false,
+			                             [&](Voice& v, int done) { v.setup.level = target(done / kBlock); });
+			            bool within = true;
+			            for (int i = 0; i < kBlock * kBlocks; i++) {
+				            const int block = i / kBlock;
+				            const double from = block == 0 ? 1. : static_cast<double>(target(block - 1));
+				            const double to = static_cast<double>(target(block));
+				            const double step = (to - from) / static_cast<double>((kBlock + 3) / 4);
+				            const double level = from + (step * static_cast<double>(((i % kBlock) / 4) + 1));
+				            const auto j = static_cast<size_t>(i);
+				            within =
+				                within
+				                && std::abs(out[j] - (ref[j] * level)) <= (2. * 0x1p-31) + (1e-6 * std::abs(ref[j]));
+			            }
+			            expect(peak(ref)).to_be_between(1e-3, 0.99);
+			            expect(within).to_be_true();
+		            });
+	        });
     });
 
 CPPSPEC_SPEC(physical_part)

@@ -58,6 +58,10 @@ struct SourceSetup {
 	/// Colour is its damping, 0 to 1: a string's darker as it's damped. Shape is a string's stiffness, string.h's
 	/// kMaxStringStiffness at 1, or a modal one's structure, 0 to 1
 	SourceParams resonator_params;
+	/// The resonator's output level, 0 to 1, at the block's end. It steps there from the last block's, four samples at
+	/// a time (common.h's OutputLevel). Its peak and its quiet are measured before it's scaled, so at 0 it rings on
+	/// unheard. An exciter with no resonator isn't scaled
+	float level;
 	/// The exciter's level in Q31 units (as analog::OscillatorSetup::gain), its start and end averaged for the block: a
 	/// resonator carries on ringing after it's gone to 0
 	analog::BlockParams::Ramp gain;

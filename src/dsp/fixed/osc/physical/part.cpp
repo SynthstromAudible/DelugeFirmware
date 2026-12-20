@@ -698,7 +698,8 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 ///
 /// The string is pulled sharp by how loud it is, and its taps glide from the last block's to this block's. What goes in
 /// is combed for where it's struck along the string. The block's level says when the string has gone quiet. While its
-/// energy is followed, that energy sets its stretch for the next block.
+/// energy is followed, that energy sets its stretch for the next block. Its output steps from the last block's output
+/// level to this one's (common.h's OutputLevel).
 ///
 /// @param excitation The exciter's block. Its bandwidth sets the comb's make-up. The comb writes into its samples.
 [[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup,
@@ -756,13 +757,17 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	}
 	// Its peak says when it's quiet
 	float loudest = 0.f;
-	// One run of the block, its taps stepping from from's to to's
+	const OutputLevel level = ramp_level(resonator.output_level, setup.level, n);
+	// One run of the block, its taps stepping from from's to to's. Its output level takes up the block's where the run
+	// starts, on a multiple of 8
 	const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from) {
+		const OutputLevel run_level{.start = level.start + (level.step * static_cast<float>(offset / 4)),
+		                            .step = level.step};
 		return to.period >= kMinWideStringPeriod
-		           ? render_string_wide(out + offset, length, excitation.samples + offset, to, from, setup.line, string,
-		                                excitation.written, !combed)
-		           : render_string_narrow(out + offset, length, excitation.samples + offset, to, from, setup.line,
-		                                  string, excitation.written, !combed);
+		           ? render_string_wide(out + offset, length, run_level, excitation.samples + offset, to, from,
+		                                setup.line, string, excitation.written, !combed)
+		           : render_string_narrow(out + offset, length, run_level, excitation.samples + offset, to, from,
+		                                  setup.line, string, excitation.written, !combed);
 	};
 	if (glides == 0) {
 		// No glide: its taps at both ends, so they step by exactly 0
@@ -772,6 +777,7 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 		const StringRun& run = runs[r];
 		loudest = std::max(loudest, play(run.start, run.length, run.to, run.from));
 	}
+	resonator.output_level = setup.level;
 	// Its samples, all clean, and everything else n further back
 	string.clean = std::min<uint32_t>(string.clean + static_cast<uint32_t>(n), kStringLength);
 	measure(resonator, loudest, input, n, coeffs.loop_samples);
@@ -791,7 +797,7 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 ///
 /// A drum's modes are pulled sharp by how loud they ring. A bar's and a bell's never are, nor any driven by noise
 /// (pitch_drop()). The modes' coefficients come from the source's cache. The block's level says when the modes have
-/// gone quiet.
+/// gone quiet. Its output steps from the last block's output level to this one's (common.h's OutputLevel).
 ///
 /// @param excitation The exciter's block. Its bandwidth sets the modes' input weights.
 [[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup,
@@ -802,13 +808,15 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	const float depth = pitch_drop(setup.resonator, setup.exciter);
 	const uint32_t at_rest = analog::ratio_increment(setup.increment, setup.ratio);
 	const uint32_t increment = stretched_increment(at_rest, depth, resonator);
+	const OutputLevel level = ramp_level(resonator.output_level, setup.level, n);
 	const ModalCoeffs coeffs =
 	    cached_modal_coeffs(state, setup.resonator, increment, params.colour, params.shape,
 	                        strike_position(setup.exciter_params.shape), excitation.bandwidth, excitation.written);
-	const float loudest = render_modal(out, n, excitation.samples, coeffs, resonator.modal);
+	const float loudest = render_modal(out, n, level, excitation.samples, coeffs, resonator.modal);
 	if (depth > 0.f) {
 		modal_stretch(coeffs, resonator, depth, at_rest);
 	}
+	resonator.output_level = setup.level;
 	measure(resonator, loudest, excitation.written, n);
 }
 

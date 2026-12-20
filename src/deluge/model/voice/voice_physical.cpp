@@ -135,6 +135,7 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 		    .exciter_params = {exciter.timbre, exciter.colour, exciter.shape},
 		    .ratio = endpoints.ratios[s],
 		    .resonator_params = {resonator.timbre, resonator.colour, resonator.shape},
+		    .level = 1.f,
 		    .gain = gains[s],
 		    .state = nullptr,
 		    .line = nullptr,
