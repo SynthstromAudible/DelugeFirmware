@@ -276,6 +276,7 @@ builds only `golden-vt-render`.
 | rig-lock | unit | script | unit | gate | one run at a time holds the rig, every tool that opens it is refused or waits, and a holder that dies lets go | tooling | pr | tooling | ~6s |
 | ui-flows-tool | unit | script | unit | gate | ui_flows plays a flow on the host app, delugemu or the rig through the same steps and compares two runs snapshot by snapshot | tooling | pr | tooling | ~1s |
 | deluge-jlink | unit | script | unit | gate | deluge_jlink loads through the app-loader's menu in one gdb session: trace-pin preflight, hold diagnosis, refusal codes, staged paints | tooling | pr | tooling | ~1s |
+| sysex-events | unit | script | unit | gate | the MIDI debug cable's messages: event frames unpacked 8 to 7, and the enable and level commands' bytes | tooling | pr | tooling | ~1s |
 | probe-load | unit | script | unit | gate | a probe load holds the loader before it writes, stages SRAM through the mirror, launches last and reads the loader's answer, also through deluge_run | tooling | pr | tooling | ~1s |
 | rig-flash | unit | script | unit | gate | the probe flash-writer backs up first, never over a backup, checks the trace pins, writes the request last, never writes stage-0, and resets via nRESET | tooling | pr | tooling | ~1s |
 | rig-settings | unit | script | unit | gate | the probe settings tool backs up the settings sector first, writes the request last, never writes flash itself and reads every write back | tooling | pr | tooling | ~1s |

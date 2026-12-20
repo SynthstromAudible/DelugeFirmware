@@ -2895,6 +2895,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_jlink"]
 
 [[harness]]
+name = "sysex-events"
+template = "unittest"
+path = "tools"
+gates = "the MIDI debug cable's messages: event frames unpacked 8 to 7, and the enable and level commands' bytes"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_sysex_events"]
+
+[[harness]]
 name = "probe-load"
 template = "unittest"
 path = "tools"

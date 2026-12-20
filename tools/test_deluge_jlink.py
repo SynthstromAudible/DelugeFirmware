@@ -405,6 +405,20 @@ class RunDecodesTests(unittest.TestCase):
     def events(*objs):
         return FakeSocket(["".join(json.dumps(o) + "\n" for o in objs).encode()])
 
+    def test_a_drain_announcement_is_warned_about(self):
+        drain = {
+            "t": 0.1,
+            "kind": "log",
+            "event": "EVENTS-DRAIN",
+            "fields": {"on": True},
+            "display": "EVENTS-DRAIN on=true",
+        }
+        _, res, _ = self.run_with([self.events(drain)])
+        self.assertTrue(
+            any("MIDI debug cable" in line for line in res["probe_log"]),
+            res["probe_log"],
+        )
+
     def test_the_link_is_opened_for_json_events(self):
         _, _, made = self.run_with([FakeSocket([b"parked\n"])])
         self.assertTrue(made[0].json)

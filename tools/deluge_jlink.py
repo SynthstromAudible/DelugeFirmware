@@ -258,6 +258,10 @@ def parse_level(text: str) -> tuple[str, str]:
     return name, level
 
 
+# What a capture says when the device starts draining its ring to the MIDI debug cable: the cable then takes frames
+# the probe would have read.
+DRAIN_WARNING = "deluge_jlink: the MIDI debug cable is draining the event ring: this capture misses what the cable takes"
+
 # Seconds between level lines: RTT down 0 holds about two, and the device reads it every 50 ms.
 LEVEL_SPACING_S = 0.2
 
@@ -747,6 +751,8 @@ def run(args: argparse.Namespace) -> int:
                     answer = deluge_events.level_answer(event)
                     if answer and answer[0] in by_hash:
                         res.levels[by_hash[answer[0]]] = answer[1]
+                    if name == "EVENTS-DRAIN" and event.get("fields", {}).get("on"):
+                        res.probe_log.append(DRAIN_WARNING)
                 elif RTT_NOISE.match(line):
                     res.probe_log.append(line)
                     continue
