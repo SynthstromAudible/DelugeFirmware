@@ -93,8 +93,8 @@ extern "C" void deluge_contract_emit_scan(const std::uint32_t* pcs, std::size_t 
 
 // The site argument is the id cut to 32 bits; a 64-bit host's record address is read whole from the body instead.
 // The lr and sp arguments are cut to 32 bits; the host's trace comes from its own unwind instead.
-extern "C" [[noreturn]] void deluge_contract_violated(const std::uint8_t* body, std::size_t len, std::uint32_t /*site*/,
-                                                      std::uint32_t /*lr*/, std::uint32_t /*sp*/) {
+extern "C" void deluge_contract_violated(const std::uint8_t* body, std::size_t len, std::uint32_t /*site*/,
+                                         std::uint32_t /*lr*/, std::uint32_t /*sp*/) {
 	const auto [id, args] = deluge::contract::split_site({body, len});
 	std::string text = deluge::contract::render(reinterpret_cast<const DelugeEventsSite*>(id), args);
 	if (deluge::contract::expected_depth() > 0) {
@@ -103,6 +103,6 @@ extern "C" [[noreturn]] void deluge_contract_violated(const std::uint8_t* body, 
 	deluge::contract::halt(text);
 }
 
-extern "C" [[noreturn]] void deluge_contract_halt(const DelugeContractHalt* halt) {
+extern "C" void deluge_contract_halt(const DelugeContractHalt* halt) {
 	deluge::contract::halt(std::format("site {:#x}", halt->site));
 }

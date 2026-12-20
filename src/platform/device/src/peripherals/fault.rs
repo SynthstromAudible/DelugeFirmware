@@ -18,8 +18,11 @@ use crate::sys::DelugeFaultRanges;
 ///
 /// The pattern is at most 393 bytes (9 column-pair selects plus 8 pairs × 16 pads × 3 colour
 /// bytes), so this never wraps. Static, because a fault handler cannot allocate.
+#[cfg(target_os = "none")]
 const STAGE_CAP: usize = 512;
+#[cfg(target_os = "none")]
 static mut STAGE: [u8; STAGE_CAP] = [0; STAGE_CAP];
+#[cfg(target_os = "none")]
 static mut STAGED: usize = 0;
 
 /// Writes the code and stack bounds the reporter uses to classify fault-time pointers.
@@ -151,6 +154,33 @@ pub extern "C" fn deluge_fault_pad_flush() {
         }
     });
 }
+
+/// A host build has no code or stack ranges to classify: every pointer is neither, so the report scans nothing.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_fault_ranges(out: *mut DelugeFaultRanges) {
+    if !out.is_null() {
+        // SAFETY: `out` is non-null and caller-owned.
+        unsafe { out.write(core::mem::zeroed()) };
+    }
+}
+
+/// A host build takes no data aborts.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_fault_data_address() -> usize {
+    0
+}
+
+/// A host build has no pads: the report's bytes go nowhere.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_fault_pad_write(_byte: u8) {}
+
+/// A host build has no pads to flush to.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_fault_pad_flush() {}
 
 abi_pin!(
     deluge_fault_data_address,

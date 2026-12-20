@@ -57,7 +57,7 @@ extern "C" void deluge_contract_emit_scan(const std::uint32_t* pcs, std::size_t 
 	emit_pcs({pcs, count}, true);
 }
 
-extern "C" [[noreturn]] void deluge_contract_halt(const DelugeContractHalt* halt) noexcept {
+extern "C" void deluge_contract_halt(const DelugeContractHalt* halt) noexcept {
 	if (!halting().exchange(true, std::memory_order_acq_rel)) {
 		if (const DelugeContractHook hook = hook_slot().load(std::memory_order_acquire); hook != nullptr) {
 			hook(halt);
@@ -69,8 +69,8 @@ extern "C" [[noreturn]] void deluge_contract_halt(const DelugeContractHalt* halt
 	deluge_halt();
 }
 
-extern "C" [[noreturn]] void deluge_contract_violated(const std::uint8_t* body, std::size_t len, std::uint32_t site,
-                                                      std::uint32_t lr, std::uint32_t sp) noexcept {
+extern "C" void deluge_contract_violated(const std::uint8_t* body, std::size_t len, std::uint32_t site,
+                                         std::uint32_t lr, std::uint32_t sp) noexcept {
 	// Straight to the ring: no runtime level gates a violation.
 	deluge_trace_emit(body, len);
 	deluge_contract_emit_backtrace();

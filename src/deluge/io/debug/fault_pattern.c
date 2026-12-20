@@ -61,6 +61,7 @@
 #include "base/panic.h"
 #include "deluge_base_contract.h"
 #include "deluge_base_events.h"
+#include "libdeluge/audio_io.h"
 #include "libdeluge/build_identity.h" // the commit, stamped into the crash dump
 #include "libdeluge/fault.h"
 #include <stddef.h>
@@ -314,6 +315,8 @@ extern void rza1_cpu_fault_report(uint32_t fault_pc, DelugeCpuFault fault_type, 
 	static bool reporting = false;
 	if (!reporting) {
 		reporting = true;
+		// Silence first: drawing takes milliseconds, and the codec would loop the last block meanwhile.
+		deluge_audio_fade_out();
 		deluge_fault_pattern_draw(fault_pc, fault_type, sys_lr, sys_sp);
 		// The stream's copy of the call chain: a fault cannot unwind from its saved registers, so it is the scan's,
 		// whole, after the fault's own PC and the interrupted code's LR.

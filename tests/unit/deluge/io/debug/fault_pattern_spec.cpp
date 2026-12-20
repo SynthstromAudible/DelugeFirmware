@@ -179,6 +179,9 @@ void deluge_fault_pad_write(uint8_t byte) noexcept {
 	sent.push_back(byte);
 }
 
+// The fault report fades the codec first; the recording board has none.
+void deluge_audio_fade_out() noexcept {
+}
 void deluge_fault_pad_flush() noexcept {
 	flushes++;
 }

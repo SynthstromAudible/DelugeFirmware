@@ -18,6 +18,7 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
+#include "libdeluge/tier.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/shell/scene.h"
 
@@ -78,6 +79,8 @@ struct QuietDisplay final : deluge::hid::Display {
 	void popupTextTemporary(char const* /*text*/, PopupType /*type*/) override {}
 	void cancelPopup() override {}
 	void freezeWithError(char const* text) override { deluge::test::note_freeze(text); }
+	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
+	}
 	void displayError(Error /*error*/) override {}
 	void removeWorkingAnimation() override {}
 	void displayLoadingAnimationText(char const* /*text*/, bool /*delayed*/, bool /*transparent*/) override {}
@@ -230,6 +233,8 @@ private:
 			capture_->add(PopupEvent::Kind::FREEZE, text != nullptr ? text : "", PopupEvent::Route::DISPLAY);
 			deluge::test::note_freeze(text);
 		}
+		void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/,
+		              DelugeTier /*context*/) override {}
 		void displayError(Error error) override {
 			shown_ = PopupType::GENERAL;
 			capture_->add(PopupEvent::Kind::ERROR_CODE, std::to_string(static_cast<int32_t>(error)),

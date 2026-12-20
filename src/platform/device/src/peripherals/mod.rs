@@ -7,7 +7,8 @@ pub mod control;
 #[cfg(target_os = "none")]
 pub(crate) mod cv_gate;
 pub mod display;
-#[cfg(target_os = "none")]
+// Wherever the app links (the host app too, with no pads and nothing to scan): its halt hook reaches the pad report.
+#[cfg(has_app)]
 pub(crate) mod fault;
 pub(crate) mod flash;
 pub mod hosted_midi;

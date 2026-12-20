@@ -32,12 +32,13 @@
 #else
 #define DELUGE_CONTRACT_NOEXCEPT noexcept
 #endif
-#define DELUGE_CONTRACT_NORETURN [[noreturn]]
 extern "C" {
 #else
 #define DELUGE_CONTRACT_NOEXCEPT
-#define DELUGE_CONTRACT_NORETURN _Noreturn
 #endif
+/// Marks a function that never returns. The GNU spelling, in C and C++ alike: bindgen reads it from the function type
+/// and binds the function as `-> !`.
+#define DELUGE_CONTRACT_NORETURN __attribute__((noreturn))
 
 /// What the halt hook is told about the violation.
 typedef struct DelugeContractHalt {

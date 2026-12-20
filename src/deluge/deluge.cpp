@@ -33,6 +33,7 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
+#include "hid/display/halt_hook.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
@@ -593,6 +594,8 @@ void registerJobs() {
 // One-time bring-up: everything up to (but not including) registering the tasks.
 static void deluge_boot(const DelugeBoard* board) {
 	(void)board;
+	// Before anything that can check: from here a violation fades, reports and shows its site.
+	deluge::hid::display::install_halt_hook();
 
 	if (!deluge_board_probe_oled()) {
 		// This firmware does not support 7-segment hardware. Tell the user and stop,

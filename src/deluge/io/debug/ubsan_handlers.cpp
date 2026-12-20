@@ -25,6 +25,9 @@
 
 #include "io/debug/log.h"
 import std.compat;
+import deluge.base.contract;
+
+using deluge::contract::operator""_f;
 
 namespace {
 // Every __ubsan_handle_* "data" argument begins with a SourceLocation, so we can recover file:line:col by treating the
@@ -43,8 +46,11 @@ struct SourceLocation {
 	else {
 		D_PRINTLN("UBSAN: %s (no source location)", kind);
 	}
-	FREEZE_WITH_ERROR("UBSN");
-	while (true) {} // FREEZE_WITH_ERROR does not return, but keep the [[noreturn]] contract explicit
+	if (loc != nullptr && loc->filename != nullptr) {
+		deluge::contract::fail("UBSN {} at {}:{}:{}"_f, kind, deluge::site::capped<40>(loc->filename), loc->line,
+		                       loc->column);
+	}
+	deluge::contract::fail("UBSN {}"_f, kind);
 }
 } // namespace
 

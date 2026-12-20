@@ -129,6 +129,26 @@ pub extern "C" fn deluge_display_init() {
     log::info!("deluge-rust: deluge_display_init (OLED init runs in oled_render task)");
 }
 
+/// Draws a framebuffer synchronously, bypassing the render task, and returns: the halt screen. A no-op until the
+/// panel is initialised, and on host.
+///
+/// # Safety
+///
+/// `pixels` must be valid for reads of [`oled::FRAME_BYTES`] bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deluge_display_draw_now(pixels: *const u8) {
+    let mut fb = oled::FrameBuffer::new();
+    // SAFETY: the caller passes a full-framebuffer pointer.
+    unsafe {
+        let src = core::slice::from_raw_parts(pixels, oled::FRAME_BYTES);
+        fb.pages.as_flattened_mut().copy_from_slice(src);
+    }
+    // draw_blocking is a no-op until oled::init() has run (checks INITIALISED). It takes RSPI0 without the bus lock,
+    // so it needs interrupts masked: a halt from a task leaves them on, and the output timer's interrupt would find the
+    // lock free and clock a CV word into the selected panel (`cv_gate::try_cv_set_now`).
+    critical_section::with(|_| oled::draw_blocking(&fb));
+}
+
 /// Draws a framebuffer synchronously, bypassing the render task, then blocks until the user
 /// presses the select knob. On host, aborts the process instead.
 ///
@@ -149,18 +169,10 @@ pub unsafe extern "C" fn deluge_display_freeze(pixels: *const u8) {
     #[cfg_attr(not(target_os = "none"), allow(dead_code))]
     const PIC_NEXT_PAD_OFF: u8 = 252;
 
-    let mut fb = oled::FrameBuffer::new();
-    // SAFETY: the caller passes a full-framebuffer pointer.
-    unsafe {
-        let src = core::slice::from_raw_parts(pixels, oled::FRAME_BYTES);
-        fb.pages.as_flattened_mut().copy_from_slice(src);
-        // draw_blocking is a no-op until oled::init() has run (checks INITIALISED). It takes RSPI0
-        // without the bus lock, so it needs interrupts masked: a freeze from a task leaves them on,
-        // and the output timer's interrupt would find the lock free and clock a CV word into the
-        // selected panel (`cv_gate::try_cv_set_now`). Masked for the draw only; the wait below
-        // reads the receive ring, which its DMA fills with interrupts masked or not.
-        critical_section::with(|_| oled::draw_blocking(&fb));
-    }
+    // The draw masks interrupts for itself only; the wait below reads the receive ring, which its DMA fills with
+    // interrupts masked or not.
+    // SAFETY: the caller's bound.
+    unsafe { deluge_display_draw_now(pixels) };
 
     // The PIC's receive DMA keeps filling its ring with no interrupt or task, so polling it works
     // from a fault context. Releases carry the press's code after PIC_NEXT_PAD_OFF; skipping them
@@ -206,6 +218,7 @@ abi_pin!(
     deluge_display_blit_oled,
     deluge_display_blit_oled_n,
     deluge_display_busy_n,
+    deluge_display_draw_now,
     deluge_display_freeze,
     deluge_display_init,
 );

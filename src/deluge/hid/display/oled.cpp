@@ -25,6 +25,7 @@
 #include "gui/l10n/error_messages.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/display.h"
+#include "hid/display/halt_screen.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h"
@@ -32,6 +33,7 @@
 #include "io/debug/log.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/display.h"
+#include "libdeluge/tier.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
@@ -1244,6 +1246,16 @@ void OLED::freezeWithError(char const* text) {
 
 	clearMainImage();
 	OLED::popupText("Operation resumed. Save to new file then reboot.", false, PopupType::GENERAL);
+}
+
+void OLED::showHalt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context) {
+	OLED::clearMainImage();
+	int32_t yPixel = OLED_MAIN_TOPMOST_PIXEL;
+	for (const auto& line : halt_lines(site, build_id, context)) {
+		main.drawString(line.data(), 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
+		yPixel += kTextSpacingY;
+	}
+	deluge_display_draw_now(reinterpret_cast<const std::uint8_t*>(&OLED::main.hackGetImageStore()[0][0]));
 }
 
 void OLED::displayError(Error error) {

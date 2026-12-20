@@ -3,6 +3,7 @@
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "hid/display/display.h"
+#include "libdeluge/tier.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +31,9 @@ public:
 	void freezeWithError(char const* text) override {
 		std::cout << text << std::endl;
 		deluge::test::note_freeze(text);
+	}
+	// Host builds never halt through the hook: a violation aborts, or throws inside an ExpectViolation scope.
+	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
 	}
 	void displayError(Error error) override { deluge::test::lastDisplayedError = error; }
 
