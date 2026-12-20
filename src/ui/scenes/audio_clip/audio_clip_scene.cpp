@@ -251,6 +251,10 @@ bool AudioClipScene::on_enter(const SceneId& id) {
 	// Nor a slide: the view opens settled, with nothing on the pads yet to slide from.
 	finish_slides();
 	slides_.forget();
+	// Nor a scroll: legacy's `renderOLED` on opening set the name's side-scrollers up afresh, so a name too wide starts
+	// at its start and pauses, whatever the last visit left.
+	name_scroll_ = {};
+	info_scroll_ = {};
 	focus_regained();
 	return true;
 }
