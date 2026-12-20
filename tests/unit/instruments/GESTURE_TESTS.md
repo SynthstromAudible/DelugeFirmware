@@ -284,38 +284,29 @@ CI's default seeds stop at 200.
 
 ## Status
 
-As of 18 December 2026.
+As of 20 December 2026.
 
 ### What this branch holds
 
 `test/fuzzer` is upstream's `main`, which has #5425's parameter layers, #5478's recording fixes (finding 7 among
 them, and the bugs `docs/dev/sequencing.md` describes), #5465's arranger fixes, which the first gesture searches found,
-and the fixes of #5470 (findings 9 and 10), #5471 (11), #5484 (16) and #5485 (1), with, in this order:
+and the fixes of #5470 (findings 9 and 10), #5471 (11), #5484 (16), #5485 (1) and #5464 (8, 12 and 13), and #5499's
+held notes' knob region and whole-loop automation, with, in this order:
 
 1. the gesture tests and the fuzzers;
-2. #5464, a drum's menu after AFFECT ENTIRE (finding 8) and the song's menu with no clip entered (13);
-3. the session view's and the arranger's automation view's gestures, which the default seeds pass only with the fixes
+2. the session view's and the arranger's automation view's gestures, which the default seeds pass only with the fixes
    above;
-4. `Fix-automation-divisions-by-zero`, not yet a pull request: shortening a clip whose shifted automation starts after
+3. `Fix-automation-divisions-by-zero`, not yet a pull request: shortening a clip whose shifted automation starts after
    its start (finding 4), and shifting the song's automation with nothing arranged (15);
-5. the gestures made on the panel's inputs, with time passing, and the check of the song's automation nodes;
-6. findings 16 and 1 marked fixed, and finding 1's ignored test dropped from `FreezeTests`;
-7. #5486's tests and fixes: finding 6, AFFECT ENTIRE pressed with a drum's route shown; finding 17, a clip changed to
+4. the gestures made on the panel's inputs, with time passing, and the check of the song's automation nodes;
+5. findings 16 and 1 marked fixed, and finding 1's ignored test dropped from `FreezeTests`;
+6. #5486's tests and fixes: finding 6, AFFECT ENTIRE pressed with a drum's route shown; finding 17, a clip changed to
    another output type in the song view; and hardening, a parameter's lookup finding nothing outside its output's
    parameters, and AFFECT ENTIRE resetting the automation editor's selection before it changes the clip's context.
    After finding 6's fix, the Trio and Grain mod FX are given back to the allocator by name, which the leak check
    needs once the search reaches Grain (see "Harness problems to fix"), and the gesture search generates the
    `affectEntire` gesture again;
-8. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active;
-9. #5499: a held note's knob, for a parameter the note can't lock or a MIDI or CV clip's CC, automates the held notes,
-   from the first one's start to the last one's end (a blurred pad's leftmost to its rightmost), written as the
-   automation view's pad writes its step (`ParamCollection::setStepValue()`). It edited the region up to the next note
-   in the row, so a note alone in its row set the parameter for the whole clip. The region follows a lengthened or
-   nudged note, a nudged blurred pad keeping its other notes, and wraps round the loop's end with a note which does.
-   Any region edit covering the whole loop now sets automation, one node holding the value, rather than the clip
-   value, so a route written to zero over it stays; a note placed alone in its row still clears its expression. The
-   clip view's gold knobs' indicators show the values playing when playback starts, and the clip values when it
-   stops, which nothing playing showed them before.
+7. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active;
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.
