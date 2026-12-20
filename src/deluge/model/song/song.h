@@ -454,6 +454,11 @@ public:
 		}
 		return *output.id();
 	}
+	/// Gives @p output, joining the song, an id of its own: a new one when it has none, or when it is not bound to the
+	/// song's model yet and another output's record holds the id it carries (a preset file can name an id, which only
+	/// a song's own outputs should), so two outputs never share a record or a track. A song's read keeps its file's
+	/// ids; adoptOutput() settles an id its file names twice.
+	void claimOutputId(Output& output);
 	/// A new drum id: past every id the counter has seen, and one no drum record of the song holds, so a new drum never
 	/// shares a record with a drum the counter has not passed (a hibernating kit's).
 	uint32_t generateNewDrumId() {
