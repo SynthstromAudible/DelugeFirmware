@@ -239,7 +239,7 @@ TEST(PhysicalVoiceMemoryTests, HeldNoteSwitchedToStringGetsAPooledLine) {
 	PhysicalVoiceMemory memory;
 	CHECK_EQUAL(1, memory.prepare(noStrings()));
 	CHECK(memory.line(0, 0) == nullptr);
-	memory.source(0, 0).resonator.string.clean = 99; // as a modal resonator could have left it
+	memory.source(0, 0).resonator.string.clean = 99; // as a line attached before could have left it
 	topUpPools();
 	const size_t attempts = parameter_test::allocationAttempts();
 

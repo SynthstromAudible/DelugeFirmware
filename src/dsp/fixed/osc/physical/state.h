@@ -182,7 +182,7 @@ struct StringState {
 	float allpass;
 	/// The same for its second allpass (stiff_loop(): a low string's), 0 while it has none
 	float allpass2;
-	/// Its strike-position comb's
+	/// The string's strike-position comb's state
 	CombState comb;
 };
 
