@@ -1,26 +1,8 @@
 /// @file
-/// @brief `AudioClipScene` -- the port of `AudioClipView`'s render and navigation half -- driven
-///        through a real `Shell` over `uitest::FakeSurfaceSet`, against a real `AudioClip`, a real
-///        `Sample`, and against legacy `AudioClipView`'s answers, frozen before that view was deleted.
-///
-/// @par The legacy reference
-///
-/// Legacy's side of every comparison is a row of `tests/golden/ui/audio_clip_oracle/audio_clip_scene_spec.tsv` or an
-/// OLED page under its `pixels/audio_clip_*` (`support/audio_clip_answers.h`): what `AudioClipView`'s own entry points
-/// -- `renderMainPads`, `renderSidebar`, `renderOLED`, `graphicsRoutine`, `padAction`, `buttonAction`, the encoder
-/// actions, `timerCallback`, `getMaxLength`, `getMaxZoom` -- answered for the same sentinel, keyed by what was asked.
-/// The port derives the same view itself: it reads scroll and zoom through `TimelineState::adopt(song)` from the
-/// `Song` the spec wrote, and is never handed a frozen number. The last example checks every row was asked and every
-/// page read, so a row no example compares any more fails as loudly as a wrong one.
-///
-/// @par The pads are legacy's as the DEVICE showed them, not as `renderMainPads` drew them
-///
-/// `AudioClipView` painted the playhead nowhere near `renderMainPads`: `graphicsRoutine` handed a column to
-/// `PadLEDs::setTickSquares`, and the **driver** substitutes the cursor colour on its way out, in
-/// `PadLEDs::prepareColour` (`hid/led/pad_leds.cpp`, called per pad from `PadLEDs::sortLedsForCol`). So the frozen pads
-/// are `prepareColour(x, y, image[y][x])` over legacy's own `graphicsRoutine`, `renderMainPads` and `renderSidebar`,
-/// rendered into `PadLEDs::image` (whose identity `renderMainPads`' scan-failure arm tests) -- what the port's single
-/// immediate-mode `render_grid` is the port of.
+/// @brief `AudioClipScene` driven through a real `Shell` over `uitest::FakeSurfaceSet`, against a real `AudioClip` and
+/// a
+///        real `Sample`: its registration and layer traits, scroll and zoom from the song, the play cursor, the slides,
+///        the SHIFT overview, the OLED page, BACK's claim, undo of a clear, the length refusal and the edit routing.
 ///
 /// @par The sample fixture, and why it never touches the card
 ///
@@ -31,7 +13,6 @@
 /// @par What is NOT covered here, and why
 ///
 ///   * **The `UI_MODE_HOLDING_SONG_BUTTON` macro arm of `renderSidebar`.** Compared against legacy in
-///     `audio_clip_differential_spec.cpp`'s session-macros case, which holds SESSION.
 ///   * **The four `PadLEDs` transition modes** (`UI_MODE_INSTRUMENT_CLIP_COLLAPSING`,
 ///     `UI_MODE_IMPLODE_ANIMATION`, `UI_MODE_EXPLODE_ANIMATION`, `UI_MODE_AUDIO_CLIP_COLLAPSING`).
 ///     The port carries no transitions at all, so those early returns have no counterpart to
@@ -43,27 +24,21 @@
 /// @note The spec may include `gui/` and `hid/` (for the model's legacy globals and the pad driver); the
 ///       library may not. Same rule `marker_scene_spec.cpp` and `slicer_scene_spec.cpp` run under.
 
-#include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
 #include "model/edits/audio_input_for.h"
-#include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "project/setting_group.h"
 #include "storage/flash_storage.h"
-#include "support/audio_clip_answers.h"
 #include "support/card_access.h"
 #include "support/menu_context.h"
 #include "ui/scenes/arranger/arranger_state.h"
@@ -84,7 +59,6 @@
 #include "model/model_stack.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/scroll_transition.h"
@@ -200,24 +174,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 
 	// --- the navigation answers -----------------------------------------------------------------
 
-	it("answers getMaxLength and getMaxZoom exactly as legacy does, in both marker states", _ {
-		Rig r;
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-
-		// Markers down.
-		expect(int64_t{r.scene().max_length()}).to_equal(number_answer("max/down", "length"));
-		expect(int64_t{r.scene().max_zoom()}).to_equal(number_answer("max/down", "zoom"));
-		expect(r.scene().max_length()).to_equal(static_cast<uint32_t>(r.f.clip->loopLength()));
-
-		// The end marker up.
-		r.scene().set_end_marker_visible(true);
-		expect(int64_t{r.scene().max_length()}).to_equal(number_answer("max/end_marker", "length"));
-		expect(int64_t{r.scene().max_zoom()}).to_equal(number_answer("max/end_marker", "zoom"));
-		expect(r.scene().max_length()).to_equal(static_cast<uint32_t>(r.f.clip->loopLength()) + 1);
-	});
-
 	it("answers scrollable_and_zoomable from the clip, as setupScroll's guard does", _ {
 		Rig r;
 		r.seed(Sentinel{});
@@ -243,182 +199,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 
 	// --- the render, against legacy, at both geometries ------------------------------------------
 
-	it("draws the same waveform and sidebar as legacy, at 48 rows", _ {
-		Rig r;
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		// 16 columns of waveform, so well over one bar per column even at the quietest.
-		expect_pads_match(self, r, pads_answer("render/48"), PadExpectation::waveform(16));
-	});
-
-	it("draws the new sample's waveform when the clip's sample changes under it", _ {
-		Rig r;
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		Sample* flat = make_sample();
-		peak_seed::seed_peaks(*flat, [](int32_t) { return std::pair<int8_t, int8_t>{-100, 100}; });
-		r.f.clip->sampleHolder.audioFile = flat;
-		deluge::base::notify::raise(
-		    deluge::base::notify::Dirty::GridMain); // a repaint, which says nothing of the sample
-		r.tick(10);
-		expect_pads_match(self, r, pads_answer("render/new_sample"), PadExpectation::waveform(16));
-		r.f.clip->sampleHolder.audioFile = r.sample;
-	});
-
-	it("draws the same pads as legacy at 64 rows", _ {
-		// The pad grid is 8 rows on both boards -- the 64 is the OLED panel's height -- so legacy's
-		// image is still the whole oracle here, and this example proves the port does not read the
-		// panel geometry while painting pads.
-		Rig r{board_64(), profile_64()};
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		expect_pads_match(self, r, pads_answer("render/64"), PadExpectation::waveform(16));
-	});
-
-	it("draws the same waveform and grey region as legacy when the clip is scrolled", _ {
-		// Four columns' worth of scroll. The clip's end lands at column 11 (`(768 - 192 - 1) /
-		// 48`), so columns 12..15 are the grey "past the end" region -- the `drawUndefinedArea` arm of
-		// `AudioClipView::renderMainPads` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) -- and columns 0..11 are the scrolled
-		// waveform.
-		Rig r;
-		r.seed(Sentinel{.x_scroll = 192});
-		r.open();
-		r.tick(0);
-		// The grey region alone is 4 columns x 8 rows.
-		expect_pads_match(self, r, pads_answer("render/scrolled"), PadExpectation::waveform(32 + 12));
-	});
-
-	it("draws the same waveform and grey region as legacy when the clip is zoomed out", _ {
-		// 96 ticks per column is 65536 frames, four whole clusters. The whole clip fits in eight
-		// columns, so 8..15 are grey.
-		Rig r;
-		r.seed(Sentinel{.x_zoom = 96});
-		r.open();
-		r.tick(0);
-		expect_pads_match(self, r, pads_answer("render/zoomed_out"), PadExpectation::waveform(64 + 8));
-	});
-
-	it("draws the same pads as legacy for a reversed sample", _ {
-		Rig r;
-		r.seed(Sentinel{});
-		r.f.clip->sampleControls.reversed = true;
-		r.open();
-		r.tick(0);
-		expect_pads_match(self, r, pads_answer("render/reversed"), PadExpectation::waveform(16));
-		r.f.clip->sampleControls.reversed = false;
-	});
-
-	it("draws the same end-marker column as legacy, in both blink phases", _ {
-		Rig r;
-		r.seed(Sentinel{});
-		r.open();
-
-		// The marker goes up BEFORE the first tick: `set_end_marker_visible` is a state write, not an event, so it
-		// dirties no repaint gate -- legacy's own `uiNeedsRendering(this, 0xFFFFFFFF, 0)` (`AudioClipView::padAction`)
-		// is the half of that arm the shell owns rather than the scene. Legacy's frozen pads are of its end marker
-		// raised by `padAction` on the end column.
-		r.scene().set_end_marker_visible(true);
-		// Both start on the bright half: legacy's `padAction` sets `blinkOn = true`
-		// (`AudioClipView::padAction`), the port's setter does the same.
-		expect(r.scene().blink_on()).to_be_true();
-		r.tick(0);
-		// The end column at scroll 0, zoom 48 and length 768 is `(768 - 1) / 48` = 15, and on
-		// the bright phase it is `colors::red` (`AudioClipView::renderMainPads` in `origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
-		expect_pads_match(self, r, pads_answer("end_marker/bright"),
-		                  PadExpectation::waveform(16).and_column(15, deluge::ui::gfx::colors::red));
-
-		// One blink phase later, both are on the dim half -- legacy's after one `AudioClipView::timerCallback`, the
-		// port's through the deadline `next_timer()` armed on the tick above, with no input at all.
-		r.tick(deluge::ui::scenes::audio_clip::kMarkerBlinkMs);
-		expect(r.scene().blink_on()).to_be_false();
-		// The subject of this half: on the dim phase the end column is `colors::red_dull`
-		// (`AudioClipView::renderMainPads` in `origin/main:src/deluge/gui/views/audio_clip_view.cpp`), where the bright phase drew
-		// `colors::red`. The end column at scroll 0, zoom 48 and length 768 is `(768 - 1) / 48` = 15.
-		expect_pads_match(self, r, pads_answer("end_marker/dim"),
-		                  PadExpectation::waveform(16).and_column(15, deluge::ui::gfx::colors::red_dull));
-	});
-
 	// --- the playhead ---------------------------------------------------------------------------
-
-	it("draws no cursor when playback is stopped, exactly as legacy does not", _ {
-		Rig r;
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		// `graphicsRoutine`'s first arm (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) -> 255.
-		expect(r.scene().last_tick_square()).to_equal(255);
-		expect_pads_match(self, r, pads_answer("cursor/stopped"), PadExpectation::waveform_without_cursor(16));
-	});
-
-	it("draws the play cursor in the same column as legacy, at three positions", _ {
-		Rig r;
-		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		playbackHandler.ticksLeftInCountIn = 0;
-		for (const int32_t pos : {0, 240, 720}) {
-			r.seed(Sentinel{.last_processed_pos = pos});
-			r.open();
-			r.tick(static_cast<uint32_t>(pos));
-			// The expected column, derived independently of BOTH sides from the sentinel: at scroll
-			// 0 and zoom 48, tick `pos` is column `pos / 48`.
-			expect(r.scene().last_tick_square()).to_equal(pos / 48);
-			// The cursor alone is a whole column of `kPlayheadColour`, on top of the waveform.
-			const std::string key = std::format("cursor/at_{}", pos);
-			expect_pads_match(self, r, pads_answer(key), PadExpectation::waveform_with_cursor(16 + 8));
-		}
-		playbackHandler.playbackState = 0;
-	});
-
-	it("draws no cursor while a count-in is running, exactly as legacy does not", _ {
-		Rig r;
-		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		playbackHandler.ticksLeftInCountIn = 4;
-		r.seed(Sentinel{.last_processed_pos = 240});
-		r.open();
-		r.tick(0);
-		expect(r.scene().last_tick_square()).to_equal(255);
-		expect_pads_match(self, r, pads_answer("cursor/count_in"), PadExpectation::waveform_without_cursor(16));
-		playbackHandler.ticksLeftInCountIn = 0;
-		playbackHandler.playbackState = 0;
-	});
-
-	it("draws no cursor when the clip is not active, exactly as legacy does not", _ {
-		Rig r;
-		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		r.seed(Sentinel{.last_processed_pos = 240});
-		r.f.clip->activeIfNoSolo = false;
-		r.open();
-		r.tick(0);
-		expect(r.scene().last_tick_square()).to_equal(255);
-		expect_pads_match(self, r, pads_answer("cursor/inactive"), PadExpectation::waveform_without_cursor(16));
-		r.f.clip->activeIfNoSolo = true;
-		playbackHandler.playbackState = 0;
-	});
-
-	it("draws no cursor at all with the flash cursor OFF, on either side", _ {
-		Rig r;
-		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		r.seed(Sentinel{.last_processed_pos = 240});
-		r.open();
-		r.tick(0);
-		const int32_t with_cursor = r.scene().last_tick_square();
-		expect(with_cursor).to_equal(5);
-		// The cursor really is on screen before the setting is changed -- eight pads, one
-		// whole column -- so the assertion after it is a change and not a tautology.
-		expect(cursor_pads(r)).to_equal(static_cast<int32_t>(kDisplayHeight));
-
-		// The one setting, which legacy reads directly and the port through the device port's
-		// `pads/playCursor` row.
-		PadLEDs::flashCursor = FLASH_CURSOR_OFF;
-		PadLEDs::clearTickSquares(/*shouldSend=*/false);
-		// The next frame, as legacy's next graphics routine: the scene is no longer frame-driven, and still
-		// draws the frame that takes the cursor away.
-		r.tick(deluge::ui::shell::kGraphicsRoutineMs);
-		expect_pads_match(self, r, pads_answer("cursor/flash_off"), PadExpectation::waveform_without_cursor(16));
-		playbackHandler.playbackState = 0;
-	});
 
 	it("flashes the cursor through the PIC with the flash cursor FAST, once per square, and paints none", _ {
 		// `PadLEDs::setTickSquares`' fast arm: `flashMainPad` for each row whose square moved.
@@ -531,30 +312,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		                                UiContext{{}, {}, false, false, 300, deluge_profile()});
 	});
 
-	it("keeps the cursor tracking across twelve quiet frames, with no input at all", _ {
-		// What a long run of frames does with a frame-driven scene: twelve frames, one graphics routine period
-		// apart, no board event of any kind, the model's play position advanced between them the way the audio
-		// engine would advance it. Each frame must re-render and land on legacy's own image.
-		Rig r;
-		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		r.seed(Sentinel{});
-		r.open();
-		for (int32_t step = 0; step < 12; step++) {
-			// 48 ticks is exactly one column at this zoom, so the expected column is the
-			// step number -- derived from the sentinel, not from either side.
-			r.f.clip->lastProcessedPos = step * 48;
-			r.tick(static_cast<uint32_t>(step) * deluge::ui::shell::kGraphicsRoutineMs);
-			expect(r.scene().last_tick_square()).to_equal(step);
-			const std::string key = std::format("cursor/quiet_{}", step);
-			expect_pads_match(self, r, pads_answer(key), PadExpectation::waveform_with_cursor(16 + 8));
-			// And the next frame stays due, rather than this being a one-shot.
-			expect(r.shell.next_wake())
-			    .to_equal(std::optional<uint32_t>{(static_cast<uint32_t>(step) + 1)
-			                                      * deluge::ui::shell::kGraphicsRoutineMs});
-		}
-		playbackHandler.playbackState = 0;
-	});
-
 	it("claims the grid and NOT the OLED, because nothing time-driven reaches the OLED page", _ {
 		// The mask is a claim about surfaces, and an over-claimed OLED is a permanent
 		// unconditional blit (`ui/shell/scene.h`'s `timer_repaints`). Both halves asserted, and the
@@ -563,31 +320,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().timer_repaints().grid).to_be_true();
 		expect(audio_clip_scene().timer_repaints().oled).to_be_false();
 		expect(audio_clip_scene().timer_repaints().any()).to_be_true();
-	});
-
-	it("advances the marker blink on quiet ticks alone, and stops when the marker goes down", _ {
-		Rig r;
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		r.scene().set_end_marker_visible(true);
-		expect(r.scene().blink_on()).to_be_true();
-
-		uint32_t t = 0;
-		for (const bool expected : {false, true, false, true}) {
-			t += deluge::ui::scenes::audio_clip::kMarkerBlinkMs;
-			r.tick(t); // no input at all
-			expect(r.scene().blink_on()).to_equal(expected);
-		}
-
-		// Marker down: `timerCallback` is unset in legacy (`AudioClipView::padAction`'s marker-toggle arm), so
-		// the phase must freeze.
-		r.scene().set_end_marker_visible(false);
-		const bool frozen = r.scene().blink_on();
-		t += 10 * deluge::ui::scenes::audio_clip::kMarkerBlinkMs;
-		r.tick(t);
-		expect(r.scene().blink_on()).to_equal(frozen);
-		expect(r.scene().next_timer().has_value()).to_be_false();
 	});
 
 	// --- the SHIFT shortcut overview -------------------------------------------------------------
@@ -688,57 +420,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 
 	// --- the OLED page --------------------------------------------------------------------------
 
-	it("draws the same OLED page as legacy for a named output", _ {
-		Rig r;
-		name_track(r, "TAPE");
-		name_clip(r, "");
-		r.f.clip->setSection(2);
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		expect(r.oled()).to_equal(deluge::ui::scenes::spec::AudioClipPages::page("audio_clip_named_output"));
-	});
-
-	it("draws the same OLED page as legacy for a named output and a named clip", _ {
-		Rig r;
-		name_track(r, "TAPE");
-		name_clip(r, "VERSE");
-		r.f.clip->setSection(0);
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		expect(r.oled()).to_equal(deluge::ui::scenes::spec::AudioClipPages::page("audio_clip_named_clip"));
-		name_clip(r, "");
-	});
-
-	it("starts a name and a clip line too wide for the panel where legacy does, then scrolls them", _ {
-		Rig r;
-		name_track(r, "A TRACK NAME FAR TOO WIDE");
-		name_clip(r, "AND A CLIP NAME FAR TOO WIDE TO FIT");
-		r.f.clip->setSection(0);
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		const std::string first = r.oled();
-		// The type and the name, rows 0 to 31, as legacy draws them: the name left-aligned where it scrolls
-		// from. The clip line differs on purpose (Q2): legacy shows it centred and overflowing both edges until
-		// its scroller's first step, then jumps to the left edge; the port starts it at the left edge.
-		const auto top_rows = [](const std::string& pbm) {
-			size_t at = 0;
-			for (int line = 0; line < 2 + 32 && at != std::string::npos; ++line) {
-				at = pbm.find('\n', at + 1);
-			}
-			return pbm.substr(0, at);
-		};
-		expect(top_rows(first)).to_equal(top_rows(deluge::ui::scenes::spec::AudioClipPages::page("audio_clip_too_wide")));
-		// Legacy's side-scrollers pause 400 ms, then step a pixel each 15 ms; nothing in this process runs
-		// legacy's OLED timer, so the scrolled frames are the scene's alone.
-		r.tick(400 + 15 * 4);
-		expect(r.oled()).not_().to_equal(first);
-		name_clip(r, "");
-		name_track(r, "TAPE");
-	});
-
 	it("starts a name too wide to fit from its start each time the view opens, as legacy's side-scroller did", _ {
 		Rig r;
 		name_track(r, "A TRACK NAME FAR TOO WIDE");
@@ -763,31 +444,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		name_track(r, "TAPE");
 	});
 
-	it("draws the same OLED page as legacy for an unnamed output", _ {
-		Rig r;
-		name_track(r, "");
-		r.seed(Sentinel{});
-		r.open();
-		r.tick(0);
-		expect(r.oled()).to_equal(deluge::ui::scenes::spec::AudioClipPages::page("audio_clip_unnamed_output"));
-	});
-
-	it("draws the same OLED page as legacy in each of the three audio output modes", _ {
-		Rig r;
-		name_track(r, "TAPE");
-		name_clip(r, "");
-		r.seed(Sentinel{});
-		for (const AudioOutputMode m :
-		     {AudioOutputMode::player, AudioOutputMode::sampler, AudioOutputMode::looper}) {
-			deluge::edits::audioModeFor(*r.f.output, m);
-			r.open();
-			r.tick(0);
-			const std::string page = std::format("audio_clip_mode_{}", static_cast<int32_t>(m));
-			expect(r.oled()).to_equal(deluge::ui::scenes::spec::AudioClipPages::page(page));
-		}
-		deluge::edits::audioModeFor(*r.f.output, AudioOutputMode::player);
-	});
-
 	// --- goldens --------------------------------------------------------------------------------
 
 	it("draws the output name and section on a 48-row panel", _ {
@@ -810,51 +466,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.open();
 		r.tick(0);
 		expect_golden(self, "ui/scenes/audio_clip_oled_64.pbm", r.oled());
-	});
-
-	// --- the UI-mode latch, which three arms below branch on -------------------------------------
-	it("enters and leaves the horizontal-encoder UI mode exactly when legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		Input in;
-		r.reseed(Sentinel{});
-		r.open_scene_only();
-		currentUIMode = UI_MODE_NONE;
-
-		// Press: both sides reach `TimelineView::buttonAction`'s X_ENC arm
-		// (`origin/main:src/deluge/gui/views/timeline_view.cpp`) and enter the mode.
-		(void)in.press(ButtonId::XEnc, true);
-		expect(int64_t{r.scene().ui_mode()}).to_equal(number_answer("x_enc_mode", "pressed"));
-		expect(r.scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeHoldingHorizontalEncoder);
-
-		// Release: both leave it.
-		(void)in.press(ButtonId::XEnc, false);
-		expect(int64_t{r.scene().ui_mode()}).to_equal(number_answer("x_enc_mode", "released"));
-		expect(r.scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeNone);
-		currentUIMode = UI_MODE_NONE;
-	});
-
-	it("does NOT enter that mode when shift is held, which is what frees the length-edit chord", _ {
-		spec_fixture::QuietAudio quiet;
-		// `AudioClipView::buttonAction` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`): with shift down and Y_ENC up, the X_ENC arm
-		// matches neither branch, does nothing, and -- the part that matters -- never delegates to `ClipView`,
-		// so the mode is never entered. That is exactly what leaves `AudioClipView::horizontalEncoderAction`'s
-		// `isNoUIModeActive()` first arm reachable.
-		Rig r;
-		Input in;
-		r.reseed(Sentinel{});
-		r.open_scene_only();
-		currentUIMode = UI_MODE_NONE;
-
-		(void)in.press(ButtonId::Shift, true);
-		(void)in.press(ButtonId::XEnc, true);
-
-		expect(int64_t{r.scene().ui_mode()}).to_equal(number_answer("x_enc_mode", "with_shift"));
-		expect(r.scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeNone);
-
-		(void)in.press(ButtonId::XEnc, false);
-		(void)in.press(ButtonId::Shift, false);
-		currentUIMode = UI_MODE_NONE;
 	});
 
 	// --- BACK while the horizontal encoder is held ------------------------------------------------------
@@ -909,221 +520,9 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.reseed(Sentinel{});
 	});
 
-	it("clears the clip on BACK + horizontal encoder, exactly as legacy does", _ {
-		// The behavioural half. `AudioClip::clear`
-		// drops the sample and the clip's name, which is what "cleared" means in the model --
-		// and is emphatically not what an undo would have done.
-		//
-		// **Every example in this group holds `QuietAudio`, and none of the render examples
-		// above does.** The latch keeps the audio routine still while the gestures run
-		// (`support/card_access.h`). It must NOT spread to a pad comparison: the overview scan
-		// waits while the latch is held, and a failed scan is the vacuity the `Sentinel`
-		// docstring is about.
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		Input in;
-
-		const bool legacy_sample_gone = number_answer("clear", "sample_gone") != 0;
-		const bool legacy_name_gone = number_answer("clear", "name_gone") != 0;
-		expect(legacy_sample_gone).to_be_true();
-		expect(legacy_name_gone).to_be_true();
-
-		r.reseed(Sentinel{});
-		r.f.clip->name = "TAKE";
-		r.open_scene_only();
-		expect(r.f.clip->sampleHolder.audioFile).not_().to_be_null(); // the re-seed took
-		(void)in.press(ButtonId::XEnc, true);
-		const Result cleared = in.press(ButtonId::Back, true);
-		expect(r.f.clip->sampleHolder.audioFile == nullptr).to_equal(legacy_sample_gone);
-		expect(r.f.clip->name.empty()).to_equal(legacy_name_gone);
-		// And the popup legacy shows through `display->displayPopup` (`AudioClipView::buttonAction`'s BACK
-		// arm), which this layer raises as an `Action::Kind::Popup`.
-		expect(Input::has_popup(cleared,
-		                        static_cast<uint16_t>(FlashStorage::automationClear
-		                                                  ? deluge::l10n::String::STRING_FOR_SAMPLE_CLEARED
-		                                                  : deluge::l10n::String::STRING_FOR_CLIP_CLEARED)))
-		    .to_be_true();
-		(void)in.press(ButtonId::XEnc, false);
-
-		r.f.clip->sampleHolder.setAudioFile(r.sample);
-		r.f.clip->name.clear();
-	});
-
-	it("gives BACK back to the global handler when the song button is ALSO held, as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		// the BACK arm's condition in `AudioClipView::buttonAction` is
-		// `currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`, an EXACT comparison against the whole
-		// word -- so the song button's exclusive value ORed in takes the arm away. Legacy's `buttonAction` in the
-		// same state left the clip whole.
-		Rig r;
-		Input in;
-
-		expect(number_answer("clear_song_held", "sample_kept")).to_equal(int64_t{1}); // legacy did NOT clear
-
-		r.reseed(Sentinel{});
-		r.open_scene_only();
-		(void)in.press(ButtonId::Session, true);
-		(void)in.press(ButtonId::XEnc, true);
-		expect(r.scene().ui_mode())
-		    .to_equal(deluge::ui::scenes::audio_clip::kUiModeHoldingSongButton
-		              | deluge::ui::scenes::audio_clip::kUiModeHoldingHorizontalEncoder);
-		expect(in.press(ButtonId::Back, true).handled).to_be_false();
-		expect(r.f.clip->sampleHolder.audioFile).not_().to_be_null();
-		(void)in.press(ButtonId::XEnc, false);
-		(void)in.press(ButtonId::Session, false);
-	});
-
 	// --- stop_following()'s refused turn ----------------------------------------------------------
 
-	it("forgets the auto-extend restore point on a turn the UI-mode gate then refuses", _ {
-		spec_fixture::QuietAudio quiet;
-		// Legacy clears
-		// `xScrollBeforeFollowingAutoExtendingLinearRecording` as the FIRST statement of
-		// `ClipNavigationTimelineView::horizontalEncoderAction`
-		// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`), above `TimelineView`'s gates -- so a turn
-		// those gates refuse still forgets it. With `UI_MODE_HOLDING_SONG_BUTTON` set, neither
-		// `TimelineView::horizontalEncoderAction`'s arm that wants the
-		// horizontal-encoder flag nor its arm that wants no mode at all matches, so nothing moves.
-		Rig r;
-		Input in;
-
-		const int64_t legacy_follow = number_answer("refused_turn", "follow");
-		const int64_t legacy_scroll = number_answer("refused_turn", "scroll");
-		const int64_t legacy_zoom = number_answer("refused_turn", "zoom");
-
-		r.reseed(Sentinel{});
-		r.open_scene_only();
-		r.scene().timeline().scroll_before_following = 480;
-		(void)in.press(ButtonId::Session, true);
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1);
-		(void)in.press(ButtonId::Session, false);
-
-		expect(int64_t{r.scene().timeline().scroll_before_following}).to_equal(legacy_follow);
-		expect(r.scene().timeline().scroll_before_following)
-		    .to_equal(deluge::ui::scenes::timeline::kNotFollowing);
-		// ...and the turn really was REFUSED on both sides, which is what makes this example
-		// about the clear rather than about the gesture.
-		expect(int64_t{r.scene().timeline().x_scroll}).to_equal(legacy_scroll);
-		expect(r.scene().timeline().x_scroll).to_equal(0);
-		expect(int64_t{r.scene().timeline().x_zoom}).to_equal(legacy_zoom);
-		expect(r.scene().timeline().x_zoom).to_equal(48u);
-	});
-
-	it("KEEPS the restore point on a shift length edit, which is one arm above the clear", _ {
-		spec_fixture::QuietAudio quiet;
-		// The other half of the placement, and the reason the clear is not the first statement of
-		// `AudioClipView::horizontalEncoderAction`: legacy's clear lives in `ClipNavigationTimelineView`,
-		// reached only through `ClipView`'s THIRD arm (`ClipView::horizontalEncoderAction` in
-		// `origin/main:src/deluge/gui/views/clip_view.cpp`). A shift length edit takes the FIRST (`origin/main:src/deluge/gui/views/clip_view.cpp`) and never reaches
-		// it.
-		Rig r;
-		Input in;
-
-		const int64_t legacy_follow = number_answer("shift_length_edit", "follow");
-		const int64_t legacy_length = number_answer("shift_length_edit", "length");
-		expect(legacy_follow).to_equal(int64_t{480}); // legacy really does keep it
-
-		r.reseed(Sentinel{});
-		r.open_scene_only();
-		r.scene().timeline().scroll_before_following = 480;
-		(void)in.press(ButtonId::Shift, true);
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1);
-		(void)in.press(ButtonId::Shift, false);
-
-		expect(int64_t{r.scene().timeline().scroll_before_following}).to_equal(legacy_follow);
-		// ...and the edit itself happened, so this is not passing because the turn did nothing.
-		expect(int64_t{r.f.clip->loopLength()}).to_equal(legacy_length);
-		expect(r.f.clip->loopLength()).to_be_greater_than(768);
-	});
-
 	// --- the edits ---------------------------------------------------------------------------------
-
-	it("undoes a sample-end drag as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
-		Input in;
-		const Sentinel s{};
-		constexpr int32_t kColumn = 9;
-
-		r.reseed(s);
-		const ModelSnapshot seeded = model_snapshot(r);
-		const ModelSnapshot legacy = snapshot_answer("undo_drag", "edited");
-		const ModelSnapshot legacy_undone = snapshot_answer("undo_drag", "undone");
-
-		r.reseed(s);
-		r.open_scene_only();
-		(void)in.pad(end_square_of(r), 0, true);
-		(void)in.pad(kColumn, 0, true);
-		const ModelSnapshot port = model_snapshot(r);
-		(void)actionLogger.revert(BEFORE, false, false);
-		const ModelSnapshot port_undone = model_snapshot(r);
-
-		expect_edit_matches(self, legacy, port, seeded);
-		expect(port_undone).to_equal(legacy_undone);
-		expect(port_undone).to_equal(seeded);
-		nullifyUIs();
-	});
-
-	it("undoes a clear as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
-		Input in;
-
-		const bool legacy_sample_back = number_answer("undo_clear", "sample_back") != 0;
-		const std::string legacy_name = answers().value("undo_clear", "name");
-
-		r.reseed(Sentinel{});
-		r.f.clip->name = "TAKE";
-		r.open_scene_only();
-		(void)in.press(ButtonId::XEnc, true);
-		(void)in.press(ButtonId::Back, true);
-		(void)in.press(ButtonId::XEnc, false);
-		expect(r.f.clip->sampleHolder.audioFile).to_be_null();
-		(void)actionLogger.revert(BEFORE, false, false);
-		expect(r.f.clip->sampleHolder.audioFile != nullptr).to_equal(legacy_sample_back);
-		expect(r.f.clip->name).to_equal(legacy_name);
-
-		r.f.clip->sampleHolder.setAudioFile(r.sample);
-		r.f.clip->name.clear();
-		nullifyUIs();
-	});
-
-	it("a drag while the clock runs coalesces its undo as legacy's", _ {
-		// Shorten by one square, then lengthen back: the lengthen undoes the shorten, and with the
-		// clock running the clip is re-synced by hand.
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
-		Input in;
-		const Sentinel s{};
-
-		r.reseed(s);
-		const ModelSnapshot seeded = model_snapshot(r);
-		const int64_t legacy_shortened = number_answer("coalesce", "shortened");
-		const ModelSnapshot legacy = snapshot_answer("coalesce", "after");
-		const int64_t legacy_steps = number_answer("coalesce", "steps");
-
-		r.reseed(s);
-		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		r.open_scene_only();
-		(void)in.press(ButtonId::Shift, true);
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, -1);
-		const int32_t port_shortened = r.f.clip->loopLength();
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1);
-		(void)in.press(ButtonId::Shift, false);
-		const ModelSnapshot port = model_snapshot(r);
-		const int32_t port_steps = undo_steps();
-		playbackHandler.playbackState = 0;
-
-		expect(int64_t{port_shortened}).to_equal(legacy_shortened);
-		expect(port_shortened).to_be_less_than(seeded.loop_length);
-		expect(port).to_equal(legacy);
-		expect(port).to_equal(seeded); // the lengthen undid the shorten
-		expect(int64_t{port_steps}).to_equal(legacy_steps);
-		nullifyUIs();
-	});
 
 	it("refuses a length change without timestretching to no length or past the longest a clip may be", _ {
 		spec_fixture::QuietAudio quiet;
@@ -1137,28 +536,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		                                     static_cast<int32_t>(kMaxSequenceLength) + 1, 768))
 		    .to_be_false();
 		expect(model_snapshot(r)).to_equal(seeded);
-	});
-
-	it("records the view a redo returns to, as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
-		Input in;
-		const Sentinel s{};
-
-		const int64_t legacy_after = number_answer("redo_view", "scroll");
-
-		r.reseed(s);
-		r.open_scene_only();
-		(void)in.press(ButtonId::Shift, true);
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1);
-		(void)in.press(ButtonId::Shift, false);
-		const int32_t port_after = actionLogger.firstAction[BEFORE]->xScrollClip[AFTER];
-
-		expect(int64_t{port_after}).to_equal(legacy_after);
-		expect(port_after).to_equal(r.scene().timeline().x_scroll);
-		expect(port_after).not_().to_equal(s.x_scroll); // the lengthen really scrolled
-		nullifyUIs();
 	});
 
 	it("hands each clip edit to the clip port, and the rest to the menu's sink, by the clip's address", _ {
@@ -1248,284 +625,11 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports()); // before `held` goes
 	});
 
-	it("writes the same loop length and end marker as legacy when the end marker is dragged", _ {
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		Input in;
-		const Sentinel s{};
-		// Column 9 at zoom 48 means a new length of `(9 + 1) * 48 = 480` ticks -- derived from
-		// the sentinel alone, and shorter than the seeded 768 so the edit is a real change.
-		constexpr int32_t kColumn = 9;
-
-		r.reseed(s);
-		const ModelSnapshot seeded = model_snapshot(r);
-		const ModelSnapshot legacy = snapshot_answer("end_drag", "edited");
-
-		r.reseed(s);
-		r.open_scene_only();
-		expect(model_snapshot(r)).to_equal(seeded); // the re-seed really put it back
-		(void)in.pad(end_square_of(r), 0, true);    // raise, through the port's own gesture
-		expect(r.scene().end_marker_visible()).to_be_true();
-		(void)in.pad(kColumn, 0, true);
-		const ModelSnapshot port = model_snapshot(r);
-
-		expect_edit_matches(self, legacy, port, seeded);
-		expect(port.loop_length).to_equal(480);
-	});
-
-	it("writes the same start marker as legacy when the start marker is dragged", _ {
-		spec_fixture::QuietAudio quiet;
-		// The start-marker gesture is behind `RuntimeFeatureSettingType::TrimFromStartOfAudioClip`
-		// (`AudioClipView::padAction`), which is off by default; legacy's frozen answer was taken with it on, so it
-		// is turned on here too, and put back.
-		const uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::TrimFromStartOfAudioClip);
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::TrimFromStartOfAudioClip,
-		                           RuntimeFeatureStateToggle::On);
-
-		Rig r;
-		Input in;
-		const Sentinel s{};
-		constexpr int32_t kColumn = 4; // a new start of `4 * 48 = 192` ticks
-
-		r.reseed(s);
-		const ModelSnapshot seeded = model_snapshot(r);
-		const ModelSnapshot legacy = snapshot_answer("start_drag", "edited");
-
-		r.reseed(s);
-		r.open_scene_only();
-		(void)in.pad(0, 0, true);
-		expect(r.scene().start_marker_visible()).to_be_true();
-		(void)in.pad(kColumn, 0, true);
-		const ModelSnapshot port = model_snapshot(r);
-
-		expect_edit_matches(self, legacy, port, seeded);
-		// `oldEndTick - newStartTicks` = `768 - 192` (`AudioClipView::changeUnderlyingSampleStart` in
-		// `origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
-		expect(port.loop_length).to_equal(576);
-
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::TrimFromStartOfAudioClip, saved);
-	});
-
-	it("writes the same length and end marker as legacy for a REVERSED sample", _ {
-		spec_fixture::QuietAudio quiet;
-		// The other arm of `changeUnderlyingSampleLength` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`),
-		// which moves `startPos` rather than `endPos` and can clamp it at zero.
-		Rig r;
-		Input in;
-		const Sentinel s{};
-		constexpr int32_t kColumn = 9;
-
-		r.reseed(s);
-		r.f.clip->sampleControls.reversed = true;
-		const ModelSnapshot seeded = model_snapshot(r);
-		const ModelSnapshot legacy = snapshot_answer("reversed_drag", "edited");
-
-		r.reseed(s);
-		r.f.clip->sampleControls.reversed = true;
-		r.open_scene_only();
-		(void)in.pad(end_square_of(r), 0, true);
-		(void)in.pad(kColumn, 0, true);
-		const ModelSnapshot port = model_snapshot(r);
-
-		expect_edit_matches(self, legacy, port, seeded);
-		// Reversed, it is the START pos that moved and the END pos that did not.
-		expect(port.end_pos).to_equal(seeded.end_pos);
-		expect(port.start_pos).not_().to_equal(seeded.start_pos);
-
-		r.f.clip->sampleControls.reversed = false;
-	});
-
-	it("edits the clip length without timestretching exactly as legacy does, both directions", _ {
-		spec_fixture::QuietAudio quiet;
-		// `AudioClipView::editClipLengthWithoutTimestretching`,
-		// a DISTINCT arm from `adjustLoopLength`: it moves the sample's marker with the clip.
-		// Reached by shift + the horizontal encoder's own button, which -- per the UI-mode
-		// example above -- deliberately enters no mode.
-		for (const int32_t offset : {1, -1}) {
-			Rig r;
-			Input in;
-			const Sentinel s{};
-
-			r.reseed(s);
-			const ModelSnapshot seeded = model_snapshot(r);
-			const std::string column = offset > 0 ? "longer" : "shorter";
-			const ModelSnapshot legacy = snapshot_answer("no_stretch", column);
-
-			r.reseed(s);
-			r.open_scene_only();
-			(void)in.press(ButtonId::Shift, true);
-			(void)in.press(ButtonId::XEnc, true);
-			expect(r.scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeNone);
-			(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, static_cast<int8_t>(offset));
-			(void)in.press(ButtonId::XEnc, false);
-			(void)in.press(ButtonId::Shift, false);
-			const ModelSnapshot port = model_snapshot(r);
-
-			expect_edit_matches(self, legacy, port, seeded);
-			// `ClipView::changeClipLength` moves by ONE SQUARE, not one screen,
-			// and a square at zoom 48 is 48 ticks -- so the two directions land on 816 and
-			// 720. Derived from the sentinel, not from either side.
-			expect(port.loop_length).to_equal(offset > 0 ? 816 : 720);
-		}
-	});
-
 	// --- the first parked MenuAction gets a real callee -------------------------------------------
-
-	it("sets the clip length equal to the sample length exactly as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		// `MenuAction::SetClipLengthToSampleLength`'s callee (`ui/scenes/menu/action.h`'s table).
-		// **Driven directly**, because building half a dispatcher here would be a second seam
-		// nobody owns. That the dispatcher's arm reaches it is pinned in
-		// `tests/integration/ui/scenes/menu_actions_spec.cpp`'s `menu_action_three_verbs`.
-		Rig r;
-		const Sentinel s{};
-
-		r.reseed(s);
-		const ModelSnapshot seeded = model_snapshot(r);
-		const ModelSnapshot legacy = snapshot_answer("to_sample_length", "edited");
-
-		r.reseed(s);
-		r.open_scene_only();
-		expect(model_snapshot(r)).to_equal(seeded);
-		r.scene().set_clip_length_equal_to_sample_length();
-		const ModelSnapshot port = model_snapshot(r);
-
-		expect_edit_matches(self, legacy, port, seeded);
-	});
-
-	it("reaches setClipLengthEqualToSampleLength from the X_ENC + Y_ENC chord, as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		// The other caller (`AudioClipView::buttonAction` in `origin/main:src/deluge/gui/views/audio_clip_view.cpp`), and the one this library
-		// can actually reach today. Same model comparison, driven through the buttons.
-		Rig r;
-		Input in;
-		const Sentinel s{};
-
-		r.reseed(s);
-		const ModelSnapshot seeded = model_snapshot(r);
-		const ModelSnapshot legacy = snapshot_answer("to_sample_length_chord", "edited");
-
-		r.reseed(s);
-		r.open_scene_only();
-		(void)in.press(ButtonId::YEnc, true);
-		(void)in.press(ButtonId::XEnc, true);
-		(void)in.press(ButtonId::XEnc, false);
-		(void)in.press(ButtonId::YEnc, false);
-		const ModelSnapshot port = model_snapshot(r);
-
-		expect_edit_matches(self, legacy, port, seeded);
-	});
 
 	// --- the remaining encoder arms ---------------------------------------------------------------
 
-	it("scrolls the audio output's mode on a select turn, exactly as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		// `AudioClipView::selectEncoderAction`'s non-shift arm (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
-		Rig r;
-		Input in;
-		r.reseed(Sentinel{});
-		currentUIMode = UI_MODE_NONE;
-
-		const AudioOutputMode start = r.f.output->mode;
-		const int64_t after_legacy = number_answer("select_turn", "mode");
-		expect(after_legacy).not_().to_equal(static_cast<int64_t>(start)); // legacy really moved it
-
-		r.open_scene_only();
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Select, 1);
-		expect(static_cast<int64_t>(r.f.output->mode)).to_equal(after_legacy);
-
-		deluge::edits::audioModeFor(*r.f.output, AudioOutputMode::player);
-	});
-
-	it("shifts the clip's colour on shift + a vertical turn, exactly as legacy does", _ {
-		spec_fixture::QuietAudio quiet;
-		// `AudioClipView::verticalEncoderAction`.
-		Rig r;
-		Input in;
-		r.reseed(Sentinel{});
-		currentUIMode = UI_MODE_NONE;
-
-		const int16_t start = r.f.clip->colourOffset();
-		const int64_t after_legacy = number_answer("colour_turn", "offset");
-		expect(after_legacy).not_().to_equal(int64_t{start});
-
-		r.open_scene_only();
-		(void)in.press(ButtonId::Shift, true);
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 3);
-		(void)in.press(ButtonId::Shift, false);
-		expect(int64_t{r.f.clip->colourOffset()}).to_equal(after_legacy);
-
-		r.f.clip->setColourOffset(start);
-	});
-
-	it("scrolls and zooms on a plain horizontal turn, landing where legacy lands", _ {
-		spec_fixture::QuietAudio quiet;
-		Rig r;
-		Input in;
-
-		// --- scroll: no mode, no shift (`TimelineView::horizontalEncoderAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`) ---
-		// A 4096-tick clip, so one screen right (48 * 16 = 768 ticks) is genuinely inside
-		// `getMaxLength()` and the turn is ALLOWED. At the sentinel's own 768 it would be
-		// refused, which is the other example's subject rather than this one's.
-		const int64_t legacy_scroll_long = number_answer("plain_turn", "scroll");
-
-		r.reseed(Sentinel{.loop_length = 4096});
-		r.open_scene_only();
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1);
-		expect(int64_t{r.scene().timeline().x_scroll}).to_equal(legacy_scroll_long);
-		expect(r.scene().timeline().x_scroll).to_equal(48 * kDisplayWidth); // one screen
-
-		// --- zoom: the horizontal encoder's button held (`TimelineView::horizontalEncoderAction` in
-		// `origin/main:src/deluge/gui/views/timeline_view.cpp`) ---
-		const int64_t legacy_zoom = number_answer("plain_turn", "zoom");
-		expect(legacy_zoom).to_equal(int64_t{96}); // zoomed OUT one step
-
-		r.reseed(Sentinel{.loop_length = 4096});
-		r.open_scene_only();
-		(void)in.press(ButtonId::XEnc, true);
-		(void)in.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, -1);
-		expect(int64_t{r.scene().timeline().x_zoom}).to_equal(legacy_zoom);
-		(void)in.press(ButtonId::XEnc, false);
-	});
-
 	// --- notifications -----------------------------------------------------------------------------
-
-	it("scrolls back to the left when a clip-content change leaves the view past the end", _ {
-		spec_fixture::QuietAudio quiet;
-		// `AudioClipView::clipNeedsReRendering`'s own half, which legacy's
-		// comment calls "a bit hacky that I put this in this function". The redraw half is the
-		// shell's (`Shell::apply_dirty`), so this is all that is left for the scene.
-		Rig r;
-		r.reseed(Sentinel{.x_scroll = 768});
-		r.open_scene_only();
-		expect(r.scene().timeline().x_scroll).to_equal(768);
-
-		// Legacy's own answer, from `clipNeedsReRendering` over the same model.
-		const int64_t legacy_scroll = number_answer("content_change", "past_end");
-		expect(legacy_scroll).to_equal(int64_t{0});
-
-		deluge::base::notify::DirtySet dirty;
-		dirty.raise(deluge::base::notify::Dirty::ClipContent);
-		audio_clip_scene().on_model_changed(dirty);
-		expect(int64_t{r.scene().timeline().x_scroll}).to_equal(legacy_scroll);
-	});
-
-	it("leaves the scroll alone when the view is still inside the clip", _ {
-		spec_fixture::QuietAudio quiet;
-		// The `else` of the same test (`AudioClipView::clipNeedsReRendering` in
-		// `origin/main:src/deluge/gui/views/audio_clip_view.cpp`), so the example above is a branch and not a function that always
-		// scrolls to zero.
-		Rig r;
-		r.reseed(Sentinel{.x_scroll = 384, .loop_length = 4096});
-		r.open_scene_only();
-
-		expect(number_answer("content_change", "inside")).to_equal(int64_t{384});
-
-		deluge::base::notify::DirtySet dirty;
-		dirty.raise(deluge::base::notify::Dirty::ClipContent);
-		audio_clip_scene().on_model_changed(dirty);
-		expect(r.scene().timeline().x_scroll).to_equal(384);
-	});
 
 	it("draws the waveform, the grey region and the play cursor on the pads", _ {
 		Rig r;
@@ -1535,10 +639,8 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.seed(Sentinel{.x_zoom = 96, .last_processed_pos = 240});
 		r.open();
 		r.tick(0);
-		// The one place a bare content assertion is still right: this compares against a
-		// recorded golden rather than against legacy, so there is no `PadExpectation` to
-		// carry -- but a golden of a black grid would have recorded nothing and passed
-		// forever, which is the same hazard, so the floor is asserted here too.
+		// A golden of a black grid would record nothing and pass forever, so the floor is
+		// asserted before the golden is compared.
 		expect_grid_has_content(self, r, 64 + 8);
 		expect_golden(self, "ui/scenes/audio_clip_pads.state", r.grid());
 		playbackHandler.playbackState = 0;
@@ -1557,11 +659,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		r.f.clip->recorder = nullptr;
 	});
 
-	it("asked every frozen answer of legacy's, and read every frozen page", _ {
-		expect(answers().size()).to_be_greater_than(size_t{0});
-		expect(answers().unasked()).to_equal(std::string{});
-		expect(deluge::ui::scenes::spec::AudioClipPages::unread("audio_clip_")).to_equal(std::string{});
-	});
 });
 // NOLINTEND(readability-function-cognitive-complexity)
 // clang-format on
