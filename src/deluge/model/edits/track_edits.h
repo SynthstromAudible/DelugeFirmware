@@ -103,18 +103,26 @@ private:
 };
 
 /// @brief Puts the instrument the song's pool holds under one track id on another instrument's track
-///        (model::replace_track_records). Its undo is the versions of the records it wrote, and an inverse moving the
-///        clips back (their track records are not versioned).
+///        (model::replace_track_records), or an audio output on a track with no clips left (a convert to audio). Its
+///        undo is the versions of the records it wrote, and an inverse moving the clips back (their track records are
+///        not versioned).
 class ReplaceTrack final : public ReversibleEdit {
 public:
-	/// @param old_track The track whose instrument is replaced: a listed instrument, not a kit.
-	/// @param new_track The replacing instrument's id: one the song's pool holds (park_new_output), not a kit.
+	/// @param old_track The track whose instrument is replaced: a listed instrument.
+	/// @param new_track The replacing output's id: one the song's pool holds (park_new_output); an audio output only
+	///                  for a track with no clips.
 	/// @param keep_rows_with_midi_input The clips' rows with a learned MIDI input stay rows of their clips.
-	ReplaceTrack(project::TrackId old_track, project::TrackId new_track, bool keep_rows_with_midi_input = true)
-	    : old_track_{old_track}, new_track_{new_track}, keep_rows_with_midi_input_{keep_rows_with_midi_input} {}
+	/// @param moves_clips_back Its undo moves the clips back: not within a run, whose first replace's undo moves them
+	///                         back from wherever the run left them (and whose pairs then fold, holding no device the
+	///                         run passed over).
+	ReplaceTrack(project::TrackId old_track, project::TrackId new_track, bool keep_rows_with_midi_input = true,
+	             bool moves_clips_back = true)
+	    : old_track_{old_track}, new_track_{new_track}, keep_rows_with_midi_input_{keep_rows_with_midi_input},
+	      moves_clips_back_{moves_clips_back} {}
 
-	/// @return A SetClipsTrack moving the clips back beside the versions; Error::BUG, with nothing changed, when either
-	///         instrument is missing or audio.
+	/// @return A SetClipsTrack moving the clips back beside the versions (none for a kit on either side, an audio
+	///         output, or @p moves_clips_back false); Error::BUG, with nothing changed, when either output is missing,
+	///         the old one is audio, or an audio output would replace a track with clips.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -123,6 +131,7 @@ private:
 	project::TrackId old_track_;
 	project::TrackId new_track_;
 	bool keep_rows_with_midi_input_;
+	bool moves_clips_back_;
 };
 
 /// @brief Moves clips onto a track's output, their track records naming it (the clips stage moves them). The inverse a
@@ -151,8 +160,11 @@ class ClipLaunchHandOver final : public ReversibleEdit {
 public:
 	/// @param copy_mute The receiving clip takes the other's learned mute command too: the forward apply's, whose step
 	///                  holds the table's versions; its inverses leave the table to them.
-	ClipLaunchHandOver(project::ClipId from, project::ClipId to, model::ClipLaunch launch, bool copy_mute)
-	    : from_{from}, to_{to}, launch_{launch}, copy_mute_{copy_mute} {}
+	/// @param back      The launch state the way back gives @p from (a convert's audio clip starts silent, its
+	///                  original plays on after the undo); none: @p launch.
+	ClipLaunchHandOver(project::ClipId from, project::ClipId to, model::ClipLaunch launch, bool copy_mute,
+	                   std::optional<model::ClipLaunch> back = std::nullopt)
+	    : from_{from}, to_{to}, launch_{launch}, back_{back.value_or(launch)}, copy_mute_{copy_mute} {}
 
 	/// @return The hand-over back; Error::BUG, with nothing changed, when @p to is not listed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
@@ -164,16 +176,19 @@ private:
 	project::ClipId from_;
 	project::ClipId to_;
 	model::ClipLaunch launch_;
+	model::ClipLaunch back_;
 	bool copy_mute_;
 };
 
 /// @brief [interaction] Replaces @p old's instrument by @p now (made, or woken from the pool) as one step: @p now
-///        parked for the step (park_new_output), then a ReplaceTrack. With a kit on either side, unless the newest step
-///        holds @p opening's run already, @p old's clips are swapped for copies first in the same step (an AddClip
-///        copy each in its original's place, its instances pointed at the copy, the original removed and kept, its
-///        launch state handed over): the replace remaps only the copies, and undo brings the originals back as they
-///        were.
-/// @return The edit's result.
+///        parked for the step (park_new_output), then a ReplaceTrack. With a kit on either side, @p old's clips are
+///        swapped for copies first in the same step (an AddClip copy each in its original's place, its instances
+///        pointed at the copy, the original removed and kept, its launch state handed over): the replace remaps only
+///        the copies, and undo brings the originals back as they were. Within a run (the newest step holds @p
+///        opening's run): a kit's clips are the run's copies already, and move with no swap; a kit replacing any
+///        other instrument reverts the run's step and replaces the device the run started from afresh, the run still
+///        one step. A run's step opened afresh is keyed by @p old's track (a broken run's completion starts its own).
+/// @return The edit's result; Error::UNSPECIFIED when the run's step would not revert, with nothing changed.
 /// @param keep_rows_with_midi_input The clips' rows with a learned MIDI input stay rows of their clips.
 [[nodiscard]] Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening,
                                   Action** step = nullptr, bool keep_rows_with_midi_input = true);

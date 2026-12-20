@@ -6267,7 +6267,7 @@ Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex)
 	return newClip;
 }
 
-AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output) {
+AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copyMute) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));
@@ -6278,9 +6278,11 @@ AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output) {
 
 	auto* newClip = new (clipMemory) AudioClip(*this);
 	newClip->cloneFrom(&oldClip);
-	deluge::bridge::applyPendingMappingOps(*this);                // the render's writes land first
-	project.mappings.copy_clip_mute(oldClip.id(), newClip->id()); // the mute command it took
-	deluge::markMappingIndexStale();
+	if (copyMute) {
+		deluge::bridge::applyPendingMappingOps(*this);                // the render's writes land first
+		project.mappings.copy_clip_mute(oldClip.id(), newClip->id()); // the mute command it took
+		deluge::markMappingIndexStale();
+	}
 	newClip->setColourOffset(new_clip_colour(*this, *newClip));
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);

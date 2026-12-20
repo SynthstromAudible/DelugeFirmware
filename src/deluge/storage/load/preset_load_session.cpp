@@ -283,7 +283,9 @@ bool PresetLoadSession::undoVisit() {
 		return false; // nothing landed in the step, or it was refused: the instrument is put back as it was found
 	}
 	const std::optional<deluge::edits::ClipPlace> place = clipPlace();
-	(void)actionLogger.revert(BEFORE, false, false);
+	if (!actionLogger.revert(BEFORE, false, false)) {
+		return true; // refused (and noticed): the visit stands as its step, on the preset it landed
+	}
 	actionLogger.deleteLog(AFTER); // a cancelled visit leaves nothing to redo
 	followClip(place);             // a kit replace's undo lists the original clip again in its copy's place
 	replacedWholeInstrument_ = false;

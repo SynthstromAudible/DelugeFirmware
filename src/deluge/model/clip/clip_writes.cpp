@@ -17,7 +17,6 @@
 
 #include "model/clip/clip_writes.h"
 #include "base/notify/dirty_set.h"
-#include "definitions_cxx.hpp"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/project_bridge/param_build.h"
@@ -221,7 +220,7 @@ std::optional<ClipLaunch> launch_of(::Song& song, project::ClipId id) {
 	}
 	return ClipLaunch{.active_if_no_solo = clip->activeIfNoSolo,
 	                  .soloing = clip->soloingInSessionMode,
-	                  .armed = clip->armState != ArmState::OFF,
+	                  .arm = clip->armState,
 	                  .last_processed_pos = clip->lastProcessedPos,
 	                  .launch_macros = macros,
 	                  .current = song.getCurrentClip() == clip,
@@ -242,7 +241,7 @@ bool give_launch(::Song& song, project::ClipId id, const ClipLaunch& launch) {
 	}
 	clip->activeIfNoSolo = launch.active_if_no_solo;
 	clip->lastProcessedPos = launch.last_processed_pos;
-	clip->setArmState(launch.armed ? ArmState::ON_NORMAL : ArmState::OFF);
+	clip->setArmState(launch.arm);
 	if (launch.soloing && !clip->soloingInSessionMode) {
 		clip->soloingInSessionMode = true;
 		song.anyClipsSoloing = true;

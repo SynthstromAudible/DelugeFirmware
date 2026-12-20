@@ -129,7 +129,7 @@ std::expected<Inverse, Error> ReplaceTrack::apply(Context& ctx) {
 	model::replace_track_records(ctx.song, static_cast<::Instrument&>(*old), replacing, keep_rows_with_midi_input_);
 	ctx.song.instrumentSwapped(&replacing);
 	// A kit's clips were swapped for copies (replace_track): its undo lists the originals again, with nothing to move
-	if (clips.empty() || old->type == OutputType::KIT || now->type == OutputType::KIT) {
+	if (!moves_clips_back_ || clips.empty() || old->type == OutputType::KIT || now->type == OutputType::KIT) {
 		return Inverse{};
 	}
 	return make_inverse<SetClipsTrack>(std::move(clips), old_track_, keep_rows_with_midi_input_);
@@ -200,7 +200,7 @@ Error swap_clips(Context& ctx, ::Output& old, const StepOpening& opening, Action
 		if (!std::exchange(opened, true)) {
 			return apply(ctx, edit, opening, &step);
 		}
-		return apply(ctx, edit, step);
+		return opening.run ? apply(ctx, edit, step, *opening.run) : apply(ctx, edit, step);
 	};
 	const std::vector<Original> originals = originals_of(ctx, old);
 	for (const Original& original : originals) {
@@ -251,7 +251,7 @@ std::expected<Inverse, Error> ClipLaunchHandOver::apply(Context& ctx) {
 		markMappingIndexStale();
 	}
 	(void)model::clip_writes::give_launch(ctx.song, to_, launch_);
-	return make_inverse<ClipLaunchHandOver>(to_, from_, launch_, false);
+	return make_inverse<ClipLaunchHandOver>(to_, from_, back_, false, launch_);
 }
 
 namespace {
@@ -264,22 +264,33 @@ struct PresetRun {
 
 std::optional<PresetRun> preset_run; ///< The latest run, which a step on its current track continues.
 
-} // namespace
-
-StepOpening preset_step_on(project::TrackId track) {
-	return preset_run_step(preset_run && preset_run->current == track ? preset_run->origin : track);
+/// @return Whether the newest step holds @p opening's run.
+[[nodiscard]] bool newest_holds(const StepOpening& opening) {
+	const Action* const newest = actionLogger.firstAction[BEFORE];
+	return opening.run && newest != nullptr && holds_run(*newest, *opening.run);
 }
 
-std::optional<project::TrackId> preset_run_origin(project::TrackId current) {
-	if (!preset_run || preset_run->current != current) {
-		return std::nullopt;
+/// @return @p opening, its preset run keyed by @p leaving when the newest step does not hold the run: a step the run
+///         opens afresh (its own after another gesture's) starts from the track it leaves, not from where the broken
+///         run started.
+[[nodiscard]] StepOpening keyed_from(StepOpening opening, project::TrackId leaving) {
+	if (opening.run && opening.run->key == MergeKey::PresetRun && !newest_holds(opening)) {
+		opening.run->scope = std::to_underlying(leaving);
 	}
-	const Action* const newest = actionLogger.firstAction[BEFORE];
-	const std::optional<RunKey> run = preset_run_step(preset_run->origin).run;
-	if (newest == nullptr || !run || !holds_run(*newest, *run)) {
-		return std::nullopt; // the run's step is not the newest: another step came between
+	return opening;
+}
+
+} // namespace
+
+std::optional<project::TrackId> preset_run_origin(project::TrackId current) {
+	if (!preset_run || preset_run->current != current || !newest_holds(preset_run_step(preset_run->origin))) {
+		return std::nullopt; // no run on the track, or its step is not the newest: another step came between
 	}
 	return preset_run->origin;
+}
+
+StepOpening preset_step_on(project::TrackId track) {
+	return preset_run_step(preset_run_origin(track).value_or(track));
 }
 
 bool step_back_to_run_origin(const ::Output& landed, project::TrackId current) {
@@ -287,26 +298,34 @@ bool step_back_to_run_origin(const ::Output& landed, project::TrackId current) {
 	if (!origin || landed.id() != std::to_underlying(*origin)) {
 		return false;
 	}
-	(void)actionLogger.revert(BEFORE, false, false);
+	if (!actionLogger.revert(BEFORE, false, false)) {
+		return false; // refused (and noticed): the landed device replaces as any other
+	}
 	actionLogger.deleteLog(AFTER); // back where the run started: nothing to redo
 	preset_run.reset();
 	return true;
 }
 
 void preset_run_landed(const StepOpening& opening, project::TrackId now) {
-	if (opening.run && opening.run->key == MergeKey::PresetRun) {
-		preset_run = PresetRun{.origin = project::TrackId{static_cast<uint32_t>(opening.run->scope)}, .current = now};
+	if (!opening.run || opening.run->key != MergeKey::PresetRun) {
+		return;
 	}
+	if (!newest_holds(opening)) {
+		preset_run.reset(); // its step opened afresh, from the track it left (keyed_from): the next turn starts one
+		return;
+	}
+	preset_run = PresetRun{.origin = project::TrackId{static_cast<uint32_t>(opening.run->scope)}, .current = now};
 }
 
 Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening, Action** step,
                     bool keep_rows_with_midi_input) {
-	const bool kit = old.type == OutputType::KIT || now.type == OutputType::KIT;
-	const Action* const newest = actionLogger.firstAction[BEFORE];
-	const bool in_run = opening.run && newest != nullptr && holds_run(*newest, *opening.run);
 	const project::TrackId leaving{old.id().value_or(0)};
-	if (!kit || in_run) {
-		ReplaceTrack edit{leaving, park_new_output(ctx.song, now), keep_rows_with_midi_input};
+	opening = keyed_from(opening, leaving);
+	const bool kit = old.type == OutputType::KIT || now.type == OutputType::KIT;
+	const bool in_run = newest_holds(opening);
+	// In a run, a kit's clips are the run's copies already; any other instrument's are originals, which a kit swaps
+	if (!kit || (in_run && old.type == OutputType::KIT)) {
+		ReplaceTrack edit{leaving, park_new_output(ctx.song, now), keep_rows_with_midi_input, !in_run};
 		Action* opened = nullptr;
 		const Error error = apply(ctx, edit, opening, &opened);
 		if (opened != nullptr) {
@@ -317,20 +336,40 @@ Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpen
 		}
 		return error;
 	}
+	if (in_run) {
+		// A non-kit's clips in a run are the run's originals, which its first step moves back on undo (SetClipsTrack,
+		// their track records not versioned): the step goes back to where the run started, and the replace records
+		// afresh from there, its swap copying the clips on their own track. The run stays one step.
+		const int32_t place = ctx.song.getOutputIndex(&old);
+		if (!actionLogger.revert(BEFORE, false, false)) {
+			return Error::UNSPECIFIED; // refused (and noticed): the track stays as it is
+		}
+		actionLogger.deleteLog(AFTER); // the run's step goes on: nothing to redo
+		::Output* const origin = ctx.song.getOutputFromIndex(place);
+		if (origin == &now) {
+			return Error::NONE; // the run is back where it started
+		}
+		if (origin == nullptr || origin->type == OutputType::AUDIO) {
+			return Error::BUG;
+		}
+		return replace_track(ctx, static_cast<::Instrument&>(*origin), now, opening, step, keep_rows_with_midi_input);
+	}
 	Action* swap_step = nullptr;
 	Error error = swap_clips(ctx, old, opening, swap_step);
 	// Handed in only once the swap is done, failed or not: each of its edits ends in a reconcile, which parks a
 	// handed-in output, and parking puts its sounds to sleep (their samples let go); an edit with no step to record
 	// into would then let go of the output itself
 	ReplaceTrack edit{leaving, park_new_output(ctx.song, now), keep_rows_with_midi_input};
-	if (error == Error::NONE) {
+	if (error == Error::NONE && swap_step == nullptr) {
+		error = apply(ctx, edit, opening, &swap_step); // no clips to swap: the replace opens the step
+	}
+	else if (error == Error::NONE) {
 		error = opening.run ? apply(ctx, edit, swap_step, *opening.run) : apply(ctx, edit, swap_step);
 	}
+	// A failure leaves what it did undoable in the step; an edit with no step to record into broke the history
+	// (kTrackStep's break_history_without_step)
 	if (error == Error::NONE && swap_step != nullptr) {
 		lead_newest_pairs(*swap_step); // the tracks go back before the clips the swap listed or took away
-	}
-	if (error != Error::NONE || swap_step == nullptr) {
-		actionLogger.note_record_failed(); // part of a gesture done with no record of it
 	}
 	if (step != nullptr) {
 		*step = error == Error::NONE ? swap_step : nullptr;
@@ -345,6 +384,7 @@ Error move_clip_to_output(Context& ctx, ::InstrumentClip& clip, ::Output& target
 		return Error::BUG;
 	}
 	const project::TrackId leaving{left->id().value_or(0)};
+	opening = keyed_from(opening, leaving);
 	const project::ClipId id{clip.id()};
 	Action* in = nullptr;
 	bool opened = false;
@@ -440,23 +480,27 @@ std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& ol
 		}
 		return opening.run ? apply(ctx, edit, in, *opening.run) : apply(ctx, edit, in);
 	};
+	// The clip is made before its instrument clip leaves the list, which it takes its timing from; its mute command
+	// comes over in the step (the hand-over's)
+	::AudioClip* const made = clip != nullptr ? ctx.song.makeAudioClipFrom(*clip, *audio, false) : nullptr;
+	if (clip != nullptr && made == nullptr) {
+		return std::unexpected(Error::INSUFFICIENT_RAM); // nothing done: the audio output waits unheld in the pool
+	}
+	// A failure leaves what it did undoable in the step; an edit with no step to record into broke the history
+	// (kTrackStep's break_history_without_step). The audio clip, made but not handed in, goes
 	const auto failed = [&](Error error) -> std::expected<::AudioOutput*, Error> {
-		if (in == nullptr) {
-			actionLogger.note_record_failed(); // part of a gesture done with no record of it
+		if (made != nullptr) {
+			ctx.song.deleteClipObject(made, false, InstrumentRemoval::NONE);
 		}
 		return std::unexpected(error);
 	};
-
-	// The clip is made before its instrument clip leaves the list, which it takes its timing and mute from
-	::AudioClip* const made = clip != nullptr ? ctx.song.makeAudioClipFrom(*clip, *audio) : nullptr;
-	if (clip != nullptr && made == nullptr) {
-		return failed(Error::INSUFFICIENT_RAM);
-	}
 	const project::ClipId original{clip != nullptr ? clip->id() : 0};
-	model::ClipLaunch launch = clip != nullptr
-	                               ? model::clip_writes::launch_of(ctx.song, original).value_or(model::ClipLaunch{})
-	                               : model::ClipLaunch{};
-	// While playing, the audio clip of a playing clip starts silent, unsoloed (Song::makeAudioClipFrom)
+	const model::ClipLaunch back = clip != nullptr
+	                                   ? model::clip_writes::launch_of(ctx.song, original).value_or(model::ClipLaunch{})
+	                                   : model::ClipLaunch{};
+	model::ClipLaunch launch = back;
+	// While playing, the audio clip of a playing clip starts silent, unsoloed (Song::makeAudioClipFrom); the undo gives
+	// the original its own launch state back
 	if (clip != nullptr && playbackHandler.playbackState && ctx.song.isClipActive(clip)) {
 		launch.active_if_no_solo = false;
 		launch.soloing = false;
@@ -475,15 +519,17 @@ std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& ol
 	if (in != nullptr) {
 		lead_newest_pairs(*in); // the tracks go back before the clips the step listed or took away
 	}
-	if (made != nullptr) {
-		const std::expected<project::ClipId, Error> added = hand_in(ctx, *made, place->list, place->index, in);
-		if (!added) {
-			return failed(added.error());
-		}
-		ClipLaunchHandOver hand_over{original, *added, launch, false};
-		if (const Error error = in_step(hand_over); error != Error::NONE) {
-			return failed(error);
-		}
+	if (made == nullptr) {
+		ctx.song.setupWokenOutput(*audio); // with no clip to play, it is set up as a woken track is
+		return audio;
+	}
+	const std::expected<project::ClipId, Error> added = hand_in(ctx, *made, place->list, place->index, in);
+	if (!added) {
+		return std::unexpected(added.error()); // hand_in let go of the clip
+	}
+	ClipLaunchHandOver hand_over{original, *added, launch, true, back};
+	if (const Error error = in_step(hand_over); error != Error::NONE) {
+		return std::unexpected(error);
 	}
 	return audio;
 }

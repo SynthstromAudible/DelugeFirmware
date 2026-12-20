@@ -23,6 +23,7 @@
 #include "model/edits/record_projection.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
+#include "model/fx/chain_params.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -36,7 +37,9 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/capture_stores.h"
@@ -59,6 +62,7 @@
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 #include "support/track_digests.h"
+#include "support/transport_ticks.h"
 
 #include <array>
 #include <cstddef>
@@ -345,6 +349,40 @@ InstrumentClip* session_clip_at(int32_t index) {
 	return static_cast<InstrumentClip*>(currentSong->live.clips.session_clips[index]);
 }
 
+/// @return A blank kit, made as a preset load makes one, with its params held for its first clip.
+Instrument* fresh_kit() {
+	ParamManagerForTimeline params;
+	params.setupUnpatched();
+	deluge::model::initGlobalParams(&params);
+	Instrument* fresh = StorageManager::createNewInstrument(OutputType::KIT, &params);
+	if (fresh == nullptr) {
+		return nullptr;
+	}
+	deluge::bridge::hold_params(*fresh, nullptr, &params, true);
+	return fresh;
+}
+
+/// @return A blank synth named @p name, listed first in @p song with no clips, in a step of its own.
+Instrument* listed_bare_synth(Song& song, std::string_view name) {
+	Instrument* bare = fresh_synth();
+	if (bare == nullptr) {
+		return nullptr;
+	}
+	bare->name = std::string{name};
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::CreateTrack create{deluge::edits::park_new_output(song, *bare), 0};
+	(void)deluge::edits::apply(ctx, create, deluge::edits::kTrackStep);
+	return bare;
+}
+
+/// @brief The song played for @p ms milliseconds: each millisecond's due ticks, then a render block.
+void play_for(int32_t ms) {
+	for (int32_t at = 0; at < ms; ++at) {
+		deluge::ui::test::run_transport_ticks_until(AudioEngine::audioSampleTimer + 44);
+		deluge::players::playBlock(*currentSong);
+	}
+}
+
 /// @brief The transport as it was, put back at the case's end.
 struct Transport {
 	uint8_t state = playbackHandler.playbackState;
@@ -361,7 +399,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		const uint32_t old_id = f.instrument->id().value_or(0);
 		give_track_state(*f.instrument);
 		Instrument* fresh = fresh_synth();
-		expect(fresh != nullptr ? 1 : 0).to_equal(1);
+		expect(fresh).not_().to_be_null();
 		if (fresh == nullptr) {
 			return;
 		}
@@ -389,7 +427,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 			return;
 		}
 		f.song->replaceInstrument(f.instrument, fresh);
-		expect(f.song->live.parked.find(TrackId{old_id}) != nullptr ? 1 : 0).to_equal(1);
+		expect(f.song->live.parked.find(TrackId{old_id})).not_().to_be_null();
 		deluge::project::CapturedVersions restored;
 		restored.of<deluge::project::OutputRecords>().push_back(
 		    {.key = old_id, .before = deluge::project::OutputRecords::live(f.song->project, old_id), .after = before});
@@ -525,7 +563,8 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(deluge::edits::replace_track(ctx, *kit, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
 		const uint32_t synth_id = synth->id().value_or(0);
 		const uint32_t copy_id = f.song->live.clips.session_clips[0]->id();
-		expect(std::pair{played(synth_id), f.song->clipForId(copy_id)->output == synth}).to_equal(std::pair{copy_id, true});
+		expect(played(synth_id)).to_equal(copy_id);
+		expect(f.song->clipForId(copy_id)->output).to_equal(static_cast<Output*>(synth));
 		const std::string after = song_digest(*f.song, kit_id);
 		expect(undo()).to_be_true();
 		expect(played(kit_id)).to_equal(original_id);
@@ -566,6 +605,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		spec::SongFixture made = spec::make_kit_song();
 		spec::SongFixture& f = kit_song(made, 700);
 		Instrument* const kit = f.instrument;
+		kit->name = "BUDGET";
 		const uint32_t original_id = f.clip->id();
 		Instrument* synth = fresh_synth();
 		if (synth == nullptr) {
@@ -588,10 +628,9 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		actionLogger.set_budget_for_test(1);
 		actionLogger.enforce_budget();
 		actionLogger.reset_budget_for_test();
-		expect(std::tuple{undo_steps() == 1, f.song->live.parked.find(TrackId{kit->id().value_or(0)}) != nullptr
-		                                                                  && f.song->live.parked.held(*kit),
-		                  f.song->live.unlisted_clips.holds(deluge::project::ClipId{original_id})})
-		    .to_equal(std::tuple{true, false, false});
+		expect(undo_steps()).to_equal(1);
+		expect(held_named("BUDGET")).to_be_false();
+		expect(f.song->live.unlisted_clips.holds(deluge::project::ClipId{original_id})).to_be_false();
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
@@ -902,6 +941,255 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(undo()).to_be_true();
 		expect(channel()).to_equal(start);
+	});
+
+	it("a visit from a synth to a synth to a kit undoes to the synth and its clip, and redoes", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		spec::SongFixture& f = with_active_clip(made);
+		give_track_state(*f.instrument);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		const uint32_t track = f.instrument->id().value_or(0);
+		const std::string before = song_digest(*f.song, track);
+		Instrument* synth = fresh_synth();
+		Instrument* kit = fresh_kit();
+		if (synth == nullptr || kit == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const deluge::edits::StepOpening visit = deluge::edits::preset_visit_step(91);
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *synth, visit)).to_equal(Error::NONE);
+		expect(deluge::edits::replace_track(ctx, *synth, *kit, visit)).to_equal(Error::NONE);
+		expect(undo_steps()).to_equal(1);
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
+		if (f.song->live.clips.session_clips.size() != 1) {
+			return;
+		}
+		const uint32_t copy_id = f.song->live.clips.session_clips[0]->id();
+		expect(undo()).to_be_true();
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
+		expect(f.song->clipForId(f.clip->id())).to_equal(static_cast<Clip*>(f.clip));
+		expect(f.clip->output).to_equal(static_cast<Output*>(f.instrument));
+		expect(without_clip(song_digest(*f.song, track), copy_id)).to_equal(before);
+		expect(redo()).to_be_true();
+		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
+		if (f.song->live.clips.session_clips.size() == 1) {
+			expect(f.song->live.clips.session_clips[0]->output).to_equal(static_cast<Output*>(kit));
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a kit replace on a track with no clips is one step, and keeps the steps before it", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		with_active_clip(made);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		Instrument* bare = listed_bare_synth(*made.song, "BARE");
+		Instrument* kit = fresh_kit();
+		if (bare == nullptr || kit == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*made.song, made.song->project};
+		expect(deluge::edits::replace_track(ctx, *bare, *kit, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(undo_steps()).to_equal(2);
+		expect(undo()).to_be_true();
+		expect(made.song->getOutputFromIndex(0)).to_equal(static_cast<Output*>(bare));
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a synth preset run on a track with a clip holds only the device it started from", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		spec::SongFixture& f = with_active_clip(made);
+		give_track_state(*f.instrument);
+		f.instrument->name = "ORIGIN";
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		const TrackId origin{f.instrument->id().value_or(0)};
+		std::array<Instrument*, 3> run{fresh_synth(), fresh_synth(), fresh_synth()};
+		if (run[0] == nullptr || run[1] == nullptr || run[2] == nullptr) {
+			return;
+		}
+		run[0]->name = "RUN1";
+		run[1]->name = "RUN2";
+		run[2]->name = "RUN3";
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		Instrument* on = f.instrument;
+		for (Instrument* next : run) {
+			expect(deluge::edits::replace_track(ctx, *on, *next, deluge::edits::preset_run_step(origin))).to_equal(Error::NONE);
+			on = next;
+		}
+		expect(undo_steps()).to_equal(1);
+		expect(std::array{held_named("ORIGIN"), held_named("RUN1"), held_named("RUN2")}).to_equal(std::array{true, false, false});
+		expect(undo()).to_be_true();
+		expect(f.clip->output).to_equal(static_cast<Output*>(f.instrument));
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a convert to audio of a playing soloed clip undoes to the clip active and soloing", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		spec::SongFixture& f = with_active_clip(made);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		const Transport saved;
+		f.clip->activeIfNoSolo = true;
+		f.clip->soloingInSessionMode = true;
+		f.song->anyClipsSoloing = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const auto audio = deluge::edits::convert_to_audio(ctx, *f.instrument, f.clip, deluge::edits::kTrackStep);
+		expect(audio.has_value()).to_be_true();
+		expect(undo()).to_be_true();
+		expect(std::pair{f.clip->activeIfNoSolo, f.clip->soloingInSessionMode}).to_equal(std::pair{true, true});
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a convert to audio of a track with no clips sets its audio track up", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		with_active_clip(made);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		Instrument* bare = listed_bare_synth(*made.song, "BARE");
+		if (bare == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*made.song, made.song->project};
+		const auto audio = deluge::edits::convert_to_audio(ctx, *bare, nullptr, deluge::edits::kTrackStep);
+		expect(audio.has_value()).to_be_true();
+		if (audio) {
+			expect((*audio)->inValidState).to_be_true();
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a playing kit clip's copy plays on after a replace, and the original after its undo", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made);
+		const Transport saved;
+		Clip* const original = f.clip;
+		original->activeIfNoSolo = true;
+		spec::make_current(f.song);
+		setRootUILowLevel(&instrumentClipRootView()); // the session plays, as from a clip's view
+		playbackHandler.playbackState = 0;
+		playbackHandler.recording = RecordingMode::OFF;
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		const int32_t started_at = original->lastProcessedPos;
+		play_for(40);
+		expect(original->lastProcessedPos).not_().to_equal(started_at); // the song plays
+		Instrument* synth = fresh_synth();
+		if (synth == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		Clip* const copy = f.song->live.clips.session_clips[0];
+		const int32_t copy_at = copy->lastProcessedPos;
+		play_for(40);
+		expect(synth->getActiveClip()).to_equal(copy);
+		expect(f.song->isClipActive(copy)).to_be_true();
+		expect(copy->lastProcessedPos).not_().to_equal(copy_at);
+		expect(undo()).to_be_true();
+		const int32_t original_at = original->lastProcessedPos;
+		play_for(40);
+		expect(f.instrument->getActiveClip()).to_equal(original);
+		expect(f.song->isClipActive(original)).to_be_true();
+		expect(original->lastProcessedPos).not_().to_equal(original_at);
+		playbackHandler.endPlayback();
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a kit swap keeps a clip armed to solo armed to solo, and its undo too", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made);
+		f.clip->armState = ArmState::ON_TO_SOLO;
+		Instrument* synth = fresh_synth();
+		if (synth == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(std::to_underlying(f.song->live.clips.session_clips[0]->armState)).to_equal(std::to_underlying(ArmState::ON_TO_SOLO));
+		expect(undo()).to_be_true();
+		expect(std::to_underlying(f.clip->armState)).to_equal(std::to_underlying(ArmState::ON_TO_SOLO));
+		f.clip->armState = ArmState::OFF;
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a step back onto a run's first device after the run broke steps nothing back", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		spec::SongFixture& f = with_active_clip(made);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		const TrackId origin{f.instrument->id().value_or(0)};
+		Instrument* first = fresh_synth();
+		Instrument* second = fresh_synth();
+		if (first == nullptr || second == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const deluge::edits::StepOpening opening = deluge::edits::preset_step_on(origin);
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *first, opening)).to_equal(Error::NONE);
+		const TrackId on_first{first->id().value_or(0)};
+		deluge::edits::preset_run_landed(opening, on_first);
+		// Another gesture's step, then a completion the run's opening was taken for before it
+		const deluge::edits::StepOpening stale = deluge::edits::preset_step_on(on_first);
+		deluge::edits::AddInstance add{on_first, {.clip = std::nullopt, .pos = 0, .length = 96}};
+		expect(deluge::edits::apply(ctx, add, deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
+		expect(deluge::edits::replace_track(ctx, *first, *second, stale)).to_equal(Error::NONE);
+		const TrackId on_second{second->id().value_or(0)};
+		deluge::edits::preset_run_landed(stale, on_second);
+		expect(deluge::edits::step_back_to_run_origin(*f.instrument, on_second)).to_be_false();
+		expect(f.song->getOutputFromIndex(0)).to_equal(static_cast<Output*>(second));
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a song's new history starts no run from an old one's", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		spec::SongFixture& f = with_active_clip(made);
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		actionLogger.deleteAllLogs();
+		const TrackId origin{f.instrument->id().value_or(0)};
+		Instrument* first = fresh_synth();
+		if (first == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const deluge::edits::StepOpening opening = deluge::edits::preset_step_on(origin);
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *first, opening)).to_equal(Error::NONE);
+		const TrackId on_first{first->id().value_or(0)};
+		deluge::edits::preset_run_landed(opening, on_first);
+		actionLogger.deleteAllLogs();
+		const deluge::edits::StepOpening fresh = deluge::edits::preset_step_on(on_first);
+		expect(fresh.run.has_value()).to_be_true();
+		if (fresh.run) {
+			expect(fresh.run->scope).to_equal(std::to_underlying(on_first));
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("a visit whose cancel is refused stands as its step, on the preset it landed", _ {
+		Visit visit{false};
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.land("SYNT001");
+		visit.land("SYNT002");
+		setRootUILowLevel(&instrumentClipRootView());
+		enterUIMode(UI_MODE_AUDITIONING); // a mode up on another root view: the step stays where it is
+		visit.port.revert(Visit::at("SYNT002"));
+		run_out();
+		exitUIMode(UI_MODE_AUDITIONING);
+		setRootUILowLevel(&arrangerView);
+		expect(visit.on_track()->name).to_equal(std::string{"SYNT002"});
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(visit.on_track()).to_equal(static_cast<Output*>(visit.song.instrument));
 	});
 });
 // clang-format on

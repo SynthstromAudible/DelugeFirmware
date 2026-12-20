@@ -79,10 +79,10 @@ public:
 	bool changeToCv(bool clip_screen);
 
 	/// @brief Put back the instrument the visit started from, if the visit changed it: by undoing the visit's step
-	/// while
-	///        it is the newest (its redo dropped), else from the song, from
-	///        hibernation, a MIDI or CV one re-made on its channel, or read off the card. A clip the visit moved off
-	///        an instrument it shared goes back onto it, though a later load replaced the whole instrument after.
+	///        while it is the newest (its redo dropped; a refused undo leaves the visit standing as its step), else
+	///        from the song, from hibernation, a MIDI or CV one re-made on its channel, or read off the card. A clip
+	///        the visit moved off an instrument it shared goes back onto it, though a later load replaced the whole
+	///        instrument after.
 	void revert();
 
 	[[nodiscard]] Error currentError() const { return currentError_; }

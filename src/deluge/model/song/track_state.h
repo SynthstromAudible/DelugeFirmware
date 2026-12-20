@@ -36,9 +36,8 @@ struct TrackState {
 };
 
 /// @brief [interaction] Takes the track's state from @p from (listed, in the pool, or between the two mid-replace): its
-///        record keeps none of it
-///        (colour 0, the flags off, no link; its default velocity stays its own) and its fields with it. An
-///        output with no record yet (a song being read) gives up its fields instead.
+///        record keeps none of it (colour 0, the flags off, no link; its default velocity stays its own) and its
+///        fields with it. An output with no record yet (a song being read) gives up its fields instead.
 /// @return The state taken.
 [[nodiscard]] TrackState take_track_state(::Song& song, Output& from);
 

@@ -563,9 +563,11 @@ public:
 	void scrollArrangementAfterTrackLeft(int32_t outputIndex);
 	void swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex);
 	Clip* replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex);
-	/// @brief An audio clip made from @p oldClip (its timing, colour and mute command), on @p output, listed nowhere:
-	///        not active while playing when @p oldClip plays. Null when there is no room for it.
-	AudioClip* makeAudioClipFrom(Clip& oldClip, AudioOutput& output);
+	/// @brief An audio clip made from @p oldClip (its timing, colour and, with @p copyMute, mute command), on @p
+	/// output,
+	///        listed nowhere: not active while playing when @p oldClip plays. Null when there is no room for it.
+	/// @param copyMute The clip takes @p oldClip's learned mute command now; false for a caller whose step copies it.
+	AudioClip* makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copyMute = true);
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);
 	void midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
 	                                         int32_t whichBendRange, int32_t bendSemitones);
