@@ -260,8 +260,8 @@ inline constexpr float kInputLevel = 1.f / 32.f;
 	return static_cast<float>(increment) * (3.14159265f / 4294967296.f);
 }
 
-/// Four modes' half angles, ω/2 per sample, as modal_angle() works them out: their sine and cosine, and which modes
-/// are heard.
+/// The sine and cosine of four modes' half angles, ω/2 per sample, and which of the modes are heard: what
+/// modal_angle() works out.
 struct ModeAngle {
 	Argon<float> sine;
 	Argon<float> cosine;
@@ -385,7 +385,7 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 	const Family& modes = family_of(family);
 	const float blend = structure_blend(structure);
 	const float over_bandwidth = position > 0.f && bandwidth > 0.f ? reciprocal_lane(bandwidth) : 0.f;
-	Argon<float> power{0.f};        // Σ weight², as they'd be struck at an end ...
+	Argon<float> power{0.f};        // Σ reached · weight², as they'd be struck at an end ...
 	Argon<float> struck_power{0.f}; // ... and as they're struck at the position
 	std::array<Argon<float>, 2> b;
 	for (size_t h = 0; h < 2; h++) {
@@ -450,7 +450,9 @@ template <bool kInput>
 		const Recurrence recurrence = modal_recurrence(ratios[h], half_angle, rate, slope);
 		coeffs.a1[h] = recurrence.a1;
 		coeffs.minus_a2[h] = recurrence.minus_a2;
-		sine[h] = recurrence.sine;
+		if constexpr (kInput) {
+			sine[h] = recurrence.sine; // for b, which only an input needs
+		}
 	}
 	if constexpr (kInput) {
 		coeffs.b = modal_input_coeffs(family, ratios, sine, structure, position, bandwidth);

@@ -274,7 +274,8 @@ template <bool kInput>
 			    || saved.bandwidth != effective_bandwidth) {
 				const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
 				                                         Argon<float>::Load(&saved.ratios[4])};
-				// The recurrence's sin ω, worked out again from the cached ratios: rarely needed, so not cached
+				// The recurrence's sin ω, worked out again from the cached ratios.
+				// It isn't cached, which keeps the cache small.
 				const float half_angle = modal_internal::modal_half_angle(increment);
 				const std::array<Argon<float>, 2> sine{modal_internal::modal_sine(ratios[0], half_angle),
 				                                       modal_internal::modal_sine(ratios[1], half_angle)};
