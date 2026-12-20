@@ -433,9 +433,9 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 /// Set a modal resonator's stretch for its next block, from its head's @p energy after this block (modal_energy()).
 ///
 /// @param depth How far sharp it is at kStretchEnergy.
-/// @param bowed Whether a bow feeds it: then its twang energy (bowed_twang()) stretches it in place of @p energy,
-/// after a block of @p n samples, falling at its slowest mode's rate: the least of @p saved's decay factors, at its
-/// damping.
+/// @param bowed Whether a bow feeds it: then its twang energy (bowed_twang()) stretches it in place of @p energy. After
+/// a strike, each block of @p n samples, the twang falls by the faster of the resonator's natural decay (its slowest
+/// mode's: the least of @p saved's decay factors, at its damping) and its measured energy's fall.
 /// @param struck Whether a strike or pluck feeding it came in this block.
 /// @param saved The modes' cache, as cached_modal_coeffs() left it for this block.
 ///
@@ -568,8 +568,9 @@ constexpr uint32_t kResumBlocks = 32;
 /// @param energy From string_energy_after().
 /// @param period The loop's length in samples. @p energy over it is the mean square E.
 /// @param depth How far sharp it is at kStringStretchLevel.
-/// @param bowed Whether a bow feeds it: then its twang energy (bowed_twang()) stretches it in place of the mean square,
-/// after a block of @p n samples, falling at its fundamental's rate, decay_rate() of its @p damping.
+/// @param bowed Whether a bow feeds it: then its twang energy (bowed_twang()) stretches it in place of the mean square.
+/// After a strike, each block of @p n samples, the twang falls by the faster of the string's natural decay (its
+/// fundamental's, decay_rate() of its @p damping) and its measured mean square's fall.
 /// @param struck Whether a strike or pluck feeding it came in this block.
 ///
 /// The stretch is depth · 2E / (E + kStringStretchLevel²). A louder string is pulled tighter, so it's sharper, as a
