@@ -431,7 +431,8 @@ activenessDetermined:
 	}
 
 	// Take the part and the lines this note's strings need now. Rendering takes one more line only if a held source is
-	// switched to String (PhysicalVoiceMemory::selectString()).
+	// switched to String (PhysicalVoiceMemory::selectString()). This must come after source activity and base pitch are
+	// known: the requests read source.active and phaseIncrementStoredValue.
 	if (synth_mode::usesPhysicalModels(sound.synthMode)) {
 		PhysicalVoiceMemory::SourceRequests requests{};
 		for (int32_t s = 0; s < kNumSources; s++) {
@@ -1279,7 +1280,9 @@ skipAutoRelease: {}
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
 
-				// The virtual analog and physical engines read a warper's level themselves (as its colour)
+				// The virtual analog and physical engines read a warper's level themselves (as its colour), so they
+				// skip this ramp. Virtual analog ramps the level across the block itself; physical takes the block's
+				// current value.
 				if (modulatorsActive[m] && !synth_mode::hasWarpers(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
@@ -1303,7 +1306,8 @@ skipAutoRelease: {}
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
 	}
 
-	// The virtual analog and physical engines read the wave index themselves (as the oscillator's colour)
+	// The virtual analog and physical engines read the wave index themselves (as the oscillator's colour), so they skip
+	// this ramp. Virtual analog ramps the wave index across the block itself; physical takes the block's current value.
 	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::hasWarpers(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(

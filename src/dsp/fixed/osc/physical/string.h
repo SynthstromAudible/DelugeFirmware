@@ -138,11 +138,11 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 ///
 /// The taps take something from the fundamental every time round: the tone's loss, and a little of the
 /// interpolation's. A high note goes round thousands of times a second, so it loses a lot. The loop gain makes up that
-/// loss. It's worked out from the taps' own response at the fundamental, so the fundamental dies away in the T60 asked,
-/// whatever the tone and pitch. But the gain is never above the longest T60's own gain (decay_rate(0), 8 s), which is
-/// under 1. So the make-up only works while the T60 asked is shorter than that by at least the loss. The tone eases
-/// off for high notes, so the loss is at most 3 nepers a second (a T60 of 2.3 s). An undamped high note gets both
-/// losses, so it rings for about 1.8 s.
+/// loss. It's worked out from the taps' own response at the fundamental, so, within the limit below, the fundamental
+/// dies away in the T60 asked. But the gain is never above the longest T60's own gain (decay_rate(0), 8 s), which is
+/// under 1. So the make-up only works while the decay asked is faster than the longest T60's by at least the loss.
+/// The tone eases off for high notes, so the loss is at most 3 nepers a second (a T60 of 2.3 s). An undamped high
+/// note gets both losses, so it rings for about 1.8 s.
 ///
 /// With an allpass (stiff_loop()), @p loop is the whole loop's period at the fundamental, taps and allpass: that's what
 /// the fundamental's response, the tone's limit and the T60 go by (the allpass passes everything at a gain of 1)
