@@ -16,7 +16,6 @@
  */
 
 #pragma once
-#pragma once
 
 /// @file
 /// @brief The map a song's param managers live in: each manager a record (record_store.h) that an undo step may share,

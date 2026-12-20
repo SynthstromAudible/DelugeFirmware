@@ -169,7 +169,10 @@ bool holds_run(const Action& step, const RunKey& run) {
 
 namespace {
 
-/// @brief A plain Edit as a versioned one: its undo is the versions of the records it replaced.
+/// @brief A plain Edit as a versioned one: its undo is the versions of the records it replaced, but for the param
+///        stores. A plain Edit's param manager writes are held by its own consequences (lane records, inverses), so
+///        edits::apply shields them (ParamStoresShield) and no pair holds them: an entry such an Edit made stays,
+///        empty, after its undo.
 class EditInStep final : public ReversibleEdit {
 public:
 	explicit EditInStep(Edit& edit) : edit_{edit} {}

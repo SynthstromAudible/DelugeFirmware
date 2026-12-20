@@ -45,35 +45,39 @@ namespace {
 /// Resolve a MIDI-CC lane within a tree-resident manager by IDENTITY. The address's id is the CC
 /// number (the MIDIParamVector keys by cc); scan the manager's per-clip CC store for it. Identity, not index: a
 /// newly-learned CC reorders the engine vector, so only cc is stable.
-DocAutoParam* midiParamInManager(DocParamManager* mgr, uint32_t cc) {
+template <typename Manager>
+auto* midiParamInManager(Manager* mgr, uint32_t cc) {
+	using Lane = std::conditional_t<std::is_const_v<Manager>, const DocAutoParam, DocAutoParam>;
 	if (mgr == nullptr) {
-		return nullptr;
+		return static_cast<Lane*>(nullptr);
 	}
-	for (DocMidiParam& entry : mgr->midi_params) {
+	for (auto& entry : mgr->midi_params) {
 		if (entry.cc == cc) {
-			return &entry.param;
+			return static_cast<Lane*>(&entry.param);
 		}
 	}
-	return nullptr;
+	return static_cast<Lane*>(nullptr);
 }
 
 /// Resolve @p address's lane within a tree-resident manager: engine params (cable depths included) and expression by
 /// id, a MIDI CC by its number. nullptr when the manager or lane is not tree-resident.
-DocAutoParam* laneInManager(DocParamManager* mgr, const ParamAddress& address) {
+template <typename Manager>
+auto* laneInManager(Manager* mgr, const ParamAddress& address) {
+	using Lane = std::conditional_t<std::is_const_v<Manager>, const DocAutoParam, DocAutoParam>;
 	if (mgr == nullptr) {
-		return nullptr;
+		return static_cast<Lane*>(nullptr);
 	}
 	switch (address.space) {
 	case ParamSpace::ENGINE:
-		return mgr->findEngineParam(address.id);
+		return static_cast<Lane*>(mgr->findEngineParam(address.id));
 	case ParamSpace::EXPRESSION:
-		return mgr->expression ? mgr->expression->find(address.id) : nullptr;
+		return mgr->expression ? static_cast<Lane*>(mgr->expression->find(address.id)) : nullptr;
 	case ParamSpace::MIDI_CC:
 		return midiParamInManager(mgr, address.id.value);
 	case ParamSpace::ARP:
-		return mgr->arp ? mgr->arp->find(address.id) : nullptr;
+		return mgr->arp ? static_cast<Lane*>(mgr->arp->find(address.id)) : nullptr;
 	}
-	return nullptr;
+	return static_cast<Lane*>(nullptr);
 }
 } // namespace
 
@@ -88,6 +92,21 @@ DocAutoParam* Song::resolveParam(const ParamAddress& address) {
 		return laneInManager(backed_params.writable(address.owner, address.clip_id), address);
 	case OwnerId::Kind::NOTE_ROW:
 		return nullptr; // a melodic note row's lanes are held by its own expression set, not the tree
+	}
+	return nullptr;
+}
+
+const DocAutoParam* Song::read_param(const ParamAddress& address) const {
+	switch (address.owner.kind) {
+	case OwnerId::Kind::SONG:
+		return laneInManager(&master_params, address);
+	case OwnerId::Kind::CLIP:
+		return laneInManager(clip_params.find(address.owner.id), address);
+	case OwnerId::Kind::INSTRUMENT:
+	case OwnerId::Kind::DRUM:
+		return laneInManager(backed_params.find(address.owner, address.clip_id), address);
+	case OwnerId::Kind::NOTE_ROW:
+		return nullptr;
 	}
 	return nullptr;
 }

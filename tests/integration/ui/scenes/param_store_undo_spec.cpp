@@ -6,6 +6,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -15,6 +16,7 @@
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
@@ -22,6 +24,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/move_section.h"
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
 #include "project/capture_stores.h"
@@ -219,6 +222,33 @@ describe param_store_undo("an undo step's param manager versions", ${
 		actionLogger.deleteAllLogs();
 	});
 
+	it("a set's write after an undo, its handle having read before, writes the live version", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::BackedParamKey key = clip_key(f);
+		PatchedParamSet* set = f.clip->paramManager.getPatchedParamSet();
+		Run turn{[&](deluge::edits::Context& /*ctx*/) { set->findDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset = 1000; }};
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
+		expect(set->readDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset).to_equal(int64_t{1000}); // the handle reads
+		expect(undo()).to_equal(true);
+		{
+			const LaneWriteScope scope{LaneWrite::Load}; // a write no step records
+			set->findDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset = 77;
+		}
+		const project::PairsOf<project::BackedParamRecords>* pairs = backed_pairs_of(step);
+		expect(pairs != nullptr ? pairs->size() : 0UZ).to_equal(1UZ);
+		if (pairs == nullptr || pairs->size() != 1 || !(*pairs)[0].before) {
+			return;
+		}
+		expect(std::tuple{(*pairs)[0].before->findEngineParam(ip::kLpfFrequency)->clip_offset,
+		                  f.song->project.backed_params.find(key.owner, key.clip_id)->findEngineParam(ip::kLpfFrequency)->clip_offset,
+		                  set->readDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset})
+		    .to_equal(std::tuple{int64_t{1000}, int64_t{77}, int64_t{77}});
+		actionLogger.deleteAllLogs();
+	});
+
 	it("a lane edit between two versioned steps undoes in order", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ViewUp view;
@@ -322,6 +352,53 @@ describe param_store_undo("an undo step's param manager versions", ${
 		const project::DocParamManager* made = f.song->project.backed_params.find(key.owner, key.clip_id);
 		const project::DocAutoParam* lane = made != nullptr ? made->findEngineParam(ip::kLpfFrequency) : nullptr;
 		expect(std::pair{lane != nullptr ? lane->nodes().size() : 0UZ, set->domStoreIsExternal()})
+		    .to_equal(std::pair{1UZ, true});
+		actionLogger.deleteAllLogs();
+	});
+
+	it("a playhead move reads a lane a step holds without copying its manager, allocating nothing", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::BackedParamKey key = clip_key(f);
+		PatchedParamSet* set = f.clip->paramManager.getPatchedParamSet();
+		Run write{[&](deluge::edits::Context& /*ctx*/) {
+			(void)set->docForParam(params::LOCAL_LPF_FREQ)->write_nodes().insertSorted(7);
+		}};
+		expect(in_new_step(*f.song, write)).to_equal(Error::NONE);
+		const project::DocParamManager* held = f.song->project.backed_params.find(key.owner, key.clip_id);
+		const uint32_t before = deluge::memory::maskedAllocations();
+		const project::DocAutoParam* read = nullptr;
+		{
+			const deluge::playback::MoveSection move{"param_store_undo_spec"};
+			deluge::bridge::LaneTarget lane{};
+			lane.collection = set;
+			lane.param_id = params::LOCAL_LPF_FREQ;
+			read = deluge::bridge::doc_of(lane);
+		}
+		expect(std::tuple{deluge::memory::maskedAllocations() - before,
+		                  f.song->project.backed_params.find(key.owner, key.clip_id) == held,
+		                  read != nullptr ? read->nodes().size() : 0UZ})
+		    .to_equal(std::tuple{0U, true, 1UZ});
+		actionLogger.deleteAllLogs();
+	});
+
+	it("a control's read of a lane a step holds copies no manager", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::BackedParamKey key = clip_key(f);
+		PatchedParamSet* set = f.clip->paramManager.getPatchedParamSet();
+		Run write{[&](deluge::edits::Context& /*ctx*/) {
+			(void)set->docForParam(params::LOCAL_LPF_FREQ)->write_nodes().insertSorted(7);
+		}};
+		expect(in_new_step(*f.song, write)).to_equal(Error::NONE);
+		const project::DocParamManager* held = f.song->project.backed_params.find(key.owner, key.clip_id);
+		const project::ParamAddress address{
+		    .owner = key.owner, .space = project::ParamSpace::ENGINE, .id = ip::kLpfFrequency, .clip_id = key.clip_id};
+		const project::DocAutoParam* lane = f.song->project.read_param(address);
+		expect(std::pair{lane != nullptr ? lane->nodes().size() : 0UZ,
+		                 f.song->project.backed_params.find(key.owner, key.clip_id) == held})
 		    .to_equal(std::pair{1UZ, true});
 		actionLogger.deleteAllLogs();
 	});

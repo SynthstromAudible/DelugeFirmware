@@ -52,7 +52,7 @@ void ArrangerScene::reset() {
 	held_instance_.reset();
 	entering_ = false;
 	hold_carries_ = false;
-	held_track_.reset();
+	drop_held_track();
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
 	blink_clock_stale_ = false;
@@ -120,7 +120,7 @@ void ArrangerScene::on_exit() {
 	if (held_track_ && ports_ != nullptr && ports_->track_audition != nullptr) {
 		ports_->track_audition->end_audition(held_track_->track);
 	}
-	held_track_.reset();
+	drop_held_track();
 	pending_track_.reset();
 	x_enc_mode_ = false;
 	launch_.release_all();
@@ -351,16 +351,23 @@ Result ArrangerScene::status_pad(uint8_t y, bool on, const UiContext& ctx) {
 	return repaint();
 }
 
+void ArrangerScene::drop_held_track() {
+	if (!held_track_) {
+		return;
+	}
+	if (bind::TrackEdits* edits = ports_ != nullptr ? ports_->track_edits : nullptr) {
+		edits->end_track_moves(held_track_->track); // the next hold's moves are a step of their own
+	}
+	held_track_.reset();
+}
+
 void ArrangerScene::end_held_track() {
 	if (!held_track_) {
 		return;
 	}
 	const project::TrackId track = held_track_->track;
-	held_track_.reset();
+	drop_held_track();
 	after_hold(false);
-	if (bind::TrackEdits* edits = ports_ != nullptr ? ports_->track_edits : nullptr) {
-		edits->end_track_moves(track); // the next hold's moves are a step of their own
-	}
 	if (bind::TrackAudition* audition = ports_ != nullptr ? ports_->track_audition : nullptr) {
 		audition->end_audition(track);
 	}

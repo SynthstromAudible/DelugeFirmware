@@ -1493,6 +1493,29 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		expect(track_ids()).to_equal(first);
 	});
 
+	it("closes a held track's moves when the view ends the hold, so its next hold is a step of its own", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const auto feed = [&](const Steps& steps) {
+			for (const diff::Step& step : steps.s) {
+				side.feed(step, ++at);
+				(void)side.frame(at += 10);
+			}
+		};
+		feed(Steps{}.down(kAudition, 1).turn(EncoderRole::Vertical, 1));
+		const std::vector<uint32_t> first = track_ids();
+		// What leaving the view does to the hold, the view staying the root: the press it ended is let go after
+		deluge::ui::scenes::arranger::arranger_scene().on_exit();
+		feed(Steps{}.up(kAudition, 1).down(kAudition, 1).turn(EncoderRole::Vertical, 1).up(kAudition, 1));
+		expect(ar::undo_depth()).to_equal(2);
+		pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+		playbackHandler.slowRoutine();
+		(void)side.frame(at += 10);
+		expect(track_ids()).to_equal(first);
+	});
+
 	it("refuses a MIDI undo while an instance is held, and takes one once let go", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};

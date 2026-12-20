@@ -495,7 +495,11 @@ void clip_destroyed(::Song& song, Clip& clip) {
 			end_clipless(*owner); // nothing bound to the (owner, none) lanes as they go
 		}
 		// The clip's lanes move under the owner's clipless key, so a manager bound to the clip's key finds none
-		project::DocParamManager moved = *project.backed_params.find(owner_key, clipId);
+		const project::DocParamManager* const lanes = project.backed_params.find(owner_key, clipId);
+		if (lanes == nullptr) {
+			continue; // gone with the owner's clipless lanes: nothing of the clip's left to move
+		}
+		project::DocParamManager moved = *lanes;
 		moved.expression.reset(); // a clip's expression set owns its store once parked
 		project.backed_params.remove(owner_key, clipId);
 		project.backed_params.put(project::BackedParamKey{.owner = owner_key, .clip_id = std::nullopt},

@@ -68,6 +68,9 @@ public:
 	/// @return The lane, or nullptr when the address names an owner/lane that is not tree-resident, so callers fall
 	/// back to the engine resolution path.
 	DocAutoParam* resolveParam(const ParamAddress& address);
+	/// @brief The lane @p address names, to read: as resolveParam(), but it copies no manager a step holds (a write's
+	///        copy), so a reader leaves every version where it is.
+	[[nodiscard]] const DocAutoParam* read_param(const ParamAddress& address) const;
 
 	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), to read, or nullptr when
 	/// its owner has no record or no slot. Valid until the owner's record is next written.

@@ -18,8 +18,8 @@ Error apply(Context& ctx, Edit& edit) {
 		frame.emplace(ctx.model);
 	}
 	Error error = [&] {
-		// These Edits record into the step they open themselves (ActionLogger::getNewAction): their consequences
-		// undo what they write of the param managers, so no frame takes those
+		// Every plain Edit, one EditInStep wraps for an owner's step included, undoes what it writes of the param
+		// managers by its own consequences (lane records, inverses), so no frame takes those
 		const project::ParamStoresShield own_records{ctx.model};
 		const project::LaneWriteScope scope{project::LaneWrite::Edit};
 		return edit.apply(ctx);
