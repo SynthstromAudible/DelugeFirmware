@@ -45,8 +45,8 @@ enum {
 	DELUGE_EVENTS_STR = 12,
 };
 
-/// Event kinds.
-enum { DELUGE_EVENTS_KIND_LOG = 1 };
+/// Event kinds: a log line, or a contract violation (which halts the device after its frame).
+enum { DELUGE_EVENTS_KIND_LOG = 1, DELUGE_EVENTS_KIND_CONTRACT = 2 };
 
 /// Levels, lowest first.
 enum {

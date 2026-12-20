@@ -15,12 +15,11 @@ add_library(deluge_base STATIC
 
 target_include_directories(deluge_base PUBLIC ${SHARED_INCLUDE})
 
-# deluge_base_modules — the base tier's C++ modules: deluge.base.contract (the leaf libraries' precondition trap) and
-# deluge.base.bits (bit and shift helpers). Separate from deluge_base, which is C and reaches the BSP and HAL.
+# deluge_base_modules — the base tier's C++ modules: deluge.base.bits (bit and shift helpers), and, through
+# deluge_base_contract, deluge.base.contract. Separate from deluge_base, which is C and reaches the BSP and HAL.
 add_library(deluge_base_modules STATIC)
 target_sources(deluge_base_modules PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     bits.cppm
-    contract.cppm
 )
 target_compile_features(deluge_base_modules PUBLIC cxx_std_23)
 
@@ -88,3 +87,30 @@ else()
   target_sources(deluge_base_log PRIVATE log/no_sink.cpp)
 endif()
 deluge_library_warnings(deluge_base_log)
+
+# deluge_base_contract — deluge.base.contract: expects, ensures, check, fail and audit, and the violation path
+# (deluge_base_contract.h). Host builds (DELUGE_LOG_HOST_SINK) render a violation and abort, or throw it to a spec;
+# the device image writes its frame, runs the halt hook and halts.
+option(DELUGE_CONTRACT_AUDIT_DEVICE "Compile contract::audit checks into RelWithDebInfo and Release images" OFF)
+add_library(deluge_base_contract STATIC)
+target_sources(deluge_base_contract PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    contract.cppm
+)
+target_include_directories(deluge_base_contract PUBLIC ${CMAKE_CURRENT_LIST_DIR}/contract/include)
+target_link_libraries(deluge_base_contract PUBLIC deluge_base_site)
+target_compile_features(deluge_base_contract PUBLIC cxx_std_23)
+if(DELUGE_LOG_HOST_SINK)
+  target_sources(deluge_base_contract PRIVATE contract/violation_host.cpp)
+  # Audits always run on the host. The renderer is the host spec umbrella's or the host app's; a tree without one
+  # (the ARM and UBSan spec trees) prints a violation's format text.
+  target_compile_definitions(deluge_base_contract PUBLIC DELUGE_CONTRACT_HOST=1 DELUGE_CONTRACT_AUDIT=1)
+  target_compile_definitions(deluge_base_contract PRIVATE
+    DELUGE_CONTRACT_RENDERER=$<TARGET_EXISTS:deluge_events_c>)
+  target_link_libraries(deluge_base_contract PUBLIC $<TARGET_NAME_IF_EXISTS:deluge_events_c>)
+else()
+  target_sources(deluge_base_contract PRIVATE contract/violation_device.cpp)
+  target_compile_definitions(deluge_base_contract PUBLIC DELUGE_CONTRACT_HOST=0
+    DELUGE_CONTRACT_AUDIT=$<IF:$<OR:$<BOOL:${DELUGE_CONTRACT_AUDIT_DEVICE}>,$<NOT:$<CONFIG:Release,RelWithDebInfo>>>,1,0>)
+endif()
+target_link_libraries(deluge_base_modules PUBLIC deluge_base_contract)
+deluge_library_warnings(deluge_base_contract)

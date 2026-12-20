@@ -71,4 +71,4 @@ describe contract("deluge::base::expects", ${
 });
 // clang-format on
 
-DELUGE_SPEC(contract_spec, contract)
+DELUGE_SPEC(base_expects_spec, contract)
