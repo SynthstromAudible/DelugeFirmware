@@ -29,6 +29,7 @@
 /// short-lived and `quick_exit`s, and tearing a `Song` down drags in `AudioEngine::killAllVoices`
 /// and the UI globals this header exists to avoid.
 
+#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "memory/heaps.h"
@@ -103,8 +104,16 @@ inline Song* make_bare_song() {
 
 /// @brief Attach `instrument` to `clip` and to `song` -- `Song::ensureAtLeastOneSessionClip`'s tail
 ///        (`song/song.cpp`), without the playback re-sync a spec has no clock for.
+///
+/// A MIDI or CV clip takes its instrument as `InstrumentClip::setInstrument` gives it one, so its manager has the
+/// shape a song's own clip of that type has: a MIDI clip's CCs and arp, a CV clip's arp alone.
 inline void attach(Song* song, InstrumentClip* clip, Instrument* instrument, ParamManagerForTimeline& params) {
-	clip->setAudioInstrument(instrument, song, true, &params);
+	if (instrument->type == OutputType::MIDI_OUT || instrument->type == OutputType::CV) {
+		clip->setNonAudioInstrument(instrument, song, &params);
+	}
+	else {
+		clip->setAudioInstrument(instrument, song, true, &params);
+	}
 	song->addOutput(instrument);
 	song->setCurrentClip(clip);
 	deluge::model::clip_writes::adopt_all(*song); // the records hold the lists and tracks, as a load leaves them
@@ -163,7 +172,7 @@ inline SongFixture make_cv_song() {
 	f.clip = detail::make_session_clip(f.song);
 
 	ParamManagerForTimeline params;
-	params.setupMIDI();
+	params.setupArpOnly(deluge::arp::Owner::CLIP); // a CV clip holds its arp's set alone
 	// `createNewInstrument` has no CV arm at all -- it falls through to `Kit`
 	// (`storage/storage_manager.cpp`); `createNewNonAudioInstrument` is the CV/MIDI one
 	// and is what `Song`'s own CV path uses.
