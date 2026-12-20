@@ -53,9 +53,9 @@ void checkLine(float* line) {
 	CHECK(parameter_test::contains(line - physical::kStringFront, physical::kStringStorage * sizeof(float)));
 }
 
-/// What whoever attaches a line leaves (state.h's clean)
+/// What whoever attaches a line leaves (state.h's StringState::clean)
 void checkUnclean(const physical::SourceState& source) {
-	CHECK_EQUAL(0, source.resonator.clean);
+	CHECK_EQUAL(0, source.resonator.string.clean);
 }
 } // namespace
 
@@ -142,9 +142,9 @@ TEST(PhysicalVoiceMemoryTests, AReusedLineIsNotClearedAndThePartStartsAfresh) {
 		line[-1] = 0.25f;
 		line[37] = -0.5f;
 		physical::ResonatorState& resonator = memory.source(0, 0).resonator;
-		resonator.clean = 500;
+		resonator.string.clean = 500;
 		resonator.quiet = false;
-		resonator.write = 123;
+		resonator.string.write = 123;
 	}
 	const size_t attempts = parameter_test::allocationAttempts();
 	PhysicalVoiceMemory memory;
@@ -155,7 +155,7 @@ TEST(PhysicalVoiceMemoryTests, AReusedLineIsNotClearedAndThePartStartsAfresh) {
 	const physical::ResonatorState& resonator = memory.source(0, 0).resonator;
 	checkUnclean(memory.source(0, 0));
 	CHECK(resonator.quiet);
-	CHECK_EQUAL(0, resonator.write);
+	CHECK_EQUAL(0, resonator.string.write);
 	CHECK(memory.line(0, 1) == nullptr);
 }
 
@@ -239,7 +239,7 @@ TEST(PhysicalVoiceMemoryTests, HeldNoteSwitchedToStringGetsAPooledLine) {
 	PhysicalVoiceMemory memory;
 	CHECK_EQUAL(1, memory.prepare(noStrings()));
 	CHECK(memory.line(0, 0) == nullptr);
-	memory.source(0, 0).resonator.clean = 99; // as a modal resonator could have left it
+	memory.source(0, 0).resonator.string.clean = 99; // as a modal resonator could have left it
 	topUpPools();
 	const size_t attempts = parameter_test::allocationAttempts();
 

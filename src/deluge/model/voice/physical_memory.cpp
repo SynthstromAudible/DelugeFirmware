@@ -86,8 +86,8 @@ void PhysicalVoiceMemory::acquireLine(Part& part, int32_t source) {
 	auto* storage = reinterpret_cast<float*>(alignUp(allocation, kStringLineAlign));
 	part.lines[source] = storage + kStringFront;
 	part.lineAllocations[source] = allocation;
-	// Not cleared: an old note's samples can be in it, zeroed as the taps come to reach them (state.h's clean)
-	part.sources[source].resonator.clean = 0;
+	// Not cleared: an old note's samples can be in it, zeroed as the taps come to reach them (StringState::clean)
+	part.sources[source].resonator.string.clean = 0;
 }
 
 float* PhysicalVoiceMemory::line(int32_t part, int32_t source) const {

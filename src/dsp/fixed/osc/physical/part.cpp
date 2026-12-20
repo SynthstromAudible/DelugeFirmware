@@ -332,34 +332,33 @@ template <class F>
 /// Prepare the string's comb history and cancellation for this block, then return whether the input was combed.
 [[gnu::always_inline]] inline bool prepare_string_comb(float* excitation, int32_t n, const StringCoeffs& coeffs,
                                                        float bandwidth, float position, bool excited, float* line,
-                                                       ResonatorState& resonator) {
+                                                       StringState& string) {
 	const uint32_t delay = comb_delay(position, coeffs);
-	const bool feeding = excited || (resonator.comb_primed && resonator.cancel_left > 0.f);
-	const bool combed = delay != 0 && (feeding || resonator.comb_left > 0);
+	const bool feeding = excited || (string.comb.primed && string.cancel_left > 0.f);
+	const bool combed = delay != 0 && (feeding || string.comb.left > 0);
 	if (combed) {
 		const int32_t rounded = (n + 7) & ~7; // as far as render_string_wide() reads
 		if (!excited) {
 			std::fill_n(excitation, rounded, 0.f);
 		}
-		const float dc = excited ? cancel_dc<true>(excitation, n, coeffs, resonator)
-		                         : cancel_dc<false>(excitation, n, coeffs, resonator);
+		const float dc =
+		    excited ? cancel_dc<true>(excitation, n, coeffs, string) : cancel_dc<false>(excitation, n, coeffs, string);
 		const Argon<float> dc_vector{dc};
 		for (int32_t i = 0; i < rounded; i += 4) {
 			(Argon<float>::Load(excitation + i) + dc_vector).StoreTo(excitation + i);
 		}
-		if (!resonator.comb_primed) {
+		if (!string.comb.primed) {
 			// Held for the run, so the copy comes back out at the scale it went in at
-			resonator.comb_scale = comb_makeup(bandwidth, position);
+			string.comb.scale = comb_makeup(bandwidth, position);
 		}
-		comb_excitation(excitation, n, delay, resonator.comb_scale, line, resonator);
-		resonator.comb_left = feeding ? delay : resonator.comb_left - std::min<uint32_t>(resonator.comb_left, n);
+		comb_excitation(excitation, n, delay, string.comb.scale, line, string);
+		string.comb.left = feeding ? delay : string.comb.left - std::min<uint32_t>(string.comb.left, n);
 	}
 	else {
-		resonator.comb_primed = false;
-		resonator.comb_left = 0;
+		string.comb.primed = false;
+		string.comb.left = 0;
 	}
-	resonator.since_comb =
-	    combed ? 0 : std::min<uint32_t>(resonator.since_comb + static_cast<uint32_t>(n), kStringLength);
+	string.comb.since = combed ? 0 : std::min<uint32_t>(string.comb.since + static_cast<uint32_t>(n), kStringLength);
 	return combed;
 }
 
@@ -405,8 +404,8 @@ template <class F>
                                                  uint32_t at_rest) {
 	Argon<float> sum{0.f};
 	for (size_t h = 0; h < 2; h++) {
-		const Argon<float> y1 = Argon<float>::Load(&resonator.modes[4 * h]);
-		const Argon<float> y2 = Argon<float>::Load(&resonator.previous[4 * h]);
+		const Argon<float> y1 = Argon<float>::Load(&resonator.modal.modes[4 * h]);
+		const Argon<float> y2 = Argon<float>::Load(&resonator.modal.previous[4 * h]);
 		Argon<float> q = y1 * y1;
 		q = q.MultiplySubtract(coeffs.a1[h] * y1, y2);
 		q = q.MultiplySubtract(coeffs.minus_a2[h] * y2, y2); // + a2·y2², minus_a2 being −a2
@@ -449,29 +448,29 @@ template <class F>
 	return total;
 }
 
-/// How many blocks a string's energy is moved on between fresh sums (ResonatorState::resum)
+/// How many blocks a string's energy is moved on between fresh sums (StringState::resum)
 constexpr uint32_t kResumBlocks = 32;
 
 /// Whether a string's energy's to be summed afresh for this block of @p n samples, its window to be @p window samples,
 /// rather than moved on: now and then, or when there's no window (none yet, or it wasn't followed last block), or
 /// either window's no longer than the block
-[[gnu::always_inline]] inline bool resum_energy(const ResonatorState& resonator, int32_t n, uint32_t window) {
+[[gnu::always_inline]] inline bool resum_energy(const StringState& string, int32_t n, uint32_t window) {
 	const auto samples = static_cast<uint32_t>(n);
-	return resonator.window == 0 || resonator.resum == 0 || window <= samples || resonator.window <= samples;
+	return string.window == 0 || string.resum == 0 || window <= samples || string.window <= samples;
 }
 
 /// A string's energy before its block of @p n samples, to go from @p start in its @p line, is played: the samples
-/// leaving its window (ResonatorState::window_squares) taken out, as it moves on to the block's end and to @p window
+/// leaving its window (StringState::window_squares) taken out, as it moves on to the block's end and to @p window
 /// samples (its taps' whole period). Before, as the block's samples will write over some of them: they're at most
 /// kMaxStringPeriod back from start, inside the ring. If it's to be summed afresh instead (resum_energy()), nothing.
 /// Called only for the blocks in which the string's energy is followed (render_string_source()'s following).
-[[gnu::always_inline]] inline void string_energy_before(ResonatorState& resonator, const float* line, uint32_t start,
+[[gnu::always_inline]] inline void string_energy_before(StringState& string, const float* line, uint32_t start,
                                                         int32_t n, uint32_t window) {
-	if (resum_energy(resonator, n, window)) {
+	if (resum_energy(string, n, window)) {
 		return;
 	}
 	const auto samples = static_cast<uint32_t>(n);
-	const uint32_t was = resonator.window;
+	const uint32_t was = string.window;
 	// The window was [start − was, start); it's to be [start + n − window, start + n)
 	float drop = ring_squares(line, ring_back(start, was), samples); // the n oldest go
 	if (window > was) {
@@ -480,7 +479,7 @@ constexpr uint32_t kResumBlocks = 32;
 	else if (window < was) {
 		drop += ring_squares(line, ring_back(start, was - samples), was - window); // and more go
 	}
-	resonator.window_squares = std::max(resonator.window_squares - drop, 0.f);
+	string.window_squares = std::max(string.window_squares - drop, 0.f);
 }
 
 /// Update a string's energy after its block, and return the energy its loop holds.
@@ -495,31 +494,31 @@ constexpr uint32_t kResumBlocks = 32;
 /// @param coeffs The block's coefficients, for the allpasses' a.
 ///
 /// The energy returned is the sum of three parts:
-/// - The window's squares (ResonatorState::window_squares).
+/// - The window's squares (StringState::window_squares).
 /// - The square of the sample just past the window, times @p fraction. Why: as the fraction carries a bright string's
 ///   pulse round, the pulse crosses the window's end. Without this part, the energy would jump by a sample's worth.
 /// - Each allpass's held energy, q² / (1 − a²), with q its state and a its coefficient. Why: the line and the allpasses
 ///   together hold what the loop keeps, losses aside. That stays true however a stiff string's dispersion reshapes its
 ///   period.
-[[gnu::always_inline]] inline float string_energy_after(ResonatorState& resonator, const float* line, uint32_t start,
+[[gnu::always_inline]] inline float string_energy_after(StringState& string, const float* line, uint32_t start,
                                                         int32_t n, uint32_t window, float fraction,
                                                         const StringCoeffs& coeffs) {
 	const uint32_t end = ring_wrap(start + static_cast<uint32_t>(n));
-	if (resum_energy(resonator, n, window)) {
-		resonator.window_squares = ring_squares(line, ring_back(end, window), window);
-		resonator.resum = kResumBlocks;
+	if (resum_energy(string, n, window)) {
+		string.window_squares = ring_squares(line, ring_back(end, window), window);
+		string.resum = kResumBlocks;
 	}
 	else {
-		resonator.window_squares += ring_squares(line, start, static_cast<uint32_t>(n));
-		resonator.resum--;
+		string.window_squares += ring_squares(line, start, static_cast<uint32_t>(n));
+		string.resum--;
 	}
-	resonator.window = window;
+	string.window = window;
 	const float edge = line[ring_back(end, window + 1)];
-	const float q = resonator.allpass;
-	const float q2 = resonator.allpass2;
+	const float q = string.allpass;
+	const float q2 = string.allpass2;
 	const float a = coeffs.allpass;
 	const float b = coeffs.allpass2;
-	return resonator.window_squares + (fraction * edge * edge) + (q * q * reciprocal_lane(1.f - (a * a)))
+	return string.window_squares + (fraction * edge * edge) + (q * q * reciprocal_lane(1.f - (a * a)))
 	       + (q2 * q2 * reciprocal_lane(1.f - (b * b)));
 }
 
@@ -658,7 +657,7 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 /// directly.
 [[gnu::always_inline]] inline float render_wide(bool input, bool add, Stiffness stiffness, bool glide, int32_t* out,
                                                 int32_t n, const float* excitation, const StringCoeffs& to,
-                                                const StringCoeffs& from, float* line, ResonatorState& state,
+                                                const StringCoeffs& from, float* line, StringState& state,
                                                 bool cancels_dc) {
 	float level = 0.f;
 	with_flags(input, add, [&]<bool kInput, bool kAdd>() {
@@ -736,13 +735,14 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
                                             const Excitation& excitation) {
 	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
+	StringState& string = resonator.string;
 	const SourceParams& params = setup.resonator_params;
 	// Pulled sharp by how loud it is (string_stretch())
 	const float depth = string_pitch_drop(setup.exciter);
 	const uint32_t increment =
 	    stretched_increment(analog::ratio_increment(setup.increment, params.timbre), depth, resonator);
 	// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
-	const auto clear = static_cast<float>(kCombClearPeriod - 1 + resonator.since_comb);
+	const auto clear = static_cast<float>(kCombClearPeriod - 1 + string.comb.since);
 	const float period = Argon<float>{period_of(increment)}.Min(Argon<float>{clear}).GetLane<0>();
 	// Gliding from the last block's taps to this one's, if they've changed (plan_glide())
 	const bool cached = state.coefficients.kind == CoefficientCache::Kind::STRING;
@@ -764,16 +764,16 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	// long before it's due
 	const float position = strike_position(setup.exciter_params.shape);
 	const bool combed = prepare_string_comb(excitation.samples, n, coeffs, excitation.bandwidth, position,
-	                                        excitation.written, setup.line, resonator);
+	                                        excitation.written, setup.line, string);
 	const bool input = excitation.written || combed;
-	// A line handed on from an old note: none of its samples within the taps' reach (state.h's clean), as far as
-	// any glide's run's whole reaches
+	// A line handed on from an old note: none of its samples within the taps' reach (state.h's StringState::clean),
+	// as far as any glide's run's whole reaches
 	uint32_t reach = coeffs.period + 3;
 	for (uint32_t r = 0; r < glides; r++) {
 		reach = std::max(reach, runs[r].to.period + 3);
 	}
-	clear_unwritten(setup.line, resonator, reach);
-	const uint32_t start = resonator.write; // where this block's samples go in the line
+	clear_unwritten(setup.line, string, reach);
+	const uint32_t start = string.write; // where this block's samples go in the line
 	// Its energy is followed while something comes in or its stretch is at least kStretchFloor. With nothing
 	// coming in, the loop's gain is at most 1 at every frequency, so its energy only falls. The stretch measured
 	// from it can still wobble back over the floor by a fraction of a cent, from a change of pitch or from the
@@ -782,7 +782,7 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	// state to stay settled.
 	const bool following = depth > 0.f && (input || resonator.stretch >= kStretchFloor);
 	if (following) {
-		string_energy_before(resonator, setup.line, start, n, coeffs.period);
+		string_energy_before(string, setup.line, start, n, coeffs.period);
 	}
 	// Its peak says when it's quiet
 	float loudest = 0.f;
@@ -793,9 +793,9 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	                      bool glide) {
 		return to.period >= kMinWideStringPeriod
 		           ? render_wide(input, add, allpasses, glide, out + offset, length, excitation.samples + offset, to,
-		                         from, setup.line, resonator, !combed)
+		                         from, setup.line, string, !combed)
 		           : render_string_narrow(out + offset, length, input ? excitation.samples + offset : nullptr, add, to,
-		                                  from, setup.line, resonator, !combed);
+		                                  from, setup.line, string, !combed);
 	};
 	if (glides == 0) {
 		// No glide: its taps at both ends, so they step by exactly 0
@@ -806,17 +806,17 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 		loudest = std::max(loudest, play(run.start, run.length, run.to, run.from, true));
 	}
 	// Its samples, all clean, and everything else n further back
-	resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
+	string.clean = std::min<uint32_t>(string.clean + static_cast<uint32_t>(n), kStringLength);
 	measure(resonator, loudest, input, n, coeffs.loop_samples);
 	if (following) {
-		const float energy = string_energy_after(resonator, setup.line, start, n, coeffs.period,
+		const float energy = string_energy_after(string, setup.line, start, n, coeffs.period,
 		                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);
 		string_stretch(resonator, energy, coeffs.loop_samples, depth);
 	}
 	else {
 		// At its pitch, and its window summed afresh when it's next followed
 		resonator.stretch = 0.f;
-		resonator.window = 0;
+		string.window = 0;
 	}
 }
 
@@ -839,7 +839,7 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 		const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
 		    state, setup.resonator, increment, params.colour, params.shape,
 		    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? excitation.bandwidth : 0.f);
-		loudest = render_modal<kInput, kAdd>(out, n, excitation.samples, coeffs, resonator);
+		loudest = render_modal<kInput, kAdd>(out, n, excitation.samples, coeffs, resonator.modal);
 		if (depth > 0.f) {
 			modal_stretch(coeffs, resonator, depth, at_rest);
 		}

@@ -122,11 +122,13 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& ar = a.state.resonator;
 	const auto& br = b.state.resonator;
 	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
-	       && ae.noise_index == be.noise_index && ar.modes == br.modes && ar.previous == br.previous
-	       && ar.write == br.write && ar.cancel == br.cancel && ar.cancel_left == br.cancel_left && ar.level == br.level
-	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.comb_primed == br.comb_primed
-	       && ar.comb_left == br.comb_left && ar.comb_scale == br.comb_scale && ar.since_comb == br.since_comb
-	       && ar.clean == br.clean && a.line == b.line;
+	       && ae.noise_index == be.noise_index && ar.modal.modes == br.modal.modes
+	       && ar.modal.previous == br.modal.previous && ar.string.write == br.string.write
+	       && ar.string.cancel == br.string.cancel && ar.string.cancel_left == br.string.cancel_left
+	       && ar.level == br.level && ar.struck == br.struck && ar.quiet == br.quiet
+	       && ar.string.comb.primed == br.string.comb.primed && ar.string.comb.left == br.string.comb.left
+	       && ar.string.comb.scale == br.string.comb.scale && ar.string.comb.since == br.string.comb.since
+	       && ar.string.clean == br.string.clean && a.line == b.line;
 }
 
 struct RenderTiming {
@@ -320,7 +322,7 @@ float stiff_shape(float stiffness) {
 /// Its taps glide from @p from's, or stay put without one
 template <bool kWide>
 void render_stiff(int32_t* out, int n, const float* input, const engine::StringCoeffs& coeffs, float* line,
-                  engine::ResonatorState& state, bool cancels_dc = true, const engine::StringCoeffs* from = nullptr) {
+                  engine::StringState& state, bool cancels_dc = true, const engine::StringCoeffs* from = nullptr) {
 	const engine::StringCoeffs& was = from != nullptr ? *from : coeffs;
 	if constexpr (!kWide) {
 		engine::render_string_narrow(out, n, input, false, coeffs, was, line, state, cancels_dc);
@@ -395,10 +397,10 @@ ExciterRender render_exciter_blocks(const engine::ExciterCoeffs& coeffs, int sam
 std::pair<bool, double> reused_line_unheard(float shape, double top, int block, uint32_t start, int ramp = 30) {
 	Voice fresh{Exciter::STRIKE, Resonator::STRING, kSampleRate / 100., 0.1f, 0.f, -1.f};
 	fresh.setup.exciter_params.shape = shape;
-	fresh.state.resonator.write = start;
+	fresh.state.resonator.string.write = start;
 	Voice reused{fresh};
 	std::ranges::fill(reused.line, 123.f);
-	reused.state.resonator.clean = 0;
+	reused.state.resonator.string.clean = 0;
 	const auto grow = [&](Voice& voice, int done) {
 		const int b = done / block;
 		const double period = 100. + ((top - 100.) * std::min(b, ramp - 1) / (ramp - 1.));
@@ -512,8 +514,8 @@ describe physical(
 	        "glides a string's taps to the same taps as it plays them steadily", _ {
 		        // A glide with nowhere to go is the steady loop, to the bit
 		        for (const bool wide : {false, true}) {
-			        engine::ResonatorState steady_state{};
-			        engine::ResonatorState glide_state{};
+			        engine::StringState steady_state{};
+			        engine::StringState glide_state{};
 			        std::vector<float> steady_line(engine::kStringStorage, 0.f);
 			        std::vector<float> glide_line(engine::kStringStorage, 0.f);
 			        const engine::StringCoeffs coeffs = engine::string_coeffs(37.3f, 0.7f, 0.4f);
@@ -670,8 +672,8 @@ describe physical(
 
 	    it(
 	        "gets the same string from its four-wide and eight-wide loops", _ {
-		        engine::ResonatorState narrow_state{};
-		        engine::ResonatorState wide_state{};
+		        engine::StringState narrow_state{};
+		        engine::StringState wide_state{};
 		        std::vector<float> narrow_line(engine::kStringStorage, 0.f);
 		        std::vector<float> wide_line(engine::kStringStorage, 0.f);
 		        const engine::StringCoeffs coeffs = engine::string_coeffs(37.3f, 0.7f, 0.4f);
@@ -787,9 +789,9 @@ describe physical(
 			        }
 			        expect(coeffs.loop_samples).to_equal(loop);
 			        expect(coeffs.period_samples).to_be_less_than(loop - 1.f);
-			        engine::ResonatorState narrow_state{};
-			        engine::ResonatorState wide_state{};
-			        engine::ResonatorState glide_state{};
+			        engine::StringState narrow_state{};
+			        engine::StringState wide_state{};
+			        engine::StringState glide_state{};
 			        std::vector<float> narrow_line(engine::kStringStorage, 0.f);
 			        std::vector<float> wide_line(engine::kStringStorage, 0.f);
 			        std::vector<float> glide_line(engine::kStringStorage, 0.f);
@@ -839,9 +841,9 @@ describe physical(
 			        for (const bool input_on : {false, true}) {
 				        for (const bool add : {false, true}) {
 					        for (const int n : {8, 16, 64, 128}) {
-						        engine::ResonatorState narrow_state{};
+						        engine::StringState narrow_state{};
 						        narrow_state.write = engine::kStringLength - 40; // so the blocks wrap the ring
-						        engine::ResonatorState wide_state = narrow_state;
+						        engine::StringState wide_state = narrow_state;
 						        std::vector<float> narrow_line(engine::kStringStorage, 0.f);
 						        for (size_t i = 0; i < narrow_line.size(); i++) {
 							        narrow_line[i] = std::sin(static_cast<float>(i) * 0.61f) * 0.3f;
@@ -916,7 +918,7 @@ describe physical(
 			        for (const bool wide : {false, true}) {
 				        const engine::StringCoeffs coeffs = engine::string_coeffs(loop, 0.2f, 0.6f, 0.3f);
 				        const auto play = [&](std::span<const int> blocks) {
-					        engine::ResonatorState state{};
+					        engine::StringState state{};
 					        std::vector<float> line(engine::kStringStorage, 0.f);
 					        alignas(16) std::array<float, engine::kMaxBlock> input{};
 					        alignas(16) std::array<int32_t, engine::kMaxBlock> buffer{};
@@ -995,7 +997,8 @@ describe physical(
 		        bool settled = true;
 		        for (int b = 0; b < 200; b++) {
 			        voice.render(64, 64, kTypicalGain);
-			        settled = settled && voice.state.resonator.stretch == 0.f && voice.state.resonator.window == 0;
+			        settled =
+			            settled && voice.state.resonator.stretch == 0.f && voice.state.resonator.string.window == 0;
 		        }
 		        expect(settled).to_be_true();
 		        // And it stays at its pitch, so its coefficients stay cached. The old code also left a stretch under a
@@ -1023,7 +1026,7 @@ describe physical(
 		        expect(voice.state.exciter.position).to_equal(engine::ExciterState::kOver);
 		        expect(sharpest).to_be_less_than(engine::kStretchFloor);
 		        voice.render(64, 64, kQuietGain);
-		        expect(voice.state.resonator.window).to_equal(0u);
+		        expect(voice.state.resonator.string.window).to_equal(0u);
 		        // Plucked again, harder: it's followed from the pluck
 		        voice.state.retrigger();
 		        expect(stretches_within(voice, kTypicalGain, 10)).to_be_true();
@@ -1074,8 +1077,8 @@ describe physical(
 		        // ring's length, so each of its ~145 passes starts somewhere new on the ring (not every offset)
 		        for (const float period :
 		             {static_cast<float>(engine::kMaxStringPeriod), engine::kMaxStringPeriod - 0.5f}) {
-			        engine::ResonatorState narrow_state{};
-			        engine::ResonatorState wide_state{};
+			        engine::StringState narrow_state{};
+			        engine::StringState wide_state{};
 			        std::vector<float> narrow_line(engine::kStringStorage, 0.f);
 			        std::vector<float> wide_line(engine::kStringStorage, 0.f);
 			        const engine::StringCoeffs coeffs = engine::string_coeffs(period, 0.f, 0.5f);
@@ -1733,8 +1736,10 @@ describe physical(
 		        if (std::getenv("DELUGE_PHYSICAL_BENCH") == nullptr) {
 			        return;
 		        }
+		        // PhysicalVoiceMemory::Part on the 32-bit firmware: the two sources, two line pointers, two line
+		        // allocations, its own allocation and two bools, rounded up to 16
 		        constexpr size_t kPartStateBytes32 =
-		            ((2 * sizeof(engine::SourceState) + 2 * 4 + 2 * 4 + 2 + 15) / 16) * 16;
+		            ((2 * sizeof(engine::SourceState) + 2 * 4 + 2 * 4 + 4 + 2 + 15) / 16) * 16;
 		        constexpr size_t kTwoStringVoiceBytes32 =
 		            kPartStateBytes32 + 15 + (2 * engine::kStringStorage * sizeof(float));
 		        std::printf("physical-cache-size source=%zu cache=%zu part32=%zu two-string-voice32=%zu voices16=%zu\n",
@@ -1805,7 +1810,7 @@ describe physical(
 		        // The comb's output over eight blocks from @p start, on a line filled with @p fill. The line is
 		        // attached as the firmware attaches one: clean 0, the comb unprimed
 		        const auto comb = [](uint32_t start, float fill) {
-			        engine::ResonatorState state{};
+			        engine::StringState state{};
 			        state.clean = 0;
 			        std::vector<float> storage(engine::kStringStorage, fill);
 			        float* line = storage.data() + engine::kStringFront;
@@ -1880,17 +1885,17 @@ describe physical(
 	        "clears a reused line once as its taps reach further, and keeps count of how far back it's clean", _ {
 		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
 		        std::ranges::fill(voice.line, 123.f); // an old note's
-		        expect(voice.state.resonator.clean).to_equal(0u);
+		        expect(voice.state.resonator.string.clean).to_equal(0u);
 		        float* const line = voice.line.data() + engine::kStringFront;
 		        // The ring sample @p back behind where the string writes next
 		        const auto at = [&](uint32_t back) -> float& {
-			        return line[engine::ring_back(voice.state.resonator.write, back)];
+			        return line[engine::ring_back(voice.state.resonator.string.write, back)];
 		        };
 
 		        // Its first block clears out to its reach, a period + 3 back, as it starts; its samples move that on
 		        voice.render(37, 37);
 		        const uint32_t reach = voice.state.coefficients.payload.string.coeffs.period + 3;
-		        expect(voice.state.resonator.clean).to_equal(reach + 37);
+		        expect(voice.state.resonator.string.clean).to_equal(reach + 37);
 		        expect(at(reach + 37)).to_equal(0.f);
 		        expect(at(reach + 38)).to_equal(123.f);
 
@@ -1898,23 +1903,23 @@ describe physical(
 		        at(reach) = 7.f;
 		        voice.render(37, 37);
 		        expect(at(reach + 37)).to_equal(7.f);
-		        expect(voice.state.resonator.clean).to_equal(reach + 74);
+		        expect(voice.state.resonator.string.clean).to_equal(reach + 74);
 
 		        // Reaching further, only what's past what's clean
-		        engine::clear_unwritten(line, voice.state.resonator, reach + 100);
+		        engine::clear_unwritten(line, voice.state.resonator.string, reach + 100);
 		        expect(at(reach + 37)).to_equal(7.f);
 		        expect(at(reach + 74)).to_equal(0.f);
 		        expect(at(reach + 75)).to_equal(0.f);
 		        expect(at(reach + 100)).to_equal(0.f);
 		        expect(at(reach + 101)).to_equal(123.f);
-		        expect(voice.state.resonator.clean).to_equal(reach + 100);
+		        expect(voice.state.resonator.string.clean).to_equal(reach + 100);
 
 		        // Clean all round once it's written all the way round; a note on leaves that, the line ringing on
 		        voice.render(static_cast<int>(engine::kStringLength), 128);
-		        expect(voice.state.resonator.clean).to_equal(static_cast<uint32_t>(engine::kStringLength));
+		        expect(voice.state.resonator.string.clean).to_equal(static_cast<uint32_t>(engine::kStringLength));
 		        voice.state.retrigger();
 		        voice.render(1000, 128);
-		        expect(voice.state.resonator.clean).to_equal(static_cast<uint32_t>(engine::kStringLength));
+		        expect(voice.state.resonator.string.clean).to_equal(static_cast<uint32_t>(engine::kStringLength));
 	        });
 
 	    it(
@@ -1981,7 +1986,7 @@ describe physical(
 			        }
 			        // Every sample the comb wrote that the string hasn't yet, ring copies and all: up to its last
 			        // block's end, rounded up to 4, kCombOffset ahead
-			        const uint32_t write = b.state.resonator.write;
+			        const uint32_t write = b.state.resonator.string.write;
 			        const auto kept = static_cast<uint32_t>(engine::kCombOffset + ((block + 3) & ~3) - block);
 			        for (size_t i = 0; i < engine::kStringStorage; i++) {
 				        const uint32_t slot = engine::ring_back(engine::ring_wrap(i), engine::kStringFront);

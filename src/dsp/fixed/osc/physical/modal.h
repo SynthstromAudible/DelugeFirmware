@@ -476,7 +476,7 @@ template <bool kInput>
 /// fit in NEON's registers alongside the state, and come back from memory every loop)
 template <bool kInput, bool kAdd>
 [[gnu::noinline]] float render_modal(int32_t* out, int32_t n, const float* input, const ModalCoeffs& coeffs,
-                                     ResonatorState& state) {
+                                     ModalState& state) {
 	Argon<float> y1a = Argon<float>::Load(&state.modes[0]);
 	Argon<float> y1b = Argon<float>::Load(&state.modes[4]);
 	Argon<float> y2a = Argon<float>::Load(&state.previous[0]);

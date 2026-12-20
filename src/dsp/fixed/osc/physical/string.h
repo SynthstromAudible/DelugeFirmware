@@ -45,7 +45,7 @@
 ///
 /// A real string has no DC, but the loop does: a mode at 0 Hz, which a strike's push sets going, and which the gain
 /// that makes up a high note's loss keeps going. So whatever an exciter puts in, its area comes back out again spread
-/// over the next period (ResonatorState::cancel): a constant for exactly a period is a DC and nothing at any of the
+/// over the next period (StringState::cancel): a constant for exactly a period is a DC and nothing at any of the
 /// string's harmonics. Nothing's measured and fed back, so there's nothing to go unstable.
 ///
 /// A stiff string's overtones run sharp of the harmonics, more the higher they go. A first order allpass in the loop
@@ -108,7 +108,7 @@ inline void zero_ring(float* line, uint32_t first, uint32_t count) {
 /// Zero the part of a reused line that this block's taps could read but the string hasn't written.
 ///
 /// A line can be handed on from an old note without being cleared, so its ring may hold that note's samples.
-/// ResonatorState::clean says how far back from the write position the ring is known clean. This clears from there out
+/// StringState::clean says how far back from the write position the ring is known clean. This clears from there out
 /// to @p reach with zero_ring(), and sets clean to @p reach. Each sample is cleared at most once: on a new line that is
 /// as far as the taps reach, and after that only as far as the period has grown.
 ///
@@ -123,7 +123,7 @@ inline void zero_ring(float* line, uint32_t first, uint32_t count) {
 /// is at most 1247, and the clear starts 2016 − 1247 = 769 ahead of write. The comb's history reaches at most
 /// kCombOffset + kMaxBlock − 1 = 767 ahead. That leaves one sample between them. Nothing asserts that margin
 /// directly: state.h's static_assert on kCombMaxPeriod covers it only while kMaxGlideWholes is 4 and kMaxBlock 128.
-inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) {
+inline void clear_unwritten(float* line, StringState& state, uint32_t reach) {
 	static_assert(kMaxStringPeriod + 3 < kStringLength);
 	if (reach <= state.clean) [[likely]] {
 		return;
@@ -339,13 +339,13 @@ struct StiffLoop {
 /// writes (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its
 /// history goes. The line can hold an old note's samples there. The comb runs only while there's an
 /// excitation, so a ringing string costs nothing more
-inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, ResonatorState& state) {
+inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, StringState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
 	const uint32_t history = state.write + kCombOffset;
-	if (!state.comb_primed) {
+	if (!state.comb.primed) {
 		zero_ring(line, ring_wrap(history - kCombMaxDelay), kCombMaxDelay);
-		state.comb_primed = true;
+		state.comb.primed = true;
 	}
 	const Argon<float> scale_vector{scale};
 	for (int32_t i = 0; i < n; i += 4) {
@@ -362,7 +362,7 @@ inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale
 /// block for it (over the block, as near as that gets: the period's end needn't fall at a block's)
 template <bool kInput>
 [[gnu::always_inline]] inline float cancel_dc(const float* input, int32_t n, const StringCoeffs& coeffs,
-                                              ResonatorState& state) {
+                                              StringState& state) {
 	if constexpr (kInput) {
 		Argon<float> sum{0.f};
 		int32_t i = 0;
@@ -471,7 +471,7 @@ enum class Stiffness : uint8_t { NONE, ONE, TWO }; ///< How many allpasses the l
 /// Move @p state on past a block of @p n samples, and keep the allpasses' state as of its last sample. A loop of
 /// @p stiffness NONE leaves both at 0, so an allpass that starts up starts from silence. @p wide says whether the block
 /// ran eight samples a loop
-[[gnu::always_inline]] inline void finish_string(ResonatorState& state, int32_t n, Stiffness stiffness, bool wide,
+[[gnu::always_inline]] inline void finish_string(StringState& state, int32_t n, Stiffness stiffness, bool wide,
                                                  const FourAllpass& allpass, const FourAllpass& allpass2) {
 	state.write = ring_wrap(state.write + static_cast<uint32_t>(n)); // n is at most kMaxBlock
 	if (stiffness != Stiffness::NONE) {
@@ -534,8 +534,7 @@ enum class Stiffness : uint8_t { NONE, ONE, TWO }; ///< How many allpasses the l
 template <bool kInput, bool kAdd, Stiffness kStiffness, bool kGlide>
 requires(kGlide || kStiffness == Stiffness::NONE)
 [[gnu::noinline]] float render_string_wide(int32_t* out, int32_t n, const float* input, const StringCoeffs& to,
-                                           const StringCoeffs& from, float* line, ResonatorState& state,
-                                           bool cancels_dc) {
+                                           const StringCoeffs& from, float* line, StringState& state, bool cancels_dc) {
 	constexpr bool kStiff = kStiffness != Stiffness::NONE;
 	constexpr bool kStiff2 = kStiffness == Stiffness::TWO;
 	// (not const: GetLane() needs it so)
@@ -632,7 +631,7 @@ requires(kGlide || kStiffness == Stiffness::NONE)
 /// @p from is @p to. Each of those choices does the same sums in the same order as render_string_wide()'s flags do.
 [[gnu::noinline]] inline float render_string_narrow(int32_t* out, int32_t n, const float* input, bool add,
                                                     const StringCoeffs& to, const StringCoeffs& from, float* line,
-                                                    ResonatorState& state, bool cancels_dc) {
+                                                    StringState& state, bool cancels_dc) {
 	const Stiffness stiffness = string_stiffness(to);
 	const bool two = stiffness == Stiffness::TWO;
 	// (not const: GetLane() needs it so)

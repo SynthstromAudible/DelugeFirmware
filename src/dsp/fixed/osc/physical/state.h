@@ -84,7 +84,7 @@ inline constexpr size_t kMinWideStringPeriod = 9;
 ///   kCombOffset + kCombMaxPeriod + 134, which must stay below kStringLength. 1240 is the largest multiple of 8 that
 ///   allows (35.6 Hz).
 /// - kCombClearPeriod: after the comb stops, render_string_source() (part.cpp) holds the period to at most
-///   kCombClearPeriod − 1 + ResonatorState::since_comb, and plan_glide() takes the same bound. That keeps the comb's
+///   kCombClearPeriod − 1 + CombState::since, and plan_glide() takes the same bound. That keeps the comb's
 ///   old history out of the taps until the string has written past it.
 inline constexpr uint32_t kCombOffset = 640;
 inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
@@ -129,34 +129,33 @@ struct ExciterState {
 	uint8_t noise_index;
 };
 
-/// What a resonator keeps between blocks. A string's samples are in its delay line, held apart (they're big)
-struct ResonatorState {
+/// What a modal resonator's modes keep between blocks
+struct ModalState {
 	alignas(16) std::array<float, kNumModes> modes;    ///< Each mode's last output
 	alignas(16) std::array<float, kNumModes> previous; ///< And the one before
-	uint32_t write;                                    ///< Where the string writes next, below kStringLength
+};
+
+/// What a string's comb (string.h's comb_excitation()) keeps between blocks
+struct CombState {
+	/// Samples the comb still has to run for after its excitation's over: its copy of the excitation comes in that
+	/// long after it
+	uint32_t left;
+	/// What the comb scales what it lets through by, for its run (part.cpp's comb_makeup())
+	float scale;
+	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
+	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
+	uint32_t since;
+	/// The comb has kept every sample of its excitation since it last cleared what came before. Unset whenever a block
+	/// goes by without the comb, so the next one starts from silence
+	bool primed;
+};
+
+/// What a string keeps between blocks, apart from its samples, which are in its delay line
+struct StringState {
+	uint32_t write; ///< Where the string writes next, below kStringLength
 	/// A string's excitation coming back out (string.h): this much from every sample (the line's full scale 1) ...
 	float cancel;
 	float cancel_left; ///< ... for this many samples more
-	/// Its recent peak (full scale 1): each block's loudest sample, or the last less (15/16)^(n/32) over n samples if
-	/// that's louder. Held across blocks because a block can fall between a bright string's passes, and a low mode's
-	/// peaks
-	float level;
-	/// Its loudest level while it was being excited, since it was last struck: it's quiet relative to this
-	float struck;
-	/// Its level fell far enough below how loud it was struck, with nothing coming in: it's skipped until it's
-	/// excited again
-	bool quiet;
-	/// A string's comb (string.h's comb_excitation()) has kept every sample of its excitation since it last cleared
-	/// what came before. Unset whenever a block goes by without the comb, so the next one starts from silence
-	bool comb_primed;
-	/// Samples the comb still has to run for after its excitation's over: its copy of the excitation comes in that
-	/// long after it
-	uint32_t comb_left;
-	/// What the comb scales what it lets through by, for its run (part.cpp's comb_makeup())
-	float comb_scale;
-	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
-	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
-	uint32_t since_comb;
 	/// How far back from write the string's line is known clean, up to kStringLength.
 	///
 	/// Every sample this near is the string's own or zeroed. Further back, the line can still hold an old note's
@@ -166,11 +165,6 @@ struct ResonatorState {
 	/// - Whoever attaches a line sets this to 0, whatever the line holds.
 	/// - A note on (retrigger()) leaves it alone, because the line rings on.
 	uint32_t clean;
-	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
-	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
-	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
-	/// and stays 0 until it's struck again (part.cpp's render_string_source()).
-	float stretch;
 	/// A string's energy, which pulls it tight (part.cpp's string_stretch()): the sum of the squares of the samples in
 	/// its line's last window. Kept up to date as blocks come and go while its energy is followed, and now and then
 	/// summed afresh (resum). Not kept once the string has settled.
@@ -188,6 +182,28 @@ struct ResonatorState {
 	float allpass;
 	/// The same for its second allpass (stiff_loop(): a low string's), 0 while it has none
 	float allpass2;
+	/// Its strike-position comb's
+	CombState comb;
+};
+
+/// What a resonator keeps between blocks: a modal resonator's modes, a string's state, and what both have
+struct ResonatorState {
+	ModalState modal;   ///< Used only by a modal resonator
+	StringState string; ///< Used only by a string
+	/// The resonator's recent peak (full scale 1): each block's loudest sample, or the last less (15/16)^(n/32) over
+	/// n samples if that's louder. Held across blocks because a block can fall between a bright string's passes, and a
+	/// low mode's peaks
+	float level;
+	/// The resonator's loudest level while it was being excited, since it was last struck: it's quiet relative to this
+	float struck;
+	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
+	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
+	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
+	/// and stays 0 until it's struck again (part.cpp's render_string_source()).
+	float stretch;
+	/// The resonator's level fell far enough below how loud it was struck, with nothing coming in: it's skipped until
+	/// it's excited again
+	bool quiet;
 };
 
 /// A string's settings for a block (string.h's string_coeffs()). Not over-aligned: it's returned by value, and ARM GCC
@@ -262,8 +278,8 @@ struct SourceState {
 			state.exciter.noise[lane] = ((seed + lane) * 0x9E3779B9u) | 1u; // odd, for the full period
 		}
 		state.resonator.quiet = true;
-		state.resonator.since_comb = kStringLength; // a new line's silent: nothing kept to keep off
-		state.resonator.clean = 0;
+		state.resonator.string.comb.since = kStringLength; // a new line's silent: nothing kept to keep off
+		state.resonator.string.clean = 0;
 		return state;
 	}
 
@@ -272,8 +288,8 @@ struct SourceState {
 		exciter.position = 0;
 		resonator.quiet = false;
 		resonator.struck = 0.f;
-		resonator.comb_primed = false;
-		resonator.comb_left = 0;
+		resonator.string.comb.primed = false;
+		resonator.string.comb.left = 0;
 	}
 };
 
