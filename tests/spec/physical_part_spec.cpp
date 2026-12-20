@@ -50,14 +50,19 @@ describe physical_part(
     "Physical engine: part", $ {
 	    it(
 	        "rings for a long time undamped", _ {
-		        // Its fundamental at the longest T60 there is; what's measured is the whole sound, whose higher modes
-		        // and harmonics die sooner (an undamped string's tone is short of bright, so it mellows)
+		        // Its fundamental at the longest T60 there is, over the family's decay bend (the drum's rings shorter
+		        // at every colour); what's measured is the whole sound, whose higher modes and harmonics die sooner (an
+		        // undamped string's tone is short of bright, so it mellows)
 		        const double longest = expected_t60(0.f);
 		        for (const Resonator resonator :
 		             {Resonator::STRING, Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
 			        Voice voice{Exciter::STRIKE, resonator, 220., 0.f, 1.f, 0.f};
 			        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 2.5));
-			        expect(t60(out, 0.5, 2.4)).to_be_greater_than(longest * 0.75);
+			        const double decay =
+			            resonator == Resonator::STRING
+			                ? 1.
+			                : static_cast<double>(engine::modal_internal::family_bends(resonator, 1.f).decay);
+			        expect(t60(out, 0.5, 2.4)).to_be_greater_than(longest / decay * 0.75);
 		        }
 	        });
 
@@ -297,6 +302,36 @@ describe physical_part(
 			        voice.state.retrigger();
 			        expect(peak(voice.render(1024))).to_be_greater_than(0.01);
 		        }
+	        });
+	    it(
+	        "keys the modes' ratios on the bends, and the decay slope follows them through the cache", _ {
+		        engine::testing::reset_coefficient_cache_stats();
+		        // Structure -0.5 and -0.3 both clamp to 0, so the bends are the same and only the recurrence's
+		        // key (the structure itself) has moved
+		        Voice drum{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, -0.5f};
+		        drum.render(32, 32);
+		        drum.setup.resonator_params.shape = -0.3f;
+		        drum.render(32, 32);
+		        auto stats = engine::testing::coefficient_cache_stats();
+		        expect(stats.modal_ratio_recomputes).to_equal(1u);
+		        expect(stats.modal_recurrence_recomputes).to_equal(2u);
+		        // Moving the structure does move the bends, and the slope with them: the cached decays are the
+		        // ones worked out fresh for it
+		        drum.setup.resonator_params.shape = 1.f;
+		        drum.render(32, 32);
+		        stats = engine::testing::coefficient_cache_stats();
+		        expect(stats.modal_ratio_recomputes).to_equal(2u);
+		        const engine::ModalCoeffs fresh =
+		            engine::modal_coeffs<false>(Resonator::DRUM, drum.setup.increment, 0.1f, 1.f, 0.f, 0.f);
+		        const std::array<float, 8> want = unpack(fresh.minus_a2);
+		        const auto& saved = drum.state.coefficients.payload.modal;
+		        for (size_t i = 0; i < 8; i++) {
+			        expect(static_cast<double>(saved.minus_a2[i])).to_be_between(want[i] - 1e-6, want[i] + 1e-6);
+		        }
+		        // A pitch change redoes the recurrence but neither the ratios nor the factors
+		        drum.setup.increment += drum.setup.increment >> 3;
+		        drum.render(32, 32);
+		        expect(engine::testing::coefficient_cache_stats().modal_ratio_recomputes).to_equal(2u);
 	        });
     });
 

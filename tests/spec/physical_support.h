@@ -158,4 +158,36 @@ inline double expected_t60(float damping) {
 	return 9.96578428 / static_cast<double>(engine::decay_rate(damping)) / kSampleRate;
 }
 
+/// Eight modes' values, from the two vectors of four they're worked out in
+inline std::array<float, 8> unpack(const std::array<Argon<float>, 2>& v) {
+	std::array<float, 8> out{};
+	Argon<float> low = v[0];
+	Argon<float> high = v[1];
+	low.StoreTo(&out[0]);
+	high.StoreTo(&out[4]);
+	return out;
+}
+
+/// The @p combo-th (0 to 485) of the combinations of each bend at its low end, its identity or its high end, with the
+/// radiation at 0 or at its high end (the combinations from 243 up)
+inline engine::ModeBends bends_of_combo(int32_t combo) {
+	namespace mi = engine::modal_internal;
+	const std::array<mi::BendRange, 5> ranges{mi::kPowerRange, mi::kStiffnessRange, mi::kStretchRange,
+	                                          mi::kLoadingRange, mi::kWarpRange};
+	const std::array<float, 5> identity{1.f, 0.f, 1.f, 0.f, 0.f};
+	std::array<float, 5> v{};
+	int32_t rest = combo;
+	for (size_t i = 0; i < 5; i++) {
+		const int32_t pick = rest % 3;
+		rest /= 3;
+		v[i] = pick == 0 ? ranges[i].low : (pick == 1 ? identity[i] : ranges[i].high);
+	}
+	return {.power = v[0],
+	        .stiffness = v[1],
+	        .stretch = v[2],
+	        .loading = v[3],
+	        .warp = v[4],
+	        .radiation = rest % 2 == 0 ? 0.f : mi::kRadiationRange.high};
+}
+
 } // namespace physical_spec_support

@@ -225,6 +225,23 @@ struct StringCoeffs {
 };
 static_assert(alignof(StringCoeffs) <= 8);
 
+/// How a resonator's modes are bent from their base ratios, one amount per transform (modal.h's bend_*). Plain floats,
+/// so the voice state stays independent of the DSP vector headers; each default is its transform's identity.
+struct ModeBends {
+	float power = 1.f;     ///< r^p
+	float stiffness = 0.f; ///< r·√((1 + B·r²)/(1 + B))
+	float stretch = 1.f;   ///< r ≥ 1: 1 + c·(r − 1); r < 1: r^c
+	float loading = 0.f;   ///< r > 1: max(1, r·(1 − k))
+	float warp = 0.f;      ///< octave warp, 2^(o + t + a·t·(1 − t))
+	float slope = 0.f;     ///< decay slope: a mode decays 1 + slope·(ratio − 1) times as fast as the fundamental at and
+	                       ///< above it, ratio^slope times below it
+	float radiation = 0.f; ///< extra decay factor added to the modes that radiate (the membrane's m = 0 modes: the thud
+	                       ///< and (0,2))
+	float decay = 1.f;     ///< how many times as fast every mode decays, so the whole family rings shorter (or longer)
+	                       ///< at the same colour
+	bool operator==(const ModeBends&) const = default;
+};
+
 /// One source's last resonator coefficients. Plain structs keep the voice state independent of the DSP vector headers.
 struct CoefficientCache {
 	enum class Kind : uint8_t { NONE, STRING, MODAL };
@@ -250,9 +267,12 @@ struct CoefficientCache {
 		uint8_t family;
 		bool recurrence_valid;
 		bool weights_valid;
-		/// The modes' ratios at structure (modal.h's modal_ratios()), kept while family and structure stay as they
-		/// are: the pitch, which redoes the rest, moves far more often
+		/// The bends at structure (modal.h's family_bends()) and the modes' ratios under them (modal_ratios()), kept
+		/// while family and bends stay as they are: the pitch, which redoes the rest, moves far more often
+		ModeBends bends;
 		alignas(16) float ratios[kNumModes];
+		/// Their decay factors (modal_decays()), kept with them for the same reason
+		alignas(16) float factors[kNumModes];
 		alignas(16) float a1[kNumModes];
 		alignas(16) float minus_a2[kNumModes];
 		alignas(16) float b[kNumModes];
