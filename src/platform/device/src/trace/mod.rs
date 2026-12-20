@@ -1,6 +1,7 @@
 //! The event stream: the frames the device writes into RTT up channel 0 for `deluge-events` to decode. C++ call sites
 //! reach it through `deluge_trace_emit`; text, Rust `log` calls and panics through the reserved sites here.
 
+pub mod channels;
 pub mod log_backend;
 pub mod truncate;
 pub mod writer;

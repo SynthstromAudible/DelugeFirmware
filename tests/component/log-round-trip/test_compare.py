@@ -16,6 +16,17 @@ import compare
 
 
 class Compare(unittest.TestCase):
+    def test_channel_hashes_reads_each_record_s_first_word(self):
+        section = bytes.fromhex("e7bd3f1d00300100669aca0104300100")
+        self.assertEqual(compare.channel_hashes(section), [0x1D3FBDE7, 0x01CA9A66])
+
+    def test_the_records_must_name_every_channel_the_host_logs_on(self):
+        host = ['{"channel": "rust"}', '{"channel": "storage"}', '{"channel": "rust"}']
+        good = bytes.fromhex("e7bd3f1d00300100669aca0104300100")
+        self.assertEqual(compare.channel_differences(host, good), [])
+        self.assertEqual(len(compare.channel_differences(host, good[:8])), 1)
+        self.assertEqual(len(compare.channel_differences(host, b"")), 1)
+
     def test_the_same_records_compare_equal(self):
         host = ['{"channel":"fixture","level":"info","text":"n=1","fields":{"0":1}}']
         device = [
