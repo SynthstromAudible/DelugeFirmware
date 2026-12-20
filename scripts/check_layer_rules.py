@@ -1170,6 +1170,22 @@ RULES = [
         "2026-12-16-gui-lane-b-adapters-design.md",
     ),
     (
+        # A clip view's transition is the shell's, from the view's own source: nothing draws a frame into the pad
+        # driver's transition store.
+        "gui-gaps-clip-frames",
+        ("src/**",),
+        "symbol",
+        r"\b(clip_transition_frame|FrameUse|copy_image_into_store|renderAudioClipSidebar)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-clip-frames",
+        ("tests/**",),
+        "symbol",
+        r"\b(clip_transition_frame|FrameUse|copy_image_into_store|renderAudioClipSidebar)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
         # The type LEDs a track's type change leaves are an outcome the engine host presents through the Indicators
         # port: nothing calls a forwarder for them.
         "gui-gaps-output-blink",

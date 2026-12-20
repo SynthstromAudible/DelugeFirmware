@@ -32,6 +32,7 @@
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/dirty_set.h"
@@ -124,6 +125,7 @@
 #include <vector>
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.clip_transition;
 
 namespace deluge::ui::test::note_edit {
 
@@ -360,18 +362,23 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	                   current_ui_letter(), editor, current);
 }
 
-/// @brief The transition store's rows 0-9 (the eight a clip's frame fills and the off-screen row on either side), one a
-///        line from row 0, each pad `rrggbb`, the sidebar included.
-[[nodiscard]] inline std::string store_digest() {
+/// @brief A transition image's margined rows 0-9 (the eight screen rows and the off-screen row on either side), one a
+///        line from row 0, each pad `rrggbb`, the sidebar included: as legacy's transition store's rows read.
+[[nodiscard]] inline std::string image_digest(const gfx::grid::MarginedImage& image) {
 	std::string out;
-	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			const gfx::Color& c = PadLEDs::imageStore[y][x];
+	for (size_t y = 0; y < gfx::grid::kMarginedRows; ++y) {
+		for (size_t x = 0; x < gfx::grid::kMarginedCols; ++x) {
+			const gfx::Color& c = image.pads[y][x];
 			out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 		}
 		out += '\n';
 	}
 	return out;
+}
+
+/// @brief What the transition store held: the image the shell's last clip transition moved (`image_digest`).
+[[nodiscard]] inline std::string store_digest() {
+	return image_digest(deluge::ui::scenes::services::clip_transition().spec().source);
 }
 
 /// @brief The audio clips' sample: thirty-two clusters of 16-bit mono with a widening peak per cluster, made once,
@@ -850,6 +857,7 @@ public:
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
 		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
+		deluge::ui::scenes::services::clip_transition().forget(deluge::gui::ui::shellRuntime().shell());
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		// The menu as a boot leaves it: no submenu's row remembered from the case before, and the sticky kit-global

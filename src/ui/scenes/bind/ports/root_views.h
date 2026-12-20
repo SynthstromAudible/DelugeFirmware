@@ -128,9 +128,9 @@ public:
 	/// @brief From the arranger to the session with @p clip, just moved there, held by the pad (@p x, @p y) as the
 	///        rows layout's held clip (`moveClipToSession`'s hand-over).
 	virtual void to_session_holding(project::ClipAddress clip, uint8_t x, uint8_t y) = 0;
-	/// @brief Into @p clip's view from the arranger's instance at pad (@p x, @p y), the host driving the explode with
-	///        the destination's frame (`clip_frames.h`) and the arranger's from the scene; @p instance_start is where
-	///        the clip was entered from, kept for the way back.
+	/// @brief Into @p clip's view from the arranger's instance at pad (@p x, @p y), the host playing the explode on the
+	///        shell from the destination's frame; @p instance_start is where the clip was entered from, kept for the
+	///        way back.
 	virtual void into_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start) = 0;
 	/// @brief The rename scene on @p track's name (its `Output` target), the context built on the host.
 	virtual void open_track_name(project::TrackId track) = 0;

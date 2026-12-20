@@ -36,6 +36,7 @@
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/notice_queue.h"
@@ -629,6 +630,7 @@ public:
 		std::ranges::fill(::PadLEDs::slowFlashColours, 0);
 		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
 		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
+		deluge::ui::scenes::services::clip_transition().forget(deluge::gui::ui::shellRuntime().shell());
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::ui::scenes::menu_scene().reset_process_state();

@@ -76,6 +76,11 @@ public:
 	void drop_if_abandoned(shell::Shell& shell);
 	/// @return Whether a transition (or its fade) is playing, until its landing is delivered.
 	[[nodiscard]] bool running() const { return running_; }
+	/// @return The last transition's spec, kept after it ends as legacy's pad driver kept its animation's set-up and
+	///         its transition store.
+	[[nodiscard]] const ClipTransitionSpec& spec() const { return spec_; }
+	/// @brief The player as a boot finds it: nothing playing on @p shell, no image kept.
+	void forget(shell::Shell& shell);
 	void paint(uint16_t t, gfx::grid::PadGrid& live) override;
 	void paint_end(gfx::grid::PadGrid& out) override;
 	void finished(uint32_t now_ms) override;

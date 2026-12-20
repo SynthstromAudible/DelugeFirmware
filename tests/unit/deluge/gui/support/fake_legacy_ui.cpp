@@ -4,11 +4,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/clip_view_transitions.h"
 #include "hid/buttons.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -394,17 +394,19 @@ RuntimeFeatureSettings runtimeFeatureSettings;
 
 RuntimeFeatureSettings::RuntimeFeatureSettings() = default;
 
+// The clip transitions are the scenes library's, which this tree does not link: the runtime's tick has none to drive.
+namespace deluge::gui {
+void clip_transition_before_tick(uint32_t /*now_ms*/) {
+}
+void clip_transition_after_tick() {
+}
+} // namespace deluge::gui
+
 // Its two `deluge::vector` members pull in `external_allocator`, whose deallocate calls
 // `deluge::memory::dealloc` (`memory/external_allocator.h`) -- named by the vectors' destructors
 // whether or not they ever hold anything. The real pair is the GMA. Forwarding to the host
 // allocator keeps them honest rather than aborting: an empty vector frees nothing, and a spec that
 // somehow made one grow would still be correct instead of leaking.
-namespace deluge::gui::shell_host {
-void shell_transition_before_tick(deluge::ui::shell::Shell& /*shell*/, uint32_t /*now_ms*/) {
-}
-void shell_transition_after_tick() {
-}
-} // namespace deluge::gui::shell_host
 
 namespace deluge::memory {
 void* alloc_external(std::size_t size, std::size_t align) {

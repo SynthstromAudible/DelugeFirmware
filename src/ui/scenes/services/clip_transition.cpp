@@ -184,6 +184,13 @@ void ClipTransition::drop_if_abandoned(shell::Shell& shell) {
 	arrival_due_ = false;
 }
 
+void ClipTransition::forget(shell::Shell& shell) {
+	if (shell.tween_painter() == this) {
+		shell.stop_tween();
+	}
+	*this = ClipTransition{};
+}
+
 void ClipTransition::deliver() {
 	if (std::exchange(arrival_due_, false) && ends_.arrived != nullptr) {
 		ends_.arrived();

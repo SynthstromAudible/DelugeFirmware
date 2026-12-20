@@ -132,7 +132,6 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/deluge/gui/ui/shell_host/arrangement_rows.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/arrangement_scroll.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/arrangement_scroll.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/audio_clip_frame.cpp" = ["ui-scenes-spec"]
 "src/deluge/gui/ui/shell_host/audio_facts.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/audio_facts.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/audition_voices.cpp" = { except = ["corpus-guard"] }
@@ -141,7 +140,6 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/deluge/gui/ui/shell_host/automation_edits.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/automation_facts.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/automation_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/automation_frame.cpp" = ["ui-scenes-spec"]
 "src/deluge/gui/ui/shell_host/automation_lanes.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/card_actions.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/card_actions.h" = { except = ["corpus-guard"] }
@@ -154,8 +152,6 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/deluge/gui/ui/shell_host/clip_edits.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/clip_facts.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/clip_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/clip_frames.cpp" = ["ui-scenes-spec", "ui-scripts"]
-"src/deluge/gui/ui/shell_host/clip_frames.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/clip_lookup.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/clip_notes.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/clip_notes.h" = { except = ["corpus-guard"] }
@@ -190,12 +186,10 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/deluge/gui/ui/shell_host/indicators.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/indicators.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/instance_lookup.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/instrument_clip_frame.cpp" = ["ui-scenes-spec", "ui-scripts"]
 "src/deluge/gui/ui/shell_host/keyboard_columns.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/keyboard_columns.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/keyboard_facts.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/keyboard_facts.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host/keyboard_frame.cpp" = ["ui-scenes-spec"]
 "src/deluge/gui/ui/shell_host/knob_focus.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_host/knob_focus.h" = "all"
 "src/deluge/gui/ui/shell_host/knob_holds.cpp" = { except = ["corpus-guard"] }
@@ -312,8 +306,6 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/deluge/gui/views/arranger_view.h" = "all"
 "src/deluge/gui/views/audio_clip_root.cpp" = ["ui-scenes-spec", "ui-scripts"]
 "src/deluge/gui/views/audio_clip_root.h" = "all"
-"src/deluge/gui/views/audio_clip_sidebar.cpp" = ["ui-scenes-spec"]
-"src/deluge/gui/views/audio_clip_sidebar.h" = ["ui-scenes-spec"]
 "src/deluge/gui/views/automation_root.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/views/automation_root.h" = "all"
 "src/deluge/gui/views/instrument_clip_root.cpp" = { except = ["corpus-guard"] }

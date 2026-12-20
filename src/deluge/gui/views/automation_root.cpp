@@ -258,15 +258,6 @@ void clear_vanished_cable(::Clip& clip) {
 	}
 }
 
-/// @brief While the fade at an explode's end runs, the scene's pads and sidebar into the transition store's fade-to
-///        rows: the sidebar fades in, as `main`'s view draws it there as it opens.
-void pads_into_fade_store() {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
-		return;
-	}
-	deluge::gui::ui::padsIntoTransitionStore(scene().transition_pads({}), kDisplayHeight);
-}
-
 /// @brief `main`'s `focusRegained` statements on the shared legacy state: the shared `View` takes its focus
 ///        with the knobs on the song (the arrangement, affect-entire on) or the clip, the LEDs the view does not own go
 ///        out, an instrument clip's minder LEDs are set and a MIDI-transpose clip leaves scale mode.
@@ -276,7 +267,6 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		currentSong->persistentView.affectEntire = true;
 		deluge::gui::shell_host::focus_knobs_on(currentSong);
-		pads_into_fade_store();
 		return;
 	}
 	Clip* const clip = getCurrentClip();
@@ -287,7 +277,6 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
 		deluge::gui::shell_host::focus_knobs_on(clip);
-		pads_into_fade_store();
 		return;
 	}
 	clear_vanished_cable(*clip);
@@ -296,7 +285,6 @@ void automation_focus_regained() {
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	instrumentClipMinderSetLedStates(instrumentClipMinder());
-	pads_into_fade_store();
 }
 
 } // namespace
@@ -576,22 +564,6 @@ void automation_redraw_screen(bool pad_selected) {
 void automation_audio_clip_length_to_sample() {
 	scene().set_audio_length_to_sample();
 	redraw_scene();
-}
-
-void automation_transition_pads(Color (*image)[kDisplayWidth + kSideBarWidth],
-                                uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
-	// Not the root yet: the pads as the scene would draw them opened on the clip the transition goes into.
-	::Clip* const current = getCurrentClip();
-	const deluge::ui::gfx::grid::PadGrid pads =
-	    scene().transition_pads({.opening = getRootUI() != &automationView,
-		                         .clip = current != nullptr ? deluge::edits::clipAddressFor(*current) : std::nullopt,
-		                         .draw_undefined = false});
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-			occupancy[y][x] = image[y][x] != Color{} ? 64 : 0;
-		}
-	}
 }
 
 bool automation_current() {

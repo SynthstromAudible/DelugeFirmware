@@ -28,7 +28,6 @@
 #include "dsp/fixed/osc/sine_table.h"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_host/status_pad.h"
 #include "gui/ui/ui.h"
@@ -36,6 +35,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/clip_view_transitions.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -908,7 +908,7 @@ void timerRoutine() {
 
 	int32_t progress;
 
-	if (deluge::gui::shell_host::shell_transition_running()) {
+	if (deluge::gui::clip_transition_running()) {
 		// The shell plays this transition on its own tick; the modes it holds are only for the readers of them.
 	}
 

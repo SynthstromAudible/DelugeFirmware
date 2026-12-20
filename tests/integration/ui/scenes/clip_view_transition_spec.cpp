@@ -1,8 +1,9 @@
 /// @file
-/// @brief The session's transitions into a clip's view and back, frame by frame: the rows layout's expand and collapse
-///        and the grid's explode and implode, into an instrument clip's view or the keyboard on the synth, kit and MIDI
-///        songs, and into the audio clip's waveform (and straight there and back, its sample gone), as the pads show
-///        them every 5 ms from the press until the view has landed.
+/// @brief The transitions into a clip's view and back, frame by frame, as the pads show them every 5 ms from the press
+///        until the view has landed: the session rows layout's expand and collapse and the grid's explode and implode,
+///        into an instrument clip's view, the keyboard or the automation view on the synth, kit and MIDI songs, and
+///        into the audio clip's waveform (and straight there and back, its sample gone) or its automation view; and the
+///        arranger's explode and implode into each of those views, on the CV song too.
 ///
 /// Each record ends with where the transition landed: the root it left the UI on, the UI mode, and whether the shell is
 /// still playing it.
@@ -14,7 +15,9 @@
 
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -55,14 +58,18 @@ constexpr uint32_t kSampleMs = 5;
 constexpr uint32_t kSamplesPerMs = 44;
 
 /// @brief A case's steps: the clip's pad (the grid's section pad first), its animation run out, then SESSION tapped.
-///        The audio clip is the instrument clip's neighbour: the row above it, the track right of it.
+///        In the session the audio clip is the instrument clip's neighbour: the row above it, the track right of it;
+///        the arranger has the one clip arranged at its start, its track on the bottom row.
 std::vector<diff::Step> case_steps(S start, bool audio) {
 	std::vector<diff::Step> s;
 	const auto pad = [&](uint8_t x, uint8_t y) {
 		s.push_back(diff::Step::pad(x, y, true));
 		s.push_back(diff::Step::pad(x, y, false));
 	};
-	if (start == S::SESSION_GRID) {
+	if (start == S::ARRANGER || start == S::ARRANGER_AUDIO) {
+		pad(4, 0);
+	}
+	else if (start == S::SESSION_GRID) {
 		pad(17, 6);
 		pad(audio ? 1 : 0, 7);
 	}
@@ -75,8 +82,8 @@ std::vector<diff::Step> case_steps(S start, bool audio) {
 	return s;
 }
 
-/// @brief The steps that start the open and the back: the pad's release, and SESSION's release from the clip view or
-///        its press from the keyboard.
+/// @brief The steps that start the open and the back: the pad's release, and SESSION's release from the instrument
+///        clip view and the audio clip view, its press from the automation view and the keyboard.
 struct Triggers {
 	size_t open;
 	size_t back;
@@ -138,11 +145,13 @@ struct Walk {
 			}
 		}
 		const UI* const root = getRootUI();
-		const char* const root_name = root == &sessionView          ? "session"
-		                              : root == &keyboardScreen     ? "keyboard"
-		                              : root == &instrumentClipView ? "instrument clip"
-		                              : root == &audioClipView      ? "audio clip"
-		                                                            : "other";
+		const char* const root_name = root == &sessionView              ? "session"
+		                              : root == &keyboardScreen         ? "keyboard"
+		                              : root == &instrumentClipView     ? "instrument clip"
+		                              : root == &audioClipView          ? "audio clip"
+		                              : root == &automation_root_view() ? "automation"
+		                              : root == &arrangerView           ? "arranger"
+		                                                                : "other";
 		out += std::format("landed on {}, mode {}, {}\n", root_name, currentUIMode,
 		                   deluge::ui::scenes::services::clip_transition().running() ? "still playing" : "done");
 		return out;
@@ -150,7 +159,25 @@ struct Walk {
 };
 
 const char* song_name(K k) {
-	return k == K::KIT ? "kit" : k == K::MIDI ? "midi" : "synth";
+	return k == K::KIT ? "kit" : k == K::MIDI ? "midi" : k == K::CV ? "cv" : "synth";
+}
+
+const char* view_name(O o) {
+	return o == O::KEYBOARD ? "keyboard" : o == O::AUTOMATION ? "automation" : "clip";
+}
+
+/// @brief Opens the audio clip in its automation view.
+void audio_in_automation() {
+	for (Clip* clip : currentSong->live.clips.session_clips) {
+		if (clip->type == ClipType::AUDIO) {
+			clip->onAutomationClipView = true;
+		}
+	}
+	for (Clip* clip : currentSong->live.clips.arrangement_only_clips) {
+		if (clip->type == ClipType::AUDIO) {
+			clip->onAutomationClipView = true;
+		}
+	}
 }
 
 /// @brief Takes the audio clip's sample away: the session goes straight into its view and back.
@@ -165,14 +192,14 @@ void without_sample() {
 } // namespace
 
 // clang-format off
-describe session_clip_transition("the session's transitions into a clip's view and back", $ {
-	it("plays each transition's frames on the shell and lands on its view", _ {
+describe clip_view_transition("the transitions into a clip's view and back", $ {
+	it("plays each of the session's transitions on the shell and lands on its view", _ {
 		Walk w;
 		for (const K k : {K::SYNTH, K::KIT, K::MIDI}) {
-			for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD}) {
+			for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD, O::AUTOMATION}) {
 				for (const S start : {S::SESSION_ROWS, S::SESSION_GRID}) {
 					const std::string name = std::format("{}_{}_{}", start == S::SESSION_GRID ? "grid" : "rows",
-					                                     song_name(k), o == O::KEYBOARD ? "keyboard" : "clip");
+					                                     song_name(k), view_name(o));
 					w.rig.kind = k;
 					w.rig.start = start;
 					w.rig.opens_in = o;
@@ -204,9 +231,58 @@ describe session_clip_transition("the session's transitions into a clip's view a
 				expect_golden(self, std::format("ui/scenes/clip_transition/{}_back.state", name), back);
 			}
 		}
+		for (const S start : {S::SESSION_ROWS, S::SESSION_GRID}) {
+			const std::string name = std::format("{}_audio_automation", start == S::SESSION_GRID ? "grid" : "rows");
+			w.rig.kind = K::SYNTH;
+			w.rig.start = start;
+			w.rig.opens_in = O::INSTRUMENT_CLIP;
+			w.rig.playing = false;
+			w.rig.prepare = &audio_in_automation;
+			const std::vector<diff::Step> steps = case_steps(start, true);
+			const Triggers t = triggers(start, false);
+			const std::string open = w.watch(steps, t.open);
+			const std::string back = w.watch(steps, t.back);
+			expect_golden(self, std::format("ui/scenes/clip_transition/{}_open.state", name), open);
+			expect_golden(self, std::format("ui/scenes/clip_transition/{}_back.state", name), back);
+		}
+		w.rig.prepare = nullptr;
+	});
+
+	it("plays each of the arranger's transitions on the shell and lands on its view", _ {
+		Walk w;
+		for (const K k : {K::SYNTH, K::KIT, K::MIDI, K::CV}) {
+			for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD, O::AUTOMATION}) {
+				const std::string name = std::format("arranger_{}_{}", song_name(k), view_name(o));
+				w.rig.kind = k;
+				w.rig.start = S::ARRANGER;
+				w.rig.opens_in = o;
+				w.rig.playing = false;
+				w.rig.prepare = nullptr;
+				const std::vector<diff::Step> steps = case_steps(S::ARRANGER, false);
+				const Triggers t = triggers(S::ARRANGER, o == O::INSTRUMENT_CLIP);
+				const std::string open = w.watch(steps, t.open);
+				const std::string back = w.watch(steps, t.back);
+				expect_golden(self, std::format("ui/scenes/clip_transition/{}_open.state", name), open);
+				expect_golden(self, std::format("ui/scenes/clip_transition/{}_back.state", name), back);
+			}
+		}
+		for (const bool automation : {false, true}) {
+			const std::string name = automation ? "arranger_audio_automation" : "arranger_audio";
+			w.rig.kind = K::SYNTH;
+			w.rig.start = S::ARRANGER_AUDIO;
+			w.rig.opens_in = O::INSTRUMENT_CLIP;
+			w.rig.playing = false;
+			w.rig.prepare = automation ? &audio_in_automation : nullptr;
+			const std::vector<diff::Step> steps = case_steps(S::ARRANGER_AUDIO, true);
+			const Triggers t = triggers(S::ARRANGER_AUDIO, !automation);
+			const std::string open = w.watch(steps, t.open);
+			const std::string back = w.watch(steps, t.back);
+			expect_golden(self, std::format("ui/scenes/clip_transition/{}_open.state", name), open);
+			expect_golden(self, std::format("ui/scenes/clip_transition/{}_back.state", name), back);
+		}
 		w.rig.prepare = nullptr;
 	});
 });
 // clang-format on
 
-DELUGE_SPEC(session_clip_transition_spec, session_clip_transition)
+DELUGE_SPEC(clip_view_transition_spec, clip_view_transition)

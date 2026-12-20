@@ -1154,8 +1154,8 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   type change, a preset step, a conversion, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm
   serve a held arrangement row. `RootViews` takes the root views' switches to each other (`to_automation` with an
   `AutomationEntry`, the instrument clip view's return, the arranger's way to the session, holding a clip or not, into
-  a clip, and to a track's rename), so no root view names another. The transition frames a clip's open draws into the
-  transition store are legacy-side, one body per destination (`gui/ui/shell_host/clip_frames.h`).
+  a clip, and to a track's rename), so no root view names another. A clip view's open and its way back play on the
+  shell, from the frame the host draws for the destination (`gui/views/clip_view_transitions.h`).
   `tests/integration/ui/scenes/support/note_edit_fakes.h` holds a fake of each for the lanes' specs.
 * **The host side** is `src/deluge/gui/ui/shell_host/`, one file per port, built into `deluge::gui::shell_host::host_ports()` by
   `ports.cpp`. It is the only code that names legacy objects for the scenes.
