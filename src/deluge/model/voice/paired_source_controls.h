@@ -35,7 +35,7 @@ enum class AnalogWarpType : uint8_t {
 	RING,   ///< Multiplies its target's output, while its level is up
 	STRING, ///< Physical: a string its exciter plucks or strikes or bows
 	BAR,    ///< Physical: a bar's modes, free to a marimba's
-	BELL,   ///< Physical: a bell's modes, a church bell's to a glass's
+	BELL,   ///< Physical: a bell's modes, a minor-third church bell's to a major-third one's
 	DRUM,   ///< Physical: a drum's modes, a membrane's to a timpani's
 };
 /// The complex mode's warp types, in its menu's order: the enum's first four

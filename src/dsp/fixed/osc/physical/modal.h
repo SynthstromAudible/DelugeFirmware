@@ -33,8 +33,10 @@
 /// work on while the other's multiply finishes: eight modes cost about what four would. A sample's output is the
 /// modes' sum, four samples' sums at once from their vectors.
 ///
-/// Each family (Resonator's BAR, BELL, DRUM) has two sets of mode ratios and weights, and the structure param blends
-/// from one to the other. Higher modes die away faster.
+/// Each family (Resonator's BAR, BELL, DRUM) has one set of modes, and the structure param bends all of them at once
+/// (a bar undercut, a bell retuned from minor to major, a kettle's air on a drum's head), each evenly in pitch, so
+/// every shape between the ends is the same object a little further along: no mode wanders off on its own or passes
+/// another. The weights and the decay slope blend from structure 0's to 1's. Higher modes die away faster.
 namespace deluge::dsp::fixed::physical {
 
 /// A modal resonator's coefficients for a block (modal_coeffs()): one per mode for each of a1, −a2 and b
@@ -50,63 +52,176 @@ struct ModalCoeffs {
 
 namespace modal_internal {
 
-/// A set of mode ratios to the fundamental, their weights, and how much faster a mode decays per unit of its ratio
-/// above the fundamental (the slope: steep, and the upper modes are a short clang at the strike)
-struct Structure {
-	std::array<float, kNumModes> ratios;
-	std::array<float, kNumModes> weights;
-	float damping;
+using Modes = std::array<float, kNumModes>;
+
+/// log2 @p x, for x > 0, at compile time (std::log2 isn't constexpr everywhere): x's octave, and the rest by
+/// ln m = 2·atanh((m − 1)/(m + 1)), m in [1, 2), whose series is down to 1e-19 by its 20th term
+consteval float log2_of(double x) {
+	int32_t octave = 0;
+	while (x >= 2.) {
+		x /= 2.;
+		octave++;
+	}
+	while (x < 1.) {
+		x *= 2.;
+		octave--;
+	}
+	const double t = (x - 1.) / (x + 1.);
+	double sum = 0.;
+	double term = t;
+	for (int32_t k = 1; k < 40; k += 2) {
+		sum += term / k;
+		term *= t * t;
+	}
+	return static_cast<float>(octave + (2. * sum / 0.69314718055994530942));
+}
+
+/// How far each of @p ratios moves by structure 1, in octaves, raised to @p power: a bar undercut deeper spreads its
+/// upper modes, the further up the further. (Not for anything with consonant partials: every interval widens by the
+/// power, so an octave passes through every interval up to its new width)
+consteval Modes power_bend(const Modes& ratios, float power) {
+	Modes shifts{};
+	for (size_t m = 0; m < kNumModes; m++) {
+		shifts[m] = (power - 1.f) * log2_of(ratios[m]);
+	}
+	return shifts;
+}
+
+/// How far each of @p ratios moves by structure 1, in octaves, to land on @p to: a bellfounder's retuning, partial by
+/// partial, those left where they are not moving at all
+consteval Modes retuned(const Modes& ratios, const Modes& to) {
+	Modes shifts{};
+	for (size_t m = 0; m < kNumModes; m++) {
+		shifts[m] = log2_of(to[m]) - log2_of(ratios[m]);
+	}
+	return shifts;
+}
+
+/// How far each mode moves by structure 1, in octaves, with every mode but the fundamental (the first) lowered by
+/// @p lowered of its pitch: a kettle's air, squeezed only by the head's fundamental, stiffens that one mode against
+/// the rest
+consteval Modes air_loaded(float lowered) {
+	Modes shifts{};
+	for (size_t m = 1; m < kNumModes; m++) {
+		shifts[m] = log2_of(1. - lowered);
+	}
+	return shifts;
+}
+
+/// A modal family: its modes' ratios to the fundamental at structure 0, low to high, and how far each has moved by
+/// structure 1, in octaves (each moves there evenly in pitch). Then the weights at structure 0 and at 1, and the
+/// slope at each (how much faster a mode decays per unit of its ratio above the fundamental: steep, and the upper modes
+/// are a short clang at the strike), blended between
+struct Family {
+	Modes ratios;
+	Modes shifts;
+	std::array<Modes, 2> weights;
+	std::array<float, 2> damping;
 };
-/// Each modal family's two structures for blending from the first (0) to the second (1)
+
+/// A free bar's modes (their wavenumbers squared, (2n + 1)² near enough); undercut into a marimba's they're raised to
+/// a power, the one that tunes its second mode to 4: its third lands on 10, the 1 : 4 : 10 a marimba's tuned to
+inline constexpr Modes kFreeBar{1.f, 2.756f, 5.404f, 8.933f, 13.344f, 18.638f, 24.814f, 31.870f};
+inline constexpr float kMarimbaPower = 2.f / log2_of(2.756);
+
+/// A minor-third church bell's modes: hum, a beating prime doublet, tierce (a minor third, 25 cents flat), nominal,
+/// tenth, minor thirteenth (16/5) and an 8.2 out of tune with everything. Retuned into a major-third bell (to tune by
+/// ear), the tierce goes to a major third and the thirteenth to a major one (10/3), the tierce still 25 cents flat:
+/// the rest stay put. (Not to whole-number ratios: 0.5, 1, 2, 3, 4 and 8, all harmonics of the hum, are an organ's
+/// stops)
+inline constexpr Modes kChurchBell{0.5f, 1.f, 1.004f, 1.183f, 2.f, 2.514f, 3.2f, 8.2f};
+inline constexpr Modes kMajorBell{0.5f, 1.f, 1.004f, 1.25f * (1.183f / 1.2f), 2.f, 2.514f, 10.f / 3.f, 8.2f};
+
+/// An ideal membrane's lowest eight modes, the Bessel zeros j(m,k) over j(0,1): (0,1), (1,1), (2,1), (0,2), (3,1),
+/// (1,2), (4,1), (2,2). On a kettle the air lowers all but the fundamental by kAirLoading, which takes (1,1) to 1.5 and
+/// the other (m,1) to about 2, 2.5 and 3: a timpani's near-harmonic series
+inline constexpr Modes kMembrane{1.f, 1.594f, 2.136f, 2.296f, 2.653f, 2.918f, 3.156f, 3.501f};
+inline constexpr float kAirLoading = 1.f - (1.5f / 1.594f);
+
 // clang-format off
-inline constexpr std::array<std::array<Structure, 2>, 3> kFamilies{{
-    // A free bar's, then a marimba bar's (tuned 1 : 4 : 10)
-    {{
-        {.ratios  = {1.f,   2.756f, 5.404f, 8.933f, 13.344f, 18.638f, 24.814f, 31.870f},
-         .weights = {0.45f, 0.22f,  0.12f,  0.08f,  0.05f,   0.04f,   0.02f,   0.02f},
-         .damping = 0.4f},
-        {.ratios  = {1.f,  4.f,  10.f, 17.f,  23.5f, 30.f,  37.f,  44.f},
-         .weights = {0.5f, 0.2f, 0.1f, 0.06f, 0.04f, 0.03f, 0.02f, 0.02f},
-         .damping = 0.6f},
-    }},
-    // Super arbitrary, first one is meant to be like a church bell and second like a glass one.
-	// making the church bell not give organ took a bunch of tweaks, dunno if it's at all realistic
-    // now but it sounds good!
-    {{
-        {.ratios  = {0.5f,  1.f,  1.004f, 1.183f, 2.f,  2.514f, 8.2f,  3.2f},
-         .weights = {0.15f, 0.2f, 0.15f,  0.12f,  0.2f, 0.06f,  0.03f, 0.05f},
-         .damping = 1.2f},
-        {.ratios  = {1.f,   2.32f, 4.25f, 6.63f, 9.38f, 12.6f, 16.2f, 20.2f},
-         .weights = {0.45f, 0.25f, 0.12f, 0.07f, 0.05f, 0.03f, 0.02f, 0.01f},
-         .damping = 0.3f},
-    }},
-    // An inharmonic membrane's, then a more harmonic one
-    {{
-        {.ratios  = {1.f,  1.594f, 2.136f, 2.296f, 2.653f, 2.918f, 3.156f, 3.501f},
-         .weights = {0.4f, 0.25f,  0.2f,  0.18f,  0.1f,   0.08f,  0.06f,  0.05f},
-         .damping = 8.f},
-        {.ratios  = {1.f,   1.5f, 1.74f, 1.98f, 2.44f, 2.94f, 3.342f, 3.9f},
-         .weights = {0.45f, 0.3f,  0.03f, 0.15f, 0.12f, 0.05f, 0.04f, 0.02},
-         .damping = 1.5f},
-    }},
-}};
+inline constexpr std::array<Family, 3> kFamilies{
+    {
+        // A free bar to a marimba's (at 1: 1, 4, 10.0, 20.0, 34.6, 54.6, 80.8, 113.7)
+        {
+            .ratios = kFreeBar,
+            .shifts = power_bend(kFreeBar, kMarimbaPower),
+            .weights = {
+                {
+                    {0.45f, 0.22f, 0.12f, 0.08f, 0.05f, 0.04f, 0.02f, 0.02f},
+                    {0.5f, 0.2f, 0.1f, 0.06f, 0.04f, 0.03f, 0.02f, 0.02f}
+                }
+            },
+            .damping = {0.4f, 0.6f}
+        },
+        // A minor-third church bell to a major-third one. Making the church bell not sound like an organ took a bunch of
+        // tweaks; dunno if it's at all realistic, but it sounds good. The major bell's character is its third, louder, and
+        // its longer ring (the shallower slope)
+        {
+            .ratios = kChurchBell,
+            .shifts = retuned(kChurchBell, kMajorBell),
+            .weights = {
+                {
+                    {0.15f, 0.2f, 0.15f, 0.12f, 0.2f, 0.06f, 0.05f, 0.03f},
+                    {0.12f, 0.25f, 0.15f, 0.15f, 0.2f, 0.08f, 0.06f, 0.03f}
+                }
+            },
+            .damping = {1.2f, 0.3f}
+        },
+        // A membrane to a timpani's (at 1: 1, 1.5, 2.01, 2.16, 2.50, 2.75, 2.97, 3.29). The timpani's (m,2) modes, at
+        // 2.16, 2.75 and 3.29, are faint
+        {
+            .ratios = kMembrane,
+            .shifts = air_loaded(kAirLoading),
+            .weights = {
+                {
+                    {0.4f, 0.25f, 0.2f, 0.18f, 0.1f, 0.08f, 0.06f, 0.05f},
+                    {0.45f, 0.3f, 0.15f, 0.03f, 0.12f, 0.02f, 0.05f, 0.04f}
+                }
+            },
+            .damping = {8.f, 1.5f}
+        },
+    }};
 // clang-format on
 
-/// Whether every mode of every structure decays: one under the fundamental decays slower the steeper the slope (a
-/// bell's hum rings on), and at 1 + slope·(ratio − 1) ≤ 0 it would grow instead
-consteval bool every_mode_decays() {
+/// Whether every family's modes are in order, low to high, at structure 0 and at 1. Each moves evenly in pitch
+/// between, so in order at both ends they're in order all the way: none passes another. (Every mode decaying at every
+/// structure is physical_spec's to check)
+consteval bool modes_stay_in_order() {
 	for (const auto& family : kFamilies) {
-		for (const Structure& structure : family) {
-			for (const float ratio : structure.ratios) {
-				if (1.f + (structure.damping * (ratio - 1.f)) <= 0.f) {
-					return false;
-				}
+		for (size_t m = 1; m < kNumModes; m++) {
+			const float below = log2_of(family.ratios[m - 1]);
+			const float above = log2_of(family.ratios[m]);
+			if (above <= below || above + family.shifts[m] <= below + family.shifts[m - 1]) {
+				return false;
 			}
 		}
 	}
 	return true;
 }
-static_assert(every_mode_decays(), "a slope too steep for a mode under the fundamental: it would grow");
+static_assert(modes_stay_in_order(), "a family's modes out of order, or bent past each other");
+
+/// @p family's entry in kFamilies
+[[gnu::always_inline]] inline const Family& family_of(Resonator family) {
+	return kFamilies[std::clamp<int32_t>(static_cast<int32_t>(family) - static_cast<int32_t>(Resonator::BAR), 0, 2)];
+}
+
+/// How far from structure 0's to 1's @p structure is, 0 to 1
+[[gnu::always_inline]] inline float structure_blend(float structure) {
+	return Argon<float>{structure}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
+}
+
+/// @p family's mode ratios at @p structure: each its ratio at 0 times 2^(blend · its shift). Worked out only when the
+/// structure changes (part.cpp's cached_modal_coeffs() keeps them), as the pitch moves on every block
+[[gnu::always_inline]] inline std::array<Argon<float>, 2> modal_ratios(Resonator family, float structure) {
+	const Family& modes = family_of(family);
+	const float blend = structure_blend(structure);
+	std::array<Argon<float>, 2> ratios;
+	for (size_t h = 0; h < 2; h++) {
+		ratios[h] =
+		    Argon<float>::Load(&modes.ratios[4 * h]) * fast_exp2(Argon<float>::Load(&modes.shifts[4 * h]) * blend);
+	}
+	return ratios;
+}
 
 /// How far sharp a family starts when struck or plucked, as a fraction of its pitch, for each family in kFamilies'
 /// order. A drum's head is stretched by the strike, which raises its pitch, and settles back as it dies away
@@ -194,12 +309,13 @@ struct Recurrence {
 	return (half < Argon<float>{0.45f * 3.14159265f}).Select(sin_w, Argon<float>{0.f});
 }
 
-[[gnu::always_inline]] inline std::array<Argon<float>, 2>
-modal_input_coeffs(Resonator family, uint32_t increment, float structure, float position, float bandwidth) {
-	const float blend = Argon<float>{structure}.Min(Argon<float>{1.f}).GetLane<0>();
-	const auto index = std::clamp<int32_t>(static_cast<int32_t>(family) - static_cast<int32_t>(Resonator::BAR), 0, 2);
-	const Structure& from = kFamilies[index][0];
-	const Structure& to = kFamilies[index][1];
+/// The modes' input coefficients alone (modal_coeffs()' b), for @p ratios: modal_ratios() at @p structure
+[[gnu::always_inline]] inline std::array<Argon<float>, 2> modal_input_coeffs(Resonator family,
+                                                                             const std::array<Argon<float>, 2>& ratios,
+                                                                             uint32_t increment, float structure,
+                                                                             float position, float bandwidth) {
+	const Family& modes = family_of(family);
+	const float blend = structure_blend(structure);
 	const float half_angle = static_cast<float>(increment) * (3.14159265f / 4294967296.f);
 	const float over_bandwidth =
 	    position > 0.f && bandwidth > 0.f ? neon::reciprocal<2>(Argon<float>{bandwidth}).GetLane<0>() : 0.f;
@@ -207,14 +323,12 @@ modal_input_coeffs(Resonator family, uint32_t increment, float structure, float 
 	Argon<float> struck_power{0.f};
 	std::array<Argon<float>, 2> b;
 	for (size_t h = 0; h < 2; h++) {
-		const Argon<float> r0 = Argon<float>::Load(&from.ratios[4 * h]);
-		const Argon<float> ratios = r0.MultiplyAdd(Argon<float>::Load(&to.ratios[4 * h]) - r0, blend);
-		const Argon<float> w0 = Argon<float>::Load(&from.weights[4 * h]);
-		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend) * kInputLevel;
+		const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
+		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
 		if (position > 0.f) {
-			weights = modal_input_weights(ratios, weights, position, over_bandwidth, power, struck_power);
+			weights = modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
 		}
-		b[h] = modal_sine(ratios, half_angle) * weights;
+		b[h] = modal_sine(ratios[h], half_angle) * weights;
 	}
 	if (position > 0.f) {
 		// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
@@ -231,12 +345,18 @@ modal_input_coeffs(Resonator family, uint32_t increment, float structure, float 
 	return b;
 }
 
+/// The same, working out the ratios first
+[[gnu::always_inline]] inline std::array<Argon<float>, 2>
+modal_input_coeffs(Resonator family, uint32_t increment, float structure, float position, float bandwidth) {
+	return modal_input_coeffs(family, modal_ratios(family, structure), increment, structure, position, bandwidth);
+}
 } // namespace modal_internal
 
 /// A modal resonator's coefficients: its @p family (BAR, BELL or DRUM), its fundamental's phase @p increment (UQ32 per
-/// sample), @p damping (0 to 1, as decay_rate()), @p structure (0 to 1: the family's first structure to its second)
-/// and where it's struck, @p position (0 to 0.5 of the way along it; 0 leaves the weights as they are), by an
-/// excitation reaching @p bandwidth of the note's harmonics (0 if there's none this block: the weights go unused).
+/// sample), @p damping (0 to 1, as decay_rate()), @p structure (0 to 1: how far its modes are bent, @p ratios being
+/// modal_ratios() there) and where it's struck, @p position (0 to 0.5 of the way along it; 0 leaves the weights as
+/// they are), by an excitation reaching @p bandwidth of the note's harmonics (0 if there's none this block: the weights
+/// go unused).
 ///
 /// Struck at p, a mode at ratio r takes in |sin(π·r·p)| of its weight: nothing where it has a node. That's exact for
 /// harmonic modes and near enough for a bar's, a bell's or a drum's. The weights are then made up, by as much as 8
@@ -246,17 +366,17 @@ modal_input_coeffs(Resonator family, uint32_t increment, float structure, float 
 ///
 /// Works out the coefficients once per block, each block just continues with the decaying sine wave filters
 template <bool kInput>
-[[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, uint32_t increment, float damping,
-                                                       float structure, float position, float bandwidth) {
+[[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios,
+                                                       uint32_t increment, float damping, float structure,
+                                                       float position, float bandwidth) {
 	using namespace modal_internal;
-	const float blend = Argon<float>{structure}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
-	const auto index = std::clamp<int32_t>(static_cast<int32_t>(family) - static_cast<int32_t>(Resonator::BAR), 0, 2);
-	const Structure& from = kFamilies[index][0];
-	const Structure& to = kFamilies[index][1];
+	const Family& modes = family_of(family);
+	const float blend = structure_blend(structure);
 	// A mode's half angle ω/2 per unit ratio, and its decay exponent per sample
 	const float half_angle = static_cast<float>(increment) * (3.14159265f / 4294967296.f);
 	const float rate = decay_rate(damping);
-	const float slope = from.damping + ((to.damping - from.damping) * blend); // the upper modes' decay, blended too
+	// the upper modes' decay, blended too
+	const float slope = modes.damping[0] + ((modes.damping[1] - modes.damping[0]) * blend);
 	[[maybe_unused]] Argon<float> power{0.f};        // Σ weight², as they'd be struck at an end ...
 	[[maybe_unused]] Argon<float> struck_power{0.f}; // ... and as they're struck at the position
 	[[maybe_unused]] float over_bandwidth = 0.f;
@@ -267,17 +387,15 @@ template <bool kInput>
 	}
 	ModalCoeffs coeffs;
 	for (size_t h = 0; h < 2; h++) {
-		const Argon<float> r0 = Argon<float>::Load(&from.ratios[4 * h]);
-		const Argon<float> ratios = r0.MultiplyAdd(Argon<float>::Load(&to.ratios[4 * h]) - r0, blend);
 		[[maybe_unused]] Argon<float> weights{0.f};
 		if constexpr (kInput) {
-			const Argon<float> w0 = Argon<float>::Load(&from.weights[4 * h]);
-			weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend) * kInputLevel;
+			const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
+			weights = w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
 			if (position > 0.f) {
-				weights = modal_input_weights(ratios, weights, position, over_bandwidth, power, struck_power);
+				weights = modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
 			}
 		}
-		const Recurrence recurrence = modal_recurrence(ratios, half_angle, rate, slope);
+		const Recurrence recurrence = modal_recurrence(ratios[h], half_angle, rate, slope);
 		coeffs.a1[h] = recurrence.a1;
 		coeffs.minus_a2[h] = recurrence.minus_a2;
 		if constexpr (kInput) {
@@ -299,6 +417,14 @@ template <bool kInput>
 		}
 	}
 	return coeffs;
+}
+
+/// The same, working out the ratios first
+template <bool kInput>
+[[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, uint32_t increment, float damping,
+                                                       float structure, float position, float bandwidth) {
+	return modal_coeffs<kInput>(family, modal_internal::modal_ratios(family, structure), increment, damping, structure,
+	                            position, bandwidth);
 }
 
 /// The modes, @p n samples into @p out (Q31), with @p input (floats, gain applied, if kInput) striking them. Returns

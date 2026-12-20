@@ -236,8 +236,18 @@ template <bool kInput>
 	const bool recurrenceChanged = !saved.recurrence_valid || saved.family != familyKey || saved.increment != increment
 	                               || saved.damping != effectiveDamping || saved.structure != effectiveStructure;
 	if (recurrenceChanged) {
+		if (!saved.recurrence_valid || saved.family != familyKey || saved.structure != effectiveStructure) {
+			const std::array<Argon<float>, 2> ratios = modal_internal::modal_ratios(family, effectiveStructure);
+			ratios[0].StoreTo(&saved.ratios[0]);
+			ratios[1].StoreTo(&saved.ratios[4]);
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+			++cache_stats.modalRatioRecomputes;
+#endif
+		}
+		const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
+		                                         Argon<float>::Load(&saved.ratios[4])};
 		ModalCoeffs computed =
-		    modal_coeffs<kInput>(family, increment, effectiveDamping, effectiveStructure,
+		    modal_coeffs<kInput>(family, ratios, increment, effectiveDamping, effectiveStructure,
 		                         kInput ? effectivePosition : 0.f, kInput ? effectiveBandwidth : 0.f);
 		for (size_t h = 0; h < 2; h++) {
 			computed.a1[h].StoreTo(&saved.a1[4 * h]);
@@ -270,8 +280,10 @@ template <bool kInput>
 #endif
 		if constexpr (kInput) {
 			if (!saved.weights_valid || saved.position != effectivePosition || saved.bandwidth != effectiveBandwidth) {
+				const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
+				                                         Argon<float>::Load(&saved.ratios[4])};
 				std::array<Argon<float>, 2> weights = modal_internal::modal_input_coeffs(
-				    family, increment, effectiveStructure, effectivePosition, effectiveBandwidth);
+				    family, ratios, increment, effectiveStructure, effectivePosition, effectiveBandwidth);
 				for (size_t h = 0; h < 2; h++) {
 					weights[h].StoreTo(&saved.b[4 * h]);
 				}

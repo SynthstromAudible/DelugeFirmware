@@ -86,6 +86,7 @@ struct CoefficientCacheStats {
 	uint32_t stringHits;
 	uint32_t modalRecurrenceRecomputes;
 	uint32_t modalRecurrenceHits;
+	uint32_t modalRatioRecomputes;
 	uint32_t modalWeightRecomputes;
 	uint32_t modalWeightHits;
 };

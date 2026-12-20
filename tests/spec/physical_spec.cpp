@@ -979,13 +979,14 @@ describe physical(
 	        });
 
 	    it(
-	        "tunes a bell from a church bell's modes to a glass's", _ {
+	        "tunes a bell from a minor-third church bell's modes to a major-third one's", _ {
+		        // The minor thirteenth, 3.2, retuned to a major one
 		        Voice bell{Exciter::STRIKE, Resonator::BELL, 220., 0.1f, 0.f, 1.f};
 		        const std::vector<double> b = bell.render(16384);
-		        expect(level_at(b, 110.) / level_at(b, 220. * 2.32)).to_be_greater_than(10.);
-		        Voice glass{Exciter::STRIKE, Resonator::BELL, 220., 0.1f, 1.f, 1.f};
-		        const std::vector<double> g = glass.render(16384);
-		        expect(level_at(g, 220. * 2.32) / level_at(g, 110.)).to_be_greater_than(10.);
+		        expect(level_at(b, 220. * 3.2) / level_at(b, 220. * 10. / 3.)).to_be_greater_than(10.);
+		        Voice major{Exciter::STRIKE, Resonator::BELL, 220., 0.1f, 1.f, 1.f};
+		        const std::vector<double> m = major.render(16384);
+		        expect(level_at(m, 220. * 10. / 3.) / level_at(m, 220. * 3.2)).to_be_greater_than(10.);
 	        });
 
 	    it(
@@ -1042,7 +1043,8 @@ describe physical(
 
 	    it(
 	        "lets a drum's upper modes die away far sooner than its fundamental", _ {
-		        // A mode's decay per sample is −log r, and minus_a2 = −r²
+		        // A mode's decay per sample is −log r, and minus_a2 = −r². The timpani's top mode is at 3.29, so its
+		        // slope of 1.5 has it die away 4.4 times as fast
 		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
 		        for (const float structure : {0.f, 1.f}) {
 			        const engine::ModalCoeffs coeffs =
@@ -1054,12 +1056,12 @@ describe physical(
 			        high.StoreTo(&minus_r2[4]);
 			        const double fundamental = -std::log(-static_cast<double>(minus_r2[0]));
 			        const double top = -std::log(-static_cast<double>(minus_r2[7]));
-			        expect(top / fundamental).to_be_greater_than(5.);
+			        expect(top / fundamental).to_be_greater_than(4.);
 		        }
 	        });
 
 	    it(
-	        "lets a church bell's upper modes die away soon, and a glass's ring on", _ {
+	        "lets a church bell's upper modes die away soon, and a major bell's ring on", _ {
 		        // Each end's slope: how much faster a mode decays per unit of its ratio above the fundamental, from two
 		        // modes' decays (−log r, minus_a2 = −r²). The church bell's fundamental is its second mode, under its
 		        // hum
@@ -1076,8 +1078,77 @@ describe physical(
 			        const double top = -std::log(-static_cast<double>(minus_r2[upper]));
 			        return ((top / base) - 1.) / (ratio - 1.);
 		        };
-		        expect(slope(0.f, 1, 7, 3.2)).to_be_greater_than(1.);
-		        expect(slope(1.f, 0, 7, 20.2)).to_be_between(0.25, 0.35);
+		        expect(slope(0.f, 1, 6, 3.2)).to_be_greater_than(1.);
+		        expect(slope(1.f, 1, 7, 8.2)).to_be_between(0.25, 0.35);
+	        });
+
+	    it(
+	        "bends every mode at once, evenly in pitch, to its family's other end", _ {
+		        const auto ratios_at = [](Resonator family, float structure) {
+			        const std::array<Argon<float>, 2> r = engine::modal_internal::modal_ratios(family, structure);
+			        std::array<float, 8> out{};
+			        Argon<float> low = r[0];
+			        Argon<float> high = r[1];
+			        low.StoreTo(&out[0]);
+			        high.StoreTo(&out[4]);
+			        return out;
+		        };
+		        bool even = true;
+		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
+			        const std::array<float, 8> from = ratios_at(family, 0.f);
+			        const std::array<float, 8> half = ratios_at(family, 0.5f);
+			        const std::array<float, 8> to = ratios_at(family, 1.f);
+			        for (size_t m = 0; m < 8; m++) {
+				        // Structure 0 is the family's table, as it is
+				        even = even && from[m] == engine::modal_internal::family_of(family).ratios[m];
+				        // Halfway in structure is halfway in pitch, within a cent
+				        const double middle = std::sqrt(static_cast<double>(from[m]) * static_cast<double>(to[m]));
+				        even = even && std::abs(1200. * std::log2(static_cast<double>(half[m]) / middle)) < 1.;
+			        }
+		        }
+		        expect(even).to_be_true();
+		        // The ends it's bent to: a marimba's 1 : 4 : 10, and a timpani's (1,1) mode at 1.5
+		        const std::array<float, 8> marimba = ratios_at(Resonator::BAR, 1.f);
+		        expect(static_cast<double>(marimba[1])).to_be_between(3.99, 4.01);
+		        expect(static_cast<double>(marimba[2])).to_be_between(9.9, 10.1);
+		        const std::array<float, 8> timpani = ratios_at(Resonator::DRUM, 1.f);
+		        expect(static_cast<double>(timpani[0])).to_equal(1.);
+		        expect(static_cast<double>(timpani[1])).to_be_between(1.499, 1.501);
+		        // And they never pass each other
+		        bool ordered = true;
+		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
+			        for (int32_t step = 0; step <= 20; step++) {
+				        const std::array<float, 8> r = ratios_at(family, static_cast<float>(step) / 20.f);
+				        for (size_t m = 1; m < 8; m++) {
+					        ordered = ordered && r[m] > r[m - 1];
+				        }
+			        }
+		        }
+		        expect(ordered).to_be_true();
+	        });
+
+	    it(
+	        "lets every mode die away at every structure", _ {
+		        // a2 = r², under 1 for a mode that decays (0 for one too high to hear)
+		        constexpr auto increment = static_cast<uint32_t>(110. / 44100. * 4294967296.);
+		        bool decays = true;
+		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
+			        for (const float damping : {1e-12f, 0.5f, 1.f}) {
+				        for (int32_t step = 0; step <= 20; step++) {
+					        const engine::ModalCoeffs coeffs = engine::modal_coeffs<false>(
+					            family, increment, damping, static_cast<float>(step) / 20.f, 0.f, 0.f);
+					        std::array<float, 8> minus_r2{};
+					        Argon<float> low = coeffs.minus_a2[0];
+					        Argon<float> high = coeffs.minus_a2[1];
+					        low.StoreTo(&minus_r2[0]);
+					        high.StoreTo(&minus_r2[4]);
+					        for (const float m : minus_r2) {
+						        decays = decays && m > -1.f && m <= 0.f;
+					        }
+				        }
+			        }
+		        }
+		        expect(decays).to_be_true();
 	        });
 
 	    it(
@@ -1445,7 +1516,8 @@ describe physical(
 		        modal.render(256, 32);
 		        stats = engine::testing::coefficientCacheStats();
 		        same = same && stats.modalRecurrenceRecomputes == 1 && stats.modalRecurrenceHits == 7
-		               && stats.modalWeightRecomputes == 1 && stats.modalWeightHits == 7;
+		               && stats.modalWeightRecomputes == 1 && stats.modalWeightHits == 7
+		               && stats.modalRatioRecomputes == 1;
 
 		        Voice tail{Exciter::STRIKE, Resonator::BAR, 220., 0.1f, 0.5f};
 		        tail.render(128, 128);
@@ -1487,8 +1559,9 @@ describe physical(
 		        modal.setup.resonator = Resonator::BELL;
 		        modal.render(32, 32);
 		        stats = engine::testing::coefficientCacheStats();
+		        // The ratios only for the first block, the structure and the family: not the damping or the pitch
 		        same = same && stats.modalRecurrenceRecomputes == 5 && stats.modalRecurrenceHits == 2
-		               && stats.modalWeightRecomputes == 7;
+		               && stats.modalWeightRecomputes == 7 && stats.modalRatioRecomputes == 3;
 		        expect(same).to_be_true();
 	        });
 

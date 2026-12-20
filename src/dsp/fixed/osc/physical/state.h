@@ -93,7 +93,7 @@ enum class Resonator : uint8_t {
 	OFF,    ///< The exciter heard as it is
 	STRING, ///< A comb filter (string.h)
 	BAR,    ///< Eight modes (modal.h): a free bar's to a marimba's
-	BELL,   ///< Eight modes: a church bell's to a glass's
+	BELL,   ///< Eight modes: a minor-third church bell's to a major-third one's
 	DRUM,   ///< Eight modes: an ideal membrane's to a timpani's
 };
 
@@ -192,6 +192,9 @@ struct CoefficientCache {
 		uint8_t family;
 		bool recurrence_valid;
 		bool weights_valid;
+		/// The modes' ratios at structure (modal.h's modal_ratios()), kept while family and structure stay as they
+		/// are: the pitch, which redoes the rest, moves far more often
+		alignas(16) float ratios[kNumModes];
 		alignas(16) float a1[kNumModes];
 		alignas(16) float minus_a2[kNumModes];
 		alignas(16) float b[kNumModes];
