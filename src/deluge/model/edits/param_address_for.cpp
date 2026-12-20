@@ -163,10 +163,10 @@ deluge::project::DocParamManager* managerForAddress(deluge::project::Song& proj,
                                                     const deluge::project::ParamAddress& address) {
 	switch (address.owner.kind) {
 	case deluge::project::OwnerId::Kind::CLIP:
-		return &proj.clip_params.getOrCreate(address.owner.id);
+		return &proj.clip_params.write(address.owner.id);
 	case deluge::project::OwnerId::Kind::INSTRUMENT:
 	case deluge::project::OwnerId::Kind::DRUM:
-		return &proj.backed_params.getOrCreate(address.owner, address.clip_id);
+		return &proj.backed_params.write(address.owner, address.clip_id);
 	case deluge::project::OwnerId::Kind::SONG:
 	case deluge::project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;
@@ -178,10 +178,10 @@ deluge::project::DocParamManager* existingManagerForAddress(deluge::project::Son
                                                             const deluge::project::ParamAddress& address) {
 	switch (address.owner.kind) {
 	case deluge::project::OwnerId::Kind::CLIP:
-		return proj.clip_params.find(address.owner.id);
+		return proj.clip_params.writable(address.owner.id);
 	case deluge::project::OwnerId::Kind::INSTRUMENT:
 	case deluge::project::OwnerId::Kind::DRUM:
-		return proj.backed_params.find(address.owner, address.clip_id);
+		return proj.backed_params.writable(address.owner, address.clip_id);
 	case deluge::project::OwnerId::Kind::SONG:
 	case deluge::project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;

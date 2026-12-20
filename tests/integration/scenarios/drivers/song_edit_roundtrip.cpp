@@ -1124,7 +1124,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				}
 				audioClips++;
 				if (std::optional<uint32_t> id = clip->id()) {
-					deluge::project::DocParamManager* mgr = reloaded->project.clip_params.find(*id);
+					const deluge::project::DocParamManager* mgr = reloaded->project.clip_params.find(*id);
 					if (mgr != nullptr && unpatchedStore(*mgr)
 					    && clip->paramManager.getUnpatchedParamSet()->domStore() == &*unpatchedStore(*mgr)) {
 						treeResident++;
@@ -1159,7 +1159,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				std::optional<uint32_t> clipId = clip->id();
 				std::optional<uint32_t> outId = clip->output->id();
 				if (clipId.has_value() && outId.has_value()) {
-					deluge::project::DocParamManager* mgr =
+					const deluge::project::DocParamManager* mgr =
 					    reloaded->project.backed_params.find(deluge::project::OwnerId::instrument(*outId), *clipId);
 					if (mgr != nullptr && unpatchedStore(*mgr)
 					    && clip->paramManager.getUnpatchedParamSet()->domStore() == &*unpatchedStore(*mgr)) {
@@ -1200,7 +1200,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 					drumRows++;
 					std::optional<uint32_t> drumId = nr.drum->id();
 					if (clipId.has_value() && drumId.has_value()) {
-						deluge::project::DocParamManager* mgr =
+						const deluge::project::DocParamManager* mgr =
 						    reloaded->project.backed_params.find(deluge::project::OwnerId::drum(*drumId), *clipId);
 						if (mgr != nullptr && unpatchedStore(*mgr)
 						    && nr.paramManager.getUnpatchedParamSet()->domStore() == &*unpatchedStore(*mgr)) {
@@ -1232,7 +1232,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				return;
 			}
 			mpeSets++;
-			deluge::project::DocParamManager* mgr = reloaded->project.backed_params.find(owner, clipId);
+			const deluge::project::DocParamManager* mgr = reloaded->project.backed_params.find(owner, clipId);
 			if (mgr != nullptr && mgr->expression && expression->domStore() == &*mgr->expression) {
 				treeResident++;
 			}
@@ -1341,7 +1341,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				return;
 			}
 			cableSets++;
-			deluge::project::DocParamManager* mgr = reloaded->project.backed_params.find(owner, clipId);
+			const deluge::project::DocParamManager* mgr = reloaded->project.backed_params.find(owner, clipId);
 			if (mgr != nullptr && &pcs->depthStore() == &mgr->cable_depths) {
 				treeResident++;
 			}
@@ -1417,7 +1417,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				}
 				MIDIParamCollection* midi = clip->paramManager.getMIDIParamCollection();
 				midiSets++;
-				deluge::project::DocParamManager* mgr = reloaded->project.clip_params.find(*clipId);
+				const deluge::project::DocParamManager* mgr = reloaded->project.clip_params.find(*clipId);
 				if (mgr != nullptr && midi->domMidi() == &mgr->midi_params) {
 					treeResident++;
 				}

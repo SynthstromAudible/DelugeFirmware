@@ -82,10 +82,10 @@ DocAutoParam* Song::resolveParam(const ParamAddress& address) {
 	case OwnerId::Kind::SONG:
 		return laneInManager(&master_params, address);
 	case OwnerId::Kind::CLIP:
-		return laneInManager(clip_params.find(address.owner.id), address);
+		return laneInManager(clip_params.writable(address.owner.id), address);
 	case OwnerId::Kind::INSTRUMENT:
 	case OwnerId::Kind::DRUM:
-		return laneInManager(backed_params.find(address.owner, address.clip_id), address);
+		return laneInManager(backed_params.writable(address.owner, address.clip_id), address);
 	case OwnerId::Kind::NOTE_ROW:
 		return nullptr; // a melodic note row's lanes are held by its own expression set, not the tree
 	}

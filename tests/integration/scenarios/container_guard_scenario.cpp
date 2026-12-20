@@ -1170,7 +1170,7 @@ void editLeg() {
 		turnParamIn(three(), summary, 74, 0x20000000);
 		renderBlocks(kBlocksBefore);
 		turnParamIn(three(), summary, 75, -0x20000000);
-		deluge::project::DocParamManager* store = currentSong->project.clip_params.find(g_clip->id());
+		const deluge::project::DocParamManager* store = currentSong->project.clip_params.find(g_clip->id());
 		printf("CG-CCLEARN lanes=%d\n", store != nullptr ? static_cast<int32_t>(store->midi_params.size()) : -1);
 		fflush(stdout);
 		break;

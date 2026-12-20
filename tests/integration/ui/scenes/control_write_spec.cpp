@@ -90,7 +90,7 @@ bool automated(Song& song, const project::ParamAddress& address) {
 
 /// Fill @p clip's set with cables of no route, to a voice's limit.
 void fill(Song& song, const Loaded& loaded, const Clip* clip) {
-	project::DocParamManager* set = song.project.backed_params.find(loaded.owner, clip->id());
+	project::DocParamManager* set = song.project.backed_params.writable(loaded.owner, clip->id());
 	for (uint32_t c = 0; set != nullptr && set->cables.size() < project::kMaxRoutesPerSet; c++) {
 		set->cables.push_back({.depth = deluge::plugin::ParamId{0x7F000000u + c}, .polarity = 1});
 	}

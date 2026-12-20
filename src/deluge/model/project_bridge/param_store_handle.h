@@ -38,32 +38,47 @@ struct SongMaster {
 /// @brief Where a runtime param collection's lanes are in the model: a song and the owner of a tree slot in it (or the
 /// song's master store), found on the interaction tier alone: the render reads the stores' lanes from what is published
 /// to it. The handle keeps the slot it found while the map it searched holds the same entries, so a slot erased and
-/// made again, or moved, is the one it reads. The song and owner are fixed for the handle's life (a holder names
+/// made again, or moved, is the one it reads; a write looks its manager up each time, so that it never writes a version
+/// an undo step or a copy of the store shares. The song and owner are fixed for the handle's life (a holder names
 /// another owner with a new handle), so what it kept is theirs.
 struct ParamStoreHandle {
 	project::Song* const model{};
 	const std::variant<ParamOwnerKey, SongMaster> owner;
 
-	/// @brief [interaction] The owner's param manager in the model, or nullptr when the model holds none. On the render
-	///        a fault: counted, and nullptr.
-	[[nodiscard]] project::DocParamManager* manager() const;
-	/// @brief [interaction] The manager's store for a @p kind collection (storeFor), or nullptr when the manager or the
-	///        store is absent.
-	[[nodiscard]] project::DocParamSet* set(plugin::ParamKind kind) const;
-	/// @brief [interaction] The manager's cable depth lanes, or nullptr.
-	[[nodiscard]] std::vector<project::DocCableDepth>* cableDepths() const;
-	/// @brief [interaction] The manager's cable list, or nullptr.
-	[[nodiscard]] std::vector<project::DocCable>* cables() const;
-	/// @brief [interaction] The manager's CC lanes, or nullptr.
-	[[nodiscard]] std::vector<project::DocMidiParam>* midiParams() const;
+	/// @brief [interaction] The owner's param manager in the model, to read, or nullptr when the model holds none. On
+	///        the render a fault: counted, and nullptr. Valid until the manager's next write.
+	[[nodiscard]] const project::DocParamManager* find() const;
+	/// @brief [interaction] The owner's param manager, to write: copied first while an undo step holds it, its write
+	///        noted for the capture (record_store.h); nullptr when the model holds none (none is made). On the render a
+	///        fault, and nullptr. Valid until the manager is next written or restored: take it again for each write.
+	[[nodiscard]] project::DocParamManager* write() const;
+
+	/// @brief [interaction] The manager's store for a @p kind collection (storeFor), to read, or nullptr when the
+	///        manager or the store is absent.
+	[[nodiscard]] const project::DocParamSet* set(plugin::ParamKind kind) const;
+	/// @brief [interaction] The manager's cable depth lanes, to read, or nullptr.
+	[[nodiscard]] const std::vector<project::DocCableDepth>* cableDepths() const;
+	/// @brief [interaction] The manager's cable list, to read, or nullptr.
+	[[nodiscard]] const std::vector<project::DocCable>* cables() const;
+	/// @brief [interaction] The manager's CC lanes, to read, or nullptr.
+	[[nodiscard]] const std::vector<project::DocMidiParam>* midiParams() const;
+
+	/// @brief [interaction] As set(), to write (write()).
+	[[nodiscard]] project::DocParamSet* write_set(plugin::ParamKind kind) const;
+	/// @brief [interaction] As cableDepths(), to write (write()).
+	[[nodiscard]] std::vector<project::DocCableDepth>* write_cable_depths() const;
+	/// @brief [interaction] As cables(), to write (write()).
+	[[nodiscard]] std::vector<project::DocCable>* write_cables() const;
+	/// @brief [interaction] As midiParams(), to write (write()).
+	[[nodiscard]] std::vector<project::DocMidiParam>* write_midi_params() const;
 
 	/// @brief Two handles are equal when they name the same owner in the same model.
 	bool operator==(const ParamStoreHandle& other) const { return model == other.model && owner == other.owner; }
 
-	/// The slot the last lookup on the interaction tier found, kept while the stamp of the map it searched holds: a
-	/// slot made or erased since renews the stamp, and the next use looks again.
+	/// The manager the last read on the interaction tier found, kept while the stamp of the store it searched holds: a
+	/// manager made, erased, restored or copied by a write since renews the stamp, and the next read looks again.
 	struct Found {
-		project::DocParamManager* slot{nullptr};
+		const project::DocParamManager* slot{nullptr};
 		uint32_t stamp{0};
 		bool held{false};
 	};

@@ -65,13 +65,21 @@ std::optional<ParamOwnerKey> tree_key_for(const ParamOwner& owner, const Clip* c
 
 project::DocParamManager& tree_slot(project::Song& project, const ParamOwnerKey& key) {
 	if (const auto* clip = std::get_if<project::ClipId>(&key)) {
-		return project.clip_params.getOrCreate(std::to_underlying(*clip));
+		return project.clip_params.write(std::to_underlying(*clip));
 	}
 	const auto& backed = std::get<project::BackedParamKey>(key);
-	return project.backed_params.getOrCreate(backed.owner, backed.clip_id);
+	return project.backed_params.write(backed.owner, backed.clip_id);
 }
 
 project::DocParamManager* find_tree_slot(project::Song& project, const ParamOwnerKey& key) {
+	if (const auto* clip = std::get_if<project::ClipId>(&key)) {
+		return project.clip_params.writable(std::to_underlying(*clip));
+	}
+	const auto& backed = std::get<project::BackedParamKey>(key);
+	return project.backed_params.writable(backed.owner, backed.clip_id);
+}
+
+const project::DocParamManager* read_tree_slot(const project::Song& project, const ParamOwnerKey& key) {
 	if (const auto* clip = std::get_if<project::ClipId>(&key)) {
 		return project.clip_params.find(std::to_underlying(*clip));
 	}

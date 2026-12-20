@@ -107,7 +107,7 @@ std::size_t cables_in(const Loaded& loaded, const Clip* clip) {
 }
 
 void fill(const Loaded& loaded, const Clip* clip) {
-	project::DocParamManager* set = loaded.song->project.backed_params.find(loaded.owner, clip->id());
+	project::DocParamManager* set = loaded.song->project.backed_params.writable(loaded.owner, clip->id());
 	for (uint32_t c = 0; set != nullptr && set->cables.size() < project::kMaxRoutesPerSet; c++) {
 		set->cables.push_back({.depth = deluge::plugin::ParamId{0x7F000000u + c}, .polarity = 1});
 	}

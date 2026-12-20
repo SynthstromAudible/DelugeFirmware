@@ -89,7 +89,7 @@ describe param_tree_handles(
 			        project.backed_params.by_owner.erase(*backed);
 			        deluge::project::BackedParamKey spacer = *backed;
 			        spacer.clip_id = 0xFFFF'FFFFu;
-			        project.backed_params.by_owner.emplace(spacer, deluge::project::DocParamManager{});
+			        project.backed_params.put(spacer, deluge::project::DocParamManager{});
 			        deluge::bridge::tree_slot(project, *key) = std::move(moved);
 			        project.backed_params.by_owner.erase(spacer);
 		        }

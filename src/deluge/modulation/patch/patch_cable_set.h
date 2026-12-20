@@ -281,13 +281,21 @@ private:
 	std::vector<deluge::project::DocCable> ownCables_;
 	/// Where the owner's cable list is in the model, found again at each use; nullopt until bindCables().
 	std::optional<deluge::bridge::ParamStoreHandle> treeCables_;
-	/// @brief The model's depth lanes the handle finds, or nullptr.
-	[[nodiscard]] std::vector<deluge::project::DocCableDepth>* treeDepthList() const {
+	/// @brief The model's depth lanes the handle finds, to read, or nullptr.
+	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>* treeDepthList() const {
 		return treeDepths_ ? treeDepths_->cableDepths() : nullptr;
 	}
-	/// @brief The model's cable list the handle finds, or nullptr.
-	[[nodiscard]] std::vector<deluge::project::DocCable>* treeCableList() const {
+	/// @brief The model's cable list the handle finds, to read, or nullptr.
+	[[nodiscard]] const std::vector<deluge::project::DocCable>* treeCableList() const {
 		return treeCables_ ? treeCables_->cables() : nullptr;
+	}
+	/// @brief The model's depth lanes, to write (the handle's write path), or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocCableDepth>* writableDepthList() const {
+		return treeDepths_ ? treeDepths_->write_cable_depths() : nullptr;
+	}
+	/// @brief The model's cable list, to write (the handle's write path), or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocCable>* writableCableList() const {
+		return treeCables_ ? treeCables_->write_cables() : nullptr;
 	}
 	/// The derived cables followBaselines() last took (see listWithDerived()).
 	std::vector<deluge::project::DocCable> derived_;

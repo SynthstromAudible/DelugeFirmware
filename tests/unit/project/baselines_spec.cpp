@@ -84,11 +84,11 @@ void fill_as_read(Holder& holder) {
 	deluge::project::DocParamManager clipless = set_with(offset_lane(100), offset_lane(7));
 	clipless.cables.push_back(DocCable{.depth = kCableDepth, .polarity = 0});
 	clipless.cable_depths.push_back(deluge::project::DocCableDepth{.depth = kCableDepth, .amount = offset_lane(5)});
-	holder.backed_params.by_owner[BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = std::nullopt}] =
-	    std::move(clipless);
-	holder.backed_params.by_owner[BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10}] =
-	    set_with(automated(300, 12), offset_lane(7));
-	holder.clip_params.by_id[kAudioClip] = set_with(offset_lane(50), offset_lane(0));
+	holder.backed_params.put(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = std::nullopt},
+	                         std::move(clipless));
+	holder.backed_params.put(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10},
+	                         set_with(automated(300, 12), offset_lane(7)));
+	holder.clip_params.put(kAudioClip, set_with(offset_lane(50), offset_lane(0)));
 	holder.master_params = set_with(offset_lane(77), offset_lane(-3));
 }
 
@@ -173,16 +173,16 @@ describe baselines("an owner's baselines", ${
 	it("fits a route while every set of the owner has a slot for it", _ {
 		deluge::project::Song song;
 		const OwnerId synth = OwnerId::instrument(7);
-		song.backed_params.by_owner[BackedParamKey{.owner = synth, .clip_id = 1}].cables = cables_of(31);
-		song.backed_params.by_owner[BackedParamKey{.owner = synth, .clip_id = 2}].cables = cables_of(3);
+		(*song.backed_params.by_owner.write(BackedParamKey{.owner = synth, .clip_id = 1})).cables = cables_of(31);
+		(*song.backed_params.by_owner.write(BackedParamKey{.owner = synth, .clip_id = 2})).cables = cables_of(3);
 		const std::array added{kNewRoute};
 		expect(deluge::project::routes_fit(song, synth, added)).to_equal(true);
-		song.backed_params.by_owner[BackedParamKey{.owner = synth, .clip_id = 1}].cables = cables_of(32);
+		(*song.backed_params.by_owner.write(BackedParamKey{.owner = synth, .clip_id = 1})).cables = cables_of(32);
 		expect(deluge::project::routes_fit(song, synth, added)).to_equal(false);
 		const std::array held{ParamId{0x40001000}};
 		expect(deluge::project::routes_fit(song, synth, held)).to_equal(true);
 		// the owner's other routes count where a set lacks them
-		song.backed_params.by_owner[BackedParamKey{.owner = synth, .clip_id = 1}].cables = cables_of(31);
+		(*song.backed_params.by_owner.write(BackedParamKey{.owner = synth, .clip_id = 1})).cables = cables_of(31);
 		(*song.baselines.by_owner.write(synth)).routes[kLfoToPitch] = RouteBaseline{.amount = 0x100, .polarity = 1};
 		expect(deluge::project::routes_fit(song, synth, added)).to_equal(false);
 	});
@@ -364,7 +364,7 @@ describe baselines("an owner's baselines", ${
 		expect(document.baselines.param(OwnerId::song(), kVolume)).to_equal(77);
 		expect(document.baselines.route(OwnerId::instrument(1), kCableDepth))
 		    .to_equal(RouteBaseline{.amount = 5, .polarity = 0});
-		const auto& clip = document.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
+		const auto& clip = *document.backed_params.by_owner.find(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
 		expect(clip.engine_params[0]->params[0].clip_offset).to_equal(int64_t{200});
 		expect(document.master_params.engine_params[0]->params[0].clip_offset).to_equal(int64_t{0});
 	});
@@ -376,7 +376,7 @@ describe baselines("an owner's baselines", ${
 		expect(song.baselines.of(OwnerId::instrument(1))->params.contains(kOtherParam)).to_be_false();
 		expect(song.baselines.param(OwnerId::instrument(1), kVolume)).to_equal(100);
 		expect(song.baselines.of(OwnerId::instrument(kAudioTrack))->params.contains(kOtherParam)).to_be_true();
-		const auto& clip = song.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
+		const auto& clip = *song.backed_params.by_owner.find(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
 		expect(clip.engine_params[0]->params[0].clip_offset).to_equal(int64_t{200});
 		expect(clip.engine_params[0]->params[1].clip_offset).to_equal(int64_t{7});
 	});
@@ -384,7 +384,7 @@ describe baselines("an owner's baselines", ${
 	it("pins the route a document's clip set lacks, at its baseline less", _ {
 		deluge::project::SongDocument document = document_as_read();
 		take_layers(document);
-		const auto& clip = document.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
+		const auto& clip = *document.backed_params.by_owner.find(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
 		expect(clip.cables).to_equal(std::vector<DocCable>{{.depth = kCableDepth, .polarity = 0}});
 		expect(clip.cable_depths.size()).to_equal(std::size_t{1});
 		expect(clip.cable_depths.front().amount.clip_offset).to_equal(int64_t{-5});

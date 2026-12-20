@@ -251,7 +251,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		// The saved clip patches a route no clip had at the load: the save would give it to every clip
 		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ), 0x10000000))
 		    .to_equal(true);
-		project::DocParamManager* full = song.project.backed_params.find(loaded.owner, loaded.clips[1]->id());
+		project::DocParamManager* full = song.project.backed_params.writable(loaded.owner, loaded.clips[1]->id());
 		expect(full).not_().to_be_null();
 		if (full == nullptr) {
 			return;
@@ -274,7 +274,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		    .to_equal(std::pair{kTrackValue, 0});
 		expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(int64_t{kSavedValue});
 		expect(loaded.synth->name).to_equal(std::string{"SAVED"});
-		full->cables = held;
+		song.project.backed_params.writable(loaded.owner, loaded.clips[1]->id())->cables = held;
 	});
 
 	it("records a depth route of a route without strength at 0", _ {

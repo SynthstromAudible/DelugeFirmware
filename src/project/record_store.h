@@ -14,6 +14,24 @@ import std.compat;
 
 namespace deluge::project {
 
+/// @brief Count a write made outside any lane-write scope, for a record guarded by @p kKind. The param stores
+/// (ModelEdit::ParamStore) stay out of the count until each of their lifetime writes runs under a scope of its own.
+template <ModelEdit kKind>
+void note_scoped_write() noexcept {
+	if constexpr (kKind != ModelEdit::ParamStore) {
+		note_record_write();
+	}
+}
+
+/// @brief Count an edit no undo step took, for a record guarded by @p kKind. The param stores (ModelEdit::ParamStore)
+/// stay out of the count until they join the capture.
+template <ModelEdit kKind>
+void note_unheld_edit() noexcept {
+	if constexpr (kKind != ModelEdit::ParamStore) {
+		note_unheld_record_edit();
+	}
+}
+
 /// @brief A write of one record, in progress. Read and write the payload through it; when it goes, the record's owner
 /// is told (RecordStore::on_written). A reference taken through it is the record's until the next write of that
 /// record, which may copy the payload: read the record again after it.
@@ -49,8 +67,9 @@ private:
 
 /// @brief One owner record: a version of T, or none. A copy shares the version; a write copies it first while
 /// anything else holds it. Every write and restore is noted for the write audit (lane_write_scope.h), and a version
-/// swap is a guarded edit (edit_guard.h).
-template <class T>
+/// swap is a guarded edit (edit_guard.h) of kind @p kSwap: the render's own kind for a record it reads in place, a
+/// kind that leaves it running for one it reads only as published.
+template <class T, ModelEdit kSwap = ModelEdit::Nodes>
 class Record {
 public:
 	Record() = default;
@@ -71,15 +90,15 @@ public:
 	/// holds it.
 	void restore(Shared<T> version) {
 		{
-			const EditGuard guard{ModelEdit::Nodes};
+			const EditGuard guard{kSwap};
 			version_.swap(version);
 			version = Shared<T>{};
 		}
-		note_record_write();
+		note_scoped_write<kSwap>();
 	}
 
 private:
-	template <class Key, class U>
+	template <class Key, class U, ModelEdit, ModelEdit>
 	friend class RecordStore;
 
 	/// @return The payload, to write, and whether it was made or copied (so it is at another address).
@@ -87,10 +106,10 @@ private:
 		const bool moves = !version_ || !version_.unique();
 		if (moves) {
 			Shared<T> fresh = version_ ? Shared<T>::make(*version_) : Shared<T>::make();
-			const EditGuard guard{ModelEdit::Nodes};
+			const EditGuard guard{kSwap};
 			version_.swap(fresh);
 		}
-		note_record_write();
+		note_scoped_write<kSwap>();
 		return {version_.mutate(), moves};
 	}
 
@@ -162,10 +181,11 @@ private:
 };
 
 /// @brief Owner records by key. A copy shares every record (a trial copy costs counts, not payloads); a copy or a
-/// move tells no owner of its writes until on_written() names one.
-template <class Key, class T>
+/// move tells no owner of its writes until on_written() names one. Its map's edits are guarded as @p kMap, its records'
+/// version swaps as @p kSwap (Record).
+template <class Key, class T, ModelEdit kMap = ModelEdit::Records, ModelEdit kSwap = ModelEdit::Nodes>
 class RecordStore {
-	using Map = model_map<Key, Record<T>>;
+	using Map = model_map<Key, Record<T, kSwap>>;
 
 public:
 	/// @brief What the owner runs when a write of its record ends, or the record is restored or erased.
@@ -181,7 +201,7 @@ public:
 	RecordStore(const RecordStore& other) : records_{other.records_} {}
 	RecordStore& operator=(const RecordStore& other) {
 		if (this != &other) {
-			const EditGuard guard{ModelEdit::Records};
+			const EditGuard guard{kMap};
 			records_ = other.records_;
 			renew();
 		}
@@ -190,7 +210,7 @@ public:
 	RecordStore(RecordStore&& other) noexcept : records_{std::move(other.records_)} { other.renew(); }
 	RecordStore& operator=(RecordStore&& other) noexcept {
 		if (this != &other) {
-			const EditGuard guard{ModelEdit::Records};
+			const EditGuard guard{kMap};
 			records_ = std::move(other.records_);
 			renew();
 			other.renew();
@@ -229,7 +249,7 @@ public:
 		auto it = records_.find(key);
 		const bool made = it == records_.end();
 		if (made) {
-			const EditGuard guard{ModelEdit::Records};
+			const EditGuard guard{kMap};
 			it = records_.try_emplace(key).first;
 		}
 		try {
@@ -241,11 +261,27 @@ public:
 			return RecordWriter<T>{payload, written_ != nullptr ? &RecordStore::done : nullptr, &it->first, this};
 		} catch (...) {
 			if (made) {
-				const EditGuard guard{ModelEdit::Records};
+				const EditGuard guard{kMap};
 				records_.erase(it);
 			}
 			throw;
 		}
+	}
+
+	/// @brief @p key's record, to write, copied first while anything else holds it; nullptr when the store has none
+	/// (it makes none).
+	/// @throws The model's out-of-memory exception when the record cannot be copied; the store is then unchanged.
+	[[nodiscard]] T* writable(const Key& key) {
+		const auto it = records_.find(key);
+		if (it == records_.end()) {
+			return nullptr;
+		}
+		note(it->first, it->second.version());
+		auto [payload, moved] = it->second.own();
+		if (moved) {
+			renew();
+		}
+		return &payload;
 	}
 
 	/// @brief @p key's record holds @p version; an empty version erases the record.
@@ -257,7 +293,7 @@ public:
 		auto it = records_.find(key);
 		note(key, it == records_.end() ? Shared<T>{} : it->second.version());
 		if (it == records_.end()) {
-			const EditGuard guard{ModelEdit::Records};
+			const EditGuard guard{kMap};
 			it = records_.try_emplace(key).first;
 		}
 		it->second.restore(std::move(version));
@@ -274,11 +310,11 @@ public:
 		const Key erased = it->first;
 		note(erased, it->second.version());
 		{
-			const EditGuard guard{ModelEdit::Records};
+			const EditGuard guard{kMap};
 			records_.erase(it);
 		}
 		renew();
-		note_record_write();
+		note_scoped_write<kMap>();
 		tell(erased);
 	}
 
@@ -328,7 +364,7 @@ private:
 			noted_.hook.note(key, before, noted_.hook.context);
 		}
 		else {
-			note_unheld_record_edit();
+			note_unheld_edit<kMap>();
 		}
 	}
 	void renew() noexcept { stamp_ = detail::next_map_stamp(); }

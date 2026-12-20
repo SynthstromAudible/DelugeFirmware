@@ -77,7 +77,7 @@ ParamSet::ParamSet(ParamSet const& other)
 	}
 }
 
-deluge::project::DocParamSet* ParamSet::activeStore() const {
+const deluge::project::DocParamSet* ParamSet::activeStore() const {
 	if (deluge::memory::onRenderTier()) {
 		deluge::modulation::noteRenderModelRead();
 		return nullptr;
@@ -86,6 +86,17 @@ deluge::project::DocParamSet* ParamSet::activeStore() const {
 		return domStore_.get();
 	}
 	return treeStore_ ? treeStore_->set(getParamKind()) : nullptr;
+}
+
+deluge::project::DocParamSet* ParamSet::writableStore() {
+	if (deluge::memory::onRenderTier()) {
+		deluge::modulation::noteRenderModelRead();
+		return nullptr;
+	}
+	if (domStore_ != nullptr) {
+		return domStore_.get();
+	}
+	return treeStore_ ? treeStore_->write_set(getParamKind()) : nullptr;
 }
 
 // Out-of-line so the unique_ptr<DocParamSet> member is destroyed where DocParamSet is complete.
@@ -121,12 +132,12 @@ void ParamSet::ownExternalStore() {
 }
 
 deluge::project::DocParamSet* ParamSet::domStore() {
-	return activeStore();
+	return writableStore();
 }
 
 void ParamSet::refreshAutomationFlags(ParamCollectionSummary& summary) {
 	for (int32_t p = 0; p < getNumParams(); p++) {
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(p);
 		if (lane != nullptr && params[p].isAutomated(*lane)) {
 			paramHasAutomationNow(&summary, p);
 		}
@@ -138,7 +149,7 @@ void ParamSet::refreshAutomationFlags(ParamCollectionSummary& summary) {
 
 void ParamSet::projectFromStoreAfterRead(ParamCollectionSummary* summary) {
 	for (int32_t p = 0; p < getNumParams(); p++) {
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(p);
 		if (lane == nullptr) {
 			continue;
 		}
@@ -156,7 +167,7 @@ deluge::project::DocAutoParam* ParamSet::docForParam(int32_t p) {
 	// A ParamSet ALWAYS resolves to a DOM store slot — never to inline AutoParam storage. If not yet bound
 	// (e.g. mid-deserialize, or a fresh runtime set), lazily create this set's own store here so the first node
 	// access binds it. Owner-resolution is then uniform and `AutoParam::ownDoc_` is unused by ParamSets.
-	deluge::project::DocParamSet* store = activeStore();
+	deluge::project::DocParamSet* store = writableStore();
 	if (store == nullptr) {
 		// Unbound, or bound to a slot the model no longer holds: the set takes a store of its own
 		auto own = std::make_unique<deluge::project::DocParamSet>();
@@ -172,7 +183,16 @@ deluge::project::DocAutoParam* ParamSet::docForParam(int32_t p) {
 }
 
 deluge::project::DocAutoParam* ParamSet::findDocParamForKey(int32_t index) {
-	deluge::project::DocParamSet* const store = activeStore();
+	deluge::project::DocParamSet* const store = writableStore();
+	if (store == nullptr) {
+		return nullptr;
+	}
+	const std::optional<size_t> lane = deluge::bridge::laneIndexOf(*store, getParamKind(), index);
+	return lane ? &store->params[*lane] : nullptr;
+}
+
+const deluge::project::DocAutoParam* ParamSet::readDocParamForKey(int32_t index) const {
+	const deluge::project::DocParamSet* const store = activeStore();
 	if (store == nullptr) {
 		return nullptr;
 	}
@@ -593,7 +613,7 @@ void ParamSet::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	// The lanes the render's lookup finds: the bound store's, or an unbound set's params' own
 	for (int32_t p = 0; p < numParams_; p++) {
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(p);
 		if (lane != nullptr) {
 			visit(p, *lane);
 		}

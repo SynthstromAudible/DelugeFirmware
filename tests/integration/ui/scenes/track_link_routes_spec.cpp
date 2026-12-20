@@ -105,7 +105,7 @@ bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value,
 }
 
 project::DocParamManager* set_of(const Loaded& loaded, const Clip* clip) {
-	return loaded.song->project.backed_params.find(loaded.owner, clip->id());
+	return loaded.song->project.backed_params.writable(loaded.owner, clip->id());
 }
 
 /// @p clip's own cable of the route, if it holds one.

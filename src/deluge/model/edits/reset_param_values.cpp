@@ -50,10 +50,10 @@ project::DocParamManager* lanes_of(project::Song& model, const project::OwnerKey
 	case project::OwnerId::Kind::SONG:
 		return &model.master_params;
 	case project::OwnerId::Kind::CLIP:
-		return model.clip_params.find(set.owner.id);
+		return model.clip_params.writable(set.owner.id);
 	case project::OwnerId::Kind::INSTRUMENT:
 	case project::OwnerId::Kind::DRUM:
-		return model.backed_params.find(set.owner, set.clip_id);
+		return model.backed_params.writable(set.owner, set.clip_id);
 	case project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;
 	}

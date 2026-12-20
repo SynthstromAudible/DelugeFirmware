@@ -58,11 +58,19 @@ constexpr std::string_view kWriter = "c2.0.0";
 template <class Map>
 std::string first_differing_id(const Map& a, const Map& b) {
 	for (const auto& [id, record] : a) {
-		auto it = b.find(id);
-		if (it == b.end()) {
+		const auto* other = [&] {
+			if constexpr (std::is_pointer_v<decltype(b.find(id))>) {
+				return b.find(id); // a record store: the payload, or nullptr
+			}
+			else {
+				const auto it = b.find(id);
+				return it == b.end() ? nullptr : &it->second;
+			}
+		}();
+		if (other == nullptr) {
 			return std::format("{} missing after the round trip", id);
 		}
-		if (!(it->second == record)) {
+		if (!(*other == record)) {
 			return std::format("{} differs", id);
 		}
 	}
@@ -141,12 +149,12 @@ std::string differing_backed_set(const SongDocument& song, const BackedParams& a
 		                   key.clip_id ? std::to_string(*key.clip_id) : std::string{"none"});
 	};
 	for (const auto& [key, set] : a.by_owner) {
-		const auto found = b.by_owner.find(key);
-		if (found == b.by_owner.end()) {
+		const DocParamManager* const found = b.by_owner.find(key);
+		if (found == nullptr) {
 			return name(key) + " missing after the round trip";
 		}
-		if (!(found->second == set)) {
-			return name(key) + ": " + set_difference(set, found->second);
+		if (!(*found == set)) {
+			return name(key) + ": " + set_difference(set, *found);
 		}
 	}
 	for (const auto& [key, set] : b.by_owner) {
@@ -240,9 +248,9 @@ std::string difference(const SongDocument& a, const SongDocument& b) {
 	}
 	if (!(a.clip_params == b.clip_params)) {
 		for (const auto& [id, set] : a.clip_params.by_id) {
-			const auto found = b.clip_params.by_id.find(id);
-			if (found != b.clip_params.by_id.end() && !(found->second == set)) {
-				return std::format("params of clip {}: {}", id, set_difference(set, found->second));
+			const auto* const found = b.clip_params.by_id.find(id);
+			if (found != nullptr && !(*found == set)) {
+				return std::format("params of clip {}: {}", id, set_difference(set, *found));
 			}
 		}
 		return "params of clip " + first_differing_id(a.clip_params.by_id, b.clip_params.by_id);
@@ -372,11 +380,19 @@ void as_saved(DocParamManager& set) {
 /// @p song as a save keeps it (as_saved of each set): what the firmware's own save of a file it did not write leaves
 /// out, which no write of the document can keep.
 SongDocument as_saved(SongDocument song) {
-	for (auto& [key, set] : song.backed_params.by_owner) {
-		as_saved(set);
+	std::vector<BackedParamKey> backed;
+	for (const auto& [key, set] : song.backed_params.by_owner) {
+		backed.push_back(key);
 	}
-	for (auto& [id, set] : song.clip_params.by_id) {
-		as_saved(set);
+	for (const BackedParamKey& key : backed) {
+		as_saved(*song.backed_params.by_owner.writable(key));
+	}
+	std::vector<uint32_t> clips;
+	for (const auto& [id, set] : song.clip_params.by_id) {
+		clips.push_back(id);
+	}
+	for (const uint32_t id : clips) {
+		as_saved(*song.clip_params.writable(id));
 	}
 	return song;
 }

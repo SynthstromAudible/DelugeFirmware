@@ -2228,7 +2228,7 @@ loadOutput:
 				// docForParam/save read the same nodes). The tree store is seeded from what the file read into the
 				// engine set. Clips always have a durable id (ctor-minted), so relocate keyed by it.
 				if (std::optional<uint32_t> id = thisClip->id()) {
-					deluge::project::DocParamManager& mgr = project.clip_params.getOrCreate(*id);
+					deluge::project::DocParamManager& mgr = project.clip_params.write(*id);
 					relocateParamStoreToTree(unpatched, mgr,
 					                         {.model = &project, .owner = deluge::project::ClipId{*id}});
 				}
@@ -2255,7 +2255,7 @@ loadOutput:
 					relocate = true;
 				}
 				if (relocate) {
-					deluge::project::DocParamManager& mgr = project.backed_params.getOrCreate(instrOwner, clipKey);
+					deluge::project::DocParamManager& mgr = project.backed_params.write(instrOwner, clipKey);
 					const deluge::bridge::ParamStoreHandle handle{
 					    .model = &project,
 					    .owner = deluge::project::BackedParamKey{.owner = instrOwner, .clip_id = clipKey}};
@@ -2295,8 +2295,7 @@ loadOutput:
 								continue;
 							}
 							deluge::project::OwnerId drumOwner = deluge::project::OwnerId::drum(*drumId);
-							deluge::project::DocParamManager& dmgr =
-							    project.backed_params.getOrCreate(drumOwner, clipKey);
+							deluge::project::DocParamManager& dmgr = project.backed_params.write(drumOwner, clipKey);
 							const deluge::bridge::ParamStoreHandle drumHandle{
 							    .model = &project,
 							    .owner = deluge::project::BackedParamKey{.owner = drumOwner, .clip_id = clipKey}};
@@ -2497,7 +2496,7 @@ loadOutput:
 						MIDIParamCollection* midi = thisClip->paramManager.getMIDIParamCollection();
 						// Clips always have a durable id (ctor-minted), so relocate keyed by it.
 						if (std::optional<uint32_t> id = thisClip->id()) {
-							deluge::project::DocParamManager& mgr = project.clip_params.getOrCreate(*id);
+							deluge::project::DocParamManager& mgr = project.clip_params.write(*id);
 							mgr.midi_params = deluge::bridge::toDocMidiParams(*midi);
 							// A pre-V2.0 file's CCs interpolated: made good in the model, before the collection reads
 							// it

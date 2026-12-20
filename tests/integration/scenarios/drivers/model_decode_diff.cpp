@@ -844,12 +844,12 @@ int compare_params(const deluge::project::Song& m, const SongDocument& d, ParamC
 		return r;
 	}
 	for (const auto& [id, set] : m.clip_params.by_id) {
-		const auto other = d.clip_params.by_id.find(id);
-		if (other == d.clip_params.by_id.end()) {
+		const auto* const other = d.clip_params.by_id.find(id);
+		if (other == nullptr) {
 			std::fprintf(io.err, "DECODE DIFF: clip %u has a set in the engine only\n", id);
 			return 3;
 		}
-		if (int r = compare_set(std::format("clip {}", id), set, other->second, counts)) {
+		if (int r = compare_set(std::format("clip {}", id), set, *other, counts)) {
 			return r;
 		}
 	}
@@ -860,12 +860,12 @@ int compare_params(const deluge::project::Song& m, const SongDocument& d, ParamC
 		}
 	}
 	for (const auto& [key, set] : m.backed_params.by_owner) {
-		const auto other = d.backed_params.by_owner.find(key);
-		if (other == d.backed_params.by_owner.end()) {
+		const auto* const other = d.backed_params.by_owner.find(key);
+		if (other == nullptr) {
 			std::fprintf(io.err, "DECODE DIFF: %s is a set in the engine only\n", key_text(key).c_str());
 			return 3;
 		}
-		if (int r = compare_set(key_text(key), set, other->second, counts)) {
+		if (int r = compare_set(key_text(key), set, *other, counts)) {
 			return r;
 		}
 	}
@@ -1002,12 +1002,12 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 		}
 	}
 	for (const auto& [key, set] : engine) {
-		const auto other = d.backed_params.by_owner.find(key);
-		if (other == d.backed_params.by_owner.end()) {
+		const auto* const other = d.backed_params.by_owner.find(key);
+		if (other == nullptr) {
 			std::fprintf(io.err, "DECODE DIFF: %s is a set in the engine only\n", key_text(key).c_str());
 			return 3;
 		}
-		if (int r = compare_set(key_text(key), *set, other->second, counts)) {
+		if (int r = compare_set(key_text(key), *set, *other, counts)) {
 			return r;
 		}
 	}

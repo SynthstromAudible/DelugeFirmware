@@ -62,7 +62,10 @@ protected:
 
 	/// @brief [interaction] The store this set reads: its own, else the model's its handle finds, else nullptr. On the
 	///        render, which reads the set's published snapshot, a fault: counted, and nullptr.
-	[[nodiscard]] deluge::project::DocParamSet* activeStore() const;
+	[[nodiscard]] const deluge::project::DocParamSet* activeStore() const;
+	/// @brief [interaction] As activeStore(), to write: the model's is copied first while an undo step holds it (the
+	///        handle's write path). Take it again for each write.
+	[[nodiscard]] deluge::project::DocParamSet* writableStore();
 
 public:
 	[[nodiscard]] bool isParamSet() const final { return true; }
@@ -115,6 +118,8 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override { return docForParam(paramId); }
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t index) override;
+	/// @brief As findDocParamForKey(), to read: copies nothing an undo step holds.
+	[[nodiscard]] const deluge::project::DocAutoParam* readDocParamForKey(int32_t index) const;
 	/// @copydoc ParamCollection::forEachStoredLane
 	void
 	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;

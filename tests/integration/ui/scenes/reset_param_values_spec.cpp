@@ -95,7 +95,7 @@ Error set(Song& song, const ParamAddress& address, int32_t value) {
 
 /// The filter frequency's clip value in the model at @p key, over the owner's baseline; nullopt where it holds none.
 std::optional<int64_t> lpf_value(Song& song, const OwnerKey& key) {
-	deluge::project::DocParamManager* set = song.project.backed_params.find(key.owner, key.clip_id);
+	const deluge::project::DocParamManager* set = song.project.backed_params.find(key.owner, key.clip_id);
 	const deluge::project::DocAutoParam* lane = set != nullptr ? set->findEngineParam(ip::kLpfFrequency) : nullptr;
 	if (lane == nullptr) {
 		return std::nullopt;

@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "project/containers.h"
-#include "project/edit_guard.h"
 #include "project/param_address.h"    // OwnerId
 #include "project/param_automation.h" // DocParamManager
+#include "project/param_store_map.h"
+#include "project/shared.h"
 import std.compat;
 
 namespace deluge::project {
@@ -46,60 +46,55 @@ struct BackedParamKey {
 /// stable serial ids, so it is unaffected by clip reorders and by `stealParamCollectionsFrom` moving the engine
 /// cursor-holder. A component of `deluge::project::Song`.
 struct BackedParams {
-	StampedMap<BackedParamKey, DocParamManager> by_owner;
+	ParamStoreMap<BackedParamKey> by_owner;
 
-	bool operator==(const BackedParams&) const = default;
-
-	/// @brief Find the store for exactly (owner, clipSerial).
-	/// @param owner The owning instrument or drum.
-	/// @param clipSerial The clip's id, or nullopt for the owner's shared default.
-	/// @return The store, or nullptr if none is tree-resident.
-	DocParamManager* find(const OwnerId& owner, std::optional<uint32_t> clipSerial) {
-		auto it = by_owner.find(BackedParamKey{owner, clipSerial});
-		return it == by_owner.end() ? nullptr : &it->second;
-	}
-	/// @copydoc find
+	/// @return The manager for exactly (@p owner, @p clip_id), to read, or nullptr. Valid until its next write.
 	[[nodiscard]] const DocParamManager* find(const OwnerId& owner, std::optional<uint32_t> clip_id) const {
-		const auto found = by_owner.find(BackedParamKey{.owner = owner, .clip_id = clip_id});
-		return found == by_owner.end() ? nullptr : &found->second;
+		return by_owner.find(BackedParamKey{.owner = owner, .clip_id = clip_id});
 	}
-
-	/// @brief Get the store for (owner, clipSerial), creating an empty one if absent.
-	/// @param owner The owning instrument or drum.
-	/// @param clipSerial The clip's id, or nullopt for the owner's shared default.
-	/// @return The store.
-	DocParamManager& getOrCreate(const OwnerId& owner, std::optional<uint32_t> clipSerial) {
-		const BackedParamKey key{owner, clipSerial};
-		if (auto it = by_owner.find(key); it != by_owner.end()) {
-			return it->second;
+	/// @return The manager for (@p owner, @p clip_id), to write (copied first while anything else holds it), or nullptr
+	/// when there is none.
+	[[nodiscard]] DocParamManager* writable(const OwnerId& owner, std::optional<uint32_t> clip_id) {
+		return by_owner.writable(BackedParamKey{.owner = owner, .clip_id = clip_id});
+	}
+	/// @return The manager for (@p owner, @p clip_id), to write: an empty one made when there is none.
+	[[nodiscard]] DocParamManager& write(const OwnerId& owner, std::optional<uint32_t> clip_id) {
+		return *by_owner.write(BackedParamKey{.owner = owner, .clip_id = clip_id});
+	}
+	/// @brief The manager for @p key becomes @p manager.
+	void put(const BackedParamKey& key, DocParamManager manager) {
+		by_owner.restore(key, Shared<DocParamManager>::make(std::move(manager)));
+	}
+	/// @brief Drop the manager for (@p owner, @p clip_id).
+	void remove(const OwnerId& owner, std::optional<uint32_t> clip_id) {
+		by_owner.erase(BackedParamKey{.owner = owner, .clip_id = clip_id});
+	}
+	/// @return The keys of @p owner's managers, its clipless one first, then by clip.
+	[[nodiscard]] std::vector<BackedParamKey> keys_of(const OwnerId& owner) const {
+		std::vector<BackedParamKey> keys;
+		for (const auto& [key, manager] : by_owner) {
+			if (key.owner == owner) {
+				keys.push_back(key);
+			}
 		}
-		const EditGuard guard{ModelEdit::ParamStore};
-		return by_owner[key];
+		return keys;
+	}
+	/// @return Whether @p owner has any manager.
+	[[nodiscard]] bool holds_owner(const OwnerId& owner) const {
+		return std::ranges::any_of(by_owner, [&](const auto& entry) { return entry.first.owner == owner; });
 	}
 
-	/// @brief Drop the store for (owner, clipSerial).
-	/// @param owner The owning instrument or drum.
-	/// @param clipSerial The clip's id, or nullopt for the owner's shared default.
-	void remove(const OwnerId& owner, std::optional<uint32_t> clipSerial) {
-		decltype(by_owner)::node_type dropped; // its lanes are freed after the section
-		const EditGuard guard{ModelEdit::ParamStore};
-		dropped = by_owner.extract(BackedParamKey{owner, clipSerial});
-	}
-
-	/// @brief Drop every store for @p owner (all clip overrides).
-	///
-	/// Entries for one owner are contiguous in the ordered map (BackedParamKey compares owner before clip_id). Called
-	/// on instrument/drum death to keep the tree a faithful mirror of live owners. The entries are unlinked inside the
-	/// section and their lanes freed after it.
+	/// @brief Drop every manager for @p owner (all clip overrides): on an instrument's or drum's death.
 	/// @pre The owner's engine ParamManagers are gone, so nothing is still bound to these stores.
-	/// @param owner The owning instrument or drum.
 	void removeOwner(const OwnerId& owner) {
-		model_map<BackedParamKey, DocParamManager> dropped;
-		const EditGuard guard{ModelEdit::ParamStore};
-		auto it = by_owner.lower_bound(BackedParamKey{owner, std::nullopt});
-		while (it != by_owner.end() && it->first.owner == owner) {
-			dropped.insert(by_owner.extract(it++));
+		for (const BackedParamKey& key : keys_of(owner)) {
+			by_owner.erase(key);
 		}
+	}
+
+	/// @brief Whether @p a and @p b hold the same managers, whichever versions hold them.
+	friend bool operator==(const BackedParams& a, const BackedParams& b) {
+		return same_managers(a.by_owner, b.by_owner);
 	}
 };
 
