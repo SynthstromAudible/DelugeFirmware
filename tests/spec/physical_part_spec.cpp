@@ -304,17 +304,16 @@ describe physical_part(
 		        }
 	        });
 	    it(
-	        "keys the modes' ratios on the bends, and the decay slope follows them through the cache", _ {
+	        "keys the modes' ratios on the held structure, and the decay slope follows them through the cache", _ {
 		        engine::testing::reset_coefficient_cache_stats();
-		        // Structure -0.5 and -0.3 both clamp to 0, so the bends are the same and only the recurrence's
-		        // key (the structure itself) has moved
+		        // Structure -0.5 and -0.3 both hold to 0, so neither the ratios nor the recurrence are worked out again
 		        Voice drum{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, -0.5f};
 		        drum.render(32, 32);
 		        drum.setup.resonator_params.shape = -0.3f;
 		        drum.render(32, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.modal_ratio_recomputes).to_equal(1u);
-		        expect(stats.modal_recurrence_recomputes).to_equal(2u);
+		        expect(stats.modal_recurrence_recomputes).to_equal(1u);
 		        // Moving the structure does move the bends, and the slope with them: the cached decays are the
 		        // ones worked out fresh for it
 		        drum.setup.resonator_params.shape = 1.f;

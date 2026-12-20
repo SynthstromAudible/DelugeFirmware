@@ -209,10 +209,12 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 /// A source's modal coefficients (modal_coeffs()), recomputing only the parts whose inputs change.
 ///
 /// The cache holds three parts, each with its own key:
-/// - The mode ratios (modal_ratios()) and their decay factors (modal_decays()), keyed on the family and its bends
-///   at the structure (family_bends(), the structure held to at most 1). The pitch moves far more often than these.
-/// - The recurrence, a1 and −a2, keyed on the family, @p increment, the damping (clamped to 1e-12 to 1), the structure
-///   and the bends.
+/// - The mode ratios (modal_ratios()) and their decay factors (modal_decays()), keyed on the family and the structure
+///   held to 0 to 1. Everything that reads the structure holds it to that range (family_bends() for the bends,
+///   structure_blend() for the weights), so a structure moving outside it changes nothing and recomputes nothing. The
+///   pitch moves far more often than these.
+/// - The recurrence, a1 and −a2, keyed on the family, @p increment, the damping (clamped to 1e-12 to 1) and the held
+///   structure.
 /// - The input weights b, only with kInput. Keyed on the position and bandwidth, each held to at least 0, and
 ///   recomputed whenever the recurrence is. A recurrence recomputed without kInput marks the weights stale.
 ///
@@ -227,18 +229,17 @@ template <bool kInput>
 	}
 	CoefficientCache::Modal& saved = cache.payload.modal;
 	const float effective_damping = clamp_lane(damping, 1e-12f, 1.f);
-	const float effective_structure = Argon<float>{structure}.Min(Argon<float>{1.f}).GetLane<0>();
+	const float effective_structure = clamp_lane(structure, 0.f, 1.f);
 	const float effective_position = position > 0.f ? position : 0.f;
 	const float effective_bandwidth = bandwidth > 0.f ? bandwidth : 0.f;
 	const uint8_t family_key = static_cast<uint8_t>(family);
-	const ModeBends bends = modal_internal::family_bends(family, effective_structure);
 	const bool recurrence_changed = !saved.recurrence_valid || saved.family != family_key
 	                                || saved.increment != increment || saved.damping != effective_damping
-	                                || saved.structure != effective_structure || saved.bends != bends;
+	                                || saved.structure != effective_structure;
 	if (recurrence_changed) {
-		if (!saved.recurrence_valid || saved.family != family_key || saved.bends != bends) {
+		if (!saved.recurrence_valid || saved.family != family_key || saved.structure != effective_structure) {
+			const ModeBends bends = modal_internal::family_bends(family, effective_structure);
 			const std::array<Argon<float>, 2> ratios = modal_internal::modal_ratios(family, bends);
-			saved.bends = bends;
 			ratios[0].StoreTo(&saved.ratios[0]);
 			ratios[1].StoreTo(&saved.ratios[4]);
 			const std::array<Argon<float>, 2> factors = modal_internal::modal_decays(family, bends, ratios);

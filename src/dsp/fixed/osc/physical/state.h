@@ -261,15 +261,14 @@ struct CoefficientCache {
 	struct Modal {
 		uint32_t increment;
 		float damping;
-		float structure;
+		float structure; ///< Held to 0 to 1: the key for ratios and factors, and with the rest for the recurrence
 		float position;
 		float bandwidth;
 		uint8_t family;
 		bool recurrence_valid;
 		bool weights_valid;
-		/// The bends at structure (modal.h's family_bends()) and the modes' ratios under them (modal_ratios()), kept
-		/// while family and bends stay as they are: the pitch, which redoes the rest, moves far more often
-		ModeBends bends;
+		/// The modes' ratios (modal.h's modal_ratios()) under the bends at structure (family_bends()), kept while
+		/// family and structure stay as they are: the pitch, which redoes the rest, moves far more often
 		alignas(16) float ratios[kNumModes];
 		/// Their decay factors (modal_decays()), kept with them for the same reason
 		alignas(16) float factors[kNumModes];
