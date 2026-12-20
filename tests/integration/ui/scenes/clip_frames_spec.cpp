@@ -30,9 +30,9 @@
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 
-#include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <cstdint>
 #include <cstring>

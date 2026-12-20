@@ -43,10 +43,10 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/lane_values.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <array>
 #include <cstddef>

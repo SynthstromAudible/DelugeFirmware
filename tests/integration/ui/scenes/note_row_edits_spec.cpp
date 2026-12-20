@@ -34,11 +34,11 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 
-#include "support/differential/differential.h"
 #include "support/host_note_turns.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
+#include "support/scene_steps.h"
 
 #include <algorithm>
 #include <array>

@@ -27,8 +27,8 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 #include "ui/shell/profile.h"
 
 #include <cstddef>

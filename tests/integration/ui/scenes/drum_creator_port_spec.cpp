@@ -28,8 +28,8 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <cstdint>
 #include <format>

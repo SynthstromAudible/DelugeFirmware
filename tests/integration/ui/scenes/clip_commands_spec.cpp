@@ -43,9 +43,9 @@
 #include "model/song/song.h"
 #include "ui/scenes/services/midi_learn.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <array>
 #include <cstdint>

@@ -36,10 +36,10 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 #include "support/note_expression.h"
+#include "support/scene_steps.h"
 
 #include <array>
 #include <cstddef>

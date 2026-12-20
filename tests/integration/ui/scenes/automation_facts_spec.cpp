@@ -41,7 +41,7 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/owner_plugin.h"
-#include "support/differential/differential.h"
+#include "support/scene_steps.h"
 #include "ui/scenes/bind/param_facts.h"
 
 #include <cstddef>

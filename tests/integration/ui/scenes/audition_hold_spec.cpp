@@ -4,9 +4,9 @@
 ///        drum.
 
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/audition_holds.h"

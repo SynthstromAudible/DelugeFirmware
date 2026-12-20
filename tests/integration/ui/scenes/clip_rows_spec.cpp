@@ -9,10 +9,10 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/instrument_clip_ledger.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"

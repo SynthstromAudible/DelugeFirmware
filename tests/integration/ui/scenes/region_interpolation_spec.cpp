@@ -9,7 +9,7 @@
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
 #include "support/automation_rig.h"
-#include "support/differential/differential.h"
+#include "support/scene_steps.h"
 
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/ui.h"

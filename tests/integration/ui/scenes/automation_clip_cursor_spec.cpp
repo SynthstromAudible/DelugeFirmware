@@ -15,9 +15,9 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 
-#include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <cstdint>
 #include <cstdlib>

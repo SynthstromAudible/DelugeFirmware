@@ -42,10 +42,10 @@
 #include "project/lane_write_scope.h"
 #include "project/version_capture.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 #include "support/param_store_digest.h"
+#include "support/scene_steps.h"
 
 #include <array>
 #include <cstddef>

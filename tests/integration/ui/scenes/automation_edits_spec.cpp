@@ -18,11 +18,11 @@
 #include "project/param_edit.h"
 #include "project/param_node.h"
 #include "support/automation_rig.h"
-#include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/knob_indicators.h"
 #include "support/midi_out_tap.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 #include "support/transport_ticks.h"
 
 #include "gui/ui/shell_host/automation_edits.h"

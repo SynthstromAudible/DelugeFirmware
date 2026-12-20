@@ -25,9 +25,7 @@
 /// legacy, puts the song back, then plays it into the scene. The README beside this file says how a view's spec
 /// writes its two sides and its cases.
 
-#include "support/popup_capture.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
+#include "support/scene_steps.h"
 
 #include <algorithm>
 #include <array>
@@ -46,72 +44,10 @@
 
 namespace deluge::ui::test::differential {
 
-/// @brief A step's popups as a frame holds them: each popup's text after `popup `, each cancel as `cancel`, one a line;
-///        nothing else a capture records (a banner, an error, the working animation) is compared.
-[[nodiscard]] inline std::string popups_text(const std::vector<deluge::ui::scenes::spec::PopupEvent>& events) {
-	using Kind = deluge::ui::scenes::spec::PopupEvent::Kind;
-	std::string out;
-	for (const deluge::ui::scenes::spec::PopupEvent& e : events) {
-		if (e.kind == Kind::POPUP || e.kind == Kind::PERSISTENT) {
-			out += "popup " + e.text + '\n';
-		}
-		else if (e.kind == Kind::CANCEL) {
-			out += "cancel\n";
-		}
-	}
-	return out;
-}
-
-/// @brief One input event, as a parity script would write it.
-struct Step {
-	/// @brief What the step presses or turns.
-	enum class Kind : uint8_t { Button, Pad, Encoder };
-	Kind kind = Kind::Button;
-	ui::shell::ButtonId button = ui::shell::ButtonId::None; ///< Kind::Button
-	uint8_t x = 0;                                          ///< Kind::Pad: the column, sidebar included
-	uint8_t y = 0;                                          ///< Kind::Pad: the row, 0 at the bottom
-	bool down = false;                                      ///< Kind::Button and Kind::Pad: press or release
-	widgets::core::EncoderRole encoder{};                   ///< Kind::Encoder
-	int8_t detents = 0;                                     ///< Kind::Encoder: signed
-	/// Every kind: how long the run waits after the step before it reads the frame, so a hold's timer runs out.
-	uint16_t wait_ms = 0;
-
-	/// @brief A button press or release.
-	/// @param b The button. @param on True to press.
-	/// @return The step.
-	[[nodiscard]] static Step press(ui::shell::ButtonId b, bool on) {
-		return Step{.kind = Kind::Button, .button = b, .down = on};
-	}
-	/// @brief A pad strike or release.
-	/// @param x The column. @param y The row. @param on True to strike.
-	/// @return The step.
-	[[nodiscard]] static Step pad(uint8_t x, uint8_t y, bool on) {
-		return Step{.kind = Kind::Pad, .x = x, .y = y, .down = on};
-	}
-	/// @brief An encoder turn.
-	/// @param role The encoder. @param delta Signed detents.
-	/// @return The step.
-	[[nodiscard]] static Step turn(widgets::core::EncoderRole role, int8_t delta) {
-		return Step{.kind = Kind::Encoder, .encoder = role, .detents = delta};
-	}
-	/// @brief This step, the frame after it read @p ms later.
-	/// @param ms The wait. @return The step.
-	[[nodiscard]] Step then_wait(uint16_t ms) const {
-		Step out = *this;
-		out.wait_ms = ms;
-		return out;
-	}
-	[[nodiscard]] bool operator==(const Step&) const = default;
-};
-
-/// @brief A gesture: the steps one deliberate action takes (a tap is a press and a release; a chord holds one button
-///        while it does the rest).
-using Gesture = std::vector<Step>;
-
 /// @brief What one frame field a case declares as a known difference, each with the D-row that accepts it.
 struct Mask {
-	static constexpr size_t kColumns = 18;
-	static constexpr size_t kRows = 8;
+	static constexpr size_t kColumns = kPadColumns;
+	static constexpr size_t kRows = kPadRows;
 	std::bitset<kColumns * kRows> pads; ///< pad cells left out of the comparison
 	uint16_t pads_d_row = 0;            ///< the D-row the masked pads stand for
 	uint16_t oled_d_row = 0;            ///< non-zero: the OLED is left out, for this D-row
@@ -199,39 +135,6 @@ struct Case {
 	Mask mask{};
 };
 
-/// @brief What the surfaces and the model show after one step.
-struct Frame {
-	/// @brief One pad's colour, as the device would light it.
-	struct Rgb {
-		uint8_t r = 0;
-		uint8_t g = 0;
-		uint8_t b = 0;
-		[[nodiscard]] bool operator==(const Rgb&) const = default;
-	};
-	std::string oled;                                                ///< the main panel, popups left out, as a PBM
-	std::array<std::array<Rgb, Mask::kColumns>, Mask::kRows> pads{}; ///< [y][x], sidebar included
-	std::string model;                                               ///< the side's model digest, as text
-	std::string popups; ///< the popups the step raised or cancelled, one a line
-	/// Pads a fixed oracle frame cannot speak for, left out of the comparison: what legacy lit there hid what lies
-	/// under it.
-	std::bitset<Mask::kColumns * Mask::kRows> pads_left_out{};
-};
-
-/// @brief The side of a run: a legacy view, or the scene that ports it.
-class Side {
-public:
-	virtual ~Side() = default;
-	/// @brief Put the song back to the case's start and enter the view; the side may settle until `kFirstFrameMs`.
-	virtual void enter() = 0;
-	/// @brief Feed one step.
-	/// @param step The step. @param at_ms The step's time, the same on both sides.
-	virtual void feed(const Step& step, uint32_t at_ms) = 0;
-	/// @brief Read what the view shows now.
-	/// @param at_ms The time of the step just fed.
-	/// @return The frame.
-	[[nodiscard]] virtual Frame frame(uint32_t at_ms) = 0;
-};
-
 /// @brief Where a run's two sides first disagree.
 struct Divergence {
 	size_t step = 0;          ///< the index of the step after which they differ
@@ -242,26 +145,6 @@ struct Divergence {
 	std::string legacy_model; ///< legacy's model digest at that step, whatever the field
 	std::string scene_model;  ///< the scene's model digest at that step, whatever the field
 };
-
-/// @brief A step's wait as `describe` appends it: nothing for none.
-[[nodiscard]] inline std::string wait_text(const Step& s) {
-	return s.wait_ms == 0 ? std::string{} : std::format(" then {} ms", s.wait_ms);
-}
-
-/// @brief One step, written as a parity script line would name it.
-/// @param s The step.
-/// @return Its text.
-[[nodiscard]] inline std::string describe(const Step& s) {
-	switch (s.kind) {
-	case Step::Kind::Button:
-		return std::format("button {} {}", static_cast<int>(s.button), s.down ? "down" : "up") + wait_text(s);
-	case Step::Kind::Pad:
-		return std::format("pad {} {} {}", s.x, s.y, s.down ? "down" : "up") + wait_text(s);
-	case Step::Kind::Encoder:
-		return std::format("encoder {} {:+}", static_cast<int>(s.encoder), s.detents) + wait_text(s);
-	}
-	return {};
-}
 
 /// @brief A frame's pads as text: one row a line, top row first, each pad `rrggbb`, masked pads `------`.
 /// @param f The frame. @param mask Which pads to print as masked.
@@ -642,10 +525,6 @@ struct NamedRun {
 	std::optional<Divergence> divergence;
 	std::vector<NamedDifference> unmet;
 };
-
-/// @brief The time of the frame before the first step: a side may use the time before it to settle (a scene's
-///        waveform reads), and steps follow it a millisecond apart, too close for any blink to change phase.
-inline constexpr uint32_t kFirstFrameMs = 1000;
 
 /// @brief Play @p c into @p legacy, then into @p scene, and find the first step whose frames differ.
 ///

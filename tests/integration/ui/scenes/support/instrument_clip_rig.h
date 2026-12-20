@@ -16,9 +16,9 @@
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/song_fixture.h"
 

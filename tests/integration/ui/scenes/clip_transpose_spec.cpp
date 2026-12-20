@@ -30,10 +30,10 @@
 #include "project/note_probability.h"
 
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 #include "support/note_expression.h"
+#include "support/scene_steps.h"
 
 #include <cstdint>
 #include <format>
