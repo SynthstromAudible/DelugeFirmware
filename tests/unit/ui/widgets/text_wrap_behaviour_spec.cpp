@@ -44,6 +44,28 @@ std::string letters_of(const WrappedLines& w) {
 	return out;
 }
 
+/// A line's width by the breaker's rule: every glyph's width and the gap after it, less the last glyph's gap.
+int32_t measured(std::string_view line) {
+	int32_t width = 0;
+	int32_t gap = 0;
+	for (const char c : line) {
+		gap = deluge::ui::gfx::oled::char_spacing_px(static_cast<uint8_t>(c), FontId::Apple7Padded, false);
+		width += deluge::ui::gfx::oled::char_width_px(static_cast<uint8_t>(c), FontId::Apple7Padded) + gap;
+	}
+	return width - gap;
+}
+
+/// The longest run of @p c that, after @p before, fits in the popup's width with the gap after its last glyph.
+std::string widest_word_of(char c, const std::string& before = {}) {
+	std::string word;
+	while (measured(before + word + c)
+	           + deluge::ui::gfx::oled::char_spacing_px(static_cast<uint8_t>(c), FontId::Apple7Padded, false)
+	       <= kPopupWidth) {
+		word += c;
+	}
+	return word;
+}
+
 WrappedLines wrap_popup(std::string_view text) {
 	return wrap_lines(text, kPopupWidth, 19, FontId::Apple7Padded);
 }
@@ -106,6 +128,37 @@ describe text_wrap_behaviour("ui::widgets::core::wrap_lines", $ {
 		for (uint8_t i = 0; i < w.count; ++i) {
 			expect(w.lines[i].empty()).to_be_false();
 			to_be_at_most(expect(w.widths[i]), kPopupWidth);
+		}
+	});
+
+	it("keeps a word that fills the line on it when only the space after it overruns", _ {
+		for (const std::string before : {std::string{}, std::string{"a "}}) {
+			const std::string line = before + widest_word_of('m', before);
+			const std::string text = line + " next";
+			// The setup: the line fits and the space after it does not.
+			to_be_at_most(expect(measured(line)), kPopupWidth);
+			expect(measured(line + ' ')
+			       + deluge::ui::gfx::oled::char_spacing_px(static_cast<uint8_t>(' '), FontId::Apple7Padded, false))
+			    .to_be_greater_than(kPopupWidth);
+			const WrappedLines w = wrap_popup(text);
+			expect(int{w.count}).to_equal(2);
+			expect(std::string{w.lines[0]}).to_equal(line);
+			expect(letters(w.lines[1])).to_equal(std::string{"next"});
+		}
+	});
+
+	// A line that ends at the separator before a word that moved down counts the separator with its gap, as main's
+	// routine does, so the rule is stated for lines that end in a glyph.
+	it("reports a line ending in a glyph as its glyphs and the gaps between them, a split word's parts included", _ {
+		for (const std::string_view text :
+		     {std::string_view{"the quick brown fox jumps over the lazy dog, again and again"},
+		      std::string_view{"so abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz ok"}}) {
+			const WrappedLines w = wrap_popup(text);
+			for (uint8_t i = 0; i < w.count; ++i) {
+				if (!w.lines[i].ends_with(' ') && !w.lines[i].ends_with('_')) {
+					expect(w.widths[i]).to_equal(measured(w.lines[i]));
+				}
+			}
 		}
 	});
 

@@ -122,8 +122,7 @@ WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unu
 		}
 		else if (at(text, space) == ' ') {
 			// The word fits and only the space after it overruns: the word stays on this line and the space, which
-			// would start the next one, is dropped. (Main committed the line before the word here and started the next
-			// line after the space, which lost the word.)
+			// would start the next one, is dropped.
 			add_line(out, text, line_start, word_width, word_length);
 			if (out.count == kWrapMaxLines) {
 				break;
@@ -135,8 +134,7 @@ WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unu
 		}
 		else if (line_length_before_this_word <= 0) {
 			// The word alone is wider than the line: it is split, keeping on this line the part that fits (at least one
-			// character, so the wrap always advances). Main reported the line at the full width here; this reports the
-			// part's own width.
+			// character, so the wrap always advances), at that part's own width.
 			const int32_t length = word_length > 0 ? word_length : 1;
 			const int32_t width = word_length > 0 ? word_width : std::min(line_width, max_width_px);
 			add_line(out, text, line_start, width, length);

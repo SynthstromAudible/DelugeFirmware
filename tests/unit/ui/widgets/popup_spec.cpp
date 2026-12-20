@@ -97,23 +97,17 @@ bool addCharacterToLine(char c, int32_t maxWidthPerLine, deluge::ui::gfx::oled::
 }
 
 char const* findLineSplitPoint(char const* wordStart, int32_t maxWidthPerLine, deluge::ui::gfx::oled::FontId font,
-                               int32_t& lineWidth, int32_t& lineLength, int32_t& charSpacing, int32_t& wordWidth,
-                               int32_t& wordLength) {
+                               int32_t& lineWidth, int32_t& lineLength, int32_t& charSpacing) {
 	char const* space = wordStart;
 	while (true) {
 		if (*space == '\n' || *space == ' ' || *space == 0 || *space == '_') {
 			break;
 		}
-		int32_t widthBefore = lineWidth - charSpacing;
 		if (!addCharacterToLine(*space, maxWidthPerLine, font, lineWidth, lineLength, charSpacing)) {
-			wordWidth = widthBefore;
-			wordLength = lineLength - 1;
 			return space;
 		}
 		space++;
 	}
-	wordWidth = lineWidth - charSpacing;
-	wordLength = lineLength;
 	if (*space == '_' || *space == ' ') {
 		addCharacterToLine(*space, maxWidthPerLine, font, lineWidth, lineLength, charSpacing);
 	}
@@ -133,9 +127,7 @@ void addLine(TextLineBreakdown* b, char const* lineStart, int32_t lineWidth, int
 	b->numLines++;
 }
 
-/// main's breakStringIntoLines, `goto` and all, with the two fixes the port makes: a word that fits when only the space
-/// after it overruns stays on its line (main dropped it), and a word split for being wider than the line reports its
-/// first part's own width (main reported the full line width).
+/// legacy's breakStringIntoLines, `goto` and all.
 void breakStringIntoLines(char const* text, TextLineBreakdown* textLineBreakdown, deluge::ui::gfx::oled::FontId font) {
 	textLineBreakdown->numLines = 0;
 	textLineBreakdown->longestLineLength = 0;
@@ -149,15 +141,13 @@ void breakStringIntoLines(char const* text, TextLineBreakdown* textLineBreakdown
 	int32_t lineWidthBeforeThisWord = 0;
 	int32_t lineLengthBeforeThisWord = 0;
 	int32_t charSpacing = 0;
-	int32_t wordWidth = 0;
-	int32_t wordLength = 0;
 
 findNextStringSplitPoint:
 	lineWidthBeforeThisWord = lineWidth;
 	lineLengthBeforeThisWord = lineLength;
 
-	char const* space = findLineSplitPoint(wordStart, textLineBreakdown->maxWidthPerLine, font, lineWidth, lineLength,
-	                                       charSpacing, wordWidth, wordLength);
+	char const* space =
+	    findLineSplitPoint(wordStart, textLineBreakdown->maxWidthPerLine, font, lineWidth, lineLength, charSpacing);
 
 	if (lineWidth <= textLineBreakdown->maxWidthPerLine) {
 		if (*space == '\n' || *space == 0) {
@@ -174,39 +164,18 @@ findNextStringSplitPoint:
 		wordStart = space + 1;
 		goto findNextStringSplitPoint;
 	}
-	else if (*space == ' ') {
-		addLine(textLineBreakdown, lineStart, wordWidth, wordLength);
-		if (textLineBreakdown->numLines == TEXT_MAX_NUM_LINES) {
-			return;
-		}
-		wordStart = lineStart = space + 1;
-		lineWidth = 0;
-		lineLength = 0;
-		charSpacing = 0;
-		goto findNextStringSplitPoint;
-	}
-	else if (lineLengthBeforeThisWord <= 0) {
-		int32_t splitLength = wordLength > 0 ? wordLength : 1;
-		int32_t splitWidth =
-		    wordLength > 0 ? wordWidth : std::min<int32_t>(lineWidth, textLineBreakdown->maxWidthPerLine);
-		addLine(textLineBreakdown, lineStart, splitWidth, splitLength);
-		if (textLineBreakdown->numLines == TEXT_MAX_NUM_LINES) {
-			return;
-		}
-		lineStart += splitLength;
-		wordStart = lineStart;
-		lineWidth = 0;
-		lineLength = 0;
-		charSpacing = 0;
-		goto findNextStringSplitPoint;
-	}
 	else {
 		lineWidthBeforeThisWord -= charSpacing;
 		addLine(textLineBreakdown, lineStart, lineWidthBeforeThisWord, lineLengthBeforeThisWord);
 		if (textLineBreakdown->numLines == TEXT_MAX_NUM_LINES) {
 			return;
 		}
-		lineStart = wordStart;
+		if (*space == ' ') {
+			wordStart = lineStart = space + 1;
+		}
+		else {
+			lineStart = wordStart;
+		}
 		lineWidth = 0;
 		lineLength = 0;
 		charSpacing = 0;
@@ -461,11 +430,30 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		both_ways("A_VERY_LONG_UNDERSCORED_NAME", 116);
 		both_ways("Operation resumed. Save to new file then reboot.", 116);
 		both_ways("LINE ONE\nLINE TWO", 116);
-		both_ways("SUPERCALIFRAGILISTIC", 116);        // one word longer than the line
 		both_ways("", 116);                             // empty
 		both_ways("  ", 116);                           // spaces only
-		both_ways("TIGHT", 12);                         // narrower than one word
 		both_ways("ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE", 40); // overflows 8 lines
+	});
+
+	it("splits a word wider than the line, where breakStringIntoLines fills its eight lines with nothing", _ {
+		// Legacy commits the empty line before the word and starts the word again on the next, which never fits either.
+		// The port splits the word instead; text_wrap_behaviour_spec pins how.
+		for (const auto& [text, max_width] : {std::pair{"SUPERCALIFRAGILISTIC", 116}, std::pair{"TIGHT", 12}}) {
+			legacy::TextLineBreakdown b{};
+			b.maxCharsPerLine = 19;
+			b.maxWidthPerLine = max_width;
+			legacy::breakStringIntoLines(text, &b, FontId::Apple7Padded);
+			expect(b.numLines).to_equal(8);
+			expect(static_cast<int32_t>(b.lineLengths[0])).to_equal(0);
+
+			const widgets::core::WrappedLines w = widgets::core::wrap_lines(text, max_width, 19, FontId::Apple7Padded);
+			std::string joined;
+			for (size_t i = 0; i < w.count; i++) {
+				expect(w.lines[i].empty()).to_be_false();
+				joined += w.lines[i];
+			}
+			expect(joined).to_equal(std::string{text});
+		}
 	});
 
 	it("caps at eight lines and drops the rest, as legacy does", _ {
