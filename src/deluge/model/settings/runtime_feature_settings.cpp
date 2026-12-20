@@ -218,6 +218,10 @@ void RuntimeFeatureSettings::init() {
 	                  STRING_FOR_COMMUNITY_FEATURE_PHYSICAL_ENGINE, "enablePhysicalEngine",
 	                  RuntimeFeatureStateToggle::Off);
 
+	// Glue/limiter: master bus glue compressor + brickwall limiter
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::GlueLimiter], STRING_FOR_COMMUNITY_FEATURE_GLUE_LIMITER,
+	                  "glueLimiter", RuntimeFeatureStateToggle::On);
+
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];
 	overlay.displayName = STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_OVERLAY;

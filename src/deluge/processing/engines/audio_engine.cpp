@@ -23,6 +23,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "drivers/usb/usb_audio.h"
+#include "dsp/master_bus.h"
 #include "dsp/reverb/reverb.hpp"
 #include "dsp/timestretch/time_stretcher.h"
 #include "extern.h"
@@ -46,6 +47,7 @@
 #include "model/instrument/kit.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/sample/sample_recorder.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "model/voice/voice.h"
 #include "model/voice/voice_sample.h"
@@ -401,6 +403,7 @@ void songSwapAboutToHappen() {
 	currentSong->deleteSoundsWhichWontSound();
 	logAction("a2");
 	playbackHandler.stopAnyRecording();
+	dsp::resetMasterBus();
 }
 
 enum CullType { HARD, FORCE, SOFT_ALWAYS, SOFT };
@@ -1542,6 +1545,12 @@ void renderSongFX(size_t numSamples) { // LPF and stutter for song (must happen 
 		masterVolumeAdjustmentL = ONE_Q31;
 		masterVolumeAdjustmentR = ONE_Q31;
 		logAction("mastercomp end");
+
+		// Glue compressor and brickwall limiter at the end of the chain, after the master
+		// compressor (community feature, toggled in Community Features settings).
+		if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::GlueLimiter)) {
+			dsp::renderMasterBus(renderingBuffer);
+		}
 	}
 }
 void setMonitoringMode() { // Monitoring setup

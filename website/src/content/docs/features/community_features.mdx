@@ -1711,6 +1711,13 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
 - `Physical Engine (PHYS)` <Badge text="c1.4" variant="tip" />
   - When On, the `PHYSICAL` synth mode can be chosen (see [Physical Synth Mode](/features/physical_synth)). It's a
     preview, out for feedback and likely to change. Sounds already in the mode play and can be edited with it Off.
+- `Glue/limiter (GLUE)` <Badge text="c1.4" variant="tip" />
+  - When On (default), a fixed-setting stereo-width stage, glue compressor and brickwall limiter run at the end of
+    the song render chain, after the master compressor. The width stage boosts only side information by 1.25x while
+    leaving the mid channel untouched, so the mix sounds wider without changing its mono sum. The glue compressor
+    then gently pulls down sustained loud material (2:1 above -10 dBFS, 20/200 ms attack/release, +2 dB trim) so the
+    tracks settle into each other; the limiter holds the output below -0.5 dBFS without adding latency, so the end
+    of the chain no longer clips. Turning this Off restores the previous behaviour.
 
 ## 6. Sysex Handling
 

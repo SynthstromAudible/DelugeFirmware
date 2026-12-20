@@ -74,6 +74,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	ShortcutOverlay,
 	ArpFreeze, // NOLINT(readability-identifier-naming): named like the other settings
 	EnablePhysicalEngine,
+	GlueLimiter,
 	MaxElement // Keep as boundary
 };
 
