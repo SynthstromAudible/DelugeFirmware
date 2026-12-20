@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
 
 import std.compat;
 
 class Clip;
 class Song;
+enum class ArmState; // definitions_cxx.hpp
 
 namespace deluge::model {
 
@@ -37,7 +37,7 @@ enum class ClipList : uint8_t {
 struct ClipLaunch {
 	bool active_if_no_solo{false};
 	bool soloing{false};
-	ArmState arm{ArmState::OFF}; ///< Armed to launch, stop or solo at the bar.
+	ArmState arm{}; ///< Armed to launch, stop or solo at the bar (ArmState::OFF, its first, by default).
 	int32_t last_processed_pos{0};
 	uint8_t launch_macros{0}; ///< The session macro slots that launch it, a bit each.
 	bool current{false};      ///< The clip the clip views show.
