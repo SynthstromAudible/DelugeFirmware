@@ -139,10 +139,6 @@ struct ResonatorState {
 	/// Its level fell far enough below how loud it was struck, with nothing coming in: it's skipped until it's
 	/// excited again
 	bool quiet;
-	/// True only while the whole string line is zeroed and no string sample has been written to it: an unprimed comb
-	/// then needn't clear its history's window (string.h's comb_excitation()). Whoever attaches a line that isn't known
-	/// to be all zeros (one an old note's used) sets it false
-	bool line_fresh;
 	/// A string's comb (string.h's comb_excitation()) has kept every sample of its excitation since it last cleared
 	/// what came before. Unset whenever a block goes by without the comb, so the next one starts from silence
 	bool comb_primed;
@@ -241,7 +237,6 @@ struct SourceState {
 			state.exciter.noise[lane] = ((seed + lane) * 0x9E3779B9u) | 1u; // odd, for the full period
 		}
 		state.resonator.quiet = true;
-		state.resonator.line_fresh = true;
 		state.resonator.since_comb = kStringLength; // a new line's silent: nothing kept to keep off
 		state.resonator.clean = 0;
 		return state;

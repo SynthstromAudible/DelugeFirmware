@@ -767,7 +767,7 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			string_energy_before(resonator, setup.line, start, n, coeffs.period);
 		}
 		// Its peak says when it's quiet
-		StringLevel loudest{.swing = 0.f, .peak = 0.f};
+		float loudest = 0.f;
 		const auto play = [&]<bool kInput, bool kAdd, bool kStiff, bool kStiff2>() {
 			if (glides == 0) {
 				loudest = coeffs.period >= kMinWideStringPeriod
@@ -781,14 +781,12 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 				const StringRun& run = runs[r];
 				int32_t* o = out + run.start;
 				const float* x = excitation + run.start;
-				const StringLevel level =
-				    run.to.period >= kMinWideStringPeriod
-				        ? render_string<kInput, kAdd, true, true, kStiff, kStiff2>(o, run.length, x, run.to, setup.line,
-				                                                                   resonator, !combed, &run.from)
-				        : render_string<kInput, kAdd, false, true, kStiff, kStiff2>(
-				              o, run.length, x, run.to, setup.line, resonator, !combed, &run.from);
-				loudest.swing = std::max(loudest.swing, level.swing);
-				loudest.peak = std::max(loudest.peak, level.peak);
+				const float level = run.to.period >= kMinWideStringPeriod
+				                        ? render_string<kInput, kAdd, true, true, kStiff, kStiff2>(
+				                              o, run.length, x, run.to, setup.line, resonator, !combed, &run.from)
+				                        : render_string<kInput, kAdd, false, true, kStiff, kStiff2>(
+				                              o, run.length, x, run.to, setup.line, resonator, !combed, &run.from);
+				loudest = std::max(loudest, level);
 			}
 		};
 		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
@@ -804,7 +802,7 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		});
 		// Its samples, all clean, and everything else n further back
 		resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
-		measure(resonator, loudest.peak, input, n, coeffs.loop_samples);
+		measure(resonator, loudest, input, n, coeffs.loop_samples);
 		if (depth > 0.f) {
 			const float energy = string_energy_after(resonator, setup.line, start, n, coeffs.period,
 			                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);

@@ -124,9 +124,9 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
 	       && ae.noise_index == be.noise_index && ar.modes == br.modes && ar.previous == br.previous
 	       && ar.write == br.write && ar.cancel == br.cancel && ar.cancel_left == br.cancel_left && ar.level == br.level
-	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.line_fresh == br.line_fresh
-	       && ar.comb_primed == br.comb_primed && ar.comb_left == br.comb_left && ar.comb_scale == br.comb_scale
-	       && ar.since_comb == br.since_comb && ar.clean == br.clean && a.line == b.line;
+	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.comb_primed == br.comb_primed
+	       && ar.comb_left == br.comb_left && ar.comb_scale == br.comb_scale && ar.since_comb == br.since_comb
+	       && ar.clean == br.clean && a.line == b.line;
 }
 
 struct RenderTiming {
@@ -393,7 +393,6 @@ std::pair<bool, double> reused_line_unheard(float shape, double top, int block, 
 	fresh.state.resonator.write = start;
 	Voice reused{fresh};
 	std::ranges::fill(reused.line, 123.f);
-	reused.state.resonator.line_fresh = false; // as whoever hands it on leaves it
 	reused.state.resonator.clean = 0;
 	const auto grow = [&](Voice& voice, int done) {
 		const int b = done / block;
@@ -558,7 +557,8 @@ describe physical(
 	        _ {
 		        // Held (its gain on) and left to die away in the short blocks the Deluge can render: when it's skipped
 		        // as quiet, its last 2048 samples must be at least 80 dB below its strike's peak. A low string in
-		        // 32-sample blocks is where a level read as each block's swing reads far too low
+		        // 32-sample blocks is where a block can fall between its passes, so a level read from that block alone
+		        // reads far too low
 		        struct Case {
 			        Exciter exciter;
 			        Resonator resonator;
@@ -927,16 +927,15 @@ describe physical(
 				        for (int i = 0; i < n; i++) {
 					        input[i] = done + i < 64 ? std::sin((done + i) * 0.37f) * 0.4f : 0.f;
 				        }
-				        const engine::StringLevel a = engine::render_string<true, false, false>(
+				        const float a = engine::render_string<true, false, false>(
 				            narrow.data(), n, input.data(), coeffs, narrow_line.data() + engine::kStringFront,
 				            narrow_state);
-				        const engine::StringLevel b = engine::render_string<true, false, true>(
+				        const float b = engine::render_string<true, false, true>(
 				            wide.data(), n, input.data(), coeffs, wide_line.data() + engine::kStringFront, wide_state);
-				        // (Not their swings or lines: each overruns the block, to 4 or 8, and the next writes over
+				        // (Not their peaks or lines: each overruns the block, to 4 or 8, and the next writes over
 				        // that)
 				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
-				        stable =
-				            stable && std::isfinite(a.peak) && a.peak <= 1.f && std::isfinite(b.peak) && b.peak <= 1.f;
+				        stable = stable && std::isfinite(a) && a <= 1.f && std::isfinite(b) && b <= 1.f;
 				        same = same && narrow_state.write == wide_state.write;
 				        stable = stable && narrow_state.write < engine::kStringLength;
 				        done += n;
@@ -1638,13 +1637,15 @@ describe physical(
 	        "combs a string's excitation, history and all, from a line full of junk", _ {
 		        // The cleared history crosses the ring's end, then the history itself does, between the impulse and
 		        // its echo
-		        for (const uint32_t start : {static_cast<uint32_t>(engine::kStringLength - 300),
-		                                     static_cast<uint32_t>(engine::kStringLength - engine::kCombOffset - 50)}) {
+		        constexpr uint32_t kDelay = 100;
+		        // The comb's output over eight blocks from @p start, on a line filled with @p fill. The line is
+		        // attached as the firmware attaches one: clean 0, the comb unprimed
+		        const auto comb = [](uint32_t start, float fill) {
 			        engine::ResonatorState state{};
-			        std::vector<float> storage(engine::kStringStorage, 123.f); // junk: an old note's samples
+			        state.clean = 0;
+			        std::vector<float> storage(engine::kStringStorage, fill);
 			        float* line = storage.data() + engine::kStringFront;
 			        state.write = start;
-			        constexpr uint32_t kDelay = 100;
 			        std::vector<float> got;
 			        alignas(16) std::array<float, engine::kMaxBlock> block{};
 			        for (int b = 0; b < 8; b++) { // blocks of 37: the impulse's echo lands two blocks on
@@ -1656,6 +1657,13 @@ describe physical(
 				        got.insert(got.end(), block.begin(), block.begin() + 37);
 				        state.write = engine::ring_wrap(state.write + 37); // as render_string moves it on
 			        }
+			        return got;
+		        };
+		        for (const uint32_t start : {static_cast<uint32_t>(engine::kStringLength - 300),
+		                                     static_cast<uint32_t>(engine::kStringLength - engine::kCombOffset - 50)}) {
+			        const std::vector<float> got = comb(start, 123.f); // junk: an old note's samples
+			        // A zeroed line gives the same, to the bit
+			        expect(comb(start, 0.f) == got).to_be_true();
 			        double worst = 0.;
 			        for (size_t i = 0; i < got.size(); i++) {
 				        const double want = i == 5 ? 0.70710678 : i == 5 + kDelay ? -0.70710678 : 0.;
@@ -1708,7 +1716,6 @@ describe physical(
 	        "clears a reused line once as its taps reach further, and keeps count of how far back it's clean", _ {
 		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
 		        std::ranges::fill(voice.line, 123.f); // an old note's
-		        voice.state.resonator.line_fresh = false;
 		        expect(voice.state.resonator.clean).to_equal(0u);
 		        float* const line = voice.line.data() + engine::kStringFront;
 		        // The ring sample @p back behind where the string writes next

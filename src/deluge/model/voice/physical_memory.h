@@ -33,6 +33,8 @@ void maintainPhysicalPools();
 /// A physical voice's engine state (SynthMode::PHYSICAL): its two sources and the delay lines of selected strings.
 /// Prepared at note-on, its part and lines taken from the pools (physical_pool.h), which allocate only when they've no
 /// spare. Rendering takes a line only when a held source changes to string mode. Main-loop context only.
+///
+/// The interface takes a part index ahead of unison, which the mode doesn't have yet, so there's only ever part 0.
 class PhysicalVoiceMemory {
 public:
 	struct SourceRequest {
@@ -47,7 +49,8 @@ public:
 	PhysicalVoiceMemory(const PhysicalVoiceMemory&) = delete;
 	PhysicalVoiceMemory& operator=(const PhysicalVoiceMemory&) = delete;
 
-	/// Prepare the one physical part and the strings active at this note's base pitch. Returns how many parts fit.
+	/// Prepare the one physical part and the strings active at this note's base pitch. Returns how many parts it has (0
+	/// if there wasn't the memory).
 	int32_t prepare(const SourceRequests& requests);
 	[[nodiscard]] int32_t partCount() const { return numParts_; }
 

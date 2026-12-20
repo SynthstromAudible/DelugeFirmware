@@ -53,10 +53,9 @@ void checkLine(float* line) {
 	CHECK(parameter_test::contains(line - physical::kStringFront, physical::kStringStorage * sizeof(float)));
 }
 
-/// What whoever attaches a line that isn't known to be zero leaves (state.h's clean and line_fresh)
+/// What whoever attaches a line leaves (state.h's clean)
 void checkUnclean(const physical::SourceState& source) {
 	CHECK_EQUAL(0, source.resonator.clean);
-	CHECK_FALSE(source.resonator.line_fresh);
 }
 } // namespace
 

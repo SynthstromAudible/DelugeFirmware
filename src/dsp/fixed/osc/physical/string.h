@@ -231,7 +231,7 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 inline constexpr float kMaxStringStiffness = 0.5f;
 
 /// The longest loop whose first allpass stiff_loop() works out from the loop's own pitch: 44100 / 130.81 samples (C3,
-/// 130.81 Hz). Longer loops keep C3's first allpass and add a second.
+/// 130.81 Hz). Longer loops keep C3's first allpass and may add a second.
 ///
 /// One allpass bends a string's partials sharp up to a point. Above that point it spaces them evenly again, as a
 /// harmonic series of their own. From C3 up, that point falls among the partials the ear hears apart. On a lower note
@@ -342,17 +342,15 @@ struct StiffLoop {
 /// power on average).
 ///
 /// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
-/// (state.h). If the line isn't known freshly zeroed, an unprimed comb clears its preceding kCombMaxDelay samples.
-/// Only while there's an excitation: a ringing string costs nothing more
+/// (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its history goes. The line can
+/// hold an old note's samples there. It runs only while there's an excitation, so a ringing string costs nothing more
 inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, ResonatorState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
 	const uint32_t history = state.write + kCombOffset;
 	if (!state.comb_primed) {
-		if (!state.line_fresh) {
-			for (uint32_t i = 0; i < kCombMaxDelay; i += 4) {
-				store_ring(line, Argon<float>{0.f}, ring_wrap(history - kCombMaxDelay + i));
-			}
+		for (uint32_t i = 0; i < kCombMaxDelay; i += 4) {
+			store_ring(line, Argon<float>{0.f}, ring_wrap(history - kCombMaxDelay + i));
 		}
 		state.comb_primed = true;
 	}
@@ -363,9 +361,6 @@ inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale
 		store_ring(line, x, at); // first, so a delay under 4 reads lanes just stored
 		const Argon<float> before = Argon<float>::Load(line + ring_back(at, delay));
 		((x - before) * scale_vector).StoreTo(input + i);
-	}
-	if (n > 0) {
-		state.line_fresh = false;
 	}
 }
 
@@ -395,16 +390,6 @@ template <bool kInput>
 	state.cancel_left -= now;
 	return -state.cancel * now * neon::reciprocal<2>(Argon<float>{static_cast<float>(n)}).GetLane<0>();
 }
-
-/// How loud a string's block was (render_string())
-struct StringLevel {
-	/// Half its swing (highest less lowest), full scale 1, whatever DC it has: but only as much of the swing as the
-	/// block caught, so a block much shorter than the period reads low
-	float swing;
-	/// Its loudest sample's size, full scale 1: the whole of any peak in the block. What's left of a pluck's or a
-	/// strike's DC is some 40 dB below that, so it hardly counts
-	float peak;
-};
 
 /// A first order allpass run four samples at a time, for render_string()'s stiff loop.
 ///
@@ -462,7 +447,10 @@ struct FourAllpass {
 	}
 };
 
-/// Render @p n samples of a string into @p out (Q31), and return how loud they were (StringLevel).
+/// Render @p n samples of a string into @p out (Q31), and return their loudest sample's size, full scale 1.
+///
+/// That size takes in the whole of any peak in the block. What's left of a pluck's or a strike's DC is some 40 dB
+/// below it, so the DC hardly counts.
 ///
 /// @param input The excitation: floats, gain applied. Read only if kInput.
 /// @param line The string's delay line, kStringFront floats into its kStringStorage.
@@ -487,9 +475,9 @@ struct FourAllpass {
 /// y = a·u + q₋₁, then q = u − a·y. Its q as of the block's last sample is kept in @p state. Without kStiff that q is
 /// left at 0, so an allpass that starts up starts from silence. kStiff2: through the second allpass too.
 template <bool kInput, bool kAdd, bool kWide, bool kGlide = false, bool kStiff = false, bool kStiff2 = false>
-[[gnu::noinline]] StringLevel render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
-                                            float* line, ResonatorState& state, bool cancels_dc = true,
-                                            const StringCoeffs* from = nullptr) {
+[[gnu::noinline]] float render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
+                                      float* line, ResonatorState& state, bool cancels_dc = true,
+                                      const StringCoeffs* from = nullptr) {
 	constexpr uint32_t kStep = kWide ? 8 : 4;
 	// (not const: GetLane() needs it so)
 	Argon<float> taps = Argon<float>::Load(kGlide ? from->taps.data() : coeffs.taps.data());
@@ -632,16 +620,12 @@ template <bool kInput, bool kAdd, bool kWide, bool kGlide = false, bool kStiff =
 		state.allpass = 0.f;
 		state.allpass2 = 0.f;
 	}
-	if (n > 0) {
-		state.line_fresh = false;
-	}
 
 	ArgonHalf<float> top = highest.GetLow().PairwiseMax(highest.GetHigh());
 	top = top.PairwiseMax(top);
 	ArgonHalf<float> bottom = lowest.GetLow().PairwiseMin(lowest.GetHigh());
 	bottom = bottom.PairwiseMin(bottom);
-	return {.swing = (top.GetLane<0>() - bottom.GetLane<0>()) * 0.5f,
-	        .peak = std::max<float>(top.GetLane<0>(), -bottom.GetLane<0>())};
+	return std::max<float>(top.GetLane<0>(), -bottom.GetLane<0>());
 }
 
 } // namespace deluge::dsp::fixed::physical
