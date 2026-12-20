@@ -87,7 +87,9 @@ public:
 		const auto sound = static_cast<Sound*>(modControllable);
 		Source& source = sound->sources[source_id_];
 
-		if (for_modulator_ && !synth_mode::hasModulators(sound->synthMode)) {
+		// A modulator's: in the warper modes, only while its warp has a wave of its own to start
+		if (for_modulator_
+		    && !modulatorControlApplies(sound->synthMode, sound->analogWarpTypes[source_id_], WarperControl::PHASE)) {
 			return false;
 		}
 		if (source.oscType == OscType::WAVETABLE) {

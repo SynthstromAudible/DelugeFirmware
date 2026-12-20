@@ -65,6 +65,7 @@ struct ParamRows {
 	const int32_t* shapes;        ///< Modulator 1's feedback, modulator 2's, carrier 1's, carrier 2's
 	const int32_t* warperPitches; ///< Modulator 1's pitch adjust, modulator 2's
 	const int32_t* warperLevels;  ///< Modulator 1's volume, modulator 2's
+	const int32_t* warperTimbres; ///< Modulator 1's pulse width, modulator 2's
 };
 
 /// @p pairs, two ramps as (start, end, start, end), into @p first and @p second
@@ -117,9 +118,16 @@ struct ParamRows {
 	const auto warperRamps = ramps(last.warpers, warpersNow);
 	storeRamps(warperRamps[0], warpers[0].ratio, warpers[1].ratio);
 	storeRamps(warperRamps[1], warpers[0].params.colour, warpers[1].params.colour);
-	// A modulator has nothing for a warper's own timbre yet
-	warpers[0].params.timbre = {};
-	warpers[1].params.timbre = {};
+
+	// A warper's own timbre is its modulator's pulse width, as an oscillator's is its own pulse width: a hybrid param,
+	// so −1 to 1 across its bipolar menu (modulator::PulseWidth). Two to a half vector: (warper 1's start, warper 2's,
+	// warper 1's end, warper 2's) zipped with its halves swapped round
+	const ArgonHalf<float> timbresNow = ArgonHalf<int32_t>::Load(values.warperTimbres).ConvertTo<float, 30>();
+	const ArgonHalf<float> timbresFrom = first ? timbresNow : ArgonHalf<float>::Load(last.timbres.data());
+	timbresNow.StoreTo(last.timbres.data());
+	const Argon<float> timbres{timbresFrom, timbresNow};
+	const Argon<float> timbreEnds{timbresNow, timbresFrom};
+	storeRamps(timbres.ZipWith(timbreEnds)[0], warpers[0].params.timbre, warpers[1].params.timbre);
 }
 
 /// Both oscillators' gains for a block into @p oscillators, ramped from the sources' amplitudes at its start (@p from)

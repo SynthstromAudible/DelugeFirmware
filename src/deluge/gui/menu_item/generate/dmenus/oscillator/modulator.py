@@ -39,6 +39,14 @@ for i in range(2):
             title="STRING_FOR_FM_MOD_FBACK_MENU_TITLE",
         ),
         Menu(
+            "modulator::PulseWidth",
+            f"modulator{i}PulseWidthMenu",
+            ["{name}", "{title}", "params::LOCAL_MODULATOR_0_PHASE_WIDTH", f"{i}"],
+            "oscillator/modulator/pulse_width.md",
+            name="STRING_FOR_TIMBRE",
+            title="STRING_FOR_MOD_TIMBRE_MENU_TITLE",
+        ),
+        Menu(
             "osc::RetriggerPhase",
             f"modulator{i}PhaseMenu",
             ["{name}", "{title}", f"{i}", "true"],

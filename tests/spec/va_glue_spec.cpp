@@ -26,12 +26,14 @@ struct Values {
 	std::array<int32_t, 4> shapes;        ///< Modulator 1's feedback, modulator 2's, carrier 1's, carrier 2's
 	std::array<int32_t, 2> warperPitches; ///< Modulator 1's pitch adjust, modulator 2's
 	std::array<int32_t, 2> warperLevels;  ///< Modulator 1's volume, modulator 2's
+	std::array<int32_t, 2> warperTimbres; ///< Modulator 1's pulse width, modulator 2's
 
 	[[nodiscard]] virtual_analog_setup::ParamRows rows() const {
 		return {.oscillators = oscillators.data(),
 		        .shapes = shapes.data(),
 		        .warperPitches = warperPitches.data(),
-		        .warperLevels = warperLevels.data()};
+		        .warperLevels = warperLevels.data(),
+		        .warperTimbres = warperTimbres.data()};
 	}
 };
 
@@ -54,9 +56,10 @@ Unit oscillator(const Values& values, int32_t s, bool shaped) {
 	        .shape = shaped ? shape_of(values.shapes[2 + s]) : 0.f};
 }
 
-/// A warper's params: its ratio, then the three its core takes, of which a modulator has no timbre (0)
+/// A warper's params: its ratio, then the three its core takes
 struct WarperUnit {
 	float ratio;
+	float timbre;
 	float colour;
 	float shape;
 };
@@ -64,6 +67,7 @@ struct WarperUnit {
 /// Warper @p m's params, at pitch @p ratio of its oscillator's
 WarperUnit warper(const Values& values, int32_t m, float ratio) {
 	return {.ratio = ratio * static_cast<float>(values.warperPitches[m]) * 0x1p-24f,
+	        .timbre = static_cast<float>(values.warperTimbres[m]) * 0x1p-30f,
 	        .colour = static_cast<float>(values.warperLevels[m]) * 0x1p-26f,
 	        .shape = shape_of(values.shapes[m])};
 }
@@ -83,14 +87,14 @@ double worst(const BlockParams& params, const Unit& before, const Unit& now, boo
 	                 ulps(params.colour.start, before.colour), ulps(params.colour.end, now.colour)});
 }
 
-/// The same for a warper, whose ratio is its own ramp and whose timbre is 0 all block
+/// The same for a warper, whose ratio is its own ramp
 double worst(const WarperSetup& setup, const WarperUnit& before, const WarperUnit& now, bool shapes) {
 	if (shapes) {
 		return std::max(ulps(setup.params.shape.start, before.shape), ulps(setup.params.shape.end, now.shape));
 	}
 	return std::max({ulps(setup.ratio.start, before.ratio), ulps(setup.ratio.end, now.ratio),
 	                 ulps(setup.params.colour.start, before.colour), ulps(setup.params.colour.end, now.colour),
-	                 ulps(setup.params.timbre.start, 0.f), ulps(setup.params.timbre.end, 0.f)});
+	                 ulps(setup.params.timbre.start, before.timbre), ulps(setup.params.timbre.end, now.timbre)});
 }
 
 const std::array<float, 2> kRatios{1.f, 3.5f};
@@ -128,7 +132,8 @@ int32_t level_final(int32_t menu) {
 /// Warper 1's colour for a block at level param final value @p level, its warp @p warp
 float warper_colour(int32_t level, AnalogWarpType warp) {
 	const VirtualAnalogBlock shared = block(warp);
-	const Values values{.oscillators = {}, .shapes = {}, .warperPitches = {}, .warperLevels = {level, 0}};
+	const Values values{
+	    .oscillators = {}, .shapes = {}, .warperPitches = {}, .warperLevels = {level, 0}, .warperTimbres = {}};
 	VirtualAnalogControls last;
 	std::array<OscillatorSetup, 2> oscillators;
 	std::array<WarperSetup, 2> warpers;
@@ -150,7 +155,8 @@ Values random_values(std::mt19937& random) {
 	return {.oscillators = {hybrid(random), hybrid(random), hybrid(random), hybrid(random)},
 	        .shapes = {shape(random), shape(random), shape(random), shape(random)},
 	        .warperPitches = {pitch(random), pitch(random)},
-	        .warperLevels = {level(random), level(random)}};
+	        .warperLevels = {level(random), level(random)},
+	        .warperTimbres = {hybrid(random), hybrid(random)}};
 }
 
 /// The furthest any unit's params (its shape if @p shapes, else the others) are from each worked out on its own, over
@@ -197,7 +203,8 @@ describe va_glue(
 		        const Values values{.oscillators = {},
 		                            .shapes = {INT32_MAX, 2 * 5931642, INT32_MAX, INT32_MAX},
 		                            .warperPitches = {},
-		                            .warperLevels = {}};
+		                            .warperLevels = {},
+		                            .warperTimbres = {}};
 		        VirtualAnalogControls last;
 		        std::array<OscillatorSetup, 2> oscillators;
 		        std::array<WarperSetup, 2> warpers;
@@ -258,6 +265,40 @@ describe va_glue(
 		        for (int32_t s = 0; s < 2; s++) {
 			        expect(oscillators[s].gain.start).to_equal(static_cast<float>(from[s]) * 0.5f);
 			        expect(oscillators[s].gain.end).to_equal(static_cast<float>(to[s]) * 0.5f);
+		        }
+	        });
+
+	    it(
+	        "says which modulator controls each warp reads", _ {
+		        using enum WarperControl;
+		        using T = AnalogWarpType;
+		        struct Row {
+			        T type;
+			        bool ratio, level, feedback, timbre, phase;
+		        };
+		        for (const Row r :
+		             {Row{T::OFF, false, false, false, false, false}, Row{T::FM, true, true, true, false, true},
+		              Row{T::RING, true, true, true, false, true}, Row{T::SYNC, true, false, false, false, true}}) {
+			        expect(warpUses(r.type, RATIO)).to_equal(r.ratio);
+			        expect(warpUses(r.type, LEVEL)).to_equal(r.level);
+			        expect(warpUses(r.type, FEEDBACK)).to_equal(r.feedback);
+			        expect(warpUses(r.type, TIMBRE)).to_equal(r.timbre);
+			        expect(warpUses(r.type, PHASE)).to_equal(r.phase);
+			        // The virtual analog mode asks the type
+			        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, r.type, LEVEL)).to_equal(r.level);
+		        }
+	        });
+
+	    it(
+	        "leaves the FM mode's modulators as they were, and others without any", _ {
+		        for (const AnalogWarpType t : {AnalogWarpType::OFF, AnalogWarpType::SYNC}) { // its type is ignored
+			        expect(modulatorControlApplies(SynthMode::FM, t, WarperControl::LEVEL)).to_be_true();
+			        expect(modulatorControlApplies(SynthMode::FM, t, WarperControl::FEEDBACK)).to_be_true();
+			        expect(modulatorControlApplies(SynthMode::FM, t, WarperControl::RATIO)).to_be_true();
+			        expect(modulatorControlApplies(SynthMode::FM, t, WarperControl::PHASE)).to_be_true();
+			        expect(modulatorControlApplies(SynthMode::FM, t, WarperControl::TIMBRE)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::SUBTRACTIVE, t, WarperControl::LEVEL)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::RINGMOD, t, WarperControl::RATIO)).to_be_false();
 		        }
 	        });
     });

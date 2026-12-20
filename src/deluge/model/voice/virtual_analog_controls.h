@@ -35,6 +35,46 @@ enum class AnalogWarpType : uint8_t {
 };
 inline constexpr int32_t kNumAnalogWarpTypes = 4;
 
+/// A modulator's controls, as a virtual analog warper's: what its menus, its shortcut pads and its cables are for
+enum class WarperControl : uint8_t {
+	RATIO,    ///< Its transpose (its ratio, in the virtual analog mode)
+	LEVEL,    ///< Its level: a warper's colour
+	FEEDBACK, ///< Its feedback: a warper's shape
+	TIMBRE,   ///< Its pulse width: a warper's own timbre, which no warp reads yet
+	PHASE,    ///< Its retrigger phase: where a warper's own wave starts
+};
+
+/// Whether a warper of type @p type reads @p control, as the engine has it: FM and ring read a sine's ratio, depth and
+/// feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
+/// that starts where its retrigger phase says. A new warp type fails the build here (-Werror=switch) until its row is
+/// filled in
+constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
+	using enum WarperControl;
+	switch (type) {
+	case AnalogWarpType::OFF:
+		return false;
+	case AnalogWarpType::FM:
+	case AnalogWarpType::RING:
+		return control != TIMBRE;
+	case AnalogWarpType::SYNC:
+		return control == RATIO || control == PHASE;
+	}
+	return false;
+}
+
+/// Whether modulator control @p control applies to a sound of mode @p mode whose modulator is of type @p type: what its
+/// menu item and shortcut pad show for, and what a cable may go to. In the FM mode every control but the timbre,
+/// whatever the type; in the virtual analog mode what the type reads
+constexpr bool modulatorControlApplies(SynthMode mode, AnalogWarpType type, WarperControl control) {
+	if (!synth_mode::hasModulators(mode)) {
+		return false;
+	}
+	if (!synth_mode::usesAnalogOscillators(mode)) {
+		return control != WarperControl::TIMBRE;
+	}
+	return warpUses(type, control);
+}
+
 constexpr char const* warpTypeToString(AnalogWarpType type) {
 	switch (type) {
 	case AnalogWarpType::OFF:
@@ -97,6 +137,8 @@ struct VirtualAnalogControls {
 	std::array<float, 4> shapes;
 	/// Warper 1's ratio, warper 2's, warper 1's colour (its level), warper 2's
 	std::array<float, 4> warpers;
+	/// Warper 1's timbre (its modulator's pulse width), warper 2's: about ±1
+	std::array<float, 2> timbres;
 };
 
 /// What every voice of a virtual analog sound shares for a block: worked out once a block, before its voices render
@@ -110,7 +152,7 @@ struct VirtualAnalogBlock {
 	/// What a shape param's final value is multiplied by for VirtualAnalogControls::shapes, in its order. 0 for an
 	/// oscillator whose core doesn't use its shape
 	std::array<float, 4> shapeScales;
-	/// The same for VirtualAnalogControls::warpers: a warper's ratio is in its ratio's
+	/// The same for VirtualAnalogControls::warpers: the ratios, then the colours
 	std::array<float, 4> warperScales;
 };
 

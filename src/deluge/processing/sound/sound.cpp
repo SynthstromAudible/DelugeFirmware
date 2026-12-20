@@ -222,6 +222,8 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].setCurrentValueBasicForSetup(-2147483648);
 	patchedParams->params[params::LOCAL_OSC_A_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
 	patchedParams->params[params::LOCAL_OSC_B_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
+	patchedParams->params[params::LOCAL_MODULATOR_0_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
+	patchedParams->params[params::LOCAL_MODULATOR_1_PHASE_WIDTH].setCurrentValueBasicForSetup(0);
 	patchedParams->params[params::LOCAL_ENV_1_ATTACK].setCurrentValueBasicForSetup(
 	    getParamFromUserValue(params::LOCAL_ENV_1_ATTACK, 20));
 	patchedParams->params[params::LOCAL_ENV_1_DECAY].setCurrentValueBasicForSetup(
@@ -1541,6 +1543,14 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		}
 		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
 		                                                                               : PatchCableAcceptance::EDITABLE;
+
+	case params::LOCAL_MODULATOR_0_PHASE_WIDTH:
+	case params::LOCAL_MODULATOR_1_PHASE_WIDTH:
+		// Only to a warper whose warp reads it as its timbre (none yet)
+		return modulatorControlApplies(synthMode, analogWarpTypes[p - params::LOCAL_MODULATOR_0_PHASE_WIDTH],
+		                               WarperControl::TIMBRE)
+		           ? PatchCableAcceptance::ALLOWED
+		           : PatchCableAcceptance::DISALLOWED;
 
 	case params::LOCAL_MODULATOR_0_FEEDBACK:
 		if (!synth_mode::hasModulators(synthMode)) {
@@ -4578,6 +4588,16 @@ bool Sound::readParamTagFromFile(Deserializer& reader, char const* tagName, Para
 		                         readAutomationUpToPos);
 		reader.exitTag("modulator2Feedback");
 	}
+	else if (!strcmp(tagName, "modulator1PulseWidth")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_MODULATOR_0_PHASE_WIDTH,
+		                         readAutomationUpToPos);
+		reader.exitTag("modulator1PulseWidth");
+	}
+	else if (!strcmp(tagName, "modulator2PulseWidth")) {
+		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_MODULATOR_1_PHASE_WIDTH,
+		                         readAutomationUpToPos);
+		reader.exitTag("modulator2PulseWidth");
+	}
 	else if (!strcmp(tagName, "carrier1Feedback")) {
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_CARRIER_0_FEEDBACK, readAutomationUpToPos);
 		reader.exitTag("carrier1Feedback");
@@ -4690,6 +4710,10 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	                                     writeAutomation);
 	patchedParams->writeParamAsAttribute(writer, "modulator2Amount", params::LOCAL_MODULATOR_1_VOLUME, writeAutomation);
 	patchedParams->writeParamAsAttribute(writer, "modulator2Feedback", params::LOCAL_MODULATOR_1_FEEDBACK,
+	                                     writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "modulator1PulseWidth", params::LOCAL_MODULATOR_0_PHASE_WIDTH,
+	                                     writeAutomation);
+	patchedParams->writeParamAsAttribute(writer, "modulator2PulseWidth", params::LOCAL_MODULATOR_1_PHASE_WIDTH,
 	                                     writeAutomation);
 
 	patchedParams->writeParamAsAttribute(writer, "carrier1Feedback", params::LOCAL_CARRIER_0_FEEDBACK, writeAutomation);

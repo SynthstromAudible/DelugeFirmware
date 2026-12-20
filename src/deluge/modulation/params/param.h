@@ -96,6 +96,8 @@ enum Local : ParamType {
 	LOCAL_OSC_B_PHASE_WIDTH,
 	LOCAL_OSC_A_WAVE_INDEX,
 	LOCAL_OSC_B_WAVE_INDEX,
+	LOCAL_MODULATOR_0_PHASE_WIDTH, ///< A warper's width: no warp reads it yet (warpUses())
+	LOCAL_MODULATOR_1_PHASE_WIDTH,
 	LOCAL_PAN,
 
 	// Local exp params begin
