@@ -1179,6 +1179,13 @@ RULES = [
         "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (
+        "gui-gaps-waveform-row",
+        ("src/deluge/**",),
+        "symbol",
+        r"\b(renderAsSingleRow|renderFullScreen)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
         # The arranger's and the automation view's playheads are their scenes' frames: no root sends tick squares to
         # the pad driver.
         "gui-gaps-tick-squares",

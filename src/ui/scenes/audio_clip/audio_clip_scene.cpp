@@ -1335,7 +1335,8 @@ void AudioClipScene::paint_main(GridFrame& main, GridFrame& retry_frame) {
 		return;
 	}
 	// `renderOneCol`'s coloured arm: `rgb` is engaged on this call site (`AudioClipView::renderMainPads`), so
-	// `brightness` is 256 (`waveform_renderer.cpp`). Then the "grey regions + flashing columns" loop over it.
+	// `brightness` is 256 (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`). Then the "grey regions +
+	// flashing columns" loop over it.
 	const deluge::ui::views::grid::ClipMarkers markers = present_markers();
 	deluge::ui::views::grid::waveform(main, present_waveform(*wf, markers, clip_fact->reversed),
 	                                  deluge::ui::widgets::grid::kWaveformBarBrightnessColoured, present_colour());

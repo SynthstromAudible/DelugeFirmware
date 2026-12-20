@@ -25,6 +25,7 @@
 #include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/waveform.h"
 
 #include "fakes.h"
 
@@ -39,6 +40,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::project::ClipAddress;
@@ -117,8 +119,11 @@ struct RowsFacts final : bind::SessionFacts {
 	[[nodiscard]] std::vector<uint32_t> grid_tracks() const override { return {}; }
 	[[nodiscard]] std::optional<bind::SessionClipFact> clip_at(uint32_t, uint8_t) const override { return {}; }
 	[[nodiscard]] bind::SectionFact section(uint8_t) const override { return {}; }
-	bool loading = false; ///< every row's samples still loading
-	[[nodiscard]] bind::RowImage row_image(ClipAddress) const override { return {.complete = !loading}; }
+	bool loading = false;                      ///< every row's samples still loading
+	std::optional<bind::RowWaveform> waveform; ///< every row's waveform, when set
+	[[nodiscard]] bind::RowImage row_image(ClipAddress) const override {
+		return {.complete = !loading, .waveform = waveform};
+	}
 	[[nodiscard]] bind::SessionScreen screen() const override { return {}; }
 	[[nodiscard]] std::optional<int32_t> launch_countdown() const override { return {}; }
 	[[nodiscard]] bool arrangement_playing() const override { return false; }
@@ -367,6 +372,43 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 		expect(render_at(1000)).to_equal(std::optional<uint32_t>{1000 + deluge::ui::scenes::services::kPeakRetryPollMs});
 		facts.loading = false;
 		expect(render_at(1010)).to_equal(std::optional<uint32_t>{});
+		scene.set_ports(nullptr);
+	});
+
+	it("draws an audio clip's row from its peaks' brightness in the clip's colour, mirrored when reversed", _ {
+		// `WaveformRenderer::renderAsSingleRow` (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`).
+		RowsFacts facts;
+		bind::RowWaveform wave{.colour = {.r = 200, .g = 100, .b = 50}};
+		wave.brightness = {0, 64, 128, 256, 0, 32, 96, 160, 192, 224, 250, 16, 8, 4, 2, 1};
+		bind::Ports ports{};
+		ports.session = &facts;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		const deluge::ui::gfx::Color base{200, 100, 50};
+		const auto rows_showing = [&](bool reversed) {
+			wave.reversed = reversed;
+			facts.waveform = wave;
+			deluge::ui::gfx::grid::PadGrid pads{
+			    deluge::ui::gfx::grid::GridDimensions{.main_cols = 16, .sidebar_cols = 2, .rows = 8}};
+			deluge::ui::widgets::core::InputSnapshot input{};
+			deluge::ui::widgets::core::RepaintGate gate{};
+			deluge::ui::widgets::core::FrameContext ctx{input, gate};
+			grid::GridFrame frame = grid::root_grid_frame(pads, ctx, deluge::ui::widgets::core::InputMask::none(),
+			                                              nullptr, nullptr, true);
+			scene.render_grid(frame);
+			int32_t rows = 0;
+			for (uint8_t y = 0; y < 8; ++y) {
+				bool all = true;
+				for (uint8_t x = 0; x < 16; ++x) {
+					const int32_t source = reversed ? 15 - x : x;
+					all = all && pads.at(x, y) == grid::waveform_col_colour(wave.brightness[source], base);
+				}
+				rows += all ? 1 : 0;
+			}
+			return rows;
+		};
+		expect(rows_showing(false)).to_equal(4);
+		expect(rows_showing(true)).to_equal(4);
 		scene.set_ports(nullptr);
 	});
 

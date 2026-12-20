@@ -23,9 +23,7 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 
-class Sample;
 class MultisampleRange;
-class SampleRecorder;
 
 // This class provides low-level rendering functions for the waveform only
 
@@ -33,17 +31,6 @@ class WaveformRenderer {
 public:
 	WaveformRenderer();
 
-	bool renderFullScreen(Sample* sample, uint64_t xScroll, uint64_t xZoom,
-	                      deluge::ui::gfx::Color thisImage[][kDisplayWidth + kSideBarWidth],
-	                      SampleRecorder* recorder = nullptr, std::optional<deluge::ui::gfx::Color> rgb = std::nullopt,
-	                      bool reversed = false, int32_t xEnd = kDisplayWidth);
-	bool renderAsSingleRow(Sample* sample, int64_t xScroll, uint64_t xZoom, deluge::ui::gfx::Color* thisImage,
-	                       SampleRecorder* recorder, deluge::ui::gfx::Color rgb, bool reversed, int32_t xStart,
-	                       int32_t xEnd);
-	void renderOneCol(Sample* sample, int32_t xDisplay,
-	                  deluge::ui::gfx::Color thisImage[][kDisplayWidth + kSideBarWidth],
-	                  const deluge::ui::views::waveform::PeakRead& read, bool reversed = false,
-	                  std::optional<deluge::ui::gfx::Color> rgb = std::nullopt);
 	void renderOneColForCollapseAnimation(int32_t xDisplay, int32_t xDisplayOutput, int32_t maxPeakFromZero,
 	                                      int32_t progress,
 	                                      deluge::ui::gfx::Color thisImage[][kDisplayWidth + kSideBarWidth],

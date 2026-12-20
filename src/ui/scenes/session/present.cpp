@@ -4,7 +4,7 @@
 
 #include "project/launch_style.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/session_macros.h"
@@ -38,6 +38,7 @@
 #include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
+#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -162,7 +163,16 @@ std::array<gfx::Color, kMainColumns> SessionScene::clip_row_pads(const bind::Ses
 	if (c.audio || c.pending_overdub || rows == nullptr) {
 		const bind::RowImage image = f->row_image(c.clip);
 		loading = loading || !image.complete;
-		std::ranges::transform(image.pads, out.begin(), rgb);
+		if (image.waveform) {
+			const gfx::Color base = rgb(image.waveform->colour);
+			for (int32_t x = 0; x < kMainColumns; ++x) {
+				const int32_t source = image.waveform->reversed ? kMainColumns - 1 - x : x;
+				out[x] = widgets::grid::waveform_col_colour(image.waveform->brightness[source], base);
+			}
+		}
+		else {
+			std::ranges::transform(image.pads, out.begin(), rgb);
+		}
 		if (c.audio && !c.pending_overdub) {
 			grey(out, at.columns_past(c.loop_length));
 		}

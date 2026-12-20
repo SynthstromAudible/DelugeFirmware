@@ -17,7 +17,7 @@
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "support/session_song.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/session/session_scene.h"
 
@@ -34,7 +34,6 @@
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include <cstdint>
 #include <optional>
 
@@ -126,6 +125,16 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		expect(clips[0].active).to_equal(true);
 		expect(clips[1].active).to_equal(false);
 		expect(clips[1].output_id).to_equal(clips[0].output_id);
+	});
+
+	it("answers an audio clip's row as its peaks' brightness, the scene's to colour", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		const SessionFacts& facts = deluge::gui::shell_host::session_facts();
+		const auto clips = facts.clips();
+		const auto image = facts.row_image(clips[7].clip);
+		expect(image.waveform).to_have_value();
+		expect(std::ranges::count(image.pads, deluge::ui::scenes::bind::PadColour{})).to_equal(std::ptrdiff_t{16});
+		expect(facts.row_image(clips[0].clip).waveform.has_value()).to_be_false();
 	});
 
 	it("reads a launch the legacy view makes on its next read", _ {

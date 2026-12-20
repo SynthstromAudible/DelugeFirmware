@@ -9,13 +9,12 @@
 #include "playback/mode/playback_mode.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/services/global_controls.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/waveform/waveform_renderer.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
@@ -23,6 +22,7 @@
 #include "model/output.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
+#include "model/sample/waveform_scan.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
@@ -32,6 +32,7 @@
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/views/waveform/peaks.h"
 
 import std.compat;
 #include <etl/string.h>
@@ -41,7 +42,6 @@ import std.compat;
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
 
 import deluge.ui.gfx.color;
 
@@ -52,6 +52,7 @@ namespace deluge::gui::shell_host {
 namespace {
 
 using deluge::ui::scenes::bind::RowImage;
+using deluge::ui::scenes::bind::RowWaveform;
 using deluge::ui::scenes::bind::SectionFact;
 using deluge::ui::scenes::bind::SessionClipFact;
 using deluge::ui::scenes::bind::SessionScreen;
@@ -174,7 +175,8 @@ public:
 			return out; // an instrument clip's row is drawn from its notes (`ClipRowFacts::clip_row_cells`)
 		}
 		auto* const audio = static_cast<::AudioClip*>(clip);
-		Color image[kDisplayWidth]{};
+		RowWaveform wave{.colour = pad_colour(audio->getColour()),
+		                 .reversed = audio->sampleControls.isCurrentlyReversed()};
 		const auto& view = currentSong->persistentView;
 		const uint32_t zoom = view.xZoom[NAVIGATION_CLIP];
 		const int32_t scroll = sessionClipLocalScroll(clip, view.xScroll[NAVIGATION_CLIP], zoom);
@@ -188,11 +190,22 @@ public:
 			int64_t scroll_samples = 0;
 			int64_t zoom_samples = 0;
 			audio->getScrollAndZoomInSamples(scroll, static_cast<int32_t>(zoom), &scroll_samples, &zoom_samples);
-			out.complete = waveformRenderer.renderAsSingleRow(
-			    sample, scroll_samples, zoom_samples, image, audio->recorder, audio->getColour(),
-			    audio->sampleControls.isCurrentlyReversed(), 0, kDisplayWidth);
+			// The whole row's read: reversed or not, it covers every source column.
+			const deluge::ui::views::waveform::PeakRead read = deluge::sample::waveform_columns(
+			    *sample,
+			    audio->recorder != nullptr ? std::optional<uint64_t>{audio->recorder->numSamplesCaptured}
+				                           : std::nullopt,
+			    {.scroll = scroll_samples, .zoom = zoom_samples});
+			out.complete = !read.pending(0, kDisplayWidth);
+			if (out.complete) {
+				const int32_t max_peak = sample->getMaxPeakFromZero();
+				for (int32_t x = 0; x < kDisplayWidth; ++x) {
+					const std::optional<deluge::ui::views::waveform::Peak> peak = read.column(x).peak();
+					wave.brightness[x] = peak ? deluge::ui::views::waveform::single_row_brightness(*peak, max_peak) : 0;
+				}
+			}
 		}
-		std::ranges::transform(image, out.pads.begin(), pad_colour);
+		out.waveform = wave;
 		return out;
 	}
 
