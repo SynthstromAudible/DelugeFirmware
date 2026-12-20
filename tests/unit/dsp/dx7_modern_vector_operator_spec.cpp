@@ -3,7 +3,6 @@
 // the asm itself sample by sample. Then the held state against the scalar operator, vcvt's conversion rule and the
 // polynomial's constants.
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/modern_vector_operator.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
@@ -20,6 +19,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 namespace dp = dx7_asm_pin;

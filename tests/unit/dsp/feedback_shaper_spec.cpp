@@ -27,7 +27,6 @@
 #include "dsp/fixed/delay/feedback_shaper.h"
 
 #include "bench/reference_impulse_response.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/noise/noise.h"
 #include "raw_words.h"
@@ -46,6 +45,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

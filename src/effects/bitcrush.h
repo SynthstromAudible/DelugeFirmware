@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/shaping/bit_depth.h"
 #include "dsp/fixed/shaping/sample_rate_reducer.h"
 #include "effects/param_fragment.h"
@@ -25,6 +24,7 @@
 
 import std;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::effects {
 

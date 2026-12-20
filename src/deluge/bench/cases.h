@@ -34,13 +34,6 @@
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
-#include "dsp/core/bank.h"
-#include "dsp/core/chain.h"
-#include "dsp/core/control.h"
-#include "dsp/core/linked.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
@@ -91,6 +84,7 @@ import std.compat;
 import deluge.dsp.core;
 import argon;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 namespace deluge::bench {
 

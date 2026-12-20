@@ -17,7 +17,6 @@
 
 #include "dsp/fixed/filter/filter_set.h"
 
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/filter/fade_in.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/high_pass_ladder.h"
@@ -27,6 +26,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::dsp::fixed {
 

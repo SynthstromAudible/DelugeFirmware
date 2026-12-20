@@ -17,10 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/bank.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
 #include "dsp/float/filter/svf_low_high.h"
@@ -38,6 +34,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief The macro list's cases: the Macro engine's primitive kernels (MI's macro-oscillator families A, B, C and I)

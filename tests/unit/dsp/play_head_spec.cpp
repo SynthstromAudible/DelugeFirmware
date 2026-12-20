@@ -26,8 +26,6 @@
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
 
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
 
@@ -42,6 +40,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace {
 namespace pw = pitch_shift_workloads;

@@ -24,8 +24,6 @@
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/low_pass_ladder.h"
 
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/noise/congruential_step.h"
 #include "filter_workload_records.h"
@@ -49,6 +47,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using deluge::dsp::Q;
 using deluge::dsp::typed_view;

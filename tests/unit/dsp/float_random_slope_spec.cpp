@@ -20,8 +20,6 @@
 // mid-ramp; its output stays within its input's range; NaN settings clamp; every Poly lane equals its Mono bit for
 // bit; its output is pinned by digest.
 
-#include "dsp/core/mono.h"
-#include "dsp/core/poly_kernel.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/mod/random_slope.h"
 
@@ -40,6 +38,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

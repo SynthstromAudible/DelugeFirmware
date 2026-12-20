@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
 #include "loop_state_kernels.h"
@@ -35,7 +33,9 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import argon;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

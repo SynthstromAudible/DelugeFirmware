@@ -22,7 +22,6 @@
 
 #include "dsp/fixed/osc/click.h"
 
-#include "dsp/core/mono.h"
 #include "effects_workloads.h"
 #include "processing/metronome/metronome.h"
 #include "raw_frame.h"
@@ -40,6 +39,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

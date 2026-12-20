@@ -19,11 +19,6 @@
 // every Poly lane equals its Mono bit for bit in each channel, a Bank sums each channel in lane order, and one-output
 // kernels are untouched.
 
-#include "dsp/core/bank.h"
-#include "dsp/core/linked.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/poly_kernel.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/flush_to_zero.h"
 
@@ -39,6 +34,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

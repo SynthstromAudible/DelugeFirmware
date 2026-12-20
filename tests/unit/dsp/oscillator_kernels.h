@@ -18,12 +18,12 @@
 // Spec helpers for the fixed oscillator kernels: one built at a phase, and its next samples as words.
 #pragma once
 
-#include "dsp/core/mono.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace oscillator_kernels {
 

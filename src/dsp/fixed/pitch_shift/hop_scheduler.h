@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/hop_planner.h"
@@ -26,6 +25,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief When the live pitch shifter hops, and how its heads cross-fade between hops.

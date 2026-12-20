@@ -21,7 +21,6 @@
 
 #include "analog_drum_kernel_records.h"
 #include "analog_drum_spec_helpers.h"
-#include "dsp/core/mono.h"
 #include "dsp/fixed/tables/decay_small.h"
 #include "reference_mi_drums.h"
 
@@ -40,6 +39,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

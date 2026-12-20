@@ -59,7 +59,6 @@
 
 #include "dsp/fixed/dx7/graph.h"
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/modern_vector_operator.h"
 #include "dsp/fixed/dx7/operator.h"
@@ -69,6 +68,7 @@ import std.compat;
 
 #ifdef DELUGE_DX7_NEON_KERNEL
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 /// The device's NEON modern operator (neon_fm_kernel.s, or a test-local copy under another name).
 extern "C" void DELUGE_DX7_NEON_KERNEL(const int32_t* in, const int32_t* busin, int32_t* out, int count, int32_t phase0,

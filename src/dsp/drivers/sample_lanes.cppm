@@ -14,14 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/poly_kernel.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-
 /// @file
 /// @brief Sample lanes: one voice's consecutive samples in the lanes of a pack (lane l is sample i + l), against the
 /// voice lanes of Poly (lane l is voice l). The sample_kernel contract, the one loop that renders a block so
@@ -35,7 +27,14 @@ import deluge.dsp.vector;
 /// **Look-ahead.** A linear recurrence whose coefficients hold for a while (a filter's for a block, an envelope's for
 /// a run) is, over N steps, one fixed linear map: samples n+1…n+N follow in closed form from the state at n and the N
 /// inputs. That is a second opt-in, not exact: see look_ahead_kernel.
-namespace deluge::dsp {
+export module deluge.dsp.drivers:sample_lanes;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import :poly_kernel;
+
+export namespace deluge::dsp {
 
 /// @brief A kernel with a look-ahead form beside its exact `step`: a per-hold setup returning `K::LookAhead` (the
 /// constant packs, built from its coefficients, or from its state where a run sets the map, once per hold) and a
@@ -76,7 +75,9 @@ concept sample_stepper =
 	    lanes.advance(ps);
     };
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 template <std::size_t N, bool kHasInput, class L>
 [[gnu::always_inline]] inline void sample_render_from(const L& lanes, typename L::State& state, std::span<f32> out,
                                                       const f32* in) {
@@ -114,7 +115,9 @@ template <std::size_t N, bool kHasInput, class L>
 	}
 	state = s;
 }
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief @p out.size() samples of @p in (which may be @p out) through @p lanes, N consecutive samples a pack: the
 /// whole packs as one step plus N − 1 advances each, the last n mod N samples one at a time. @p state is the state

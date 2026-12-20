@@ -14,19 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-
-#pragma once
-
-#include "dsp/core/poly_kernel.h"
+/// @file
+/// @brief Linked<K, N>: one kernel run on N independent streams, interleaved as frames.
+export module deluge.dsp.drivers:linked;
 
 import std.compat;
 import deluge.dsp.core;
+import :poly_kernel;
 
-/// @file
-/// @brief Linked<K, N>: one kernel run on N independent streams, interleaved as frames.
-namespace deluge::dsp {
-
-namespace detail {
+namespace deluge::dsp::detail {
 
 /// @brief How a block's frame type @p F holds lanes of @p Lane, a kernel's value type: the lane count, and the
 /// conversions to and from a @ref Frame that the loop steps.
@@ -78,7 +74,9 @@ struct packed_state<K, N> {
 	              "a packed state is N States, member by member, each member N 32-bit lanes");
 };
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief A scalar kernel run on N independent streams: one Coefficients shared by every lane, one State per lane,
 /// over blocks of interleaved frames, lane 0 stepped first in every frame.

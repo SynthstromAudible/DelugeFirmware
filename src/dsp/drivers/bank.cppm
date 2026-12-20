@@ -14,20 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+module;
 
-#include "dsp/core/copies.h"
-#include "dsp/core/poly_kernel.h"
-
-import std.compat;
 #include <cassert>
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief Bank<K, N, Mix>: one signal into N copies of a float kernel, each with its own settings, mixed to the
 /// output: a filter, comb or allpass bank.
-namespace deluge::dsp {
+export module deluge.dsp.drivers:bank;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import :copies;
+import :poly_kernel;
+
+export namespace deluge::dsp {
 
 namespace mix {
 /// @brief The lanes summed in lane order.

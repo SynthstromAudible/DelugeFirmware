@@ -19,9 +19,6 @@
 // slice's Mono<Chain<BlepOscillator, Svf, Vca<Envelope>>> bit for bit; a value-initialised lane renders silence; the
 // amplifier finishes after its release and after a fade, and not before.
 
-#include "dsp/core/chain.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly_kernel.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/flush_to_zero.h"
@@ -47,6 +44,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

@@ -26,7 +26,6 @@
 // Measured 2026-12-11 (x86; the A9 under qemu passes the same examples): over the grid, look-ahead's outputs were the
 // nearer to double in every cell (fc 0.3, Q 40: exact 8.3e-6, ahead 7.1e-6; fc 0.49, Q 40: 1.1e-5 against 3.7e-6).
 
-#include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/flush_to_zero.h"
@@ -50,6 +49,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 namespace dsp = deluge::dsp;
 namespace fp = deluge::dsp::fp;

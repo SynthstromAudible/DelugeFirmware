@@ -26,8 +26,6 @@
 #include "dsp/fixed/dynamics/hit_strength.h"
 #include "raw_words.h"
 
-#include "dsp/core/control.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -38,6 +36,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

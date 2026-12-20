@@ -14,22 +14,23 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/poly_kernel.h"
-
-import std.compat;
-import deluge.dsp.core;
-
 /// @file
 /// @brief Chain<K1, …, Kn>: a kernel made of kernels, every part stepped inline in one pass; and WithMode<K, M>: a
 /// moded kernel with its mode fixed at compile time.
-namespace deluge::dsp {
+export module deluge.dsp.drivers:chain;
+
+import std.compat;
+import deluge.dsp.core;
+import :poly_kernel;
+
+export namespace deluge::dsp {
 
 template <typename... Ts>
 struct Parts;
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief Whether every one of @p Ts is an empty class: true for none.
 template <typename... Ts>
@@ -66,7 +67,9 @@ struct PartsNode<T, Tail, true, true> {
 	[[no_unique_address]] Tail tail{}; ///< The later parts' values.
 };
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief One value per part, part 0 first: the aggregate a chain's Settings, Coefficients, State and Block are made
 /// of.
@@ -120,7 +123,9 @@ requires(I <= sizeof...(Ts))
 	}
 }
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief Whether every part after the first is a processor kernel.
 template <typename... Ks>
@@ -141,9 +146,9 @@ inline constexpr bool chain_shares_types_v<K0, Rest...> =
       && std::same_as<typename Rest::step_type, typename K0::step_type>)
      && ...);
 
-} // namespace detail
+} // namespace deluge::dsp::detail
 
-namespace detail {
+namespace deluge::dsp::detail {
 
 /// @brief The mode type of the ModeList @p List.
 template <typename List>
@@ -176,7 +181,9 @@ struct ChainMode<List, Next, Rest...> {
 	[[nodiscard]] [[gnu::always_inline]] constexpr bool operator==(const ChainMode&) const = default;
 };
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Moded part @p J's mode in a chain's mode: the @p J th moded part's, counting moded parts only.
 template <std::size_t J, typename... Lists>
@@ -190,7 +197,9 @@ requires(J < sizeof...(Lists))
 	}
 }
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief Two or more ModeLists joined, in order.
 template <typename... Lists>
@@ -360,7 +369,9 @@ struct ChainTypes {
 	using Over = ChainOver<(poly_kernel<Ks> && ...), StepMode, Ks...>;
 };
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Part @p I of a moded chain's Coefficients.
 template <std::size_t I, typename Mode, typename... Ts>
@@ -391,7 +402,9 @@ concept chainable =
     && detail::chain_later_parts_process_v<Ks...> && detail::chain_shares_types_v<Ks...>
     && (!partial_step_advances_by_count_v<Ks> && ...) && (!has_context<Ks> && ...);
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief A chain's `prepare` and `Block`, present only when some part declares a `prepare`: a base, so that a chain
 /// without one declares no member named `prepare` for @ref declares_prepare to find.
@@ -506,7 +519,9 @@ private:
 	}
 };
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief A kernel made of kernels: each sample (or vector) goes through part 0's `step`, then part 1's, … in one
 /// pass per block, every step inline.
@@ -801,7 +816,9 @@ template <std::size_t I, auto Event>
 // NOLINTNEXTLINE(readability-identifier-naming): an event, named in snake case as `reset_part` is.
 inline constexpr PartEvent<I, Event> part_event{};
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief A WithMode kernel's `prepare` and `Block`, present only when K declares a `prepare`.
 template <bool Declares, typename K>
@@ -858,7 +875,9 @@ struct WithModeReset<true, K> {
 	[[gnu::always_inline]] static void reset(typename K::State& s) { K::reset(s); }
 };
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Moded kernel @p K with its mode fixed to @p M at compile time: an unmoded kernel whose `step` is
 /// `K::step<M>`.

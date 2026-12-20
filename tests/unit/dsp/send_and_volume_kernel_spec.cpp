@@ -23,7 +23,6 @@
 
 #include "dsp/fixed/vca/send_and_volume.h"
 
-#include "dsp/core/mono.h"
 #include "effects/send_and_volume.h"
 #include "effects_workloads.h"
 #include "raw_frame.h"
@@ -41,6 +40,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace effects_workloads;

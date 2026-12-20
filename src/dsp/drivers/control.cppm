@@ -14,14 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+/// @file
+/// @brief Control<K>: a control kernel as a block-rate control signal.
+export module deluge.dsp.drivers:control;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief Control<K>: a control kernel as a block-rate control signal.
-namespace deluge::dsp {
+export namespace deluge::dsp {
 
 /// @brief A control kernel as a block-rate control signal: one Coefficients, one State, one `advance` per block.
 /// @tparam K The control kernel. Control<K> is a @ref control_generator.

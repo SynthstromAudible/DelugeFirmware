@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/filter/shelf_pair.h"
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 
 import std;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::effects {
 

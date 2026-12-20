@@ -17,9 +17,6 @@
 // The component framework steps kernels written over Q<31>: each typed kernel here renders, through Mono, Linked and
 // Stereo, what its arithmetic run by hand on the raw words renders, bit for bit, for every block length a loop splits
 // differently (whole vectors, chained groups, a partial last vector).
-#include "dsp/core/linked.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 
 #include <algorithm>
 #include <array>
@@ -35,6 +32,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

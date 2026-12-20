@@ -49,7 +49,7 @@ These numbers explain the cost of a streaming q31 loop:
 ## What follows for kernels
 
 1. **Fuse before anything else.** Each kernel run as its own pass over a buffer pays a load and a store of every
-   sample, and a NEON store is the dearest step. `Chain<K1, …, Kn>` (`core/chain.h`) steps the kernels one after
+   sample, and a NEON store is the dearest step. `Chain<K1, …, Kn>` (`deluge.dsp.drivers:chain`) steps the kernels one after
    another on each sample in one pass, keeping the intermediate values in registers, so the block is loaded and stored
    once. A gain, pan or mix stage belongs in the chain beside the kernel that produces or consumes the signal, as
    `Amplitude` multiplies and accumulates into its output in one pass. A standalone gain pass costs about 3.4 cycles

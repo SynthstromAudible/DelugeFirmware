@@ -24,7 +24,6 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/modern_vector_operator.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
@@ -44,6 +43,7 @@
 #include <string>
 #include <vector>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace dx7_workloads {
 

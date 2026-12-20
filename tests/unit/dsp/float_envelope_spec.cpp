@@ -20,9 +20,6 @@
 // any sample of a block; stages ending at their exact sample; retriggers from where the level is; lanes in different
 // stages each as a scalar copy stepped at their split.
 
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/poly_kernel.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/flush_to_zero.h"
 
@@ -47,6 +44,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

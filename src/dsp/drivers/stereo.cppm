@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/linked.h"
-import std;
-import deluge.dsp.core;
-
 /// @file
 /// @brief Stereo frames over the app's interleaved buffers, and Stereo<K>: a mono kernel run on both channels.
-namespace deluge::dsp {
+export module deluge.dsp.drivers:stereo;
+
+import std;
+import deluge.dsp.core;
+import :linked;
+import :poly_kernel;
+
+export namespace deluge::dsp {
 
 /// @brief An interleaved L/R Q31 buffer viewed as frames: `size() / 2` frames; an odd trailing sample is outside.
 /// @details Any contiguous range of Q<31> (a span, an array, a vector). A const range gives a

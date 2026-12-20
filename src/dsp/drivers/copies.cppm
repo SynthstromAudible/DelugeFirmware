@@ -14,16 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/poly_kernel.h"
+module;
 
 #include <cassert>
-import std.compat;
-import deluge.dsp.core;
 
 /// @file
 /// @brief detail::Copies<K, N>: the per-lane coefficients, state and mode that Poly and Bank share.
+export module deluge.dsp.drivers:copies;
+
+import std.compat;
+import deluge.dsp.core;
+import :poly_kernel;
+
 namespace deluge::dsp::detail {
 
 /// @brief N lanes of @p K's packed coefficients and state, with the lane-wise configure, reset and state access.

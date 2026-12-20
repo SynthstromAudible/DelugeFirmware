@@ -20,7 +20,7 @@
 ///
 /// These describe the *static* interface a component exposes — a per-sample/vector
 /// `render(...)` (the inlined hot path) and a block `render_block(...)`. A DSP component is a kernel
-/// (dsp/core/kernel.h), driven by Mono, Linked, Poly or Bank; these concepts describe what such a driver,
+/// (`:kernel`), driven by Mono, Linked, Poly or Bank (deluge.dsp.drivers); these concepts describe what such a driver,
 /// or a hand-written block component, offers its caller.
 export module deluge.dsp.core:concepts;
 

@@ -16,8 +16,6 @@
 #include "synth/pool/stage.h"
 #include "synth/pool/tone.h"
 
-#include "dsp/core/poly_kernel.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -37,6 +35,8 @@
 #include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 namespace {
 

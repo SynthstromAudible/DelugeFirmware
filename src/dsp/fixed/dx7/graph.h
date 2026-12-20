@@ -59,13 +59,13 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/mki_feedback_stack.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief A DX7 voice's operators walked through its algorithm once per block, in either engine.

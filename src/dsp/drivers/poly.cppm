@@ -14,20 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+module;
 
-#include "dsp/core/copies.h"
-#include "dsp/core/poly_kernel.h"
-
-import std.compat;
 #include <cassert>
-import deluge.dsp.core;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief Poly<K, N>: N copies of a float kernel (processor, mixer or generator), one per NEON lane, each with its own
 /// settings and its own signal.
-namespace deluge::dsp {
+export module deluge.dsp.drivers:poly;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import :copies;
+import :poly_kernel;
+
+export namespace deluge::dsp {
 
 /// @brief N copies of @p K stepped as one: each frame, lane l carries copy l's sample, and one step over
 /// Pack<f32, N> steps them all.

@@ -20,9 +20,6 @@
 // retrigger mid-decay is click-free; the gate is silent closed, opens its top end with colour, matches MI at a
 // fixed vactrol state; tails stay finite; every Poly lane equals its Mono; NaN settings clamp; digests pin both.
 
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/poly_kernel.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
 #include "dsp/float/flush_to_zero.h"
@@ -46,6 +43,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

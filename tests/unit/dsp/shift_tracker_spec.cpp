@@ -23,7 +23,6 @@
 
 #include "dsp/fixed/filter/shift_tracker.h"
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/noise/noise.h"
 
 #include <array>
@@ -37,6 +36,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

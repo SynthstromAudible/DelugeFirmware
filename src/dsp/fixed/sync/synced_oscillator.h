@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "dsp/fixed/osc/table_oscillator.h"
 #include "dsp/fixed/sync/sync_windower.h" // Resetter, SyncWindower
 import std;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::dsp::fixed {
 

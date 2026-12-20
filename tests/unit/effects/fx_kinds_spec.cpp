@@ -9,7 +9,6 @@
 #include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
 
-#include "dsp/core/mono.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/physical/modal_bank.h"
@@ -41,6 +40,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace {
 

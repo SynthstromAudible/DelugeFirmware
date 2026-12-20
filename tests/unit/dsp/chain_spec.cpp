@@ -15,11 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/core/chain.h"
-#include "dsp/core/linked.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/shift_tracker.h"
@@ -40,7 +35,6 @@
 #include <utility>
 #include <vector>
 
-#include "dsp/core/poly.h"
 #include "dsp/float/filter/smoother.h"
 #include "run_kernels.h"
 
@@ -49,6 +43,7 @@
 import deluge.dsp.core;
 import argon;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

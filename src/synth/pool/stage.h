@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/poly_kernel.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief The float voice pool's stage contract: what one stage of a voice chain declares so the pool can hold it in

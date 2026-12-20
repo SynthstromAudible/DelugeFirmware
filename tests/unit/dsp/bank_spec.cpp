@@ -4,8 +4,6 @@
 // the summed Monos, and so do OnePole and Svf banks decaying from an impulse through the flush-to-zero range; reset
 // and state act on one lane; configure between blocks takes effect at the next block.
 
-#include "dsp/core/bank.h"
-#include "dsp/core/mono.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
@@ -29,6 +27,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

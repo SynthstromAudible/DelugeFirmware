@@ -16,7 +16,6 @@
  */
 
 #include "synth/voice/voice.h"
-#include "dsp/core/mono.h"
 #include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4
@@ -57,6 +56,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;

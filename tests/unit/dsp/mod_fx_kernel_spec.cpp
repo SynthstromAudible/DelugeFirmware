@@ -22,7 +22,6 @@
 // output, post-FX volume and ring, and at the end the ring's write index, both LFO phases and the phaser's memories.
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/mono.h"
 #include "dsp/fixed/mod_fx/mod_fx_kernel.h"
 #include "dsp/fixed/noise/cong.h"
 #include "mod_fx_workloads.h"
@@ -43,6 +42,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using deluge::dsp::Mono;
 using deluge::dsp::StereoSample;

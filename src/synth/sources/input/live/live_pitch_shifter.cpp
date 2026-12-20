@@ -16,8 +16,6 @@
  */
 
 #include "synth/sources/input/live/live_pitch_shifter.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
@@ -29,6 +27,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::synth {
 

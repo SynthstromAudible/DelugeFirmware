@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/granular/granular_kernel.h"
 #include "dsp/fixed/noise/cong.h"
 #include "effects/mod_fx.h" // RingAllocator
@@ -25,6 +24,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::effects {
 

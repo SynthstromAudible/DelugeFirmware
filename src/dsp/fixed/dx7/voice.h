@@ -36,7 +36,6 @@
 
 #pragma once
 
-#include "dsp/core/control.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/envelope.h"
 #include "dsp/fixed/dx7/envelope_params.h"
@@ -54,6 +53,7 @@
 import std.compat;
 #include <math.h> // NOLINT(*-deprecated-headers): the unqualified exp is libm's double overload, which the records pin
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief A DX7 voice: one note of a patch, its envelopes, pitches and LFO delay around the six-operator graph.

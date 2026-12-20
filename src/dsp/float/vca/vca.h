@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/poly_kernel.h"
-
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief fp::Vca<E>: a signal scaled by an envelope part and a gain, in float, written once over its value type so

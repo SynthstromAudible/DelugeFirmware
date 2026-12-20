@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
 #include "dsp/fixed/delay/delay_kernel.h"
 #include "dsp/fixed/delay/delay_tape.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::dsp::fixed {
 

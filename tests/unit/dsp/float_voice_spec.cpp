@@ -18,10 +18,6 @@
 // under Poly each lane, with its own pitch, cutoff, program and gate times, equals its own Mono chain; set_lane and
 // get_lane move a lane of the chain's coefficients and state; its output is pinned by digest (float_kernel_records.h).
 
-#include "dsp/core/chain.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/poly_kernel.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/smoother.h"
@@ -49,6 +45,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 

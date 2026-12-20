@@ -898,7 +898,7 @@ parts. A composite that only runs its parts in series is a
 parts; write a composite by hand only when its step does more than thread one
 value through its parts.
 
-### `Chain` and `Pinned` (`core/chain.h`)
+### `Chain` and `Pinned` (`deluge.dsp.drivers:chain`)
 
 `Chain<K1, …, Kn>` is a kernel made of kernels: each sample (or vector) goes
 through part 1's `step`, then part 2's on what part 1 returned, and so on, every
@@ -1030,7 +1030,7 @@ with `n` equal to the lane count; a counted kernel must be correct for that.
 
 ## Wrappers
 
-### `Mono<K>` (`core/mono.h`)
+### `Mono<K>` (`deluge.dsp.drivers:mono`)
 
 `Mono<K>` is a kernel as a mono component: one `Coefficients`, one `State`. It
 is a generator, processor or mixer to match `K`'s step arity (`render` and
@@ -1124,7 +1124,7 @@ per-sample loop, so a `Mono` of one would be inert.
   per sample nests it (see [Composition](#composition)). The same holds for
   `Stereo<K>::render`.
 
-### `Linked<K, N>` (`core/linked.h`)
+### `Linked<K, N>` (`deluge.dsp.drivers:linked`)
 
 `Linked<K, N, F>` runs one scalar kernel on N independent streams at once (channels, voices, a ladder's sections): one
 `Coefficients` shared by every lane, one `State` per lane. It is a generator, processor or mixer to match `K`'s step
@@ -1209,7 +1209,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   10–60%, and a compiler upgrade can undo a win. The measured figures are in
   [a9_dsp_performance.md](a9_dsp_performance.md#lanes).
 
-### `Stereo<K>` (`core/stereo.h`)
+### `Stereo<K>` (`deluge.dsp.drivers:stereo`)
 
 `Stereo<K>` runs a mono q31 processor kernel on both channels of a `StereoSample` block. It is
 `Linked<K, 2, StereoSample>` with the channels named: `left()` and `right()` are `state(0)` and `state(1)`. Everything
@@ -1222,7 +1222,7 @@ in [`Linked`](#linkedk-n-corelinkedh) holds for it:
 - It is constrained on `processor_kernel<K>` at the class, so a generator, mixer or control kernel is a compile error,
   not an inert class.
 
-### `Control<K>` (`core/control.h`)
+### `Control<K>` (`deluge.dsp.drivers:control`)
 
 `Control<K>` is a control kernel as a block-rate control signal: one
 `Coefficients`, one `State`, one `advance` per block. It satisfies
@@ -1278,12 +1278,12 @@ overloads it on non-const `Coefficients`.
   the layout (standard layout, `l` at offset 0, `r` at 4, size 8), so a block of
   frames is an interleaved array of q31, left first. That one assert covers both
   `as_frames` and the SIMD stereo path.
-- **`as_frames`** (`core/stereo.h`) views an interleaved app buffer as frames:
+- **`as_frames`** (`deluge.dsp.drivers:stereo`) views an interleaved app buffer as frames:
   `size / 2` frames, an odd trailing sample outside the view. It takes any
   contiguous, sized range of q31. A const range gives a `StereoSignal`, a
   mutable one a `StereoBuffer`. A range that owns its storage must be an lvalue
   (or the range borrowed), since a view of a temporary would dangle.
-- **`Stereo<K>`** (`core/stereo.h`) runs a mono q31 processor kernel on each
+- **`Stereo<K>`** (`deluge.dsp.drivers:stereo`) runs a mono q31 processor kernel on each
   channel: one `State` per channel and one shared `Coefficients`. It is
   `Linked<K, 2, StereoSample>`, a `processor` over `StereoSample`. Each frame steps
   the left channel and then the right, so a shared noise stream is drawn left
@@ -1345,7 +1345,7 @@ These rules bind every kernel that runs across lanes, and every component rewrit
 1. **`Coefficients` and `State` are plain value structs**, with no pointers and no hidden members. A kernel declares
    `template <class V> struct CoefficientsT` and `StateT`, aliased at `f32` as `Coefficients` and `State`, and each
    names its V members in `static constexpr auto fields`, a tuple of member pointers. `set_lane(packed, lane, scalar)`
-   and `get_lane<S>(packed, lane)` (`core/poly_kernel.h`) copy one lane between a packed struct and a scalar one
+   and `get_lane<S>(packed, lane)` (`deluge.dsp.drivers:poly_kernel`) copy one lane between a packed struct and a scalar one
    through `fields`, so the scalar `coefficients(settings)` is the only coefficient code and every lane's arithmetic is
    the scalar kernel's. A member that is not a V is not a field; `mode` is the one such member, because every lane of
    an adaptor shares it.
@@ -1394,14 +1394,14 @@ fc (`k·v1` is the unity-gain band-pass). `Smoother`'s `prepare` starts each blo
 takes the ramp's length from the block's n, so `LINEAR` lands exactly on the target at the last sample of whatever
 block is rendered.
 
-### `Poly<K, N>` (`core/poly.h`)
+### `Poly<K, N>` (`deluge.dsp.drivers:poly`)
 
 `Poly<K, N>` is N copies of a `poly_kernel`, N = 2 or 4, each with its own settings and its own signal. Each frame, lane
 l carries copy l's sample, and one step over `Pack<f32, N>` steps all of them.
 
 - **Settings per lane.** `configure(lane, settings)` runs K's scalar `coefficients` and writes the result into that
   lane through `fields`. `reset(lane)` returns a lane's state to K's reset state, and `state(lane)` reads it back as
-  a scalar `State`. The shared per-lane code is `detail::Copies<K, N>` (`core/copies.h`), which `Bank` uses too.
+  a scalar `State`. The shared per-lane code is `detail::Copies<K, N>` (`deluge.dsp.drivers:copies`), which `Bank` uses too.
 - **One mode.** Every lane runs one mode, dispatched once per block. `configure` and `set_mode` set it; `configure`
   asserts it matches once any lane is configured. The mode stays the last one set, even when every lane is parked.
 - **Per block.** A K that declares `prepare` has it called once per block on the packed coefficients and state
@@ -1426,7 +1426,7 @@ l carries copy l's sample, and one step over `Pack<f32, N>` steps all of them.
   zero on a parked lane. The step takes the inputs in that order, so a kernel with an excitation and a noise input
   (the string) runs under `Poly` without a `Context`, which `poly_kernel` still excludes.
 
-### Lanes as samples: `SampleLanes<K, N>` (`core/sample_lanes.h`)
+### Lanes as samples: `SampleLanes<K, N>` (`deluge.dsp.drivers:sample_lanes`)
 
 `SampleLanes<K, N>` runs one copy of a kernel with N of its consecutive samples in the lanes: one step over
 `Pack<f32, N>` renders samples i … i + N − 1 of one voice. It is bit for bit `Mono<K>`, so a pool may pick either
@@ -1538,7 +1538,7 @@ Which kernel form an effect takes follows from where its state is shared:
 An effect with several bands, taps or voices per channel is a bank of independent recurrences or a set of reads of one
 line.
 
-### `Bank<K, N, Mix>` (`core/bank.h`)
+### `Bank<K, N, Mix>` (`deluge.dsp.drivers:bank`)
 
 `Bank<K, N, Mix>` is N copies of a `poly_kernel`, each with its own settings, reading one input: each sample is
 broadcast to every lane, one step over `Pack<f32, N>` steps every copy, and `Mix` reduces the lanes to the output.

@@ -14,18 +14,21 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+module;
 
-#include "dsp/core/poly_kernel.h"
-import std.compat;
 #include <cassert>
-import deluge.dsp.core;
-import argon;
-import deluge.dsp.vector;
 
 /// @file
 /// @brief Mono<K>: a kernel as a mono component, and the only loop a kernel runs in.
-namespace deluge::dsp {
+export module deluge.dsp.drivers:mono;
+
+import std.compat;
+import deluge.dsp.core;
+import argon;
+import deluge.dsp.vector;
+import :poly_kernel;
+
+export namespace deluge::dsp {
 
 /// @brief A kernel as a mono component: one Coefficients, one State; the only loop.
 /// @tparam K The kernel. Mono<K> is a @ref generator, @ref processor or @ref mixer to match K's step arity; a staged

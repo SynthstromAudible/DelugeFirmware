@@ -98,6 +98,39 @@ def prerequisites(units: list[dict]) -> list[str]:
     return sorted(needed)
 
 
+def build(targets: list[str]) -> subprocess.CompletedProcess:
+    """@p targets built in the device tree's Release configuration."""
+    return subprocess.run(
+        [
+            "cmake",
+            "--build",
+            str(COMMANDS.parent),
+            "--config",
+            "Release",
+            "--",
+            *targets,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def imported_modules(targets: list[str]) -> list[str]:
+    """The module files (BMIs) the module maps among @p targets name, as ninja targets of the tree. A map names the
+    build's own BMI of each module it imports, or the one CMake synthesizes for importers whose flags differ from the
+    module's (`<target>@synth_<n>`); no unit's object depends on a synthesized BMI until the build reaches it, so each
+    is built here, once the maps exist."""
+    modules = set()
+    for target in targets:
+        if not target.endswith(".modmap"):
+            continue
+        for line in (COMMANDS.parent / target).read_text().splitlines():
+            if line.startswith("-fmodule-file="):
+                modules.add(line.split("=", 2)[2].strip('"'))
+    return sorted(modules)
+
+
 def remark_command(
     command: str, directory: str | Path = ".", module_output: str = "/dev/null"
 ) -> list[str]:
@@ -181,20 +214,11 @@ def main() -> int:
     needed = prerequisites(units)
     if needed:
         with tree_lock(COMMANDS.parent):
-            built = subprocess.run(
-                [
-                    "cmake",
-                    "--build",
-                    str(COMMANDS.parent),
-                    "--config",
-                    "Release",
-                    "--",
-                    *needed,
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            built = build(needed)
+            if not built.returncode:
+                modules = imported_modules(needed)
+                if modules:
+                    built = build(modules)
         if built.returncode:
             print(
                 f"float-autovec: could not build the modules the units import:\n{built.stdout}{built.stderr}",

@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/chamberlin_svf.h"
@@ -33,6 +31,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief The layered-drum list's cases: the layered drum's kernels (the resonators, the FM layer's carrier,

@@ -19,9 +19,6 @@
 // low notes included; it decays as its per-period loss implies; it is silent on silence, never reads line memory it has
 // not written, stretches its partials with dispersion, and every Poly lane equals its Mono bit for bit.
 
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/poly_kernel.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/string.h"
@@ -46,6 +43,7 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using fp::delay::Layout;

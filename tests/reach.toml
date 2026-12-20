@@ -1266,31 +1266,32 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/deluge/util/value_scaling.h" = { except = ["corpus-guard"] }
 "src/deluge/util/volume_param_gain.h" = ["audio-load-ab", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/dsp/core/buffer_view.cppm" = ["audio-load-ab", "container-guard", "golden-synth", "load-policy", "load-policy-wavetable-churn", "peak-sidecars", "sample-claim", "sample-load-tree", "ui-scripts"]
-"src/dsp/core/chain.h" = "all"
+"src/dsp/drivers/chain.cppm" = "all"
 "src/dsp/core/concepts.cppm" = ["golden-synth"]
 "src/base/constexpr_for.h" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clock-input", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "recorder-roundtrip", "sample-collect-channel", "scale-change", "settings-channel", "staging-release", "ui-menu-dump", "ui-timer-deadline", "upgrade-layered", "xml-replay-diff"] }
-"src/dsp/core/control.h" = "all"
+"src/dsp/drivers/control.cppm" = "all"
 "src/deluge/bench/raw_ops.h" = "all"
 "src/base/fixed_point.cppm" = "all"
 "src/dsp/core/lanes.cppm" = "all"
 "src/dsp/vector/fixed_point.cppm" = "all"
 "src/dsp/vector.cppm" = "all"
+"src/dsp/drivers.cppm" = "all"
 "src/dsp/core/frame.cppm" = "all"
 "src/base/high_word_asm.h" = "all"
 "src/dsp/core/kernel.cppm" = "all"
 "src/dsp/core/fixed_point.cppm" = "all"
 "src/dsp/core.cppm" = "all"
-"src/dsp/core/linked.h" = "all"
+"src/dsp/drivers/linked.cppm" = "all"
 "src/dsp/core/mode.cppm" = "all"
-"src/dsp/core/mono.h" = "all"
+"src/dsp/drivers/mono.cppm" = "all"
 "src/dsp/core/pack.cppm" = "all"
 "src/dsp/vector/pack_f32.cppm" = "all"
 "src/dsp/core/phasor.cppm" = "all"
-"src/dsp/core/poly_kernel.h" = "all"
+"src/dsp/drivers/poly_kernel.cppm" = "all"
 "src/dsp/fixed/vca/ramp.h" = { except = ["corpus-guard"] }
 "src/dsp/vector/recip_estimate.cppm" = "all"
-"src/dsp/core/sample_lanes.h" = { except = ["corpus-guard"] }
-"src/dsp/core/stereo.h" = "all"
+"src/dsp/drivers/sample_lanes.cppm" = { except = ["corpus-guard"] }
+"src/dsp/drivers/stereo.cppm" = "all"
 "src/dsp/core/stereo_pair.cppm" = "all"
 "src/dsp/vector/stereo.cppm" = "all"
 "src/dsp/fixed/osc/supersaw_tuning.h" = { except = ["corpus-guard"] }
