@@ -169,6 +169,28 @@ describe control_write("control_write", ${
 		spec::make_current(nullptr);
 	});
 
+	it("a recording's commit notes no unheld record edit", _ {
+		Loaded loaded = open({lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		Song& song = *loaded.song;
+		Clip& clip = *loaded.clips[0];
+		const Transport saved;
+		clip.armedForRecording = true;
+		clip.activeIfNoSolo = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		const project::ParamAddress lpf = lpf_of(loaded, &clip);
+		const ControlWrite write{.address = lpf, .value = 0x30000000, .source = ControlSource::Knob};
+		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		deluge::project::reset_unheld_record_edits();
+		deluge::modulation::commitRecording(song);
+		expect(deluge::project::unheld_record_edits()).to_equal(uint32_t{0});
+		spec::make_current(nullptr);
+	});
+
 	it("an unlinked write sets the lane's value, and the read leaves it to what plays", _ {
 		Loaded loaded = open({lpf(0x20000000)});
 		expect(loaded.clips.size()).to_equal(std::size_t{1});

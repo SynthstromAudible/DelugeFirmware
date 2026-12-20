@@ -104,8 +104,9 @@ ParamSet::~ParamSet() = default;
 
 void ParamSet::bindDomStore() {
 	// Binding is just "ensure a store exists": docForParam lazily creates + binds the set's own store
-	// (deserialize and edits land in the store directly).
-	if (domStore_ == nullptr && !treeStore_ && numParams_ > 0) {
+	// (deserialize and edits land in the store directly), also for a set bound to a slot the model no longer holds
+	// (an undo restored its manager from before the set was made)
+	if (numParams_ > 0 && activeStore() == nullptr) {
 		(void)docForParam(0);
 	}
 }

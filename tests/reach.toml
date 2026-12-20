@@ -2961,6 +2961,7 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "tests/integration/ui/scenes/param_set_teardown_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/param_sink_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/param_store_handle_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/param_store_undo_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/param_targets_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/param_tree_handles_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/pattern_browser_differential_spec.cpp" = ["ui-scenes-spec"]

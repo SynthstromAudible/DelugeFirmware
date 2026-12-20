@@ -23,15 +23,6 @@ void note_scoped_write() noexcept {
 	}
 }
 
-/// @brief Count an edit no undo step took, for a record guarded by @p kKind. The param stores (ModelEdit::ParamStore)
-/// stay out of the count until they join the capture.
-template <ModelEdit kKind>
-void note_unheld_edit() noexcept {
-	if constexpr (kKind != ModelEdit::ParamStore) {
-		note_unheld_record_edit();
-	}
-}
-
 /// @brief A write of one record, in progress. Read and write the payload through it; when it goes, the record's owner
 /// is told (RecordStore::on_written). A reference taken through it is the record's until the next write of that
 /// record, which may copy the payload: read the record again after it.
@@ -364,7 +355,7 @@ private:
 			noted_.hook.note(key, before, noted_.hook.context);
 		}
 		else {
-			note_unheld_edit<kMap>();
+			note_unheld_record_edit();
 		}
 	}
 	void renew() noexcept { stamp_ = detail::next_map_stamp(); }

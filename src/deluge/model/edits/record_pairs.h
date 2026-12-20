@@ -54,6 +54,11 @@ public:
 	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
 	                    const project::DocBaselines& after) override;
 
+	/// @brief Both versions held of @p set's param manager take the save's move: each offset keeps the value it gave
+	///        over @p before, over @p after (project::keep_values), so undoing gives back the values it held.
+	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+	                 const project::DocBaselines& after) override;
+
 	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song.
 	void fold(project::CapturedVersions newer, ::Song& song);
 	/// @return The pairs it holds.

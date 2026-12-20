@@ -625,6 +625,23 @@ const std::vector<deluge::project::DocCableDepth>& PatchCableSet::depths() const
 	return list != nullptr ? *list : ownDepths_;
 }
 
+const deluge::project::DocAutoParam* PatchCableSet::readDocParamForKey(int32_t paramId) const {
+	PatchSource s;
+	deluge::synth::CableTarget desc;
+	dissectParamId(paramId, &desc, &s);
+	if (getPatchCableIndex(s, desc) == 255) {
+		return nullptr;
+	}
+	const deluge::plugin::ParamId id = deluge::bridge::cable_depth(s, desc);
+	for (const auto* table : {&depths(), &derivedDepths_}) {
+		const auto lane = std::ranges::find(*table, id, &deluge::project::DocCableDepth::depth);
+		if (lane != table->end()) {
+			return &lane->amount;
+		}
+	}
+	return nullptr;
+}
+
 void PatchCableSet::publishRecords() {
 	deluge::modulation::markLanesChanged(*this); // the snapshot holds the records too
 }
@@ -863,7 +880,7 @@ bool PatchCableSet::isAnySourcePatchedToParamVolumeInspecific(deluge::synth::Cab
 	}
 }
 
-uint8_t PatchCableSet::getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) {
+uint8_t PatchCableSet::getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) const {
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		if (patchCables[c].from == from && patchCables[c].destination == destination) {
 			return c;
@@ -1325,7 +1342,7 @@ void PatchCableSet::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		const int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(paramId);
 		if (lane != nullptr) {
 			visit(paramId, *lane);
 		}

@@ -126,6 +126,8 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
+	/// @copydoc ParamCollection::readDocParamForKey
+	[[nodiscard]] const deluge::project::DocAutoParam* readDocParamForKey(int32_t paramId) const override;
 	/// @copydoc ParamCollection::forEachStoredLane
 	void
 	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;

@@ -19,7 +19,9 @@
 #include "model/drum/drum.h"
 
 #include "model/baselines.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
+#include "model/edits/reset_param_values.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
@@ -27,10 +29,13 @@
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -128,6 +133,50 @@ void Follow<project::DrumRecords>::restored(Context& ctx, const project::PairsOf
 		if (Drum* drum = ctx.song.drumForId(pair.key); drum != nullptr) {
 			drum->projectRecord();
 		}
+	}
+}
+
+namespace {
+
+/// @return Whether the clip @p id is there: listed in @p ctx's song, or kept unlisted for an undo.
+[[nodiscard]] bool clip_there(const Context& ctx, uint32_t id) {
+	return ctx.song.clipForId(id) != nullptr || ctx.song.live.unlisted_clips.holds(project::ClipId{id});
+}
+
+/// @brief The sets bound to @p set follow its manager, which was @p before (none: an empty one).
+void follow_manager(Context& ctx, const project::OwnerKey& set,
+                    const project::Shared<project::DocParamManager>& before) {
+	static const project::DocParamManager kNone;
+	follow_param_set(ctx.song, set, before ? *before : kNone);
+}
+
+} // namespace
+
+bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,
+                                               const project::Shared<project::DocParamManager>& back) {
+	return !back || clip_there(ctx, key);
+}
+
+void Follow<project::ClipParamRecords>::restored(Context& ctx,
+                                                 const project::PairsOf<project::ClipParamRecords>& restored) {
+	for (const auto& pair : restored) {
+		follow_manager(ctx, {.owner = project::OwnerId::clip(pair.key), .clip_id = std::nullopt}, pair.before);
+	}
+}
+
+bool Follow<project::BackedParamRecords>::admits(const Context& ctx, const project::BackedParamKey& key,
+                                                 const project::Shared<project::DocParamManager>& back) {
+	if (!back) {
+		return true;
+	}
+	return key.owner.kind == project::OwnerId::Kind::DRUM ? drum_there(ctx, key.owner.id)
+	                                                      : output_there(ctx, key.owner.id);
+}
+
+void Follow<project::BackedParamRecords>::restored(Context& ctx,
+                                                   const project::PairsOf<project::BackedParamRecords>& restored) {
+	for (const auto& pair : restored) {
+		follow_manager(ctx, {.owner = pair.key.owner, .clip_id = pair.key.clip_id}, pair.before);
 	}
 }
 

@@ -8,6 +8,7 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/containers.h"
@@ -15,7 +16,9 @@
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/parts.h"
+#include "project/preset_baselines.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -310,6 +313,40 @@ void RecordPairs::keep_baselines(const project::OwnerId& owner, const project::D
 				*version = project::Shared<project::DocBaselines>::make(moved_by(**version, before, after));
 			}
 		}
+	}
+	count();
+}
+
+namespace {
+
+/// @brief Each version @p pairs holds under @p key takes the save's move from @p before to @p after.
+template <class Key>
+void keep_managers(project::model_vector<project::VersionPair<Key, project::DocParamManager>>& pairs, const Key& key,
+                   const project::DocBaselines& before, const project::DocBaselines& after) {
+	for (auto& pair : pairs) {
+		if (!(pair.key == key)) {
+			continue;
+		}
+		for (project::Shared<project::DocParamManager>* version : {&pair.before, &pair.after}) {
+			if (*version) {
+				project::DocParamManager moved = **version;
+				project::keep_values(moved, before, after);
+				*version = project::Shared<project::DocParamManager>::make(std::move(moved));
+			}
+		}
+	}
+}
+
+} // namespace
+
+void RecordPairs::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+                              const project::DocBaselines& after) {
+	if (set.owner.kind == project::OwnerId::Kind::CLIP) {
+		keep_managers(pairs_.of<project::ClipParamRecords>(), set.owner.id, before, after);
+	}
+	else {
+		keep_managers(pairs_.of<project::BackedParamRecords>(),
+		              project::BackedParamKey{.owner = set.owner, .clip_id = set.clip_id}, before, after);
 	}
 	count();
 }

@@ -21,11 +21,13 @@
 /// store's Follow says how its pairs are put back and what of the runtime reads them again.
 
 #include "model/edits/edit.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -104,6 +106,25 @@ struct Follow<project::DrumRecords> : FollowDefault<project::DrumRecords> {
 	                                                 project::Shared<project::DocDrum> back,
 	                                                 const project::Shared<project::DocDrum>& current);
 	static void restored(Context& ctx, const project::PairsOf<project::DrumRecords>& restored);
+};
+
+/// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses
+/// to bring one back for a clip that is gone. The clip's sets follow the manager (follow_param_set): each lane
+/// republished, each cable and CC that came or went patched again. A manager erased leaves them reading no lanes.
+template <>
+struct Follow<project::ClipParamRecords> : FollowDefault<project::ClipParamRecords> {
+	static bool admits(const Context& ctx, const uint32_t& key, const project::Shared<project::DocParamManager>& back);
+	static void restored(Context& ctx, const project::PairsOf<project::ClipParamRecords>& restored);
+};
+
+/// An instrument's or drum's param managers go back while the owner is there (listed or parked, in a kit or
+/// hibernated); an undo refuses to bring one back for an owner that is gone. Each set bound to a manager follows it, as
+/// a clip's does.
+template <>
+struct Follow<project::BackedParamRecords> : FollowDefault<project::BackedParamRecords> {
+	static bool admits(const Context& ctx, const project::BackedParamKey& key,
+	                   const project::Shared<project::DocParamManager>& back);
+	static void restored(Context& ctx, const project::PairsOf<project::BackedParamRecords>& restored);
 };
 
 /// The master channel plays the chain as it stands now (model::followRecord).

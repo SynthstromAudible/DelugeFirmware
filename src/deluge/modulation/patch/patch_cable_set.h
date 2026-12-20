@@ -139,6 +139,8 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
+	/// @copydoc ParamCollection::readDocParamForKey
+	[[nodiscard]] const deluge::project::DocAutoParam* readDocParamForKey(int32_t paramId) const override;
 	/// @copydoc ParamCollection::cableStructure
 	[[nodiscard]] deluge::modulation::CableStructure cableStructure() const override;
 	/// @copydoc ParamCollection::forEachStoredLane
@@ -175,7 +177,7 @@ public:
 	bool doesDestinationDescriptorHaveAnyCables(deluge::synth::CableTarget destination);
 	/// @brief The index of the cable from @p from to @p destination, usable or not.
 	/// @return The index, or 255 when there is none.
-	uint8_t getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination);
+	[[nodiscard]] uint8_t getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) const;
 	/// @brief Delete cable @p c and its automation, then re-place the rest.
 	void deletePatchCable(Sound& sound, ParamManager& paramManager, uint8_t c);
 	void removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p);

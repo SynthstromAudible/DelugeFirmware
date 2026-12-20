@@ -18,13 +18,15 @@
 /// @file
 /// @brief The slot record cases: a synth track's instrument slot found by its id, and one write of its record with and
 /// without a held version. The write is the record's, not a setting's rules: the case times what holding the
-/// instrument in an owner record adds to an edit.
+/// instrument in an owner record adds to an edit. Beside them, the first held write of a clip's param manager.
 
 #include "bench/cases.h"
 #include "instruments/classic/deluge_synth.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/plugin_id.h"
+#include "project/clip_params.h"
 #include "project/lane_write_scope.h"
+#include "project/param_automation.h"
 #include "project/slot_writer.h"
 #include "project/song.h"
 import std.compat;
@@ -52,6 +54,30 @@ project::Song& slot_song() {
 	return *song;
 }
 
+/// The cables each clip manager holds, and the clip the param store case writes.
+constexpr uint32_t kParamStoreCables = 8;
+constexpr uint32_t kParamStoreClip = kSlotOutputs / 2;
+
+/// A song of kSlotOutputs clip param managers, each holding kParamStoreCables cables with a depth lane each. Built
+/// once.
+project::Song& param_store_song() {
+	static project::Song* song = [] {
+		auto* made = new project::Song{};
+		const project::LaneWriteScope scope{project::LaneWrite::Fresh};
+		for (uint32_t id = 1; id <= kSlotOutputs; ++id) {
+			project::DocParamManager manager;
+			for (uint32_t c = 0; c < kParamStoreCables; ++c) {
+				const plugin::ParamId depth{c + 1};
+				manager.cables.push_back({.depth = depth});
+				manager.cable_depths.push_back({.depth = depth});
+			}
+			made->clip_params.put(id, std::move(manager));
+		}
+		return made;
+	}();
+	return *song;
+}
+
 } // namespace
 
 void SlotRecordCase::setup(std::size_t /*n*/) {
@@ -73,6 +99,18 @@ void SlotRecordCase::block(std::size_t /*n*/) {
 	if (std::optional<project::SlotWriter> slot = song.writeSlot(kSlot)) {
 		slot->slot()->tick_magnitude = ++value_ & 0xF;
 	}
+}
+
+void ParamStoreWriteHeldCase::setup(std::size_t /*n*/) {
+	(void)param_store_song();
+}
+
+void ParamStoreWriteHeldCase::block(std::size_t /*n*/) {
+	project::Song& song = param_store_song();
+	const project::LaneWriteScope scope{project::LaneWrite::Fresh};
+	// What an undo step holds of the manager, dropped as the block ends
+	const project::Shared<project::DocParamManager> held = song.clip_params.by_id.version(kParamStoreClip);
+	song.clip_params.write(kParamStoreClip).cables[0].polarity = ++value_ & 1;
 }
 
 } // namespace deluge::bench

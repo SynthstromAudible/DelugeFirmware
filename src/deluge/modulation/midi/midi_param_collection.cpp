@@ -214,6 +214,14 @@ deluge::project::DocAutoParam* MIDIParamCollection::findDocParamForKey(int32_t p
 	return (readList() != nullptr) ? findDomMidiNodes(params[i].cc) : &params[i].nodes_;
 }
 
+const deluge::project::DocAutoParam* MIDIParamCollection::readDocParamForKey(int32_t paramId) const {
+	const int32_t i = params.firstAtOrAfter(paramId);
+	if (i >= std::ssize(params) || params[i].cc != paramId) {
+		return nullptr;
+	}
+	return (readList() != nullptr) ? readDomMidiNodes(params[i].cc) : &params[i].nodes_;
+}
+
 void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo) {
 	if (action) {
 		for (int32_t i = 0; i < std::ssize(params); i++) {
@@ -431,7 +439,7 @@ void MIDIParamCollection::forEachAppendedKey(ParamCollection& other, const Param
 	// Each CC of this collection the other collection has a lane for
 	auto& otherCollection = static_cast<MIDIParamCollection&>(other);
 	for (const MIDIParam& param : params) {
-		if (otherCollection.findDocParamForKey(param.cc) != nullptr) {
+		if (otherCollection.readDocParamForKey(param.cc) != nullptr) {
 			visit(param.cc);
 		}
 	}
@@ -441,7 +449,7 @@ void MIDIParamCollection::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		const int32_t cc = params[i].cc;
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(cc);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(cc);
 		if (lane != nullptr) {
 			visit(cc, *lane);
 		}

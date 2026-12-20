@@ -92,6 +92,8 @@ public:
 	///            collection's CC (the ModelStack's paramId).
 	/// @return The param's node store, or nullptr when it has none yet.
 	virtual deluge::project::DocAutoParam* findDocParamForKey(int32_t key) { return nullptr; }
+	/// @brief As findDocParamForKey(), to read: copies nothing an undo step holds.
+	[[nodiscard]] virtual const deluge::project::DocAutoParam* readDocParamForKey(int32_t key) const { return nullptr; }
 
 	/// @brief Whether this collection resolves params against an external (project-tree) DOM store rather than its
 	///        own engine-inline storage.

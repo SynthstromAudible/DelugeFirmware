@@ -119,7 +119,7 @@ public:
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t index) override;
 	/// @brief As findDocParamForKey(), to read: copies nothing an undo step holds.
-	[[nodiscard]] const deluge::project::DocAutoParam* readDocParamForKey(int32_t index) const;
+	[[nodiscard]] const deluge::project::DocAutoParam* readDocParamForKey(int32_t index) const override;
 	/// @copydoc ParamCollection::forEachStoredLane
 	void
 	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;

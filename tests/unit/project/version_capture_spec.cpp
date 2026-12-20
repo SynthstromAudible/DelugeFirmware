@@ -9,6 +9,7 @@
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/param_automation.h"
 #include "project/record_store.h"
 #include "project/shared.h"
 #include "project/song.h"
@@ -118,6 +119,44 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		    .to_equal(std::pair{std::string{"A"}, std::string{"B"}});
 		expect(std::pair{got.of<deluge::project::MasterChainRecord>().size(), got.of<deluge::project::MappingRecords>().size()})
 		    .to_equal(std::pair{1UZ, 1UZ});
+	});
+
+	it("a versioned frame keeps a clip params pair", _ {
+		deluge::project::Song song;
+		{
+			const LaneWriteScope seed{LaneWrite::Fresh};
+			(void)song.clip_params.write(1);
+		}
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			song.clip_params.write(1).cables.push_back(deluge::project::DocCable{.depth = ParamId{7}, .polarity = 1});
+			got = frame.take();
+		}
+		const auto& pairs = got.of<deluge::project::ClipParamRecords>();
+		expect(pairs.size()).to_equal(1UZ);
+		if (pairs.size() == 1) {
+			expect(pairs[0].before->cables.size()).to_equal(0UZ);
+			expect(pairs[0].after->cables.size()).to_equal(1UZ);
+		}
+	});
+
+	it("a versioned frame keeps a backed params pair, made in the frame with no before", _ {
+		deluge::project::Song song;
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			(void)song.backed_params.write(OwnerId::instrument(2), 3);
+			got = frame.take();
+		}
+		const auto& pairs = got.of<deluge::project::BackedParamRecords>();
+		expect(pairs.size()).to_equal(1UZ);
+		if (pairs.size() == 1) {
+			expect(std::pair{static_cast<bool>(pairs[0].before), static_cast<bool>(pairs[0].after)})
+			    .to_equal(std::pair{false, true});
+		}
 	});
 
 	it("notes the version a record held before its first write in the frame", _ {

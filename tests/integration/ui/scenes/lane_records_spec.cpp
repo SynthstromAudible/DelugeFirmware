@@ -57,6 +57,7 @@
 #include "project/param_automation.h"
 #include "project/param_node.h"
 #include "project/topology/ids.h"
+#include "project/version_capture.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
 #include "support/song_fixture.h"
@@ -1011,6 +1012,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			expect(target.has_value()).to_equal(true);
 			if (step != nullptr && target) {
 				const project::LaneWriteScope scope{project::LaneWrite::Edit};
+				const project::ParamStoresShield own_records{f.song->project}; // its step's consequence holds the lane
 				deluge::automation::delete_automation(*target, step, true);
 			}
 			actionLogger.closeAction(ActionType::AUTOMATION_DELETE);
