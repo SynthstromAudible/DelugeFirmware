@@ -895,7 +895,7 @@ describe physical(
 	        "stops following a string's energy once its stretch has settled under a cent", _ {
 		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
 		        expect(settle(voice, kTypicalGain)).to_be_true();
-		        // From then on it stays at its pitch, and nothing's summed or recomputed for it
+		        // From then on its energy isn't summed: its stretch and its window stay 0
 		        engine::testing::resetCoefficientCacheStats();
 		        bool settled = true;
 		        for (int b = 0; b < 200; b++) {
@@ -903,13 +903,14 @@ describe physical(
 			        settled = settled && voice.state.resonator.stretch == 0.f && voice.state.resonator.window == 0;
 		        }
 		        expect(settled).to_be_true();
+		        // And it stays at its pitch, so its coefficients stay cached. Under a cent was left at pitch before too
 		        expect(engine::testing::coefficientCacheStats().stringRecomputes).to_equal(0u);
 	        });
 
 	    it(
 	        "follows it again when the string is struck again", _ {
 		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
-		        settle(voice, kTypicalGain);
+		        expect(settle(voice, kTypicalGain)).to_be_true();
 		        voice.state.retrigger();
 		        expect(stretches_within(voice, kTypicalGain, 10)).to_be_true();
 	        });
@@ -918,10 +919,13 @@ describe physical(
 	        "follows a quiet string only while it's being plucked, and a hard one after it", _ {
 		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
 		        // Too quiet to be pulled a cent sharp: once the pluck's over, its energy isn't followed
+		        float sharpest = 0.f;
 		        for (int b = 0; b < 1000 && voice.state.exciter.position != engine::ExciterState::kOver; b++) {
 			        voice.render(64, 64, kQuietGain);
+			        sharpest = std::max(sharpest, voice.state.resonator.stretch);
 		        }
 		        expect(voice.state.exciter.position).to_equal(engine::ExciterState::kOver);
+		        expect(sharpest).to_be_less_than(engine::kStretchFloor);
 		        voice.render(64, 64, kQuietGain);
 		        expect(voice.state.resonator.window).to_equal(0u);
 		        // Plucked again, harder: it's followed from the pluck

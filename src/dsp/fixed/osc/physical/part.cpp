@@ -758,11 +758,11 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		}
 		clear_unwritten(setup.line, resonator, reach);
 		const uint32_t start = resonator.write; // where this block's samples go in the line
-		// Its energy is followed while something comes in or its stretch is at least kStretchFloor. This is safe
-		// because with nothing coming in the loop's gain is at most 1 at every frequency, so its energy only falls.
-		// Once the stretch is under kStretchFloor, it stays there until the string is struck again. Not following
-		// sets the stretch and the window to 0, so the string stays settled without any more state. A change of pitch
-		// can lift the measured stretch back over the floor by a fraction of a cent, and that is now left at pitch.
+		// Its energy is followed while something comes in or its stretch is at least kStretchFloor. With nothing
+		// coming in, the loop's gain is at most 1 at every frequency, so its energy only falls. The measure of it can
+		// still wobble back over the floor by a fraction of a cent, from a change of pitch or from the sample at the
+		// window's edge. That is left at pitch: once the stretch is under kStretchFloor, it stays 0 until the string
+		// is struck again. Not following sets the stretch and the window to 0, so this needs no more state.
 		const bool following = depth > 0.f && (input || resonator.stretch >= kStretchFloor);
 		if (following) {
 			string_energy_before(resonator, setup.line, start, n, coeffs.period);
