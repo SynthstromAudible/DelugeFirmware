@@ -115,31 +115,10 @@ public:
 	}
 
 private:
-	/// @brief One block of @p n samples, as spans: `body(c, s, block, i, end)` steps samples @p i to `end`, advancing
-	/// @p i. A kernel with runs (@ref runs_kernel) is split at the least run of its lanes, as Poly splits it: the
-	/// hooks work on the member state, each run's loop on a copy of what its step touches. Any other K takes one span,
-	/// through with_block.
+	/// @brief One block of @p n samples, as spans (@ref Copies::with_spans).
 	template <class Body>
 	[[gnu::always_inline]] void with_spans(std::size_t n, Body body) {
-		if constexpr (runs_kernel<K>) {
-			const PackedCoefficients c = this->coefficients();
-			PackedState& kept = this->kept_state();
-			const PackedBlock block = kernel_ops::prepare_block<K>(c, kept, n);
-			std::size_t i = 0;
-			while (i < n) {
-				const std::size_t m = kernel_ops::run_length<K>(c, kept, n - i);
-				kernel_ops::prepare_run<K>(c, kept, m);
-				PackedState looped = detail::looped(kept);
-				body(c, looped, block, i, i + m);
-				detail::copy_stepped(kept, looped);
-			}
-		}
-		else {
-			this->with_block(n, [&](const PackedCoefficients& c, PackedState& s, const PackedBlock& block) {
-				std::size_t i = 0;
-				body(c, s, block, i, n);
-			});
-		}
+		Base::with_spans(n, body, [](PackedState&) {});
 	}
 
 	/// A stereo-output K's block: each channel's N samples transposed and summed as @ref mix_frames sums one output.

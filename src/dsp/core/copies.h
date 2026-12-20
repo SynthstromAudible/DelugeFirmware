@@ -140,6 +140,35 @@ protected:
 		}
 	}
 
+	/// @brief One block of @p n samples, as spans: `body(c, s, block, i, end)` steps samples @p i to `end`, advancing
+	/// @p i; then `finish(s)` runs on the state the block leaves.
+	/// @details A kernel with runs (@ref runs_kernel) is split at the least run of its lanes: the hooks work on the
+	/// member state, each run's loop on a copy of what its step touches, which has no address anything else could
+	/// write through, so it stays in registers. Any other K takes one span, through @ref with_block.
+	template <class Body, class Finish>
+	[[gnu::always_inline]] void with_spans(std::size_t n, Body body, Finish finish) {
+		if constexpr (runs_kernel<K>) {
+			const PackedCoefficients c = coefficients_;
+			const PackedBlock block = kernel_ops::prepare_block<K>(c, state_, n);
+			std::size_t i = 0;
+			while (i < n) {
+				const std::size_t m = kernel_ops::run_length<K>(c, state_, n - i);
+				kernel_ops::prepare_run<K>(c, state_, m);
+				PackedState looped = detail::looped(state_);
+				body(c, looped, block, i, i + m);
+				detail::copy_stepped(state_, looped);
+			}
+			finish(state_);
+		}
+		else {
+			with_block(n, [&](const PackedCoefficients& c, PackedState& s, const PackedBlock& block) {
+				std::size_t i = 0;
+				body(c, s, block, i, n);
+				finish(s);
+			});
+		}
+	}
+
 	/// @brief Every lane's coefficients; their mode is the mode every lane runs.
 	[[nodiscard]] const PackedCoefficients& coefficients() const { return coefficients_; }
 	/// @brief Every lane's state.

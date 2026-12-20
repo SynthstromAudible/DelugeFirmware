@@ -268,41 +268,17 @@ private:
 		return p;
 	}
 
-	/// @brief One block of @p n frames, as spans: `body(c, s, block, i, end)` steps frames @p i to `end`, advancing
-	/// @p i; then the @p parked lanes go back to K's reset state.
-	/// @details A kernel with runs (@ref runs_kernel) is split at the least run of its lanes: the hooks work on the
-	/// member state, each run's loop on a copy of what its step touches, which has no address anything else could
-	/// write through, so it stays in registers. Any other K takes one span, through with_block.
+	/// @brief One block of @p n frames, as spans (@ref Copies::with_spans); then the @p parked lanes go back to K's
+	/// reset state.
 	template <class Body>
 	[[gnu::always_inline]] void with_spans(std::size_t n, LaneMask parked, Body body) {
-		const auto reset_parked = [parked](PackedState& s) {
+		Base::with_spans(n, body, [parked](PackedState& s) {
 			for (std::size_t l = 0; l < N; ++l) {
 				if ((parked & bit(l)) != 0) {
 					Base::reset_lane(s, l);
 				}
 			}
-		};
-		if constexpr (runs_kernel<K>) {
-			const PackedCoefficients c = this->coefficients();
-			PackedState& kept = this->kept_state();
-			const PackedBlock block = kernel_ops::prepare_block<K>(c, kept, n);
-			std::size_t i = 0;
-			while (i < n) {
-				const std::size_t m = kernel_ops::run_length<K>(c, kept, n - i);
-				kernel_ops::prepare_run<K>(c, kept, m);
-				PackedState looped = detail::looped(kept);
-				body(c, looped, block, i, i + m);
-				detail::copy_stepped(kept, looped);
-			}
-			reset_parked(kept);
-		}
-		else {
-			this->with_block(n, [&](const PackedCoefficients& c, PackedState& s, const PackedBlock& block) {
-				std::size_t i = 0;
-				body(c, s, block, i, n);
-				reset_parked(s);
-			});
-		}
+		});
 	}
 
 	/// One step of every lane at frame values @p x, one V per input, then K's Memory when it has one, as one V per
