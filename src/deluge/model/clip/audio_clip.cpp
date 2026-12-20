@@ -16,12 +16,12 @@
  */
 
 #include "model/clip/audio_clip.h"
-#include "base/fixed_point.h"
 #include "base/panic.h"
 #include "board_layout.hpp"
 #include "clip.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"

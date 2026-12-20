@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/input/live/live_input.h"
-#include "base/fixed_point.h"
 #include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"

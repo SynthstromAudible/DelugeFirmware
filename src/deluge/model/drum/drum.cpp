@@ -16,7 +16,7 @@
  */
 
 #include "model/drum/drum.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/system.h"
 #include "model/drum/expression_combine.h"

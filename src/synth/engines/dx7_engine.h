@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "synth/engines/engine.h"
 #include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/dx7/dx_voice_port.h"

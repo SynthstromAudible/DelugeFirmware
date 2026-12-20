@@ -21,7 +21,7 @@
 #include <span>
 #include <type_traits>
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "support/printers/fixed_point_printer.h"
 
 #include "support/spec_main.h"

@@ -17,7 +17,7 @@
 
 #include "effects/sidechain.h"
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "effects/state.h"
 #include "plugin/types/sync.h"

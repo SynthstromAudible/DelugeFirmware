@@ -18,7 +18,7 @@
 // fixed::EnvelopeCurve: main's normalised envelope curve in integers, against its formula at every eighth of an octave
 // the curve control gives, its ends, its order and its inverse; and the exponential under it.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/envelope/curve.h"
 
 #include <algorithm>

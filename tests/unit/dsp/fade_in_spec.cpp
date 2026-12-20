@@ -21,7 +21,7 @@
 // workloads (filter_workloads.h), begun, zeroed, begun again and restarted mid-fade; the events; and the end of the
 // fade, the dry level compared with 0.001 as a double.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/fade_in.h"
 

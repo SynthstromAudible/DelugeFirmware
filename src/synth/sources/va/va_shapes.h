@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/phasor.h"      // deluge::dsp::Phasor
 #include "synth/sources/source.h" // BlockControls
 #include "synth/types/osc_type.h"

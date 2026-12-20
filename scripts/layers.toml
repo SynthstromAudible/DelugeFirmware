@@ -209,7 +209,7 @@ may_include = [
     # the engine's rate, which the chain's tail converts the compressor's release with
     "base/sample_rate.h",
     # the fixed-point types the effects' states and blocks hold
-    "base/fixed_point.h",
+    "base/fixed_point.cppm",
     "dsp/",
 ]
 # The slot chain hosts its effects across CLAP's ABI.
@@ -241,7 +241,7 @@ may_include = [
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
     # the fixed-point types its state holds, and the filter slots' modes its block facts name
-    "base/fixed_point.h",
+    "base/fixed_point.cppm",
     "dsp/fixed/filter/filter_modes.h",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",

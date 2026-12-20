@@ -23,7 +23,7 @@
 // stage after advancing. So a block may lead or trail the other by one where a stage changes within a block of it, and
 // by two in a decay, where the two add.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/tables/decay_small.h"
 #include "synth/modulation/envelope.h"
 

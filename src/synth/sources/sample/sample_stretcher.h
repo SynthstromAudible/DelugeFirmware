@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "synth/sources/sample/hop_clock.h"

@@ -59,7 +59,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/dx7/mki_feedback_stack.h"

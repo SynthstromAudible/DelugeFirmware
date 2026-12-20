@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/dx7/dx7_source.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "synth/sources/source.h"
 import std;
 

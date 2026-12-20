@@ -20,7 +20,6 @@
 // parameter, so that with the fixed one it is the oracle for every increment.
 #pragma once
 
-#include "base/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/osc/sine_table.h"
 #include "raw_words.h"

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/osc/supersaw.h"          // deluge::dsp::fixed::Supersaw
 #include "synth/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
 #include "synth/sources/source.h"

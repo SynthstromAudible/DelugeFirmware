@@ -22,7 +22,6 @@
 // cutoff and resonance range, the saturator switches at the reference's resonances, and every switch between bypass,
 // tanh and the antialiased tanh carries the state.
 
-#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/mode.h"
 #include "dsp/fixed/filter/high_pass_ladder.h"

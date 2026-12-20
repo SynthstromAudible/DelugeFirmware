@@ -23,9 +23,9 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/interpolation/sinc_interpolation.h"

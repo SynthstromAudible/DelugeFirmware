@@ -1,6 +1,6 @@
 # Fixed-point formats and operations
 
-The Deluge instrument computes in fixed point. `src/base/fixed_point.h` gives each value a type that
+The Deluge instrument computes in fixed point. `src/base/fixed_point.cppm` (the module `deluge.base.fixed_point`) gives each value a type that
 carries its format, and gives each operation a name that states its overflow and rounding. This page covers the
 notation, how to choose an operation, the Cortex-A9 instructions behind them, and the rules at the edges.
 
@@ -103,7 +103,7 @@ they compile to their instruction under any inliner, the probes' included.
 ### The high-word multiplies are asm
 
 `src/base/high_word_asm.h` holds `smmul`, `smmulr`, `smmla`, `smmlar`, `smmls` and `smmlsr` as inline
-asm, the one implementation behind both `detail/raw_ops.h`'s raw helpers and, at run time on ARM, `fixed_point.h`'s
+asm, the one implementation behind both `bench/raw_ops.h`'s raw helpers and, at run time on ARM, `deluge.base.fixed_point`'s
 `mul` family. Moving a kernel from the helpers to the types therefore leaves its instructions as they were. The portable
 C bodies are the constant-evaluated and host forms.
 

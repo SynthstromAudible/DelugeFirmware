@@ -18,7 +18,7 @@
 // kernel it replaced: each sample's bytes masked from the 32-bit read ending at its top byte, for every byte depth,
 // start byte, direction and layout, across runs that end mid-quad.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 
 #include "dsp/fixed/noise/cong.h"

@@ -17,9 +17,9 @@
 // The component framework steps kernels written over Q<31>: each typed kernel here renders, through Mono, Linked and
 // Stereo, what its arithmetic run by hand on the raw words renders, bit for bit, for every block length a loop splits
 // differently (whole vectors, chained groups, a partial last vector).
-#include "base/fixed_point.h"
 #include "dsp/core/concepts.h"
 #include "dsp/core/fixed_point_lanes.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/frame.h"
 #include "dsp/core/kernel.h"

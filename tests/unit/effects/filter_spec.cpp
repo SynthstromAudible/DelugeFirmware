@@ -19,8 +19,8 @@
 // modes reaching the set, the parallel route with the high-pass fading in, and the volume compensation, each case from
 // a fresh filter with the synth-wide noise generator seeded the same.
 
-#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "effects/filter.h"
 #include "effects/master_chain.h"

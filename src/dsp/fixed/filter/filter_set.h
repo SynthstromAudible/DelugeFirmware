@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/filter/fade_in.h"

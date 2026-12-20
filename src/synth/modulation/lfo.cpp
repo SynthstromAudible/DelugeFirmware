@@ -1,5 +1,5 @@
 #include "synth/modulation/lfo.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "synth/modulation/lfo_state.h"
 #include "synth/types/lfo_type.h"
 

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/envelope/curve.h"
 #include "dsp/fixed/envelope/stage.h"
 #include "synth/modulation/envelope_state.h"

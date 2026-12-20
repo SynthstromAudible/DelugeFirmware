@@ -30,8 +30,8 @@ import std.compat;
 /// @brief The raw word arithmetic of the independent references (the bench's reference chains and the specs'
 /// reference models), which the typed operations are checked against: the A9's high-word multiplies,
 /// multiply-accumulates and saturating ops (one instruction each on ARM, with exact portable twins elsewhere), and the
-/// shift-and-saturate helpers built on them. Written apart from fixed_point.h's operations, so that the checks compare
-/// two implementations; it shares only the instruction wrappers of high_word_asm.h. Not for new code.
+/// shift-and-saturate helpers built on them. Written apart from deluge.base.fixed_point's operations, so that the
+/// checks compare two implementations; it shares only the instruction wrappers of high_word_asm.h. Not for new code.
 
 namespace deluge::bench::raw {
 
@@ -41,45 +41,46 @@ namespace deluge::bench::raw {
 	return std::countl_zero(input);
 }
 
-// The ARM instructions, where the core has the DSP extension (as fixed_point.h guards them); portable twins below
+// The ARM instructions, where the core has the DSP extension (as deluge.base.fixed_point guards them); portable twins
+// below
 #ifdef __ARM_FEATURE_DSP
 /// This multiplies two numbers in signed Q31 fixed point as if they were q32, so the return value is half what it
 /// should be. Use this when several corrective shifts can be accumulated and then combined
 [[gnu::always_inline]] inline int32_t multiply_32x32_rshift32(int32_t a, int32_t b) {
-	return deluge::dsp::detail::arm::smmul(a, b);
+	return deluge::base::detail::arm::smmul(a, b);
 }
 
 /// This multiplies two numbers in signed Q31 fixed point and rounds the result
 [[gnu::always_inline]] inline int32_t multiply_32x32_rshift32_rounded(int32_t a, int32_t b) {
-	return deluge::dsp::detail::arm::smmulr(a, b);
+	return deluge::base::detail::arm::smmulr(a, b);
 }
 
 /// This multiplies two numbers in signed Q31 fixed point, returning the result in q31. This is more useful for readable
 /// multiplies
 [[gnu::always_inline]] inline int32_t q31_mult(int32_t a, int32_t b) {
-	return deluge::dsp::detail::arm::smmul(a, b) * 2;
+	return deluge::base::detail::arm::smmul(a, b) * 2;
 }
 
 /// This multiplies a number in q31 by a number in q32 (e.g. unsigned, 2^32 representing one), returning a scaled value
 /// a
 [[gnu::always_inline]] inline int32_t q31t_rescale(int32_t a, uint32_t proportion) {
 	// The same bits as the uint32: smmul reads them as signed
-	return deluge::dsp::detail::arm::smmul(a, static_cast<int32_t>(proportion));
+	return deluge::base::detail::arm::smmul(a, static_cast<int32_t>(proportion));
 }
 
 /// Multiplies A and B, adds to sum, and returns output
 [[gnu::always_inline]] inline int32_t multiply_accumulate_32x32_rshift32_rounded(int32_t sum, int32_t a, int32_t b) {
-	return deluge::dsp::detail::arm::smmlar(sum, a, b);
+	return deluge::base::detail::arm::smmlar(sum, a, b);
 }
 
 /// Multiplies A and B, adds to sum, and returns output
 [[gnu::always_inline]] inline int32_t multiply_accumulate_32x32_rshift32(int32_t sum, int32_t a, int32_t b) {
-	return deluge::dsp::detail::arm::smmla(sum, a, b);
+	return deluge::base::detail::arm::smmla(sum, a, b);
 }
 
 /// Multiplies A and B, subtracts from sum, and returns output
 [[gnu::always_inline]] inline int32_t multiply_subtract_32x32_rshift32_rounded(int32_t sum, int32_t a, int32_t b) {
-	return deluge::dsp::detail::arm::smmlsr(sum, a, b);
+	return deluge::base::detail::arm::smmlsr(sum, a, b);
 }
 
 /// computes limit((val >> rshift), 2**bits)

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "modulation/params/param.h" // the pitch-adjust params, GLOBAL_DELAY_RATE
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"

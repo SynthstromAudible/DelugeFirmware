@@ -53,8 +53,8 @@
 #include "project/slot_writer.h"
 #include "project/song.h"
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"

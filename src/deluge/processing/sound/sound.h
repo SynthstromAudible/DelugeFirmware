@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
 #include "base/function_ref.h"
 #include "board_layout.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "effects/state.h"
 #include "modulation/knob_target.h"
 #include "processing/players/param_reads.h"

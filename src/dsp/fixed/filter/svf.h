@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/fixed/filter/filter_modes.h"

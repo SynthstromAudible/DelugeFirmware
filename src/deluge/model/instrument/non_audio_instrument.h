@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
 #include "modulation/arpeggiator.h"

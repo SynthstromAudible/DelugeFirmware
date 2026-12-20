@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
 #include "dsp/core/control.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/dx7/lfo.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/patch.h"

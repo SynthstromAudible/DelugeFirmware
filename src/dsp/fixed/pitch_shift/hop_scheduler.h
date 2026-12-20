@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/noise/cong.h"

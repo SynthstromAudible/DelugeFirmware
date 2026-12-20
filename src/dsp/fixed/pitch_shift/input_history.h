@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/pitch_shift/limits.h" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude, kNumMovingAverages

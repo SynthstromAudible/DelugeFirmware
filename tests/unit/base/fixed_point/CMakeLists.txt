@@ -1,4 +1,4 @@
-# The fixed-point operations (src/base/fixed_point.h) on the A9 itself, so the ARM tree alone builds this directory: every
+# The fixed-point operations (src/base/fixed_point.cppm) on the A9 itself, so the ARM tree alone builds this directory: every
 # fixed-point operation (and its portable twin) must match the A9 instruction it stands for (fixed_point_isa_spec.cpp),
 # and must compile, at the shipping image's codegen flags, to the instruction its comment names (the probe below).
 deluge_specs_driver(fixed_point_isa_specs TREES arm NEON
@@ -25,7 +25,7 @@ foreach(_mode arm thumb)
   add_library(fixed_point_probe_${_mode} OBJECT fixed_point_probe.cpp)
   target_include_directories(fixed_point_probe_${_mode} PRIVATE ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src)
   # The vector probes: this target has a real <arm_neon.h>, so argon needs nothing more.
-  target_link_libraries(fixed_point_probe_${_mode} PRIVATE argon)
+  target_link_libraries(fixed_point_probe_${_mode} PRIVATE argon deluge_base_modules)
   target_compile_options(fixed_point_probe_${_mode} PRIVATE ${_fixed_point_probe_options} -m${_mode})
   set_target_properties(fixed_point_probe_${_mode} PROPERTIES POSITION_INDEPENDENT_CODE OFF)
 endforeach()

@@ -20,7 +20,7 @@
 // switched flat and back mid-run; then a flat band's memory holding still, and the frozen EQ's held coefficients shown
 // to be dead (a clone given them renders as a fresh one), which is why the kernel holds none.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/filter/shelf_pair.h"
 

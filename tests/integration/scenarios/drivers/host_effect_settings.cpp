@@ -7,8 +7,8 @@
 // Prints `HOST-EFFECTS OK=<n> FAIL=<n>` and each failure as `HOST-EFFECTS-FAIL <song> <owner> <path> <value>: <why>`.
 // Exit: 0 every check holds; 1 the file does not load; 2 usage/IO; 3 a check fails.
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "effects/mod_fx.h"
 #include "effects/plugin.h"

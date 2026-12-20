@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
 #include <argon.hpp>
 #include <argon/vectorize/for_each.hpp>

@@ -21,7 +21,7 @@
 // waveRenderingFunctionGeneral on the real band-limited tables is the golden harness's job.
 
 #include "base/constexpr_for.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include "dsp/fixed/osc/table_oscillator.h"

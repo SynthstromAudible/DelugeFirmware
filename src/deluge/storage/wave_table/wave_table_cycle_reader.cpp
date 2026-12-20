@@ -16,10 +16,10 @@
  */
 
 #include "storage/wave_table/wave_table_cycle_reader.h"
-#include "base/fixed_point.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/wavetable/band_builder.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"

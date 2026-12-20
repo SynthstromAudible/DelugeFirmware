@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
 #include "dsp/core/concepts.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/phasor.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/sync/sync_windower.h" // Resetter, SyncWindower

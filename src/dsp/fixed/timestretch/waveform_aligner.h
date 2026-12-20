@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/waveform_search.h"
 

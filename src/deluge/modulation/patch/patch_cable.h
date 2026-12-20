@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "instruments/classic/cables.h"
 #include "modulation/automation/auto_param.h"
 #include "project/param_automation.h"

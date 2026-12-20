@@ -1,4 +1,4 @@
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "effects/filter_slots.h"
 #include "effects/words.h"

@@ -25,8 +25,8 @@
 
 #include "dsp/core/pack.h"
 
-#include "base/fixed_point.h"
 #include "dsp/core/fixed_point_lanes.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/frame.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/filter/one_pole.h"

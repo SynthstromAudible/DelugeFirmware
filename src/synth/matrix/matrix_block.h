@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "modulation/params/param.h" // params::kNumParams
 #include "synth/matrix/program.h"
 #include "synth/modulation/cable.h"

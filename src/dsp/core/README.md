@@ -3,7 +3,7 @@
 The DSP library's shared layer: what both backends (`fixed/`, the q31 kernels, and `float/`, the f32 kernels) are
 written in and run by.
 
-- **Vocabulary.** The fixed-point formats (`fixed_point.h`: `Q<F>`, `UQ<F>` and their typed operations, each naming
+- **Vocabulary.** The fixed-point formats (`deluge.base.fixed_point`, here through `fixed_point_names.h`: `Q<F>`, `UQ<F>` and their typed operations, each naming
   its overflow and rounding), the samples (`sample.h`), the block spans (`types.h`: `Buffer`, `Signal`), stereo
   frames (`stereo_sample.h`) and the seam to the app's raw `int32_t` buffers (`buffer_view.h`).
 - **The kernel framework** (`kernel.h`, `mode.h`, `concepts.h`). A kernel is a plain struct of Settings,

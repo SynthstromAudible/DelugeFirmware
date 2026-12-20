@@ -9,7 +9,7 @@ Counts per C/C++ file under src/, comments excluded:
 - an include of arm_neon.h or arm_neon_shim.h;
 - a NEON intrinsic call (vaddq_s32(...), vld3_u8(...), vcombine_f32(...), ...);
 - a NEON vector type (int32x4_t, uint8x16x3_t, float32x2_t, ...), but not the 32-bit ACLE SIMD32 types (int8x4_t,
-  uint8x4_t, int16x2_t, uint16x2_t), which are core-register types fixed_point.h uses for the DSP instructions;
+  uint8x4_t, int16x2_t, uint16x2_t), which are core-register types fixed_point.cppm uses for the DSP instructions;
 - inline asm with a NEON register operand (a "w" constraint: "+w", "=w", "w"), the register barrier Argon's
   Opaque() is for;
 - a GCC NEON builtin call (__builtin_neon_...) and a GNU or Clang vector type (vector_size, neon_vector_type).

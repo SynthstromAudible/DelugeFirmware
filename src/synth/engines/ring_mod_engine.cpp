@@ -16,7 +16,7 @@
  */
 
 #include "synth/engines/ring_mod_engine.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h" // make_block_controls
 #include "synth/engines/dual_source_engine.h"

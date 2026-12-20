@@ -19,7 +19,6 @@
 // begun and ended as its owner hands the tape over, with a counting allocator over two static blocks: each workload as
 // recorded; a failed allocation; a second begin while one plays; and each tape freed once.
 
-#include "base/fixed_point.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "effects/mod_fx.h"
 #include "effects/state.h"

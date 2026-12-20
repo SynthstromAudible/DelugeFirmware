@@ -23,8 +23,8 @@
 #include "model/sample/pitch_results.h"
 import std.compat;
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "model/sample/sample_length_sentinel.h"
 #include "model/sample/sample_perc_cache_zone.h"
 #include "storage/audio/audio_file.h"

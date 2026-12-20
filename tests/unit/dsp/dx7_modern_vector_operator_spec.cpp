@@ -3,7 +3,6 @@
 // the asm itself sample by sample. Then the held state against the scalar operator, vcvt's conversion rule and the
 // polynomial's constants.
 
-#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/modern_vector_operator.h"

@@ -18,7 +18,7 @@
 // fixed::Strike: when it fires, its pedestal and decay, retriggers and block edges; against an exact model of MI's
 // Excitation at full precision, and against MI's own Excitation truncated to MI's 16-bit word.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/envelope/strike.h"

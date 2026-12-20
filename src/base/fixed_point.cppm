@@ -15,9 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
+module;
 
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
@@ -33,13 +31,15 @@ import std.compat;
 /// `Fixed<S, F>` stores a value as `S` holding value × 2^F. There are no arithmetic operators: every operation names
 /// its overflow policy (`_wrap`, `_sat`, `_clamp_then_shift`) and rounding (`_floor`, `_round`, `_r`), and a format
 /// change is either a reformat (`as_*`: same value, new format) or a scale (`scale_*`: same format, new value). Each
-/// operation compiles to the Cortex-A9 instruction its comment names; tests/unit/dsp/core checks that.
+/// operation compiles to the Cortex-A9 instruction its comment names; tests/unit/base/fixed_point checks that.
 ///
 /// Every operation is always_inline and written with builtins, comparisons and constexpr constants, so that it compiles
 /// to its instruction under any inliner, the codegen probes' -fno-inline-functions included.
+export module deluge.base.fixed_point;
 
-namespace deluge::dsp {
+import std.compat;
 
+export namespace deluge::base {
 /// @brief A fixed-point number: storage @p S holds the value × 2^@p F.
 /// @tparam S the storage integer.
 /// @tparam F fractional bits, 0 to the storage's value bits (31 for int32, 32 for uint32).
@@ -153,8 +153,9 @@ public:
 private:
 	std::uint32_t raw_;
 };
+} // namespace deluge::base
 
-namespace detail {
+namespace deluge::base::detail {
 
 /// Never defined: a constant out of range calls it, and a call to a non-constexpr function fails constant evaluation.
 void constant_out_of_range();
@@ -185,8 +186,9 @@ consteval T constant(double value) {
 	return T::from_raw(static_cast<S>(whole));
 }
 
-} // namespace detail
+} // namespace deluge::base::detail
 
+export namespace deluge::base {
 /// @brief A Q<F> constant from a literal: `q<31>(0.5)`. Out of range does not compile; use one() for Q<31>'s one.
 template <int F>
 [[nodiscard]] consteval Q<F> q(double value) {
@@ -202,15 +204,16 @@ template <int F>
 [[nodiscard]] consteval Q16<F> q16(double value) {
 	return detail::constant<Q16<F>>(value);
 }
+} // namespace deluge::base
 
-namespace detail {
+namespace deluge::base::detail {
 
-template <class S>
+export template <class S>
 [[gnu::always_inline, nodiscard]] constexpr S wrap_add(S a, S b) noexcept {
 	using U = std::make_unsigned_t<S>;
 	return static_cast<S>(static_cast<U>(static_cast<U>(a) + static_cast<U>(b)));
 }
-template <class S>
+export template <class S>
 [[gnu::always_inline, nodiscard]] constexpr S wrap_sub(S a, S b) noexcept {
 	using U = std::make_unsigned_t<S>;
 	return static_cast<S>(static_cast<U>(static_cast<U>(a) - static_cast<U>(b)));
@@ -235,7 +238,7 @@ template <class S>
 }
 
 /// The exact semantics of each ACLE path, for hosts and for constant evaluation.
-namespace portable {
+export namespace portable {
 
 [[gnu::always_inline, nodiscard]] constexpr std::int32_t qadd(std::int32_t a, std::int32_t b) noexcept {
 	return sat32(std::int64_t{a} + b);
@@ -292,8 +295,9 @@ template <class Op>
 
 } // namespace portable
 
-} // namespace detail
+} // namespace deluge::base::detail
 
+export namespace deluge::base {
 /// @brief a + b, wrapping modulo 2^bits (`add`). Defined behaviour: computed in the unsigned storage.
 template <class S, int F>
 [[gnu::always_inline, nodiscard]] constexpr Fixed<S, F> add_wrap(Fixed<S, F> a, Fixed<S, F> b) noexcept {
@@ -453,8 +457,9 @@ template <int F>
 	return Q16x2<F>::from_raw(detail::portable::lanes16(
 	    a.raw(), b.raw(), [](std::int16_t x, std::int16_t y) { return static_cast<std::int16_t>((x + y) >> 1); }));
 }
+} // namespace deluge::base
 
-namespace detail {
+namespace deluge::base::detail {
 
 [[gnu::always_inline, nodiscard]] constexpr std::int32_t high_word(std::int32_t a, std::int32_t b) noexcept {
 #ifdef __arm__
@@ -473,16 +478,17 @@ namespace detail {
 	return static_cast<std::int32_t>((std::int64_t{a} * b + 0x80000000LL) >> 32);
 }
 /// (a × b16) >> 16, b16 the low half of @p b sign-extended: smulwb.
-[[gnu::always_inline, nodiscard]] constexpr std::int32_t mul_word_half(std::int32_t a, std::int16_t b) noexcept {
+export [[gnu::always_inline, nodiscard]] constexpr std::int32_t mul_word_half(std::int32_t a, std::int16_t b) noexcept {
 	return static_cast<std::int32_t>((std::int64_t{a} * b) >> 16);
 }
-[[gnu::always_inline, nodiscard]] constexpr std::int32_t lane_product(std::uint32_t a, std::uint32_t b,
-                                                                      int shift) noexcept {
+export [[gnu::always_inline, nodiscard]] constexpr std::int32_t lane_product(std::uint32_t a, std::uint32_t b,
+                                                                             int shift) noexcept {
 	return std::int32_t{static_cast<std::int16_t>(a >> shift)} * static_cast<std::int16_t>(b >> shift);
 }
 
-} // namespace detail
+} // namespace deluge::base::detail
 
+export namespace deluge::base {
 /// @brief The high word of a × b, truncated: Q<A> × Q<B> → Q<A+B−32> (`smmul`). Q31 × Q31 gives Q30.
 /// @note For this family (mul, mul_r, mla, mla_r, mls, mls_r), at run time on ARM this is the asm in
 /// high_word_asm.h, which the loop vectorizer leaves alone; the portable body is the constant-evaluated and host form.
@@ -691,8 +697,9 @@ requires(sizeof(typename To::storage_type) == sizeof(S))
 [[gnu::always_inline, nodiscard]] constexpr To reinterpret_bits(Fixed<S, F> x) noexcept {
 	return To::from_raw(static_cast<To::storage_type>(x.raw()));
 }
+} // namespace deluge::base
 
-namespace detail {
+namespace deluge::base::detail {
 
 /// The storage's bit count: a shift by it or more is undefined.
 template <class S>
@@ -704,7 +711,7 @@ template <class To, class S, int F>
 concept narrowing = std::is_same_v<typename To::storage_type, S> && (To::kFractionalBits < F)
                     && (F - To::kFractionalBits < kStorageBits<S>);
 /// A shift amount that leaves at least one bit of @p S.
-template <int N, class S>
+export template <int N, class S>
 concept shift_amount = N >= 1 && N < std::numeric_limits<std::make_unsigned_t<S>>::digits;
 
 /// floor(x / 2^n) + bit (n − 1) of x: round half up, without ever forming x + 2^(n−1).
@@ -736,8 +743,9 @@ template <int N>
 	}
 }
 
-} // namespace detail
+} // namespace deluge::base::detail
 
+export namespace deluge::base {
 /// @brief Same value, more fractional bits; bits shifted out of the top wrap (`lsl`).
 template <class To, class S, int F>
 requires detail::widening<To, S, F>
@@ -899,8 +907,9 @@ template <int F>
 [[gnu::always_inline, nodiscard]] constexpr Q<F + 16> from_q16(Q16<F> x) noexcept {
 	return Q<F + 16>::from_raw(detail::wrap_shl(std::int32_t{x.raw()}, 16));
 }
+} // namespace deluge::base
 
-namespace detail::portable {
+export namespace deluge::base::detail::portable {
 
 /// 2^F, exact in double for every F up to 32.
 template <int F>
@@ -931,8 +940,9 @@ template <int F>
 	return static_cast<float>(static_cast<double>(raw) / scale_of<F>());
 }
 
-} // namespace detail::portable
+} // namespace deluge::base::detail::portable
 
+export namespace deluge::base {
 /// @brief x as a float, rounded to nearest once (VFP `vcvt.f32.s32 #F`).
 template <int F>
 [[gnu::always_inline, nodiscard]] constexpr float to_float(Q<F> x) noexcept {
@@ -972,5 +982,4 @@ template <int F>
 	const double scaled = static_cast<double>(value) * detail::portable::scale_of<F>();
 	return Q<F>::from_raw(detail::portable::saturate_to_raw(scaled + (scaled >= 0.0 ? 0.5 : -0.5)));
 }
-
-} // namespace deluge::dsp
+} // namespace deluge::base

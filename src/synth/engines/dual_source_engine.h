@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/slot_engine.h"
 #include "synth/sources/source.h"

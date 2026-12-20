@@ -17,8 +17,8 @@
 
 // The reverb component (effects/reverb.h) against the reverb reference: every workload, the model hand-over,
 // settings publication, and which model renders.
-#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/reverb.h"
 

@@ -19,8 +19,8 @@
 // as an owner plays them, with a counting allocator over two static blocks: each block's frames and post-FX volume,
 // the ring following the type, a pass-through without a ring, and recovery from a failed allocation.
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "effects/mod_fx.h"
 
 #include "dsp/core/stereo_sample.h"

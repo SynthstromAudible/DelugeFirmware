@@ -20,7 +20,7 @@
 // frozen track loop, its input copied out of the ring in the two segments a wrap leaves, as the track copies it, over
 // blocks of every size read from near the ring's end so they wrap.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/mix/output_fold.h"

@@ -16,15 +16,15 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"       // Q<31>
-#include "dsp/core/stereo_sample.h" // StereoSample
+#include "dsp/core/fixed_point_names.h" // Q<31>
+#include "dsp/core/stereo_sample.h"     // StereoSample
 import std;
 
 /// @file
 /// @brief The signal vocabulary for the DSP library components: samples, blocks, stereo.
 ///
 /// A @ref Buffer is a writable block a component fills; a @ref Signal is a read-only
-/// block it consumes. The fixed-point backend's sample is Q<31> (fixed_point.h): layout-compatible with the
+/// block it consumes. The fixed-point backend's sample is Q<31> (deluge.base.fixed_point): layout-compatible with the
 /// app's int32 buffers, which buffer_view.h views as it. The float backend's is @ref f32. Stereo blocks are spans of
 /// @ref StereoSample frames.
 namespace deluge::dsp {

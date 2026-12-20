@@ -26,7 +26,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "filter_workloads.h"
 #include "raw_frame.h"

@@ -1,6 +1,6 @@
 // The Freeverb kernel (dsp/fixed/reverb/freeverb.h) against the reverb reference over every Freeverb workload.
-#include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/reverb/freeverb.h"

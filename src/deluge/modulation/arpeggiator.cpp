@@ -17,8 +17,8 @@
 
 #include "modulation/arpeggiator.h"
 #include "arp/params.h"
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"

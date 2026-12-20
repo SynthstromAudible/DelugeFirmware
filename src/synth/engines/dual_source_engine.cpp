@@ -17,7 +17,7 @@
 
 #include "synth/engines/dual_source_engine.h"
 #include "base/divide.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h"

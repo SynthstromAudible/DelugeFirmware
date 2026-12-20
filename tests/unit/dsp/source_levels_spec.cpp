@@ -16,7 +16,7 @@
  */
 
 // The source levels' de-zipper: when a block's levels jump instead of ramping, and the filter gain it remembers.
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "synth/engines/source_levels.h"
 #include "synth/modulation/envelope_state.h"
 

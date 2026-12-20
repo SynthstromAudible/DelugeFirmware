@@ -17,7 +17,7 @@
 
 #include "effects/settings.h"
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "plugin/settings.h"

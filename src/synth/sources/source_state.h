@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "plugin/types/interpolation_mode.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/types/sample_repeat_mode.h"

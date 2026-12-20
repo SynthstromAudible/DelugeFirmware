@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "synth/sources/input/audio_input_port.h"

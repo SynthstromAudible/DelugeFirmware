@@ -21,7 +21,6 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/sample_read/gather.h"
 
-#include "base/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/interpolation/interpolator.h"
 #include "dsp/fixed/noise/cong.h"

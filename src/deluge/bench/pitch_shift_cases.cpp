@@ -23,10 +23,10 @@
 
 #include "bench/cases.h"
 
-#include "base/fixed_point.h"
 #include "base/int_limits.h"
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/read_head.h"
 #include "model/sample/sample.h"

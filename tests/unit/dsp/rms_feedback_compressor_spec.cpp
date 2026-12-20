@@ -24,8 +24,8 @@
 // reference (reference_compressor.h) bit for bit: each block's output and gain reduction, and the whole `view()` after
 // every block, reset blocks included.
 
-#include "base/fixed_point.h"
 #include "compressor_workloads.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"

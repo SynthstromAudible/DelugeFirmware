@@ -19,7 +19,7 @@
 // records (R1 to R6), and by hand: a frame straddling two chunks, a level copy at its chunk's end, R1's and R2's
 // quirks and the walk's bound.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 

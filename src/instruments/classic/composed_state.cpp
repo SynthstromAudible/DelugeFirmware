@@ -16,7 +16,6 @@
  */
 
 #include "instruments/classic/composed_state.h"
-#include "base/fixed_point.h"
 #include "instruments/classic/flat_layout.h"
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
@@ -27,6 +26,7 @@
 #include "synth/modulation/lfo_state.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/source_state.h"
+import deluge.base.fixed_point;
 
 import std.compat;
 
@@ -35,7 +35,7 @@ namespace deluge::instruments::classic {
 // The flat record and the synth config carry the phase as the file's 32-bit word; the composed state holds it typed,
 // so the crossing is here and in phase_word.
 synth::Retrigger retrigger_of_word(uint32_t phase) {
-	return phase == kFreeRunningPhase ? synth::Retrigger{} : synth::Retrigger{dsp::UQ<32>::from_raw(phase)};
+	return phase == kFreeRunningPhase ? synth::Retrigger{} : synth::Retrigger{base::UQ<32>::from_raw(phase)};
 }
 
 namespace {

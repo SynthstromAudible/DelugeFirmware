@@ -1,4 +1,4 @@
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/voice/param_view.h"

@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "base/fixed_point.h"
 #include "dsp/core/concepts.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/frame.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"

@@ -38,7 +38,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/vca/pan.h"
 #include "raw_curves.h"
 #include "raw_frame.h"

@@ -20,8 +20,8 @@
 // zeroing it. The tapes' digest at the end is left out: it hashes the whole storage, the resampled write's run-off
 // included, which nothing reads.
 
-#include "base/fixed_point.h"
 #include "delay_workloads.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 

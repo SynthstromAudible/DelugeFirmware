@@ -8,7 +8,7 @@
 // synth::Voice played on the host, with nothing of the app: notes through the kernel's lifecycle, rendered from a
 // RenderConfig, with fake ports behind its sources.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix/compiler.h"

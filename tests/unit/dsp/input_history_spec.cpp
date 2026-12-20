@@ -20,7 +20,6 @@
 // and the count after every block, the moving averages and the written test, for each channel and block length, and
 // LiveInput's once-per-block ingest and its restart when blocks are missed.
 
-#include "base/fixed_point.h"
 #include "board_config.h"
 #include "dsp/core/stereo_sample.h"
 #include "pitch_shift_workloads.h"

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/tables/release_rate.h"
 

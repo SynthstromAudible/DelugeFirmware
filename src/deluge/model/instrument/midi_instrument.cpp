@@ -16,10 +16,10 @@
  */
 
 #include "model/instrument/midi_instrument.h"
-#include "base/fixed_point.h"
 #include "base/string_format.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "io/debug/log.h"

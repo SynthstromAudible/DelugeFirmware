@@ -22,7 +22,7 @@
 /// chain's view. Sync levels are written relative to the song's tick magnitude, which the walk's plugin::CodecContext
 /// carries; the compressor's knobs as their raw words.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "effects/chain.h"
 #include "effects/settings.h"
 #include "effects/state.h"

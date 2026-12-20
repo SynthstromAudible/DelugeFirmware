@@ -2,8 +2,8 @@
 /// @brief `deluge::model::EffectsOwner` and the functions over it: what each owner kind's `effectsOwner()` names, and
 ///        how a store, a bind and a projection reach the settings and the render's copy.
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "effects/plugin.h"
 #include "effects/state.h"
 #include "effects/words.h"

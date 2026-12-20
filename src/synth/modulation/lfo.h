@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/waves.h" // square, triangle
 #include "dsp/fixed/noise/cong.h"        // the noise stream the random waves draw from

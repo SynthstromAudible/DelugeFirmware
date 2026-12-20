@@ -21,8 +21,8 @@
 // a native 128-sample tape's echoes once they come round to block frame 0, and damages those at block frame 0 on the
 // 128-sample tape resampling just below 1x (delay_frame_order_spec pins the delay line's order).
 
-#include "base/fixed_point.h"
 #include "delay_workloads.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"

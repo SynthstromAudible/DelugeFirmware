@@ -19,7 +19,6 @@
 // takes (ACLE or plain C); the portable form is the path a host and constant evaluation take. The plain-C operations
 // (the high-word multiplies, the wide and unsigned multiplies) have one form for both. All must agree bit for bit.
 
-#include "base/fixed_point.h"
 #include <arm_neon.h>
 #include <array>
 #include <bit>
@@ -28,7 +27,9 @@
 #include <cstdio>
 #include <vector>
 
-using namespace deluge::dsp;
+import deluge.base.fixed_point;
+
+using namespace deluge::base;
 
 namespace {
 

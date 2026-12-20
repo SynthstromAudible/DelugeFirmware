@@ -46,7 +46,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/fft/complex.h"

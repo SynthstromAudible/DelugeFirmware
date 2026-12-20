@@ -17,7 +17,7 @@
 
 #include "dsp/fixed/filter/filter_set.h"
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/filter/fade_in.h"
 #include "dsp/fixed/filter/filter_modes.h"

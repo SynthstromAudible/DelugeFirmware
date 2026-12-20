@@ -23,8 +23,8 @@
 #include "effects/state.h"
 #include "processing/players/param_reads.h"
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "effects/filter.h"
 #include "effects/master_chain.h"

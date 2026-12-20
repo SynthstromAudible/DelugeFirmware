@@ -18,7 +18,7 @@
 // curve_frequency: the filters' cutoff warp (filter_modes.h) against its verbatim legacy copy (reference_filters.h),
 // field by field, over every 2^16th cutoff and the edges.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/filter/filter_modes.h"
 
 #include "reference_filters.h"

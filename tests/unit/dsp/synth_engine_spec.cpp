@@ -8,7 +8,7 @@
 // The L1 engines on the host: each engine family through a voice, a source and an engine written against the
 // contracts alone, and a voice whose sound changes mode while it sounds.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "modulation/params/param.h"
 #include "synth/engines/engine.h"
 #include "synth/sources/source.h"

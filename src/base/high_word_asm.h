@@ -20,12 +20,12 @@ import std.compat;
 
 /// @file
 /// @brief The A9's high-word multiplies as inline asm: the one implementation behind detail/raw_ops.h's helpers and
-/// fixed_point.h's mul family at run time.
+/// deluge.base.fixed_point's mul family at run time.
 ///
 /// Clang has no intrinsic for them. The plain-C idiom compiles to the same instructions, but the loop vectorizer then
 /// widens loops of it into NEON that runs 3-7x slower on the A9 (docs/dev/fixed_point.md). The asm is opaque to it.
 #ifdef __arm__
-namespace deluge::dsp::detail::arm {
+namespace deluge::base::detail::arm {
 
 /// @brief The high word of a × b, truncated (`smmul`).
 [[gnu::always_inline]] inline std::int32_t smmul(std::int32_t a, std::int32_t b) {
@@ -64,5 +64,5 @@ namespace deluge::dsp::detail::arm {
 	return out;
 }
 
-} // namespace deluge::dsp::detail::arm
+} // namespace deluge::base::detail::arm
 #endif

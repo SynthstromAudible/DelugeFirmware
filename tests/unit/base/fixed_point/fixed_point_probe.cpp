@@ -18,8 +18,8 @@
 // the shipping image's codegen flags, once as ARM and once as Thumb-2 (the app's TUs are Thumb; the DSP library's are
 // ARM).
 
-#include "base/fixed_point.h"
 #include "dsp/core/fixed_point_lanes.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
 #include <cstddef>
 #include <cstdint>

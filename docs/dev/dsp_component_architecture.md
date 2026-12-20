@@ -49,7 +49,7 @@ struct StereoSample { q31 l, r; };                     // one interleaved frame
   namespaces (`fixed::sine`, `fixed::TableOscillator`, ...).
 - The sample type at component interfaces is **`q31` (= `int32_t`)**, so app
   buffers pass straight in, until the fixed-point rollout types it as `Q<31>`
-  (`core/fixed_point.h`; see [fixed_point.md](fixed_point.md)).
+  (`deluge.base.fixed_point`, `src/base/fixed_point.cppm`; see [fixed_point.md](fixed_point.md)).
 - `types.h` includes no Argon, so code that names only block types (the effects
   library, for one) needs no Argon on its include path. The SIMD stereo form,
   `StereoVector`, lives in `core/stereo_vector.h`.
@@ -2146,7 +2146,7 @@ These are the reference blocks that later rewrites compose rather than re-derive
   compressor's `BLEND` step writes the same arithmetic with the dry level taken once per configure, pointing at it.
   `FULL_WET` returns the wet sample unchanged, because the blend at `Q<31>::max()` is not an identity.
 - **`wrapping_add` / `wrapping_sub`** (`core/wrapping.h`): raw-word add and subtract with two's-complement wrap,
-  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`core/fixed_point.h`).
+  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`).
 - **The tables** (`tables/`): `kSineSmall` (one turn of sine, Q15, 257 entries with the wrap) and `kDecaySmall4` /
   `kDecaySmall8` (the decay curves, UQ16), `constexpr` arrays the DSP library owns. The control-rate sine, the real DFT, the
   sine band and the decay lookups read them.
@@ -2596,7 +2596,7 @@ gates:
   has `Settings`, `Coefficients` and `State`, not the legacy class's members and
   verbs.
 - Are constants and bit-exactness quirks named?
-- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`core/fixed_point.h`, and their
+- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`, and their
   `QVec` forms in `core/fixed_point_neon.h`), or `wrapping_add` / `wrapping_sub` (`core/wrapping.h`) on raw words, because
   signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling back from Q30, a
   feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.

@@ -21,7 +21,6 @@
 // scheduler's records (hop_scheduler_records.h; `./dbt test --update unit` re-records them), and on every block the
 // segments must tile the block and no head may pass now, the frame not yet written (Q14).
 
-#include "base/fixed_point.h"
 #include "board_config.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"

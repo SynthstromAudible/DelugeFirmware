@@ -13,8 +13,8 @@
 /// (`tests/ui-scripts/shell/menu_submenu_horizontal.txt`) opens; this file's local tree is the
 /// toolkit-level counterpart `unit/ui/widgets/columns_spec.cpp` already established the pattern for.
 
-#include "base/fixed_point.h"
 #include "base/notify/dirty_set.h"
+#include "dsp/core/fixed_point_names.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"

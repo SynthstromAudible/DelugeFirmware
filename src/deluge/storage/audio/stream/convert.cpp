@@ -1,5 +1,5 @@
 #include "storage/audio/stream/convert.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "storage/audio/audio_file_format.h"
 #include "util/audio_format_helpers.h"
 import std.compat;

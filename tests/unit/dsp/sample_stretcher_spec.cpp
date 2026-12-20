@@ -19,7 +19,7 @@
 // head phase, its hops in hopEnd's order, its failed hops (S4), its end past the waveform (B6), its restart (S5), its
 // reservations, its lent cache tails, its end from any phase, a saturated ratio, and its exit (E1).
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/cache_tail.h"

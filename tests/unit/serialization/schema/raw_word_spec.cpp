@@ -1,7 +1,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/raw_word.h"
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/report.h"

@@ -16,7 +16,7 @@
  */
 
 #include "synth/voice/voice.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/curves/exp_curve.h"

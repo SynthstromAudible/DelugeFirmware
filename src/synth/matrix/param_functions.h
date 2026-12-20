@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 import std.compat;
 
 /// @brief An exponential-family param's final value: the release-rate table for envelope decays and releases, the

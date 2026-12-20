@@ -16,7 +16,7 @@
  */
 
 #include "dsp/fixed/wavetable/band_builder.h"
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/magnitude.h"
 #include "dsp/fixed/fft/real_dft.h"

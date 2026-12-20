@@ -19,7 +19,7 @@
 /// @file
 /// @brief A synced LFO's arithmetic: its phase increment, its period in ticks, and the phase a resync moves it to.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "plugin/types/sync.h"
 
 import std.compat;

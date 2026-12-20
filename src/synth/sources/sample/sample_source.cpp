@@ -16,8 +16,8 @@
  */
 
 #include "synth/sources/sample/sample_source.h"
-#include "base/fixed_point.h"
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/interpolation/limits.h"
 #include "dsp/fixed/sample_format.h"
 #include "synth/sources/sample/stretch_ratio.h"

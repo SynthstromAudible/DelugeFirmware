@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/step_traits.h"
 #include <argon.hpp>
 #include <argon/vectorize/first_n.hpp>
@@ -345,20 +345,20 @@ requires std::is_same_v<typename FixedVec<Lane, 4>::register_type, Argon<std::in
 
 /// @brief x × 2^N per lane in the same format, wrapping (`vshl.i32 #N`).
 template <int N, int F>
-requires detail::shift_amount<N, std::int32_t>
+requires base::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> scale_shl_wrap(QVec<F> x) noexcept {
 	return QVec<F>::from_raw(vshlq_n_s32(x.raw(), N));
 }
 /// @brief x / 2^N per lane in the same format, rounding toward −∞ (`vshr.s32 #N`).
 template <int N, int F>
-requires detail::shift_amount<N, std::int32_t>
+requires base::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> scale_shr_floor(QVec<F> x) noexcept {
 	return QVec<F>::from_raw(vshrq_n_s32(x.raw(), N));
 }
 
 /// @brief acc + x / 2^N per lane in the same format: the shift rounds toward −∞, the add wraps (`vsra.s32 #N`).
 template <int N, int F>
-requires detail::shift_amount<N, std::int32_t>
+requires base::detail::shift_amount<N, std::int32_t>
 [[gnu::always_inline, nodiscard]] inline QVec<F> add_scale_shr_floor(QVec<F> acc, QVec<F> x) noexcept {
 	return QVec<F>::from_raw(vsraq_n_s32(acc.raw(), x.raw(), N));
 }

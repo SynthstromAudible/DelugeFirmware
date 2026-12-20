@@ -17,7 +17,6 @@
 
 // exp_curve: the exponential curve every param is shaped by — a preset scaled by 2^(adjustment / 2^26 + 2).
 
-#include "base/fixed_point.h"
 #include "curves_reference.h"
 #include "dsp/fixed/curves/exp_curve.h"
 #include "raw_curves.h"

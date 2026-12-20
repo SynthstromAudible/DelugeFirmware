@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "synth/sources/sample/perc_fill.h"

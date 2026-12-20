@@ -19,7 +19,7 @@
 // stretcher's records: each ramp's step (X1) over the goldens and a sweep of frame counts, and each segment's head
 // gains (X2) over the goldens.
 
-#include "base/fixed_point.h"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 
 #include "time_stretcher_records.h"

@@ -16,10 +16,10 @@
  */
 
 #include "processing/audio_output.h"
-#include "base/fixed_point.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/mix/track_monitor.h"
