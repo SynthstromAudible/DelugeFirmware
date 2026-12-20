@@ -161,6 +161,16 @@ abi_layout!(deluge_storage_stream::DelugeSampleStreamGeometry => DelugeSampleStr
 
 // --- Header values copied by hand ---
 
+// The event stream's reserved sites, which the writer numbers by hand.
+abi_const!(
+    crate::trace::writer::site::HEARTBEAT => DELUGE_EVENTS_SITE_HEARTBEAT,
+    crate::trace::writer::site::DROP => DELUGE_EVENTS_SITE_DROP,
+    crate::trace::writer::site::RUST_LOG => DELUGE_EVENTS_SITE_RUST_LOG,
+    crate::trace::writer::site::PANIC => DELUGE_EVENTS_SITE_PANIC,
+    crate::trace::writer::site::TEXT => DELUGE_EVENTS_SITE_TEXT,
+    crate::trace::writer::site::BACKTRACE => DELUGE_EVENTS_SITE_BACKTRACE,
+);
+
 abi_const!(
     deluge_storage_sample_fill::DELUGE_OK => DelugeStatus_DELUGE_OK,
     deluge_storage_sample_fill::DELUGE_ERR_PARAM => DelugeStatus_DELUGE_ERR_PARAM,

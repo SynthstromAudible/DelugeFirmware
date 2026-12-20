@@ -90,12 +90,13 @@ deluge_library_warnings(deluge_base_log)
 
 # deluge_base_contract — deluge.base.contract: expects, ensures, check, fail and audit, and the violation path
 # (deluge_base_contract.h). Host builds (DELUGE_LOG_HOST_SINK) render a violation and abort, or throw it to a spec;
-# the device image writes its frame, runs the halt hook and halts.
+# the device image writes its frame, runs the halt hook and halts. Each writes the call chain after it (backtrace.cpp).
 option(DELUGE_CONTRACT_AUDIT_DEVICE "Compile contract::audit checks into RelWithDebInfo and Release images" OFF)
 add_library(deluge_base_contract STATIC)
 target_sources(deluge_base_contract PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     contract.cppm
 )
+target_sources(deluge_base_contract PRIVATE contract/backtrace.cpp)
 target_include_directories(deluge_base_contract PUBLIC ${CMAKE_CURRENT_LIST_DIR}/contract/include)
 target_link_libraries(deluge_base_contract PUBLIC deluge_base_site)
 target_compile_features(deluge_base_contract PUBLIC cxx_std_23)
@@ -107,6 +108,21 @@ if(DELUGE_LOG_HOST_SINK)
   target_compile_definitions(deluge_base_contract PRIVATE
     DELUGE_CONTRACT_RENDERER=$<TARGET_EXISTS:deluge_events_c>)
   target_link_libraries(deluge_base_contract PUBLIC $<TARGET_NAME_IF_EXISTS:deluge_events_c>)
+  # A host abort prints its trace symbolized through std::stacktrace, where the standard library has it (libstdc++'s
+  # needs stdc++exp); elsewhere it prints the unwinder's PCs.
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_LIBRARIES stdc++exp)
+  set(CMAKE_REQUIRED_FLAGS -std=c++23)
+  check_cxx_source_compiles([=[
+#include <stacktrace>
+int main() { return std::stacktrace::current().empty() ? 1 : 0; }
+]=] DELUGE_HAS_STACKTRACE)
+  unset(CMAKE_REQUIRED_LIBRARIES)
+  unset(CMAKE_REQUIRED_FLAGS)
+  if(DELUGE_HAS_STACKTRACE)
+    target_compile_definitions(deluge_base_contract PRIVATE DELUGE_CONTRACT_STACKTRACE=1)
+    target_link_libraries(deluge_base_contract PRIVATE stdc++exp)
+  endif()
 else()
   target_sources(deluge_base_contract PRIVATE contract/violation_device.cpp)
   target_compile_definitions(deluge_base_contract PUBLIC DELUGE_CONTRACT_HOST=0

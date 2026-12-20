@@ -1,4 +1,5 @@
-//! Call-site locations: `llvm-symbolizer --inlining`, whose last frame for an address is the outermost, the caller.
+//! Addresses in source: `llvm-symbolizer --inlining`, which gives each address its frames innermost first, the last
+//! the function the address is in. A call site's location is that last frame; a backtrace's PC keeps them all.
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -13,10 +14,28 @@ fn program() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("llvm-symbolizer"))
 }
 
+/// One frame of an address: the function and where in the source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    pub function: String,
+    pub file: String,
+    pub line: u32,
+}
+
 /// Each address's outermost location in @p elf; empty when the symbolizer cannot run.
 pub fn locations(elf: &Path, addresses: &[u32]) -> HashMap<u32, (String, u32)> {
+    run(elf, addresses).map_or_else(HashMap::new, |out| parse(&out, addresses))
+}
+
+/// Each address's frames in @p elf, innermost first; empty when the symbolizer cannot run.
+pub fn frames(elf: &Path, addresses: &[u32]) -> HashMap<u32, Vec<Frame>> {
+    run(elf, addresses).map_or_else(HashMap::new, |out| parse_frames(&out, addresses))
+}
+
+/// llvm-symbolizer's output for @p addresses in @p elf; None when it cannot run or there is nothing to ask.
+fn run(elf: &Path, addresses: &[u32]) -> Option<String> {
     if addresses.is_empty() {
-        return HashMap::new();
+        return None;
     }
     let child = Command::new(program())
         .args(["--inlining", "--obj"])
@@ -26,7 +45,7 @@ pub fn locations(elf: &Path, addresses: &[u32]) -> HashMap<u32, (String, u32)> {
         .stderr(Stdio::null())
         .spawn();
     let Ok(mut child) = child else {
-        return HashMap::new();
+        return None;
     };
     let input: String = addresses.iter().map(|a| format!("{a:#x}\n")).collect();
     // Written from a thread while the output is read here: the symbolizer answers as it reads, so with both on this
@@ -40,10 +59,40 @@ pub fn locations(elf: &Path, addresses: &[u32]) -> HashMap<u32, (String, u32)> {
     if let Some(w) = writer {
         let _ = w.join();
     }
-    match output {
-        Ok(out) => parse(&String::from_utf8_lossy(&out.stdout), addresses),
-        Err(_) => HashMap::new(),
+    output
+        .ok()
+        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// llvm-symbolizer's output for @p addresses as each address's located frames, innermost first.
+pub fn parse_frames(output: &str, addresses: &[u32]) -> HashMap<u32, Vec<Frame>> {
+    let mut found = HashMap::new();
+    for (block, &address) in output.split("\n\n").zip(addresses) {
+        let lines: Vec<&str> = block.lines().collect();
+        let frames: Vec<Frame> = lines
+            .chunks_exact(2)
+            .filter_map(|pair| {
+                let (file, line) = location(pair[1])?;
+                Some(Frame {
+                    function: pair[0].to_string(),
+                    file,
+                    line,
+                })
+            })
+            .collect();
+        if !frames.is_empty() {
+            found.insert(address, frames);
+        }
     }
+    found
+}
+
+/// A `file:line:column` line as its file and line; None for an unknown one.
+fn location(text: &str) -> Option<(String, u32)> {
+    let mut parts = text.rsplitn(3, ':');
+    let (_col, line, file) = (parts.next()?, parts.next()?, parts.next()?);
+    let line: u32 = line.parse().ok()?;
+    (file != "??" && line != 0).then(|| (file.to_string(), line))
 }
 
 /// llvm-symbolizer's output for @p addresses (one block of function/location line pairs each, blank-line separated)
@@ -51,12 +100,7 @@ pub fn locations(elf: &Path, addresses: &[u32]) -> HashMap<u32, (String, u32)> {
 pub fn parse(output: &str, addresses: &[u32]) -> HashMap<u32, (String, u32)> {
     let mut found = HashMap::new();
     for (block, &address) in output.split("\n\n").zip(addresses) {
-        let located = block.lines().skip(1).step_by(2).filter_map(|loc| {
-            let mut parts = loc.rsplitn(3, ':');
-            let (_col, line, file) = (parts.next()?, parts.next()?, parts.next()?);
-            let line: u32 = line.parse().ok()?;
-            (file != "??" && line != 0).then(|| (file.to_string(), line))
-        });
+        let located = block.lines().skip(1).step_by(2).filter_map(location);
         if let Some(outermost) = located.last() {
             found.insert(address, outermost);
         }
@@ -79,6 +123,28 @@ mod tests {
             rx.recv_timeout(std::time::Duration::from_secs(60)).is_ok(),
             "the symbolizer and its feeder deadlocked"
         );
+    }
+
+    #[test]
+    fn each_address_keeps_its_inlined_frames_innermost_first() {
+        let out = "inner()\n/src/a.h:10:3\ncaller(int)\n/src/b.cpp:42:5\n\n??\n??:0:0\n";
+        let found = parse_frames(out, &[0x10, 0x20]);
+        assert_eq!(
+            found[&0x10],
+            vec![
+                Frame {
+                    function: "inner()".into(),
+                    file: "/src/a.h".into(),
+                    line: 10
+                },
+                Frame {
+                    function: "caller(int)".into(),
+                    file: "/src/b.cpp".into(),
+                    line: 42
+                },
+            ]
+        );
+        assert!(!found.contains_key(&0x20));
     }
 
     #[test]

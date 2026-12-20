@@ -6,6 +6,6 @@ set(_base_spec_libraries "")
 if(DELUGE_TEST_TREE STREQUAL "host")
   set(_base_spec_libraries deluge_spec deluge_midi)
 endif()
-deluge_specs_driver(base_specs TREES host arm ubsan ONLY_HOST function_ref_spec.cpp contract/contract_checks_spec.cpp
+deluge_specs_driver(base_specs TREES host arm ubsan ONLY_HOST function_ref_spec.cpp contract/backtrace_spec.cpp contract/contract_checks_spec.cpp
   LIBRARIES ${_base_spec_libraries} deluge_base deluge_base_modules deluge_base_contract
   INCLUDES ${DELUGE_REPO_ROOT}/src)

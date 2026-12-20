@@ -49,6 +49,9 @@ fn panic(_info: &PanicInfo) -> ! {
     // dropped and counted.
     if !REPORTING.swap(true, core::sync::atomic::Ordering::Relaxed) {
         crate::trace::panic(_info);
+        // Then the call chain, unwound through the image's tables from here.
+        // SAFETY: walks this context's own stack and writes a frame; it allocates nothing.
+        unsafe { sys::deluge_contract_emit_backtrace() };
         REPORTING.store(false, core::sync::atomic::Ordering::Relaxed);
     }
     // And on the pads, like a C++ freeze or a CPU fault, so a panic is legible with no probe

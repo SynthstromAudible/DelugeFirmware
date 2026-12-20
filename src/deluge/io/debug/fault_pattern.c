@@ -59,6 +59,8 @@
 // whoever built the firmware.
 #include "io/debug/fault_pattern.h"
 #include "base/panic.h"
+#include "deluge_base_contract.h"
+#include "deluge_base_events.h"
 #include "libdeluge/build_identity.h" // the commit, stamped into the crash dump
 #include "libdeluge/fault.h"
 #include <stddef.h>
@@ -185,44 +187,38 @@ static FaultColour faultColour(DelugeCpuFault type) {
 	return (FaultColour){.r = 255, .g = 255, .b = 255}; // white: a type this renderer doesn't know
 }
 
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MAX_POINTER_COUNT 4
-[[gnu::always_inline]] static inline void printPointers(uint32_t faultPC, DelugeCpuFault type, uint32_t dataAddress,
-                                                        uint32_t sysLR, uint32_t sysSP) {
-	// Search for stack pointers
-	uint32_t stackPointer = 0;
-	if (isStackPointer(sysSP)) {
-		stackPointer = sysSP;
+
+/// Scans the stack @p sysSP is on for code addresses, probable return addresses, innermost first: at most @p max into
+/// @p out, leaving out @p sysLR and @p faultPC (reported on their own) and a repeat of the one before.
+/// @return How many it found.
+static uint32_t scanCodePointers(uint32_t sysSP, uint32_t sysLR, uint32_t faultPC, uint32_t* out, uint32_t max) {
+	if (!isStackPointer(sysSP)) {
+		return 0;
 	}
-
-	int8_t stackPointerCount = 0;
-	uint32_t stackPointers[MAX_POINTER_COUNT] = {0};
-
-	// Search for stack pointers before any printing
-	if (stackPointer != 0x00000000) {
-		// Walk to the end of the stack this SP actually belongs to, not always the program stack's.
-		const uint32_t stackEnd = stackEndFor(stackPointer);
-		stackPointer = stackPointer - (stackPointer % 4); // Align to 4 bytes
-		while (stackPointer < stackEnd) {
-			uint32_t stackValue = *((uint32_t*)stackPointer);
-
-			// Print any pointer that is pointing to code, different from the ones drawn already and not the same as
-			// before
-			if (isCodePointer(stackValue) && stackValue != stackPointers[MAX(0, stackPointerCount - 1)]
-			    && stackValue != sysLR && stackValue != faultPC) {
-				stackPointers[stackPointerCount] = stackValue;
-				++stackPointerCount;
-
-				if (stackPointerCount >= MAX_POINTER_COUNT) {
-					break;
-				}
-				stackPointer += 12; // seems like a reasonable min size between stored lr values, avoids garbage
-			}
-			else {
-				stackPointer += 4;
-			}
+	uint32_t count = 0;
+	// Walk to the end of the stack this SP actually belongs to, not always the program stack's.
+	const uint32_t stackEnd = stackEndFor(sysSP);
+	uint32_t stackPointer = sysSP - (sysSP % 4); // Align to 4 bytes
+	while (stackPointer < stackEnd && count < max) {
+		const uint32_t stackValue = *((uint32_t*)stackPointer);
+		if (isCodePointer(stackValue) && (count == 0 || stackValue != out[count - 1]) && stackValue != sysLR
+		    && stackValue != faultPC) {
+			out[count++] = stackValue;
+			stackPointer += 12; // seems like a reasonable min size between stored lr values, avoids garbage
+		}
+		else {
+			stackPointer += 4;
 		}
 	}
+	return count;
+}
+
+[[gnu::always_inline]] static inline void printPointers(uint32_t faultPC, DelugeCpuFault type, uint32_t dataAddress,
+                                                        uint32_t sysLR, uint32_t sysSP) {
+	// Search for stack pointers before any printing
+	uint32_t stackPointers[MAX_POINTER_COUNT] = {0};
+	const uint32_t stackPointerCount = scanCodePointers(sysSP, sysLR, faultPC, stackPointers, MAX_POINTER_COUNT);
 
 	uint32_t currentColumnPairIndex = 0;
 
@@ -248,7 +244,7 @@ static FaultColour faultColour(DelugeCpuFault type) {
 
 	// Print all pointers
 	if (stackPointerCount > 0) {
-		uint8_t currentPointerIndex = 0;
+		uint32_t currentPointerIndex = 0;
 		uint8_t currentBlueValue = 0;
 		while (currentPointerIndex < stackPointerCount) {
 			currentColumnPairIndex =
@@ -319,6 +315,18 @@ extern void rza1_cpu_fault_report(uint32_t fault_pc, DelugeCpuFault fault_type, 
 	if (!reporting) {
 		reporting = true;
 		deluge_fault_pattern_draw(fault_pc, fault_type, sys_lr, sys_sp);
+		// The stream's copy of the call chain: a fault cannot unwind from its saved registers, so it is the scan's,
+		// whole, after the fault's own PC and the interrupted code's LR.
+		uint32_t pcs[DELUGE_EVENTS_BACKTRACE_MAX];
+		uint32_t count = 0;
+		if (isCodePointer(fault_pc)) {
+			pcs[count++] = fault_pc;
+		}
+		if (isCodePointer(sys_lr) && sys_lr != fault_pc) {
+			pcs[count++] = sys_lr;
+		}
+		count += scanCodePointers(sys_sp, sys_lr, fault_pc, pcs + count, DELUGE_EVENTS_BACKTRACE_MAX - count);
+		deluge_contract_emit_scan(pcs, count);
 	}
 
 	while (1) {

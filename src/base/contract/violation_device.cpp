@@ -1,15 +1,27 @@
 /// @file
-/// @brief The device's violation path: write the violation's frame, run the halt hook, halt.
+/// @brief The device's violation path: write the violation's frame and its backtrace, run the halt hook, halt.
 
+module;
 #include "deluge_base_contract.h"
 #include "libdeluge/audio_io.h"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "libdeluge/trace.h"
 
-import std.compat;
+module deluge.base.contract;
+import std;
 
 namespace {
+
+/// A backtrace frame's body at its largest: the site, the flags, the count and kBacktraceMax PCs.
+using BacktraceBody = std::array<std::uint8_t, 3 + (4 * deluge::contract::kBacktraceMax)>;
+
+/// Writes @p pcs as a backtrace frame.
+void emit_pcs(std::span<const std::uint32_t> pcs, bool scanned) noexcept {
+	BacktraceBody body{};
+	const std::size_t n = deluge::contract::encode_backtrace(body, pcs, scanned);
+	deluge_trace_emit(body.data(), n);
+}
 
 /// The installed hook, or null.
 std::atomic<DelugeContractHook>& hook_slot() {
@@ -29,6 +41,22 @@ extern "C" void deluge_contract_set_hook(DelugeContractHook hook) noexcept {
 	hook_slot().store(hook, std::memory_order_release);
 }
 
+extern "C" void deluge_contract_emit_backtrace() noexcept {
+	// One more than a frame carries, so a deeper stack shows as truncated; the first is this function's own.
+	std::array<std::uintptr_t, deluge::contract::kBacktraceMax + 2> walked{};
+	const std::size_t n = deluge::contract::capture_backtrace(walked);
+	std::array<std::uint32_t, deluge::contract::kBacktraceMax + 1> pcs{};
+	const std::size_t kept = n == 0 ? 0 : n - 1;
+	for (std::size_t i = 0; i < kept; ++i) {
+		pcs[i] = static_cast<std::uint32_t>(walked[i + 1]);
+	}
+	emit_pcs(std::span{pcs}.first(kept), false);
+}
+
+extern "C" void deluge_contract_emit_scan(const std::uint32_t* pcs, std::size_t count) noexcept {
+	emit_pcs({pcs, count}, true);
+}
+
 extern "C" [[noreturn]] void deluge_contract_halt(const DelugeContractHalt* halt) noexcept {
 	if (!halting().exchange(true, std::memory_order_acq_rel)) {
 		if (const DelugeContractHook hook = hook_slot().load(std::memory_order_acquire); hook != nullptr) {
@@ -45,6 +73,7 @@ extern "C" [[noreturn]] void deluge_contract_violated(const std::uint8_t* body, 
                                                       std::uint32_t lr, std::uint32_t sp) noexcept {
 	// Straight to the ring: no runtime level gates a violation.
 	deluge_trace_emit(body, len);
+	deluge_contract_emit_backtrace();
 	const DelugeContractHalt halt{
 	    .site = site, .lr = lr, .sp = sp, .context = static_cast<std::uint8_t>(deluge_tier_current())};
 	deluge_contract_halt(&halt);

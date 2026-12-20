@@ -118,6 +118,8 @@ DECLARED: tuple[Event, ...] = (
     # A contract violation (deluge.base.contract), whatever its message: the device halts after it. Read by
     # tools/deluge_jlink.py's --fail-on-event and the rig checks.
     _event("CONTRACT", decoder=True),
+    # The call chain after a violation, a panic or a CPU fault: its PCs, symbolized by deluge-events.
+    _event("BACKTRACE", decoder=True),
 )
 
 EVENTS: dict[str, Event] = {e.name: e for e in DECLARED}

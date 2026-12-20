@@ -10,6 +10,7 @@
 
 module;
 #include "deluge_base_contract.h"
+#include "deluge_base_events.h"
 
 export module deluge.base.contract;
 import std;
@@ -103,6 +104,21 @@ template <site::fixed_string F, class... A>
 inline void set_hook(DelugeContractHook hook) noexcept {
 	deluge_contract_set_hook(hook);
 }
+
+/// @brief The most PCs a backtrace frame carries.
+inline constexpr std::size_t kBacktraceMax = DELUGE_EVENTS_BACKTRACE_MAX;
+
+/// @brief Encode a backtrace frame's body: its site id, then `[flags][count][pc u32 LE × count]`.
+/// @param out Where the body goes; at least 3 + 4 × min(pcs.size(), kBacktraceMax) bytes, or nothing is written.
+/// @param pcs The PCs, innermost first. Past kBacktraceMax the outer ones are left out and the frame says truncated.
+/// @param scanned Whether a stack scan found them, rather than an unwind.
+/// @return The body's length; 0 when @p out is too small.
+std::size_t encode_backtrace(std::span<std::uint8_t> out, std::span<const std::uint32_t> pcs, bool scanned) noexcept;
+
+/// @brief Unwind the calling thread's stack through the image's unwind tables.
+/// @param pcs Filled with return addresses, innermost first, starting in the caller.
+/// @return How many it holds: the stack's frames, or pcs.size() when the stack is deeper.
+std::size_t capture_backtrace(std::span<std::uintptr_t> pcs) noexcept;
 
 #if DELUGE_CONTRACT_HOST
 /// @brief A violation inside an ExpectViolation scope: the site and the rendered message.

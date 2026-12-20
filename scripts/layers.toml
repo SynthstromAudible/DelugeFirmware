@@ -117,7 +117,7 @@ may_include = [
     "board_config.h", "deluge_base_contract.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/audio_io.h",
     "libdeluge/system.h", "libdeluge/tier.h", "libdeluge/trace.h",
 ]
-system = ["stdbool.h", "stddef.h", "stdint.h", "string.h"]
+system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
 
 [[library]]
 name = "plugin-types"

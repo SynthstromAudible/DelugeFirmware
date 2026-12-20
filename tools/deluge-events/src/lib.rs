@@ -51,6 +51,7 @@ pub fn load(path: &Path) -> Result<Context, String> {
         sites,
         locations,
         elf: Some(elf),
+        elf_path: Some(path.to_path_buf()),
     })
 }
 
@@ -285,6 +286,7 @@ fn print(
         | Event::Text { ticks, .. }
         | Event::RustLog { ticks, .. }
         | Event::Panic { ticks, .. }
+        | Event::Backtrace { ticks, .. }
         | Event::Drop { ticks, .. }
         | Event::Heartbeat { ticks, .. }
         | Event::Resync { ticks, .. } => *ticks,

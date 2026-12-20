@@ -333,3 +333,29 @@ fn a_contract_site_is_not_a_channel() {
     let (out, _) = decoded_from(&args, &[][..]);
     assert_eq!(out, "e0613999 audio\n1d3fbde7 rust\n");
 }
+
+/// The contract stream, then a backtrace of two PCs: `[flags 0][count 2][pc u32 LE × 2]`.
+fn contract_and_backtrace_stream() -> Vec<u8> {
+    let mut s = contract_stream();
+    s.extend_from_slice(&[12, 5, 0, 0, 2]);
+    s.extend_from_slice(&0x2001_0004u32.to_le_bytes());
+    s.extend_from_slice(&0x2002_0010u32.to_le_bytes());
+    s
+}
+
+#[test]
+fn a_violation_is_followed_by_its_backtrace() {
+    let scratch = Scratch::new("backtrace");
+    let elf = contract_elf(&scratch.0);
+    let (out, _) = decoded_from(
+        &Args {
+            elf: Some(elf),
+            ..Args::default()
+        },
+        &contract_and_backtrace_stream()[..],
+    );
+    assert_eq!(
+        out,
+        "0.500000 CONTRACT E380 voice 7 gone\n0.500000 BACKTRACE (unwound)\n  #0 0x20010004\n  #1 0x20020010\n"
+    );
+}

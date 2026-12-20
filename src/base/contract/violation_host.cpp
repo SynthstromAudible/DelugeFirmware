@@ -1,6 +1,6 @@
 /// @file
 /// @brief The host builds' violation path: render the violated site's message, then throw it to the spec inside an
-///        ExpectViolation scope, or print it and abort.
+///        ExpectViolation scope, or print it and the call chain and abort.
 
 module;
 #include "deluge_base_contract.h"
@@ -49,19 +49,9 @@ std::string render(const DelugeEventsSite* site, std::span<const std::uint8_t> a
 #endif
 }
 
-/// Whether the abort's line ends with the checking code's address (DELUGE_LOG_LOCATIONS set), for llvm-symbolizer.
-bool print_locations() {
-	static const bool print = std::getenv("DELUGE_LOG_LOCATIONS") != nullptr; // NOLINT(concurrency-mt-unsafe)
-	return print;
-}
-
-[[noreturn]] void halt(std::string_view text, std::uint32_t lr) {
-	if (print_locations()) {
-		std::println(std::cerr, "contract violated: {} @{:#x}", text, lr);
-	}
-	else {
-		std::println(std::cerr, "contract violated: {}", text);
-	}
+[[noreturn]] void halt(std::string_view text) {
+	std::println(std::cerr, "contract violated: {}", text);
+	deluge_contract_emit_backtrace();
 	std::abort();
 }
 
@@ -80,17 +70,39 @@ ExpectViolation::~ExpectViolation() {
 extern "C" void deluge_contract_set_hook(DelugeContractHook /*hook*/) {
 }
 
+// Where the standard library has std::stacktrace, the trace is symbolized here; elsewhere it is the walk's PCs.
+extern "C" void deluge_contract_emit_backtrace() {
+#if DELUGE_CONTRACT_STACKTRACE
+	// Skips this function's own entry.
+	std::println(std::cerr, "{}", std::stacktrace::current(1));
+#else
+	std::array<std::uintptr_t, deluge::contract::kBacktraceMax> pcs{};
+	const std::size_t n = deluge::contract::capture_backtrace(pcs);
+	for (std::size_t i = 0; i < n; ++i) {
+		std::println(std::cerr, "  #{} {:#x}", i, pcs[i]);
+	}
+#endif
+}
+
+extern "C" void deluge_contract_emit_scan(const std::uint32_t* pcs, std::size_t count) {
+	std::println(std::cerr, "probable frames (a stack scan):");
+	for (std::size_t i = 0; i < count; ++i) {
+		std::println(std::cerr, "  #{} {:#x}", i, pcs[i]);
+	}
+}
+
 // The site argument is the id cut to 32 bits; a 64-bit host's record address is read whole from the body instead.
+// The lr and sp arguments are cut to 32 bits; the host's trace comes from its own unwind instead.
 extern "C" [[noreturn]] void deluge_contract_violated(const std::uint8_t* body, std::size_t len, std::uint32_t /*site*/,
-                                                      std::uint32_t lr, std::uint32_t /*sp*/) {
+                                                      std::uint32_t /*lr*/, std::uint32_t /*sp*/) {
 	const auto [id, args] = deluge::contract::split_site({body, len});
 	std::string text = deluge::contract::render(reinterpret_cast<const DelugeEventsSite*>(id), args);
 	if (deluge::contract::expected_depth() > 0) {
 		throw deluge::contract::Violation{.site = id, .text = std::move(text)};
 	}
-	deluge::contract::halt(text, lr);
+	deluge::contract::halt(text);
 }
 
 extern "C" [[noreturn]] void deluge_contract_halt(const DelugeContractHalt* halt) {
-	deluge::contract::halt(std::format("site {:#x}", halt->site), halt->lr);
+	deluge::contract::halt(std::format("site {:#x}", halt->site));
 }

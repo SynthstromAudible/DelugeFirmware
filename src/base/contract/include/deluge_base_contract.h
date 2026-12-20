@@ -64,6 +64,17 @@ DELUGE_CONTRACT_NORETURN void deluge_contract_violated(const uint8_t* body, size
 /// violation raised inside the hook halts at once. Never returns.
 DELUGE_CONTRACT_NORETURN void deluge_contract_halt(const DelugeContractHalt* halt) DELUGE_CONTRACT_NOEXCEPT;
 
+/// @brief Unwind from the caller and report the call chain: on the device a backtrace frame on the event stream (at
+///        most DELUGE_EVENTS_BACKTRACE_MAX PCs, innermost first); on a host build a symbolized trace on stderr. A halt
+///        path's step after its own report. [task] [audio] [isr]
+void deluge_contract_emit_backtrace(void) DELUGE_CONTRACT_NOEXCEPT;
+
+/// @brief Report PCs a stack scan found (a CPU fault's, which cannot unwind from its saved registers), as a backtrace
+///        marked scanned. [task] [audio] [isr]
+/// @param pcs The PCs, the faulting one first.
+/// @param count How many.
+void deluge_contract_emit_scan(const uint32_t* pcs, size_t count) DELUGE_CONTRACT_NOEXCEPT;
+
 #ifdef __cplusplus
 }
 #endif
