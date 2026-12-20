@@ -69,7 +69,7 @@ and two more:
 - **`control_generator`**: `advance(std::size_t n) -> value_type` returns the
   value after `n` samples. It is for block-rate control signals, whose
   arithmetic is per block, so it has no per-sample `render`. `Control<K>`
-  ([Wrappers](#controlk-corecontrolh)) satisfies it.
+  ([Wrappers](#controlk-delugedspdriverscontrol)) satisfies it.
 
   `advance(n)` is reserved for these block-rate sources. A source whose
   arithmetic is per sample exposes `render()`. The one exception is
@@ -80,13 +80,13 @@ Every component exposes `value_type`. A stateful component is checked against it
 concept by a `static_assert` next to its definition, together with
 `!std::is_polymorphic_v<C>`.
 
-The `sample_*` concepts take `value_type` (`q31`), so a SIMD component, whose
+The `sample_*` concepts take `value_type` (`Q<31>`), so a SIMD component, whose
 `render` takes and returns a `QVec<F>` (four `Q<F>` lanes), satisfies only the `block_*` concept and
 is asserted against that. Vector-aware `sample_*` concepts are a follow-up.
 
 ### Components are kernels
 
-Every component is a kernel (see [Kernels](#kernels-corekernelh-coremodeh)),
+Every component is a kernel (see [Kernels](#kernels-delugedspcorekernel-mode)),
 driven by `Mono`, `Stereo` or `Control`, or by `Linked`, `Poly` or `Bank` over
 them. A kernel writes only its arithmetic; the wrapper's loop picks the path
 (scalar, SIMD, SIMD stereo) from the kernel's `step_type`, and its block call is
@@ -138,15 +138,15 @@ block-staged arithmetic as a `process`, a block-rate signal as an `advance`.
 This is a documented pattern checked by the `kernel` concepts, not a base
 class.
 
-Kernels compose into kernels. [`Chain<K1, …, Kn>`](#chain-and-pinned-corechainh)
+Kernels compose into kernels. [`Chain<K1, …, Kn>`](#chain-and-withmode-delugedspdriverschain)
 steps its parts one after another on each sample, in one pass, and is itself a
-kernel any wrapper takes; `Pinned<K, M>` is a moded kernel with its mode fixed
+kernel any wrapper takes; `WithMode<K, M>` is a moded kernel with its mode fixed
 at compile time, so a chain dispatches on the modes that vary and not on the
 ones that never do.
 
 ### The parts
 
-- **`value_type`**: a block's sample (`q31` or `StereoSample`).
+- **`value_type`**: a block's sample (`Q<31>` or `StereoSample`).
 - **`step_type`**: what `step` takes and returns. It is `value_type` for a
   scalar kernel, `QVec<F>` (four `Q<F>` lanes) for a vector kernel over `Q<F>` blocks, and
   `StereoVector` for a vector kernel over stereo frames. These are the pairs the
@@ -266,7 +266,7 @@ instantiates it.
 whose step writes memory it does not own. It is a processor kernel of stereo
 frames, rendered in place as `Mono<Delay>::render_block(block, block)`. Each
 frame reads the primary tape at its head, runs the feedback chain
-(`Chain<FeedbackShaper, Pinned<ShiftTracker<11>, REMOVE>>`, stepped once per
+(`Chain<FeedbackShaper, WithMode<ShiftTracker<11>, REMOVE>>`, stepped once per
 channel), mixes, and writes the primary (and a growing secondary) before the
 next frame is read.
 
@@ -295,7 +295,7 @@ next frame is read.
   cold call rather than code inlined into all eight loops. The bench's `growing`
   case uses a native secondary, so the resampled-growth path is not benched.
 - **It declares `kStateInPlace`.** Its State is two response histories, about
-  424 bytes; see [`Mono<K>`](#monok-coremonoh).
+  424 bytes; see [`Mono<K>`](#monok-delugedspdriversmono).
 
 ### Block arithmetic in `prepare`, block inputs by event: `Compressor`
 
@@ -640,7 +640,7 @@ The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`f
   9-19% faster. Freeverb is a block-staged kernel: `process` runs the block in NEON passes of four lines per vector,
   148 against 249 cycles per channel-sample for the frame kernel, which still renders a block's last frames when the
   block is not a multiple of four; see `a9_dsp_performance.md`, "Reverb".
-- **Freeverb's DC blocker is a nested part.** `Pinned<ShiftTracker<11>, REMOVE>`, stepped through
+- **Freeverb's DC blocker is a nested part.** `WithMode<ShiftTracker<11>, REMOVE>`, stepped through
   `kernel_ops::step_at` on each send sample. A `Chain` cannot hold it: it filters the mono send, not the frame the
   chain steps. The blocked sample is not written back into the send: nothing reads the send after the reverb, and a
   poison fill there leaves every golden and render gate unchanged.
@@ -768,7 +768,7 @@ the codec and the UI.
   22 bits, bit 23 the sign; three non-fused multiply-adds in x², each rounding (the A9's NEON has none fused); the
   product with the gain converted with 24 bits, truncating and saturating, NaN to 0; the sign applied as a bitwise
   NOT (−y − 1); the accumulator added with wrapping. No denormal arises. `Mono` runs it three vectors at a time
-  (`kChains`, see [`Mono<K>`](#monok-coremonoh)), each stage written for the three in turn as the kernel does,
+  (`kChains`, see [`Mono<K>`](#monok-delugedspdriversmono)), each stage written for the three in turn as the kernel does,
   with the gain ramp's order held by a register barrier. So stepped it keeps pace with the kernel on ops with no
   input, but not on ops reading a bus: the kernel issues each block's loads a block ahead, which the compiler cannot
   do for the step without spilling (`a9_dsp_performance.md`, "DX7"), so the device keeps the kernel. The
@@ -822,7 +822,7 @@ static value_type advance(const Coefficients&, State&, std::size_t n);
 - **Events are functions on `State`.** What happens between blocks (a hit, a
   stop) is a function taking the kernel's `State` (and optionally its
   `Coefficients` first), run on the wrapper's state through `Control::on` (see
-  [`Control<K>`](#controlk-corecontrolh)).
+  [`Control<K>`](#controlk-delugedspdriverscontrol)).
 
 `fixed::DuckEnvelope` (`fixed/dynamics/duck_envelope.h`) is the reference control
 kernel: the sidechain's duck, with `advance`, the events `hit`, `hit_at` and
@@ -894,11 +894,11 @@ calls the wrappers (`Mono`, `Stereo` and `Control`) make, in
 `SeriesPoles` in `tests/unit/dsp/mono_spec.cpp` is the reference: a moded one-pole
 and a one-pole with a `Block`, in series, checked against a hand loop over the
 parts. A composite that only runs its parts in series is a
-[`Chain`](#chain-and-pinned-corechainh), which does all of the above for any
+[`Chain`](#chain-and-withmode-delugedspdriverschain), which does all of the above for any
 parts; write a composite by hand only when its step does more than thread one
 value through its parts.
 
-### `Chain` and `Pinned` (`deluge.dsp.drivers:chain`)
+### `Chain` and `WithMode` (`deluge.dsp.drivers:chain`)
 
 `Chain<K1, …, Kn>` is a kernel made of kernels: each sample (or vector) goes
 through part 1's `step`, then part 2's on what part 1 returned, and so on, every
@@ -911,7 +911,7 @@ alone.
 
 - **Loop state.** A part declaring `kLoopState` steps on that member of its
   State, through `kernel_ops::loop_state`. The chain declares none, so a
-  wrapper copies the chain's whole State around its loop. `Pinned<K, M>`
+  wrapper copies the chain's whole State around its loop. `WithMode<K, M>`
   declares K's `kLoopState` when K does.
 - **Composition and arity.** Two or more parts, all stepping the same
   `step_type` over the same `value_type`, so a chain never converts between
@@ -937,10 +937,10 @@ alone.
   block, so each combination is a loop of its own. Rebuild the Coefficients
   through `coefficients(settings)` (every wrapper's `configure` does): the chain
   reads its own `mode`, never a part's.
-- **`Pinned<K, M>`** takes a part out of the product. It is K with its mode fixed
+- **`WithMode<K, M>`** takes a part out of the product. It is K with its mode fixed
   to M: unmoded, its `step` is `K::step<M>`, and its Settings, Coefficients,
   State, `prepare` and `reset` are K's. The delay's high-pass is
-  `Pinned<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>`: a tracker that only
+  `WithMode<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>`: a tracker that only
   ever removes adds no mode, so the delay's chain has two loops (analog and
   digital), not four.
 - **Per block and reset.** `prepare` runs each declaring part's `prepare` in part
@@ -985,7 +985,7 @@ alone.
   needs a chain that steps a stereo frame, with a `Packed`/`PerChannel` adaptor
   for its per-channel parts, and is deferred to the mod-FX rewrite
   (`.superpowers/findings/fir-form-spike/`).
-  Likewise `Stereo<Chain<OnePole, Pinned<ShiftTracker<11>, REMOVE>>>` in
+  Likewise `Stereo<Chain<OnePole, WithMode<ShiftTracker<11>, REMOVE>>>` in
   HIGH_PASS and ALL_PASS stores the two channels' outputs separately, one store
   more per frame than `Stereo<OnePole>`, from the chain's register pressure.
   Bench a chain against its passes before relying on the fusion.
@@ -1213,7 +1213,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
 
 `Stereo<K>` runs a mono q31 processor kernel on both channels of a `StereoSample` block. It is
 `Linked<K, 2, StereoSample>` with the channels named: `left()` and `right()` are `state(0)` and `state(1)`. Everything
-in [`Linked`](#linkedk-n-corelinkedh) holds for it:
+in [`Linked`](#linkedk-n-delugedspdriverslinked) holds for it:
 
 - **Shared coefficients, a state per channel.** `configure` calls `K::coefficients` once and both channels step with
   the result; `reset()` resets both.
@@ -1349,7 +1349,7 @@ These rules bind every kernel that runs across lanes, and every component rewrit
    through `fields`, so the scalar `coefficients(settings)` is the only coefficient code and every lane's arithmetic is
    the scalar kernel's. A member that is not a V is not a field; `mode` is the one such member, because every lane of
    an adaptor shares it.
-2. **Mode is a per-block policy** (see [Kernels](#kernels-corekernelh-coremodeh)). The adaptor dispatches the one
+2. **Mode is a per-block policy** (see [Kernels](#kernels-delugedspcorekernel-mode)). The adaptor dispatches the one
    mode once per block, over the kernel's `Modes`. Copies must agree on mode, never on settings: `configure` asserts a
    lane's mode matches the others', and `set_mode` changes every lane's from the next block.
 3. **Nothing is hidden**: no globals, and a kernel that draws noise is not a `poly_kernel` (it declares no Context),
@@ -1376,7 +1376,7 @@ Two rules on the arithmetic itself, because a float kernel's result depends on h
   ARM); it can change at most the sign of a zero. Output is bit-identical across machines per fusion policy (the
   unfused host build equals the A9); fused against unfused is held to a tolerance spec.
 - **Flush-to-zero everywhere.** ARMv7 NEON always flushes denormals; scalar VFP, AArch64 NEON and x86 SSE do only when
-  told. `fp::FlushToZero` (`core/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
+  told. `fp::FlushToZero` (`float/flush_to_zero.h`) sets it for a scope and restores the previous control word, and the
   scalar reference and the float instrument hold it, so every lane agrees with the reference.
 
 The float kernels are `fp::OnePole`, `fp::Smoother` and `fp::Svf` (`float/filter/`):
@@ -1473,7 +1473,7 @@ layout per bank without moving a sample.
   decides it from the rig: on 2026-12-11 look-ahead was 7.7 to 12.9 cycles per sample slower warm on every SvfAmp
   voice and no faster cold (docs/dev/a9_dsp_performance.md, "Look-ahead on the SvfAmp tail"), so every chain is off.
 
-### Stereo-output kernels (`core/stereo_of.h`)
+### Stereo-output kernels (`deluge.dsp.core:kernel`)
 
 A float kernel whose `step` returns `StereoPair<V>` — `{l, r}`, or out and aux — is a `stereo_output_kernel`. Its
 `value_type` and `step_type` stay `f32`; only the step's return changes, so a generator, processor or mixer can each
@@ -1708,7 +1708,7 @@ float generator kernel with runs, no modes and no per-block values; the Vca `sta
 
 ### Chain over V, and `part_event`
 
-A `Chain` whose parts are all `poly_kernel`s is itself one (see [`Chain` and `Pinned`](#chain-and-pinned-corechainh)):
+A `Chain` whose parts are all `poly_kernel`s is itself one (see [`Chain` and `WithMode`](#chain-and-withmode-delugedspdriverschain)):
 its Coefficients and State are built from the parts' `CoefficientsT<V>` and `StateT<V>`, so `Poly<Chain<…>, N>` steps
 the whole voice once per frame on a `Pack`, and `set_lane` and `get_lane` move one lane part by part. A moded part's
 mode sits beside the parts, shared by every lane.
@@ -2210,7 +2210,7 @@ memory.
     `Stereo<Svf>`, and `Stereo<HighPassLadder>` or `Stereo<Svf>`. A change of family rebuilds the member with a
     zero State.
   - **Blocks.** A stereo block runs the wrapper over its frames. A mono block runs lane 0 alone through `render_lane`
-    ([`Linked`](#linkedk-n-corelinkedh)), so the one object keeps both channels' state across a voice's mono and stereo
+    ([`Linked`](#linkedk-n-delugedspdriverslinked)), so the one object keeps both channels' state across a voice's mono and stereo
     blocks.
   - **The fades.** Each slot's fade is a `Mono<FadeInMono>` held beside the union, not inside it. A family change
     mid-fade rebuilds the filter and leaves the fade running, with nothing to copy.
@@ -2608,7 +2608,7 @@ gates:
   block-staged arithmetic (the delay's tape I/O) a staged kernel's `process`,
   wrapped by `Mono` or `Stereo`, and a block-rate signal a control kernel's
   `advance`, wrapped by `Control` (see
-  [Kernels](#kernels-corekernelh-coremodeh)).
+  [Kernels](#kernels-delugedspcorekernel-mode)).
 - Are there public verbs beyond `render`, `render_block`, `configure`,
   `coefficients`, `reset`, `advance` and `on`, other than accessors?
 - Is there a per-sample branch on mode, where a per-block policy belongs?
@@ -2664,11 +2664,11 @@ gates:
   shared blocks are padded, with a `static_assert` that no two are a 1 KB
   multiple apart, so their figures do not depend on where the linker puts them.
 - Do two or more kernels run back to back over one buffer, each a pass of its
-  own? Chain them (`Chain`, with `Pinned` for a part whose mode never varies),
+  own? Chain them (`Chain`, with `WithMode` for a part whose mode never varies),
   unless a part must run alone (see
-  [`Chain` and `Pinned`](#chain-and-pinned-corechainh)), and bench the chain
+  [`Chain` and `WithMode`](#chain-and-withmode-delugedspdriverschain)), and bench the chain
   against its passes.
 - Does each new use of `Linked` have a bench case at its N? Does a kernel opt in to
   op-major without a probe showing its op-major loop beating lane by lane, or a
   `Pack` specialisation lane by lane cannot reach? See
-  [`Linked<K, N>`](#linkedk-n-corelinkedh).
+  [`Linked<K, N>`](#linkedk-n-delugedspdriverslinked).
