@@ -13,6 +13,7 @@ not, naming for each the spec files whose own profile covered it.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -214,8 +215,11 @@ def cmd_run(args) -> int:
             ],
             check=True,
         )
+        # Raw continuous-mode profiles are each the size of the counters; the merged profile holds the same counts.
+        shutil.rmtree(raw)
         _export(merged, out / "spec" / f"{spec_id}.json")
         print(f"{spec_id}: {'FAIL' if spec_id in failed else 'ok'}", flush=True)
+    shutil.rmtree(out / "profraw", ignore_errors=True)
     every = sorted(map(str, (out / "spec").rglob("*.profdata")))
     subprocess.run(
         [profdata, "merge", "-sparse", "-o", str(out / "all.profdata"), *every],
