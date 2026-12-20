@@ -57,6 +57,8 @@ floor: that call is not in the image.
 (debug namespace, command `41`, the frames packed 8 bits to 7). The task passes them to `deluge-events`, which prints
 the events as a probe capture would. The cable and a probe are exclusive readers: the frames the cable takes are gone
 from the ring. The device says `EVENTS-DRAIN on=true` before it starts, and `deluge_jlink.py` warns when it sees that.
+The probe keeps reading the ring for 10 to 12 s after its session ends (`device_check.py --no-park`, say), so the
+cable misses what is logged in that time; a new J-Link session stops it at once.
 A DIN cable carries about 3 KB/s, so a busy stream drops frames there; the drop frames show where.
 
 **Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
