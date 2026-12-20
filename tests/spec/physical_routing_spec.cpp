@@ -150,8 +150,8 @@ describe physical_routing(
 	    it(
 	        "doesn't jump when one exciter ends", _ {
 		        // A soft strike, some 400 samples long, and noise, both into one undamped bar, a period a block so a
-		        // block's RMS doesn't hang on where the ring's phase falls. Resonator 2 is off, so the strike and the
-		        // noise also come out as they are
+		        // block's RMS doesn't hang on where the ring's phase falls. Resonator 2 is off, so the noise also comes
+		        // out as it is
 		        constexpr double kHz = kSampleRate / 128.;
 		        constexpr int kBlock = 128;
 		        constexpr auto kSamples = static_cast<int>(kSampleRate);
@@ -166,14 +166,12 @@ describe physical_routing(
 			        return std::pair{a, b};
 		        };
 		        // Under quiet noise, so its own ups and downs from block to block don't swamp the ring's: the bar's
-		        // part (the whole less what Pairs renders of the strike and the noise as they are) doesn't jump
+		        // part (the whole less what Pairs renders of the noise as it is) doesn't jump
 		        {
 			        auto [a, b] = make(0x1p20f, 0.f);
-			        Voice a_dry{a};
-			        a_dry.setup.resonator = Resonator::OFF;
 			        Voice b_dry{b};
 			        const std::vector<double> out = render_two(Routing::PARALLEL, &a, &b, kSamples, kBlock);
-			        const std::vector<double> dry = render_two(Routing::PAIRS, &a_dry, &b_dry, kSamples, kBlock);
+			        const std::vector<double> dry = render_two(Routing::PAIRS, nullptr, &b_dry, kSamples, kBlock);
 			        std::vector<double> bar(out.size());
 			        for (size_t i = 0; i < out.size(); i++) {
 				        bar[i] = out[i] - dry[i];
@@ -191,8 +189,8 @@ describe physical_routing(
 			        expect(worst).to_be_less_than(1.);
 		        }
 		        // As loud as the strike, into a damped bar, which rounding builds up in less: the noise goes into the
-		        // bar at its own make-up whether the strike's running or not, so the whole is the strike's part, the
-		        // noise's (with the strike silent), and the strike as it is. The noise made up by the running exciter's
+		        // bar at its own make-up whether the strike's running or not, so the whole is the strike's part and the
+		        // noise's (with the strike silent). The noise made up by the running exciter's
 		        // bandwidth is 1.5e-5 out; rounding leaves this 2e-7
 		        {
 			        auto [a, b] = make(kTypicalGain, 1.f);
@@ -200,19 +198,30 @@ describe physical_routing(
 			        Voice a_silent{a};
 			        a_silent.setup.exciter_on = false;
 			        Voice b_alone{b};
-			        Voice a_dry{a};
-			        a_dry.setup.resonator = Resonator::OFF;
 			        const std::vector<double> out = render_two(Routing::PARALLEL, &a, &b, kSamples, kBlock);
 			        const std::vector<double> struck = render_two(Routing::PAIRS, &a_alone, nullptr, kSamples, kBlock);
 			        const std::vector<double> noise =
 			            render_two(Routing::PARALLEL, &a_silent, &b_alone, kSamples, kBlock);
-			        const std::vector<double> strike = render_two(Routing::PAIRS, &a_dry, nullptr, kSamples, kBlock);
-			        double furthest = 0.;
-			        for (size_t i = 0; i < out.size(); i++) {
-				        furthest = std::max(furthest, std::abs(out[i] - (struck[i] + noise[i] + strike[i])));
-			        }
-			        expect(furthest).to_be_less_than(1e-4 * peak(out));
+			        expect(furthest_from_sum(out, struck, noise)).to_be_less_than(1e-4 * peak(out));
 		        }
+	        });
+
+	    it(
+	        "passes each exciter out once with both resonators off", _ {
+		        // An OFF resonator takes in only its own exciter, as in Pairs
+		        Voice a{Exciter::STRIKE, Resonator::OFF, 220., 0.f, 0.f, 0.5f};
+		        Voice b{Exciter::NOISE, Resonator::OFF, 330., 0.f, 0.f, 1.f, 0.5f};
+		        b.state = engine::SourceState::starting(9);
+		        b.state.retrigger();
+		        for (Voice* v : {&a, &b}) {
+			        v->setup.gain = {kTypicalGain, kTypicalGain};
+		        }
+		        Voice a_pairs{a};
+		        Voice b_pairs{b};
+		        const std::vector<double> parallel = render_two(Routing::PARALLEL, &a, &b, 4410, 37);
+		        const std::vector<double> pairs = render_two(Routing::PAIRS, &a_pairs, &b_pairs, 4410, 37);
+		        expect(peak(pairs)).to_be_greater_than(1e-3);
+		        expect(parallel == pairs).to_be_true();
 	        });
 
 	    context(

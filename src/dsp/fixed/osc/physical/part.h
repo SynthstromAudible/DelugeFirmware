@@ -48,9 +48,11 @@ struct SourceParams {
 /// Which exciters feed which resonators. The home exciter of resonator m is exciter m: its strike position is the
 /// resonator's, whichever exciters feed it
 enum class Routing : uint8_t {
-	PAIRS,    ///< Each exciter into its own resonator
-	CHAIN,    ///< Resonator 1 sounding through resonator 2. Rendered as PARALLEL: the feed between them isn't built
-	PARALLEL, ///< Both exciters into both resonators, each at its own scale for each resonator
+	PAIRS, ///< Each exciter into its own resonator
+	CHAIN, ///< Resonator 1 sounding through resonator 2. Rendered as PARALLEL: the feed between them isn't built
+	/// Both exciters into both resonators, each at its own scale for each resonator. An OFF resonator passes only its
+	/// own exciter out, as in Pairs
+	PARALLEL,
 };
 
 /// A source for a block. No defaults: fill in every field

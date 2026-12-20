@@ -959,7 +959,6 @@ bool render_resonator(int32_t* out, int32_t n, const SourceSetup& setup, const R
 	}
 	switch (setup.resonator) {
 	case Resonator::OFF:
-		sum_feeders(drive, n, [&] { return drive.cross.strike; });
 		write_excitation(out, n, drive.input.samples);
 		return true;
 	case Resonator::STRING:
@@ -997,9 +996,10 @@ void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& s
 /// Each exciter is rendered once, for its own resonator, into the scratch block of its number. Resonator m's input is
 /// exciter m's samples plus the other's, scaled by the other's strike scaling and make-up for it (CrossFeed). The
 /// home exciter's bandwidth, from its settings even while it's silent, sets the resonator's own make-up whenever
-/// anything comes in, so it holds as either exciter ends. Resonator 1's input goes in the third block when it's
-/// summed, or when a string would write into exciter 1's, which resonator 2 reads after it; resonator 2's is summed in
-/// place.
+/// anything comes in, so it holds as either exciter ends. An OFF resonator takes in only its own exciter and passes it
+/// out as it is, as in Pairs, so with both OFF each exciter is heard once. Resonator 1's input goes in the third block
+/// when it's summed, or when a string would write into exciter 1's, which resonator 2 reads after it; resonator 2's is
+/// summed in place.
 void render_parallel(const std::array<const SourceSetup*, 2>& sources, int32_t* out, int32_t n, Scratch& scratch) {
 	std::array<const SourceSetup*, 2> setups{};
 	std::array<ExciterCoeffs, 2> coeffs{};
@@ -1021,7 +1021,8 @@ void render_parallel(const std::array<const SourceSetup*, 2>& sources, int32_t* 
 		}
 		const SourceSetup& setup = *setups[m];
 		const size_t other = 1 - m;
-		const bool crossing = setups[other] != nullptr && excitations[other].written;
+		const bool crossing =
+		    setup.resonator != Resonator::OFF && setups[other] != nullptr && excitations[other].written;
 		ResonatorDrive drive = home_drive(setup, excitations[m]);
 		if (crossing) {
 			drive.cross = {.samples = excitations[other].samples,
