@@ -443,7 +443,7 @@ deluge::project::DocAutoParam* PatchCableSet::docForParam(int32_t c) {
 }
 
 void PatchCableSet::relocateDepthsInto(const deluge::bridge::ParamStoreHandle& store) {
-	std::vector<deluge::project::DocCableDepth>* const slot = store.cableDepths();
+	std::vector<deluge::project::DocCableDepth>* const slot = store.write_cable_depths();
 	if (slot == nullptr) {
 		return;
 	}
@@ -457,7 +457,7 @@ void PatchCableSet::relocateDepthsInto(const deluge::bridge::ParamStoreHandle& s
 }
 
 void PatchCableSet::bindCables(const deluge::bridge::ParamStoreHandle& store) {
-	std::vector<deluge::project::DocCable>* const model = store.cables();
+	std::vector<deluge::project::DocCable>* const model = store.write_cables();
 	if (model == nullptr) {
 		return;
 	}
@@ -597,24 +597,49 @@ std::vector<deluge::project::DocCable>& PatchCableSet::cables() {
 	if (deluge::memory::onRenderTier()) {
 		return renderFault<deluge::project::DocCable>();
 	}
-	std::vector<deluge::project::DocCable>* const list = treeCableList();
+	std::vector<deluge::project::DocCable>* const list = writableCableList();
 	return list != nullptr ? *list : ownCables_;
 }
 
 const std::vector<deluge::project::DocCable>& PatchCableSet::cables() const {
-	return const_cast<PatchCableSet&>(*this).cables();
+	if (deluge::memory::onRenderTier()) {
+		return renderFault<deluge::project::DocCable>();
+	}
+	const std::vector<deluge::project::DocCable>* const list = treeCableList();
+	return list != nullptr ? *list : ownCables_;
 }
 
 std::vector<deluge::project::DocCableDepth>& PatchCableSet::depths() {
 	if (deluge::memory::onRenderTier()) {
 		return renderFault<deluge::project::DocCableDepth>();
 	}
-	std::vector<deluge::project::DocCableDepth>* const list = treeDepthList();
+	std::vector<deluge::project::DocCableDepth>* const list = writableDepthList();
 	return list != nullptr ? *list : ownDepths_;
 }
 
 const std::vector<deluge::project::DocCableDepth>& PatchCableSet::depths() const {
-	return const_cast<PatchCableSet&>(*this).depths();
+	if (deluge::memory::onRenderTier()) {
+		return renderFault<deluge::project::DocCableDepth>();
+	}
+	const std::vector<deluge::project::DocCableDepth>* const list = treeDepthList();
+	return list != nullptr ? *list : ownDepths_;
+}
+
+const deluge::project::DocAutoParam* PatchCableSet::readDocParamForKey(int32_t paramId) const {
+	PatchSource s;
+	deluge::synth::CableTarget desc;
+	dissectParamId(paramId, &desc, &s);
+	if (getPatchCableIndex(s, desc) == 255) {
+		return nullptr;
+	}
+	const deluge::plugin::ParamId id = deluge::bridge::cable_depth(s, desc);
+	for (const auto* table : {&depths(), &derivedDepths_}) {
+		const auto lane = std::ranges::find(*table, id, &deluge::project::DocCableDepth::depth);
+		if (lane != table->end()) {
+			return &lane->amount;
+		}
+	}
+	return nullptr;
 }
 
 void PatchCableSet::publishRecords() {
@@ -855,7 +880,7 @@ bool PatchCableSet::isAnySourcePatchedToParamVolumeInspecific(deluge::synth::Cab
 	}
 }
 
-uint8_t PatchCableSet::getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) {
+uint8_t PatchCableSet::getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) const {
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		if (patchCables[c].from == from && patchCables[c].destination == destination) {
 			return c;
@@ -1317,7 +1342,7 @@ void PatchCableSet::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		const int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(paramId);
 		if (lane != nullptr) {
 			visit(paramId, *lane);
 		}

@@ -2154,6 +2154,19 @@ private:
 	int32_t value_{0};
 };
 
+/// @brief The param store case: the first write of a synth clip's param manager while an undo step holds its version,
+/// in a song of kSlotOutputs clip managers of kParamStoreCables cables each: the manager's structure copied (its lanes
+/// shared), as a versioned edit's first write of it pays. The figure to compare is cycles per block, beside
+/// slot_write_held's.
+class ParamStoreWriteHeldCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	uint8_t value_{0};
+};
+
 /// @brief What an OutputRecordCase times.
 enum class OutputRecord : uint8_t {
 	Capture,      ///< a recorded edit's first write of a synth output's name: the record and its part copied, noted

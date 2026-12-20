@@ -382,6 +382,9 @@ private:
 	}
 	/// @brief The instance hold ends: its step closed, the knobs back on the song.
 	void end_held_instance();
+	/// @brief The held track let go with no other ending (a rename, the browser, the view left): its moves' step
+	///        closes, so its next hold is a step of its own.
+	void drop_held_track();
 	/// @brief The track hold ends: its audition note off, the knobs back on the song.
 	void end_held_track();
 	/// @}

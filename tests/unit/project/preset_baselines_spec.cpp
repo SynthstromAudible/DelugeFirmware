@@ -84,7 +84,7 @@ std::vector<DocCable> cables_of(int count) {
 }
 
 DocParamManager& set_of(deluge::project::Song& song, OwnerId owner, uint32_t clip) {
-	return song.backed_params.by_owner[BackedParamKey{.owner = owner, .clip_id = clip}];
+	return (*song.backed_params.by_owner.write(BackedParamKey{.owner = owner, .clip_id = clip}));
 }
 
 const DocAutoParam& volume_of(deluge::project::Song& song, OwnerId owner, uint32_t clip) {

@@ -133,11 +133,11 @@ describe param_edit_section("the automation edit kernels, against the render", $
 	it("inserts a clip's store under a guard, and only when it is new", _ {
 		ClipParams stores;
 		test::counts = {};
-		(void)stores.getOrCreate(3);
-		expect(test::counts.store_edits).to_equal(1);
+		(void)stores.write(3);
+		expect(test::counts.store_edits).to_equal(2, "the entry's insert, and its manager made");
 		expect(test::counts.unguarded_edits).to_equal(0);
 		test::counts = {};
-		(void)stores.getOrCreate(3);
+		(void)stores.write(3);
 		expect(test::counts.store_edits).to_equal(0);
 		stores.remove(3);
 		expect(test::counts.store_edits).to_equal(1);
@@ -149,11 +149,11 @@ describe param_edit_section("the automation edit kernels, against the render", $
 		BackedParams stores;
 		const OwnerId drum = OwnerId::drum(4);
 		test::counts = {};
-		(void)stores.getOrCreate(drum, std::nullopt);
-		(void)stores.getOrCreate(drum, 9);
-		expect(test::counts.store_edits).to_equal(2);
+		(void)stores.write(drum, std::nullopt);
+		(void)stores.write(drum, 9);
+		expect(test::counts.store_edits).to_equal(4, "each entry's insert, and its manager made");
 		test::counts = {};
-		(void)stores.getOrCreate(drum, 9);
+		(void)stores.write(drum, 9);
 		expect(test::counts.store_edits).to_equal(0);
 		stores.remove(drum, 9);
 		stores.removeOwner(drum);

@@ -517,6 +517,7 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "slot_read",
     "slot_write_own",
     "slot_write_held",
+    "param_store_write_held",
     "capture_output",
     "undo_output_identity",
     "undo_output_parts",

@@ -20,7 +20,9 @@
 #include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/backed_params.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "storage/storage_manager.h"
@@ -311,6 +313,18 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		Scope scope;
 		to_be_at_least(expect(scope.pool().memory_bytes(scope.id_of(*scope.sleeper))), sizeof(SoundInstrument));
 		expect(scope.pool().memory_bytes(TrackId{999})).to_equal(std::size_t{0});
+	});
+
+	it("lets go of a parked edited synth's param managers by name as a lifetime write, which no step holds", _ {
+		Scope scope;
+		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*scope.sleeper->id());
+		actionLogger.deleteAllLogs();
+		deluge::project::reset_unscoped_record_writes();
+		deluge::project::reset_unheld_record_edits();
+		scope.pool().let_go_named(*scope.song.song, OutputType::SYNTH, "SYNT001");
+		expect(std::tuple{deluge::project::unscoped_record_writes(), deluge::project::unheld_record_edits(),
+		                  scope.song.song->project.backed_params.holds_owner(owner)})
+		    .to_equal(std::tuple{uint32_t{0}, uint32_t{0}, false});
 	});
 });
 // clang-format on

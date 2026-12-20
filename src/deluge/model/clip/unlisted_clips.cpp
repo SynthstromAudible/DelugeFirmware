@@ -25,6 +25,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -54,6 +55,8 @@ bool UnlistedClips::holds(project::ClipId id) const {
 }
 
 void UnlistedClips::let_go(::Song& song, project::ClipId id) {
+	// The records follow a clip no step can add any more: no step holds them, whichever is open
+	const project::LaneWriteScope lifetime{project::LaneWrite::Load};
 	const auto [clip, detached] = take(id);
 	if (clip == nullptr) {
 		return;
@@ -79,6 +82,7 @@ void UnlistedClips::let_go(::Song& song, project::ClipId id) {
 }
 
 void UnlistedClips::let_go_all(::Song& song) {
+	const project::LaneWriteScope lifetime{project::LaneWrite::Load}; // the records follow the clips the song lets go
 	while (!clips_.empty()) {
 		::Clip* clip = clips_.back().kept.clip;
 		clips_.pop_back();

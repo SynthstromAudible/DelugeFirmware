@@ -96,6 +96,8 @@ struct RecordingTracks final : bind::TrackEdits {
 		calls.push_back("move " + id(t) + " " + std::to_string(direction));
 		return true;
 	}
+	void track_moves_scrolled(TrackId t) override { calls.push_back("moves scrolled " + id(t)); }
+	void end_track_moves(TrackId t) override { calls.push_back("moves end " + id(t)); }
 	std::expected<void, EditRefusal> delete_track(TrackId t) override {
 		calls.push_back("delete " + id(t));
 		return {};

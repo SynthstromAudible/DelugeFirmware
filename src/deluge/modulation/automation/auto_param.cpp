@@ -78,7 +78,7 @@ namespace {
 deluge::project::DocAutoParam* sameAsRender([[maybe_unused]] ParamCollection& collection,
                                             [[maybe_unused]] int32_t paramId, deluge::project::DocAutoParam* lane) {
 #if ALPHA_OR_BETA_VERSION
-	if (lane != nullptr && collection.findDocParamForKey(paramId) != lane) {
+	if (lane != nullptr && collection.readDocParamForKey(paramId) != lane) {
 		deluge::modulation::laneSplits++;
 	}
 #endif
@@ -114,8 +114,10 @@ deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t p
 	if (deluge::memory::onRenderTier()) {
 		return deluge::modulation::renderFaultLane();
 	}
-	if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
-		return own; // a playhead move: the interaction tier, holding the render off
+	// A playhead move: the interaction tier, holding the render off, allocating nothing. It reads the lanes, so it
+	// takes the live version where it is, never the copy a write would make of a version a step holds.
+	if (const deluge::project::DocAutoParam* own = collection.readDocParamForKey(paramId)) {
+		return const_cast<deluge::project::DocAutoParam*>(own); // NOLINT(cppcoreguidelines-pro-type-const-cast)
 	}
 	return unheldLane();
 }

@@ -21,6 +21,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
+#include "project/version_capture.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -285,6 +286,7 @@ describe record_handle("a working copy's handle", ${
 			const int32_t livePos = f.clip->loopLength() / 4;
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
+				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
 				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
 			}
 			// The write is still queued, in the frame it was made in, when the collection moves
@@ -352,6 +354,7 @@ describe record_handle("a working copy's handle", ${
 			const int32_t livePos = f.clip->loopLength() / 4;
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
+				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
 				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
 			}
 			wc::applyRecordEvents(*f.song);

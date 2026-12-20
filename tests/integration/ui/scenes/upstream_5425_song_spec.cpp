@@ -209,7 +209,7 @@ struct Checked {
 /// its nodes, as the file gives them. A param @p table and the arp do not name is passed over.
 void check_map(Song& song, const project::OwnerId& owner, std::optional<uint32_t> clip_id, const Attributes& map,
                std::span<const plugin::ParamInfo> table, int32_t length, Checked& checked) {
-	project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
+	const project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
 	if (store == nullptr) {
 		checked.mismatch += "<no store> ";
 		return;
@@ -286,7 +286,7 @@ int32_t lane_at(Clip* clip, params::Local param, int32_t pos) {
 /// The lane of the synth's param @p id in @p clip_id's set (its clipless set's for none).
 const project::DocAutoParam* lane_of(Song& song, const project::OwnerId& owner, std::optional<uint32_t> clip_id,
                                      plugin::ParamId id) {
-	project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
+	const project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
 	return store != nullptr ? store->findEngineParam(id) : nullptr;
 }
 
@@ -304,7 +304,7 @@ std::vector<std::pair<int32_t, uint8_t>> routes_of(Song& song, const project::Ow
 /// The value each cable depth lane of @p clip_id's set holds (its route's baseline plus its offset), sorted.
 std::vector<int64_t> depths_of(Song& song, const project::OwnerId& owner, uint32_t clip_id) {
 	std::vector<int64_t> out;
-	project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
+	const project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
 	if (store == nullptr) {
 		return out;
 	}
@@ -1054,7 +1054,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
-		project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
+		const project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
 		expect(store).not_().to_be_null();
 		if (store == nullptr) {
 			return;

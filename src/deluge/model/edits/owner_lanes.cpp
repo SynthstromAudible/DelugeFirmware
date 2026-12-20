@@ -44,10 +44,10 @@ project::DocParamManager* model_sets(::Song& song, const project::OwnerKey& owne
 	case OwnerId::Kind::SONG:
 		return &song.project.master_params;
 	case OwnerId::Kind::CLIP:
-		return song.project.clip_params.find(owner.owner.id);
+		return song.project.clip_params.writable(owner.owner.id);
 	case OwnerId::Kind::INSTRUMENT:
 	case OwnerId::Kind::DRUM:
-		return song.project.backed_params.find(owner.owner, owner.clip_id);
+		return song.project.backed_params.writable(owner.owner, owner.clip_id);
 	case OwnerId::Kind::NOTE_ROW:
 		break;
 	}
@@ -125,7 +125,7 @@ std::optional<LaneOwnerSpan> row_owner(::Song& song, ::InstrumentClip& clip, ::N
 	const int32_t length = row.loopLengthIfIndependent() != 0 ? row.loopLengthIfIndependent() : clip.loopLength();
 	if (row.drum != nullptr) {
 		const std::optional<bridge::ParamOwnerKey> key = bridge::tree_key_for(row.drum, &clip);
-		if (!key || bridge::find_tree_slot(song.project, *key) == nullptr) {
+		if (!key || bridge::read_tree_slot(song.project, *key) == nullptr) {
 			return std::nullopt;
 		}
 		return LaneOwnerSpan{.key = key_of(*key), .length = length};

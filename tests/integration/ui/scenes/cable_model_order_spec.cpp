@@ -258,7 +258,7 @@ describe cable_model_order("a patch cable set's model list", ${
 		set.appendCable(kA);
 		deluge::project::Song model;
 		const deluge::bridge::ParamStoreHandle at = scratch_slot(model, 1);
-		*at.cables() = {doc_cable(kC), doc_cable(kA)};
+		*at.write_cables() = {doc_cable(kC), doc_cable(kA)};
 		set.bindCables(at);
 		const std::vector<uint32_t> held{doc_cable(kA).depth.value};
 		expect(ids_of(*at.cables())).to_equal(held);

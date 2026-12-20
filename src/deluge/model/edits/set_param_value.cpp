@@ -36,7 +36,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h" // DocAutoParam::nodes
 #include "project/param_edit.h"
-#include "project/song.h" // Song::resolveParam
+#include "project/song.h" // Song::read_param
 import std.compat;
 
 namespace deluge::edits {
@@ -179,7 +179,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 	// lane that isn't recording automation. Region, recording-active scalar, and not-yet-relocated
 	// lanes keep the in-line poke as the writer (it resolves via doc() with the relocate/engine-store fallback, so
 	// no lane is dropped).
-	if (scalarPath && !recordingActive && ctx.model.resolveParam(address_) != nullptr) {
+	if (scalarPath && !recordingActive && ctx.model.read_param(address_) != nullptr) {
 		const int32_t oldValue = playingNow(lane);
 		deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, 0, 0, std::nullopt);
 		automation::project_scalar_from_store(lane, oldValue, isPlaying);
@@ -194,7 +194,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 	// UI-notify + notify) from the branch the kernel took (RegionWriteResult). The undo snapshot is taken AHEAD of
 	// the patch, with the same getNewAction + record call setValueForRegion makes, so held-pad region drags
 	// coalesce identically. Only not-yet-relocated lanes keep the in-line poke below.
-	if (length_ != 0 && lane.timeline != nullptr && ctx.model.resolveParam(address_) != nullptr) {
+	if (length_ != 0 && lane.timeline != nullptr && ctx.model.read_param(address_) != nullptr) {
 		// Mirror setValueForRegion's pos>=effectiveLength early return (before any Action), so a held-pad edit beyond
 		// the loop is a true no-op — no undo step.
 		if (pos_ >= automation::loop_length_of(lane)) {
@@ -235,7 +235,7 @@ void SetParamValue::emitEvent(Context& ctx) {
 	// Verify the durable ParamAddress still resolves to a live DOM param, proving the feed's addressing end-to-end.
 	// The store write is owned by apply() (model-first via ParamSnapshot::applyPatch where the lane resolves;
 	// lanes not yet in the tree keep the in-line poke), so emitEvent does not patch.
-	if (ctx.model.resolveParam(address_) == nullptr) {
+	if (ctx.model.read_param(address_) == nullptr) {
 		D_PRINTLN("M4 event feed: SetParamValue address did not resolve to a DOM param");
 	}
 #else

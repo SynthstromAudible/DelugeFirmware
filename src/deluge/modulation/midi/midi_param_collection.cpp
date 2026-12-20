@@ -67,9 +67,9 @@ MIDIParamCollection::MIDIParamCollection(MIDIParamCollection const& other)
 	// If `other` reads its live nodes from an external tree store, its inline nodes_ is stale (edits went to the
 	// tree). Copy the current tree nodes so this clone starts self-owned with correct automation, as
 	// PatchCableSet's copy-ctor does.
-	if (other.boundList() != nullptr) {
+	if (other.readList() != nullptr) {
 		for (MIDIParam& midiParam : params) {
-			if (deluge::project::DocAutoParam* live = other.findDomMidiNodes(midiParam.cc)) {
+			if (const deluge::project::DocAutoParam* live = other.readDomMidiNodes(midiParam.cc)) {
 				midiParam.nodes_ = *live;
 			}
 		}
@@ -96,7 +96,7 @@ deluge::project::DocAutoParam* MIDIParamCollection::docForParam(int32_t i) {
 	// When bound to the clip's project-tree CC store, resolve this CC's nodes from the tree entry matching its cc,
 	// so save and runtime edits share the persistent store (the inline nodes_ is then unused). Unbound, the CC owns
 	// its store inline and rides with the MIDIParam through the vector's reorders.
-	if (boundList() != nullptr) {
+	if (readList() != nullptr) {
 		// The collection follows the list, so a CC it holds is listed; one that is not (a list changed by a model edit
 		// the collection has not followed yet) reads its inline lane until it follows, and is never made here.
 		if (deluge::project::DocMidiParam* entry = findDomMidi(params[i].cc)) {
@@ -106,7 +106,19 @@ deluge::project::DocAutoParam* MIDIParamCollection::docForParam(int32_t i) {
 	return &params[i].nodes_;
 }
 
-deluge::project::DocMidiParam* MIDIParamCollection::findDomMidi(uint8_t cc) const {
+const deluge::project::DocMidiParam* MIDIParamCollection::readDomMidi(uint8_t cc) const {
+	const std::vector<deluge::project::DocMidiParam>* const list = readList();
+	if (list == nullptr) {
+		return nullptr;
+	}
+	const auto found = std::ranges::find(*list, cc, &deluge::project::DocMidiParam::cc);
+	return found != list->end() ? &*found : nullptr;
+}
+
+deluge::project::DocMidiParam* MIDIParamCollection::findDomMidi(uint8_t cc) {
+	if (readDomMidi(cc) == nullptr) {
+		return nullptr; // never takes a list to write for a CC it lacks
+	}
 	for (deluge::project::DocMidiParam& entry : *boundList()) {
 		if (entry.cc == cc) {
 			return &entry;
@@ -116,7 +128,7 @@ deluge::project::DocMidiParam* MIDIParamCollection::findDomMidi(uint8_t cc) cons
 }
 
 void MIDIParamCollection::takeListAdditions() {
-	const std::vector<deluge::project::DocMidiParam>* const list = boundList();
+	const std::vector<deluge::project::DocMidiParam>* const list = readList();
 	if (list == nullptr) {
 		return;
 	}
@@ -151,12 +163,12 @@ void MIDIParamCollection::withdrawPresetValues(std::span<const std::pair<uint8_t
 }
 
 void MIDIParamCollection::followList() {
-	if (boundList() == nullptr) {
+	if (readList() == nullptr) {
 		return;
 	}
 	bool removed = false;
 	for (int32_t i = static_cast<int32_t>(params.size()) - 1; i >= 0; i--) {
-		if (findDomMidi(params[i].cc) == nullptr) {
+		if (readDomMidi(params[i].cc) == nullptr) {
 			params.deleteAtKey(params[i].cc);
 			removed = true;
 		}
@@ -176,17 +188,14 @@ void MIDIParamCollection::bindTreeMidi(const deluge::bridge::ParamStoreHandle& s
 	deluge::modulation::markLanesChanged(*this);
 }
 
-deluge::project::DocAutoParam* MIDIParamCollection::findDomMidiNodes(uint8_t cc) const {
-	std::vector<deluge::project::DocMidiParam>* const list = boundList();
-	if (list == nullptr) {
-		return nullptr;
-	}
-	for (deluge::project::DocMidiParam& entry : *list) {
-		if (entry.cc == cc) {
-			return &entry.param;
-		}
-	}
-	return nullptr;
+deluge::project::DocAutoParam* MIDIParamCollection::findDomMidiNodes(uint8_t cc) {
+	deluge::project::DocMidiParam* const entry = findDomMidi(cc);
+	return entry != nullptr ? &entry->param : nullptr;
+}
+
+const deluge::project::DocAutoParam* MIDIParamCollection::readDomMidiNodes(uint8_t cc) const {
+	const deluge::project::DocMidiParam* const entry = readDomMidi(cc);
+	return entry != nullptr ? &entry->param : nullptr;
 }
 
 deluge::project::DocAutoParam* MIDIParamCollection::docParamForId(int32_t paramId) {
@@ -202,7 +211,15 @@ deluge::project::DocAutoParam* MIDIParamCollection::findDocParamForKey(int32_t p
 	if (i >= std::ssize(params) || params[i].cc != paramId) {
 		return nullptr;
 	}
-	return (boundList() != nullptr) ? findDomMidiNodes(params[i].cc) : &params[i].nodes_;
+	return (readList() != nullptr) ? findDomMidiNodes(params[i].cc) : &params[i].nodes_;
+}
+
+const deluge::project::DocAutoParam* MIDIParamCollection::readDocParamForKey(int32_t paramId) const {
+	const int32_t i = params.firstAtOrAfter(paramId);
+	if (i >= std::ssize(params) || params[i].cc != paramId) {
+		return nullptr;
+	}
+	return (readList() != nullptr) ? readDomMidiNodes(params[i].cc) : &params[i].nodes_;
 }
 
 void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo) {
@@ -422,7 +439,7 @@ void MIDIParamCollection::forEachAppendedKey(ParamCollection& other, const Param
 	// Each CC of this collection the other collection has a lane for
 	auto& otherCollection = static_cast<MIDIParamCollection&>(other);
 	for (const MIDIParam& param : params) {
-		if (otherCollection.findDocParamForKey(param.cc) != nullptr) {
+		if (otherCollection.readDocParamForKey(param.cc) != nullptr) {
 			visit(param.cc);
 		}
 	}
@@ -432,7 +449,7 @@ void MIDIParamCollection::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		const int32_t cc = params[i].cc;
-		const deluge::project::DocAutoParam* lane = findDocParamForKey(cc);
+		const deluge::project::DocAutoParam* lane = readDocParamForKey(cc);
 		if (lane != nullptr) {
 			visit(cc, *lane);
 		}

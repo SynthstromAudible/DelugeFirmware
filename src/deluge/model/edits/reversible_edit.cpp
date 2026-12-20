@@ -154,9 +154,6 @@ void record_inverse(Action& step, Inverse inverse) {
 	add_inverse(step, std::move(inverse));
 }
 
-namespace {
-
-/// @return Whether @p step holds the pairs of run @p run.
 bool holds_run(const Action& step, const RunKey& run) {
 	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {
 		if (consequence->type == Consequence::CONSEQUENCE_EDIT) {
@@ -170,7 +167,12 @@ bool holds_run(const Action& step, const RunKey& run) {
 	return false;
 }
 
-/// @brief A plain Edit as a versioned one: its undo is the versions of the records it replaced.
+namespace {
+
+/// @brief A plain Edit as a versioned one: its undo is the versions of the records it replaced, but for the param
+///        stores. A plain Edit's param manager writes are held by its own consequences (lane records, inverses), so
+///        edits::apply shields them (ParamStoresShield) and no pair holds them: an entry such an Edit made stays,
+///        empty, after its undo.
 class EditInStep final : public ReversibleEdit {
 public:
 	explicit EditInStep(Edit& edit) : edit_{edit} {}
@@ -254,8 +256,8 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
 
 namespace {
 
-/// apply(Context&, ReversibleEdit&, StepOpening, Action**), for @p edit of the run @p run (none for a ReversibleEdit,
-/// which keeps its own merge key).
+/// apply(Context&, ReversibleEdit&, StepOpening, Action**), for @p edit of the run @p run (none for an edit that keeps
+/// its own merge key).
 Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& opening, Action** step,
                     std::optional<RunKey> run) {
 	deluge::modulation::LaneOperation operation;
@@ -299,7 +301,8 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
 } // namespace
 
 Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step) {
-	return apply_opening(ctx, edit, opening, step, std::nullopt);
+	// A versioned edit's run is its pairs': an inverse of its own merges by its merge key
+	return apply_opening(ctx, edit, opening, step, edit.versioned() ? opening.run : std::nullopt);
 }
 
 Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {

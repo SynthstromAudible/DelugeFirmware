@@ -1001,6 +1001,7 @@ std::span<const Case> mod_matrix_list() {
 		DELUGE_BENCH_CASE(list, slot_read, SlotRecordCase{SlotRecord::Read});
 		DELUGE_BENCH_CASE(list, slot_write_own, SlotRecordCase{SlotRecord::WriteOwn});
 		DELUGE_BENCH_CASE(list, slot_write_held, SlotRecordCase{SlotRecord::WriteHeld});
+		DELUGE_BENCH_CASE(list, param_store_write_held, ParamStoreWriteHeldCase{});
 		DELUGE_BENCH_CASE(list, capture_output, OutputRecordCase{OutputRecord::Capture});
 		DELUGE_BENCH_CASE(list, undo_output_identity, OutputRecordCase{OutputRecord::UndoIdentity});
 		DELUGE_BENCH_CASE(list, undo_output_parts, OutputRecordCase{OutputRecord::UndoParts});

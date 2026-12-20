@@ -87,7 +87,7 @@ public:
 	/// holds the nodes, and its node-state id, are not the lane's value.
 	friend bool operator==(const DocAutoParam& a, const DocAutoParam& b) {
 		return a.clip_offset == b.clip_offset && a.absolute_nodes == b.absolute_nodes
-		       && std::ranges::equal(a.nodes(), b.nodes());
+		       && (a.version_ == b.version_ || std::ranges::equal(a.nodes(), b.nodes()));
 	}
 	/// @return The lane's version, shared.
 	[[nodiscard]] LaneVersion version() const { return version_; }
@@ -221,6 +221,9 @@ struct DocParamSet {
 	std::vector<DocAutoParam> params;
 
 	bool operator==(const DocParamSet&) const = default;
+	/// @return The heap its lanes take: their entries, not their nodes (each lane's version is shared, and counted by
+	/// the lanes' own records).
+	[[nodiscard]] std::size_t heap_bytes() const noexcept { return params.capacity() * sizeof(DocAutoParam); }
 
 	/// @brief The lane for @p id, or nullptr when this set does not hold it.
 	/// @param id The param id.
@@ -292,6 +295,13 @@ struct DocParamManager {
 	serialization::schema::Extras extras;
 
 	bool operator==(const DocParamManager&) const = default;
+
+	/// An undo restores each member on its own (parts.h), compared by value: a lane by its nodes, which a shared
+	/// version matches without walking.
+	auto parts() { return std::tie(plugin, engine_params, expression, arp, cable_depths, cables, midi_params, extras); }
+	[[nodiscard]] auto parts() const {
+		return std::tie(plugin, engine_params, expression, arp, cable_depths, cables, midi_params, extras);
+	}
 
 	/// @brief The lane of the engine param @p id (a param in a block, or a cable's depth), or nullptr when none holds
 	/// it.

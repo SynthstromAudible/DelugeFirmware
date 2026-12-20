@@ -8,6 +8,7 @@
 #include "project/controller_mapping.h"
 #include "project/document.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/song_codec.h"
 #include "serialization/parse_xml.h"
 #include "serialization/value.h"
@@ -95,10 +96,8 @@ describe equality_sabotage("the model-equality gate", ${
 	it("fails, naming the params, when that track's clipless set reads back moved from its starts", _ {
 		EqualityFaults faults;
 		faults.on_decoded = [](SongDocument& document) {
-			for (auto& [key, set] : document.backed_params.by_owner) {
-				if (key.owner == OwnerId::instrument(3) && !key.clip_id) {
-					set.engine_params[0]->params[0].clip_offset += 1;
-				}
+			if (DocParamManager* set = document.backed_params.writable(OwnerId::instrument(3), std::nullopt)) {
+				set->engine_params[0]->params[0].clip_offset += 1;
 			}
 		};
 		auto result = check_equality(audio_track_of_instances(), false, faults);

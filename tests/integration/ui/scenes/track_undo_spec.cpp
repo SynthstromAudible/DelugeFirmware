@@ -11,6 +11,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
@@ -26,6 +27,7 @@
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
 #include "storage/document_format.h"
@@ -33,14 +35,17 @@
 #include "ui/scenes/bind/ports/track_edits.h"
 
 #include "support/arranger_rig.h"
+#include "support/param_store_digest.h"
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_load.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -149,6 +154,38 @@ Output* made_track() {
 	Output* made = create_at(2);
 	actionLogger.deleteAllLogs();
 	return made;
+}
+
+/// @return The topology's track ids, in the song's order.
+std::vector<uint32_t> order() {
+	std::vector<uint32_t> out;
+	for (const deluge::project::Track& track : currentSong->project.topology.tracks()) {
+		out.push_back(std::to_underlying(track.id));
+	}
+	return out;
+}
+
+/// @brief @p track held and turned @p turns detents of @p direction, as the arranger moves a held track: a place a
+///        detent while it can move, the rows scrolling as far as it moved, then let go.
+/// @return How many places it moved.
+int32_t hold_and_turn(TrackId track, int8_t direction, int32_t turns) {
+	deluge::ui::scenes::bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+	int32_t moved = 0;
+	for (int32_t turn = 0; turn < turns && tracks.move_track(track, direction); ++turn) {
+		currentSong->persistentView.arrangementYScroll += direction;
+		tracks.track_moves_scrolled(track);
+		++moved;
+	}
+	tracks.end_track_moves(track);
+	return moved;
+}
+
+/// @return @p ids with the one at @p from moved to @p to.
+std::vector<uint32_t> moved(std::vector<uint32_t> ids, std::size_t from, std::size_t to) {
+	const uint32_t id = ids[from];
+	ids.erase(ids.begin() + static_cast<std::ptrdiff_t>(from));
+	ids.insert(ids.begin() + static_cast<std::ptrdiff_t>(to), id);
+	return ids;
 }
 
 /// @return The arranger's delete of @p output's track went through.
@@ -296,6 +333,78 @@ describe track_undo("a new track, an undo step", $ {
 		expect(scroll).to_equal(kept);
 		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
 		expect(scroll).to_equal(left);
+	});
+
+	it("undoes a held track moved up the order three detents in one step, stopping at the end", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const std::vector<uint32_t> before = order();
+		const std::size_t last = before.size() - 1;
+		expect(hold_and_turn(ar::track(static_cast<int32_t>(last - 2)), 1, 3)).to_equal(2);
+		const std::vector<uint32_t> after = moved(before, last - 2, last);
+		expect(order()).to_equal(after);
+		expect(ids(*currentSong)).to_equal(after);
+		expect(ar::undo_depth()).to_equal(1);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true);
+		expect(order()).to_equal(before);
+		expect(ids(*currentSong)).to_equal(before);
+	});
+
+	it("redoes the held track's moves", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const std::vector<uint32_t> before = order();
+		const std::size_t last = before.size() - 1;
+		expect(hold_and_turn(ar::track(static_cast<int32_t>(last - 2)), 1, 3)).to_equal(2);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true);
+		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
+		const std::vector<uint32_t> after = moved(before, last - 2, last);
+		expect(order()).to_equal(after);
+		expect(ids(*currentSong)).to_equal(after);
+	});
+
+	it("makes a second hold of the same track a step of its own", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const TrackId held = ar::track(1);
+		expect(hold_and_turn(held, 1, 1)).to_equal(1);
+		const std::vector<uint32_t> first = order();
+		expect(hold_and_turn(held, 1, 1)).to_equal(1);
+		expect(ar::undo_depth()).to_equal(2);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(first);
+		expect(ids(*currentSong)).to_equal(first);
+	});
+
+	it("brings the arrangement's scroll back on undo, and the turns' scroll on redo", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		int32_t& scroll = currentSong->persistentView.arrangementYScroll;
+		const int32_t before = scroll;
+		expect(hold_and_turn(ar::track(1), 1, 3)).to_equal(3);
+		const int32_t after = scroll;
+		expect(after).to_equal(before + 3);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true); // BACK: the view goes back too
+		expect(scroll).to_equal(before);
+		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
+		expect(scroll).to_equal(after);
+	});
+
+	it("keeps an older step through a move: undoing both takes the new track away and the order back", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const std::vector<uint32_t> before = order();
+		Output* made = create_at(2);
+		expect(made).not_().to_be_null();
+		if (made == nullptr) {
+			return;
+		}
+		expect(hold_and_turn(TrackId{made->id().value_or(0)}, 1, 1)).to_equal(1);
+		expect(ar::undo_depth()).to_equal(2);
+		expect(undo()).to_equal(true);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(before);
+		expect(ids(*currentSong)).to_equal(before);
 	});
 
 	it("undoes an arranger track delete and the track is back at its place", _ {
@@ -459,6 +568,67 @@ describe track_undo("a new track, an undo step", $ {
 		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::OUTPUT_CYCLE);
 		actionLogger.deleteAllLogs(); // the step goes, and the output with it
 		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
+	});
+
+	it("undoes deleting a clip whose track keeps another: its param manager and lanes come back, and go with the redo", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		actionLogger.deleteAllLogs();
+		Clip* clip = nullptr;
+		for (Clip* candidate : currentSong->live.clips.session_clips) {
+			for (Clip* other : currentSong->live.clips.session_clips) {
+				if (clip == nullptr && other != candidate && other->output == candidate->output) {
+					clip = candidate;
+				}
+			}
+		}
+		expect(clip).not_().to_be_null();
+		if (clip == nullptr) {
+			return;
+		}
+		const std::string before = deluge::ui::scenes::spec::param_store_digest(currentSong->project);
+		const auto deleted =
+		    deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
+		expect(deleted.has_value()).to_equal(true);
+		expect(ss::undo_steps()).to_equal(1);
+		const std::string after = deluge::ui::scenes::spec::param_store_digest(currentSong->project);
+		expect(undo()).to_equal(true);
+		expect(deluge::ui::scenes::spec::param_store_digest(currentSong->project)).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(deluge::ui::scenes::spec::param_store_digest(currentSong->project)).to_equal(after);
+	});
+
+	it("lets go of a deleted clip the budget drops as a lifetime write, which no step holds", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		actionLogger.deleteAllLogs();
+		std::vector<Clip*> doomed;
+		for (Clip* candidate : currentSong->live.clips.session_clips) {
+			for (Clip* other : currentSong->live.clips.session_clips) {
+				if (doomed.size() < 2 && other != candidate && other->output == candidate->output
+				    && std::ranges::find(doomed, other) == doomed.end()) {
+					doomed.push_back(candidate);
+					break;
+				}
+			}
+		}
+		expect(doomed.size()).to_equal(2UZ);
+		if (doomed.size() != 2) {
+			return;
+		}
+		const uint32_t first = doomed[0]->id();
+		for (Clip* clip : doomed) {
+			(void)deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
+			actionLogger.closeAction(ActionType::MISC);
+		}
+		expect(ss::undo_steps()).to_equal(2);
+		deluge::project::reset_unscoped_record_writes();
+		deluge::project::reset_unheld_record_edits();
+		actionLogger.set_budget_for_test(1); // the newest step kept, the first delete's dropped
+		actionLogger.enforce_budget();
+		actionLogger.reset_budget_for_test();
+		expect(std::tuple{ss::undo_steps(), currentSong->live.unlisted_clips.holds(deluge::project::ClipId{first}),
+		                  deluge::project::unscoped_record_writes(), deluge::project::unheld_record_edits()})
+		    .to_equal(std::tuple{int32_t{1}, false, uint32_t{0}, uint32_t{0}});
+		actionLogger.deleteAllLogs();
 	});
 });
 // clang-format on

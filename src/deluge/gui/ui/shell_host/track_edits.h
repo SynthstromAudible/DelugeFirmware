@@ -46,6 +46,10 @@ std::expected<void, deluge::ui::scenes::bind::EditRefusal> convert_track_to_audi
 
 bool move_track(project::TrackId track, int8_t direction);
 
+void track_moves_scrolled(project::TrackId track);
+
+void end_track_moves(project::TrackId track);
+
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(project::TrackId track);
 
 /// @}

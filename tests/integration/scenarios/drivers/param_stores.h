@@ -30,8 +30,18 @@ inline std::optional<deluge::project::DocParamSet>& unpatchedStore(deluge::proje
 	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::UnpatchedSound);
 }
 
+/// @brief As unpatchedStore(), to read.
+inline const std::optional<deluge::project::DocParamSet>& unpatchedStore(const deluge::project::DocParamManager& doc) {
+	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::UnpatchedSound);
+}
+
 /// @brief The model store a manager's runtime patched set binds to.
 inline std::optional<deluge::project::DocParamSet>& patchedStore(deluge::project::DocParamManager& doc) {
+	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::Patched);
+}
+
+/// @brief As patchedStore(), to read.
+inline const std::optional<deluge::project::DocParamSet>& patchedStore(const deluge::project::DocParamManager& doc) {
 	return *deluge::bridge::storeFor(doc, deluge::modulation::params::Kind::Patched);
 }
 

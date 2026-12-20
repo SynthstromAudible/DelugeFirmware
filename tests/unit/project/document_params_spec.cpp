@@ -53,8 +53,8 @@ SongDocument decoded(const std::string& xml) {
 
 /// @brief The lane of @p id in the set under @p key, or nullptr.
 const DocAutoParam* lane_of(const SongDocument& song, const BackedParamKey& key, ParamId id) {
-	const auto found = song.backed_params.by_owner.find(key);
-	return found != song.backed_params.by_owner.end() ? found->second.findEngineParam(id) : nullptr;
+	const DocParamManager* const found = song.backed_params.by_owner.find(key);
+	return found != nullptr ? found->findEngineParam(id) : nullptr;
 }
 
 /// @brief The clip offset of @p id in the set under @p key, or nullopt where it holds none.
@@ -177,7 +177,7 @@ describe document_params("a decoded song's and preset's param state", ${
 		expect(song.baselines.param(OwnerId::drum(5), kLpf)).to_equal(3);
 		expect(offset_of(song, key(OwnerId::drum(5), 11), kLpf)).to_equal(std::optional<int64_t>{6});
 		expect(song.baselines.route(OwnerId::instrument(1), kLfoToPitch).amount).to_equal(0x20000000);
-		const DocParamManager& midi = song.clip_params.by_id.at(13);
+		const DocParamManager& midi = *song.clip_params.by_id.find(13);
 		expect(midi.midi_params.size()).to_equal(std::size_t{1});
 		expect(midi.midi_params.front().param.clip_offset + song.baselines.cc(OwnerId::instrument(4), 74)).to_equal(int64_t{20});
 	});
@@ -196,7 +196,7 @@ describe document_params("a decoded song's and preset's param state", ${
 
 	it("pins a route a clip of a song saved before layers lacks, at its baseline less", _ {
 		const SongDocument song = decoded(kValuesSong);
-		const DocParamManager& clip = song.backed_params.by_owner.at(key(OwnerId::instrument(1), 10));
+		const DocParamManager& clip = *song.backed_params.by_owner.find(key(OwnerId::instrument(1), 10));
 		expect(std::ranges::contains(clip.cables, kEnvToLpf, &DocCable::depth)).to_be_true();
 		const auto depth = std::ranges::find(clip.cable_depths, kEnvToLpf, &DocCableDepth::depth);
 		expect(depth).not_().to_equal(clip.cable_depths.end());
@@ -211,13 +211,13 @@ describe document_params("a decoded song's and preset's param state", ${
 		expect(offset_of(song, key(OwnerId::instrument(1), 10), kVolume)).to_equal(std::optional<int64_t>{5});
 		expect(offset_of(song, key(OwnerId::instrument(1), 10), kLpf)).to_equal(std::optional<int64_t>{0});
 		expect(song.baselines.route(OwnerId::instrument(1), kEnvToLpf).amount).to_equal(400);
-		const DocParamManager& clip = song.backed_params.by_owner.at(key(OwnerId::instrument(1), 10));
+		const DocParamManager& clip = *song.backed_params.by_owner.find(key(OwnerId::instrument(1), 10));
 		expect(clip.cables.empty()).to_be_true(); // from paramLayers 2 a clip plays a route it lacks at its baseline
 	});
 
 	it("pins the routes a clip lacks in a song saving layers before paramLayers 2", _ {
 		const SongDocument song = decoded(layered_song("1"));
-		const DocParamManager& clip = song.backed_params.by_owner.at(key(OwnerId::instrument(1), 10));
+		const DocParamManager& clip = *song.backed_params.by_owner.find(key(OwnerId::instrument(1), 10));
 		expect(std::ranges::contains(clip.cables, kEnvToLpf, &DocCable::depth)).to_be_true();
 	});
 
@@ -263,9 +263,9 @@ describe document_params("a decoded song's and preset's param state", ${
 			return;
 		}
 		const auto offset = [&](uint32_t drum) {
-			const auto found = preset->backed_params.by_owner.find(key(OwnerId::drum(drum), std::nullopt));
-			return found != preset->backed_params.by_owner.end() && found->second.findEngineParam(kLpf) != nullptr
-			           ? std::optional{found->second.findEngineParam(kLpf)->clip_offset}
+			const DocParamManager* const found = preset->backed_params.by_owner.find(key(OwnerId::drum(drum), std::nullopt));
+			return found != nullptr && found->findEngineParam(kLpf) != nullptr
+			           ? std::optional{found->findEngineParam(kLpf)->clip_offset}
 			           : std::nullopt;
 		};
 		expect(offset(1)).to_equal(std::optional<int64_t>{7});
@@ -281,7 +281,7 @@ describe document_params("a decoded song's and preset's param state", ${
 			return;
 		}
 		const DocParamManager& set =
-		    preset->backed_params.by_owner.at(key(OwnerId::instrument(preset->output_order.front().id), std::nullopt));
+		    *preset->backed_params.by_owner.find(key(OwnerId::instrument(preset->output_order.front().id), std::nullopt));
 		std::vector<std::pair<int, int64_t>> lanes;
 		for (const DocMidiParam& cc : set.midi_params) {
 			lanes.emplace_back(cc.cc, cc.param.clip_offset);

@@ -39,7 +39,10 @@ Error MoveModKnobCC::apply(Context& ctx) {
 	if (action != nullptr) {
 		frame.emplace(ctx.model, project::VersionCapture::Keeps::Versions);
 	}
-	const int32_t moved = midi.moveKnobCCAutomation(knob_, offset_, ctx.song);
+	const int32_t moved = [&] {
+		const project::ParamStoresShield lane_moves{ctx.model}; // each clip's move records its own way back
+		return midi.moveKnobCCAutomation(knob_, offset_, ctx.song);
+	}();
 	if (moved < 0) {
 		return Error::UNSPECIFIED;
 	}

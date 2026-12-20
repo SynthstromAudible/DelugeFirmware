@@ -939,7 +939,7 @@ namespace {
 /// Whether the model holds lanes for @p clip on @p output: what main's exact backup was.
 bool holdsOwnLanes(Song& song, Output& output, Clip& clip) {
 	const std::optional<deluge::bridge::ParamOwnerKey> key = deluge::bridge::tree_key_for(&output, &clip);
-	return key && deluge::bridge::find_tree_slot(song.project, *key) != nullptr;
+	return key && deluge::bridge::read_tree_slot(song.project, *key) != nullptr;
 }
 } // namespace
 

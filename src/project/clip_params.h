@@ -17,9 +17,10 @@
 
 #pragma once
 
-#include "project/containers.h"
-#include "project/edit_guard.h"
 #include "project/param_automation.h" // DocParamManager
+#include "project/param_store_map.h"
+#include "project/shared.h"
+
 import std.compat;
 
 namespace deluge::project {
@@ -28,40 +29,29 @@ namespace deluge::project {
 /// `Clip::id`.
 ///
 /// This makes a clip's params tree-resident and id-addressable (`Song::resolveParam` with a `Clip` owner). Because it
-/// is keyed by the serial id, not by a `Clip*` or array index, it is unaffected by clip reorders and by
-/// `stealParamCollectionsFrom`/`ParamBackup` moving the engine cursor-holder (the nodes stay here, resolved by id).
-/// A component of `deluge::project::Song`.
+/// is keyed by the serial id, not by a `Clip*` or array index, it is unaffected by clip reorders and by the engine
+/// moving its cursor-holder (the nodes stay here, resolved by id). Each clip's manager is a record (param_store_map.h):
+/// a write goes through write() or writable(), which copy it first while an undo step holds it. A component of
+/// `deluge::project::Song`.
 struct ClipParams {
-	StampedMap<uint32_t, DocParamManager> by_id;
+	ParamStoreMap<uint32_t> by_id;
 
-	bool operator==(const ClipParams&) const = default;
-
-	/// @brief Find the clip's store.
-	/// @param id The clip's stable `Clip::id`.
-	/// @return The clip's DocParamManager, or nullptr if this clip has no tree-resident store.
-	DocParamManager* find(uint32_t id) {
-		auto it = by_id.find(id);
-		return it == by_id.end() ? nullptr : &it->second;
+	/// @return The clip's manager, to read, or nullptr when the clip has none. Valid until its next write.
+	[[nodiscard]] const DocParamManager* find(uint32_t id) const { return by_id.find(id); }
+	/// @return The clip's manager, to write (copied first while anything else holds it), or nullptr when the clip has
+	/// none.
+	[[nodiscard]] DocParamManager* writable(uint32_t id) { return by_id.writable(id); }
+	/// @return The clip's manager, to write: an empty one made when the clip has none.
+	[[nodiscard]] DocParamManager& write(uint32_t id) { return *by_id.write(id); }
+	/// @brief The clip's manager becomes @p manager.
+	void put(uint32_t id, DocParamManager manager) {
+		by_id.restore(id, Shared<DocParamManager>::make(std::move(manager)));
 	}
+	/// @brief Drop the clip's manager (on clip destruction).
+	void remove(uint32_t id) { by_id.erase(id); }
 
-	/// @brief Get the clip's store, creating an empty one if absent.
-	/// @param id The clip's stable `Clip::id`.
-	/// @return The clip's DocParamManager.
-	DocParamManager& getOrCreate(uint32_t id) {
-		if (auto it = by_id.find(id); it != by_id.end()) {
-			return it->second;
-		}
-		const EditGuard guard{ModelEdit::ParamStore};
-		return by_id[id];
-	}
-
-	/// @brief Drop the clip's store (on clip destruction).
-	/// @param id The clip's stable `Clip::id`.
-	void remove(uint32_t id) {
-		decltype(by_id)::node_type dropped; // its lanes are freed after the section
-		const EditGuard guard{ModelEdit::ParamStore};
-		dropped = by_id.extract(id);
-	}
+	/// @brief Whether @p a and @p b give each clip the same manager, whichever versions hold them.
+	friend bool operator==(const ClipParams& a, const ClipParams& b) { return same_managers(a.by_id, b.by_id); }
 };
 
 } // namespace deluge::project

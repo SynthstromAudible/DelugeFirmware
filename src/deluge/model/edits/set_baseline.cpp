@@ -32,6 +32,7 @@
 #include "project/param_address.h"
 #include "project/param_layers.h"
 #include "project/song.h"
+#include "project/version_capture.h"
 
 import std.compat;
 
@@ -84,6 +85,9 @@ void follow(Context& ctx, const project::BaselineAddress& at) {
 
 std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 	project::Song& model = ctx.model;
+	// The step holds the baselines' versions; what it writes of the sets is the inverse's to undo (a clear's cables) or
+	// stays after the undo (a CC given a clip lacking it, #5425's)
+	const project::ParamStoresShield sets{model};
 	const int32_t before = project::baseline_of(model.baselines, at_.owner, at_.space, at_.id);
 	std::vector<project::ClearedCable> cleared;
 	switch (at_.space) {

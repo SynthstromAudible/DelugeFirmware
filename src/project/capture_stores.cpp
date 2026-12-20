@@ -16,11 +16,14 @@
  */
 #include "project/capture_stores.h"
 
+#include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/clip_params.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/mapping_table.h"
+#include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
@@ -77,6 +80,26 @@ void DrumRecords::restore(Song& song, const Key& key, Shared<Record> version) {
 }
 DrumRecords::Noted DrumRecords::on_noted(Song& song, Noted noted) {
 	return song.drum_structure.by_id.on_noted(noted);
+}
+
+Shared<DocParamManager> ClipParamRecords::live(const Song& song, const Key& key) {
+	return song.clip_params.by_id.version(key);
+}
+void ClipParamRecords::restore(Song& song, const Key& key, Shared<Record> version) {
+	song.clip_params.by_id.restore(key, std::move(version));
+}
+ClipParamRecords::Noted ClipParamRecords::on_noted(Song& song, Noted noted) {
+	return song.clip_params.by_id.on_noted(noted);
+}
+
+Shared<DocParamManager> BackedParamRecords::live(const Song& song, const Key& key) {
+	return song.backed_params.by_owner.version(key);
+}
+void BackedParamRecords::restore(Song& song, const Key& key, Shared<Record> version) {
+	song.backed_params.by_owner.restore(key, std::move(version));
+}
+BackedParamRecords::Noted BackedParamRecords::on_noted(Song& song, Noted noted) {
+	return song.backed_params.by_owner.on_noted(noted);
 }
 
 Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {

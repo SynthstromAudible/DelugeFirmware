@@ -241,14 +241,14 @@ deluge::plugin::ParamId lfo_depth_id() {
 
 /// The LFO cable's depth lane in @p clip's store, or null where it holds none.
 const project::DocAutoParam* lfo_lane(const Loaded& loaded, const Clip* clip) {
-	project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, clip->id());
+	const project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, clip->id());
 	return store != nullptr ? store->findEngineParam(lfo_depth_id()) : nullptr;
 }
 
 /// The model's lane of the synth's filter frequency in @p clip's store, or its clipless set's when @p clip is null.
 const project::DocAutoParam* lpf_lane(const Loaded& loaded, const Clip* clip) {
 	const std::optional<uint32_t> clip_id = clip != nullptr ? std::optional{clip->id()} : std::nullopt;
-	project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, clip_id);
+	const project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, clip_id);
 	return store != nullptr ? store->findEngineParam(ip::kLpfFrequency) : nullptr;
 }
 
@@ -764,7 +764,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
+		project::DocParamManager* store = loaded.song->project.backed_params.writable(loaded.owner, loaded.clips[0]->id());
 		project::DocAutoParam* lane = store != nullptr ? store->findEngineParam(ip::kLpfFrequency) : nullptr;
 		expect(lane).not_().to_be_null();
 		if (lane == nullptr) {
@@ -889,7 +889,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			return;
 		}
 		expect(loaded.song->project.baselines.param(loaded.owner, ip::kCompressorShape)).to_equal(-601295438);
-		project::DocParamManager* clip = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
+		const project::DocParamManager* clip = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
 		expect(clip).not_().to_be_null();
 		if (clip != nullptr) {
 			expect(clip->findEngineParam(ip::kCompressorShape)->clip_offset).to_equal(int64_t{0});

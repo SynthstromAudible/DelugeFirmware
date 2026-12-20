@@ -2179,11 +2179,11 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		const deluge::project::OwnerId inst = deluge::project::OwnerId::instrument(7);
 		const deluge::project::OwnerId drum = deluge::project::OwnerId::drum(7);
 		const deluge::project::OwnerId other = deluge::project::OwnerId::instrument(9);
-		bp.getOrCreate(inst, 1);
-		bp.getOrCreate(inst, 2);
-		bp.getOrCreate(inst, std::nullopt);
-		bp.getOrCreate(drum, 1);
-		bp.getOrCreate(other, 1);
+		bp.write(inst, 1);
+		bp.write(inst, 2);
+		bp.write(inst, std::nullopt);
+		bp.write(drum, 1);
+		bp.write(other, 1);
 		check(bp.by_owner.size() == 5, "removeOwner: seeded 5 entries");
 		bp.removeOwner(inst);
 		check(bp.find(inst, 1) == nullptr && bp.find(inst, 2) == nullptr && bp.find(inst, std::nullopt) == nullptr,

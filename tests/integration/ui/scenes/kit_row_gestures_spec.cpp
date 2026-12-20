@@ -45,6 +45,7 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/param_store_digest.h"
 
 #include <array>
 #include <cstddef>
@@ -55,6 +56,7 @@
 #include <format>
 #include <initializer_list>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <stdio.h>
 #include <string>
@@ -681,6 +683,40 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 			pclose(nm);
 		}
 		expect(members).to_equal(std::vector<std::string>{});
+	});
+
+	it("a new sound drum and a row playing it: its param managers go with the undos and come back with the redos", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const std::string before = deluge::ui::scenes::spec::param_store_digest(currentSong->project);
+		deluge::edits::AddKitRow add{kit_track(), 99,
+		                             project::DocDrum::with_identity({.drum_type = project::DrumType::SOUND})};
+		expect(in_new_step(add)).to_equal(Error::NONE);
+		deluge::edits::AddNoteRow row{project::ClipId{getCurrentInstrumentClip()->id()},
+		                              std::numeric_limits<int32_t>::max(), add.id(), std::nullopt, std::nullopt};
+		expect(in_new_step(row)).to_equal(Error::NONE);
+		const std::string after = deluge::ui::scenes::spec::param_store_digest(currentSong->project);
+		expect(after).not_().to_equal(before);
+		// The undo takes the row away, which parks its lanes under its drum, as any row's removal does, for the redo
+		const std::string drum = std::format("owner {}.{}.", static_cast<int>(project::OwnerId::Kind::DRUM),
+		                                     std::to_underlying(add.id().value_or(project::KitRowId{0})));
+		const auto split = [&](const std::string& digest) {
+			std::pair<std::string, std::string> parts;
+			for (std::size_t at = 0; at < digest.size();) {
+				const std::size_t end = digest.find(';', at) + 1;
+				const std::string entry = digest.substr(at, end - at);
+				(entry.starts_with(drum) ? parts.second : parts.first) += entry;
+				at = end;
+			}
+			return parts;
+		};
+		undo();
+		undo();
+		expect(split(deluge::ui::scenes::spec::param_store_digest(currentSong->project)))
+		    .to_equal(std::pair{before, split(after).second});
+		redo();
+		redo();
+		expect(deluge::ui::scenes::spec::param_store_digest(currentSong->project)).to_equal(after);
 	});
 });
 // clang-format on

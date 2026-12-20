@@ -116,7 +116,7 @@ PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {
 	const DefaultWriteScope scope{LaneWrite::Load}; // a preset is read out of the song as a load reads it
 	const auto carry = [&](const OwnerId& owner) {
 		if (const DocParamManager* set = song.backed_params.find(owner, std::nullopt)) {
-			preset.backed_params.by_owner.emplace(BackedParamKey{.owner = owner, .clip_id = std::nullopt}, *set);
+			preset.backed_params.put(BackedParamKey{.owner = owner, .clip_id = std::nullopt}, *set);
 		}
 		if (const DocBaselines* table = song.baselines.of(owner)) {
 			*preset.baselines.by_owner.write(owner) = *table;

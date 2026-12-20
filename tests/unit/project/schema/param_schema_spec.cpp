@@ -95,7 +95,7 @@ void add_node(DocAutoParam& lane, int32_t pos, bool interpolated, int64_t offset
 SongDocument layered_song() {
 	const DefaultWriteScope scope{LaneWrite::Load};
 	SongDocument song = legacy_song();
-	DocParamManager& set = *song.backed_params.find(OwnerId::instrument(1), std::nullopt);
+	DocParamManager& set = *song.backed_params.writable(OwnerId::instrument(1), std::nullopt);
 	DocAutoParam& lpf = *set.findEngineParam(param("lpfFrequency"));
 	lpf.clip_offset = 100123;
 	add_node(lpf, 96, true, -536870912);
@@ -234,7 +234,7 @@ SongDocument kit_clip_song() {
 	}
 	DocParamManager set = *song.backed_params.find(OwnerId::drum(5), std::nullopt);
 	set.findEngineParam(param("lpfResonance"))->clip_offset = 8;
-	song.backed_params.by_owner[BackedParamKey{.owner = OwnerId::drum(5), .clip_id = 11}] = std::move(set);
+	song.backed_params.put(BackedParamKey{.owner = OwnerId::drum(5), .clip_id = 11}, std::move(set));
 	return song;
 }
 
@@ -289,7 +289,7 @@ describe param_schema("the param state in the clean format", ${
 		Value kept = Value::make_map();
 		kept.set("saturation", Value::make_integer(5));
 		song.clips.at(10).extras.keep(std::string{kClipParamsKey}, std::move(kept));
-		DocParamManager& set = song.clip_params.getOrCreate(10);
+		DocParamManager& set = song.clip_params.write(10);
 		set.midi_params = {{.cc = 74, .param = {}}};
 		set.midi_params.front().param.clip_offset = 4;
 		const auto back = decode_clean(*parse_json(written(song)), plugins());
@@ -334,7 +334,7 @@ describe param_schema("the param state in the clean format", ${
 		const SongDocument start = legacy_song();
 		for (uint32_t seed = 1; seed <= 40; ++seed) {
 			SongDocument song = start;
-			DocParamManager& set = *song.backed_params.find(OwnerId::instrument(1), std::nullopt);
+			DocParamManager& set = *song.backed_params.writable(OwnerId::instrument(1), std::nullopt);
 			set = generated_set(set, seed);
 			const auto back = decode_clean(*parse_json(written(song)), plugins());
 			expect(back).to_have_value();
@@ -347,7 +347,7 @@ describe param_schema("the param state in the clean format", ${
 		{
 			const DefaultWriteScope scope{LaneWrite::Load};
 			song.baselines.by_owner.write(OwnerId::drum(5))->params[param("lpfFrequency")] = 77;
-			song.backed_params.find(OwnerId::drum(5), std::nullopt)->findEngineParam(param("lpfResonance"))->clip_offset = 8;
+			song.backed_params.writable(OwnerId::drum(5), std::nullopt)->findEngineParam(param("lpfResonance"))->clip_offset = 8;
 		}
 		const PresetDocument preset = extract_preset(song, 2);
 		expect(preset.baselines.param(OwnerId::drum(5), param("lpfFrequency"))).to_equal(77);
@@ -462,7 +462,7 @@ describe param_schema("the param state in the clean format", ${
 			song.clip_order.front().track = 1;
 			DocParamManager set = *song.backed_params.find(OwnerId::instrument(1), std::nullopt);
 			set.findEngineParam(param("lpfFrequency"))->clip_offset = 11;
-			song.backed_params.by_owner[BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10}] = std::move(set);
+			song.backed_params.put(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10}, std::move(set));
 		}
 		const auto back = decode_clean(*parse_json(written(song)), plugins());
 		expect(back).to_have_value();

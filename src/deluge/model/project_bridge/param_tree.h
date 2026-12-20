@@ -58,11 +58,16 @@ using ParamOwnerKey = std::variant<project::BackedParamKey, project::ClipId>;
 /// @return The key, or nullopt when an id is missing (an owner the song has not adopted).
 [[nodiscard]] std::optional<ParamOwnerKey> tree_key_for(const ParamOwner& owner, const Clip* clip);
 
-/// @brief The model's lanes at @p key, created empty when absent.  [interaction]
+/// @brief The model's lanes at @p key, to write: created empty when absent, copied first while an undo step holds them.
+/// [interaction]
 project::DocParamManager& tree_slot(project::Song& project, const ParamOwnerKey& key);
 
-/// @brief The model's lanes at @p key, or nullptr when the model holds none.  [interaction]
+/// @brief The model's lanes at @p key, to write (copied first while an undo step holds them), or nullptr when the
+/// model holds none.  [interaction]
 [[nodiscard]] project::DocParamManager* find_tree_slot(project::Song& project, const ParamOwnerKey& key);
+
+/// @brief The model's lanes at @p key, to read, or nullptr when the model holds none.  [interaction]
+[[nodiscard]] const project::DocParamManager* read_tree_slot(const project::Song& project, const ParamOwnerKey& key);
 
 /// @brief Bind every collection of @p manager to the tree slots of @p key, moving the manager's lanes there: the
 /// manager is the truth, and replaces whatever the slots held. A collection already bound there is left alone.

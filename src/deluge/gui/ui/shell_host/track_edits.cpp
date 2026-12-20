@@ -262,6 +262,8 @@ public:
 	bool move_track(project::TrackId track, int8_t direction) override {
 		return shell_host::move_track(track, direction);
 	}
+	void track_moves_scrolled(project::TrackId track) override { shell_host::track_moves_scrolled(track); }
+	void end_track_moves(project::TrackId track) override { shell_host::end_track_moves(track); }
 	std::expected<void, EditRefusal> delete_track(project::TrackId track) override {
 		return shell_host::delete_track(track);
 	}
@@ -489,9 +491,35 @@ bool move_track(project::TrackId track, int8_t direction) {
 	if (tracks.empty() || (direction > 0 ? tracks.back().id == track : tracks.front().id == track)) {
 		return false;
 	}
-	actionLogger.deleteAllLogs();
-	currentSong->moveOutput(output, direction);
-	return true;
+	// One undo step for the held track's moves, which its release closes
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::MoveTrack move{track, direction};
+	return edits::apply(ctx, move, edits::track_order_step(track)) == Error::NONE;
+}
+
+namespace {
+
+/// @return The newest step, while it holds @p track's moves and takes more; else null.
+Action* open_moves_of(project::TrackId track) {
+	Action* const newest = actionLogger.firstAction[BEFORE];
+	return newest != nullptr && newest->type == edits::kTrackStep.type && newest->openForAdditions
+	               && edits::holds_run(*newest, edits::track_order_run(track))
+	           ? newest
+			   : nullptr;
+}
+
+} // namespace
+
+void track_moves_scrolled(project::TrackId track) {
+	if (Action* const step = open_moves_of(track)) {
+		actionLogger.updateAction(step); // a redo scrolls as the turns did
+	}
+}
+
+void end_track_moves(project::TrackId track) {
+	if (open_moves_of(track) != nullptr) {
+		actionLogger.closeAction(edits::kTrackStep.type);
+	}
 }
 
 std::expected<void, EditRefusal> delete_track(project::TrackId track) {
