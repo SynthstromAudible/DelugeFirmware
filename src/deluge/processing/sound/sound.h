@@ -279,7 +279,16 @@ public:
 
 	int16_t getMaxOscTranspose(InstrumentClip* clip);
 	int16_t getMinOscTranspose();
+	/// Sets the synth mode and what lives in the sound for it: oscillators, filters and mod knob functions. It changes
+	/// no params or cables. Callers switching a sound a user is editing should use changeSynthMode(), which adds the
+	/// cables the physical mode wants. You must update mod knob levels after calling this
 	void setSynthMode(SynthMode value, Song* song);
+	/// Switches the sound to `value` the way a user's edit does. It calls setSynthMode(), then, for a sound that wasn't
+	/// in SynthMode::PHYSICAL and now is, setupPhysicalPatching() with `modelStack`. A null `modelStack` means this
+	/// sound has no params here, as for a kit drum with no row in the clip: the mode changes and no cables are added.
+	/// Returns why the cables didn't go in, or NONE. The mode changes either way. You must update mod knob levels after
+	/// calling this
+	[[nodiscard]] Error changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack);
 	[[nodiscard]] SynthMode getSynthMode() const { return synthMode; }
 	/// Sets the sound up as `soundTemplate`, whatever it was before: envelope 1 and 2 modes, curves and params, the
 	/// default expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators,
@@ -293,10 +302,11 @@ public:
 	Error templateFits(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings const* modelStack,
 	                   PatchingReservation& reservation) const;
 	/// What a sound gets on switching into SynthMode::PHYSICAL that lives in its params and cables rather than in the
-	/// sound (setSynthMode() does the rest): velocity patched to each exciter's hardness, and to its brightness if it
-	/// has one, and the exciters' position off. The cables all or none: none without the slots for them, in this clip
-	/// or, with Track Link, in any clip sharing the sound, or without the memory to rebuild the patching. Returns why
-	/// none went in (TOO_MANY_PATCH_CABLES, INSUFFICIENT_RAM), for the caller to show, or NONE
+	/// sound: velocity patched to each exciter's hardness, and to its brightness if it has one, and the exciters'
+	/// position off. setSynthMode() sets up the rest, and changeSynthMode() calls both. The cables all or none: none
+	/// without the slots for them, in this clip or, with Track Link, in any clip sharing the sound, or without the
+	/// memory to rebuild the patching. Returns why none went in (TOO_MANY_PATCH_CABLES, INSUFFICIENT_RAM), for the
+	/// caller to show, or NONE
 	[[nodiscard]] Error setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }

@@ -3495,7 +3495,18 @@ Error Sound::setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack) {
 	return Error::NONE;
 }
 
-// May change mod knob functions. You must update mod knob levels after calling this
+Error Sound::changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack) {
+	// Read before setSynthMode() changes it: a sound already in the physical mode keeps the cables it has
+	const bool entering = value == SynthMode::PHYSICAL && synthMode != SynthMode::PHYSICAL;
+	setSynthMode(value, song);
+	if (entering && modelStack != nullptr) {
+		return setupPhysicalPatching(modelStack);
+	}
+	return Error::NONE;
+}
+
+// May change mod knob functions. You must update mod knob levels after calling this. A user's edit goes through
+// changeSynthMode(), which also adds the physical mode's cables
 void Sound::setSynthMode(SynthMode value, Song* song) {
 
 	killAllVoices(); // This saves a lot of potential problems, to do with samples playing. E002 was being caused

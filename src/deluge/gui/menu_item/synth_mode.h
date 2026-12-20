@@ -37,14 +37,11 @@ public:
 	bool usesAffectEntire() override { return true; }
 	void writeCurrentValue() override {
 		auto current_value = this->getValue<::SynthMode>();
-		// A sound switched into the physical mode gets the cables and params it wants there (Sound's
-		// setupPhysicalPatching()): in this clip, its params and cables being the clip's own, and, with Track Link, in
+		// Sound::changeSynthMode() switches each sound. A sound switched into the physical mode gets the cables and
+		// params it wants there: in this clip, its params and cables being the clip's own, and, with Track Link, in
 		// every clip sharing the sound. Each drum of a kit gets its cables all or none, by itself. The mode switches
-		// either way; where cables didn't fit, the first reason shows, once
+		// either way. Where cables didn't fit, the first reason shows, once
 		Error error = Error::NONE;
-		const auto entering = [current_value](const Sound& sound) {
-			return current_value == ::SynthMode::PHYSICAL && sound.synthMode != ::SynthMode::PHYSICAL;
-		};
 
 		// If affect-entire button held, do whole kit
 		if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()) {
@@ -59,16 +56,15 @@ public:
 					// Note: we need to apply the same filtering as stated in the isRelevant() function
 					if (soundDrum->sources[0].oscType <= kLastRingmoddableOscType
 					    && soundDrum->sources[1].oscType <= kLastRingmoddableOscType) {
-						const bool patch = entering(*soundDrum);
-						soundDrum->setSynthMode(current_value, currentSong);
-						// (A drum with no row in this clip has no params here)
-						if (patch && clip->getNoteRowForDrum(soundDrum) != nullptr) {
-							char modelStackMemory[MODEL_STACK_MAX_SIZE];
-							const Error drum_error = soundDrum->setupPhysicalPatching(
-							    getModelStackFromSoundDrum(modelStackMemory, soundDrum));
-							if (error == Error::NONE) {
-								error = drum_error;
-							}
+						// A drum with no row in this clip has no params here, so it gets no model stack
+						char modelStackMemory[MODEL_STACK_MAX_SIZE];
+						ModelStackWithThreeMainThings* drumStack =
+						    clip->getNoteRowForDrum(soundDrum) != nullptr
+						        ? getModelStackFromSoundDrum(modelStackMemory, soundDrum)
+						        : nullptr;
+						const Error drum_error = soundDrum->changeSynthMode(current_value, currentSong, drumStack);
+						if (error == Error::NONE) {
+							error = drum_error;
 						}
 					}
 				}
@@ -76,13 +72,9 @@ public:
 		}
 		// Or, the normal case of just one sound
 		else {
-			const bool patch = entering(*soundEditor.currentSound);
-			soundEditor.currentSound->setSynthMode(current_value, currentSong);
-			if (patch) {
-				char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				error =
-				    soundEditor.currentSound->setupPhysicalPatching(soundEditor.getCurrentModelStack(modelStackMemory));
-			}
+			char modelStackMemory[MODEL_STACK_MAX_SIZE];
+			error = soundEditor.currentSound->changeSynthMode(current_value, currentSong,
+			                                                  soundEditor.getCurrentModelStack(modelStackMemory));
 		}
 		cables_refused_ = error != Error::NONE;
 		if (cables_refused_) {

@@ -3971,7 +3971,8 @@ constexpr std::array kPhysicalRoutes{routeId(PatchSource::VELOCITY, params::LOCA
                                      routeId(PatchSource::VELOCITY, params::LOCAL_OSC_A_WAVE_INDEX)};
 constexpr int32_t kStrikeBrightness = routeId(PatchSource::VELOCITY, params::LOCAL_OSC_B_WAVE_INDEX);
 
-// A synth switched into the physical mode as its menu switches it, editing clip a: the mode, then the routes
+// A synth switched into the physical mode as Sound::changeSynthMode() switches it, editing clip a: the mode, then the
+// routes
 Error switchToPhysical(LinkedWorld& world) {
 	world.sound.setSynthMode(SynthMode::PHYSICAL, &world.song);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -4021,6 +4022,56 @@ TEST(TrackLinkTests, PhysicalRoutesAreUnipolarWithoutTrackLink) {
 	for (int32_t id : kPhysicalRoutes) {
 		CHECK(LinkedWorld::hasRoute(world.a.paramManager, id));
 		CHECK(world.a.paramManager.getPatchCableSet()->routePolarity(id) == Polarity::UNIPOLAR);
+	}
+}
+
+namespace {
+// The stack the synth's menu edits it through, in clip a
+ModelStackWithThreeMainThings* stackForClipA(LinkedWorld& world, std::array<char, MODEL_STACK_MAX_SIZE>& memory) {
+	return setupModelStackWithThreeMainThingsButNoNoteRow(memory.data(), &world.song, &world.sound, &world.a,
+	                                                      &world.a.paramManager);
+}
+} // namespace
+
+// Sound::changeSynthMode() switches a sound into the physical mode and adds that mode's velocity cables, in one call.
+TEST(TrackLinkTests, ChangingIntoThePhysicalModeAddsItsVelocityCables) {
+	LinkedWorld world;
+	world.output.trackLink = false;
+	CHECK(world.sound.synthMode == SynthMode::SUBTRACTIVE);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = stackForClipA(world, memory);
+	CHECK(world.sound.changeSynthMode(SynthMode::PHYSICAL, stack->song, stack) == Error::NONE);
+	CHECK(world.sound.synthMode == SynthMode::PHYSICAL);
+	for (int32_t id : kPhysicalRoutes) {
+		CHECK(LinkedWorld::hasRoute(world.a.paramManager, id));
+	}
+}
+
+// A sound with no params here, such as a kit drum with no row in the clip, gets the mode and no cables.
+TEST(TrackLinkTests, ChangingIntoThePhysicalModeWithNoParamsHereChangesOnlyTheMode) {
+	LinkedWorld world;
+	world.output.trackLink = false;
+	const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
+	CHECK(world.sound.changeSynthMode(SynthMode::PHYSICAL, &world.song, nullptr) == Error::NONE);
+	CHECK(world.sound.synthMode == SynthMode::PHYSICAL);
+	CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
+}
+
+// A sound already in the physical mode keeps the cables it has: the user deleted the velocity ones, and choosing the
+// mode again doesn't bring them back.
+TEST(TrackLinkTests, ChangingFromThePhysicalModeToItselfAddsNothing) {
+	LinkedWorld world;
+	world.output.trackLink = false;
+	CHECK(switchToPhysical(world) == Error::NONE);
+	for (int32_t id : kPhysicalRoutes) {
+		world.deleteRoute(world.a, id);
+	}
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = stackForClipA(world, memory);
+	CHECK(world.sound.changeSynthMode(SynthMode::PHYSICAL, stack->song, stack) == Error::NONE);
+	CHECK(world.sound.synthMode == SynthMode::PHYSICAL);
+	for (int32_t id : kPhysicalRoutes) {
+		CHECK_FALSE(LinkedWorld::hasRoute(world.a.paramManager, id));
 	}
 }
 
