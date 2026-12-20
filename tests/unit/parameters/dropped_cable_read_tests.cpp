@@ -62,3 +62,24 @@ TEST(DroppedCableReadTests, ADepthCableWithoutRoomIsDroppedUnread) {
 	CHECK_EQUAL(kMaxNumPatchCables, with_depth.getPatchCableSet()->numPatchCables);
 	CHECK_EQUAL(plain_allocations, depth_allocations);
 }
+
+// A cable whose destination is "none" (as c1.3 could save one), or one this firmware doesn't know, has no param to
+// patch to: it's dropped as it's read, and the cables either side of it load. Kept, its legacy unipolar conversion read
+// past the patched params and crashed loading the preset.
+TEST(DroppedCableReadTests, ACableToNoDestinationIsDropped) {
+	using patch_cable_json::cablesJson;
+	for (char const* destination : {"none", "notAParam"}) {
+		std::string unknown = R"({"patchCable":{"source":"velocity","destination":")" + std::string(destination)
+		                      + R"(","amount":"0x20000000"}})";
+		ParamManager manager;
+		readCables(cablesJson(2, unknown + "," + patch_cable_json::cable(2, "0x20000000")), manager);
+		PatchCableSet* cables = manager.getPatchCableSet();
+		CHECK_EQUAL(3, cables->numPatchCables);
+		for (int32_t c = 0; c < cables->numPatchCables; c++) {
+			CHECK(cables->patchCables[c].destinationParamDescriptor.getJustTheParam()
+			      < deluge::modulation::params::kNumParams);
+		}
+		cables->markUnipolarAsLegacy(0);
+		cables->convertLegacyUnipolarCables(manager, 0);
+	}
+}
