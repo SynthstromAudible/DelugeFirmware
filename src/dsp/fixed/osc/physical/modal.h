@@ -674,19 +674,23 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
                    float structure, float position, float bandwidth) {
 	const Family& modes = family_of(family);
 	const float blend = structure_blend(structure);
-	const float over_bandwidth = position > 0.f && bandwidth > 0.f ? reciprocal_lane(bandwidth) : 0.f;
+	// Struck away from the end, and reached by a bandwidth: each held to at least 0 and tested for non-zero by its
+	// bits, as > 0 decides for any number. A NaN position or bandwidth counts as non-zero, where > 0 says not
+	const bool struck = !is_zero_bits(max_lane(position, 0.f));
+	const bool lowpassed = struck && !is_zero_bits(max_lane(bandwidth, 0.f));
+	const float over_bandwidth = lowpassed ? reciprocal_lane(bandwidth) : 0.f;
 	Argon<float> power{0.f};        // Σ reached · weight², as they'd be struck at an end ...
 	Argon<float> struck_power{0.f}; // ... and as they're struck at the position
 	std::array<Argon<float>, 2> b;
 	for (size_t h = 0; h < 2; h++) {
 		const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
 		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
-		if (position > 0.f) {
+		if (struck) {
 			weights = modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
 		}
 		b[h] = sine[h] * weights;
 	}
-	if (position > 0.f) {
+	if (struck) {
 		// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
 		ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
 		sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]

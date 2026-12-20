@@ -164,7 +164,8 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	case Exciter::NOISE:
 		// From timbre 0 up, all of it (threshold kNoGate): below that, thinned to 1 in 2^12 at the bottom
 		// by letting through only samples within 2^(12·timbre) of ±1
-		if (timbre < 0.f) {
+		// A NaN timbre comes out of the NEON clamp as the A9's default NaN, which is positive: not below 0, as < has it
+		if (is_negative_bits(timbre)) {
 			coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - exp2_lane(12.f * timbre)));
 		}
 		coeffs.level = 0.125f * makeup.GetLane<0>(); // it doesn't stop: a resonator builds it up
@@ -191,8 +192,10 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		cache.kind = CoefficientCache::Kind::STRING;
 	}
 	CoefficientCache::String& saved = cache.payload.string;
-	if (saved.period_input != effective_period || saved.damping != effective_damping || saved.tone != tone
-	    || saved.stiffness != stiffness) {
+	// The keys compare by their bits (same_bits()). The period is at least kMinStringPeriod and the damping 1e-12; the
+	// tone and stiffness, products of a constant and a difference or a NEON clamp, come out +0, never −0
+	if (!same_bits(saved.period_input, effective_period) || !same_bits(saved.damping, effective_damping)
+	    || !same_bits(saved.tone, tone) || !same_bits(saved.stiffness, stiffness)) {
 		saved.coeffs = string_coeffs(effective_period, effective_damping, tone, stiffness);
 		saved.period_input = effective_period;
 		saved.damping = effective_damping;
@@ -230,14 +233,18 @@ template <bool kInput>
 	CoefficientCache::Modal& saved = cache.payload.modal;
 	const float effective_damping = clamp_lane(damping, 1e-12f, 1.f);
 	const float effective_structure = clamp_lane(structure, 0.f, 1.f);
-	const float effective_position = position > 0.f ? position : 0.f;
-	const float effective_bandwidth = bandwidth > 0.f ? bandwidth : 0.f;
+	// Held to at least 0: −0 comes out +0, as x > 0 ? x : 0 gives, so the keys don't flip between the two
+	const float effective_position = max_lane(position, 0.f);
+	const float effective_bandwidth = max_lane(bandwidth, 0.f);
 	const uint8_t family_key = static_cast<uint8_t>(family);
+	// The float keys compare by their bits (same_bits()). None of them can come out −0 here: the damping is at least
+	// 1e-12, and NEON's max makes −0 +0 for the structure, position and bandwidth
+	const bool structure_changed = !same_bits(saved.structure, effective_structure);
 	const bool recurrence_changed = !saved.recurrence_valid || saved.family != family_key
-	                                || saved.increment != increment || saved.damping != effective_damping
-	                                || saved.structure != effective_structure;
+	                                || saved.increment != increment || !same_bits(saved.damping, effective_damping)
+	                                || structure_changed;
 	if (recurrence_changed) {
-		if (!saved.recurrence_valid || saved.family != family_key || saved.structure != effective_structure) {
+		if (!saved.recurrence_valid || saved.family != family_key || structure_changed) {
 			const ModeBends bends = modal_internal::family_bends(family, effective_structure);
 			const std::array<Argon<float>, 2> ratios = modal_internal::modal_ratios(family, bends);
 			ratios[0].StoreTo(&saved.ratios[0]);
@@ -278,8 +285,8 @@ template <bool kInput>
 	else {
 		PHYSICAL_COUNT(modal_recurrence_hits);
 		if constexpr (kInput) {
-			if (!saved.weights_valid || saved.position != effective_position
-			    || saved.bandwidth != effective_bandwidth) {
+			if (!saved.weights_valid || !same_bits(saved.position, effective_position)
+			    || !same_bits(saved.bandwidth, effective_bandwidth)) {
 				const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
 				                                         Argon<float>::Load(&saved.ratios[4])};
 				// The recurrence's sin ω is worked out again from the cached ratios.

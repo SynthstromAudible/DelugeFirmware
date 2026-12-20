@@ -44,6 +44,25 @@ inline constexpr float kStretchFloor = 0.000578f;
 	return Argon<float>{x}.Min(Argon<float>{high}).GetLane<0>();
 }
 
+/// @p x held to at least @p low, by NEON's max, so it doesn't wait on a VFP compare as a ternary would; held to at
+/// least 0, −0 comes out +0 and a NaN comes out a NaN
+[[gnu::always_inline]] inline float max_lane(float x, float low) {
+	return Argon<float>{x}.Max(Argon<float>{low}).GetLane<0>();
+}
+
+/// Whether @p a and @p b have the same bits, a cache key's test that it holds the value it was worked out from, by an
+/// integer compare that doesn't wait on the VFP's flags as == would: unlike ==, it tells −0 from 0 and matches a NaN
+/// with itself
+[[gnu::always_inline]] inline bool same_bits(float a, float b) {
+	return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
+}
+
+/// Whether @p x is below 0 as < 0 decides for any number, by its sign bit with ±0 left out so it doesn't wait on the
+/// VFP's flags: −0 is not below 0, as < has it, but a NaN with its sign bit set counts as below
+[[gnu::always_inline]] inline bool is_negative_bits(float x) {
+	return std::bit_cast<uint32_t>(x) > 0x80000000u;
+}
+
 /// Whether @p x is @p value bit for bit, by an integer compare that doesn't wait on the VFP's flags as == would, and
 /// for a @p value that's a number other than 0 decides as == does for every @p x, a NaN included
 [[gnu::always_inline]] inline bool is_bits(float x, float value) {
