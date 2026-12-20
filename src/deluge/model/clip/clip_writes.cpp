@@ -16,6 +16,7 @@
  */
 
 #include "model/clip/clip_writes.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/project_bridge/param_build.h"
@@ -26,6 +27,7 @@
 #include "model/song/song.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/track_table.h"
+#include "project/arrangement.h"
 #include "project/containers.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -202,6 +204,55 @@ void to_session(::Song& song, ClipId clip, int32_t index) {
 	unlist(topology, clip);
 	place(topology, topology.session_clips, clip, track.value_or(TrackId{0}), index);
 	written(song, true);
+}
+
+std::optional<ClipLaunch> launch_of(::Song& song, project::ClipId id) {
+	::Clip* const clip = song.clipForId(std::to_underlying(id));
+	if (clip == nullptr) {
+		return std::nullopt;
+	}
+	uint8_t macros = 0;
+	const auto& slots = song.project.arrangement.session_macros;
+	for (std::size_t i = 0; i < slots.size(); ++i) {
+		if (slots[i].kind == project::SessionMacroKind::CLIP_LAUNCH && slots[i].clip_id == clip->id()) {
+			macros |= static_cast<uint8_t>(1U << i);
+		}
+	}
+	return ClipLaunch{.active_if_no_solo = clip->activeIfNoSolo,
+	                  .soloing = clip->soloingInSessionMode,
+	                  .armed = clip->armState != ArmState::OFF,
+	                  .last_processed_pos = clip->lastProcessedPos,
+	                  .launch_macros = macros,
+	                  .current = song.getCurrentClip() == clip,
+	                  .sync_scaling = song.getSyncScalingClip() == clip};
+}
+
+bool give_launch(::Song& song, project::ClipId id, const ClipLaunch& launch) {
+	::Clip* const clip = song.clipForId(std::to_underlying(id));
+	if (clip == nullptr) {
+		return false;
+	}
+	auto& slots = song.project.arrangement.session_macros;
+	for (std::size_t i = 0; i < slots.size(); ++i) {
+		if ((launch.launch_macros & (1U << i)) != 0) {
+			slots[i].kind = project::SessionMacroKind::CLIP_LAUNCH;
+			slots[i].clip_id = std::to_underlying(id);
+		}
+	}
+	clip->activeIfNoSolo = launch.active_if_no_solo;
+	clip->lastProcessedPos = launch.last_processed_pos;
+	clip->setArmState(launch.armed ? ArmState::ON_NORMAL : ArmState::OFF);
+	if (launch.soloing && !clip->soloingInSessionMode) {
+		clip->soloingInSessionMode = true;
+		song.anyClipsSoloing = true;
+	}
+	if (launch.current) {
+		song.runtimeView.currentClip = clip;
+	}
+	if (launch.sync_scaling) {
+		song.setSyncScalingClipRaw(clip);
+	}
+	return true;
 }
 
 } // namespace deluge::model::clip_writes

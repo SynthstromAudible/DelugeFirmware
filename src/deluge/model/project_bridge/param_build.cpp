@@ -336,11 +336,16 @@ void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 		bind_to_tree(song.project, *key, manager); // its lanes, where the next attach finds them
 	}
 	manager.destructAndForgetMainParamCollections(); // the expression set stays with the clip
-	// An owner left with no clip and no clipless set plays its first parked lanes, as main played its first backup
+	if (view && !std::holds_alternative<project::ClipId>(*key)) {
+		show_parked_lanes(song, owner);
+	}
+}
+
+void show_parked_lanes(::Song& song, const ParamOwner& owner) {
+	// An owner with no clip and no clipless set plays its first parked lanes, as main played its first backup
 	ParamManagerForTimeline* clipless = clipless_slot_of(owner);
 	const std::optional<project::OwnerId> id = owner_id(owner);
-	if (!view || clipless == nullptr || clipless->containsAnyMainParamCollections() || !id
-	    || std::holds_alternative<project::ClipId>(*key) || any_clip_on(song, owner)) {
+	if (clipless == nullptr || clipless->containsAnyMainParamCollections() || !id || any_clip_on(song, owner)) {
 		return;
 	}
 	for (const project::BackedParamKey& entry : song.project.backed_params.keys_of(*id)) {

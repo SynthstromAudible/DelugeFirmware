@@ -9,17 +9,23 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/record_projection.h"
 #include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/capture_stores.h"
 #include "project/doc_output.h"
@@ -27,6 +33,7 @@
 #include "project/mapping_table.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
 #include "storage/storage_manager.h"
 
@@ -35,14 +42,18 @@
 #include "support/track_digests.h"
 
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
+#include <utility>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
+using deluge::project::ClipId;
 using deluge::project::TrackId;
 
 namespace {
@@ -97,6 +108,29 @@ std::string song_digest(Song& song, uint32_t track) {
 	       + spec::track_state_digest(song, track);
 }
 
+/// @return @p digest without the param lanes keyed by @p clip: an unlisted clip's, which wait in the stores for the
+/// redo that lists it again, as any removed clip's do.
+std::string without_clip(const std::string& digest, uint32_t clip) {
+	std::string kept;
+	std::size_t at = 0;
+	while (at < digest.size()) {
+		const std::size_t owner = digest.find("owner ", at);
+		if (owner == std::string::npos) {
+			kept += digest.substr(at);
+			break;
+		}
+		const std::size_t end = digest.find(';', owner);
+		const std::string_view key =
+		    std::string_view{digest}.substr(owner + 6, digest.find(' ', owner + 6) - owner - 6);
+		kept += digest.substr(at, owner - at);
+		if (!key.ends_with(std::format(".{}", clip))) {
+			kept += digest.substr(owner, end + 1 - owner);
+		}
+		at = end + 1;
+	}
+	return kept;
+}
+
 /// @brief Puts a note of @p length at @p pos on @p clip's row for @p y_note.
 void add_note(Song& song, InstrumentClip& clip, int32_t y_note, int32_t pos, int32_t length) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -145,6 +179,32 @@ bool redo() {
 Instrument* fresh_midi(int32_t channel) {
 	return StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, channel, -1);
 }
+
+/// @return @p f's kit with three drums, notes on each row, a state of its own, on a root view with no history.
+spec::SongFixture& kit_song(spec::SongFixture& f, int32_t notes_per_row = 3) {
+	with_active_clip(f);
+	for (int32_t r = 0; r < 3; ++r) {
+		Drum* const drum = spec::add_drum<SoundDrum>(f);
+		int32_t index = 0;
+		NoteRow* const row = f.clip->getNoteRowForDrum(drum, &index);
+		for (int32_t n = 0; row != nullptr && n < notes_per_row; ++n) {
+			if (const auto at = row->notes.insertSorted((r * 7) + (n * 3)); at.has_value()) {
+				row->notes[*at].setLength(2);
+				row->notes[*at].setVelocity(static_cast<uint8_t>(40 + r));
+			}
+		}
+	}
+	give_track_state(*f.instrument);
+	setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+	actionLogger.deleteAllLogs();
+	return f;
+}
+
+/// @brief The transport as it was, put back at the case's end.
+struct Transport {
+	uint8_t state = playbackHandler.playbackState;
+	~Transport() { playbackHandler.playbackState = state; }
+};
 
 } // namespace
 
@@ -266,6 +326,152 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		}
 		plain.song->replaceInstrument(plain.instrument, plain_midi);
 		expect(spec::clip_rows_digest(*plain.song) + spec::track_state_digest(*plain.song, plain_midi->id().value_or(0))).to_equal(by_step);
+		spec::make_current(nullptr);
+	});
+	it("a kit replaced by a synth undoes to the kit's own clips, rows, notes and state, and redoes", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made);
+		Instrument* const kit = f.instrument;
+		const uint32_t kit_id = kit->id().value_or(0);
+		const uint32_t original_id = f.clip->id();
+		Clip* const original = f.clip;
+		Instrument* synth = fresh_synth();
+		if (synth == nullptr) {
+			return;
+		}
+		const std::string before = song_digest(*f.song, kit_id);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *kit, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(undo_steps()).to_equal(1);
+		const std::string after = song_digest(*f.song, kit_id);
+		const uint32_t copy_id = f.song->live.clips.session_clips[0]->id();
+		expect(copy_id).not_().to_equal(original_id);
+		expect(undo()).to_be_true();
+		expect(without_clip(song_digest(*f.song, kit_id), copy_id)).to_equal(before);
+		expect(f.song->clipForId(original_id)).to_equal(original);
+		expect(redo()).to_be_true();
+		expect(song_digest(*f.song, kit_id)).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("an arrangement instance of a kit clip plays the copy after a replace, and the original after its undo", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made);
+		Instrument* const kit = f.instrument;
+		const uint32_t kit_id = kit->id().value_or(0);
+		const uint32_t original_id = f.clip->id();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::AddInstance instance{TrackId{kit_id}, {.clip = ClipId{original_id}, .pos = 0, .length = f.clip->loopLength()}};
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)instance.apply(ctx);
+		}
+		const auto played = [&](uint32_t track) {
+			const deluge::project::Track* record = f.song->project.topology.track(TrackId{track});
+			return record != nullptr && record->instances.size() == 1 ? std::to_underlying(record->instances[0].clip) : uint32_t{0};
+		};
+		expect(played(kit_id)).to_equal(original_id);
+		Instrument* synth = fresh_synth();
+		if (synth == nullptr) {
+			return;
+		}
+		const std::string before = song_digest(*f.song, kit_id);
+		expect(deluge::edits::replace_track(ctx, *kit, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		const uint32_t synth_id = synth->id().value_or(0);
+		const uint32_t copy_id = f.song->live.clips.session_clips[0]->id();
+		expect(std::pair{played(synth_id), f.song->clipForId(copy_id)->output == synth}).to_equal(std::pair{copy_id, true});
+		const std::string after = song_digest(*f.song, kit_id);
+		expect(undo()).to_be_true();
+		expect(played(kit_id)).to_equal(original_id);
+		expect(without_clip(song_digest(*f.song, kit_id), copy_id)).to_equal(before);
+		expect(redo()).to_be_true();
+		expect(played(synth_id)).to_equal(copy_id);
+		expect(song_digest(*f.song, kit_id)).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a playing kit clip plays on through a replace and its undo", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made);
+		const Transport saved;
+		Clip* const original = f.clip;
+		const uint32_t original_id = original->id();
+		original->activeIfNoSolo = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		original->lastProcessedPos = 30;
+		Instrument* synth = fresh_synth();
+		if (synth == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *f.instrument, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		Clip* const copy = f.song->live.clips.session_clips[0];
+		expect(std::pair{copy->activeIfNoSolo, copy->lastProcessedPos}).to_equal(std::pair{true, int32_t{30}});
+		expect(undo()).to_be_true();
+		Clip* const back = f.song->clipForId(original_id);
+		expect(back).to_equal(original);
+		expect(std::pair{back->activeIfNoSolo, back->lastProcessedPos}).to_equal(std::pair{true, int32_t{30}});
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a kit replace step counts its originals' notes, and the budget's drop lets go of them", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made, 700);
+		Instrument* const kit = f.instrument;
+		const uint32_t original_id = f.clip->id();
+		Instrument* synth = fresh_synth();
+		if (synth == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *kit, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		const Action* const step = actionLogger.firstAction[BEFORE];
+		expect(step).not_().to_be_null();
+		if (step == nullptr) {
+			return;
+		}
+		expect(step->memory_bytes()).to_be_greater_than(2000 * sizeof(Note));
+		Instrument* midi = fresh_midi(5);
+		if (midi == nullptr) {
+			return;
+		}
+		// A later step: the budget never drops the newest
+		expect(deluge::edits::replace_track(ctx, *synth, *midi, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		actionLogger.set_budget_for_test(1);
+		actionLogger.enforce_budget();
+		actionLogger.reset_budget_for_test();
+		expect(std::tuple{undo_steps() == 1, f.song->live.parked.find(TrackId{kit->id().value_or(0)}) != nullptr
+		                                                                  && f.song->live.parked.held(*kit),
+		                  f.song->live.unlisted_clips.holds(deluge::project::ClipId{original_id})})
+		    .to_equal(std::tuple{true, false, false});
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a second replace in the run copies nothing", _ {
+		spec::SongFixture made = spec::make_kit_song();
+		spec::SongFixture& f = kit_song(made);
+		Instrument* const kit = f.instrument;
+		const uint32_t kit_id = kit->id().value_or(0);
+		const TrackId origin{kit_id};
+		const std::string before = song_digest(*f.song, kit_id);
+		const std::size_t clips = f.song->live.clips.session_clips.size();
+		Instrument* first = fresh_synth();
+		Instrument* second = fresh_synth();
+		if (first == nullptr || second == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *kit, *first, deluge::edits::preset_run_step(origin))).to_equal(Error::NONE);
+		expect(deluge::edits::replace_track(ctx, *first, *second, deluge::edits::preset_run_step(origin))).to_equal(Error::NONE);
+		expect(std::pair{undo_steps(), f.song->live.clips.session_clips.size()}).to_equal(std::pair{1, clips});
+		const uint32_t copy_id = f.song->live.clips.session_clips[0]->id();
+		expect(undo()).to_be_true();
+		expect(without_clip(song_digest(*f.song, kit_id), copy_id)).to_equal(before);
+		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
 });

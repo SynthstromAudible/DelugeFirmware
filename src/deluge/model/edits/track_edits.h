@@ -19,6 +19,7 @@
 
 #include "base/error.h"
 #include "model/action/action_logger.h"
+#include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
@@ -141,8 +142,34 @@ private:
 	bool keep_rows_with_midi_input_;
 };
 
+/// @brief Hands a clip's launch state to the clip taking its place (a kit replace's copy), and back on undo. It reverts
+///        after the step's others: the clip it hands to is listed again by then, stopped as an undo lists it.
+class ClipLaunchHandOver final : public ReversibleEdit {
+public:
+	/// @param copy_mute The receiving clip takes the other's learned mute command too: the forward apply's, whose step
+	///                  holds the table's versions; its inverses leave the table to them.
+	ClipLaunchHandOver(project::ClipId from, project::ClipId to, model::ClipLaunch launch, bool copy_mute)
+	    : from_{from}, to_{to}, launch_{launch}, copy_mute_{copy_mute} {}
+
+	/// @return The hand-over back; Error::BUG, with nothing changed, when @p to is not listed.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return copy_mute_; }
+	[[nodiscard]] bool follows_versions() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::ClipId from_;
+	project::ClipId to_;
+	model::ClipLaunch launch_;
+	bool copy_mute_;
+};
+
 /// @brief [interaction] Replaces @p old's instrument by @p now (made, or woken from the pool) as one step: @p now
-///        parked for the step (park_new_output), then a ReplaceTrack.
+///        parked for the step (park_new_output), then a ReplaceTrack. With a kit on either side, unless the newest step
+///        holds @p opening's run already, @p old's clips are swapped for copies first in the same step (an AddClip
+///        copy each in its original's place, its instances pointed at the copy, the original removed and kept, its
+///        launch state handed over): the replace remaps only the copies, and undo brings the originals back as they
+///        were.
 /// @return The edit's result.
 [[nodiscard]] Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening,
                                   Action** step = nullptr);

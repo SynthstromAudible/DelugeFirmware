@@ -201,17 +201,13 @@ void Follow<project::MappingRecords>::restored(Context& ctx,
 }
 
 void restore_and_follow(Context& ctx, const project::CapturedVersions& restored) {
-	// The tracks and their order go back in one operation: the list follows both at its end, once
-	std::optional<model::RecordOperation> tracks;
-	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
-		if constexpr (std::is_same_v<S, project::TrackRecords>) {
-			tracks.emplace(ctx.song);
-		}
-		Follow<S>::restore(ctx, restored.template of<S>());
-		if constexpr (std::is_same_v<S, project::TrackOrderRecord>) {
-			tracks.reset();
-		}
-	});
+	// The records go back in one operation: the list follows them at its end, once, an output it wakes finding its
+	// lanes back already
+	{
+		const model::RecordOperation operation{ctx.song};
+		project::for_each_store(project::CapturedStores{},
+		                        [&]<class S>(S /*store*/) { Follow<S>::restore(ctx, restored.template of<S>()); });
+	}
 	project_restored(ctx, restored);
 }
 

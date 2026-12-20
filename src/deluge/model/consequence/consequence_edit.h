@@ -35,8 +35,10 @@ public:
 			inverse_->end_baselines(from, into);
 		}
 	}
-	/// @return The held inverse's ReversibleEdit::frees_slots.
-	[[nodiscard]] bool reverts_first() const noexcept override { return inverse_ && inverse_->frees_slots(); }
+	/// @return The held inverse's ReversibleEdit::frees_slots or leads_step.
+	[[nodiscard]] bool reverts_first() const noexcept override {
+		return inverse_ && (inverse_->frees_slots() || inverse_->leads_step());
+	}
 	/// @return The held inverse's ReversibleEdit::follows_versions.
 	[[nodiscard]] bool reverts_last() const noexcept override { return inverse_ && inverse_->follows_versions(); }
 

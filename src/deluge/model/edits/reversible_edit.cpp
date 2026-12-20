@@ -98,6 +98,9 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
 		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
 		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {
+			if (run && !static_cast<RecordPairs*>(inverse)->run()) {
+				static_cast<RecordPairs*>(inverse)->set_run(*run); // the run's first pairs
+			}
 			try {
 				static_cast<RecordPairs*>(inverse)->fold(std::move(captured), song);
 			} catch (deluge::exception&) {
@@ -111,6 +114,16 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 		static_cast<RecordPairs&>(*pairs).set_run(*run);
 	}
 	add_inverse(step, std::move(pairs));
+}
+
+void lead_newest_pairs(Action& step) {
+	Consequence* const newest = step.firstConsequence;
+	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
+		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {
+			static_cast<RecordPairs*>(inverse)->set_leads();
+		}
+	}
 }
 
 void fold_into_newest(::Song& song, project::CapturedVersions captured) {
@@ -252,6 +265,12 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
 	deluge::modulation::LaneOperation operation;   // its lanes published for the render once it is whole
 	deluge::modulation::commitRecording(ctx.song); // an Edit sees, and lands after, every value recorded
 	return apply_and_record(ctx, edit, step);
+}
+
+Error apply(Context& ctx, ReversibleEdit& edit, Action* step, const RunKey& run) {
+	deluge::modulation::LaneOperation operation;
+	deluge::modulation::commitRecording(ctx.song);
+	return apply_and_record(ctx, edit, step, edit.versioned() ? std::optional{run} : std::nullopt);
 }
 
 namespace {

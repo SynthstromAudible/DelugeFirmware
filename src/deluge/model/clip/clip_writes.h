@@ -32,6 +32,18 @@ enum class ClipList : uint8_t {
 	ARRANGEMENT_ONLY, ///< Clips only arrangement instances play.
 };
 
+/// @brief What a clip plays as in the session and the views: handed from a clip to the one taking its place.
+struct ClipLaunch {
+	bool active_if_no_solo{false};
+	bool soloing{false};
+	bool armed{false};
+	int32_t last_processed_pos{0};
+	uint8_t launch_macros{0}; ///< The session macro slots that launch it, a bit each.
+	bool current{false};      ///< The clip the clip views show.
+	bool sync_scaling{false}; ///< The clip the song's tempo scales to.
+	bool operator==(const ClipLaunch&) const = default;
+};
+
 } // namespace deluge::model
 
 /// @brief Writes to the song's clip records: its session and arrangement-only lists and each clip's track. Two kinds:
@@ -105,5 +117,13 @@ void to_arrangement_only(::Song& song, project::ClipId clip, int32_t index = 0);
 /// @param clip An arrangement-only clip's id.
 /// @param index Its place in the session list.
 void to_session(::Song& song, project::ClipId clip, int32_t index);
+
+/// @return Listed clip @p clip's launch state in @p song, or nullopt when it is not listed.
+[[nodiscard]] std::optional<ClipLaunch> launch_of(::Song& song, project::ClipId clip);
+
+/// @brief [interaction] An Edit's write: listed clip @p clip takes @p launch (a replaced clip's): plays, solos and arms
+///        as it did, from its place, launched by its macros, shown and scaled to where it was.
+/// @return False, with nothing changed, when @p clip is not listed.
+bool give_launch(::Song& song, project::ClipId clip, const ClipLaunch& launch);
 
 } // namespace deluge::model::clip_writes

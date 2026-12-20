@@ -20,6 +20,7 @@
 #include "base/panic.h"
 #include "libdeluge/system.h"
 #include "model/output.h"
+#include "model/project_bridge/param_build.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
@@ -129,6 +130,8 @@ void reconcile_tracks(::Song& song) {
 		}
 		relink(song, wanted);
 		for (Output* output : woken) {
+			// Its lanes may all be keyed by clips that are away (a replace's undone copies): it plays the first of them
+			bridge::show_parked_lanes(song, output);
 			song.setupWokenOutput(*output);
 		}
 		song.anyOutputsSoloingInArrangement =

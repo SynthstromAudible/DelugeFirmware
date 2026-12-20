@@ -31,6 +31,7 @@
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -127,7 +128,7 @@ void detach(::Song& song, ::Clip& clip) {
 	Output* output = clip.output;
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	clip.detachFromOutput(setupModelStackWithTimelineCounter(memory, &song, &clip), false, false, true);
-	if (output != nullptr) {
+	if (output != nullptr && !song.live.parked.has(*output)) { // a pooled output plays no clip
 		output->pickAnActiveClipIfPossible(setupModelStackWithSong(memory, &song));
 	}
 }

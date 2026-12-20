@@ -18,14 +18,19 @@
 #include "model/edits/track_edits.h"
 
 #include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "io/midi/mapping_index_stale.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
+#include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
@@ -111,7 +116,8 @@ std::expected<Inverse, Error> ReplaceTrack::apply(Context& ctx) {
 	auto& replacing = static_cast<::Instrument&>(*now);
 	model::replace_track_records(ctx.song, static_cast<::Instrument&>(*old), replacing, keep_rows_with_midi_input_);
 	ctx.song.instrumentSwapped(&replacing);
-	if (clips.empty()) {
+	// A kit's clips were swapped for copies (replace_track): its undo lists the originals again, with nothing to move
+	if (clips.empty() || old->type == OutputType::KIT || now->type == OutputType::KIT) {
 		return Inverse{};
 	}
 	return make_inverse<SetClipsTrack>(std::move(clips), old_track_, keep_rows_with_midi_input_);
@@ -127,7 +133,8 @@ std::expected<Inverse, Error> SetClipsTrack::apply(Context& ctx) {
 		}
 	}
 	if (!from) {
-		return Inverse{};
+		// Nothing of its left to move (a later undo took the clips away): its way back moves nothing either
+		return make_inverse<SetClipsTrack>(std::vector<project::ClipId>{}, track_, keep_rows_with_midi_input_);
 	}
 	{
 		model::RecordOperation operation{ctx.song}; // the clips stage moves them at its end
@@ -142,10 +149,131 @@ std::expected<Inverse, Error> SetClipsTrack::apply(Context& ctx) {
 	return make_inverse<SetClipsTrack>(std::move(moving), *from, keep_rows_with_midi_input_);
 }
 
+namespace {
+
+/// One of @p old's clips to swap: its id, its list and place there, and its launch state.
+struct Original {
+	project::ClipId id;
+	model::ClipList list;
+	int32_t index;
+	model::ClipLaunch launch;
+};
+
+/// @return @p old's clips, session clips first in list order, then arrangement-only ones.
+[[nodiscard]] std::vector<Original> originals_of(Context& ctx, const ::Output& old) {
+	std::vector<Original> originals;
+	for (const auto [array, list] :
+	     {std::pair{&ctx.song.live.clips.session_clips, model::ClipList::SESSION},
+	      std::pair{&ctx.song.live.clips.arrangement_only_clips, model::ClipList::ARRANGEMENT_ONLY}}) {
+		for (int32_t i = 0; i < std::ssize(*array); ++i) {
+			const ::Clip* clip = (*array)[i];
+			if (clip->output == &old) {
+				const project::ClipId id{clip->id()};
+				originals.push_back(
+				    {id, list, i, model::clip_writes::launch_of(ctx.song, id).value_or(model::ClipLaunch{})});
+			}
+		}
+	}
+	return originals;
+}
+
+/// @brief Swaps each of @p old's clips for a copy, in @p step (opened by the first Edit through @p opening when null):
+///        the copy in its original's place, the instances playing the original pointed at it, the original removed
+///        and kept unlisted, its launch state handed over.
+/// @return The first error, with what came before it in the step.
+Error swap_clips(Context& ctx, ::Output& old, const StepOpening& opening, Action*& step) {
+	const project::TrackId track{old.id().value_or(0)};
+	bool opened = false;
+	const auto in_step = [&](ReversibleEdit& edit) {
+		if (!std::exchange(opened, true)) {
+			return apply(ctx, edit, opening, &step);
+		}
+		return apply(ctx, edit, step);
+	};
+	const std::vector<Original> originals = originals_of(ctx, old);
+	for (const Original& original : originals) {
+		// The copy goes in before its original, which its removal then takes out: the copy holds its place
+		AddClip copy{track, original.list, original.index, original.id};
+		if (const Error error = in_step(copy); error != Error::NONE) {
+			return error;
+		}
+		const project::ClipId copy_id = *copy.id();
+		if (const project::Track* record = ctx.model.topology.track(track); record != nullptr) {
+			std::vector<project::Instance> playing;
+			for (const project::Instance& instance : record->instances) {
+				if (instance.clip == original.id) {
+					playing.push_back(instance);
+				}
+			}
+			for (const project::Instance& instance : playing) {
+				SetInstanceClip point{track, instance.id, copy_id, instance.length};
+				if (const Error error = in_step(point); error != Error::NONE) {
+					return error;
+				}
+				if (step != nullptr) {
+					lead_newest_pairs(*step); // the track's instances, which the replace's pairs version after them
+				}
+			}
+		}
+		RemoveClip remove{original.id};
+		if (const Error error = in_step(remove); error != Error::NONE) {
+			return error;
+		}
+		ClipLaunchHandOver hand_over{original.id, copy_id, original.launch, true};
+		if (const Error error = in_step(hand_over); error != Error::NONE) {
+			return error;
+		}
+	}
+	return Error::NONE;
+}
+
+} // namespace
+
+std::expected<Inverse, Error> ClipLaunchHandOver::apply(Context& ctx) {
+	if (ctx.song.clipForId(std::to_underlying(to_)) == nullptr) {
+		return std::unexpected(Error::BUG);
+	}
+	if (copy_mute_) {
+		(void)bridge::applyPendingMappingOps(ctx.song); // the render's writes land first
+		ctx.model.mappings.copy_clip_mute(std::to_underlying(from_), std::to_underlying(to_));
+		markMappingIndexStale();
+	}
+	(void)model::clip_writes::give_launch(ctx.song, to_, launch_);
+	return make_inverse<ClipLaunchHandOver>(to_, from_, launch_, false);
+}
+
 Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening, Action** step) {
+	const bool kit = old.type == OutputType::KIT || now.type == OutputType::KIT;
+	const Action* const newest = actionLogger.firstAction[BEFORE];
+	const bool in_run = opening.run && newest != nullptr && holds_run(*newest, *opening.run);
 	const project::TrackId replacing = park_new_output(ctx.song, now);
 	ReplaceTrack edit{project::TrackId{old.id().value_or(0)}, replacing};
-	return apply(ctx, edit, opening, step);
+	if (!kit || in_run) {
+		Action* opened = nullptr;
+		const Error error = apply(ctx, edit, opening, &opened);
+		if (opened != nullptr) {
+			lead_newest_pairs(*opened); // the tracks go back before the clip moves read them
+		}
+		if (step != nullptr) {
+			*step = opened;
+		}
+		return error;
+	}
+	Action* swap_step = nullptr;
+	Error error = swap_clips(ctx, old, opening, swap_step);
+	if (error == Error::NONE) {
+		error = opening.run ? apply(ctx, edit, swap_step, *opening.run) : apply(ctx, edit, swap_step);
+	}
+	if (error == Error::NONE && swap_step != nullptr) {
+		lead_newest_pairs(*swap_step); // the tracks go back before the clips the swap listed or took away
+	}
+	if (error != Error::NONE || swap_step == nullptr) {
+		actionLogger.note_record_failed(); // part of a gesture done with no record of it
+	}
+	if (step != nullptr) {
+		*step = error == Error::NONE ? swap_step : nullptr;
+	}
+	return error;
 }
 
 project::TrackId park_new_output(::Song& song, ::Output& output) {
