@@ -1444,13 +1444,13 @@ void Sound::setAnalogWarpType(int32_t modulator, AnalogWarpType type, Song* song
 
 PatchCableAcceptance Sound::modulatorCableAcceptance(int32_t modulator, WarperControl control,
                                                      ParamManager* paramManager) {
-	// Only to what the modulator does: in the complex mode what its warp reads, as its menus show
+	// Only to what the modulator does: in the virtual analog and physical modes what its warp reads, as its menus show
 	if (!modulatorControlApplies(synthMode, analogWarpTypes[modulator], control)) {
 		return PatchCableAcceptance::DISALLOWED;
 	}
 	if (synth_mode::usesPhysicalModels(synthMode)) {
-		// Its resonator's damping, pitch and tone or structure, heard at every level and every damping: the lowest
-		// damping rings longest
+		// A resonator's damping, ratio and stiffness or structure act at any value, and the lowest damping rings
+		// longest: a cable to one never waits for the level or the feedback
 		return PatchCableAcceptance::ALLOWED;
 	}
 	// A modulator at the bottom of its level does nothing (an FM mode modulator, and a complex warper that reads its

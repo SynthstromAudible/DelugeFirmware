@@ -291,11 +291,15 @@ describe va_glue(
 			        expect(warpUses(r.type, FEEDBACK)).to_equal(r.feedback);
 			        expect(warpUses(r.type, TIMBRE)).to_equal(r.timbre);
 			        expect(warpUses(r.type, PHASE)).to_equal(r.phase);
-			        // Each warper mode asks the type, for its own types
-			        const bool physical = r.type == T::OFF || static_cast<int32_t>(r.type) >= kNumAnalogWarpTypes;
-			        const SynthMode mode = physical ? SynthMode::PHYSICAL : SynthMode::VIRTUAL_ANALOG;
-			        expect(modulatorControlApplies(mode, r.type, LEVEL)).to_equal(r.level);
-			        expect(modulatorControlApplies(mode, r.type, PHASE)).to_equal(r.phase);
+			        // Each warper mode asks the type, for its own types. OFF is both modes' own
+			        if (static_cast<int32_t>(r.type) < kNumAnalogWarpTypes) {
+				        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, r.type, LEVEL)).to_equal(r.level);
+				        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, r.type, PHASE)).to_equal(r.phase);
+			        }
+			        if (r.type == T::OFF || static_cast<int32_t>(r.type) >= kNumAnalogWarpTypes) {
+				        expect(modulatorControlApplies(SynthMode::PHYSICAL, r.type, LEVEL)).to_equal(r.level);
+				        expect(modulatorControlApplies(SynthMode::PHYSICAL, r.type, PHASE)).to_equal(r.phase);
+			        }
 		        }
 	        });
 
