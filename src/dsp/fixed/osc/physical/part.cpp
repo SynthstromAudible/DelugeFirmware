@@ -37,6 +37,9 @@ constexpr float kQuietBelowStruck = 3.16e-5f;
 constexpr float kQuietFloor = 0x1p-31f;
 #if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
 static testing::CoefficientCacheStats cache_stats{};
+#define PHYSICAL_COUNT(field) (++cache_stats.field)
+#else
+#define PHYSICAL_COUNT(field) ((void)0)
 #endif
 
 /// Decay over four samples, with the 32-sample reference kept exact at each eighth entry
@@ -178,19 +181,19 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 /// string_coeffs() runs again whenever any of these differs from the last call. If the source's cache last held modal
 /// coefficients, it's reset first, so the first call always recomputes. The entry kept is also where a glide starts
 /// from (plan_glide()).
-[[gnu::always_inline]] inline StringCoeffs cached_string_coeffs(SourceState& source, float period, float damping,
-                                                                float tone, float stiffness) {
+[[gnu::noinline]] StringCoeffs cached_string_coeffs(SourceState& source, float period, float damping, float tone,
+                                                    float stiffness) {
 	CoefficientCache& cache = source.coefficients;
-	const float effectivePeriod = legal_string_period(period);
-	const float effectiveDamping = clamp_lane(damping, 1e-12f, 1.f);
+	const float effective_period = legal_string_period(period);
+	const float effective_damping = clamp_lane(damping, 1e-12f, 1.f);
 	if (cache.kind != CoefficientCache::Kind::STRING) {
 		cache.payload.string = {};
 		cache.kind = CoefficientCache::Kind::STRING;
 	}
 	CoefficientCache::String& saved = cache.payload.string;
-	if (saved.period_input != effectivePeriod || saved.damping != effectiveDamping || saved.tone != tone
+	if (saved.period_input != effective_period || saved.damping != effective_damping || saved.tone != tone
 	    || saved.stiffness != stiffness) {
-		const StringCoeffs computed = string_coeffs(effectivePeriod, effectiveDamping, tone, stiffness);
+		const StringCoeffs computed = string_coeffs(effective_period, effective_damping, tone, stiffness);
 		for (size_t i = 0; i < 4; i++) {
 			saved.taps[i] = computed.taps[i];
 		}
@@ -199,18 +202,14 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		saved.loop_samples = computed.loop_samples;
 		saved.allpass = computed.allpass;
 		saved.allpass2 = computed.allpass2;
-		saved.period_input = effectivePeriod;
-		saved.damping = effectiveDamping;
+		saved.period_input = effective_period;
+		saved.damping = effective_damping;
 		saved.tone = tone;
 		saved.stiffness = stiffness;
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-		++cache_stats.stringRecomputes;
-#endif
+		PHYSICAL_COUNT(string_recomputes);
 	}
 	else {
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-		++cache_stats.stringHits;
-#endif
+		PHYSICAL_COUNT(string_hits);
 	}
 	return {
 	    .taps = {saved.taps[0], saved.taps[1], saved.taps[2], saved.taps[3]},
@@ -234,85 +233,74 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 ///
 /// If the source's cache last held string coefficients, it's reset first. Without kInput, the b returned is 0.
 template <bool kInput>
-[[gnu::always_inline]] inline ModalCoeffs cached_modal_coeffs(SourceState& source, Resonator family, uint32_t increment,
-                                                              float damping, float structure, float position,
-                                                              float bandwidth) {
+[[gnu::noinline]] ModalCoeffs cached_modal_coeffs(SourceState& source, Resonator family, uint32_t increment,
+                                                  float damping, float structure, float position, float bandwidth) {
 	CoefficientCache& cache = source.coefficients;
 	if (cache.kind != CoefficientCache::Kind::MODAL) {
 		cache.payload.modal = {};
 		cache.kind = CoefficientCache::Kind::MODAL;
 	}
 	CoefficientCache::Modal& saved = cache.payload.modal;
-	const float effectiveDamping = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f}).GetLane<0>();
-	const float effectiveStructure = Argon<float>{structure}.Min(Argon<float>{1.f}).GetLane<0>();
-	const float effectivePosition = position > 0.f ? position : 0.f;
-	const float effectiveBandwidth = bandwidth > 0.f ? bandwidth : 0.f;
-	const uint8_t familyKey = static_cast<uint8_t>(family);
-	const bool recurrenceChanged = !saved.recurrence_valid || saved.family != familyKey || saved.increment != increment
-	                               || saved.damping != effectiveDamping || saved.structure != effectiveStructure;
-	if (recurrenceChanged) {
-		if (!saved.recurrence_valid || saved.family != familyKey || saved.structure != effectiveStructure) {
-			const std::array<Argon<float>, 2> ratios = modal_internal::modal_ratios(family, effectiveStructure);
+	const float effective_damping = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f}).GetLane<0>();
+	const float effective_structure = Argon<float>{structure}.Min(Argon<float>{1.f}).GetLane<0>();
+	const float effective_position = position > 0.f ? position : 0.f;
+	const float effective_bandwidth = bandwidth > 0.f ? bandwidth : 0.f;
+	const uint8_t family_key = static_cast<uint8_t>(family);
+	const bool recurrence_changed = !saved.recurrence_valid || saved.family != family_key
+	                                || saved.increment != increment || saved.damping != effective_damping
+	                                || saved.structure != effective_structure;
+	if (recurrence_changed) {
+		if (!saved.recurrence_valid || saved.family != family_key || saved.structure != effective_structure) {
+			const std::array<Argon<float>, 2> ratios = modal_internal::modal_ratios(family, effective_structure);
 			ratios[0].StoreTo(&saved.ratios[0]);
 			ratios[1].StoreTo(&saved.ratios[4]);
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-			++cache_stats.modalRatioRecomputes;
-#endif
+			PHYSICAL_COUNT(modal_ratio_recomputes);
 		}
 		const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
 		                                         Argon<float>::Load(&saved.ratios[4])};
 		ModalCoeffs computed =
-		    modal_coeffs<kInput>(family, ratios, increment, effectiveDamping, effectiveStructure,
-		                         kInput ? effectivePosition : 0.f, kInput ? effectiveBandwidth : 0.f);
+		    modal_coeffs<kInput>(family, ratios, increment, effective_damping, effective_structure,
+		                         kInput ? effective_position : 0.f, kInput ? effective_bandwidth : 0.f);
 		for (size_t h = 0; h < 2; h++) {
 			computed.a1[h].StoreTo(&saved.a1[4 * h]);
 			computed.minus_a2[h].StoreTo(&saved.minus_a2[4 * h]);
 		}
-		saved.family = familyKey;
+		saved.family = family_key;
 		saved.increment = increment;
-		saved.damping = effectiveDamping;
-		saved.structure = effectiveStructure;
+		saved.damping = effective_damping;
+		saved.structure = effective_structure;
 		saved.recurrence_valid = true;
 		saved.weights_valid = false;
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-		++cache_stats.modalRecurrenceRecomputes;
-#endif
+		PHYSICAL_COUNT(modal_recurrence_recomputes);
 		if constexpr (kInput) {
 			for (size_t h = 0; h < 2; h++) {
 				computed.b[h].StoreTo(&saved.b[4 * h]);
 			}
-			saved.position = effectivePosition;
-			saved.bandwidth = effectiveBandwidth;
+			saved.position = effective_position;
+			saved.bandwidth = effective_bandwidth;
 			saved.weights_valid = true;
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-			++cache_stats.modalWeightRecomputes;
-#endif
+			PHYSICAL_COUNT(modal_weight_recomputes);
 		}
 	}
 	else {
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-		++cache_stats.modalRecurrenceHits;
-#endif
+		PHYSICAL_COUNT(modal_recurrence_hits);
 		if constexpr (kInput) {
-			if (!saved.weights_valid || saved.position != effectivePosition || saved.bandwidth != effectiveBandwidth) {
+			if (!saved.weights_valid || saved.position != effective_position
+			    || saved.bandwidth != effective_bandwidth) {
 				const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
 				                                         Argon<float>::Load(&saved.ratios[4])};
 				std::array<Argon<float>, 2> weights = modal_internal::modal_input_coeffs(
-				    family, ratios, increment, effectiveStructure, effectivePosition, effectiveBandwidth);
+				    family, ratios, increment, effective_structure, effective_position, effective_bandwidth);
 				for (size_t h = 0; h < 2; h++) {
 					weights[h].StoreTo(&saved.b[4 * h]);
 				}
-				saved.position = effectivePosition;
-				saved.bandwidth = effectiveBandwidth;
+				saved.position = effective_position;
+				saved.bandwidth = effective_bandwidth;
 				saved.weights_valid = true;
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-				++cache_stats.modalWeightRecomputes;
-#endif
+				PHYSICAL_COUNT(modal_weight_recomputes);
 			}
 			else {
-#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-				++cache_stats.modalWeightHits;
-#endif
+				PHYSICAL_COUNT(modal_weight_hits);
 			}
 		}
 	}
@@ -486,7 +474,7 @@ constexpr uint32_t kResumBlocks = 32;
 /// leaving its window (ResonatorState::window_squares) taken out, as it moves on to the block's end and to @p window
 /// samples (its taps' whole period). Before, as the block's samples will write over some of them: they're at most
 /// kMaxStringPeriod back from start, inside the ring. If it's to be summed afresh instead (resum_energy()), nothing.
-/// Called only for the blocks in which the string's energy is followed (render_source()'s following).
+/// Called only for the blocks in which the string's energy is followed (render_string_source()'s following).
 [[gnu::always_inline]] inline void string_energy_before(ResonatorState& resonator, const float* line, uint32_t start,
                                                         int32_t n, uint32_t window) {
 	if (resum_energy(resonator, n, window)) {
@@ -508,8 +496,8 @@ constexpr uint32_t kResumBlocks = 32;
 /// Update a string's energy after its block, and return the energy its loop holds.
 ///
 /// The block's new samples are added to the window's sum. When resum_energy() says so, the whole window is summed
-/// afresh instead. Called only for the blocks in which the string's energy is followed (render_source()'s following),
-/// so the first block it's followed again sums it afresh.
+/// afresh instead. Called only for the blocks in which the string's energy is followed (render_string_source()'s
+/// following), so the first block it's followed again sums it afresh.
 ///
 /// @param start Where the block's first sample went in @p line.
 /// @param window The window's new length: the taps' whole period.
@@ -708,15 +696,17 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	return level;
 }
 
-/// A source into @p out, adding to it if @p add. Returns whether it wrote anything
-bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch) {
-	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
-		return false;
-	}
+/// Render a source's exciter for a block of @p n samples into @p excitation, and return whether it wrote one.
+///
+/// The exciter runs only while the source's gain isn't 0 and, for a strike or a pluck, until it's over. Its gain is the
+/// source's, averaged over the block. A written excitation is saturated if kSaturateExciters, and zeroed past @p n to
+/// the next multiple of 8, as far as the loops read.
+///
+/// @param bandwidth Set to the exciter's bandwidth when it runs, and to 0 when it doesn't.
+bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation, float& bandwidth) {
 	SourceState& state = *setup.state;
-	float* excitation = scratch.excitation.data();
 	bool excited = false;
-	float bandwidth = 0.f; // the exciter's, if there is one this block
+	bandwidth = 0.f; // the exciter's, if there is one this block
 	const bool over = setup.exciter != Exciter::NOISE && state.exciter.position == ExciterState::kOver;
 	if (!setup.gain.is_zero() && !over) {
 		const ExciterCoeffs coeffs = exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment);
@@ -740,11 +730,147 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			std::fill(excitation + n, excitation + rounded, 0.f);
 		}
 	}
+	return excited;
+}
+
+/// Render a string resonator's block into @p out, driven by @p excitation, adding to @p out if @p add.
+///
+/// The string is pulled sharp by how loud it is, and its taps glide from the last block's to this block's. What goes in
+/// is combed for where it's struck along the string. The block's level says when the string has gone quiet. While its
+/// energy is followed, that energy sets its stretch for the next block.
+///
+/// @param excited Whether the exciter wrote @p excitation this block.
+/// @param bandwidth The exciter's bandwidth, for the comb's make-up.
+/// @param excitation The scratch block. The comb writes into it, so it's not const.
+[[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, bool excited,
+                                            float bandwidth, float* excitation) {
+	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
-	if (!excited && resonator.quiet) {
+	const SourceParams& params = setup.resonator_params;
+	// Pulled sharp by how loud it is (string_stretch())
+	const float depth = string_pitch_drop(setup.exciter);
+	const uint32_t increment =
+	    stretched_increment(analog::ratio_increment(setup.increment, params.timbre), depth, resonator);
+	// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
+	const auto clear = static_cast<float>(kCombClearPeriod - 1 + resonator.since_comb);
+	const float period = Argon<float>{period_of(increment)}.Min(Argon<float>{clear}).GetLane<0>();
+	// Gliding from the last block's taps to this one's, if they've changed (plan_glide())
+	const bool cached = state.coefficients.kind == CoefficientCache::Kind::STRING;
+	CoefficientCache::String before{};
+	if (cached) {
+		before = state.coefficients.payload.string;
+	}
+	// Darker as it's damped: its tone falls from kUndampedStringTone to 0 in a straight line across the damping's
+	// menu (a square law, undone by menu_of()), and its shape's its stiffness
+	const float tone = kUndampedStringTone * (1.f - menu_of(params.colour));
+	const float stiffness = kMaxStringStiffness * clamp_lane(params.shape, 0.f, 1.f);
+	const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
+	std::array<StringRun, kMaxGlideWholes + 1> runs;
+	const CoefficientCache::String& now = state.coefficients.payload.string;
+	const uint32_t glides = cached ? plan_glide(before, coeffs, now.damping, now.tone, n, clear, runs) : 0;
+	// Struck or plucked along its length: what goes in combed, the excitation and the DC its area's taken back out
+	// with (string.h's cancel_dc()) both, so the comb takes the same harmonics out of each. That goes on while
+	// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
+	// long before it's due
+	const float position = strike_position(setup.exciter_params.shape);
+	const bool combed = prepare_string_comb(excitation, n, coeffs, bandwidth, position, excited, setup.line, resonator);
+	const bool input = excited || combed;
+	// A line handed on from an old note: none of its samples within the taps' reach (state.h's clean), as far as
+	// any glide's run's whole reaches
+	uint32_t reach = coeffs.period + 3;
+	for (uint32_t r = 0; r < glides; r++) {
+		reach = std::max(reach, runs[r].to.period + 3);
+	}
+	clear_unwritten(setup.line, resonator, reach);
+	const uint32_t start = resonator.write; // where this block's samples go in the line
+	// Its energy is followed while something comes in or its stretch is at least kStretchFloor. With nothing
+	// coming in, the loop's gain is at most 1 at every frequency, so its energy only falls. The stretch measured
+	// from it can still wobble back over the floor by a fraction of a cent, from a change of pitch or from the
+	// sample at the window's edge. That is left at pitch: once the stretch is under kStretchFloor, it stays 0 until
+	// the string is struck again. Not following sets the stretch and the window to 0, so the string needs no more
+	// state to stay settled.
+	const bool following = depth > 0.f && (input || resonator.stretch >= kStretchFloor);
+	if (following) {
+		string_energy_before(resonator, setup.line, start, n, coeffs.period);
+	}
+	// Its peak says when it's quiet
+	float loudest = 0.f;
+	// Through one allpass, both, or none, as its coefficients have them (stiff_loop())
+	const Stiffness allpasses = string_stiffness(coeffs);
+	// One run of the block, its taps stepping from from's to to's
+	const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from,
+	                      bool glide) {
+		return to.period >= kMinWideStringPeriod
+		           ? render_wide(input, add, allpasses, glide, out + offset, length, excitation + offset, to, from,
+		                         setup.line, resonator, !combed)
+		           : render_string_narrow(out + offset, length, input ? excitation + offset : nullptr, add, to, from,
+		                                  setup.line, resonator, !combed);
+	};
+	if (glides == 0) {
+		// No glide: its taps at both ends, so they step by exactly 0
+		loudest = play(0, n, coeffs, coeffs, false);
+	}
+	for (uint32_t r = 0; r < glides; r++) {
+		const StringRun& run = runs[r];
+		loudest = std::max(loudest, play(run.start, run.length, run.to, run.from, true));
+	}
+	// Its samples, all clean, and everything else n further back
+	resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
+	measure(resonator, loudest, input, n, coeffs.loop_samples);
+	if (following) {
+		const float energy = string_energy_after(resonator, setup.line, start, n, coeffs.period,
+		                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);
+		string_stretch(resonator, energy, coeffs.loop_samples, depth);
+	}
+	else {
+		// At its pitch, and its window summed afresh when it's next followed
+		resonator.stretch = 0.f;
+		resonator.window = 0;
+	}
+}
+
+/// Render a modal resonator's block, a bar, bell or drum, into @p out, adding to @p out if @p add.
+///
+/// The modes are pulled sharp by how hard they're struck, and their coefficients come from the source's cache. The
+/// excitation goes in only if @p excited. The block's level says when the modes have gone quiet.
+///
+/// @param bandwidth The exciter's bandwidth, for the modes' input weights.
+[[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, bool excited,
+                                           float bandwidth, const float* excitation) {
+	SourceState& state = *setup.state;
+	ResonatorState& resonator = state.resonator;
+	const SourceParams& params = setup.resonator_params;
+	const float depth = pitch_drop(setup.resonator, setup.exciter);
+	const uint32_t at_rest = analog::ratio_increment(setup.increment, params.timbre);
+	const uint32_t increment = stretched_increment(at_rest, depth, resonator);
+	float loudest = 0.f;
+	with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
+		const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
+		    state, setup.resonator, increment, params.colour, params.shape,
+		    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? bandwidth : 0.f);
+		loudest = render_modal<kInput, kAdd>(out, n, excitation, coeffs, resonator);
+		if (depth > 0.f) {
+			modal_stretch(coeffs, resonator, depth, at_rest);
+		}
+	});
+	measure(resonator, loudest, excited, n);
+}
+
+/// Render a source's block into @p out, adding to @p out if @p add, and return whether it wrote anything.
+///
+/// A string with no delay line stays silent. Otherwise the exciter runs first, into the scratch block. A resonator
+/// with nothing coming in that has died away is skipped. Anything else goes through the source's resonator, or
+/// straight out with no resonator.
+bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch) {
+	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
+		return false;
+	}
+	float* excitation = scratch.excitation.data();
+	float bandwidth = 0.f;
+	const bool excited = render_exciter_block(setup, n, excitation, bandwidth);
+	if (!excited && setup.state->resonator.quiet) {
 		return false; // nothing coming in, nothing left ringing
 	}
-	const SourceParams& params = setup.resonator_params;
 	switch (setup.resonator) {
 	case Resonator::OFF:
 		if (!excited) {
@@ -752,109 +878,14 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		}
 		add ? write_excitation<true>(out, n, excitation) : write_excitation<false>(out, n, excitation);
 		return true;
-	case Resonator::STRING: {
-		// Pulled sharp by how loud it is (string_stretch())
-		const float depth = string_pitch_drop(setup.exciter);
-		const uint32_t increment =
-		    stretched_increment(analog::ratio_increment(setup.increment, params.timbre), depth, resonator);
-		// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
-		const auto clear = static_cast<float>(kCombClearPeriod - 1 + resonator.since_comb);
-		const float period = Argon<float>{period_of(increment)}.Min(Argon<float>{clear}).GetLane<0>();
-		// Gliding from the last block's taps to this one's, if they've changed (plan_glide())
-		const bool cached = state.coefficients.kind == CoefficientCache::Kind::STRING;
-		CoefficientCache::String before{};
-		if (cached) {
-			before = state.coefficients.payload.string;
-		}
-		// Darker as it's damped: its tone falls from kUndampedStringTone to 0 in a straight line across the damping's
-		// menu (a square law, undone by menu_of()), and its shape's its stiffness
-		const float tone = kUndampedStringTone * (1.f - menu_of(params.colour));
-		const float stiffness = kMaxStringStiffness * clamp_lane(params.shape, 0.f, 1.f);
-		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
-		std::array<StringRun, kMaxGlideWholes + 1> runs;
-		const CoefficientCache::String& now = state.coefficients.payload.string;
-		const uint32_t glides = cached ? plan_glide(before, coeffs, now.damping, now.tone, n, clear, runs) : 0;
-		// Struck or plucked along its length: what goes in combed, the excitation and the DC its area's taken back out
-		// with (string.h's cancel_dc()) both, so the comb takes the same harmonics out of each. That goes on while
-		// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
-		// long before it's due
-		const float position = strike_position(setup.exciter_params.shape);
-		const bool combed =
-		    prepare_string_comb(excitation, n, coeffs, bandwidth, position, excited, setup.line, resonator);
-		const bool input = excited || combed;
-		// A line handed on from an old note: none of its samples within the taps' reach (state.h's clean), as far as
-		// any glide's run's whole reaches
-		uint32_t reach = coeffs.period + 3;
-		for (uint32_t r = 0; r < glides; r++) {
-			reach = std::max(reach, runs[r].to.period + 3);
-		}
-		clear_unwritten(setup.line, resonator, reach);
-		const uint32_t start = resonator.write; // where this block's samples go in the line
-		// Its energy is followed while something comes in or its stretch is at least kStretchFloor. With nothing
-		// coming in, the loop's gain is at most 1 at every frequency, so its energy only falls. The stretch measured
-		// from it can still wobble back over the floor by a fraction of a cent, from a change of pitch or from the
-		// sample at the window's edge. That is left at pitch: once the stretch is under kStretchFloor, it stays 0 until
-		// the string is struck again. Not following sets the stretch and the window to 0, so the string needs no more
-		// state to stay settled.
-		const bool following = depth > 0.f && (input || resonator.stretch >= kStretchFloor);
-		if (following) {
-			string_energy_before(resonator, setup.line, start, n, coeffs.period);
-		}
-		// Its peak says when it's quiet
-		float loudest = 0.f;
-		// Through one allpass, both, or none, as its coefficients have them (stiff_loop())
-		const Stiffness allpasses = string_stiffness(coeffs);
-		// One run of the block, its taps stepping from from's to to's
-		const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from,
-		                      bool glide) {
-			return to.period >= kMinWideStringPeriod
-			           ? render_wide(input, add, allpasses, glide, out + offset, length, excitation + offset, to, from,
-			                         setup.line, resonator, !combed)
-			           : render_string_narrow(out + offset, length, input ? excitation + offset : nullptr, add, to,
-			                                  from, setup.line, resonator, !combed);
-		};
-		if (glides == 0) {
-			// No glide: its taps at both ends, so they step by exactly 0
-			loudest = play(0, n, coeffs, coeffs, false);
-		}
-		for (uint32_t r = 0; r < glides; r++) {
-			const StringRun& run = runs[r];
-			loudest = std::max(loudest, play(run.start, run.length, run.to, run.from, true));
-		}
-		// Its samples, all clean, and everything else n further back
-		resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
-		measure(resonator, loudest, input, n, coeffs.loop_samples);
-		if (following) {
-			const float energy = string_energy_after(resonator, setup.line, start, n, coeffs.period,
-			                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);
-			string_stretch(resonator, energy, coeffs.loop_samples, depth);
-		}
-		else {
-			// At its pitch, and its window summed afresh when it's next followed
-			resonator.stretch = 0.f;
-			resonator.window = 0;
-		}
+	case Resonator::STRING:
+		render_string_source(out, n, setup, add, excited, bandwidth, excitation);
 		return true;
-	}
 	case Resonator::BAR:
 	case Resonator::BELL:
-	case Resonator::DRUM: {
-		const float depth = pitch_drop(setup.resonator, setup.exciter);
-		const uint32_t at_rest = analog::ratio_increment(setup.increment, params.timbre);
-		const uint32_t increment = stretched_increment(at_rest, depth, resonator);
-		float loudest = 0.f;
-		with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
-			const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
-			    state, setup.resonator, increment, params.colour, params.shape,
-			    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? bandwidth : 0.f);
-			loudest = render_modal<kInput, kAdd>(out, n, excitation, coeffs, resonator);
-			if (depth > 0.f) {
-				modal_stretch(coeffs, resonator, depth, at_rest);
-			}
-		});
-		measure(resonator, loudest, excited, n);
+	case Resonator::DRUM:
+		render_modal_source(out, n, setup, add, excited, bandwidth, excitation);
 		return true;
-	}
 	}
 	return false;
 }
@@ -862,14 +893,15 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 } // namespace physical_part_internal
 
 #if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
-void testing::resetCoefficientCacheStats() {
+void testing::reset_coefficient_cache_stats() {
 	physical_part_internal::cache_stats = {};
 }
 
-testing::CoefficientCacheStats testing::coefficientCacheStats() {
+testing::CoefficientCacheStats testing::coefficient_cache_stats() {
 	return physical_part_internal::cache_stats;
 }
 #endif
+#undef PHYSICAL_COUNT
 
 void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Output output, Scratch& scratch) {
 	using namespace physical_part_internal;

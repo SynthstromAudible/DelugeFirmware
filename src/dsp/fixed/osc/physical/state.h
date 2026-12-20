@@ -83,7 +83,7 @@ inline constexpr size_t kMinWideStringPeriod = 9;
 ///   taps reach that period + 2 back, and clear_unwritten() a period + 3. So the sum to keep apart is 767 + 1244 + 3 =
 ///   kCombOffset + kCombMaxPeriod + 134, which must stay below kStringLength. 1240 is the largest multiple of 8 that
 ///   allows (35.6 Hz).
-/// - kCombClearPeriod: after the comb stops, render_source() (part.cpp) holds the period to at most
+/// - kCombClearPeriod: after the comb stops, render_string_source() (part.cpp) holds the period to at most
 ///   kCombClearPeriod − 1 + ResonatorState::since_comb, and plan_glide() takes the same bound. That keeps the comb's
 ///   old history out of the taps until the string has written past it.
 inline constexpr uint32_t kCombOffset = 640;
@@ -169,7 +169,7 @@ struct ResonatorState {
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
 	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
 	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
-	/// and stays 0 until it's struck again (part.cpp's render_source()).
+	/// and stays 0 until it's struck again (part.cpp's render_string_source()).
 	float stretch;
 	/// A string's energy, which pulls it tight (part.cpp's string_stretch()): the sum of the squares of the samples in
 	/// its line's last window. Kept up to date as blocks come and go while its energy is followed, and now and then

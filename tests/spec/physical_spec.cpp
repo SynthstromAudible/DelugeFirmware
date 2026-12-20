@@ -991,7 +991,7 @@ describe physical(
 		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
 		        expect(settle(voice, kTypicalGain)).to_be_true();
 		        // From then on its energy isn't summed: its stretch and its window stay 0
-		        engine::testing::resetCoefficientCacheStats();
+		        engine::testing::reset_coefficient_cache_stats();
 		        bool settled = true;
 		        for (int b = 0; b < 200; b++) {
 			        voice.render(64, 64, kTypicalGain);
@@ -1000,7 +1000,7 @@ describe physical(
 		        expect(settled).to_be_true();
 		        // And it stays at its pitch, so its coefficients stay cached. The old code also left a stretch under a
 		        // cent at pitch
-		        expect(engine::testing::coefficientCacheStats().stringRecomputes).to_equal(0u);
+		        expect(engine::testing::coefficient_cache_stats().string_recomputes).to_equal(0u);
 	        });
 
 	    it(
@@ -1669,33 +1669,33 @@ describe physical(
 
 	    it(
 	        "reuses static coefficients and skips modal input setup on tails", _ {
-		        engine::testing::resetCoefficientCacheStats();
+		        engine::testing::reset_coefficient_cache_stats();
 		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
 		        string.render(256, 32);
-		        auto stats = engine::testing::coefficientCacheStats();
-		        bool same = stats.stringRecomputes == 1 && stats.stringHits == 7;
+		        auto stats = engine::testing::coefficient_cache_stats();
+		        bool same = stats.string_recomputes == 1 && stats.string_hits == 7;
 
-		        engine::testing::resetCoefficientCacheStats();
+		        engine::testing::reset_coefficient_cache_stats();
 		        Voice modal{Exciter::NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
 		        modal.render(256, 32);
-		        stats = engine::testing::coefficientCacheStats();
-		        same = same && stats.modalRecurrenceRecomputes == 1 && stats.modalRecurrenceHits == 7
-		               && stats.modalWeightRecomputes == 1 && stats.modalWeightHits == 7
-		               && stats.modalRatioRecomputes == 1;
+		        stats = engine::testing::coefficient_cache_stats();
+		        same = same && stats.modal_recurrence_recomputes == 1 && stats.modal_recurrence_hits == 7
+		               && stats.modal_weight_recomputes == 1 && stats.modal_weight_hits == 7
+		               && stats.modal_ratio_recomputes == 1;
 
 		        Voice tail{Exciter::STRIKE, Resonator::BAR, 220., 0.1f, 0.5f};
 		        tail.render(128, 128);
 		        tail.state.exciter.position = engine::ExciterState::kOver;
-		        engine::testing::resetCoefficientCacheStats();
+		        engine::testing::reset_coefficient_cache_stats();
 		        tail.render(256, 32);
-		        stats = engine::testing::coefficientCacheStats();
-		        same = same && stats.modalWeightRecomputes == 0 && stats.modalWeightHits == 0;
+		        stats = engine::testing::coefficient_cache_stats();
+		        same = same && stats.modal_weight_recomputes == 0 && stats.modal_weight_hits == 0;
 		        expect(same).to_be_true();
 	        });
 
 	    it(
 	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
-		        engine::testing::resetCoefficientCacheStats();
+		        engine::testing::reset_coefficient_cache_stats();
 		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
 		        string.render(96, 32);
 		        string.setup.resonator_params.colour = 0.4f;
@@ -1704,10 +1704,10 @@ describe physical(
 		        string.render(32, 32);
 		        string.setup.increment = increment_of(110.);
 		        string.render(32, 32);
-		        auto stats = engine::testing::coefficientCacheStats();
-		        bool same = stats.stringRecomputes == 4 && stats.stringHits == 2;
+		        auto stats = engine::testing::coefficient_cache_stats();
+		        bool same = stats.string_recomputes == 4 && stats.string_hits == 2;
 
-		        engine::testing::resetCoefficientCacheStats();
+		        engine::testing::reset_coefficient_cache_stats();
 		        Voice modal{Exciter::NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
 		        modal.render(32, 32);
 		        modal.setup.exciter_params.shape = 0.6f;
@@ -1722,10 +1722,10 @@ describe physical(
 		        modal.render(32, 32);
 		        modal.setup.resonator = Resonator::BELL;
 		        modal.render(32, 32);
-		        stats = engine::testing::coefficientCacheStats();
+		        stats = engine::testing::coefficient_cache_stats();
 		        // The ratios only for the first block, the structure and the family: not the damping or the pitch
-		        same = same && stats.modalRecurrenceRecomputes == 5 && stats.modalRecurrenceHits == 2
-		               && stats.modalWeightRecomputes == 7 && stats.modalRatioRecomputes == 3;
+		        same = same && stats.modal_recurrence_recomputes == 5 && stats.modal_recurrence_hits == 2
+		               && stats.modal_weight_recomputes == 7 && stats.modal_ratio_recomputes == 3;
 		        expect(same).to_be_true();
 	        });
 

@@ -82,16 +82,16 @@ void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, O
 #if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
 namespace testing {
 struct CoefficientCacheStats {
-	uint32_t stringRecomputes;
-	uint32_t stringHits;
-	uint32_t modalRecurrenceRecomputes;
-	uint32_t modalRecurrenceHits;
-	uint32_t modalRatioRecomputes;
-	uint32_t modalWeightRecomputes;
-	uint32_t modalWeightHits;
+	uint32_t string_recomputes;
+	uint32_t string_hits;
+	uint32_t modal_recurrence_recomputes;
+	uint32_t modal_recurrence_hits;
+	uint32_t modal_ratio_recomputes;
+	uint32_t modal_weight_recomputes;
+	uint32_t modal_weight_hits;
 };
-void resetCoefficientCacheStats();
-CoefficientCacheStats coefficientCacheStats();
+void reset_coefficient_cache_stats();
+CoefficientCacheStats coefficient_cache_stats();
 } // namespace testing
 #endif
 
