@@ -17,12 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_lanes.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief OnePole: a one-pole section, low-, high- or all-pass, as a processor kernel.

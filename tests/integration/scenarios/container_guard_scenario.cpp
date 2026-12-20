@@ -28,7 +28,6 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
-#include "dsp/core/fixed_point_names.h"
 #include "effects/chain_core.h"
 #include "extern.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -57,9 +56,6 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "effects/delay.h"
 #include "effects/granular.h"
 #include "effects/mod_fx.h"
@@ -154,6 +150,7 @@
 #include <unistd.h>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 extern void setUIForLoadedSong(Song* song);
 

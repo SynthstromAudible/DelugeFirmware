@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/hop_scheduler.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
@@ -27,6 +25,7 @@
 #include "synth/sources/input/input_channel.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

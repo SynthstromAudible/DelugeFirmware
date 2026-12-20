@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/osc/saw_bands.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The float warp wavetable's geometry (T0's frame-major layout, docs/dev/a9_dsp_performance.md, "Float

@@ -18,11 +18,11 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/clamp.h"
 #include "dsp/float/math/exp2_fast.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::Fdn: a pitched four-line feedback delay network (a body: a box, a tank or a plate ringing), its lines'

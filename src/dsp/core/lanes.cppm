@@ -15,13 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/pack.h"
-
-import std.compat;
-
 /// @file
 /// @brief fixed_point.h's 32-bit arithmetic on lane packs: each operation applies its scalar operation lane by lane.
 ///
@@ -38,9 +31,14 @@ import std.compat;
 /// NEON. A scalar operand broadcasts, as a coefficient every lane shares does. The result's format is the scalar
 /// operation's, and an operation exists for a pack only where its scalar operation exists for the lane types. A pack
 /// of `Fixed` has no arithmetic operators, as a `Fixed` has none.
-namespace deluge::dsp {
+export module deluge.dsp.core:lanes;
 
-namespace detail {
+import std.compat;
+import :fixed_point;
+import :frame;
+import :pack;
+
+namespace deluge::dsp::detail {
 
 template <class T>
 inline constexpr bool kIsFixed = false;
@@ -68,7 +66,7 @@ concept lanewise_operands = ((kIsFixed<Xs> || kIsFixedPack<Xs>) && ...) && (kIsF
                             && ((kPackWidth<Xs> == 0 || kPackWidth<Xs> == kWidest<Xs...>) && ...);
 
 /// @brief Lane @p i of a pack, or a scalar itself.
-template <class X>
+export template <class X>
 [[gnu::always_inline, nodiscard]] constexpr auto lane_at(const X& x, std::size_t i) noexcept {
 	if constexpr (kIsFixedPack<X>) {
 		return x.lane[i];
@@ -94,7 +92,9 @@ template <class Op, class... Xs>
 	return r;
 }
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 // Sums, differences and clamps.
 

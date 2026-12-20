@@ -18,13 +18,12 @@
 
 // Spectral helpers the warp specs share, in double.
 
-#include "dsp/core/types.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
 #include <span>
+import deluge.dsp.core;
 
 namespace warp_spec {
 

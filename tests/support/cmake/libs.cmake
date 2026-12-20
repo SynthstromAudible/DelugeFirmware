@@ -88,8 +88,9 @@ add_library(deluge_storage_audio_stream_kernels STATIC EXCLUDE_FROM_ALL
   ${_deluge_src}/deluge/util/audio_format_helpers.cpp)
 target_include_directories(deluge_storage_audio_stream_kernels PUBLIC
   ${DELUGE_REPO_ROOT}/include ${_deluge_src} ${_deluge_src}/deluge ${DELUGE_CRATE_INCLUDE_DIRS})
-# definitions_cxx.hpp, which the kernels' headers include, imports deluge.ui.gfx.oled.font.
-target_link_libraries(deluge_storage_audio_stream_kernels PUBLIC deluge_ui_gfx_oled)
+# definitions_cxx.hpp, which the kernels' headers include, imports deluge.ui.gfx.oled.font; the kernels import
+# deluge.dsp.core.
+target_link_libraries(deluge_storage_audio_stream_kernels PUBLIC deluge_ui_gfx_oled deluge_dsp_core)
 set_target_properties(deluge_storage_audio_stream_kernels PROPERTIES
   CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
 add_subdirectory(${_deluge_src}/storage/sample/convert ${_deluge_libs}/storage-sample-convert EXCLUDE_FROM_ALL)

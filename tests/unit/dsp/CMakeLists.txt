@@ -53,7 +53,7 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
     ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
     ${DELUGE_REPO_ROOT}/src/synth/modulation/patch_routing.cpp
   )
-  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_base_modules)
+  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_core)
   deluge_test_neon(synth_link_test)
   target_include_directories(synth_link_test PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

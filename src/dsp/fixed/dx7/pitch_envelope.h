@@ -35,12 +35,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/dx7/envelope_params.h"
 #include "dsp/fixed/dx7/tables.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The DX7 pitch envelope: four stages of pitch offset, as one control kernel.

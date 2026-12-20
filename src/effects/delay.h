@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "effects/delay_arena.h"
@@ -28,6 +26,7 @@
 #include "effects/words.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

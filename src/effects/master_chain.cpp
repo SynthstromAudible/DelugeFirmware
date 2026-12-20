@@ -17,8 +17,6 @@
 
 #include "effects/master_chain.h"
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "effects/chain_core.h"
 #include "effects/compressor.h"
 #include "effects/delay_arena.h"
@@ -27,6 +25,7 @@
 #include "effects/state.h"
 
 import std;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

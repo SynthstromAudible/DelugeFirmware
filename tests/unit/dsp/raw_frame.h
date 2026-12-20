@@ -19,12 +19,11 @@
 // The references' stereo frame: the legacy app's raw pair of Q31 words. The references stay raw; a spec that shares a
 // block between a reference and a typed kernel views it through raw_frames() or typed_frames().
 
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/wrapping.h"
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <type_traits>
+import deluge.dsp.core;
 
 namespace deluge::dsp::test {
 

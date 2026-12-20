@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_fft.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/table.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The float wavetable build (the wavetable design, §3.2–3.4): each source cycle to a spectrum of harmonics

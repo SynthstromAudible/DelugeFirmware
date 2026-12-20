@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::U32Pack: N u32 lanes on one NEON register, the float oscillators' phase and table-index type, and the

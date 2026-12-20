@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/sources/dx7/dx_voice_port.h" // synth::DxVoicePort
 import std.compat;
 #include <gsl/gsl>
+import deluge.dsp.core;
 
 class DxPatch;
 

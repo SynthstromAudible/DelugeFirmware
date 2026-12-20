@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::Bore: the layered drum's tube, a two-section waveguide over four lines its owner holds.

@@ -16,9 +16,7 @@
  */
 
 #pragma once
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/reverb/freeverb.h"
 #include "dsp/float/reverb/plate.h"
 #include "effects/param_fragment.h"
@@ -27,6 +25,7 @@
 #include "effects/state.h"
 #include "effects/words.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

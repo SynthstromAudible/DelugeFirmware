@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/concepts.h"
 #include "dsp/fixed/noise/cong.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief SeededNoise: a private noise stream as a generator component.

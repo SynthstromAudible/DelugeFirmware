@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/phasor.h"                 // deluge::dsp::Phasor
 #include "synth/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h" // the shape vocabulary + va_shape::Wave
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

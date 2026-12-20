@@ -15,13 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/engines/subtractive_engine.h"
-#include "dsp/core/fixed_point_names.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/source_levels.h"
 #include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

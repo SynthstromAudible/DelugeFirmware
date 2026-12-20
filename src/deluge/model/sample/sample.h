@@ -24,7 +24,6 @@
 import std.compat;
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "model/sample/sample_length_sentinel.h"
 #include "model/sample/sample_perc_cache_zone.h"
 #include "storage/audio/audio_file.h"
@@ -34,6 +33,7 @@ import std.compat;
 #include "storage/cluster/cluster.h" // Cluster::size_magnitude, for geometricClusterCount()
 #include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
+import deluge.dsp.core;
 
 /// A sample's waveform peak index (`deluge_storage_sample_peaks.h`).
 struct DelugePeakIndex;

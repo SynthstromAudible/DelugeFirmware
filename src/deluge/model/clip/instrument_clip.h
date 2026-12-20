@@ -18,7 +18,6 @@
 #pragma once
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
@@ -35,6 +34,7 @@ import std.compat;
 
 import deluge.music.key_change;
 import deluge.ui.gfx.color;
+import deluge.dsp.core;
 
 struct DetachedRow;
 class Song;

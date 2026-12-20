@@ -16,13 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/pack.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/phase.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::BlepOscillator: a PolyBLEP saw and pulse, in float, written once over its value type so Poly runs a copy

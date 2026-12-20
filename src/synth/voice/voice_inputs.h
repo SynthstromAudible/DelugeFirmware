@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch/fine_tune.h"
@@ -30,6 +29,7 @@
 #include "synth/types/synth_mode.h"
 #include "synth/voice/voice_clock.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

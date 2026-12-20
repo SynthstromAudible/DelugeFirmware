@@ -17,15 +17,13 @@
 #pragma once
 
 #include "dsp/core/fixed_point_neon.h" // QVec
-#include "dsp/core/step_traits.h"
-#include "dsp/core/stereo_pair.h"
-#include "dsp/core/stereo_sample.h" // StereoSample
 #include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
-/// @brief The SIMD form of stereo frames, kept apart from types.h so that code naming only the block types needs
-/// no Argon.
+/// @brief The SIMD form of stereo frames, kept apart from deluge.dsp.core so that code naming only the block types
+/// needs no Argon.
 namespace deluge::dsp {
 
 /// @brief A vector's worth of stereo frames, one Q31 vector per channel.
@@ -37,8 +35,8 @@ using StereoVector = StereoPair<QVec<31>>;
 namespace detail {
 
 // The casts below view frames as their raw words, which Argon's interleaved loads and stores take: the layout is
-// asserted in stereo_sample.h, and the app's interleaved buffers are int32 storage to begin with, so both views name
-// the same int32 objects.
+// asserted beside StereoSample (deluge.dsp.core:stereo_pair), and the app's interleaved buffers are int32 storage to
+// begin with, so both views name the same int32 objects.
 
 /// @brief The interleaved raw words of a block of stereo frames (left, right, left, ...).
 /// @param frames The block.

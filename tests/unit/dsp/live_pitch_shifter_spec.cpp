@@ -21,7 +21,6 @@
 // re-records them.
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/noise/cong.h"
 #include "pitch_shift_component_records.h"
 #include "pitch_shift_workload_records.h"
@@ -49,6 +48,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 

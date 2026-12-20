@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
-
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::Decimator: MI's 2× and 4× decimation, a helper over V that a kernel keeps in its State.

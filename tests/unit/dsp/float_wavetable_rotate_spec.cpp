@@ -19,7 +19,6 @@
 // shortest step and their fraction, and the capped event list.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/wavetable/rotate.h"
 
@@ -30,6 +29,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

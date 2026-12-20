@@ -17,13 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/pack.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/curve.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/envelope/stages.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief EnvBank: envelopes stepped a block at a time, each lane of V its own Program. A stage's level comes from its

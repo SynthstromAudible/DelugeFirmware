@@ -33,12 +33,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/types.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief ChamberlinSvf: MI's state-variable filter, with clamped integrators and punch, as a processor kernel.

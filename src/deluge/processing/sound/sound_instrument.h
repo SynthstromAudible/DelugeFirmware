@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
@@ -31,6 +30,7 @@
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 import std.compat;
+import deluge.dsp.core;
 
 class ParamManagerForTimeline;
 class ParamManagerForTimeline;

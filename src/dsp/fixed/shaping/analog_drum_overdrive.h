@@ -33,9 +33,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief MI's FM drum overdrive: tanh(5x)/tanh(5), as a table and its lookup.

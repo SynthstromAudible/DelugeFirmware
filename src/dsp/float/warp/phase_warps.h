@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The warps that rewrite a phase or an increment: FM, PM, sync, and the pulse-width family.

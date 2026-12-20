@@ -18,7 +18,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "libdeluge/system.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/reverb_candidate.h"
@@ -54,6 +53,7 @@
 #include "util/misc.h"
 #include <cstddef>
 import std.compat;
+import deluge.dsp.core;
 
 namespace params = deluge::modulation::params;
 

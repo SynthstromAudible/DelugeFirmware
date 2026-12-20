@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/block_envelope.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
@@ -36,6 +35,7 @@
 #include "synth/pool/wfm_topology.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its

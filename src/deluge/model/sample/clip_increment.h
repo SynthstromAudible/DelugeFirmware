@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 
 import std.compat;
@@ -25,6 +24,8 @@ import std.compat;
 /// @file
 /// @brief An audio clip's phase increments: source samples per output sample, Q24 (2^24 reads one source sample per
 /// engine sample, so a sample at the engine's rate plays at its pitch), held under 2^31, the most an increment holds.
+
+import deluge.dsp.core;
 
 /// @brief @p increment scaled by the Q24 @p ratio: the 64-bit product's Q24, held under 2^31, the product itself held
 /// where a ratio past 2^32 would carry it past 64 bits.

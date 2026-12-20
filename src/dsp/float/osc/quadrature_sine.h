@@ -17,13 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/stereo_pair.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::QuadratureSine: MI's magic-circle sine and cosine, in float, written once over its value type.

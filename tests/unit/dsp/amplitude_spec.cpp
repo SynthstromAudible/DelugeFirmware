@@ -22,9 +22,7 @@
 // "blocks that are not a lane multiple" cases here, whose values were recorded from the legacy
 // function (which rounds the block up to whole vectors).
 
-#include "dsp/core/buffer_view.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "raw_words.h"
@@ -37,6 +35,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace reference {
 // A raw-Argon reference of Amplitude (q31 spelt int32_t): the typed VCA must match it bit for bit.

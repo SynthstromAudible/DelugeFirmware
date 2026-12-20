@@ -15,11 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/core/fixed_point_names.h"
-import std.compat;
-
 /// @file
 /// @brief The seam between the DSP library's typed buffers and raw int32_t buffers.
 ///
@@ -28,16 +23,20 @@ import std.compat;
 /// the DSP library meet them here: typed_view() and raw_view() view one as the other, over the same storage, each
 /// keeping its span's extent. Each use is counted by scripts/check_fixed_point_raw.py, whose `view` counts may only
 /// shrink.
+export module deluge.dsp.core:buffer_view;
 
-namespace deluge::dsp {
+import std.compat;
+import :fixed_point;
 
-namespace detail {
+namespace deluge::dsp::detail {
 /// @brief Whether @p T is a 32-bit format, Q<F>: standard layout with its int32_t as its only member, so the two are
 /// pointer-interconvertible and an array of one is laid out as an array of the other.
-template <typename T>
+export template <typename T>
 concept q32 = std::same_as<T, Q<T::kFractionalBits>> && std::is_standard_layout_v<T>
               && sizeof(T) == sizeof(std::int32_t) && alignof(T) == alignof(std::int32_t);
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Raw samples viewed as @p T (Q31 unless named), over the same storage.
 template <detail::q32 T = Q<31>, std::size_t E>

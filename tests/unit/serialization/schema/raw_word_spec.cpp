@@ -1,7 +1,6 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/raw_word.h"
 
-#include "dsp/core/fixed_point_names.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/report.h"
@@ -16,6 +15,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 

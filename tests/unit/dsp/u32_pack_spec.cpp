@@ -19,7 +19,6 @@
 // their documentation says so.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 
 #include <array>
@@ -28,6 +27,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

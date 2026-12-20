@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/stereo_sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 class Song;
 using StereoSample = deluge::dsp::StereoSample;

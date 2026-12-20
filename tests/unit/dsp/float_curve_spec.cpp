@@ -20,7 +20,6 @@
 // eighth of an octave, its ends, its inverse, and the exponential a lane of a Pack and a float compute alike.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/curve.h"
 
 #include <algorithm>
@@ -33,6 +32,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

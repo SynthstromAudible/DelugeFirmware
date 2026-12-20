@@ -25,7 +25,7 @@ foreach(_mode arm thumb)
   add_library(fixed_point_probe_${_mode} OBJECT fixed_point_probe.cpp)
   target_include_directories(fixed_point_probe_${_mode} PRIVATE ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src)
   # The vector probes: this target has a real <arm_neon.h>, so argon needs nothing more.
-  target_link_libraries(fixed_point_probe_${_mode} PRIVATE argon deluge_base_modules)
+  target_link_libraries(fixed_point_probe_${_mode} PRIVATE argon deluge_dsp_core)
   target_compile_options(fixed_point_probe_${_mode} PRIVATE ${_fixed_point_probe_options} -m${_mode})
   set_target_properties(fixed_point_probe_${_mode} PROPERTIES POSITION_INDEPENDENT_CODE OFF)
 endforeach()

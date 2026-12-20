@@ -37,7 +37,7 @@ library's link closure holds nothing of the app.
 
 1. Write `<name>_spec.cpp` in the directory whose flags it needs, with CppSpec (`// clang-format off` before the
    first `describe`), and end it with `DELUGE_SPEC(<name>_spec, <describe>...)` from `"support/spec_main.h"`, included
-   after every project header (CppSpec's `context`, `_` and `$` macros break headers such as `kernel.h`). A `describe`
+   after every project header (CppSpec's `context`, `_` and `$` macros break headers such as `mono.h`). A `describe`
    cannot be named `<name>_spec` (that is the entry point); `<name>_spec_body` is the convention.
 2. Nothing to list: the driver picks the file up on the next build. A spec that reaches app code outside the linked
    libraries adds that source to its driver's `SOURCES`.

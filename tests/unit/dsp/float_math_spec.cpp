@@ -17,7 +17,6 @@
 // The libm-free coefficient math (float/math/detail.h) against the library, over dense sweeps of its domains.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/countdown.h"
@@ -44,6 +43,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

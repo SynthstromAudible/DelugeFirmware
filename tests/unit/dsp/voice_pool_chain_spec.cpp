@@ -19,8 +19,6 @@
 // its solo bit for bit in any packing; a part alone in a Mono bank is, with it; in any packing with it, a part is
 // within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/flush_to_zero.h"
@@ -45,6 +43,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

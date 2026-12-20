@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::HarmonicBank<K>: MI's additive bank of K consecutive harmonics by a Chebyshev-style recurrence, in

@@ -21,7 +21,6 @@
 // LiveInput's once-per-block ingest and its restart when blocks are missed.
 
 #include "board_config.h"
-#include "dsp/core/stereo_sample.h"
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
 
@@ -42,6 +41,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 namespace pw = pitch_shift_workloads;

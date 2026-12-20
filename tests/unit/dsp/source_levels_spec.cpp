@@ -16,7 +16,6 @@
  */
 
 // The source levels' de-zipper: when a block's levels jump instead of ramping, and the filter gain it remembers.
-#include "dsp/core/fixed_point_names.h"
 #include "synth/engines/source_levels.h"
 #include "synth/modulation/envelope_state.h"
 
@@ -24,6 +23,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Q;

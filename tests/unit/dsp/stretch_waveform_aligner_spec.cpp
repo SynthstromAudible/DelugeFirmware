@@ -20,7 +20,6 @@
 // (A4 to A6), whole and with its frames split at chunk boundaries; and an abandoned search starting at phase 0
 // (decision 7).
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/waveform_aligner.h"
 
@@ -35,6 +34,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::UQ;

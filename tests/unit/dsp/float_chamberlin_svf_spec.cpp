@@ -20,10 +20,8 @@
 // it is stable over the whole cutoff range; NaN settings clamp; every Poly lane equals its Mono bit for bit; its output
 // is pinned by digest.
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/filter/chamberlin_svf.h"
 #include "dsp/float/flush_to_zero.h"
 
@@ -41,6 +39,7 @@
 #include "macro_spec_helpers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

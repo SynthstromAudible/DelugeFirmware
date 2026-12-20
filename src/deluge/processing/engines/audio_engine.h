@@ -32,8 +32,8 @@
 #include "util/audio_owned_list.h"
 #include "util/containers.h"
 import std.compat;
-#include "dsp/core/stereo_sample.h"
 #include <clap/plugin.h>
+import deluge.dsp.core;
 
 class Song;
 using StereoSample = deluge::dsp::StereoSample;

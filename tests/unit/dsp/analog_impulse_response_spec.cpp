@@ -27,14 +27,10 @@
 // adds wrapping as the hardware's do; the reversed signs are pinned to reach the wrap, in many outputs of a long
 // stream, where the even and odd taps' sums together leave Q31.
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "raw_words.h"
 
 #include "bench/reference_impulse_response.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/noise/noise.h"
 
@@ -50,6 +46,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

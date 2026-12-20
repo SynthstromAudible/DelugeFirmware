@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::FmPair: MI's 2-op FM core, a modulator and a carrier sine joined by feedback within one sample, in

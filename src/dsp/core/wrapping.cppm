@@ -15,10 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-
 /// @file
 /// @brief Wrapping addition and subtraction of raw 32-bit words: two's complement, as the hardware's `add` and `sub`
 /// compute.
@@ -26,7 +22,12 @@ import std.compat;
 /// A signed overflow is undefined in C++, and once a kernel's step is inlined into a loop the compiler may assume it
 /// never happens. These compute through uint32_t, whose arithmetic is defined modulo 2^32, so an out-of-range result
 /// wraps exactly as the target's instruction does, and they compile to that one instruction.
-namespace deluge::dsp {
+export module deluge.dsp.core:wrapping;
+
+import std.compat;
+import :fixed_point;
+
+export namespace deluge::dsp {
 
 /// @brief @p a + @p b, wrapping modulo 2^32 on overflow.
 /// @param a,b The addends, raw words of one format.

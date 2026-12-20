@@ -14,7 +14,6 @@
 //     would read freed memory, and that is fatal here
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "effects/chain.h"
 #include "effects/state.h"
 #include "effects/words.h"
@@ -48,6 +47,7 @@
 #include <optional>
 #include <span>
 #include <string>
+import deluge.dsp.core;
 
 using deluge::effects::LpfMode;
 

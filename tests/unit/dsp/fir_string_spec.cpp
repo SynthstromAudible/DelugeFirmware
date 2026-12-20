@@ -18,7 +18,6 @@
 // The FIR-loop string spike: four samples a step are the scalar loop bit for bit; a pluck sounds its fundamental
 // within a cent; the loop stays bounded at full feedback.
 
-#include "dsp/core/types.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/fir_string.h"
 
@@ -37,6 +36,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

@@ -15,17 +15,38 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/frame.h"
-#include "dsp/core/stereo_sample.h"
+/// @file
+/// @brief Frame: one sample from each of N independent streams, interleaved; and a stereo frame and a two-lane Frame of
+/// Q31, which share a layout, converted by bit cast.
+export module deluge.dsp.core:frame;
 
 import std.compat;
+import :fixed_point;
+import :stereo_pair;
 
-/// @file
-/// @brief A stereo frame and a two-lane Frame of Q31, which share a layout, converted by bit cast.
-namespace deluge::dsp {
+export namespace deluge::dsp {
+
+/// @brief N samples, one per lane: a block of frames is N independent streams interleaved, lane 0 first in each frame.
+/// @details A trivially copyable aggregate whose layout is N @p T's in lane order, so `Frame<Q<31>, 2>` has a stereo
+/// frame's layout, left in lane 0 (stereo_frame.h converts the two).
+/// @tparam T The sample type: q31 for the fixed-point core.
+/// @tparam N The number of lanes. At least 1.
+template <class T, std::size_t N>
+requires(N >= 1)
+struct Frame {
+	// A built-in array, not std::array: the layout is the N samples alone, as an interleaved block requires.
+	// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+	T lane[N]; ///< The samples, lane 0 first.
+
+	/// @brief Lane @p i's sample. @p i is less than N.
+	[[nodiscard]] [[gnu::always_inline]] constexpr T& operator[](std::size_t i) { return lane[i]; }
+	/// @brief Lane @p i's sample. @p i is less than N.
+	[[nodiscard]] [[gnu::always_inline]] constexpr const T& operator[](std::size_t i) const { return lane[i]; }
+};
+
+} // namespace deluge::dsp
+
+export namespace deluge::dsp {
 
 static_assert(sizeof(Frame<Q<31>, 2>) == sizeof(StereoSample) && alignof(Frame<Q<31>, 2>) == alignof(StereoSample)
                   && std::is_trivially_copyable_v<Frame<Q<31>, 2>>,

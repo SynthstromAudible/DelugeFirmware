@@ -16,9 +16,8 @@
  */
 
 #include "effects/saturation.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

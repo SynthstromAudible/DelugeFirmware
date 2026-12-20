@@ -17,10 +17,10 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief read_band: one band of a band-limited set read at a u32 phase by linear interpolation.

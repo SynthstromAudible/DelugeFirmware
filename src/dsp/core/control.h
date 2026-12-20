@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Control<K>: a control kernel as a block-rate control signal.

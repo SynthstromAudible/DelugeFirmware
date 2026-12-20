@@ -25,9 +25,7 @@
 
 #include "delay_workloads.h"
 #include "dsp/core/chain.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_kernel.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
@@ -47,6 +45,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using deluge::dsp::Mono;
 using deluge::dsp::StereoSample;

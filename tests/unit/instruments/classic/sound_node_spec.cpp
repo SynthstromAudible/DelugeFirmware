@@ -17,7 +17,6 @@
 
 #include "instruments/classic/schema/sound.h"
 
-#include "dsp/core/fixed_point_names.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
@@ -51,6 +50,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 

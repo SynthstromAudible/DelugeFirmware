@@ -16,12 +16,10 @@
  */
 #include "dsp/fixed/osc/supersaw.h"
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/types.h"
 import std.compat;
 #include <argon.hpp>
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 // Named rather than anonymous: the DSP library is a unity build

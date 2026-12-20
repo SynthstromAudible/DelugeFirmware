@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Tanh<Drive>: @ref tanh at a compile-time drive, as a stateless processor kernel, so that it can sit in a

@@ -19,7 +19,6 @@
 
 #include "base/function_ref.h"
 #include "board_layout.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "effects/state.h"
 #include "modulation/knob_target.h"
 #include "processing/players/param_reads.h"
@@ -63,6 +62,7 @@
 #include "util/containers.h"
 import std.compat;
 #include <cstddef>
+import deluge.dsp.core;
 
 struct CableGroup;
 using StereoSample = deluge::dsp::StereoSample;
@@ -97,7 +97,6 @@ class ModelStackWithThreeMainThings;
 class ModelStackWithSoundFlags;
 class ModelStackWithModControllable;
 
-#include "dsp/core/stereo_sample.h"
 #include "effects/fx_section.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"

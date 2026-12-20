@@ -15,9 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/va/va_shapes.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/analog_saw.h"
 #include "dsp/fixed/bandlimited/analog_square.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
@@ -37,6 +35,7 @@
 #include "synth/sources/source.h"
 #include "synth/types/osc_type.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth::va_shape {
 namespace {

@@ -17,13 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
 #include "hid/button.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
@@ -35,6 +33,7 @@
 #include "util/container/ordered_pos_vector.h"
 import std.compat;
 import deluge.midi.device;
+import deluge.dsp.core;
 
 class InstrumentClip;
 class Song;

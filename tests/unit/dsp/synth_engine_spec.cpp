@@ -8,7 +8,6 @@
 // The L1 engines on the host: each engine family through a voice, a source and an engine written against the
 // contracts alone, and a voice whose sound changes mode while it sounds.
 
-#include "dsp/core/fixed_point_names.h"
 #include "modulation/params/param.h"
 #include "synth/engines/engine.h"
 #include "synth/sources/source.h"
@@ -31,6 +30,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::synth;
 using namespace deluge::synth::test;

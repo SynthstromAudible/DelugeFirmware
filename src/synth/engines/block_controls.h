@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "synth/sources/source.h" // deluge::synth::BlockControls
 import std.compat;
+import deluge.dsp.core;
 
 /// @file Bundles a source's already-modulated per-block values into a @ref deluge::synth::BlockControls, for the
 /// voice's per-source render (in a @ref deluge::synth::SourceBlock) and for @ref RingModEngine.

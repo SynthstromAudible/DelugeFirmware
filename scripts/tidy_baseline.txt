@@ -15,7 +15,7 @@ src/base/string_format.c	readability-identifier-naming	17
 src/base/string_format.h	readability-identifier-naming	9
 src/base/timer_count.c	readability-identifier-naming	3
 src/base/timer_count.h	readability-identifier-naming	8
-src/dsp/core/kernel.h	house-enumerator-case	1
+src/dsp/core/kernel.cppm	house-enumerator-case	1
 src/dsp/fixed/bandlimited/analog_saw.cpp	modernize-avoid-c-arrays	21
 src/dsp/fixed/bandlimited/analog_square.cpp	modernize-avoid-c-arrays	21
 src/dsp/fixed/bandlimited/saw.cpp	modernize-avoid-c-arrays	15

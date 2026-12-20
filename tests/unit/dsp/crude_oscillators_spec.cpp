@@ -19,8 +19,6 @@
 // VCA, run on x86 (SIMDe) and ARM/QEMU via CTest. Bit-exact equivalence with the legacy crude
 // loops on real presets is the golden harness's job; here we pin the per-sample kernels.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/waves.h" // square, triangle_half_scale
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/sine_table.h" // kSineTable
@@ -33,6 +31,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Phasor;

@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/pitch/fine_tune.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

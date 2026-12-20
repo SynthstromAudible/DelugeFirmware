@@ -1,4 +1,3 @@
-#include "dsp/core/fixed_point_names.h"
 #include "effects/sidechain.h"
 
 #include "dsp/core/control.h"
@@ -12,6 +11,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using deluge::dsp::Q;
 using namespace deluge::effects;

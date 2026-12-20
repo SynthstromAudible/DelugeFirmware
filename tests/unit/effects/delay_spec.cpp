@@ -15,8 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "effects/delay.h"
 
 #include "chain_workloads.h"
@@ -35,6 +33,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::effects;
 using deluge::dsp::Q;

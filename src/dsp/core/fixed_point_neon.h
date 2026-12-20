@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/step_traits.h"
 #include <argon.hpp>
 #include <argon/vectorize/first_n.hpp>
 #include <arm_neon.h>
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief NEON vectors of the fixed_point.h formats, and the named operations on them.

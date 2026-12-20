@@ -21,12 +21,8 @@
 // are pinned against the same expressions computed through uint32_t, wrapping as the hardware does. Then
 // Mono<ShiftTracker> against a hand loop over the kernel.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/noise/noise.h"
 
@@ -40,6 +36,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

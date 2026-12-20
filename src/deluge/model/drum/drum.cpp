@@ -16,7 +16,6 @@
  */
 
 #include "model/drum/drum.h"
-#include "dsp/core/fixed_point_names.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/system.h"
 #include "model/drum/expression_combine.h"
@@ -38,6 +37,7 @@
 #include "storage/value_tree_deserializer.h"
 import std.compat;
 #include <string.h>
+import deluge.dsp.core;
 
 Drum::Drum(DrumType newType) : type(newType), arpeggiator(), arpSettings() {
 

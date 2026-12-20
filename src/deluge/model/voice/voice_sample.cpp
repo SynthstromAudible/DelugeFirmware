@@ -21,7 +21,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
@@ -47,6 +46,7 @@
 #include "synth/sources/sample/stretch_mix.h"
 #include "synth/sources/sample/stretch_position.h"
 import std.compat;
+import deluge.dsp.core;
 
 extern "C" {}
 

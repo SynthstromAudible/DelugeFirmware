@@ -17,14 +17,12 @@
 #pragma once
 
 #include "dsp/core/copies.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief Poly<K, N>: N copies of a float kernel (processor, mixer or generator), one per NEON lane, each with its own

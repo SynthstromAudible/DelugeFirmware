@@ -1,5 +1,5 @@
 /*
- * Copyright © 2014-2023 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import deluge.base.fixed_point;
-
 /// @file
-/// @brief The fixed-point names of deluge.base.fixed_point declared in deluge::dsp too, so DSP code and its users spell
-/// them as before. A bridge until deluge.dsp.core re-exports them.
-namespace deluge::dsp {
+/// @brief deluge.base.fixed_point's names declared in deluge::dsp too: the DSP library spells its formats and their
+/// operations as dsp names.
+export module deluge.dsp.core:fixed_point;
+
+export import deluge.base.fixed_point;
+
+export namespace deluge::dsp {
 using base::add_double_sat;
 using base::add_halves_sat;
 using base::add_sat;

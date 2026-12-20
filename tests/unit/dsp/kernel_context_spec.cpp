@@ -1,8 +1,5 @@
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/noise/cong.h"
 
 #include <concepts>
@@ -12,6 +9,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using deluge::dsp::fixed::Cong;

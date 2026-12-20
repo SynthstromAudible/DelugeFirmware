@@ -22,9 +22,9 @@
 
 #include "argon.hpp"
 #include "base/sample_rate.h" // base::kSampleRate
-#include "dsp/core/kernel.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The plate reverb's LFO pair, as a control kernel.

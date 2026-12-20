@@ -21,14 +21,11 @@
 // with apply_amplitude=false (the raw "standalone" wave) and cross-check against the DSP library kernel built
 // directly. cpu_direness is set high to force the crude (non-band-limited) arms for deterministic comparison.
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/analog_saw.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
@@ -44,6 +41,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Phasor;

@@ -18,8 +18,6 @@
 // The Wavetable FM engine row: 140 params numbered from 0, each a matrix destination; its controls the stage's, the
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
-#include "dsp/core/pack.h"
-#include "dsp/core/types.h"
 #include "dsp/float/wavetable/table.h"
 #include "filter_amp_matchers.h"
 #include "instruments/float/engine_row.h"
@@ -52,6 +50,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 

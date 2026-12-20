@@ -24,7 +24,6 @@
 #include "effects/state.h"
 #include "effects/stutter.h"
 
-#include "dsp/core/stereo_sample.h"
 #include "raw_frame.h"
 #include "stutter_workload_records.h"
 #include "stutter_workloads.h"
@@ -37,6 +36,7 @@
 #include <tuple>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

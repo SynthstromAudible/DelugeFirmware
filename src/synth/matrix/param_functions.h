@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 import std.compat;
+import deluge.dsp.core;
 
 /// @brief An exponential-family param's final value: the release-rate table for envelope decays and releases, the
 /// inverted exponential for envelope attacks, the exponential for the rest.

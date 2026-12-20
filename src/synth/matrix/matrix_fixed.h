@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "synth/matrix/descriptors.h"
@@ -26,6 +25,7 @@
 
 #include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth::matrix {
 

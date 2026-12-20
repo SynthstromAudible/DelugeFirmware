@@ -3,7 +3,6 @@
 ///        how a store, a bind and a projection reach the settings and the render's copy.
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "effects/plugin.h"
 #include "effects/state.h"
 #include "effects/words.h"
@@ -48,6 +47,7 @@
 #include "support/printers/effect_states_printer.h"
 
 #include "cppspec.hpp"
+import deluge.dsp.core;
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;

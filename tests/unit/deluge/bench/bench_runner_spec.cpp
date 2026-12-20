@@ -2,12 +2,7 @@
 #include "bench/counters.h"
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
-#include "dsp/core/buffer_view.h"
 #include "dsp/core/chain.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/phasor.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
@@ -47,6 +42,7 @@
 #include "support/printers/fixed_point_printer.h"
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::bench;
 using deluge::test::matchers::address_of;

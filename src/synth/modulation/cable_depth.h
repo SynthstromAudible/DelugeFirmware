@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "modulation/params/param.h" // the pitch-adjust params, GLOBAL_DELAY_RATE
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The matrix's per-cable arithmetic: how a cable reads its source, how a depth cable's range value scales a

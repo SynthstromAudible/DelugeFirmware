@@ -35,9 +35,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
@@ -64,6 +61,7 @@
 /// @brief Marks a reference function whose legacy signed sums may overflow at full scale: UBSan's overflow check is
 /// off in its body (and only there), wherever it is inlined.
 #define DELUGE_REFERENCE_LEGACY_ARITHMETIC __attribute__((no_sanitize("signed-integer-overflow")))
+import deluge.dsp.core;
 
 namespace filters_reference {
 

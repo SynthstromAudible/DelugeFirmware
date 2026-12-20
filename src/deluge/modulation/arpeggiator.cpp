@@ -18,7 +18,6 @@
 #include "modulation/arpeggiator.h"
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
@@ -53,6 +52,7 @@ import deluge.music.core;
 #else
 #define ARP_PRINTLN(...)
 #endif
+import deluge.dsp.core;
 namespace params = deluge::modulation::params;
 
 namespace {

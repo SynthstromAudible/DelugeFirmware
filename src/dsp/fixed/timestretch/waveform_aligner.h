@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/waveform_search.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed::timestretch {
 

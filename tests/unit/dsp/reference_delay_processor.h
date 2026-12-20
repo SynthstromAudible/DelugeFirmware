@@ -25,7 +25,6 @@
 
 #include "dsp/core/chain.h"
 #include "dsp/core/stereo.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
@@ -48,6 +47,7 @@
 /// off in its body (and only there), wherever it is inlined.
 #define DELUGE_REFERENCE_LEGACY_ARITHMETIC __attribute__((no_sanitize("signed-integer-overflow")))
 #endif
+import deluge.dsp.core;
 
 namespace delay_reference {
 

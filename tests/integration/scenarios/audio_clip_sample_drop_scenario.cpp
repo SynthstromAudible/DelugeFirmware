@@ -34,7 +34,6 @@
 ///     voice sample whose clip's file is gone rather than render it through the null file (ACS-ORPHAN): the state a
 ///     render block landing between the two would leave a playing audio clip in as it is cleared
 
-#include "dsp/core/fixed_point_names.h"
 #include "model/edits/edit.h"
 #include "project/clip_address.h"
 #include "scenarios/support/scenario_declare.h"
@@ -66,6 +65,7 @@
 #ifdef printf
 #undef printf
 #endif
+import deluge.dsp.core;
 
 DELUGE_SCENARIO_DECLARE(audio_clip_sample_drop);
 

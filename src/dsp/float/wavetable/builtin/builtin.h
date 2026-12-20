@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The built-in wavetables: tables generated from spectra rather than read from a file, named by

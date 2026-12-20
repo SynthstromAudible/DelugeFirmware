@@ -17,7 +17,6 @@
 
 #include "model/fx/song_stutter.h"
 #include "base/error.h"
-#include "dsp/core/fixed_point_names.h"
 #include "effects/chain_core.h"
 #include "effects/param_fragment.h"
 #include "effects/state.h"
@@ -36,6 +35,7 @@
 #include "util/structural_edit_probe.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace params = deluge::modulation::params;
 

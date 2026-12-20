@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The float voice pool's bank shapes: Poly4 banks for every four live parts, one bank for the rest.

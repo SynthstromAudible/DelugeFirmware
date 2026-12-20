@@ -18,12 +18,12 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The Wavetable FM operator arithmetic, one definition the stage and the specs' scalar reference both call, so

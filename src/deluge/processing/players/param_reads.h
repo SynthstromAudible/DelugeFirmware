@@ -19,12 +19,12 @@
 
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "plugin/types/param.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.dsp.core;
 
 class ParamManager;
 class ExpressionParamSet;

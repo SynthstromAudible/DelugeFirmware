@@ -17,13 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/countdown.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::RandomSlope: the layered drum's random modulator, a ramp between random targets that jumps mid-ramp.

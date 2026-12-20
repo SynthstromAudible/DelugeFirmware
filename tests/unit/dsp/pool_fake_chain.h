@@ -19,8 +19,6 @@
 // The voice pool spec's fake chain: a ramp generator and a velocity gate with a counted release, each written once
 // over V so a lane's result is the scalar's bit for bit.
 
-#include "dsp/core/pack.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "synth/pool/stage.h"
 
@@ -31,6 +29,7 @@
 #include <span>
 #include <tuple>
 #include <type_traits>
+import deluge.dsp.core;
 
 namespace pool_fake {
 

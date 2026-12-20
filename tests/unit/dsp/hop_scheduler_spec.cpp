@@ -23,7 +23,6 @@
 
 #include "board_config.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
@@ -50,6 +49,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 namespace golden = deluge::test::golden;

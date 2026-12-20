@@ -18,10 +18,10 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/mix/output_fold.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::audio {
 

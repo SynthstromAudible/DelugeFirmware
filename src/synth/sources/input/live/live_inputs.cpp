@@ -15,14 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/input/live/live_inputs.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
 #include "synth/types/osc_type.h"
 
 import std;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

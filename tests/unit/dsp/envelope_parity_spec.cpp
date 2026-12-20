@@ -23,7 +23,6 @@
 // stage after advancing. So a block may lead or trail the other by one where a stage changes within a block of it, and
 // by two in a decay, where the two add.
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/tables/decay_small.h"
 #include "synth/modulation/envelope.h"
 
@@ -40,6 +39,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace me = deluge::test::main_envelope;
 using deluge::dsp::Q;

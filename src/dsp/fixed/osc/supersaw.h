@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/types.h" // deluge::dsp::fixed::Buffer
 #include "dsp/fixed/osc/supersaw_tuning.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 

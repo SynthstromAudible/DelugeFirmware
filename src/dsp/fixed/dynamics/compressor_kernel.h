@@ -17,14 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Compressor: the RMS feedback compressor as one fused frame kernel, its knobs, and their mappings.

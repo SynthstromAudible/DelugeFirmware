@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "effects/filter.h"
 #include "effects/mod_fx.h"
 #include "model/fx/conversion_memo.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::model {
 

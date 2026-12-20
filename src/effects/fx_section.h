@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
 #include "effects/delay_arena.h"
@@ -26,6 +24,7 @@
 #include "effects/stutter.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

@@ -26,7 +26,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "filter_workloads.h"
 #include "raw_frame.h"
@@ -43,6 +42,7 @@
 #include <span>
 #include <string_view>
 #include <vector>
+import deluge.dsp.core;
 
 namespace compressor_workloads {
 

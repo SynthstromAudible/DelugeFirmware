@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 

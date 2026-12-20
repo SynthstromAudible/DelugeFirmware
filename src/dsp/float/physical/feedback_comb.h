@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::FeedbackComb: a recursive comb with a gliding fractional delay, over a line its owner holds.

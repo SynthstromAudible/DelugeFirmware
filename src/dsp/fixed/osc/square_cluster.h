@@ -33,11 +33,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief SquareCluster: N naive squares summed, the 808 hat's metal, as a generator kernel.

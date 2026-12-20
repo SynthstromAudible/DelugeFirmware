@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The per-block scratch the render hands its DSP library components.

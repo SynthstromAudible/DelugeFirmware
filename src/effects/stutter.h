@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/stutter/stutter_kernel.h"
 #include "effects/delay.h"  // TapeShape
@@ -28,6 +27,7 @@
 #include "effects/state.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

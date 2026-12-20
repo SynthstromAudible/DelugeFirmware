@@ -22,7 +22,6 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "gui/ui/ui.h"
 #include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
@@ -99,6 +98,7 @@ import std.compat;
 import deluge.midi.protocol;
 #include <cstddef>
 #include <cstring>
+import deluge.dsp.core;
 
 namespace params = deluge::modulation::params;
 

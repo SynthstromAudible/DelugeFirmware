@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/sample_format.h" // kMaxSampleValue
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 

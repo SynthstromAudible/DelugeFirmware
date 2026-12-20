@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief poly_kernel: a float processor, generator or mixer kernel written once over its value type, so Poly and Bank

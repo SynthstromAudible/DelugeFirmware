@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "effects/state.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::model {
 

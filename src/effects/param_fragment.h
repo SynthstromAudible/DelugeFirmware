@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "plugin/types/param_mapping.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

@@ -14,14 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std;
 
 /// @file
 /// @brief Per-block mode dispatch: a runtime mode value selects a step instantiated for that value.
+export module deluge.dsp.core:mode;
 
-namespace deluge::dsp {
+import std;
+import :fixed_point;
+
+export namespace deluge::dsp {
 
 /// @brief Whether @p T can be a mode: an enumeration, or a class compared with `==`, such as a chain's mode, which
 /// holds one enumerator (or one nested mode) per moded part.
@@ -36,7 +37,9 @@ template <auto... Ms>
 requires(sizeof...(Ms) > 0 && (mode_type<decltype(Ms)> && ...))
 struct ModeList {};
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 /// @brief Compares @p mode with each listed mode in turn and returns the matching call's result, reference included.
 /// @details The last mode is the fallthrough: a mode outside the list is unreachable. The return type is deduced
 /// across all the calls, so a body whose instantiations disagree on it does not compile.
@@ -55,7 +58,9 @@ template <auto M0, auto... Ms, typename Mode, typename Body>
 		return with_mode_impl(ModeList<Ms...>{}, mode, body);
 	}
 }
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Calls @p body.template operator()<M>() for the mode M in @p List equal to @p mode — once, through a chain of
 /// comparisons against the list's modes in order. A mode outside the list is a precondition violation (unreachable).

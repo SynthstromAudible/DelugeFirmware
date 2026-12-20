@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The float mod matrix's own functions: 2^x, log2, a power and a sine, as polynomials, so the host and the

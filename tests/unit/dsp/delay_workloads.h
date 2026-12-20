@@ -30,8 +30,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 
@@ -52,6 +50,7 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 namespace delay_workloads {
 

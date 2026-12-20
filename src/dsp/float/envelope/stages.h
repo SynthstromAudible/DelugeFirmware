@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/curve.h"
+import deluge.dsp.core;
 
 /// @file
 /// @brief The rules of an envelope's stages that every stepper of a Program shares: where a stage entered from a level

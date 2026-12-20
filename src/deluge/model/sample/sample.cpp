@@ -22,7 +22,6 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/magnitude.h"
 #include "dsp/fixed/fft/real_fft.h"
@@ -51,6 +50,7 @@ import std.compat;
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
+import deluge.dsp.core;
 
 namespace {
 // While a Sample's length is still unknown (mid-recording), its cluster count is the number of clusters

@@ -42,15 +42,13 @@
 #pragma once
 
 #include "base/constexpr_for.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/lookup.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief MkI's fused feedback stacks: algorithms 4 and 6 with feedback, as one generator kernel.

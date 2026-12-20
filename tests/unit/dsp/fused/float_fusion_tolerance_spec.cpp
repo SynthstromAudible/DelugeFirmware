@@ -22,7 +22,6 @@
 
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/flush_to_zero.h"
@@ -35,6 +34,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

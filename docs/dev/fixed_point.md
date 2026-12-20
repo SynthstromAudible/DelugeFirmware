@@ -120,7 +120,7 @@ model, and a scalar ×2 unroll that is 22–30% faster on the A9.
 
 ## Lane packs
 
-`src/dsp/core/fixed_point_lanes.h` gives the 32-bit arithmetic above on `Pack<Q<F>, N>` (and `UQ`): the
+`deluge.dsp.core:lanes` (`src/dsp/core/lanes.cppm`) gives the 32-bit arithmetic above on `Pack<Q<F>, N>` (and `UQ`): the
 sums, clamps, multiplies, reformats and scales. The header lists what isn't lifted yet: the 64-bit narrows, the Q16
 forms and the float conversions. `Pack` itself gives the comparisons. Each operation applies its scalar operation
 lane by lane, so a kernel's step written once over its value type reads the same for one stream as for N:
@@ -338,13 +338,13 @@ source change, so an empty result is not the gate. Each changed function is clas
 
 - **Buffers** are declared as `Q<F>` arrays by the code that owns them. A single audited raw `int32_t` view sits at the
   codec/DMA edge. There is no `may_alias`.
-- **The seam view** (`dsp/core/buffer_view.h`): `typed_view<T = Q<31>>(span<int32_t>)` views raw words as a 32-bit
+- **The seam view** (`deluge.dsp.core:buffer_view`): `typed_view<T = Q<31>>(span<int32_t>)` views raw words as a 32-bit
   format and `raw_view(span<Q<F>>)` views them back, over the same storage (a `Q<F>` is standard layout with its
   `int32_t` as its only member). Raw machine code takes it: the DX7 graph's call into the device's NEON kernel and the
   supersaw's Argon passes over raw words, the only views outside the specs. The specs view their raw references' buffers
   with it.
 - **`scripts/check_fixed_point_raw.py`** counts three things per file outside the core headers that define them
-  (`fixed_point.h`, `fixed_point_neon.h`, `buffer_view.h`, `high_word_asm.h` and `detail/raw_ops.h`):
+  (`base/fixed_point.cppm`, `fixed_point_neon.h`, `dsp/core/buffer_view.cppm`, `high_word_asm.h` and `bench/raw_ops.h`):
   - raw sites, meaning raw helper calls and DSP-instruction asm;
   - seam views, meaning `typed_view` and `raw_view` calls;
   - boundary crossings, meaning `from_raw`, `.raw()`, `->raw()` and `reinterpret_bits`.

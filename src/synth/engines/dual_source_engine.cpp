@@ -17,8 +17,6 @@
 
 #include "synth/engines/dual_source_engine.h"
 #include "base/divide.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h"
 #include "synth/engines/engine.h"
@@ -33,6 +31,7 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

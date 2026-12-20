@@ -17,11 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Clip: a hard clamp, one-sided or two-sided, as a processor kernel.

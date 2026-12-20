@@ -36,13 +36,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/dx7/lfo_delay.h"
 #include "dsp/fixed/dx7/lookup.h"
 #include "dsp/fixed/dx7/tables.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The DX7 patch's LFO: one shared low-frequency wave per patch, as one control kernel.

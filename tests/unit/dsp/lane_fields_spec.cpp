@@ -19,7 +19,6 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/warp_osc.h"
 
@@ -29,6 +28,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

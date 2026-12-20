@@ -19,7 +19,6 @@
 // stutter reference (reference_stutter.h) over every workload (stutter_workloads.h): block by block, and as recorded.
 
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/stutter/stutter_kernel.h"
 #include "effects/state.h"
@@ -35,6 +34,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 

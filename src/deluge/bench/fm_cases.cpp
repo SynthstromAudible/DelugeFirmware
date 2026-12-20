@@ -5,7 +5,6 @@
 
 #include "bench/cases.h"
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/fm_engine.h"
@@ -17,6 +16,7 @@
 #include "synth/voice/voice_inputs.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::bench {
 

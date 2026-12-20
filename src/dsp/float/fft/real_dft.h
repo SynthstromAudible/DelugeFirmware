@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 
 import std;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fp::fft {
 

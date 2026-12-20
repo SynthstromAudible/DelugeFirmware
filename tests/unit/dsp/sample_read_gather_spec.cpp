@@ -18,7 +18,6 @@
 // taps read from staging, newest first, equal the window an Interpolator slid by the same steps holds, and each
 // output's word equals its interpolation's, for every rate, kernel and output count.
 
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/sample_read/gather.h"
 
 #include "dsp/core/fixed_point_neon.h"
@@ -34,6 +33,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Q;

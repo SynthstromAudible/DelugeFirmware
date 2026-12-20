@@ -5,8 +5,6 @@
 // firmware builds it, its modern ops through the device's NEON kernel (the test-local copy of the asm), and is held to
 // the same references and to the reference core taking that kernel, block by block and voice by voice.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
@@ -23,6 +21,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Q;

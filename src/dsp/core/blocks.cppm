@@ -14,11 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/fixed_point_names.h" // Q<31>
-#include "dsp/core/stereo_sample.h"     // StereoSample
-import std;
 
 /// @file
 /// @brief The signal vocabulary for the DSP library components: samples, blocks, stereo.
@@ -27,7 +22,13 @@ import std;
 /// block it consumes. The fixed-point backend's sample is Q<31> (deluge.base.fixed_point): layout-compatible with the
 /// app's int32 buffers, which buffer_view.h views as it. The float backend's is @ref f32. Stereo blocks are spans of
 /// @ref StereoSample frames.
-namespace deluge::dsp {
+export module deluge.dsp.core:blocks;
+
+import std;
+import :fixed_point;
+import :stereo_pair;
+
+export namespace deluge::dsp {
 
 /// @brief The float backend's sample: nominal range [-1, 1].
 using f32 = float;

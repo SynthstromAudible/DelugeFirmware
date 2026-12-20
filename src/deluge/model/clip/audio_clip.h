@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "model/clip/clip.h"
 #include "model/sample/sample_controls.h"
 #include "model/sample/sample_holder_for_clip.h"
@@ -30,6 +29,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.dsp.core;
 
 class VoiceSample;
 class SampleRecorder;

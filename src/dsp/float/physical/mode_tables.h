@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/clamp.h"
 #include "dsp/float/math/exp2_fast.h"
 #include "dsp/float/math/sine.h"
@@ -26,6 +25,7 @@
 #include "dsp/float/physical/modal_voice.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The modal resonator's shapes (string, bar, marimba bar, membrane, plate, bell) as mode tables, and the

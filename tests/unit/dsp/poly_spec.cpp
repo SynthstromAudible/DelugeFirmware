@@ -4,12 +4,9 @@
 // effect at the next block; reset and parking run a kernel's reset quirk as Mono's reset does; a kernel declaring a
 // loop state is no poly kernel.
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/pack.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
@@ -34,6 +31,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

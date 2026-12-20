@@ -19,7 +19,6 @@
 // point, the gains' total and the level across structure, the ceiling, and knobs out of range.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/exciters.h"
 #include "dsp/float/physical/modal_resonator.h"
@@ -38,6 +37,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 namespace modes = deluge::dsp::fp::modes;

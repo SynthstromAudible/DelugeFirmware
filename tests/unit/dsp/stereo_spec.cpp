@@ -1,13 +1,5 @@
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/noise/noise.h"
 
 #include <array>
@@ -22,6 +14,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

@@ -6,9 +6,9 @@
 
 Gate fixed-point-raw-selftest:
     the fixed-point raw-arithmetic ratchet counts raw bench/raw_ops.h helper calls and DSP-instruction inline asm (asm
-    or __asm__, any instruction of the template), buffer_view.h's typed_view/raw_view seam views, and typed-boundary
+    or __asm__, any instruction of the template), buffer_view.cppm's typed_view/raw_view seam views, and typed-boundary
     crossings (from_raw, .raw(), ->raw(), reinterpret_bits), each apart, outside comments but not inside strings;
-    exempts the core headers that define them (fixed_point.cppm, fixed_point_neon.h, buffer_view.h, high_word_asm.h and
+    exempts the core headers that define them (fixed_point.cppm, fixed_point_neon.h, buffer_view.cppm, high_word_asm.h and
     bench/raw_ops.h); fails on a raw site, a view or a crossing in an unlisted file, a grown count, or an entry with
     headroom left; and refuses to rewrite a count upward
 """

@@ -17,11 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/stereo_sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief BitDepth: the bitcrush's bit-depth reduction, a mask over stereo frames, as a processor kernel.

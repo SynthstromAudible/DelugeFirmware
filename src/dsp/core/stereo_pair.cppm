@@ -14,11 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+module;
+
+#include <cstddef>
 
 /// @file
 /// @brief StereoPair<T>: a left/right pair, the one stereo shape of the DSP core.
-namespace deluge::dsp {
+export module deluge.dsp.core:stereo_pair;
+
+import std.compat;
+import :fixed_point;
+
+export namespace deluge::dsp {
 
 /// @brief A left/right pair of @p T: one stereo frame (StereoSample, of Q<31>), a vector of frames per channel
 /// (StereoVector, of QVec<31>), or the two outputs a stereo-output kernel's step returns.
@@ -55,5 +62,34 @@ struct StereoPair {
 		return *this;
 	}
 };
+
+} // namespace deluge::dsp
+
+export namespace deluge::dsp {
+
+/// @brief One interleaved stereo audio frame: a left/right pair of Q31 samples.
+using StereoSample = StereoPair<Q<31>>;
+
+static_assert(std::is_standard_layout_v<StereoSample> && sizeof(StereoSample) == 2 * sizeof(std::int32_t)
+                  && offsetof(StereoSample, l) == 0 && offsetof(StereoSample, r) == sizeof(std::int32_t),
+              "a block of StereoSample frames is an interleaved array of q31, left first");
+
+/// @brief A mono sample panned to a stereo frame: each channel is @p mono scaled by its amplitude.
+/// @details Q31 × Q30 is Q29 (`smmul`), reformatted to Q31 by `<< 2`, wrapping. Accumulate with `+=`.
+/// @param mono the sample.
+/// @param amp_l the left channel's amplitude: unity is 1.0.
+/// @param amp_r the right channel's amplitude: unity is 1.0.
+[[nodiscard, gnu::always_inline]] inline StereoSample panned_mono(Q<31> mono, Q<30> amp_l, Q<30> amp_r) {
+	return {.l = mul_as_wrap<Q<31>>(mono, amp_l), .r = mul_as_wrap<Q<31>>(mono, amp_r)};
+}
+
+/// @brief A stereo sample with each channel scaled by its amplitude, as @ref panned_mono. Accumulate with `+=`.
+/// @param left the left channel.
+/// @param right the right channel.
+/// @param amp_l the left channel's amplitude: unity is 1.0.
+/// @param amp_r the right channel's amplitude: unity is 1.0.
+[[nodiscard, gnu::always_inline]] inline StereoSample panned_stereo(Q<31> left, Q<31> right, Q<30> amp_l, Q<30> amp_r) {
+	return {.l = mul_as_wrap<Q<31>>(left, amp_l), .r = mul_as_wrap<Q<31>>(right, amp_r)};
+}
 
 } // namespace deluge::dsp

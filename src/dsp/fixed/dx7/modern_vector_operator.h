@@ -35,16 +35,14 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
 #include <argon.hpp>
 #include <cassert>
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The modern operator four samples at a time, by the device's polynomial sine, in Argon.

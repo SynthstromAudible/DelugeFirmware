@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/twiddles.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fp::fft {
 

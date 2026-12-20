@@ -22,14 +22,11 @@
 #pragma once
 
 #include "dsp/core/chain.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Freeverb: eight combs and four allpasses per channel, as one block-staged kernel of stereo frames.

@@ -19,7 +19,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/wavetable/band_builder.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
@@ -31,6 +30,7 @@
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 namespace {
 

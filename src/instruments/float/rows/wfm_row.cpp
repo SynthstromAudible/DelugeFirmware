@@ -17,7 +17,6 @@
 
 #include "instruments/float/rows/wfm_row.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
@@ -39,6 +38,7 @@
 #include "synth/pool/wfm_voice.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::instruments::fp {
 

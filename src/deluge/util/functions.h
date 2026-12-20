@@ -18,7 +18,6 @@
 #pragma once
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/noise/triangle.h"
 #include "libdeluge/types.h"
 #include "project/track_kind.h"
@@ -26,11 +25,11 @@
 #include "util/name_compare.h" // IWYU pragma: export — strcmpspecial and the other name comparisons, which the legacy tree reaches here
 #include "util/synth_noise.h"
 
-#include "dsp/core/stereo_sample.h"
 #include <etl/string.h>
 
 import std.compat;
 import deluge.music.western;
+import deluge.dsp.core;
 
 class UI;
 

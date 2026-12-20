@@ -19,7 +19,6 @@
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "model/lane_change.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/auto_param.h"
@@ -28,6 +27,7 @@
 #include "processing/players/set_kind.h"
 #include "project/param_automation.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::project {
 struct DocParamSet;

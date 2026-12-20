@@ -22,7 +22,6 @@
 // reference. bank_order_mix sums a pool's kept block as render_into promises to, and a mixing Twin holds render_into to
 // it.
 
-#include "dsp/core/types.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
@@ -40,6 +39,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 namespace pool_harness {
 

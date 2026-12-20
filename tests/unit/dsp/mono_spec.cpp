@@ -14,17 +14,10 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/core/stereo_vector.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
 #include "loop_state_kernels.h"
@@ -43,6 +36,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

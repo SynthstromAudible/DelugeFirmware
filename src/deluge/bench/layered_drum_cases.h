@@ -19,7 +19,6 @@
 
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
-#include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/chamberlin_svf.h"
@@ -33,6 +32,7 @@
 #include "dsp/float/shaping/folder.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The layered-drum list's cases: the layered drum's kernels (the resonators, the FM layer's carrier,

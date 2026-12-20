@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/wavetable/table.h"
 #include "instruments/float/engine_row.h"
@@ -33,6 +32,7 @@
 #include "synth/pool/wfm_voice.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The Wavetable FM engine as a float engine row: six wavetable operators and their grid (the Wavetable FM

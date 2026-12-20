@@ -1,10 +1,10 @@
-#include "dsp/core/fixed_point_names.h"
 #include "effects/delay.h"
 #include "effects/state.h"
 #include "plugin/types/sync.h"
 
 #include <array>
 #include <cstdint>
+import deluge.dsp.core;
 
 using namespace deluge::effects;
 using deluge::dsp::Q;

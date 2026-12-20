@@ -15,9 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/wavetable/wavetable_source.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/sync/sync_windower.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/ramp.h"
@@ -26,6 +24,7 @@
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h" // multiply_pulse_rewrite
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

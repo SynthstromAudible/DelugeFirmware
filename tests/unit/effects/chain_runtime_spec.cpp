@@ -22,8 +22,6 @@
 // draws compared word for word. And each runtime's order against chain.h's, and the master's between: once per block,
 // after the send and volume, before the filter.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "effects/chain.h"
 #include "effects/chain_core.h"
@@ -50,6 +48,7 @@
 #include <string_view>
 #include <tuple>
 #include <vector>
+import deluge.dsp.core;
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

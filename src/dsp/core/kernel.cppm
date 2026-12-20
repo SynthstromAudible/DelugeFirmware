@@ -14,14 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/mode.h"
-#include "dsp/core/pack.h"
-#include "dsp/core/step_traits.h"
-#include "dsp/core/stereo_pair.h"
-#include "dsp/core/types.h"
-import std.compat;
 
 /// @file
 /// @brief The kernel concepts: the shape of a stateless type holding a component's arithmetic.
@@ -55,7 +47,40 @@ import std.compat;
 /// A step that is ill-formed at another mode is reported where the wrapper instantiates it, when `Mono` or `Linked`
 /// (`Stereo` among them) is built for the kernel. A control kernel's `advance` is checked at every listed mode: its
 /// exact signature is checked by taking its address, which costs nothing per mode.
-namespace deluge::dsp {
+///
+/// **Step types.** What the framework knows of a kernel's step type, without naming a vector type: the primary
+/// @ref detail::step_traits says a step is not a vector; fixed_point_neon.h and stereo_vector.h, which define the
+/// vector types, specialise it for the kernels that step them. A kernel whose step type is a vector includes the header
+/// defining that vector, so its specialisation is always visible where the kernel is.
+export module deluge.dsp.core:kernel;
+
+import std.compat;
+import :fixed_point;
+import :blocks;
+import :frame;
+import :mode;
+import :pack;
+import :stereo_pair;
+
+namespace deluge::dsp::detail {
+
+/// @brief Whether @p T is a Q31 sample.
+export template <typename T>
+concept q31_sample = std::same_as<T, Q<31>>;
+
+/// @brief Whether @p T is a 32-bit fixed-point sample a kernel steps: Q<F> of any format.
+export template <typename T>
+concept q_sample = std::same_as<T, Q<T::kFractionalBits>>;
+
+/// @brief What a driver knows of K's step type. The primary: K does not step a vector.
+export template <typename K>
+struct step_traits {
+	static constexpr bool kVector = false; ///< K steps a vector that Mono's vector loops take.
+};
+
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief A kernel's per-block values when it declares none.
 struct EmptyBlock {};
@@ -68,7 +93,9 @@ struct ActiveLanes {
 	std::size_t n; ///< How many leading lanes of the vector are live: at least 1, fewer than the vector's lanes.
 };
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief Resolves to K::Block when K declares one.
 template <typename K>
@@ -102,13 +129,13 @@ struct first_mode<ModeList<M0, Ms...>> {
 };
 
 /// @brief The first mode of the ModeList @p List.
-template <typename List>
+export template <typename List>
 inline constexpr auto first_mode_v = first_mode<List>::value;
 
 /// @brief Whether K has modes: K::Modes is a ModeList, and K::Coefficients has a `mode` member of the list's
 /// mode type (an enumeration, or a structural class such as a chain's), which carries the mode chosen by
 /// `coefficients()` to the wrapper's per-block dispatch.
-template <typename K>
+export template <typename K>
 concept has_modes = requires {
 	typename K::Modes;
 	typename K::Coefficients;
@@ -118,7 +145,7 @@ concept has_modes = requires {
 };
 
 /// @brief Whether @p mode is one of the modes of the ModeList passed as the first argument.
-template <auto... Ms, typename Mode>
+export template <auto... Ms, typename Mode>
 constexpr bool lists_mode(ModeList<Ms...> /*list*/, Mode mode) {
 	return ((mode == Ms) || ...);
 }
@@ -127,17 +154,19 @@ constexpr bool lists_mode(ModeList<Ms...> /*list*/, Mode mode) {
 /// @details A default-constructed wrapper holds value-initialised Coefficients and dispatches on their `mode` at its
 /// first block, so that mode must be listed: an unlisted one reaches the dispatch's unreachable fallthrough. A
 /// `Coefficients{}` that is not a constant expression fails this too, since its mode cannot be checked.
-template <typename K>
+export template <typename K>
 concept default_mode_listed = requires {
 	typename std::bool_constant<lists_mode(typename K::Modes{}, typename K::Coefficients{}.mode)>;
 } && lists_mode(typename K::Modes{}, typename K::Coefficients{}.mode);
 
 /// @brief A plain value struct: default-constructible and trivially copyable, so it can be reset, copied and slotted
 /// as bytes.
-template <typename T>
+export template <typename T>
 concept plain_value = std::default_initializable<T> && std::is_trivially_copyable_v<T>;
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief K declares a per-block context: a plain value its owner passes to each block, which every step of every
 /// lane draws on in turn (see the **Context** paragraph above).
@@ -152,13 +181,15 @@ concept has_context = requires { typename K::Context; } && detail::plain_value<t
 template <typename K>
 concept has_memory = requires { typename K::Memory; } && detail::plain_value<typename K::Memory>;
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief What a wrapper passes its loops for a kernel that declares no Context: never handed to the kernel.
-struct NoContext {};
+export struct NoContext {};
 
 /// @brief K's Context when it declares one, else @ref NoContext: the type a wrapper's context-taking members name.
-template <typename K>
+export template <typename K>
 struct context_of {
 	using type = NoContext; ///< No context.
 };
@@ -186,7 +217,7 @@ struct PrepareProbe : K, PrepareFallback {};
 /// non-static member.
 /// @details It detects the name rather than a call, so a `prepare` of the wrong shape is seen here and rejected by
 /// kernel_base, never skipped. The wrappers call `prepare` exactly when this holds. K must be a non-final class.
-template <typename K>
+export template <typename K>
 concept declares_prepare = std::is_class_v<K> && !std::is_final_v<K> && !requires { &PrepareProbe<K>::prepare; };
 
 /// @brief A `reset` every probe has, so that naming `reset` in a class derived from both it and a kernel is
@@ -204,14 +235,14 @@ struct ResetProbe : K, ResetFallback {};
 /// @brief Whether K declares a member named `reset`, of any kind, detected by name as @ref declares_prepare is.
 /// @details A `reset` of the wrong shape is seen here and rejected by kernel_base, never skipped. The wrappers call
 /// `K::reset` exactly when this holds. K must be a non-final class.
-template <typename K>
+export template <typename K>
 concept declares_reset = std::is_class_v<K> && !std::is_final_v<K> && !requires { &ResetProbe<K>::reset; };
 
 /// @brief Whether K's `reset` is exactly `static void reset(State&)`.
 /// @details Checked by converting `&K::reset` to a pointer to that function type, which picks a static function of
 /// exactly that type from an overload set, or a function template whose parameters deduce to exactly that type. A
 /// `reset` of any other type is rejected, not converted.
-template <typename K>
+export template <typename K>
 concept resets_exactly = requires { static_cast<void (*)(typename K::State&)>(&K::reset); };
 
 /// @brief Whether K's `prepare` is exactly `static kernel_block_t<K> prepare(const Coefficients&, State&,
@@ -220,7 +251,7 @@ concept resets_exactly = requires { static_cast<void (*)(typename K::State&)>(&K
 /// static function of exactly that type, or a function template whose parameters deduce to exactly that type, is
 /// accepted. A template whose parameters cannot be deduced from it (one on a mode) and a `prepare` taking any other
 /// type are rejected, never converted.
-template <typename K>
+export template <typename K>
 concept prepares_exactly = requires {
 	static_cast<typename kernel_block<K>::type (*)(const typename K::Coefficients&, typename K::State&, std::size_t)>(
 	    &K::prepare);
@@ -245,7 +276,7 @@ struct PrepareRunProbe : K, PrepareRunFallback {};
 
 /// @brief Whether K declares a member named `run_length` or `prepare_run`, of any kind, detected by name as @ref
 /// declares_prepare is: a kernel declaring one of them, or one of the wrong shape, is rejected, never run whole.
-template <typename K>
+export template <typename K>
 concept declares_runs =
     std::is_class_v<K> && !std::is_final_v<K>
     && (!requires { &RunLengthProbe<K>::run_length; } || !requires { &PrepareRunProbe<K>::prepare_run; });
@@ -262,7 +293,7 @@ concept runs_exactly = requires {
 
 /// @brief Whether K declares a member named `kLoopState`, of any kind, so that a wrong one is seen and rejected by
 /// kernel_base rather than ignored.
-template <typename K>
+export template <typename K>
 concept declares_loop_state = requires { K::kLoopState; };
 
 /// @brief The type of the member a pointer to a data member of @p S points at; no `type` for anything else (a member
@@ -287,7 +318,7 @@ concept loop_state_names_member = std::is_pointer_v<decltype(&K::kLoopState)> &&
 };
 
 /// @brief The part of K's State its step takes: K's State unless K's `kLoopState` names one of its members.
-template <typename K>
+export template <typename K>
 struct loop_state_of {
 	using type = typename K::State; ///< The whole State.
 };
@@ -368,11 +399,11 @@ template <typename K>
 concept steps_as_generator = steps_with_context<K>;
 
 /// @brief Whether K provides the processor step: step(c, b, s, x), with K's Context appended when it declares one.
-template <typename K>
+export template <typename K>
 concept steps_as_processor = steps_with_context<K, typename K::step_type>;
 
 /// @brief Whether K provides the mixer step: step(c, b, s, a, b2), with K's Context appended when it declares one.
-template <typename K>
+export template <typename K>
 concept steps_as_mixer = steps_with_context<K, typename K::step_type, typename K::step_type>;
 
 /// @brief Whether moded K's `process<first mode>(c, s, Signal<value_type>, Buffer<value_type>)` is callable.
@@ -395,7 +426,7 @@ concept unmoded_processes_blocks = !has_modes<K>
 
 /// @brief Whether K provides the block-staged form: process(c, s, Signal<value_type>, Buffer<value_type>). A moded
 /// kernel is checked at its first mode; a kernel without modes at its non-template `process`.
-template <typename K>
+export template <typename K>
 concept processes_blocks = moded_processes_blocks<K> || unmoded_processes_blocks<K>;
 
 /// @brief The function type of a control kernel's `advance`: `value_type (const Coefficients&, State&, std::size_t)`.
@@ -451,7 +482,7 @@ concept declares_kernel_types = std::is_class_v<K> && !std::is_final_v<K> && req
 };
 
 /// @brief K steps one sample (or frame) at a time: its step type is its value type.
-template <typename K>
+export template <typename K>
 concept scalar_step_kernel = std::same_as<typename K::step_type, typename K::value_type>;
 
 /// @brief Whether a wrapper has a loop for K's step type over its value type: the step type is the value type, or a
@@ -487,7 +518,7 @@ concept reset_well_formed = !declares_reset<K> || resets_exactly<K>;
 /// anyway. A declaring kernel behaves identically; only where the loop state lives during the block differs. The
 /// output buffer may alias the component, as with any member State, so the compiler cannot assume the buffer and the
 /// State are disjoint. A kernel declaring it is never @ref lane_packable.
-template <typename K>
+export template <typename K>
 inline constexpr bool state_in_place_v = false;
 
 /// @brief Whether the wrappers step K's member loop state in place; K declares `kStateInPlace` as a `const bool`.
@@ -501,7 +532,9 @@ template <typename K>
 concept runs_well_formed =
     !declares_runs<K> || (runs_exactly<K> && scalar_step_kernel<K> && !declares_loop_state<K> && !state_in_place_v<K>);
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief K::Block if K declares one, else EmptyBlock.
 template <typename K>
@@ -589,7 +622,9 @@ inline constexpr std::size_t chains_of_v<K> = [] {
 	return K::kChains;
 }();
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 /// @brief A `mono_block` every probe has, so that naming `mono_block` in a class derived from both it and a kernel is
 /// ambiguous exactly when the kernel declares one.
 struct MonoBlockFallback {
@@ -601,7 +636,9 @@ struct MonoBlockFallback {
 /// K declares a member named `mono_block`.
 template <typename K>
 struct MonoBlockProbe : K, MonoBlockFallback {};
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Whether K declares its own one-lane block loop, `mono_block`, detected by name as @ref
 /// detail::declares_prepare is, so one of the wrong shape fails to build rather than being skipped.
@@ -745,7 +782,9 @@ concept stereo_output_kernel =
 template <typename K>
 concept moded_kernel = kernel<K> && detail::has_modes<K>;
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief The lane pack the opt-in is detected at: two lanes of K's value type.
 template <typename K>
@@ -790,7 +829,9 @@ concept steps_packed =
     (generator_kernel<K> && steps_packed_with<K, P>) || (processor_kernel<K> && steps_packed_with<K, P, P>)
     || (mixer_kernel<K> && steps_packed_with<K, P, P, P>);
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Whether K opts in to the op-major step: written once over its value type, it steps every lane of a frame
 /// as one @ref Pack.
@@ -815,25 +856,27 @@ concept lane_packable =
     && !detail::declares_reset<K> && !detail::declares_loop_state<K> && !detail::state_in_place_v<K> && !has_context<K>
     && detail::state_written_over_value<K, detail::ProbePack<K>> && detail::steps_packed<K, detail::ProbePack<K>>;
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief Whether K's op-major opt-in, if it declares one, is met: K is @ref lane_packable, or it declares a `prepare`,
 /// a `reset` quirk, `kLoopState` or `kStateInPlace`, which keep it lane by lane by design.
 /// @details False exactly for a kernel that declares `kLanePackable = true` but whose StateT or step is not written
 /// over its value type. `Linked` rejects such a kernel rather than step it lane by lane unannounced.
-template <typename K>
+export template <typename K>
 concept lane_pack_opt_in_met = !declares_lane_packable<K> || declares_prepare<K> || declares_reset<K>
                                || declares_loop_state<K> || state_in_place_v<K> || lane_packable<K>;
 
-} // namespace detail
+} // namespace deluge::dsp::detail
 
-namespace detail {
+namespace deluge::dsp::detail {
 
 /// @brief Whether @p Event is an event `run_event` passes the coefficients to: callable as
 /// `Event(const Coefficients&, State&, A...)`, and taking the state by non-const reference.
 /// @details An event callable with a const State takes it by value or by const reference, so it could not change the
 /// wrapper's state; it is not an event.
-template <typename K, auto Event, typename... A>
+export template <typename K, auto Event, typename... A>
 concept event_takes_coefficients =
     std::is_invocable_v<decltype(Event), const typename K::Coefficients&, typename K::State&, A...>
     && !std::is_invocable_v<decltype(Event), const typename K::Coefficients&, const typename K::State&, A...>;
@@ -842,7 +885,7 @@ concept event_takes_coefficients =
 /// `Event(State&, A...)`, and taking the state by non-const reference.
 /// @details An event callable with a const State takes it by value or by const reference, so it could not change the
 /// wrapper's state; it is not an event.
-template <typename K, auto Event, typename... A>
+export template <typename K, auto Event, typename... A>
 concept event_takes_state = std::is_invocable_v<decltype(Event), typename K::State&, A...>
                             && !std::is_invocable_v<decltype(Event), const typename K::State&, A...>;
 
@@ -856,7 +899,7 @@ inline constexpr bool unsupported_event_v = false;
 /// shapes `Control::on`, `Mono::on` and `Linked::on` accept. Any other shape fails to compile.
 /// @param args The event's own arguments, after the coefficients and state.
 /// @return What @p Event returns, a reference included.
-template <typename K, auto Event, typename... A>
+export template <typename K, auto Event, typename... A>
 [[gnu::always_inline]] decltype(auto) run_event(const typename K::Coefficients& coefficients, typename K::State& state,
                                                 A&&... args) {
 	if constexpr (event_takes_coefficients<K, Event, A...>) {
@@ -874,7 +917,7 @@ template <typename K, auto Event, typename... A>
 /// @brief Set @p s to K's reset State: K's `static void reset(State&)` quirk when it declares one, else `State{}`.
 /// @details The one reset rule: `Control::reset`, `Mono::reset`, lane-by-lane `Linked::reset`, and a chain's `reset`
 /// and `reset_part` all call it, so they agree under every wrapper by construction.
-template <typename K>
+export template <typename K>
 [[gnu::always_inline]] inline void reset_state(typename K::State& s) {
 	if constexpr (declares_reset<K>) {
 		K::reset(s);
@@ -884,7 +927,7 @@ template <typename K>
 	}
 }
 
-} // namespace detail
+} // namespace deluge::dsp::detail
 
 /// @brief The calls a wrapper makes on a kernel, public so that a composed kernel makes the same calls on its parts.
 /// @details `Mono`, `Linked` (`Stereo` is `Linked<K, 2>`) and `Control` call a kernel through these alone: @ref
@@ -893,7 +936,7 @@ template <typename K>
 /// then @ref step_packed_at. A kernel built from smaller kernels prepares each part with @ref prepare_block and steps
 /// each part with @ref step_at, so it never has to know whether a part declares `prepare` or has modes. Everything here
 /// runs per block or per step and is `[[gnu::always_inline]]`.
-namespace kernel_ops {
+export namespace deluge::dsp::kernel_ops {
 
 /// @brief The mode a kernel without modes is stepped at: a placeholder @ref step_at, @ref process_at and @ref
 /// advance_at are templated on and ignore.
@@ -1078,6 +1121,4 @@ template <staged_kernel K, auto M>
 	}
 }
 
-} // namespace kernel_ops
-
-} // namespace deluge::dsp
+} // namespace deluge::dsp::kernel_ops

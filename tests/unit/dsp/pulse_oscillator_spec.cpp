@@ -20,8 +20,6 @@
 // with the legacy waveRenderingFunctionPulse on the real square tables is the golden's job.
 
 #include "base/constexpr_for.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "oscillator_kernels.h"
@@ -35,6 +33,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace reference {
 using deluge::dsp::Phasor;

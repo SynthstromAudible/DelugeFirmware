@@ -54,8 +54,6 @@
 #include "project/song.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"
 #include "effects/mod_fx.h"
@@ -144,6 +142,7 @@
 import std.compat;
 #include <cstddef>
 #include <cstring>
+import deluge.dsp.core;
 
 using namespace deluge;
 

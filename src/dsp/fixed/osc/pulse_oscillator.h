@@ -17,12 +17,11 @@
 #pragma once
 
 #include "base/constexpr_for.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 

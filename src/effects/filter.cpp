@@ -17,8 +17,6 @@
 
 #include "effects/filter.h"
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/noise/cong.h"
@@ -29,6 +27,7 @@
 
 #include <cstddef>
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

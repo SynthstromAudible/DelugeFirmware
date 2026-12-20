@@ -19,7 +19,6 @@
 
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
-#include "dsp/core/types.h"
 #include "dsp/float/flush_to_zero.h"
 
 #include <algorithm>
@@ -32,6 +31,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 /// @file
 /// @brief What the Macro slice's kernel specs share: an output digest, rendering through Mono in blocks, and the

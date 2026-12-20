@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The wavetable's frame-axis map: resampling and smoothing a table's frames as one linear map, a mirrored DCT-I

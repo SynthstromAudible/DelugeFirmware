@@ -1,8 +1,5 @@
 // The Freeverb kernel (dsp/fixed/reverb/freeverb.h) against the reverb reference over every Freeverb workload.
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/reverb/freeverb.h"
 #include "raw_frame.h"
 #include "reference_reverb.h"
@@ -21,6 +18,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 namespace rw = reverb_workloads;

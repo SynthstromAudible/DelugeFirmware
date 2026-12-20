@@ -16,11 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
@@ -30,6 +27,7 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a

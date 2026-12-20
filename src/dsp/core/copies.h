@@ -16,13 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 
 #include <cassert>
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief detail::Copies<K, N>: the per-lane coefficients, state and mode that Poly and Bank share.

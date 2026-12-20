@@ -31,32 +31,31 @@ with its verbs, callbacks and globals, is not a component, however bit-exact it
 is. The shape (the concepts, kernels and their wrappers, the settings convention,
 injected noise) is what the review gates on.
 
-## Layer 1: types (`core/sample.h`, `core/types.h`, `core/stereo_sample.h`)
+## Layer 1: types (`deluge.dsp.core`: `:blocks`, `:stereo_pair`)
 
 ```cpp
-template <class T> using Sample = T;
+using f32 = float;                                     // the float backend's sample
 template <class T> using Buffer = std::span<T>;        // writable block
 template <class T> using Signal = std::span<const T>;  // read-only block
-struct StereoSample { q31 l, r; };                     // one interleaved frame
+template <class T> struct StereoPair { T l, r; };      // a left/right pair
+using StereoSample = StereoPair<Q<31>>;                // one interleaved frame
 ```
 
-- `sample.h` holds the scalars (`q31`, `f32`, `SampleType`, the conversions);
-  `types.h` builds the block vocabulary on it.
-- The backend namespaces carry concrete aliases. `fixed` is the bit-exact q31
-  backend (`fixed::Sample`, `fixed::Buffer`, `fixed::Signal`,
-  `fixed::StereoSignal`, `fixed::StereoBuffer`). `fp` is the float edge backend
-  (`fp::Sample`, `fp::Buffer`, `fp::Signal`). The kernels live in the same
-  namespaces (`fixed::sine`, `fixed::TableOscillator`, ...).
-- The sample type at component interfaces is **`q31` (= `int32_t`)**, so app
-  buffers pass straight in, until the fixed-point rollout types it as `Q<31>`
-  (`deluge.base.fixed_point`, `src/base/fixed_point.cppm`; see [fixed_point.md](fixed_point.md)).
-- `types.h` includes no Argon, so code that names only block types (the effects
-  library, for one) needs no Argon on its include path. The SIMD stereo form,
-  `StereoVector`, lives in `core/stereo_vector.h`.
+- The fixed-point sample is `Q<31>` (`deluge.base.fixed_point`, `src/base/fixed_point.cppm`; see
+  [fixed_point.md](fixed_point.md)), which `deluge.dsp.core` declares in `deluge::dsp` too. App buffers are
+  `int32_t` storage, which `typed_view` views as `Q<31>` (`:buffer_view`).
+- The backend namespaces carry concrete aliases. `fixed` is the bit-exact Q<31>
+  backend (`fixed::Buffer`, `fixed::Signal`, `fixed::StereoSignal`,
+  `fixed::StereoBuffer`). `fp` is the float edge backend (`fp::Buffer`,
+  `fp::Signal`). The kernels live in the same namespaces (`fixed::sine`,
+  `fixed::TableOscillator`, ...).
+- `deluge.dsp.core` reaches no Argon, so code that names only block types (the
+  effects library, for one) needs no Argon on its include path. The SIMD stereo
+  form, `StereoVector` (`StereoPair<QVec<31>>`), lives in `core/stereo_vector.h`.
 
 ## Layer 2: concepts and dispatch (`core/`)
 
-### Concepts (`core/concepts.h`)
+### Concepts (`deluge.dsp.core:concepts`)
 
 Each family has a block concept, a per-sample concept, and the composite of the two:
 
@@ -127,7 +126,7 @@ The crude oscillators and `CrudeAmplitude` are per-sample arithmetic that still
 carries hand-written block loops; they move onto kernels next, and they are not
 a precedent.
 
-## Kernels (`core/kernel.h`, `core/mode.h`)
+## Kernels (`deluge.dsp.core:kernel`, `:mode`)
 
 A **kernel** is a stateless type holding a component's arithmetic. It owns no
 data and runs in no loop of its own: the wrappers ([Mono, Stereo and
@@ -868,7 +867,7 @@ A kernel composes by nesting. A kernel built from others holds their
 ordinary kernel that `Mono`, `Stereo` or `Control` wraps. There is no
 inheritance and no runtime composition. It reaches its parts through the same
 calls the wrappers (`Mono`, `Stereo` and `Control`) make, in
-`deluge::dsp::kernel_ops` (`core/kernel.h`):
+`deluge::dsp::kernel_ops` (`deluge.dsp.core:kernel`):
 
 - **`Coefficients`**: its `coefficients()` calls each part's and stores the
   results as members.
@@ -1136,7 +1135,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   one stream is one chain of dependent instructions, bound by its latency; N streams stepped in one loop give the core
   other lanes' instructions to issue while each chain waits. Rule 3 of
   [a9_dsp_performance.md](a9_dsp_performance.md#what-follows-for-kernels) gives the N that hides the latency.
-- **Frames.** A block is a span of interleaved N-lane frames, lane 0 first: `Frame<q31, N>` (`core/frame.h`) by
+- **Frames.** A block is a span of interleaved N-lane frames, lane 0 first: `Frame<q31, N>` (`deluge.dsp.core:frame`) by
   default, or any F with that layout (`StereoSample` is two q31 lanes, left in lane 0). One input pointer per input
   block (none for a generator, two for a mixer) and one output pointer step over whole frames, with paired or multiple
   loads and stores. There is no form over N separate
@@ -1148,7 +1147,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   kernel can be stepped this way. A kernel drawing from a stream every lane shares (noise) draws in lane order on every
   frame.
 - **Op-major, the opt-in.** A kernel written once over its value type steps a whole frame as one
-  `Pack<q31, N>` (`core/pack.h`), each operation across every lane before the next. Each pack operation is
+  `Pack<q31, N>` (`deluge.dsp.core:pack`), each operation across every lane before the next. Each pack operation is
   its scalar operation applied lane by lane, so op-major equals lane by lane bit for bit, and `linked_spec` checks every
   opted-in kernel against its lane-by-lane form. A kernel opts in by declaring:
   - `static constexpr bool kLanePackable = true`;
@@ -1157,7 +1156,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
     std::type_identity_t<V> x)` (without M for a kernel without modes), its arithmetic called unqualified
     (`add_wrap`, `sub_wrap`, the fixed-point multiplies) so that it resolves for `Q<F>` and for a `QVec<F>`.
 
-  `lane_packable<K>` (`core/kernel.h`) detects the opt-in. A kernel with a `prepare` or a `reset` quirk stays lane by
+  `lane_packable<K>` (`deluge.dsp.core:kernel`) detects the opt-in. A kernel with a `prepare` or a `reset` quirk stays lane by
   lane, since both act on one lane's State. A kernel that declares the opt-in without its state and step written over
   V fails to compile in `Linked` rather than falling back.
 
@@ -1264,7 +1263,7 @@ is the block.
 ### The shared glue
 
 `Mono`, `Linked` (so `Stereo`) and `Control` call a kernel only through
-`kernel_ops` (`core/kernel.h`): `prepare_block`, `dispatch_mode`, then
+`kernel_ops` (`deluge.dsp.core:kernel`): `prepare_block`, `dispatch_mode`, then
 `step_at`, `process_at` or `advance_at` for the kernel's form, or
 `dispatch_mode` then `step_packed_at` for an op-major `Linked`. So the
 `prepare`, mode dispatch and form call exist once, and a composed kernel calls
@@ -1275,7 +1274,7 @@ overloads it on non-const `Coefficients`.
 ## Stereo
 
 - **Frames.** A stereo block is a span of `StereoSample` frames
-  (`fixed::StereoSignal`, `fixed::StereoBuffer`). `core/stereo_sample.h` asserts
+  (`fixed::StereoSignal`, `fixed::StereoBuffer`). `deluge.dsp.core:stereo_pair` asserts
   the layout (standard layout, `l` at offset 0, `r` at 4, size 8), so a block of
   frames is an interleaved array of q31, left first. That one assert covers both
   `as_frames` and the SIMD stereo path.
@@ -1996,7 +1995,7 @@ energy points) within 2 %, octave-band spectrum within 1 dB; the FM drum's decay
 
 Each oscillator is a **stateful generator** that owns its phase:
 
-- `Phasor` (`core/phasor.h`): the phase accumulator (`advance()`, `seek()`,
+- `Phasor` (`deluge.dsp.core:phasor`): the phase accumulator (`advance()`, `seek()`,
   `set_increment()`), the single home for phase state.
 - `fixed::sine`: the sine kernel.
 - `TableOscillator`: holds the table as a raw pointer and its magnitude; `render()` is the synth's exact table gather and interpolation.
@@ -2145,7 +2144,7 @@ These are the reference blocks that later rewrites compose rather than re-derive
 - **`dry_wet_blend` / `DryWetBlend`** (`mix/dry_wet.h`): the dry/wet crossfade. The filters' fade runs it; the
   compressor's `BLEND` step writes the same arithmetic with the dry level taken once per configure, pointing at it.
   `FULL_WET` returns the wet sample unchanged, because the blend at `Q<31>::max()` is not an identity.
-- **`wrapping_add` / `wrapping_sub`** (`core/wrapping.h`): raw-word add and subtract with two's-complement wrap,
+- **`wrapping_add` / `wrapping_sub`** (`deluge.dsp.core:wrapping`): raw-word add and subtract with two's-complement wrap,
   defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`).
 - **The tables** (`tables/`): `kSineSmall` (one turn of sine, Q15, 257 entries with the wrap) and `kDecaySmall4` /
   `kDecaySmall8` (the decay curves, UQ16), `constexpr` arrays the DSP library owns. The control-rate sine, the real DFT, the
@@ -2597,7 +2596,7 @@ gates:
   verbs.
 - Are constants and bit-exactness quirks named?
 - Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`, and their
-  `QVec` forms in `core/fixed_point_neon.h`), or `wrapping_add` / `wrapping_sub` (`core/wrapping.h`) on raw words, because
+  `QVec` forms in `core/fixed_point_neon.h`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on raw words, because
   signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling back from Q30, a
   feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
 - Are there callback sinks, raw-pointer heads, out-parameters, or globals? (Noise

@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::LowPassGate: MI's low-pass gate, a VCA and a low-pass both opened by a vactrol, per sample, in float,

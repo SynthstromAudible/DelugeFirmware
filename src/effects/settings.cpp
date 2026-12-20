@@ -17,7 +17,6 @@
 
 #include "effects/settings.h"
 
-#include "dsp/core/fixed_point_names.h"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "plugin/settings.h"
@@ -27,6 +26,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects {
 

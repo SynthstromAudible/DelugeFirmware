@@ -19,7 +19,6 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
@@ -30,6 +29,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.dsp.core;
 
 // Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in
 // song.cpp/view.cpp.

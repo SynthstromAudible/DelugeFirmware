@@ -17,10 +17,10 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::HalfbandDecimator: 2× to 1× through a 47-tap half-band FIR.

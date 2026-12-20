@@ -14,10 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/types.h"
-import std.compat;
 
 /// @file
 /// @brief The component concepts: generator, processor, mixer, control generator.
@@ -26,7 +22,14 @@ import std.compat;
 /// `render(...)` (the inlined hot path) and a block `render_block(...)`. A DSP component is a kernel
 /// (dsp/core/kernel.h), driven by Mono, Linked, Poly or Bank; these concepts describe what such a driver,
 /// or a hand-written block component, offers its caller.
-namespace deluge::dsp {
+export module deluge.dsp.core:concepts;
+
+import std.compat;
+import :fixed_point;
+import :blocks;
+import :stereo_pair;
+
+export namespace deluge::dsp {
 
 /// @brief Fills a block of samples it generates itself (e.g. an oscillator).
 template <typename G>

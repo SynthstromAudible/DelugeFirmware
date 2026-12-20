@@ -16,7 +16,6 @@
  */
 #include "plugin/resources/resource_provider.h"
 
-#include "dsp/core/types.h"
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/build_transforms.h"
@@ -27,6 +26,7 @@
 #include "plugin/resources/seams.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::plugin::resources {
 

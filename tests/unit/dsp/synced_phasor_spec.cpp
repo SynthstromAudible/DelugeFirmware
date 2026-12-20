@@ -18,8 +18,6 @@
 // Behavioural spec for deluge::dsp::fixed::SyncedPhasor (the crude per-sample hard-sync phase
 // source), run on x86 (SIMDe) and ARM/QEMU via CTest.
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/sync/resetter.h"
 #include "dsp/fixed/sync/synced_phasor.h"
 #include "support/printers/fixed_point_printer.h"
@@ -30,6 +28,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::Phasor;

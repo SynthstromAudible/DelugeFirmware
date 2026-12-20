@@ -18,8 +18,6 @@
 // fixed::analog_drum voicing: every setting it derives from MI's knobs, turned back into MI's own words, equals what
 // MI's setters compute; the FM drum's morph maps; and the same knobs at 44.1 kHz give the same seconds and Hz.
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/envelope/strike.h"
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
 
@@ -37,6 +35,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

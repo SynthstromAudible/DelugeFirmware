@@ -23,10 +23,9 @@
 /// purpose: a reference written independently of the code it checks.
 
 #include "bench/raw_ops.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/wrapping.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::bench::reference {
 

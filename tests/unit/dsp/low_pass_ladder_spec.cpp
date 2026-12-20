@@ -21,14 +21,9 @@
 // 24, 64 and 128, and what it renders must equal the record. Every mode change between the four modes carries the
 // state, and a seeded stream shows the draws are left before right in every frame.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/low_pass_ladder.h"
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/noise/cong.h"
@@ -53,6 +48,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using deluge::dsp::Q;
 using deluge::dsp::typed_view;

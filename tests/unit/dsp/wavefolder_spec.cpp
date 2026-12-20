@@ -1,6 +1,3 @@
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/shaping/wavefolder.h"
@@ -14,6 +11,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

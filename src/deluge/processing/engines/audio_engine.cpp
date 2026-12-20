@@ -21,10 +21,7 @@
 #include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/wrapping.h"
+#include "deluge_storage_resource.h"         // deluge_resource_stats (loader instrumentation)
 #include "dsp/fixed/dynamics/hit_strength.h" // combine_hit_strengths
 #include "dsp/fixed/mix/mix_in_peak.h"
 #include "dsp/fixed/mix/output_fold.h"
@@ -130,6 +127,7 @@ import std.compat;
 #include "model/topology/track_table.h"
 #include "processing/engines/render_domain.h"
 #include "util/model_retire_queue.h"
+import deluge.dsp.core;
 
 namespace params = deluge::modulation::params;
 

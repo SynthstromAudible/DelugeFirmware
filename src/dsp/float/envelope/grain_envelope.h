@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/sine.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::GrainEnvelope: the grain envelope of MI's swarm engine as a block-rate control kernel.

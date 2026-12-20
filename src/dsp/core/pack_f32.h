@@ -17,14 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/recip_estimate.h"
-#include "dsp/core/types.h"
 
 import std.compat;
 #include <cassert>
 
 #include <argon.hpp>
+import deluge.dsp.core;
 
 /// @file
 /// @brief Pack<f32, 2> and Pack<f32, 4> on a NEON d or q register, as Argon's vectors, and mul_add, fused where the

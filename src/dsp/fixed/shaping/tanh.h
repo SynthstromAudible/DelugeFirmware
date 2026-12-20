@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/shaping/tanh_small_table.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 

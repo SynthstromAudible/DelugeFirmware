@@ -16,11 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/blep_oscillator.h"
@@ -28,6 +25,7 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The float voice slice's voice as pool stages: a BLEP oscillator, an SVF and an envelope amplifier, each an

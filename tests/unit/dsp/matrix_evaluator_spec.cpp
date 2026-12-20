@@ -9,7 +9,6 @@
 // alone, as it always did. The cabled patching is matrix_rules_spec's, against the rules model.
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "modulation/params/param.h"
 #include "param_regions.h"
 #include "patch_cases.h"
@@ -28,6 +27,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::synth;
 using namespace deluge::synth::matrix;

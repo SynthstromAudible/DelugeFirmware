@@ -19,7 +19,6 @@
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "effects/master_chain.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -44,6 +43,7 @@
 import std.compat;
 
 import deluge.music.key_change;
+import deluge.dsp.core;
 
 class MidiCommand;
 namespace deluge::storage {

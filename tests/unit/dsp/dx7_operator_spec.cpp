@@ -3,8 +3,6 @@
 // three feedback shifts for the feedback modes. The samples, the held phase and gain, and the feedback history
 // match; then the audibility gate and the skipped block's bookkeeping.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/graph.h"
@@ -20,6 +18,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Mono;

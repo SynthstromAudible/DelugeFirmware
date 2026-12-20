@@ -20,7 +20,6 @@
 // every lane of a pack equal to the scalar stage in every mode.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/osc/supersaw_tuning.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/math/blep.h"
@@ -58,6 +57,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

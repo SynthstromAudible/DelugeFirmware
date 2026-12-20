@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The rotated wavetable's arithmetic (the wavetable design §1.2, §2.2, §2.4): one cycle is the segment through

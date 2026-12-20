@@ -1,6 +1,5 @@
 // tests/unit/deluge/io/usb/usb_audio_spec.cpp
 // The engine's side of USB audio (io/usb/usb_audio.cpp) over a render block's USB port.
-#include "dsp/core/stereo_sample.h" // IWYU pragma: keep — it reads StereoSample members; usb_audio.h declares the alias opaquely
 #include "io/usb/usb_audio.h"
 #include "libdeluge/audio_ports.h"
 #include "libdeluge/types.h"
@@ -13,6 +12,7 @@
 #include <cstdint>
 
 #include "cppspec.hpp"
+import deluge.dsp.core;
 
 // What usb_audio.cpp reaches outside itself, as these specs need it.
 namespace FlashStorage {

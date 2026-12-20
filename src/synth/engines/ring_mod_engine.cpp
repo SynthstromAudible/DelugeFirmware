@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/ring_mod_engine.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h" // make_block_controls
 #include "synth/engines/dual_source_engine.h"
@@ -32,6 +31,7 @@
 #include "synth/types/osc_type.h"
 #include "synth/voice/block_values.h"
 import std.compat;
+import deluge.dsp.core;
 
 using namespace deluge;
 

@@ -17,7 +17,6 @@
 #pragma once
 
 #include "base/int_limits.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
@@ -26,6 +25,7 @@
 #include <climits>
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed::timestretch {
 

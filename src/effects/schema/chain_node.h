@@ -22,7 +22,6 @@
 /// chain's view. Sync levels are written relative to the song's tick magnitude, which the walk's plugin::CodecContext
 /// carries; the compressor's knobs as their raw words.
 
-#include "dsp/core/fixed_point_names.h"
 #include "effects/chain.h"
 #include "effects/settings.h"
 #include "effects/state.h"
@@ -40,6 +39,7 @@
 #include "serialization/schema/writer.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::effects::schema {
 namespace detail {

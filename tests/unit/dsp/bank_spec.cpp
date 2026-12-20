@@ -5,10 +5,7 @@
 // and state act on one lane; configure between blocks takes effect at the next block.
 
 #include "dsp/core/bank.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/types.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
@@ -31,6 +28,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
 #include "plugin/types/interpolation_mode.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/types/sample_repeat_mode.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

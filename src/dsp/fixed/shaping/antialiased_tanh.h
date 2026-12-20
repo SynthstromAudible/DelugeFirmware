@@ -17,13 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/shaping/tanh.h" // kTanhCentre
 #include "dsp/fixed/shaping/tanh_table.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief AntialiasedTanh: tanh saturation interpolated against the previous sample's position, as a processor kernel.

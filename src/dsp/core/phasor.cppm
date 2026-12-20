@@ -14,12 +14,13 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "dsp/core/fixed_point_names.h"
+export module deluge.dsp.core:phasor;
+
 import std.compat;
+import :fixed_point;
 
-namespace deluge::dsp {
+export namespace deluge::dsp {
 
 /// @brief A phase accumulator: the single home for an oscillator's phase state.
 ///

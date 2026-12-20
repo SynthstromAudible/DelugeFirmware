@@ -21,7 +21,6 @@ import std.compat;
 import deluge.midi.device;
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/fx/track_channel.h"
@@ -38,6 +37,7 @@ import deluge.midi.device;
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
+import deluge.dsp.core;
 class InstrumentClip;
 class Drum;
 class Sound;

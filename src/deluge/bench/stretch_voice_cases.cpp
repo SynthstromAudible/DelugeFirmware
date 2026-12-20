@@ -5,7 +5,6 @@
 #include "bench/cases.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/read_head.h"
@@ -15,6 +14,7 @@
 #include "synth/sources/sample/stretch_context.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::bench {
 

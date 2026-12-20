@@ -16,12 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Chain<K1, …, Kn>: a kernel made of kernels, every part stepped inline in one pass; and WithMode<K, M>: a

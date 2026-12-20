@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/kernel.h"
-
 import std;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Multiply: one signal times another, a VCA or a ring modulator, as a mixer kernel.

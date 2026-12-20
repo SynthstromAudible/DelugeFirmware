@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"
-
 import std;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::fft::Complex: one complex value of the float FFT.

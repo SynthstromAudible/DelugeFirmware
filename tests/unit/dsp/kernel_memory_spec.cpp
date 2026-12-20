@@ -19,7 +19,6 @@
 // step's last argument; under Poly one Memory serves every lane and the kernel lays it out, so a lane over its own
 // region equals a Mono over a buffer of its own, bit for bit.
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
@@ -35,10 +34,10 @@
 #include <vector>
 
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

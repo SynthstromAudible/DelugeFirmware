@@ -18,10 +18,10 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::exp2_fast: 2^x four lanes at a time with no libm, for per-block coefficients (the mode tables' voicing,

@@ -37,16 +37,11 @@
 #include "dsp/core/bank.h"
 #include "dsp/core/chain.h"
 #include "dsp/core/control.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/frame.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/phasor.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/stereo.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
@@ -96,6 +91,7 @@
 #include <argon.hpp>
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::bench {
 
@@ -160,7 +156,7 @@ inline constexpr std::size_t kMaxLanes = 8;
 
 /// @brief The lanes blocks' first n frames of N lanes: the spans a lanes case's component renders between.
 /// @details Built at setup, as BlockSpans are. The blocks are q31 storage viewed as frames, whose layout is N q31 in
-/// lane order (frame.h), as `as_frames` views the app's interleaved buffers.
+/// lane order (deluge.dsp.core's Frame), as `as_frames` views the app's interleaved buffers.
 template <class F>
 struct FrameSpans {
 	dsp::Signal<F> in;  ///< lanes_input's first n frames.

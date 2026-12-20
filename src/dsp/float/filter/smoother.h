@@ -16,13 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::Smoother: a value moved toward a target set each block, exponentially or linearly, over its value type.

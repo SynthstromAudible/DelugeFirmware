@@ -16,9 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/wavetable/table.h"
@@ -26,6 +24,7 @@
 import std.compat;
 
 #include <argon.hpp>
+import deluge.dsp.core;
 
 /// @file
 /// @brief The flat wavetable read (the wavetable design §2.2, T0's choice in §2.3): a frame-major int16 table read

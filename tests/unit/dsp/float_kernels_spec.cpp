@@ -18,13 +18,10 @@
 // host and the A9 under qemu are held to one record (float_kernel_records.h), and the fused build to its own.
 // Linked runs each lane exactly as Mono does.
 
-#include "dsp/core/frame.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/float/filter/dc_blocker.h"
 #include "dsp/float/filter/one_pole.h"
@@ -49,6 +46,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 

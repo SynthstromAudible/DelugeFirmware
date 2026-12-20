@@ -15,12 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "dsp/core/frame.h"
-
-import std.compat;
-
 /// @file
 /// @brief Pack: N lanes as one value, whose operations apply their scalar counterparts lane by lane.
 ///
@@ -34,9 +28,13 @@ import std.compat;
 /// Every operation is a fixed-trip loop over the lanes, in lane order, applying the scalar operation, so a pack's
 /// result is bit for bit the scalar results side by side. Clang unrolls the loops, leaving one operation's lanes next
 /// to each other: the independent instructions the core overlaps.
-namespace deluge::dsp {
+export module deluge.dsp.core:pack;
 
-namespace detail {
+import std.compat;
+import :fixed_point;
+import :frame;
+
+namespace deluge::dsp::detail {
 /// @brief @p a if @p take_a, else @p b: the select of a float min or max, keeping the chosen operand's bits.
 /// @details On ARMv7 a float min or max is a compare and a select (vcmp + vmov, or vcgt + vbsl for a pack), so a
 /// denormal operand comes through with its bits even under flush-to-zero. x86's optimiser turns the same compare and
@@ -48,7 +46,7 @@ namespace detail {
 /// @param a      The result when @p take_a holds.
 /// @param b      The result otherwise.
 /// @return @p a or @p b.
-template <class T>
+export template <class T>
 [[nodiscard]] [[gnu::always_inline]] constexpr T select_min_max(bool take_a, T a, T b) {
 #if defined(__i386__) || defined(__x86_64__)
 	if constexpr (std::same_as<T, float> || std::same_as<T, double>) {
@@ -62,7 +60,9 @@ template <class T>
 #endif
 	return take_a ? a : b;
 }
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief N lanes of @p T as one value: each operation is its scalar counterpart applied lane by lane, in lane order.
 /// @details A scalar operand broadcasts to every lane, as a kernel's coefficients, which every lane shares, do; so does

@@ -16,9 +16,7 @@
  */
 
 #include "synth/engines/fm_engine.h"
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine.h" // deluge::dsp::fixed::sine / sine_fm_operator
 #include "dsp/fixed/vca/pan.h"
@@ -36,6 +34,7 @@
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
 import std.compat;
+import deluge.dsp.core;
 
 using namespace deluge;
 

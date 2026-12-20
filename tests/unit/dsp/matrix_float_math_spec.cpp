@@ -19,7 +19,6 @@
 // a digest of a sweep pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/types.h"
 #include "plugin/types/mod_space.h"
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
@@ -33,6 +32,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 

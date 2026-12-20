@@ -22,14 +22,11 @@
 // owner resolves them: an attack of 37640 per sample (222 samples), a release of 3680 (2279 samples). Each block
 // configures before it advances, as the owner does.
 
-#include "dsp/core/fixed_point_names.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/dynamics/hit_strength.h"
 #include "raw_words.h"
 
-#include "dsp/core/concepts.h"
 #include "dsp/core/control.h"
-#include "dsp/core/kernel.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -40,6 +37,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

@@ -17,16 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_names.h"
-#include "dsp/core/frame.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/stereo_frame.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Linked<K, N>: one kernel run on N independent streams, interleaved as frames.

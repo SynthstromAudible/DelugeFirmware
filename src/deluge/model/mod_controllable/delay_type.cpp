@@ -18,7 +18,6 @@
 #include "model/mod_controllable/delay_type.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point_names.h"
 #include "effects/delay.h"
 #include "effects/param_fragment.h"
 #include "effects/words.h"
@@ -49,6 +48,7 @@
 #include "util/structural_edit_probe.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace params = deluge::modulation::params;
 

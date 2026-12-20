@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Countdown: a trigger that fires at an exact sample of a later block, branch-free over V.
