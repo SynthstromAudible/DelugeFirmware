@@ -97,7 +97,8 @@ bool addCharacterToLine(char c, int32_t maxWidthPerLine, deluge::ui::gfx::oled::
 }
 
 char const* findLineSplitPoint(char const* wordStart, int32_t maxWidthPerLine, deluge::ui::gfx::oled::FontId font,
-                               int32_t& lineWidth, int32_t& lineLength, int32_t& charSpacing) {
+                               int32_t& lineWidth, int32_t& lineLength, int32_t& charSpacing, int32_t& wordWidth,
+                               int32_t& wordLength) {
 	char const* space = wordStart;
 	while (true) {
 		if (*space == '\n' || *space == ' ' || *space == 0 || *space == '_') {
@@ -108,6 +109,8 @@ char const* findLineSplitPoint(char const* wordStart, int32_t maxWidthPerLine, d
 		}
 		space++;
 	}
+	wordWidth = lineWidth - charSpacing;
+	wordLength = lineLength;
 	if (*space == '_' || *space == ' ') {
 		addCharacterToLine(*space, maxWidthPerLine, font, lineWidth, lineLength, charSpacing);
 	}
@@ -127,7 +130,8 @@ void addLine(TextLineBreakdown* b, char const* lineStart, int32_t lineWidth, int
 	b->numLines++;
 }
 
-/// legacy's breakStringIntoLines, `goto` and all.
+/// main's breakStringIntoLines, `goto` and all, with the one fix the port makes: a word that fits when only the space
+/// after it overruns stays on its line (main dropped it).
 void breakStringIntoLines(char const* text, TextLineBreakdown* textLineBreakdown, deluge::ui::gfx::oled::FontId font) {
 	textLineBreakdown->numLines = 0;
 	textLineBreakdown->longestLineLength = 0;
@@ -141,13 +145,15 @@ void breakStringIntoLines(char const* text, TextLineBreakdown* textLineBreakdown
 	int32_t lineWidthBeforeThisWord = 0;
 	int32_t lineLengthBeforeThisWord = 0;
 	int32_t charSpacing = 0;
+	int32_t wordWidth = 0;
+	int32_t wordLength = 0;
 
 findNextStringSplitPoint:
 	lineWidthBeforeThisWord = lineWidth;
 	lineLengthBeforeThisWord = lineLength;
 
-	char const* space =
-	    findLineSplitPoint(wordStart, textLineBreakdown->maxWidthPerLine, font, lineWidth, lineLength, charSpacing);
+	char const* space = findLineSplitPoint(wordStart, textLineBreakdown->maxWidthPerLine, font, lineWidth, lineLength,
+	                                       charSpacing, wordWidth, wordLength);
 
 	if (lineWidth <= textLineBreakdown->maxWidthPerLine) {
 		if (*space == '\n' || *space == 0) {
@@ -164,18 +170,24 @@ findNextStringSplitPoint:
 		wordStart = space + 1;
 		goto findNextStringSplitPoint;
 	}
+	else if (*space == ' ') {
+		addLine(textLineBreakdown, lineStart, wordWidth, wordLength);
+		if (textLineBreakdown->numLines == TEXT_MAX_NUM_LINES) {
+			return;
+		}
+		wordStart = lineStart = space + 1;
+		lineWidth = 0;
+		lineLength = 0;
+		charSpacing = 0;
+		goto findNextStringSplitPoint;
+	}
 	else {
 		lineWidthBeforeThisWord -= charSpacing;
 		addLine(textLineBreakdown, lineStart, lineWidthBeforeThisWord, lineLengthBeforeThisWord);
 		if (textLineBreakdown->numLines == TEXT_MAX_NUM_LINES) {
 			return;
 		}
-		if (*space == ' ') {
-			wordStart = lineStart = space + 1;
-		}
-		else {
-			lineStart = wordStart;
-		}
+		lineStart = wordStart;
 		lineWidth = 0;
 		lineLength = 0;
 		charSpacing = 0;
