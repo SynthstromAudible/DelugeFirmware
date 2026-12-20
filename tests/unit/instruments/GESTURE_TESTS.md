@@ -290,8 +290,8 @@ As of 20 December 2026.
 
 `test/fuzzer` is upstream's `main`, which has #5425's parameter layers, #5478's recording fixes (finding 7 among
 them, and the bugs `docs/dev/sequencing.md` describes), #5465's arranger fixes, which the first gesture searches found,
-and the fixes of #5470 (findings 9 and 10), #5471 (11), #5484 (16), #5485 (1) and #5464 (8, 12 and 13), and #5499's
-held notes' knob region and whole-loop automation, with, in this order:
+and the fixes of #5470 (findings 9 and 10), #5471 (11), #5484 (16), #5485 (1), #5464 (8, 12 and 13) and #5486 (6
+and 17), and #5499's held notes' knob region and whole-loop automation, with, in this order:
 
 1. the gesture tests and the fuzzers;
 2. the session view's and the arranger's automation view's gestures, which the default seeds pass only with the fixes
@@ -300,12 +300,9 @@ held notes' knob region and whole-loop automation, with, in this order:
    its start (finding 4), and shifting the song's automation with nothing arranged (15);
 4. the gestures made on the panel's inputs, with time passing, and the check of the song's automation nodes;
 5. findings 16 and 1 marked fixed, and finding 1's ignored test dropped from `FreezeTests`;
-6. #5486's tests and fixes: finding 6, AFFECT ENTIRE pressed with a drum's route shown; finding 17, a clip changed to
-   another output type in the song view; and hardening, a parameter's lookup finding nothing outside its output's
-   parameters, and AFFECT ENTIRE resetting the automation editor's selection before it changes the clip's context.
-   After finding 6's fix, the Trio and Grain mod FX are given back to the allocator by name, which the leak check
-   needs once the search reaches Grain (see "Harness problems to fix"), and the gesture search generates the
-   `affectEntire` gesture again;
+6. with finding 6 fixed, its ignored test dropped from `FreezeTests`, the Trio and Grain mod FX given back to the
+   allocator by name, which the leak check needs once the search reaches Grain (see "Harness problems to fix"), and
+   the gesture search generating the `affectEntire` gesture again;
 7. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active;
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
