@@ -7,7 +7,8 @@
 Gate deluge-events-link:
     an image whose ELF carries the build-id note is read through its decoder and any other as raw text; the link gives
     back the decoder's output, times out as a quiet socket does, forwards sends to the socket, and keeps its decoder
-    when a dropped connection is reattached
+    when a dropped connection is reattached; a JSON link runs the decoder with --json, an event is named by its
+    `event` key (a panic by its kind), and events round-trip through JSONL
 """
 
 import contextlib
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import deluge_events
@@ -192,6 +194,40 @@ class StreamsEventsTest(unittest.TestCase):
         sock = FakeSocket([])
         with mock.patch.object(deluge_events, "streams_events", return_value=False):
             self.assertIs(deluge_events.open_link(sock, "a.elf", "nm"), sock)
+
+
+class EventsTest(unittest.TestCase):
+    def test_a_log_event_is_named_by_its_event_key_and_a_panic_by_its_kind(self):
+        self.assertEqual(
+            deluge_events.event_name({"kind": "log", "event": "MEM"}), "MEM"
+        )
+        self.assertEqual(
+            deluge_events.event_name({"kind": "panic", "text": "x"}), "panic"
+        )
+        self.assertIsNone(deluge_events.event_name({"kind": "text", "text": "@R 1"}))
+
+    def test_events_round_trip_through_jsonl(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "run.events.jsonl"
+            events = [
+                {"kind": "log", "event": "MEM", "fields": {"sram": 1}},
+                {"kind": "text", "text": "x"},
+            ]
+            deluge_events.write_events(path, events)
+            self.assertEqual(deluge_events.read_events(path), events)
+
+    def test_a_json_link_runs_the_decoder_with_json(self):
+        with (
+            mock.patch.object(deluge_events.subprocess, "Popen") as popen,
+            mock.patch.object(deluge_events, "binary", return_value=Path("/bin/de")),
+        ):
+            popen.return_value.stdout.read1.return_value = b""
+            deluge_events.DecodingLink(FakeSocket([]), "x.elf", json=True)
+            deluge_events.DecodingLink(FakeSocket([]), "x.elf")
+        self.assertEqual(
+            [c.args[0] for c in popen.call_args_list],
+            [["/bin/de", "--elf", "x.elf", "--json"], ["/bin/de", "--elf", "x.elf"]],
+        )
 
 
 if __name__ == "__main__":
