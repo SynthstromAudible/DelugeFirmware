@@ -79,6 +79,11 @@ void ClipTransition::start(shell::Shell& shell, const ClipTransitionSpec& spec, 
 	                                     .painter = this,
 	                                     .cadence_ms = spec.cadence_ms,
 	                                     .then_fade_ms = spec.then_fade_ms});
+	// A shell with no grid yet refuses the tween: the transition ends at once, arriving and landing after the next
+	// tick, so the UI it holds is let go.
+	if (shell.tween_painter() != this) {
+		finished(now_ms);
+	}
 }
 
 bool ClipTransition::outward() const {

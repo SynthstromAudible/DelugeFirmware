@@ -14,6 +14,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/clip_view_transitions.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
 #include "hid/button.h"
@@ -630,7 +631,7 @@ public:
 		std::ranges::fill(::PadLEDs::slowFlashColours, 0);
 		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
 		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
-		deluge::ui::scenes::services::clip_transition().forget(deluge::gui::ui::shellRuntime().shell());
+		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::ui::scenes::menu_scene().reset_process_state();

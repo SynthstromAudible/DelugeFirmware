@@ -94,8 +94,8 @@ STEM_EXPORT_PROCESS_CALLS = (
     "abortStemExportProcess",
 )
 # The `scenes-no-legacy-waveform` row's alternative: legacy's waveform renderer, which drew into `PadLEDs`'
-# images. It is gone (`gui-gaps-transitions` keeps it out of `src` and `tests`), so `--audit-symbols` no
-# longer audits it; this row stays so the scenes and the toolkit never grow one back.
+# images. `gui-gaps-transitions` keeps it out of `src` and `tests`, so `--audit-symbols` has nothing of it to
+# audit; this row keeps the scenes and the toolkit from growing one.
 #
 # The waveform's arithmetic (columns, peaks, scroll and zoom) is `src/ui/views/waveform/`'s, and its scan is
 # `model/sample/waveform_scan.h`'s, both of which `src/ui/scenes` may reach; the scenes draw it through

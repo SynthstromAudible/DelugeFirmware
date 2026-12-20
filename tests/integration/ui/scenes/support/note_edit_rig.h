@@ -16,6 +16,7 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/clip_view_transitions.h"
 #include "hid/button.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -737,7 +738,7 @@ public:
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
 		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
-		deluge::ui::scenes::services::clip_transition().forget(deluge::gui::ui::shellRuntime().shell());
+		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		// The menu as a boot leaves it: no submenu's row remembered from the case before, and the sticky kit-global

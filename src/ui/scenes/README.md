@@ -40,7 +40,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 4` | `marker::MarkerScene` |
 | `FirstApp + 5` | `recorder::RecorderScene` |
 | `FirstApp + 6` | `overlay::ParamPopupScene` |
-| `FirstApp + 7` | none (held the count-in digit, now `services::GlobalControls`' popup) |
+| `FirstApp + 7` | none (the count-in digit is `services::GlobalControls`' popup) |
 | `FirstApp + 8` | `slicing::SlicerScene` |
 | `FirstApp + 9` | `audio_clip::AudioClipScene` (root) |
 | `FirstApp + 10` | `save::SaveScene` |
@@ -835,7 +835,8 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
   current: the song's current clip, stepping with no mode up and while a clip is held or made.
 * **The way into a clip and back** is the shell's clip transition (`services::ClipTransition`, set up in
   `session_root.cpp`) from the scene's own pads (`SessionScene::transition_pads`): the row expands, or the grid
-  explodes, from what the scene draws; the automation view's is still the pad driver's.
+  explodes, from what the scene draws; the automation view's plays on the shell too
+  (`gui/views/clip_view_transitions.h`).
 * **The menus over it** are context-menu descriptors (New Clip Type, Clip Settings, Launch Style, the song menu's MIDI
   learn and macros windows); the view keeps drawing beneath them, and its redraws reach the pads they leave.
 * **SESSION's LED is the knobs'** (`ModKnobs::leds`, main's `View::setModLedStates`): the scene declares the type
@@ -860,8 +861,8 @@ across the main pads, and its status and audition pads beside them.
   comes from the last touched instance and `bind::SessionFacts`' sections.
 * **An instance pad** holds the instance under it, or makes one there and holds it. A second pad on the row resizes it;
   SHIFT and a press clones it white (an arrangement-only clip); SELECT turned cycles its track's session clips; a tap
-  deletes it (its head) or enters its clip (its body), through the host's transition over the scene's own pads
-  (`transition_pads`, `arranger_root.h`'s `arrangerTransitionToClip`).
+  deletes it (its head) or enters its clip (its body), through the host's explode out of the instance
+  (`arranger_root.h`'s `arrangerTransitionToClip`).
 * **Time and navigation**: X held shows the zoom and its turn zooms; a horizontal turn scrolls, and with an instance
   held drags it, the instance blinking on the scene's own clock where it may not go; SHIFT's turn inserts or deletes
   time; BACK with X held clears the arrangement. The scroll and zoom slide (`widgets::grid::Slides`).

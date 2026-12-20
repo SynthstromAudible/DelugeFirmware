@@ -41,6 +41,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/clip_transition_running.h"
 #include "gui/views/clip_view_transitions.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"

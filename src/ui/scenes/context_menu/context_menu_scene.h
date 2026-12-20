@@ -52,7 +52,7 @@ namespace deluge::ui::scenes::context_menu {
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
 ///       `AudioInputSelector`'s read the session view
 ///       (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`), which no scene reads, so this scene
-///       greys as the base class does and a pad press closes the menu.
+///       greys the rows its opener names (`grey_rows`), else the descriptor's, and a pad press closes the menu.
 enum class DescriptorId : uint16_t {
 	ResetFlash = 0,
 	ResetCommunityFeatures,

@@ -10,7 +10,9 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_runtime.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/clip_transition.h"
 
 #include "gui/ui/root_ui.h"
@@ -29,6 +31,7 @@
 #include "support/note_edit_rig.h"
 #include "ui/shell/profile.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -121,8 +124,10 @@ struct Walk {
 	ne::Rig rig{K::SYNTH};
 	ne::LiveSide live{rig};
 
-	/// @return The frames the pads show from the trigger on, each with the ms it first showed at.
-	std::string watch(const std::vector<diff::Step>& steps, size_t trigger) {
+	/// @return The frames the pads show from the trigger on, each with the ms it first showed at; @p during, if given,
+	///         runs once the watch reaches @p during_ms.
+	std::string watch(const std::vector<diff::Step>& steps, size_t trigger, uint32_t during_ms = 0,
+	                  void (*during)() = nullptr) {
 		live.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		(void)live.frame(at);
@@ -138,6 +143,9 @@ struct Walk {
 		std::string last;
 		for (uint32_t ms = 0; ms <= kWatchMs; ms += kSampleMs) {
 			ne::run_timers_until(base + (ms * kSamplesPerMs));
+			if (during != nullptr && ms == during_ms) {
+				during();
+			}
 			const std::string now = pads_text();
 			if (now != last) {
 				out += std::format("@{} ms\n{}", ms, now);
@@ -164,6 +172,27 @@ const char* song_name(K k) {
 
 const char* view_name(O o) {
 	return o == O::KEYBOARD ? "keyboard" : o == O::AUTOMATION ? "automation" : "clip";
+}
+
+/// @return The last line of @p walked: where the transition landed.
+std::string landing(const std::string& walked) {
+	const size_t start = walked.rfind('\n', walked.size() - 2);
+	return walked.substr(start == std::string::npos ? 0 : start + 1);
+}
+
+/// @return How many frames @p walked shows.
+size_t frames(const std::string& walked) {
+	size_t n = 0;
+	for (size_t at = walked.find('@'); at != std::string::npos; at = walked.find('@', at + 1)) {
+		++n;
+	}
+	return n;
+}
+
+/// @brief The arrangement's follow on, its cursor at the screen's start: as playback starts following it mid-way.
+void start_following() {
+	deluge::gui::shared_arrangement_follow().reassess(
+	    true, 0, deluge::ui::scenes::bind::ArrangementNavigation{.x_scroll = 0, .x_zoom = 48});
 }
 
 /// @brief Opens the audio clip in its automation view.
@@ -281,6 +310,35 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 			expect_golden(self, std::format("ui/scenes/clip_transition/{}_back.state", name), back);
 		}
 		w.rig.prepare = nullptr;
+	});
+
+	it("drops a transition whose UI mode is cleared before it arrives: the view it went to never arrives", _ {
+		Walk w;
+		w.rig.kind = K::SYNTH;
+		w.rig.start = S::SESSION_ROWS;
+		w.rig.opens_in = O::INSTRUMENT_CLIP;
+		w.rig.playing = false;
+		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		const std::string walked = w.watch(steps, triggers(S::SESSION_ROWS, true).open, 50,
+		                                   [] { currentUIMode = UI_MODE_NONE; });
+		expect(landing(walked)).to_equal(std::string{"landed on session, mode 0, done\n"});
+	});
+
+	it("lands the arranger's implode with no fade when the arrangement starts following under it", _ {
+		Walk w;
+		w.rig.kind = K::SYNTH;
+		w.rig.start = S::ARRANGER;
+		w.rig.opens_in = O::INSTRUMENT_CLIP;
+		w.rig.playing = false;
+		const std::vector<diff::Step> steps = case_steps(S::ARRANGER, false);
+		const Triggers t = triggers(S::ARRANGER, true);
+		(void)w.watch(steps, t.open);
+		const std::string faded = w.watch(steps, t.back);
+		(void)w.watch(steps, t.open);
+		const std::string followed = w.watch(steps, t.back, 50, &start_following);
+		deluge::gui::shared_arrangement_follow().stop();
+		expect(landing(followed)).to_equal(std::string{"landed on arranger, mode 0, done\n"});
+		expect(frames(followed)).to_be_less_than(frames(faded));
 	});
 });
 // clang-format on

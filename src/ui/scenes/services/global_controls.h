@@ -583,6 +583,8 @@ private:
 	std::optional<uint32_t> clip_view_alert_until_ms_;
 	/// PLAY's, likewise (`alert_play`).
 	std::optional<uint32_t> play_alert_until_ms_;
+	/// SESSION's, likewise (`alert_session`).
+	std::optional<uint32_t> session_alert_until_ms_;
 	/// @brief Show the transport's count-in digit when it changed since the last shown (a persistent popup), or
 	///        cancel the popup once it reaches zero.
 	void show_count_in();
@@ -590,8 +592,6 @@ private:
 	bool done_stem_export_ = false;     ///< `Dirty::StemExportFinished` came; `take_done_stem_export` answers it
 	bool count_in_changed_ = false;     ///< `Dirty::CountIn` came: the next tick looks at the count-in
 	int32_t shown_count_in_ = 0;        ///< the count-in digit last shown; 0 for none
-	/// SESSION's, likewise (`alert_session`).
-	std::optional<uint32_t> session_alert_until_ms_;
 
 	/// The last clock `tick()` saw, for `leds()` and `next_timer()`, neither of which is given one.
 	uint32_t now_ms_ = 0;

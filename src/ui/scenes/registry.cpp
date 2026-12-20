@@ -91,8 +91,8 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		table[static_cast<size_t>(recorder::kRecorderSceneKind)] = &recorder::recorder_scene();
 		// `FirstApp + 6`, likewise.
 		table[static_cast<size_t>(overlay::kParamPopupSceneKind)] = &overlay::param_popup_scene();
-		// `FirstApp + 7` stays empty: it held the record count-in digit, which is now the global controls' popup. The
-		// kinds after it keep their numbers.
+		// `FirstApp + 7` stays empty, so the kinds after it keep their numbers; the record count-in digit is the global
+		// controls' popup.
 		// `FirstApp + 8`, likewise.
 		table[static_cast<size_t>(slicing::kSlicerSceneKind)] = &slicing::slicer_scene();
 		// `FirstApp + 9`, likewise -- and the first entry in this table that is a ROOT scene

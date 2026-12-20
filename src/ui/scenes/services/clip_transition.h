@@ -25,6 +25,10 @@ class Shell;
 
 namespace deluge::ui::scenes::services {
 
+/// @brief Milliseconds: the fade toward the live pads that follows an implode or a collapse
+///        (`origin/main:src/deluge/hid/led/pad_leds.cpp`'s `recordTransitionBegin(130)`).
+inline constexpr uint32_t kTransitionFadeMs = 130;
+
 /// @brief What a clip transition shows: which family, where it goes from and to, and what it captured.
 struct ClipTransitionSpec {
 	enum class Kind : uint8_t {

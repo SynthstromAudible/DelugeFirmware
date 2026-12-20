@@ -571,6 +571,9 @@ private:
 	[[nodiscard]] std::optional<uint8_t> sole_auditioned_y() const;
 	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
 	[[nodiscard]] bool idle() const;
+	/// @brief No note pressed and the horizontal encoder's button not held, an audition allowed: what legacy's
+	///        `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING` asks of the scene.
+	[[nodiscard]] bool idle_but_auditions() const;
 	/// @brief Whether the arranger's audition of an arrangement row holds the UI's mode, a row with no track included.
 	[[nodiscard]] bool arranger_row_held() const;
 	[[nodiscard]] const services::NoteEditSession* session() const {

@@ -94,7 +94,7 @@ uint8_t AutomationScene::audio_tick_column(project::ClipAddress clip, bool recor
 	if (!clocks || (arrangement && recording)) {
 		return views::grid::kAutomationColumns - 1;
 	}
-	const bool idle = ports_->ui == nullptr || ports_->ui->root_current();
+	const bool idle = idle_but_auditions() && (ports_->ui == nullptr || ports_->ui->root_current());
 	const int32_t before = timeline_.x_scroll;
 	const timeline::TimelineState::TickSquare t = timeline_.tick_square(
 	    facts.clip_live_pos(clip), {.recording_linearly = recording,

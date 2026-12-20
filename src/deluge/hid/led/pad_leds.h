@@ -66,7 +66,6 @@ deluge::ui::gfx::Color prepareColour(int32_t x, int32_t y, deluge::ui::gfx::Colo
 void refreshSidebarOccupancy(deluge::ui::gfx::Color rowImage[], uint8_t rowOccupancyMask[]);
 void clearTickSquares(bool shouldSend = true);
 void setTickSquares(const uint8_t* squares, const uint8_t* colours);
-void clearSideBar();
 
 void setGreyoutAmount(float newAmount);
 

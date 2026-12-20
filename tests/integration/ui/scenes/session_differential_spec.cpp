@@ -437,7 +437,7 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 ///        is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     // The pads show the shell's clip transition from its start: the frozen frames re-rendered the session beneath
-    // legacy's pad animation, which the root view no longer runs.
+    // legacy's pad animation, which the root view does not run.
     {.run = "clip_button (playing) (root view)", .step = 1, .field = "pads", .lingers = true},
     {.run = "clip_button (stopped) (root view)", .step = 1, .field = "pads", .lingers = true},
     {.run = "clip_button_after_hold (playing) (root view)", .step = 3, .field = "pads", .lingers = true},

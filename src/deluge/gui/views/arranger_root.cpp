@@ -44,7 +44,6 @@
 #include "gui/views/performance_root.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -559,8 +558,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 	    .x_start_big = static_cast<int32_t>(x_start_big),
 	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
 	    .y_origin_big = y << 16,
-	    .duration_ms = kClipCollapseSpeed,
-	    .cadence_ms = 35};
+	    .duration_ms = kClipCollapseSpeed};
 	if (waveform) {
 		// No fade after it: the audio clip view has no sidebar to fade in.
 		spec.kind = ClipTransitionSpec::Kind::WaveformExplode;
@@ -572,7 +570,8 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		spec.kind = ClipTransitionSpec::Kind::Explode;
 		spec.source = deluge::gui::transition_source(view, address, deluge::gui::SourceUse::EXPLODE);
 		// A clip view fades its sidebar in, unless its arrival zooms; the keyboard shows it as it arrives.
-		spec.then_fade_ms = !keyboard && !deluge::gui::clip_arrival_would_zoom() ? 130 : 0;
+		spec.then_fade_ms =
+		    !keyboard && !deluge::gui::clip_arrival_would_zoom() ? deluge::ui::scenes::services::kTransitionFadeMs : 0;
 		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION,
 		                                  {.root = deluge::gui::clip_view_root(view), .zooms = !keyboard});
 	}
@@ -598,16 +597,12 @@ bool arrangerTransitionToArrangementEditor() {
 		return false;
 	}
 
-	// The instance's track on screen: the rows scrolled the least that shows it.
+	// The instance's track on screen: the rows scrolled the least that shows it. The scroll is made once nothing
+	// below can refuse the implode.
 	auto& persistent = currentSong->persistentView;
 	int32_t row = currentSong->getOutputIndex(&output) - persistent.arrangementYScroll;
-	if (row < 0 || row >= kDisplayHeight) {
-		const int32_t by = row < 0 ? row : row - kDisplayHeight + 1;
-		deluge::gui::shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
-		                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT],
-		                                                    persistent.arrangementYScroll + by);
-		row -= by;
-	}
+	const int32_t scroll_by = row < 0 ? row : (row >= kDisplayHeight ? row - kDisplayHeight + 1 : 0);
+	row -= scroll_by;
 
 	// Of the instance's repeats, the one whose middle lies nearest the screen's middle (16.16 squares).
 	const deluge::gui::ClipTimeWindow window = deluge::gui::clip_time_window();
@@ -639,8 +634,7 @@ bool arrangerTransitionToArrangementEditor() {
 	    .x_width_big = static_cast<int32_t>(deluge::base::trunc_div(window.end - window.start, arrangement_zoom) << 16),
 	    .y_origin_big = row << 16,
 	    .duration_ms = kClipCollapseSpeed,
-	    .cadence_ms = 35,
-	    .then_fade_ms = 130};
+	    .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs};
 	if (audio) {
 		const std::optional<deluge::ui::widgets::grid::WaveformTransition> waveform =
 		    deluge::ui::scenes::services::waveform_source(deluge::gui::shell_host::host_ports(), currentSong->project,
@@ -654,6 +648,11 @@ bool arrangerTransitionToArrangementEditor() {
 	else {
 		spec.kind = ClipTransitionSpec::Kind::Implode;
 		spec.source = deluge::gui::transition_source(view, address, deluge::gui::SourceUse::IMPLODE);
+	}
+	if (scroll_by != 0) {
+		deluge::gui::shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+		                                                    persistent.xZoom[NAVIGATION_ARRANGEMENT],
+		                                                    persistent.arrangementYScroll + scroll_by);
 	}
 	deluge::gui::play_clip_transition(spec, UI_MODE_IMPLODE_ANIMATION,
 	                                  {.root = &arrangerView, .no_fade_if_following = true});

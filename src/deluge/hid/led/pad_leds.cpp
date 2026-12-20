@@ -24,7 +24,7 @@
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/clip_view_transitions.h"
+#include "gui/views/clip_transition_running.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include "util/c_string.h"
@@ -187,15 +187,6 @@ void clearMainPadsWithoutSending() {
 	for (auto& y : image) {
 		std::fill(&y[0], &y[kDisplayWidth], colors::black);
 	}
-}
-
-void clearSideBar() {
-	for (auto& y : image) {
-		y[kDisplayWidth] = colors::black;
-		y[kDisplayWidth + 1] = colors::black;
-	}
-
-	sendOutSidebarColours();
 }
 
 void clearColumnWithoutSending(int32_t x) {

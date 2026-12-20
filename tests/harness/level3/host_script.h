@@ -51,8 +51,8 @@ extern "C" {
 #define HOST_SCRIPT_MAX_DISPLAYS 4
 /// Bytes in the widest page-major panel the host supports: 128 × 64 / 8.
 #define HOST_SCRIPT_OLED_BYTES 1024
-/// Pad-grid columns shadowed. The Deluge sends 18 (`kDisplayWidth` 16 + `kSideBarWidth` 2, see
-/// `clearSideBar` (`pad_leds.cpp`)); 32 leaves room for a wider board without another audit, and columns
+/// Pad-grid columns shadowed. The Deluge sends 18 (`kDisplayWidth` 16 + `kSideBarWidth` 2, as
+/// `PadLEDs::image` holds them (`pad_leds.h`)); 32 leaves room for a wider board without another audit, and columns
 /// nothing ever wrote stay black and so are never reported.
 #define HOST_SCRIPT_PAD_COLS 32
 /// Pad-grid rows (`kDisplayHeight`).
@@ -151,7 +151,7 @@ uint8_t host_script_display_count(void);
 ///
 /// `DelugeBoard` carries `pad_grid_width`/`pad_grid_height` but no sidebar width, and the app's
 /// `kSideBarWidth` (`src/board_layout.hpp`) is a C++ header the BSP cannot include. So it is spelt
-/// here, matching what the app actually sends: `clearSideBar` (`pad_leds.cpp`) drives columns `0..17` on a
+/// here, matching what the app actually sends: `PadLEDs::image` (`pad_leds.h`) holds columns `0..17` on a
 /// 16-wide grid.
 #define HOST_SCRIPT_SIDEBAR_COLS 2
 

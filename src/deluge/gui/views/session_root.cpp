@@ -39,13 +39,11 @@
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/clip_view_transitions.h"
-#include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
-#include "model/clip/instrument_clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
@@ -244,8 +242,6 @@ const char* sessionMacroKindName(deluge::project::SessionMacroKind kind) {
 	}
 }
 
-using deluge::ui::gfx::Color;
-
 namespace {
 
 using deluge::project::ClipAddress;
@@ -364,8 +360,7 @@ void gridToClip(Clip* clip) {
 		                                        .waveform = *waveform,
 		                                        .x_start_big = clipX << 16,
 		                                        .x_width_big = 1 << 16,
-		                                        .duration_ms = kClipCollapseSpeed,
-		                                        .cadence_ms = 35},
+		                                        .duration_ms = kClipCollapseSpeed},
 		                     UI_MODE_EXPLODE_ANIMATION, {.root = &audioClipView});
 		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
 		return;
@@ -373,15 +368,15 @@ void gridToClip(Clip* clip) {
 	const bool keyboard = view == ClipView::KEYBOARD;
 	// A clip view fades its sidebar in, unless its arrival zooms; the keyboard shows it as it arrives.
 	const bool fade = !keyboard && !deluge::gui::clip_arrival_would_zoom();
-	play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::Explode,
-	                                        .source = transition_source(view, address, SourceUse::EXPLODE),
-	                                        .x_start_big = clipX << 16,
-	                                        .x_width_big = 1 << 16,
-	                                        .y_origin_big = clipY << 16,
-	                                        .duration_ms = kClipCollapseSpeed,
-	                                        .cadence_ms = 35,
-	                                        .then_fade_ms = fade ? 130u : 0u},
-	                     UI_MODE_EXPLODE_ANIMATION, {.root = clip_view_root(view), .zooms = !keyboard});
+	play_clip_transition(
+	    ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::Explode,
+		                   .source = transition_source(view, address, SourceUse::EXPLODE),
+		                   .x_start_big = clipX << 16,
+		                   .x_width_big = 1 << 16,
+		                   .y_origin_big = clipY << 16,
+		                   .duration_ms = kClipCollapseSpeed,
+		                   .then_fade_ms = fade ? deluge::ui::scenes::services::kTransitionFadeMs : 0u},
+	    UI_MODE_EXPLODE_ANIMATION, {.root = clip_view_root(view), .zooms = !keyboard});
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
 }
 
@@ -403,8 +398,7 @@ void gridBack() {
 		                                        .x_start_big = clipX << 16,
 		                                        .x_width_big = 1 << 16,
 		                                        .duration_ms = kClipCollapseSpeed,
-		                                        .cadence_ms = 35,
-		                                        .then_fade_ms = 130},
+		                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
 		                     UI_MODE_IMPLODE_ANIMATION, toSession());
 		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 		return;
@@ -415,8 +409,7 @@ void gridBack() {
 	                                        .x_width_big = 1 << 16,
 	                                        .y_origin_big = clipY << 16,
 	                                        .duration_ms = kClipCollapseSpeed,
-	                                        .cadence_ms = 35,
-	                                        .then_fade_ms = 130},
+	                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
 	                     UI_MODE_IMPLODE_ANIMATION, toSession());
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 }

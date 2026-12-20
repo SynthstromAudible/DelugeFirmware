@@ -13,6 +13,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
@@ -246,6 +247,11 @@ void play_clip_transition(const services::ClipTransitionSpec& spec, uint32_t mod
 
 bool clip_transition_running() {
 	return services::clip_transition().running();
+}
+
+void forget_clip_transitions() {
+	deluge::ui::scenes::services::clip_transition().forget(ui::shellRuntime().shell());
+	g_playing = {};
 }
 
 void clip_transition_before_tick(uint32_t now_ms) {

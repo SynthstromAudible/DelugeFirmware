@@ -1088,7 +1088,7 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_instrument_clip_root(r)).to_equal(true);
 		audition_pad(2, true);
-		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
 		// A row that stopped sounding under a held pad sounds again at each edge
 		// (`PlaybackState` reaching the scene, as the shell's dirty fan-out hands it on).
 		const uint8_t saved_state = playbackHandler.playbackState;
@@ -1097,15 +1097,15 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
 		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		instrument_clip_scene().on_model_changed(playback);
-		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
 		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
 		playbackHandler.playbackState = 0;
 		instrument_clip_scene().on_model_changed(playback);
-		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).to_have_value();
 		// No edge, no reassessment: the row stays silent.
 		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
 		instrument_clip_scene().on_model_changed(playback);
-		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(false);
+		expect(deluge::gui::ui::note_edit::row_velocity(2)).not_().to_have_value();
 		playbackHandler.playbackState = saved_state;
 		audition_pad(2, false);
 	});

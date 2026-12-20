@@ -134,8 +134,6 @@ public:
 	/// @brief The arrangement's scroll set to @p x_scroll, its zoom already changed from @p zoom_before (undo's zoom),
 	///        and the change slid when @p slide.
 	void slide_zoom_to(int32_t x_scroll, uint32_t zoom_before, bool slide);
-	/// @brief The arranger's pads as the scene draws them now, main and sidebar, for a transition into a clip.
-	[[nodiscard]] gfx::grid::PadGrid transition_pads();
 	/// @brief The sidebar as the scene draws it now, for a root that draws the arranger's sidebar beside its own pads
 	///        (the automation view's arranger context).
 	[[nodiscard]] gfx::grid::PadGrid sidebar_pads() const;

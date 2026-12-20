@@ -340,18 +340,6 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 	return views::oled::SessionResting{.tempo = tempo_text_, .song_name = song_text_, .root_and_scale = scale_text_};
 }
 
-gfx::grid::PadGrid ArrangerScene::transition_pads() {
-	gfx::grid::PadGrid grid{gfx::grid::GridDimensions{.main_cols = kMainColumns, .sidebar_cols = 2, .rows = kRows}};
-	widgets::core::InputSnapshot input{};
-	widgets::core::RepaintGate gate{};
-	widgets::core::FrameContext ctx{input, gate};
-	// A frame of its own, taking no input: the scene draws as its tick would, with no slide.
-	widgets::grid::GridFrame frame =
-	    widgets::grid::root_grid_frame(grid, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
-	views::grid::arrangement(frame, present_grid());
-	return grid;
-}
-
 gfx::grid::PadGrid ArrangerScene::sidebar_pads() const {
 	// Fetched afresh: the root drawing the sidebar asks between edits the scene never sees (its own status pads).
 	tracks_now_.reset();

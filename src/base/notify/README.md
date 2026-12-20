@@ -68,7 +68,7 @@ the drain itself triggers can't re-enter this function and drain a second time w
 pass. Besides draining `DirtySet` and `NoticeQueue`, every pass it also:
 
 - clears the count-in mode when `playbackHandler.count_in_visual()` reaches zero (the count-in's popup is
-  `services::GlobalControls`', on `Dirty::PlaybackState`);
+  `services::GlobalControls`', on `Dirty::CountIn`);
 - hands `AudioEngine::cull_alert_pending` to `GlobalControls::request_play_alert` and arms the shell's tick — the flag
   has no `Dirty` bit, so the drain checks it unconditionally;
 - re-dispatches the legacy `RootUI::notifyPlaybackBegun()`/`playbackEnded()` hooks on the

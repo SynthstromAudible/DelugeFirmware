@@ -29,6 +29,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/services/clip_notices.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_code_notice.h"
@@ -496,6 +497,11 @@ bool AutomationScene::idle() const {
 	return !track_audition_ && !arranger_row_held() && (s == nullptr || (s->count() == 0 && !s->auditioning()));
 }
 
+bool AutomationScene::idle_but_auditions() const {
+	const services::NoteEditSession* s = session();
+	return !x_holding_ && !arranger_row_held() && (s == nullptr || s->count() == 0);
+}
+
 bool AutomationScene::arranger_row_held() const {
 	return ports_ != nullptr && ports_->automation_arrangement != nullptr
 	       && ports_->automation_arrangement->row_audition_held();
@@ -617,6 +623,11 @@ void AutomationScene::navigation_restored() {
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
+	// Under a clip transition into the view or out of it, the view takes no press or turn: `main`'s allowed modes
+	// leave the transition's out.
+	if (services::transition_refuses(ports_, event)) {
+		return handled();
+	}
 	// The scene's own input may move a held press's screen: the next draw reads it again, the rings as the input's
 	// gesture left them. MIDI reaches the scene only for learning, never as the view's input (`main`'s learned CC
 	// writes its param from outside the view), so a held screen stays through it.

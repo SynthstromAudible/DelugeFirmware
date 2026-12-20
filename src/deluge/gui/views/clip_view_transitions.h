@@ -69,9 +69,9 @@ struct ClipArrival {
 void play_clip_transition(const deluge::ui::scenes::services::ClipTransitionSpec& spec, uint32_t mode,
                           ClipArrival arrival);
 
-/// @return Whether the shell is playing a clip transition (or the fade after it): the pad driver's transition arms
-///         stand aside while it does, though the UI holds their modes.
-[[nodiscard]] bool clip_transition_running();
+/// @brief Every clip transition dropped as a boot finds it: the shell's tween stopped if a transition paints it, no
+///        image kept and no arrival pending. A spec's rig runs it between cases, which share one shell.
+void forget_clip_transitions();
 
 /// @brief Before the shell ticks at @p now_ms: let go of a clip transition the UI has left, so it neither plays on nor
 ///        lands, and hand the host the arrival of one with no fade that the tick ends, so the tick draws its view.

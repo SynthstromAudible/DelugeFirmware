@@ -89,8 +89,8 @@ void sessionEditNumRepeatsTilLaunch(int32_t offset);
 [[nodiscard]] const char* sessionMacroKindName(deluge::project::SessionMacroKind kind);
 /// @}
 
-/// @name The session's transitions into a clip's view and back (legacy's `SessionView` ones), driving `PadLEDs`, the
-///       session's pads drawn by its scene.
+/// @name The session's transitions into a clip's view and back (legacy's `SessionView` ones), played on the shell
+///       from the session's pads as its scene draws them.
 /// @{
 /// @brief Into @p clip's view, or back into the current clip's with null (`transitionToViewForClip`): the rows'
 ///        expand or the grid's explode.
