@@ -54,9 +54,16 @@ Unit oscillator(const Values& values, int32_t s, bool shaped) {
 	        .shape = shaped ? shape_of(values.shapes[2 + s]) : 0.f};
 }
 
+/// A warper's params: its ratio, then the three its core takes, of which a modulator has no timbre (0)
+struct WarperUnit {
+	float ratio;
+	float colour;
+	float shape;
+};
+
 /// Warper @p m's params, at pitch @p ratio of its oscillator's
-Unit warper(const Values& values, int32_t m, float ratio) {
-	return {.timbre = ratio * static_cast<float>(values.warperPitches[m]) * 0x1p-24f,
+WarperUnit warper(const Values& values, int32_t m, float ratio) {
+	return {.ratio = ratio * static_cast<float>(values.warperPitches[m]) * 0x1p-24f,
 	        .colour = static_cast<float>(values.warperLevels[m]) * 0x1p-26f,
 	        .shape = shape_of(values.shapes[m])};
 }
@@ -74,6 +81,16 @@ double worst(const BlockParams& params, const Unit& before, const Unit& now, boo
 	}
 	return std::max({ulps(params.timbre.start, before.timbre), ulps(params.timbre.end, now.timbre),
 	                 ulps(params.colour.start, before.colour), ulps(params.colour.end, now.colour)});
+}
+
+/// The same for a warper, whose ratio is its own ramp and whose timbre is 0 all block
+double worst(const WarperSetup& setup, const WarperUnit& before, const WarperUnit& now, bool shapes) {
+	if (shapes) {
+		return std::max(ulps(setup.params.shape.start, before.shape), ulps(setup.params.shape.end, now.shape));
+	}
+	return std::max({ulps(setup.ratio.start, before.ratio), ulps(setup.ratio.end, now.ratio),
+	                 ulps(setup.params.colour.start, before.colour), ulps(setup.params.colour.end, now.colour),
+	                 ulps(setup.params.timbre.start, 0.f), ulps(setup.params.timbre.end, 0.f)});
 }
 
 const std::array<float, 2> kRatios{1.f, 3.5f};
@@ -155,8 +172,7 @@ double worst_over_blocks(int32_t blocks, uint32_t seed, bool shapes) {
 			furthest = std::max(
 			    {furthest,
 			     worst(oscillators[unit].params, oscillator(from, unit, shaped), oscillator(now, unit, shaped), shapes),
-			     worst(warpers[unit].params, warper(from, unit, kRatios[unit]), warper(now, unit, kRatios[unit]),
-			           shapes)});
+			     worst(warpers[unit], warper(from, unit, kRatios[unit]), warper(now, unit, kRatios[unit]), shapes)});
 		}
 		before = now;
 	}

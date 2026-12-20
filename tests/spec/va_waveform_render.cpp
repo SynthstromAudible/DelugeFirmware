@@ -8,7 +8,7 @@
 /// Usage: VaWaveformRender [samples per period] [periods] < jobs > samples
 ///
 /// Each line of jobs is one render: a name, then oscillator 1's type (sine, saw, square), its timbre, colour and shape,
-/// then its warper's type (off, fm, sync, ring), timbre (its ratio), colour and shape, all in the engine's units (see
+/// then its warper's type (off, fm, sync, ring), ratio, colour and shape, all in the engine's units (see
 /// voice_virtual_analog.cpp for how the menus map to them). Each output line is the name and the oscillator's samples
 /// for that many periods of the pitch heard, full scale ±1, starting where its cycle starts.
 ///
@@ -77,8 +77,8 @@ BlockParams::Ramp held(float value) {
 
 /// @p periods periods of oscillator 1 of type @p model under its warper @p type, at @p period samples a period of the
 /// pitch heard: each block the engine's largest, the first few discarded so the plot starts settled
-std::vector<float> render(Model model, const BlockParams& oscillator, WarpType type, const BlockParams& warper,
-                          int period, int periods) {
+std::vector<float> render(Model model, const BlockParams& oscillator, WarpType type, float ratio,
+                          const BlockParams& warper, int period, int periods) {
 	UnitState osc = UnitState::starting_at(0);
 	UnitState warp = UnitState::starting_at(0);
 	const OscillatorSetup setup{
@@ -89,8 +89,8 @@ std::vector<float> render(Model model, const BlockParams& oscillator, WarpType t
 	    .band_limit = true,
 	    .state = &osc,
 	};
-	const std::array<WarperSetup, 2> warpers{WarperSetup{.type = type, .params = warper, .state = &warp},
-	                                         WarperSetup{}};
+	const std::array<WarperSetup, 2> warpers{
+	    WarperSetup{.type = type, .ratio = held(ratio), .params = warper, .state = &warp}, WarperSetup{}};
 	static analog::Scratch scratch;
 
 	// The engine's output is one sample late, which its own phase being moved on before each read cancels: from
@@ -148,8 +148,8 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 		oscillator = {.timbre = held(values[0]), .colour = held(values[1]), .shape = held(values[2])};
-		warper = {.timbre = held(values[3]), .colour = held(values[4]), .shape = held(values[5])};
-		const std::vector<float> samples = render(model, oscillator, type, warper, period, periods);
+		warper = {.timbre = held(0), .colour = held(values[4]), .shape = held(values[5])};
+		const std::vector<float> samples = render(model, oscillator, type, values[3], warper, period, periods);
 		std::printf("%s", name.c_str());
 		for (const float sample : samples) {
 			std::printf(" %.6f", sample);

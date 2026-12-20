@@ -95,7 +95,7 @@ struct VirtualAnalogControls {
 	std::array<float, 4> oscillators;
 	/// Warper 1's shape, warper 2's, osc 1's, osc 2's: 0 to 1
 	std::array<float, 4> shapes;
-	/// Warper 1's timbre (its ratio), warper 2's, warper 1's colour (its level), warper 2's
+	/// Warper 1's ratio, warper 2's, warper 1's colour (its level), warper 2's
 	std::array<float, 4> warpers;
 };
 
@@ -110,7 +110,7 @@ struct VirtualAnalogBlock {
 	/// What a shape param's final value is multiplied by for VirtualAnalogControls::shapes, in its order. 0 for an
 	/// oscillator whose core doesn't use its shape
 	std::array<float, 4> shapeScales;
-	/// The same for VirtualAnalogControls::warpers: a warper's ratio is in its timbre's
+	/// The same for VirtualAnalogControls::warpers: a warper's ratio is in its ratio's
 	std::array<float, 4> warperScales;
 };
 

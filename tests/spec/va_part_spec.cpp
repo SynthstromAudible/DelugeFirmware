@@ -99,7 +99,7 @@ void reference_pair(std::span<int64_t> out, const OscillatorSetup* setup, const 
 	std::vector<bool> wraps(n, false);
 	if (type == WarpType::FM || type == WarpType::RING) {
 		UnitState& state = *warper.state;
-		const uint32_t increment = at_ratio(pitch, warper.params.timbre.start);
+		const uint32_t increment = at_ratio(pitch, warper.ratio.start);
 		const auto coeffs = analog::FeedbackSineCore::coeffs(warper.params);
 		for (int k = 0; k < n; k++) {
 			sine[k] = state.held;
@@ -125,7 +125,7 @@ void reference_pair(std::span<int64_t> out, const OscillatorSetup* setup, const 
 	UnitState& state = *setup->state;
 	const typename C::Coeffs coeffs = C::coeffs(setup->params);
 	// Synced, the oscillator plays at the warper's ratio of the pitch, which is the master's
-	const uint32_t increment = type == WarpType::SYNC ? at_ratio(pitch, warper.params.timbre.start) : pitch;
+	const uint32_t increment = type == WarpType::SYNC ? at_ratio(pitch, warper.ratio.start) : pitch;
 	const float colour_start = std::abs(warper.params.colour.start);
 	const float colour_end = std::abs(warper.params.colour.end);
 	const std::vector<float> depth = type == WarpType::FM
@@ -286,19 +286,20 @@ void each_block(const Scenario& scenario, Units& units, F&& block) {
 		setup2.gain = ramp(0.2f * 0x1p30f, 0.25f * 0x1p30f);
 		setup2.state = &units.osc2;
 		// As FM and ring take them: a ratio, a depth moving across the block, no feedback
-		WarperSetup warper1{
-		    .type = scenario.warps[0],
-		    .params = {.timbre = ramp(1.32f, 1.32f), .colour = ramp(0.2f + t, 0.202f + t), .shape = ramp(0, 0)},
-		    .state = &units.warp1};
+		WarperSetup warper1{.type = scenario.warps[0],
+		                    .ratio = ramp(1.32f, 1.32f),
+		                    .params = {.timbre = ramp(0, 0), .colour = ramp(0.2f + t, 0.202f + t), .shape = ramp(0, 0)},
+		                    .state = &units.warp1};
 		WarperSetup warper2{.type = scenario.warps[1],
-		                    .params = {.timbre = ramp(0.87f, 0.87f), .colour = ramp(0.5f, 0.6f), .shape = ramp(0, 0)},
+		                    .ratio = ramp(0.87f, 0.87f),
+		                    .params = {.timbre = ramp(0, 0), .colour = ramp(0.5f, 0.6f), .shape = ramp(0, 0)},
 		                    .state = &units.warp2};
 		if (scenario.warps[0] == WarpType::SYNC) {
 			// The master at the note, the slave swept up from twice it (the ratio)
-			warper1.params.timbre = ramp(2.f + (3.f * t), 2.f + (3.f * (t + 0.0025f)));
+			warper1.ratio = ramp(2.f + (3.f * t), 2.f + (3.f * (t + 0.0025f)));
 		}
 		if (scenario.warps[1] == WarpType::SYNC) {
-			warper2.params.timbre = ramp(1.7f, 1.7f);
+			warper2.ratio = ramp(1.7f, 1.7f);
 		}
 		if (scenario.feedback) {
 			if ((b / 37) % 2 != 0) {
@@ -319,8 +320,8 @@ void each_block(const Scenario& scenario, Units& units, F&& block) {
 		if (scenario.deep) {
 			// Warper 1 up to 0.2 of a cycle a sample at ±2 cycles and more: its oscillator's phase swings by more than
 			// half a cycle a sample. Warper 2 slower: its oscillator's runs backwards, within what's bounded
-			warper1.params.timbre = ramp(8.f + (24.f * t), 8.f + (24.f * t));
-			warper2.params.timbre = ramp(3.1f, 3.1f);
+			warper1.ratio = ramp(8.f + (24.f * t), 8.f + (24.f * t));
+			warper2.ratio = ramp(3.1f, 3.1f);
 			warper2.params.colour = ramp(0.9f, 1.f);
 		}
 		if (scenario.fast) {
@@ -408,7 +409,8 @@ std::vector<double> ring_render(WarpType type, float depth) {
 	};
 	const std::array<WarperSetup, 2> warpers{
 	    WarperSetup{.type = type,
-	                .params = {.timbre = ramp(1.41421356f), .colour = ramp(depth), .shape = ramp(0)},
+	                .ratio = ramp(1.41421356f),
+	                .params = {.timbre = ramp(0), .colour = ramp(depth), .shape = ramp(0)},
 	                .state = &warp},
 	    WarperSetup{}};
 	std::vector<int32_t> block(64);
@@ -464,7 +466,8 @@ double synced_period_error(float ratio) {
 	};
 	const std::array<WarperSetup, 2> warpers{
 	    WarperSetup{.type = WarpType::SYNC,
-	                .params = {.timbre = ramp(ratio), .colour = ramp(0), .shape = ramp(0)},
+	                .ratio = ramp(ratio),
+	                .params = {.timbre = ramp(0), .colour = ramp(0), .shape = ramp(0)},
 	                .state = &warp},
 	    WarperSetup{}};
 	std::vector<int32_t> out;
@@ -499,7 +502,8 @@ std::vector<int32_t> play(Model model, const BlockParams& params, uint32_t incre
 	};
 	const std::array<WarperSetup, 2> warpers{
 	    WarperSetup{.type = ratio > 0.f ? WarpType::SYNC : WarpType::OFF,
-	                .params = {.timbre = {ratio, ratio}, .colour = {0, 0}, .shape = {0, 0}},
+	                .ratio = {ratio, ratio},
+	                .params = {.timbre = {0, 0}, .colour = {0, 0}, .shape = {0, 0}},
 	                .state = &warp},
 	    WarperSetup{}};
 	std::vector<int32_t> out;

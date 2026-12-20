@@ -51,8 +51,13 @@ struct OscillatorSetup {
 /// An oscillator's warper for a block. No defaults, as OscillatorSetup; value-initialised (`{}`) it's off
 struct WarperSetup {
 	WarpType type;
-	BlockParams params; ///< What they mean is its warp's to say (warps/)
-	UnitState* state;   ///< Null to leave it out
+	/// Its pitch as a ratio of its oscillator's (1 the same, 2 an octave up), ramped across the block. A warp takes it
+	/// at the block's start
+	BlockParams::Ramp ratio;
+	/// What its warp's core takes, as an oscillator's core does: timbre, colour and shape, each meaning what its warp
+	/// says (warps/). No warp reads the timbre yet
+	BlockParams params;
+	UnitState* state; ///< Null to leave it out
 };
 
 /// Whether render_part() adds to its output or overwrites it

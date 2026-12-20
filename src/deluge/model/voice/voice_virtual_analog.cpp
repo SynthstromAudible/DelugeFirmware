@@ -19,14 +19,14 @@
 /// @brief SynthMode::VIRTUAL_ANALOG's voice glue: the engine (src/dsp/fixed/osc/analog) driven from the FM mode's
 /// params. In this mode those params' menus take the engine's names (menu_item/analog_sound.h).
 ///
-/// | Unit       | timbre                      | colour                    | shape                    |
-/// |------------|-----------------------------|---------------------------|--------------------------|
-/// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index          | Osc s feedback ("Shape") |
-/// |            |                             | ("Colour": ± for the      |                          |
-/// |            |                             | square, 0 to 50 for the   |                          |
-/// |            |                             | sine)                     |                          |
-/// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")    | Mod m feedback ("Shape") |
-/// |            | its pitch                   |                           |                          |
+/// | Unit       | timbre (or a warper's ratio) | colour                    | shape                    |
+/// |------------|------------------------------|---------------------------|--------------------------|
+/// | Osc s      | Osc s PW ("Timbre", ±)       | Osc s wave index          | Osc s feedback ("Shape") |
+/// |            |                              | ("Colour": ± for the      |                          |
+/// |            |                              | square, 0 to 50 for the   |                          |
+/// |            |                              | sine)                     |                          |
+/// | Warper m   | ratio: Mod m ratio ("Ratio") | Mod m level ("Colour")    | Mod m feedback ("Shape") |
+/// |            | times its pitch; timbre: 0   |                           |                          |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
 /// - Two controls each: the saw timbre and shape (its bend), the square timbre (its width) and colour (its body), the

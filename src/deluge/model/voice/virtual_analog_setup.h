@@ -109,14 +109,17 @@ struct ParamRows {
 	storeRamps(shapeRamps[0], warpers[0].params.shape, warpers[1].params.shape);
 	storeRamps(shapeRamps[1], oscillators[0].params.shape, oscillators[1].params.shape);
 
-	// A warper's timbre is its ratio times its pitch's patching (a factor, 2^24 for none), and its colour its level
-	// (warperLevelScale()). Both are in the block's scales
+	// A warper's ratio is its ratio setting times its pitch's patching (a factor, 2^24 for none), and its colour its
+	// level (warperLevelScale()). Both are in the block's scales
 	const Argon<int32_t> warperValues{ArgonHalf<int32_t>::Load(values.warperPitches),
 	                                  ArgonHalf<int32_t>::Load(values.warperLevels)};
 	const Argon<float> warpersNow = warperValues.ConvertTo<float>() * Argon<float>::Load(block.warperScales.data());
 	const auto warperRamps = ramps(last.warpers, warpersNow);
-	storeRamps(warperRamps[0], warpers[0].params.timbre, warpers[1].params.timbre);
+	storeRamps(warperRamps[0], warpers[0].ratio, warpers[1].ratio);
 	storeRamps(warperRamps[1], warpers[0].params.colour, warpers[1].params.colour);
+	// A modulator has nothing for a warper's own timbre yet
+	warpers[0].params.timbre = {};
+	warpers[1].params.timbre = {};
 }
 
 /// Both oscillators' gains for a block into @p oscillators, ramped from the sources' amplitudes at its start (@p from)
