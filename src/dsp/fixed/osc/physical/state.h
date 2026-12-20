@@ -74,14 +74,18 @@ inline constexpr size_t kMinWideStringPeriod = 9;
 ///
 /// The comb keeps the samples it needs from earlier blocks kCombOffset ahead of where the string writes
 /// (comb_excitation()). These bounds are separate from the string's ring guards.
-/// - kCombMaxDelay keeps the comb's writes ahead of samples the string has yet to read. A strike position's delay is
-///   capped at it too.
-/// - kCombMaxPeriod keeps the comb's history away from ring samples the taps have yet to read. The history reaches
-///   kCombOffset + kMaxBlock (128) + 3 ahead of where the string writes. The taps reach a period + 2 back. So
-///   kCombOffset + kCombMaxPeriod + 134 < kStringLength keeps them apart. 1240 is the largest multiple of 8 that allows
-///   (35.6 Hz).
-/// - kCombClearPeriod: after the comb stops, ResonatorState::since_comb keeps the period below kCombClearPeriod +
-///   since_comb. That keeps the comb's old history out of the taps until the string has written past it.
+/// - kCombMaxDelay keeps the comb's history reads and its priming clear at least 8 ahead of where the string writes.
+///   That is past the up to 7 samples (write to write + 6) that the string's eight-wide loop wrote beyond its last
+///   block's end. A strike position's delay is capped at it too.
+/// - kCombMaxPeriod keeps the comb's history away from ring samples the taps read or clear_unwritten() zeroes. The
+///   history reaches at most kCombOffset + kMaxBlock − 1 = 767 ahead of where the string writes. While a comb runs,
+///   the taps' whole period is at most kCombMaxPeriod, or kCombMaxPeriod + 4 (kMaxGlideWholes) on a glide's runs. The
+///   taps reach that period + 2 back, and clear_unwritten() a period + 3. So the sum to keep apart is 767 + 1244 + 3 =
+///   kCombOffset + kCombMaxPeriod + 134, which must stay below kStringLength. 1240 is the largest multiple of 8 that
+///   allows (35.6 Hz).
+/// - kCombClearPeriod: after the comb stops, render_source() (part.cpp) holds the period to at most
+///   kCombClearPeriod − 1 + ResonatorState::since_comb, and plan_glide() takes the same bound. That keeps the comb's
+///   old history out of the taps until the string has written past it.
 inline constexpr uint32_t kCombOffset = 640;
 inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
 inline constexpr uint32_t kCombMaxPeriod = 1240;

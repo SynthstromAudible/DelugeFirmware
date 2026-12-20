@@ -119,8 +119,11 @@ inline constexpr float kStringStretchLevel = 0.006f;
 /// Why period + 3 is enough: lane 0 of the block's first vector reads from period − 1 to period + 2 back. Every later
 /// lane and vector reads nearer samples, or samples this block has written.
 ///
-/// Why it can't reach live samples: reach is at most kMaxStringPeriod + 3, short of the ring. While a comb runs the
-/// period is at most kCombMaxPeriod, which keeps it short of the comb's history kCombOffset ahead.
+/// Why it can't reach live samples: reach is at most kMaxStringPeriod + 3, short of the ring. While a comb runs, the
+/// whole period is at most kCombMaxPeriod, or kCombMaxPeriod + kMaxGlideWholes on a glide's runs (part.cpp). So reach
+/// is at most 1247, and the clear starts 2016 − 1247 = 769 ahead of write. The comb's history reaches at most
+/// kCombOffset + kMaxBlock − 1 = 767 ahead. That leaves one sample between them. Nothing asserts that margin
+/// directly: state.h's static_assert on kCombMaxPeriod covers it only while kMaxGlideWholes is 4 and kMaxBlock 128.
 inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) {
 	static_assert(kMaxStringPeriod + 3 < kStringLength);
 	if (reach <= state.clean) [[likely]] {
@@ -227,7 +230,8 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 /// the 8th 22; at 0.1 a third of that, at 0.2 over twice; at 0.5, 41, 81 and 113
 inline constexpr float kMaxStringStiffness = 0.5f;
 
-/// The longest loop that stiff_loop() fits a single allpass to: C3's, 44100 / 130.81 Hz samples.
+/// The longest loop whose first allpass stiff_loop() works out from the loop's own pitch: 44100 / 130.81 samples (C3,
+/// 130.81 Hz). Longer loops keep C3's first allpass and add a second.
 ///
 /// One allpass bends a string's partials sharp up to a point. Above that point it spaces them evenly again, as a
 /// harmonic series of their own. From C3 up, that point falls among the partials the ear hears apart. On a lower note
@@ -256,8 +260,9 @@ struct StiffLoop {
 /// @param loop The loop's period in samples, legal (legal_string_period()).
 /// @param stiffness 0 to kMaxStringStiffness.
 ///
-/// The allpass is y = a·x + x₋₁ − a·y₋₁. Let K = (1 − a) / (1 + a). If K is over 1, the allpass delays a frequency ω
-/// by 2·atan(K·tan(ω/2)) / ω samples. That is K samples at 0 Hz, falling towards 1 at Nyquist.
+/// The allpass is y = a·x + x₋₁ − a·y₋₁. Let K = (1 − a) / (1 + a). The allpass delays a frequency ω by
+/// 2·atan(K·tan(ω/2)) / ω samples. That is K samples at 0 Hz and 1 at Nyquist, so with K over 1 the delay falls as the
+/// frequency rises.
 ///
 /// Choosing K = stiffness / tan(π / loop) delays the fundamental by 2·atan(stiffness) / ω. Harmonic k's delay depends
 /// on K·tan(k·ω/2), which is about k·stiffness at any pitch. So the overtones are the same number of cents sharp at
@@ -268,7 +273,8 @@ struct StiffLoop {
 ///   nearer than kMinStringPeriod.
 /// - Where that limit or the stiffness leaves K at 1 or less, which happens on the top notes, there is no allpass.
 /// - On loops longer than kStiffestLoop, K stays at kStiffestLoop's. A second allpass takes the rest of
-///   stiffness / tan(π / loop), within what is left of the limit. From kStiffestLoop's pitch up there is no second.
+///   stiffness / tan(π / loop), within what is left of the limit. It exists only if that rest is over 1, so from
+///   kStiffestLoop's pitch up there is no second.
 ///
 /// Returns the taps' period, which is the loop less both allpasses' delay at the fundamental, and each allpass's
 /// coefficient, 0 for none.

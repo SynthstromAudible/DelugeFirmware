@@ -26,7 +26,7 @@
 /// In SynthMode::PHYSICAL the osc type menu chooses a source's exciter. Each exciter is stored as one of the osc types.
 namespace deluge::model::voice {
 
-/// The physical engine's exciters, in its own order (voice_physical.cpp static_asserts that they match)
+/// The physical engine's exciters. voice_physical.cpp static_asserts that they match the engine's exciter order.
 enum class PhysicalExciterKind : uint8_t { PLUCK, STRIKE, NOISE };
 
 /// One osc type and the exciter it plays as
