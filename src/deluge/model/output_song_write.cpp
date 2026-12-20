@@ -140,8 +140,19 @@ PLACE_SDRAM_TEXT void Output::SongWrite::makeHeldEditsFor(TimelineCounter const*
 }
 
 PLACE_SDRAM_TEXT void Output::SongWrite::addArrangementOnlyClip(Song* song, Clip* clip) {
-	int32_t index = (writing_song == song) ? song->arrangementOnlyClips.getNumElements() : 0;
-	if (song->arrangementOnlyClips.insertClipAtIndex(clip, index) == Error::NONE) {
+	if (writing_song != song) {
+		song->arrangementOnlyClips.insertClipAtIndex(clip, 0);
+		return;
+	}
+	// It goes last, taking the index after those of the Clips which are written, as ones with no instance take none.
+	int32_t num_existing = song->arrangementOnlyClips.getNumElements();
+	uint32_t index = 0;
+	for (int32_t c = 0; c < num_existing; ++c) {
+		if (song->arrangementOnlyClips.getClipAtIndex(c)->indexForSaving != Clip::kNotSaved) {
+			++index;
+		}
+	}
+	if (song->arrangementOnlyClips.insertClipAtIndex(clip, num_existing) == Error::NONE) {
 		clip->indexForSaving = index;
 	}
 }

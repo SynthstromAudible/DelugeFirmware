@@ -207,6 +207,9 @@ public:
 
 	uint32_t indexForSaving; // For use only while saving song
 
+	// indexForSaving of an arrangement-only Clip with no ClipInstance, which isn't written, so takes no index
+	static constexpr uint32_t kNotSaved = 0x7FFFFFFF;
+
 	LaunchStyle launchStyle;
 	int64_t fillEventAtTickCount;
 	bool overdubsShouldCloneOutput;

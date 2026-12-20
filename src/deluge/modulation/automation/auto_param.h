@@ -86,8 +86,10 @@ public:
 	// a value clamped to the parameter's range would lose.
 	void holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack,
 	                        RegionInterpolation interpolation = {});
+	// Whether the node either side of pos, the one before it (left) or the one after, ramps: false with no nodes.
+	[[nodiscard]] bool isNodeInterpolatedBeside(int32_t pos, bool left) const;
 	// liveOffset, if given, is the whole offset the live value takes if the write sets it, e.g. when value is it
-	// clamped. interpolation is the region's edges': only the automation editor asks for it.
+	// clamped. interpolation is the region's edges': only a step's write asks for it (ParamCollection::setStepValue()).
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, ModelStackWithAutoParam const* modelStack,
 	                       ActionType actionType = ActionType::NOTE_EDIT, int64_t const* liveOffset = nullptr,
 	                       RegionInterpolation interpolation = {});
@@ -126,6 +128,9 @@ public:
 	                 bool pingpongingGenerally);
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithAutoParam const* modelStack);
+	/// Copies the nodes in [pos, pos + regionLength), wrapping at loopLength, into record for insertStolenNodes(),
+	/// leaving this param unchanged. The caller owns record's nodes. False if there was no memory for them.
+	bool copyNodes(int32_t pos, int32_t regionLength, int32_t loopLength, StolenParamNodes* record);
 	void stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength, int32_t loopLength,
 	                Action* action, StolenParamNodes* stolenNodeRecord = nullptr);
 	void insertStolenNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,
@@ -133,6 +138,9 @@ public:
 	void moveRegionHorizontally(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length, int32_t offset,
 	                            int32_t lengthBeforeLoop, Action* action);
 	void deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length);
+	// Clears a region to 0, as a note placed clears its expression up to the next note: a region covering the whole
+	// loop leaves the parameter unautomated, at 0, where setValueForRegion() would automate it.
+	void clearRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack);
 	int32_t homogenizeRegion(ModelStackWithAutoParam const* modelStack, int32_t startPos, int32_t length,
 	                         int32_t startValue, bool interpolateLeftNode, bool interpolateRightNode,
 	                         int32_t effectiveLength, bool reversed, int32_t posAtWhichClipWillCut = 2147483647);
@@ -160,6 +168,13 @@ public:
 	void testSequentiality(const char* code) { nodes.testSequentiality(code); }
 
 private:
+	struct NodeRegion {
+		int32_t firstI;
+		int32_t numBeforeWrap;
+		int32_t numAfterWrap;
+	};
+	NodeRegion findNodeRegion(int32_t pos, int32_t regionLength, int32_t loopLength);
+	bool copyNodeRegion(NodeRegion region, int32_t pos, int32_t loopLength, StolenParamNodes* record);
 	// Sets the value a live input or an expression's reset gives the parameter. Only its own resolved render value
 	// changes, so the other parameters and collections, e.g. of other playing tracks, keep theirs.
 	void setLiveValue(int32_t value, ModelStackWithAutoParam const* modelStack);

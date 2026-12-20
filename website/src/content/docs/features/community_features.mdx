@@ -164,8 +164,10 @@ Here is a list of general improvements that have been made, ordered from newest 
 
 - (#837) <Badge text="c1.1" variant="tip" /> `MIDI control over transpose / scale.`
   - Set the external MIDI input in `Settings > MIDI > Learn > Transpose > Channel`. Turn SELECT to choose a channel or MPE zone, or hold LEARN and send a note or CC from the controller.
-  - Accessed internally from a MIDI clip. Turn the channel to the end of the list past the MPE zones to 'Transpose'.
-    Notes in this clip now alter the transposition of the song.
+  - Accessed internally from a MIDI clip. Press SELECT in the clip and tick `ACTIONS > TRANSPOSE`. Notes in this clip
+    now alter the transposition of the song. - <Badge text="c1.4" variant="tip" /> (#5356) Transpose is no longer in the MIDI channel list, so turning SELECT can't
+    route a clip to transpose by accident. Turning SELECT in a transpose clip doesn't change its channel; untick
+    `ACTIONS > TRANSPOSE` to send it to a MIDI channel again.
   - Clips not in scale mode are unaffected (similar to the existing transpose behaviour from the encoders).
   - Choose In-Key or Chromatic in `Settings > MIDI > Learn > Transpose > Mode`.
     - When set to `in-scale mode`:
@@ -1245,6 +1247,15 @@ For a detailed description of this feature, please refer to the feature document
   - A scale change or in-key transposition that moves notes between rows or merges rows makes everything done
     before it impossible to undo or redo.
 
+### 4.4.4 - Freeze Arpeggiator <Badge text="c1.4" variant="tip" />
+
+- Turns what the arpeggiator of a `SYNTH`, `MIDI` or `CV` clip, or the `KIT ARPEGGIATOR` of a `KIT` clip, plays into
+  the notes of the clip, and switches the arpeggiator off. A long clip can take a moment, and it can be undone
+  with :key[Undo].
+  - `FREEZE` is at the end of the arpeggiator `PATTERN` menu, and asks for confirmation.
+- See [Arpeggiator Documentation](/features/arpeggiator) (`Freezing the Arpeggiator`) for details.
+- Can be disabled in the [Community Features Menu](#5-community-features-menu-aka-runtime-settings) (`Arp Freeze (FREZ)`).
+
 ## 4.5 - Instrument Clip View - Synth/Kit Clip Features
 
 ### 4.5.1 - Mod Matrix
@@ -1311,6 +1322,13 @@ For a detailed description of this feature, please refer to the feature document
   sample plus up to 3 alternates, played in rotation each time the zone is triggered - the classic
   multi-sample-per-pad workflow known from MPC-style samplers, useful for removing the "machine gun" effect on
   repeated drum hits.
+- (#XXXX) Loading a whole folder now groups each sound's takes into one row or zone. Files whose names match once
+  a take tag (`rr`, `var`, `vari` or `variation` and a number, e.g. `Snare_rr1.wav`, `Snare_rr2.wav`) or a velocity
+  tag (`vel` or `velocity` and 1-127, e.g. `Snare_vel40.wav`, `Snare_vel100.wav`) is taken out become its variants:
+  - In a kit, `LOAD ALL` puts each drum's takes into one row, named after the drum.
+  - In a synth, `MULTISAMPLES` puts a sound's takes into one zone, even when pitch detection hears them on
+    different notes.
+  - Takes that all have velocity tags become velocity layers. Files without tags load as before.
 - For a detailed description of this feature, please refer to the feature documentation:
   [Round-Robin Sample Variants Documentation](/features/round_robin_sample_variants)
 
@@ -1354,8 +1372,10 @@ For a detailed description of this feature, please refer to the feature document
     parameter starting from the locked value.
   - Settings that each note plays with can be locked: oscillator and FM levels and pitch, pulse width, etc. Settings shared by
     the whole sound (e.g. reverb, delay, mod FX, LFO 1 / LFO 3 rate, the arpeggiator rate, EQ, bitcrush), patch cable
-    depths and MIDI CCs can't be locked. Turning one of those while holding notes adds step automation instead. The first
-    time this happens on a press, OLED shows `NOT LOCKABLE: AUTO`, then `AUTO <param>`.
+    depths and MIDI CCs can't be locked. Turning one of those while holding notes adds automation over the held notes
+    instead, from each note's start to its end. A pad showing several notes (zoomed out) sets it from the first one's
+    start to the last one's end. The automation either side keeps its shape, as when you press a step in the
+    automation view. The first time this happens on a press, OLED shows `NOT LOCKABLE: AUTO`, then `AUTO <param>`.
   - Notes with locks are drawn white in the grid so they're easy to spot.
   - To see, change or remove a note's locks, open the note editor menu (hold the note and press :key[Select]) and go
     to `PARAM LOCKS` (on OLED, on the menu's second page). It lists every lock on the note with its value. Press :key[Select] on a lock to
@@ -1484,6 +1504,10 @@ For a detailed description of this feature, please refer to the feature document
   confirmation message will appear: "DELETE UNUSED ROWS". This command is not executed if there are no notes at all in
   the kit.
   - This feature is `ON` by default and can be set to `ON` or `OFF` via `SETTINGS > COMMUNITY FEATURES > DELETE UNUSED KIT ROWS`.
+
+### 4.6.5 - Freeze Kit Arpeggiator <Badge text="c1.4" variant="tip" />
+
+- The `KIT ARPEGGIATOR` can be frozen into the kit rows. See section 4.4.4 - Freeze Arpeggiator.
 
 ## 4.7 Instrument Clip View - Midi Clip Features
 
@@ -1667,6 +1691,9 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - `Off` disables the coloured shortcut overlay.
   - `On - Menu only (MENU)` (default) shows it while holding Shift in a sound editing menu.
   - `On - Menu + Clip (FULL)` also shows it while holding Shift in instrument and audio clip views.
+- `Arp Freeze (FREZ)` <Badge text="c1.4" variant="tip" />
+  - When On (default), `FREEZE` is on the arpeggiator `PATTERN` menu of synth, MIDI, CV and kit clips. See section
+    4.4.4 - Freeze Arpeggiator.
 - `LCXL Mute/Solo LEDs (LCXL)` <Badge text="c1.4" variant="tip" />
   - When On, the Deluge lights the mute and solo buttons of a Novation Launch Control XL (MK2) for the MIDI Follow
     track channels Track 1 to Track 8 that are set, by sending it SysEx on USB MIDI port 3. Off by default.

@@ -127,6 +127,26 @@ PLACE_SDRAM_TEXT bool ParamCollection::holdRegionValue(ModelStackWithAutoParam* 
 	return findParamAgain(modelStack);
 }
 
+bool ParamCollection::setStepValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t width, int32_t value,
+                                   int32_t loopLength) {
+	// The nodes either side of the step, if they ramp, would ramp to the step's new value: they're written again at
+	// their values with their interpolation, so only the step changes.
+	const RegionInterpolation around{.before = modelStack->autoParam->isNodeInterpolatedBeside(pos, true),
+	                                 .after = modelStack->autoParam->isNodeInterpolatedBeside(pos, false)};
+	// Each keeps the whole of its value, which may lie past the parameter's range.
+	const int32_t left = static_cast<int32_t>(pos) - kParamNodeWidth;
+	if (left >= 0 && !holdRegionValue(modelStack, left, kParamNodeWidth, around)) {
+		return false;
+	}
+	const int32_t right = static_cast<int32_t>(pos) + kParamNodeWidth;
+	if (right < loopLength && !holdRegionValue(modelStack, right, kParamNodeWidth, around)) {
+		return false;
+	}
+	// Nothing after the write uses the parameter, which the write may have moved.
+	setRegionValue(modelStack, pos, width, value);
+	return true;
+}
+
 int32_t ParamCollection::getValueForControl(ModelStackWithParamId const* modelStack) {
 	return getValueForControl(modelStack->paramId, modelStack);
 }
@@ -207,12 +227,8 @@ PLACE_SDRAM_TEXT bool ParamCollection::setValueFromControl(int32_t value, ModelS
 	if (layer == ControlLayer::CLIP && !absolute && clip != nullptr && value == clip->getValue()) {
 		return true;
 	}
-	auto* param_stack = getAutoParamFromId(modelStack->addAutoParam(nullptr), true);
-	if (param_stack->autoParam == nullptr) {
-		// A route the edit would create needs a free cable slot, and anything it creates memory.
-		bool full = getParamKind() == Kind::PATCH_CABLE
-		            && static_cast<PatchCableSet*>(this)->numPatchCables >= kMaxNumPatchCables;
-		display->displayError(full ? Error::TOO_MANY_PATCH_CABLES : Error::INSUFFICIENT_RAM);
+	auto* param_stack = autoParamToWrite(modelStack);
+	if (param_stack == nullptr) {
 		return false;
 	}
 	// A route or MIDI CC the edit has just created has its clip value now, which its undo record keeps with the
@@ -238,6 +254,41 @@ PLACE_SDRAM_TEXT bool ParamCollection::setValueFromControl(int32_t value, ModelS
 	}
 	notifyParamModifiedInSomeWay(param_stack, old_value, false, automated, automated);
 	return true;
+}
+
+PLACE_SDRAM_TEXT bool ParamCollection::setStepFromControl(int32_t value, ModelStackWithParamId const* modelStack,
+                                                          uint32_t pos, uint32_t width, uint32_t rowLength) {
+	auto* param_stack = autoParamToWrite(modelStack);
+	if (param_stack == nullptr) {
+		return false;
+	}
+	// A note held on a row longer than its clip can start past the end of the clip's automation, which has nothing
+	// there.
+	const auto loop_length = static_cast<uint32_t>(param_stack->getLoopLength());
+	if (pos >= loop_length || width == 0) {
+		return true;
+	}
+	// Notes running past their row's end carry on at its start, as the region does round automation which loops with
+	// the row. Automation looping at another length, as a clip's on a row longer than it, plays its start with
+	// another part of the row, so the region stops at its end.
+	if (rowLength != loop_length) {
+		width = std::min(width, loop_length - pos);
+	}
+	setStepValue(param_stack, pos, width, value, static_cast<int32_t>(loop_length));
+	return true;
+}
+
+ModelStackWithAutoParam* ParamCollection::autoParamToWrite(ModelStackWithParamId const* modelStack) {
+	using namespace deluge::modulation::params;
+	auto* param_stack = getAutoParamFromId(modelStack->addAutoParam(nullptr), true);
+	if (param_stack->autoParam == nullptr) {
+		// A route the edit would create needs a free cable slot, and anything it creates memory.
+		bool full = getParamKind() == Kind::PATCH_CABLE
+		            && static_cast<PatchCableSet*>(this)->numPatchCables >= kMaxNumPatchCables;
+		display->displayError(full ? Error::TOO_MANY_PATCH_CABLES : Error::INSUFFICIENT_RAM);
+		return nullptr;
+	}
+	return param_stack;
 }
 
 void ParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,

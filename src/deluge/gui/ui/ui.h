@@ -128,6 +128,9 @@ public:
 	/// \return \c nullptr if the view is not a TimelineView, otherwise \c this cast to a TimelineView
 	virtual TimelineView* toTimelineView() { return nullptr; }
 
+	/// Whether this UI is a Browser, which keeps its folder listing in Browser's shared static state
+	virtual bool isBrowser() { return false; }
+
 	virtual void scrollFinished() {}
 	virtual bool pcReceivedForMidiLearn(MIDICable& fromCable, int32_t channel, int32_t program) { return false; }
 
@@ -195,6 +198,8 @@ void changeRootUI(UI* newUI);
 bool changeUISideways(UI* newUI);
 bool changeUIAtLevel(UI* newUI, int32_t level);
 bool isUIOpen(UI* ui);
+/// Whether any Browser is anywhere in the UI stack, so Browser's shared file list belongs to it
+bool isAnyBrowserOpen();
 /// The UI whose pads are showing in column x (the topmost one that draws that part of the grid)
 UI* getUIShowingColumn(int32_t x);
 void setRootUILowLevel(UI* newUI);
@@ -241,6 +246,7 @@ using deluge::gui::getRootUI;
 using deluge::gui::getUIGreyoutColsAndRows;
 using deluge::gui::getUIShowingColumn;
 using deluge::gui::getUIUpOneLevel;
+using deluge::gui::isAnyBrowserOpen;
 using deluge::gui::isNoUIModeActive;
 using deluge::gui::isUIModeActive;
 using deluge::gui::isUIModeActiveExclusively;

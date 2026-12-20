@@ -24,6 +24,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/note_clipboard.h"
 #include "gui/views/performance_view.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
@@ -775,6 +776,11 @@ ActionResult SoundEditor::buttonAction(deluge::hid::Button b, bool on, bool inCa
 		}
 	}
 
+	// Note-editor Learn arms pad copying; it is not parameter MIDI learn.
+	else if (b == LEARN && inNoteEditor()) {
+		return instrumentClipView.handleNoteEditorButtonAction(b, on, inCardRoutine);
+	}
+
 	// MIDI learn button
 	else if (b == LEARN) {
 		if (inCardRoutine) {
@@ -1039,6 +1045,7 @@ ActionResult SoundEditor::exitCompletely() {
 		if (getCurrentMenuItem() == &noteParamLockValueMenu) {
 			noteParamLockValueMenu.commit();
 		}
+		deluge::gui::noteClipboard.exitEditor();
 		instrumentClipView.exitNoteEditor();
 		// refresh grid to potentially unhighlight edited notes
 		uiNeedsRendering(this, 0xFFFFFFFF, 0);
@@ -1427,6 +1434,9 @@ void SoundEditor::selectEncoderAction(int8_t offset) {
 		}
 
 		item->selectEncoderAction(item->isSubmenu() ? offset : scaledOffset);
+		if (inNoteEditor()) {
+			deluge::gui::noteClipboard.syncPasteItem(); // Show or hide the paste preview for the newly highlighted item
+		}
 
 		if (currentSound) {
 			if (getCurrentMenuItem()->selectEncoderActionEditsInstrument()) {

@@ -259,6 +259,11 @@ uint8_t buttonsAndPadsTaskPriority = 0;
 /// Sends a pad or button edge on to the UI. velocity: 0 for a release; for a press, USE_DEFAULT_VELOCITY or what it
 /// was measured at.
 ActionResult sendPadOrButton(PIC::Response value, int32_t velocity) {
+	// During boot, SPI flash and SD waits run routineForSD(), which reads the PIC, before setupBlankSong() opens the
+	// first UI. A pad or button edge then would call through a null UI, so hold it until the main loop.
+	if (getCurrentUI() == nullptr) {
+		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+	}
 	if (Pad::isPad(util::to_underlying(value))) {
 		auto p = Pad(util::to_underlying(value));
 		/* while this function takes an int32_t for velocity, 255 indicates to the downstream audition pad

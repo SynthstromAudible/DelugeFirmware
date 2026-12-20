@@ -3,6 +3,7 @@
 #include "gui/menu_item/active_scales.h"
 #include "gui/menu_item/arpeggiator/arp_unpatched_param.h"
 #include "gui/menu_item/arpeggiator/chord_type.h"
+#include "gui/menu_item/arpeggiator/freeze.h"
 #include "gui/menu_item/arpeggiator/include_in_kit_arp.h"
 #include "gui/menu_item/arpeggiator/midi_cv/gate.h"
 #include "gui/menu_item/arpeggiator/midi_cv/rate.h"
@@ -138,11 +139,13 @@
 #include "gui/menu_item/modulator/warp_type.h"
 #include "gui/menu_item/monitor/mode.h"
 #include "gui/menu_item/mpe/direction_selector.h"
+#include "gui/menu_item/note/clipboard.h"
 #include "gui/menu_item/note/fill.h"
 #include "gui/menu_item/note/iterance_divisor.h"
 #include "gui/menu_item/note/iterance_preset.h"
 #include "gui/menu_item/note/iterance_step_toggle.h"
 #include "gui/menu_item/note/param_locks.h"
+#include "gui/menu_item/note/placement.h"
 #include "gui/menu_item/note/probability.h"
 #include "gui/menu_item/note/velocity.h"
 #include "gui/menu_item/note_row/fill.h"
@@ -464,6 +467,9 @@ HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
                                // Reverse
                                &reverseProbabilityMenu}};
 
+// Arp: Freeze
+arpeggiator::Freeze arp_freeze_menu{STRING_FOR_FREEZE};
+
 // Arp: Basic
 HorizontalMenu arpBasicMenu{
     STRING_FOR_BASIC, STRING_FOR_ARP_BASIC_MENU_TITLE, {&arpPresetModeMenu, &arpGateMenu, &arpSyncMenu, &arpRateMenu}};
@@ -482,7 +488,9 @@ HorizontalMenu arpPatternMenu{STRING_FOR_PATTERN,
                                &arpNoteModeMenuForDrums, &arpChordSimulatorMenuKit,
                                // Note and rhythm settings
                                &arpRhythmMenu, &arpRhythmMenuMIDIOrCV, &arpSequenceLengthMenu,
-                               &arpSequenceLengthMenuMIDIOrCV}};
+                               &arpSequenceLengthMenuMIDIOrCV,
+                               // Freeze
+                               &arp_freeze_menu}};
 
 HorizontalMenuGroup arpMenuGroup{{&arpBasicMenu, &arpPatternMenu}};
 HorizontalMenuGroup arpMenuGroupKit{{&arpBasicMenuKit, &arpPatternMenu}};
@@ -1784,6 +1792,27 @@ menu_item::note::Fill noteFillMenu{STRING_FOR_NOTE_EDITOR_FILL};
 menu_item::note::ParamLocks noteParamLocksMenu{STRING_FOR_NOTE_EDITOR_PARAM_LOCKS};
 menu_item::note::ParamLockValue noteParamLockValueMenu{STRING_FOR_NOTE_EDITOR_PARAM_LOCKS};
 
+using NotePlacement = menu_item::note::Placement;
+PLACE_SDRAM_BSS NotePlacement notePositionMenu{STRING_FOR_NOTE_POSITION, STRING_FOR_NOTE_EDITOR_POSITION,
+                                               NotePlacement::Kind::POSITION};
+PLACE_SDRAM_BSS NotePlacement noteLengthMenu{STRING_FOR_NOTE_LENGTH, STRING_FOR_NOTE_EDITOR_LENGTH,
+                                             NotePlacement::Kind::LENGTH};
+PLACE_SDRAM_BSS NotePlacement noteNudgeMenu{STRING_FOR_NOTE_NUDGE, STRING_FOR_NOTE_EDITOR_NUDGE,
+                                            NotePlacement::Kind::NUDGE};
+PLACE_SDRAM_BSS NotePlacement noteRepeatsMenu{STRING_FOR_NOTE_REPEATS, STRING_FOR_NOTE_EDITOR_REPEATS,
+                                              NotePlacement::Kind::REPEATS};
+PLACE_SDRAM_BSS NotePlacement notePitchMenu{STRING_FOR_NOTE_PITCH, STRING_FOR_NOTE_EDITOR_PITCH,
+                                            NotePlacement::Kind::PITCH};
+
+using NoteClipboardMenu = menu_item::note::Clipboard;
+PLACE_SDRAM_BSS NoteClipboardMenu noteCutMenu{STRING_FOR_CUT, NoteClipboardMenu::Operation::CUT};
+PLACE_SDRAM_BSS NoteClipboardMenu noteCopyMenu{STRING_FOR_NOTE_COPY, NoteClipboardMenu::Operation::COPY};
+PLACE_SDRAM_BSS NoteClipboardMenu notePasteFirmlyMenu{STRING_FOR_NOTE_PASTE_FIRMLY,
+                                                      NoteClipboardMenu::Operation::PASTE_FIRMLY};
+PLACE_SDRAM_BSS NoteClipboardMenu notePasteGentlyMenu{STRING_FOR_NOTE_PASTE_GENTLY,
+                                                      NoteClipboardMenu::Operation::PASTE_GENTLY};
+PLACE_SDRAM_BSS NoteClipboardMenu noteDeleteMenu{STRING_FOR_DELETE, NoteClipboardMenu::Operation::DELETE};
+
 // Root menu for Note Editor
 HorizontalMenu noteEditorRootMenu{STRING_FOR_NOTE_EDITOR,
                                   {
@@ -1791,8 +1820,19 @@ HorizontalMenu noteEditorRootMenu{STRING_FOR_NOTE_EDITOR,
                                       &noteProbabilityMenu,
                                       &noteIteranceMenu,
                                       &noteFillMenu,
+                                      &notePitchMenu,
                                       &noteParamLocksMenu,
-                                  }};
+                                      &notePositionMenu,
+                                      &noteNudgeMenu,
+                                      &noteRepeatsMenu,
+                                      &noteLengthMenu,
+                                      &noteCutMenu,
+                                      &noteCopyMenu,
+                                      &notePasteFirmlyMenu,
+                                      &notePasteGentlyMenu,
+                                      &noteDeleteMenu,
+                                  },
+                                  HorizontalMenu::FIXED};
 
 menu_item::note_row::IteranceDivisor noteRowCustomIteranceDivisor{STRING_FOR_ITERANCE_DIVISOR};
 menu_item::note_row::IteranceStepToggle noteRowCustomIteranceStep1{STRING_FOR_ITERATION_STEP_1,
@@ -1851,12 +1891,15 @@ menu_item::midi::ProgramSubMenu midiProgramMenu{STRING_FOR_MIDI_PROGRAM_MENU_TIT
                                                 2};
 
 // Root menu for MIDI / CV
+midi::RouteToTranspose midiRouteToTransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_TRANSPOSE};
+
 Submenu soundEditorRootActionsMenuMIDIOrCV{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
         &reset_param_values_menu,
         &track_link_menu,
+        &midiRouteToTransposeMenu,
     },
 };
 

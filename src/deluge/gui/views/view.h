@@ -50,6 +50,13 @@ class RootUI;
 // (Is that still a good description? This class is a bit of a mishmash of poorly organised code, sorry.)
 
 /// Assorted utilities for manging the user interface.
+/// What navigateThroughPresetsForInstrumentClip() may do with a MIDI clip's routing to transpose (#5356)
+enum class TransposeRouting : uint8_t {
+	KEEP,  ///< SELECT: never route to transpose, and leave a clip that's routed there alone
+	LEAVE, ///< Route the clip back to a MIDI channel, as SELECT turned right would
+	ENTER, ///< Route the clip to transpose, if the same rules as for a channel allow it
+};
+
 class View {
 public:
 	View();
@@ -82,7 +89,7 @@ public:
 	void cycleThroughReverbPresets();
 	char const* getReverbPresetDisplayName(int32_t preset);
 	int32_t getCurrentReverbPreset();
-	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0, int32_t noteRowId = 0);
+	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0, int32_t noteRowId = 0, uint32_t rowLength = 0);
 	// Called for every automated parameter value change during playback, from the audio routine. It only
 	// records a change to a parameter which may be on display; the UI routine then starts the display and
 	// MIDI feedback timers (see handleParamAutomationNotice()), so no GUI code runs on the audio path.
@@ -95,6 +102,10 @@ public:
 			paramAutomationNotice_ |= kParamNoticeSoundEditor | mod_levels;
 		}
 	}
+	// Playback started: the gold knobs' indicators show the values playing (setKnobIndicatorLevels()), which nothing
+	// playing may change to show them, e.g. automation of one value the whole clip. The UI timer shows them, as an
+	// automation change.
+	void notifyPlaybackStarted() { notifyParamAutomationOccurred(activeModControllableModelStack.paramManager); }
 	// From the UI routine.
 	void handleParamAutomationNotice() {
 		if (paramAutomationNotice_ != 0) {
@@ -107,7 +118,10 @@ public:
 	void displayOutputName(Output* output, bool doBlink = true, Clip* clip = nullptr);
 	void instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrument* newInstrument);
 	void navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWithTimelineCounter* modelStack,
-	                                             bool doBlink = false);
+	                                             bool doBlink = false,
+	                                             TransposeRouting transposeRouting = TransposeRouting::KEEP);
+	/// Routes a MIDI clip to transpose or back to a MIDI channel, for its Actions menu. Returns whether it changed.
+	bool setClipRoutedToTranspose(ModelStackWithTimelineCounter* modelStack, bool on);
 	void navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* clip, bool doBlink = false);
 	bool changeOutputType(OutputType newOutputType, ModelStackWithTimelineCounter* modelStack, bool doBlink = false);
 	void drawOutputNameFromDetails(OutputType outputType, int32_t slot, int32_t subSlot, char const* name,
@@ -164,6 +178,8 @@ public:
 	// to first check that the TimelineCounter you're thinking of setting some automation on
 	// == activeModControllableTimelineCounter
 	uint32_t modLength;
+	// The length of the row the held notes are on, round whose end their region wraps to its start
+	uint32_t modRowLength;
 
 	int32_t calculateKnobPosForDisplay(deluge::modulation::params::Kind kind, int32_t paramID, int32_t knobPos);
 	/// What a knob turn on held note pads is doing to the param, shown in the value popup

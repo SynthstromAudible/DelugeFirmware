@@ -1048,6 +1048,7 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 
 	int32_t modPos = 0;
 	int32_t modLength = 0;
+	uint32_t modRowLength = 0;
 	bool isStepEditing = false;
 
 	if (modelStackWithTimelineCounter.timelineCounterIsSet()) {
@@ -1058,6 +1059,7 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 		if (view.modLength && timelineCounter == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 			modPos = view.modPos;
 			modLength = view.modLength;
+			modRowLength = view.modRowLength;
 			isStepEditing = true;
 		}
 
@@ -1116,8 +1118,9 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 				instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 			}
 			else if (isStepEditing) {
-				modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-				                                                          modLength);
+				modelStackWithParam->paramCollection->setStepFromControl(
+				    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength),
+				    modRowLength);
 			}
 			else {
 				modelStackWithParam->paramCollection->setValueFromFollow(newValue, modelStackWithParam);

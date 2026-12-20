@@ -141,8 +141,11 @@ bool AudioOutput::renderGlobalEffectableForClip(ModelStackWithTimelineCounter* m
                                                 int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
                                                 bool isClipActive, int32_t amplitudeAtStart, int32_t amplitudeAtEnd) {
 	bool rendered = false;
-	// audio outputs can have an activeClip while being muted
-	if (isClipActive) {
+	// audio outputs can have an activeClip while being muted. But a Clip that's just stopped keeps rendering until the
+	// fast release AudioClip::expectNoFurtherTicks() started has faded it out - otherwise stopping it would cut its
+	// waveform dead, with a click
+	bool fadingOut = activeClip != nullptr && envelope.state == EnvelopeStage::FAST_RELEASE;
+	if (isClipActive || fadingOut) {
 		auto& activeAudioClip = static_cast<AudioClip&>(*activeClip);
 		if (activeAudioClip.voiceSample) {
 
@@ -156,13 +159,13 @@ renderEnvelope:
 			                         + 1073741824;
 
 			if (envelope.state >= EnvelopeStage::OFF) {
-				if (activeAudioClip.doingLateStart) {
+				if (activeAudioClip.doingLateStart && isClipActive) {
 					resetEnvelope();
 					goto renderEnvelope;
 				}
 
 				else {
-					// I think we can only be here for one shot audio clips, so maybe we shouldn't keep it?
+					// Faded out: a one-shot AudioClip, or a Clip that's stopped
 					activeAudioClip.unassignVoiceSample(false);
 				}
 			}

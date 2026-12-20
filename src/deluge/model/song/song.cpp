@@ -26,6 +26,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/note_clipboard.h"
 #include "gui/views/performance_view.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
@@ -235,6 +236,7 @@ PLACE_SDRAM_TEXT Song::Song() : backedUpParamManagers(sizeof(BackedUpParamManage
 }
 
 Song::~Song() {
+	deluge::gui::noteClipboard.songDestroyed(this);
 	deluge::note_locks::liveEdits.disarmAllOf(this); // A held pad's uncommitted lock edits can't outlive their Song
 
 	// Delete existing Clips, if any
@@ -1386,9 +1388,9 @@ weAreInArrangementEditorOrInClipInstance:
 		writer.writeArrayStart("arrangementOnlyTracks");
 		for (int32_t c = 0; c < arrangementOnlyClips.getNumElements(); c++) {
 			Clip* clip = arrangementOnlyClips.getClipAtIndex(c);
-			if (!clip->output->clipHasInstance(clip)) {
+			if (clip->indexForSaving == Clip::kNotSaved) {
 				continue; // Get rid of any redundant Clips. There shouldn't be any, but occasionally they somehow
-				          // get left over.
+				          // get left over. setupClipIndexesForSaving() gave them no index.
 			}
 			clip->writeToFile(writer, this);
 		}
@@ -5145,6 +5147,12 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 		return output;
 	}
 
+	// A track routed to transpose stays there until transpose is turned off in its clip's Actions menu (#5356)
+	if (output->type == OutputType::MIDI_OUT && ((NonAudioInstrument*)output)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
+		display->displayPopup(l10n::get(l10n::String::STRING_FOR_TRANSPOSE));
+		return output;
+	}
+
 	actionLogger.deleteAllLogs();
 
 	Instrument* oldInstrument = (Instrument*)output;
@@ -5442,9 +5450,11 @@ void Song::setupClipIndexesForSaving() {
 	for (Clip* clip : AllClips::inSession(this)) {
 		clip->indexForSaving = sessionIndex++;
 	}
+	// An arrangement-only Clip with no instance isn't written, so it mustn't take an index, or the Clips written after
+	// it would be referred to by their instances with an index one too high when the song is read.
 	int32_t arrangerOnlyIndex = 0;
 	for (Clip* clip : AllClips::inArrangementOnly(this)) {
-		clip->indexForSaving = arrangerOnlyIndex++;
+		clip->indexForSaving = clip->output->clipHasInstance(clip) ? arrangerOnlyIndex++ : Clip::kNotSaved;
 	}
 }
 

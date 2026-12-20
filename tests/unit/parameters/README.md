@@ -684,8 +684,8 @@ by a hold or paste; pasting over every node losing the current value; trimming t
 
 | Test | Group | What it checks |
 | --- | --- | --- |
-| `AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes` | TrackLinkTests | A full-loop edit of an automated route whose clip value is zero deletes its automation, which leaves the route with no effect. The route is deleted only once the new value is in place, so no other cable is written to. |
-| `WritingZeroOverTheWholeLoopReportsTheRouteGone` | TrackLinkTests | Zero written over the whole loop deletes an unautomated route, which can move another cable into its place. The automation editor's write looks the route up again, so it writes no more to a route which is gone. |
+| `AFullLoopEditOfAnAutomatedRouteAutomatesItAndLeavesOtherRoutes` | TrackLinkTests | A full-loop edit of an automated route whose clip value is zero sets its automation over the whole loop, leaving its clip value as it was, and the route and the other routes with it. |
+| `WritingZeroOverTheWholeLoopAutomatesTheRoute` | TrackLinkTests | Zero written over the whole loop of an unautomated route automates it at zero, leaving its clip value as it was, so the route stays. |
 | `RecordingIntoAShortLoopLeavesOtherRoutes` | TrackLinkTests | Recording live into a loop shorter than the recorder's clearing window replaces its automation. The value goes in place before the deletion is notified, so a route left without effect can't move another cable under it. |
 | `PastingACurvePastTheRangeKeepsItsShape` | TrackLinkTests | A curve past a parameter's range, e.g. a sweep reaching the maximum after its clip value was raised, keeps its shape through copy and paste into a clip with the same clip value. |
 | `HoldingARegionKeepsItsValuePastTheRange` | TrackLinkTests | Editing an automation pad re-creates the nodes either side of it. Each keeps the whole of its value, so lowering a clip value which had taken them past the parameter's range brings them back as they were. |

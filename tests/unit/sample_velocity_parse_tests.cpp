@@ -1,5 +1,6 @@
 #include "CppUTest/TestHarness.h"
 #include "util/sample_velocity_parse.h"
+#include <string>
 
 TEST_GROUP(SampleVelocityParse){};
 
@@ -220,4 +221,95 @@ TEST(VelocityLayerBoundaries, singleSlotIsNoOp) {
 	// count <= 1 is documented as a no-op - untouched.
 	CHECK_EQUAL(99, min[0]);
 	CHECK_EQUAL(99, max[0]);
+}
+
+namespace {
+std::string takeName(char const* filename) {
+	char name[kMaxSampleTakeNameLength + 1];
+	getSampleTakeName(filename, name, sizeof(name));
+	return name;
+}
+} // namespace
+
+TEST_GROUP(SampleTakeName){};
+
+TEST(SampleTakeName, roundRobinTagsComeOut) {
+	STRCMP_EQUAL("Snare", takeName("Snare_rr1.wav").c_str());
+	STRCMP_EQUAL("Snare", takeName("Snare-RR2.WAV").c_str());
+	STRCMP_EQUAL("Snare", takeName("Snare rr 3.aif").c_str());
+	STRCMP_EQUAL("Snare", takeName("SnareRR4.wav").c_str());
+}
+
+TEST(SampleTakeName, variationTagsComeOutToo) {
+	STRCMP_EQUAL("Clap", takeName("Clap_var1.wav").c_str());
+	STRCMP_EQUAL("Clap", takeName("Clap-VARI2.wav").c_str());
+	STRCMP_EQUAL("Clap", takeName("Clap variation 3.wav").c_str());
+	STRCMP_EQUAL("Clap", takeName("ClapVariation4.wav").c_str());
+	STRCMP_EQUAL("Clap", takeName("Clap_vel100_var2.wav").c_str());
+	CHECK_TRUE(areTakesOfSameSample("Clap_rr1.wav", "Clap_variation2.wav"));
+}
+
+TEST(SampleTakeName, wordsStartingLikeAVariationAreNoTag) {
+	// Only the four tags themselves, followed by a number: not another word that starts the same way
+	STRCMP_EQUAL("Pad_various1", takeName("Pad_various1.wav").c_str());
+	STRCMP_EQUAL("Bass_variant2", takeName("Bass_variant2.wav").c_str());
+	STRCMP_EQUAL("Kick_varied", takeName("Kick_varied.wav").c_str());
+	STRCMP_EQUAL("Hat_var", takeName("Hat_var.wav").c_str());
+	STRCMP_EQUAL("Avar1", takeName("Avar1.wav").c_str());
+}
+
+TEST(SampleTakeName, velocityTagsComeOut) {
+	STRCMP_EQUAL("Snare", takeName("Snare_vel40.wav").c_str());
+	STRCMP_EQUAL("Snare", takeName("Snare_velocity_127.wav").c_str());
+	STRCMP_EQUAL("Snare", takeName("Snare_vel40_rr2.wav").c_str());
+	STRCMP_EQUAL("Snare", takeName("Snare_RR2_Vel100.wav").c_str());
+}
+
+TEST(SampleTakeName, textAroundATagStays) {
+	STRCMP_EQUAL("Snare_hard", takeName("Snare_rr1_hard.wav").c_str());
+	STRCMP_EQUAL("Kick", takeName("rr3 Kick.wav").c_str());
+	STRCMP_EQUAL("808 Kick", takeName("808 Kick vel100.wav").c_str());
+}
+
+TEST(SampleTakeName, otherNumbersAreNoTag) {
+	// Tom1 and Tom2 are different drums, not takes of one
+	STRCMP_EQUAL("Tom1", takeName("Tom1.wav").c_str());
+	STRCMP_EQUAL("Kick_v2", takeName("Kick_v2.wav").c_str());
+	// the same rules as the velocity tag: inside a word, out of range, or a longer number
+	STRCMP_EQUAL("Burr1", takeName("Burr1.wav").c_str());
+	STRCMP_EQUAL("Level 3", takeName("Level 3.wav").c_str());
+	STRCMP_EQUAL("Tom_vel200", takeName("Tom_vel200.wav").c_str());
+	STRCMP_EQUAL("Hat_rr2024", takeName("Hat_rr2024.wav").c_str());
+}
+
+TEST(SampleTakeName, noExtension) {
+	STRCMP_EQUAL("Snare", takeName("Snare_rr1").c_str());
+}
+
+TEST(SampleTakeName, truncatesToTheBuffer) {
+	char name[6];
+	CHECK_EQUAL(5, getSampleTakeName("Snare_drum_rr1.wav", name, sizeof(name)));
+	STRCMP_EQUAL("Snare", name);
+}
+
+TEST(SampleTakeName, takesOfTheSameDrumMatch) {
+	CHECK_TRUE(areTakesOfSameSample("Snare_rr1.wav", "Snare_rr2.wav"));
+	CHECK_TRUE(areTakesOfSameSample("Snare_vel40.wav", "snare_VEL100.WAV"));
+	CHECK_TRUE(areTakesOfSameSample("Snare.wav", "Snare_rr2.wav"));
+	CHECK_FALSE(areTakesOfSameSample("Tom1.wav", "Tom2.wav"));
+	CHECK_FALSE(areTakesOfSameSample("Snare_rr1.wav", "SnareRim_rr1.wav"));
+}
+
+TEST(SampleTakeName, takesOfASoundShareAKey) {
+	CHECK_EQUAL(getSampleTakeKey("Snare_rr1.wav"), getSampleTakeKey("snare_RR2.WAV"));
+	CHECK_EQUAL(getSampleTakeKey("Snare_rr1.wav"), getSampleTakeKey("Snare_vel40_var3.aif"));
+	CHECK_EQUAL(getSampleTakeKey("Snare_rr1.wav"), getSampleTakeKey("Snare.wav"));
+	CHECK(getSampleTakeKey("Snare_rr1.wav") != getSampleTakeKey("Kick_rr1.wav"));
+	CHECK(getSampleTakeKey("Tom1.wav") != getSampleTakeKey("Tom2.wav"));
+}
+
+TEST(SampleTakeName, aFileIsATakeOfANamedSound) {
+	CHECK_TRUE(isTakeOfSample("Snare", "Snare_rr3.wav"));
+	CHECK_TRUE(isTakeOfSample("snare", "SNARE_vel100.WAV"));
+	CHECK_FALSE(isTakeOfSample("Snare", "SnareRim_rr1.wav"));
 }
