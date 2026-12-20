@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/arranger_root.h"
+#include "base/notify/outcome.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
@@ -34,7 +35,6 @@
 #include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
-#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -66,6 +66,7 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "util/outcome.h"
 #include "util/pattern_load_open.h"
 
 #include "board_config.h"
@@ -214,7 +215,9 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	if (held && held != before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		if (Output* const output = deluge::gui::shell_host::output_for(*held)) {
-			deluge::gui::shell_host::blink_output_type(output->type, nullptr);
+			deluge::outcome::raise(
+			    deluge::outcome::OutcomeKind::OutputTypeBlink,
+			    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(output->type), deluge::base::notify::kNoId});
 			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 		}
 	}

@@ -191,6 +191,7 @@ class PlayingIndicators final : public Indicators {
 public:
 	explicit PlayingIndicators(test::FakeTransport& transport) : transport_{transport} {}
 	void clear_tick_squares() override { transport_.is_playing = true; }
+	void show_output_type(const OutputTypeLeds& /*leds*/) override {}
 
 private:
 	test::FakeTransport& transport_;

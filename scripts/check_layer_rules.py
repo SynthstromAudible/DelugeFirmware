@@ -344,6 +344,8 @@ SHELL_HOST_GLUE = (
     "src/deluge/gui/ui/shell_host/engine_host.h",
     "src/deluge/gui/ui/shell_host/guest_scenes.cpp",
     "src/deluge/gui/ui/shell_host/host_ports.h",
+    # The Indicators port's presenter: the one place the shell host writes the LEDs and the pads' indicators.
+    "src/deluge/gui/ui/shell_host/indicators.cpp",
     "src/deluge/gui/ui/shell_host/load_browsers.cpp",
     "src/deluge/gui/ui/shell_host/performance_root.cpp",
     "src/deluge/gui/ui/shell_host/ports.cpp",
@@ -1166,6 +1168,15 @@ RULES = [
         "symbol",
         ADAPTER_UI_STACK_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",
+    ),
+    (
+        # The type LEDs a track's type change leaves are an outcome the engine host presents through the Indicators
+        # port: nothing calls a forwarder for them.
+        "gui-gaps-output-blink",
+        ("src/deluge/**",),
+        "symbol",
+        r"\bblink_output_type\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (
         # The arranger's and the automation view's playheads are their scenes' frames: no root sends tick squares to

@@ -142,6 +142,7 @@ add_library(deluge_ui_scenes STATIC
     # The presenters of the engines' outcomes. See services/load_save_presenter.h.
     services/load_save_presenter.cpp
     services/edit_presenter.cpp
+    services/output_type_leds.cpp
     # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
     session/session_scene.cpp
     session/present.cpp
