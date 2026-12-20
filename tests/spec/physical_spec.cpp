@@ -1476,7 +1476,7 @@ describe physical(
 	        "works out the same mode weights when only they're redone as when everything is", _ {
 		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
 		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
-			        for (const float position : {0.f, 0.3f}) {
+			        for (const float position : {0.f, 0.2f, 0.5f}) {
 				        const engine::ModalCoeffs all =
 				            engine::modal_coeffs<true>(family, increment, 0.5f, 0.5f, position, 4.f);
 				        const std::array<Argon<float>, 2> weights =
@@ -1489,8 +1489,7 @@ describe physical(
 					        a.StoreTo(expected.data());
 					        b.StoreTo(got.data());
 					        for (size_t i = 0; i < 4; i++) {
-						        expect(static_cast<double>(got[i]))
-						            .to_be_between(expected[i] - 1e-7, expected[i] + 1e-7);
+						        expect(got[i]).to_equal(expected[i]);
 					        }
 				        }
 			        }

@@ -206,7 +206,7 @@ static_assert(modes_stay_in_order(), "a family's modes out of order, or bent pas
 
 /// How far from structure 0's to 1's @p structure is, 0 to 1
 [[gnu::always_inline]] inline float structure_blend(float structure) {
-	return Argon<float>{structure}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
+	return clamp_lane(structure, 0.f, 1.f);
 }
 
 /// @p family's mode ratios at @p structure: each its ratio at 0 times 2^(blend · its shift). Worked out only when the
@@ -254,6 +254,39 @@ inline constexpr float kInputLevel = 1.f / 32.f;
 	cosine = Argon<float>{1.f}.MultiplyAdd(c, x2);
 }
 
+/// The fundamental's half angle, ω/2 per sample, for its phase @p increment (UQ32 per sample). A mode's is this times
+/// its ratio.
+[[gnu::always_inline]] inline float modal_half_angle(uint32_t increment) {
+	return static_cast<float>(increment) * (3.14159265f / 4294967296.f);
+}
+
+/// Four modes' half angles, ω/2 per sample, as modal_angle() works them out: their sine and cosine, and which modes
+/// are heard.
+struct ModeAngle {
+	Argon<float> sine;
+	Argon<float> cosine;
+	/// True for a mode below 0.45 of the sample rate. The rest are silenced.
+	decltype(Argon<float>{} < Argon<float>{}) heard;
+};
+
+/// Work out sin and cos of four modes' half angles, and which of the modes are heard.
+///
+/// @param ratios The four modes' ratios to the fundamental.
+/// @param half_angle The fundamental's half angle, ω/2 per sample.
+///
+/// The half angle given to sin_cos() is held to π/2, Nyquist.
+///
+/// A mode whose half angle is 0.45π or more is not heard. That is a mode at 0.45 of the sample rate or above, 0.9 of
+/// Nyquist. The code doesn't say why. The apparent reason: a mode at or past Nyquist can't be rendered, and past the
+/// clamp its coefficients would be wrong. The margin keeps sin ω and the recurrence away from that edge.
+[[gnu::always_inline]] inline ModeAngle modal_angle(Argon<float> ratios, float half_angle) {
+	const Argon<float> half = ratios * half_angle;
+	Argon<float> sine;
+	Argon<float> cosine;
+	sin_cos(half.Min(Argon<float>{1.5707963f}), sine, cosine);
+	return {.sine = sine, .cosine = cosine, .heard = half < Argon<float>{0.45f * 3.14159265f}};
+}
+
 /// Four modes' recurrence coefficients (modal_recurrence()): a1, −a2, and sin ω, which the weights scale into b.
 struct Recurrence {
 	Argon<float> a1;
@@ -271,27 +304,21 @@ struct Recurrence {
 /// Each mode's r is 2^(−rate·(1 + damping·(ratio − 1))). cos ω and sin ω come from sin and cos of ω/2, which keeps a
 /// low mode in tune (sin_cos()).
 ///
-/// A mode whose half angle is 0.45π or more is silenced: its a1, −a2 and sin ω are 0. That is a mode at 0.45 of the
-/// sample rate or above, 0.9 of Nyquist. The code doesn't say why. The apparent reason: a mode at or past Nyquist
-/// can't be rendered, and the half angle given to sin_cos() is clamped there, at π/2, so past it the coefficients
-/// would be wrong. The margin keeps sin ω and the recurrence away from that edge.
+/// A mode that modal_angle() marks as not heard is silenced: its a1, −a2 and sin ω are 0.
 [[gnu::always_inline]] inline Recurrence modal_recurrence(Argon<float> ratios, float half_angle, float rate,
                                                           float damping) {
-	const Argon<float> half = ratios * half_angle;
-	Argon<float> sine;
-	Argon<float> cosine;
-	sin_cos(half.Min(Argon<float>{1.5707963f}), sine, cosine);
+	const ModeAngle angle = modal_angle(ratios, half_angle);
+	const Argon<float> sine = angle.sine;
 	// r = 2^(−rate·(1 + damping·(ratio − 1)))
 	const Argon<float> r = fast_exp2(Argon<float>{1.f - damping}.MultiplyAdd(ratios, damping) * -rate);
 	// cos ω = 1 − 2·sin²(ω/2), sin ω = 2·sin(ω/2)·cos(ω/2)
 	const Argon<float> cos_w = Argon<float>{1.f}.MultiplySubtract(sine + sine, sine);
-	const Argon<float> sin_w = (sine + sine) * cosine;
-	const auto heard = half < Argon<float>{0.45f * 3.14159265f};
+	const Argon<float> sin_w = (sine + sine) * angle.cosine;
 	const Argon<float> none{0.f};
 	return {
-	    .a1 = heard.Select((r + r) * cos_w, none),
-	    .minus_a2 = heard.Select(-(r * r), none),
-	    .sine = heard.Select(sin_w, none),
+	    .a1 = angle.heard.Select((r + r) * cos_w, none),
+	    .minus_a2 = angle.heard.Select(-(r * r), none),
+	    .sine = angle.heard.Select(sin_w, none),
 	};
 }
 
@@ -328,29 +355,38 @@ struct Recurrence {
 }
 
 /// sin ω for four modes at @p ratios, @p half_angle being the fundamental's ω/2 per sample. 0 for a mode that
-/// modal_recurrence() silences, at 0.45 of the sample rate or above. For modal_input_coeffs(), which needs b without
-/// the recurrence.
+/// modal_recurrence() silences, at 0.45 of the sample rate or above. It is modal_recurrence()'s sin ω, for when the
+/// input coefficients are redone without the recurrence.
 [[gnu::always_inline]] inline Argon<float> modal_sine(Argon<float> ratios, float half_angle) {
-	const Argon<float> half = ratios * half_angle;
-	Argon<float> sine;
-	Argon<float> cosine;
-	sin_cos(half.Min(Argon<float>{1.5707963f}), sine, cosine);
-	const Argon<float> sin_w = (sine + sine) * cosine;
-	return (half < Argon<float>{0.45f * 3.14159265f}).Select(sin_w, Argon<float>{0.f});
+	const ModeAngle angle = modal_angle(ratios, half_angle);
+	const Argon<float> sin_w = (angle.sine + angle.sine) * angle.cosine;
+	return angle.heard.Select(sin_w, Argon<float>{0.f});
 }
 
-/// The modes' input coefficients alone (modal_coeffs()' b), for @p ratios: modal_ratios() at @p structure
-[[gnu::always_inline]] inline std::array<Argon<float>, 2> modal_input_coeffs(Resonator family,
-                                                                             const std::array<Argon<float>, 2>& ratios,
-                                                                             uint32_t increment, float structure,
-                                                                             float position, float bandwidth) {
+/// Work out the modes' input coefficients, b in modal_coeffs(): each mode's sin ω times its weight, struck at a
+/// position and made up.
+///
+/// @param family The modes' family: BAR, BELL or DRUM.
+/// @param ratios The modes' ratios to the fundamental, modal_ratios() at @p structure.
+/// @param sine The modes' sin ω, modal_recurrence()'s or modal_sine()'s.
+/// @param structure How far the weights are blended from structure 0's to 1's, 0 to 1.
+/// @param position Where the modes are struck, 0 to 0.5 of the way along. 0 leaves the weights as they are.
+/// @param bandwidth How many of the note's harmonics the excitation reaches, or 0 for none.
+///
+/// Struck at p, a mode at ratio r takes in |sin(π·r·p)| of its weight: nothing where it has a node
+/// (modal_input_weights()). That's exact for harmonic modes and near enough for a bar's, a bell's or a drum's.
+///
+/// The weights are then made up to the power they had, by as much as 8 times. So moving the position changes the tone
+/// and not much the level. The power counted is that of the modes the excitation reaches, each mode's through a lowpass
+/// at the bandwidth. A soft strike's level is all in its lowest modes, and a position near the end takes those out.
+[[gnu::always_inline]] inline std::array<Argon<float>, 2>
+modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, const std::array<Argon<float>, 2>& sine,
+                   float structure, float position, float bandwidth) {
 	const Family& modes = family_of(family);
 	const float blend = structure_blend(structure);
-	const float half_angle = static_cast<float>(increment) * (3.14159265f / 4294967296.f);
-	const float over_bandwidth =
-	    position > 0.f && bandwidth > 0.f ? neon::reciprocal<2>(Argon<float>{bandwidth}).GetLane<0>() : 0.f;
-	Argon<float> power{0.f};
-	Argon<float> struck_power{0.f};
+	const float over_bandwidth = position > 0.f && bandwidth > 0.f ? reciprocal_lane(bandwidth) : 0.f;
+	Argon<float> power{0.f};        // Σ weight², as they'd be struck at an end ...
+	Argon<float> struck_power{0.f}; // ... and as they're struck at the position
 	std::array<Argon<float>, 2> b;
 	for (size_t h = 0; h < 2; h++) {
 		const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
@@ -358,14 +394,14 @@ struct Recurrence {
 		if (position > 0.f) {
 			weights = modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
 		}
-		b[h] = modal_sine(ratios[h], half_angle) * weights;
+		b[h] = sine[h] * weights;
 	}
 	if (position > 0.f) {
 		// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
 		ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
 		sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
-		Argon<float> both{sums, sums};
-		Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f}));
+		Argon<float> both{sums, sums}; // (not const: GetLane() needs it so)
+		Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
 		const float makeup = Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
 		                         .Min(Argon<float>{8.f})
 		                         .GetLane<0>();
@@ -375,10 +411,14 @@ struct Recurrence {
 	return b;
 }
 
-/// The same, working out the ratios first
+/// The modes' input coefficients for @p family at @p structure, @p increment being the fundamental's phase increment.
+/// It works out the ratios and sin ω first.
 [[gnu::always_inline]] inline std::array<Argon<float>, 2>
 modal_input_coeffs(Resonator family, uint32_t increment, float structure, float position, float bandwidth) {
-	return modal_input_coeffs(family, modal_ratios(family, structure), increment, structure, position, bandwidth);
+	const std::array<Argon<float>, 2> ratios = modal_ratios(family, structure);
+	const float half_angle = modal_half_angle(increment);
+	return modal_input_coeffs(family, ratios, {modal_sine(ratios[0], half_angle), modal_sine(ratios[1], half_angle)},
+	                          structure, position, bandwidth);
 }
 } // namespace modal_internal
 
@@ -388,11 +428,8 @@ modal_input_coeffs(Resonator family, uint32_t increment, float structure, float 
 /// they are), by an excitation reaching @p bandwidth of the note's harmonics (0 if there's none this block: the weights
 /// go unused).
 ///
-/// Struck at p, a mode at ratio r takes in |sin(π·r·p)| of its weight: nothing where it has a node. That's exact for
-/// harmonic modes and near enough for a bar's, a bell's or a drum's. The weights are then made up, by as much as 8
-/// times, to the power they had, so moving the position changes the tone and not much the level: the power of the
-/// modes the excitation reaches, each mode's counted through a lowpass at the bandwidth (a soft strike's level is all
-/// in its lowest modes, and it's those a position near the end takes out)
+/// It works out each half's recurrence by modal_recurrence(). With kInput it then works out the input coefficients from
+/// the recurrence's sin ω by modal_input_coeffs(), which weights the modes by the position and makes up their level.
 ///
 /// Works out the coefficients once per block, each block just continues with the decaying sine wave filters
 template <bool kInput>
@@ -403,48 +440,20 @@ template <bool kInput>
 	const Family& modes = family_of(family);
 	const float blend = structure_blend(structure);
 	// A mode's half angle ω/2 per unit ratio, and its decay exponent per sample
-	const float half_angle = static_cast<float>(increment) * (3.14159265f / 4294967296.f);
+	const float half_angle = modal_half_angle(increment);
 	const float rate = decay_rate(damping);
 	// the upper modes' decay, blended too
 	const float slope = modes.damping[0] + ((modes.damping[1] - modes.damping[0]) * blend);
-	[[maybe_unused]] Argon<float> power{0.f};        // Σ weight², as they'd be struck at an end ...
-	[[maybe_unused]] Argon<float> struck_power{0.f}; // ... and as they're struck at the position
-	[[maybe_unused]] float over_bandwidth = 0.f;
-	if constexpr (kInput) {
-		if (position > 0.f && bandwidth > 0.f) {
-			over_bandwidth = neon::reciprocal<2>(Argon<float>{bandwidth}).GetLane<0>();
-		}
-	}
 	ModalCoeffs coeffs;
+	[[maybe_unused]] std::array<Argon<float>, 2> sine;
 	for (size_t h = 0; h < 2; h++) {
-		[[maybe_unused]] Argon<float> weights{0.f};
-		if constexpr (kInput) {
-			const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
-			weights = w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
-			if (position > 0.f) {
-				weights = modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
-			}
-		}
 		const Recurrence recurrence = modal_recurrence(ratios[h], half_angle, rate, slope);
 		coeffs.a1[h] = recurrence.a1;
 		coeffs.minus_a2[h] = recurrence.minus_a2;
-		if constexpr (kInput) {
-			coeffs.b[h] = recurrence.sine * weights;
-		}
+		sine[h] = recurrence.sine;
 	}
 	if constexpr (kInput) {
-		if (position > 0.f) {
-			// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
-			ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
-			sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
-			Argon<float> both{sums, sums}; // (not const: GetLane() needs it so)
-			Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
-			const float makeup = Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
-			                         .Min(Argon<float>{8.f})
-			                         .GetLane<0>();
-			coeffs.b[0] = coeffs.b[0] * makeup;
-			coeffs.b[1] = coeffs.b[1] * makeup;
-		}
+		coeffs.b = modal_input_coeffs(family, ratios, sine, structure, position, bandwidth);
 	}
 	return coeffs;
 }
