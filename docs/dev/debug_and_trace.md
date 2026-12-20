@@ -10,33 +10,36 @@ it, what it can and cannot tell you, and how to combine them. For the rig and th
 
 ![Debug, trace and counter topology of the RZ/A1L](images/debug_and_trace_topology.svg)
 
-The map comes from walking the CoreSight ROM tables on the rig (`tools/deluge_trace/coresight.py` does the walk).
-Addresses are as the CPU sees them. The probe sees the debug blocks at `0x800xxxxx` instead of `0xFC0xxxxx`: the J-Link
+The map comes from walking the CoreSight ROM tables on the rig (`tools/deluge_trace/coresight.py` does the walk), and
+agrees with the RZ/A1L hardware manual (R01UH0437EJ0700, chapter 43, "Debugger Interface": Figure 43.2 and Table 43.6),
+which also names each block and lists the cross-trigger wiring. Addresses are as the CPU sees them. The probe sees the debug blocks at `0x800xxxxx` instead of `0xFC0xxxxx`: the J-Link
 DLL reports the funnel at `0x80024000`, the ETF at `0x80021000`, the TPIU at `0x80023000` and the PTM at `0x8003C000`.
 
 | Block | Address | CoreSight part | What it does |
 |---|---|---|---|
 | ROM table | `0xFC000000` | 0x012 | Root of the walk |
-| CTIs | `0xFC002000`, `0xFC008000`, `0xFC00C000` | 0x906 | Cross-trigger interfaces; which block each serves is unconfirmed |
-| Renesas ICE registers | `0xFC00F000` | class 0xF | `JTTRCSEL` (`0xFC00F004`) muxes the trace pins |
+| SYS-CTI0, SYS-CTI2, SYS-CTI1 | `0xFC002000`, `0xFC008000`, `0xFC00C000` | 0x906 | System CTIs. The manual marks all three "not used": no triggers are wired to them |
+| Renesas ICE registers | `0xFC00F000` | class 0xF | Debug-only controls: `ICEREGMDRSTCTL` (`0xFC00F000`) for the CPU's debug enables and resets, `ICEREGJTTRCSEL` (`0xFC00F004`) for the trace pins |
 | 2nd ROM table | `0xFC020000` | 0x4A9 | The trace subsystem's table |
-| ETF (TMC) | `0xFC021000` | 0x961 | Trace FIFO between the funnel and the TPIU |
-| Trace CTI | `0xFC022000` | 0x906 | Cross-triggers for the trace subsystem |
+| ETF (TMC) | `0xFC021000` | 0x961 | 4 KB trace FIFO between the funnel and the TPIU |
+| CPU-CTICS | `0xFC022000` | 0x906 | The trace subsystem's CTI: ETF and TPIU flush and trigger |
 | TPIU | `0xFC023000` | 0x912 | Drives the trace port pins |
 | Funnel | `0xFC024000` | 0x908 | Merges trace sources; the PTM is on port 0 |
 | Core debug | `0xFC030000` | 0xC09 | Halt, breakpoints, watchpoints, PC sampling (`DBGPCSR`) |
 | PMU | `0xFC031000` | 0x9A0 | Cycle counter and six event counters |
-| Core CTI | `0xFC038000` | 0x906 | Cross-triggers for the core: halt, restart, PMU overflow |
+| CA9 CTI | `0xFC038000` | 0x906 | The core's CTI: halt, restart, PMU overflow, PTM events, an interrupt |
 | PTM-A9 | `0xFC03C000` | 0x950 | Program flow trace |
 | L2C-310 | `0x3FFFF000` | not CoreSight | L2 cache controller, with two event counters |
 
 No ETB turned up in the walk, so the trace port pins are the only way trace leaves the chip.
 
-**Two paths.**
+**Three paths.**
 
 - **Control (debug APB).** Probe → SWD → DAP (SW-DP and APB-AP) → debug APB. Every CoreSight block above can be read
   and written on this path, with the core running or halted, and no code on the core is involved. Any SWD probe can do
   this; a J-Trace is not needed.
+- **Memory (AHB-AP).** The DAP also has an AHB access port, connected to the north main bus through an AHB-to-AXI
+  bridge (manual 5.8.3). Through it the probe reads and writes memory and peripherals without halting the core.
 - **Trace data (ATB and pins).** PTM → funnel → ETF → TPIU → trace pins → J-Trace. Only the PTM's program-flow packets
   travel here. Nothing else on the chip feeds the funnel that we use.
 
@@ -98,9 +101,14 @@ bench doesn't count them today.
   side programs the events last decides what they count, so don't program them from the probe during a bench run.
 - **Not through trace.**
 
-Either way, the event counters count only while non-invasive debug is permitted (the NIDEN and SPNIDEN signals). If
-they are not permitted, the counters read zero while the cycle counter still runs, which looks like a misprogrammed
-event.
+Either way, the event counters count only while non-invasive debug is permitted. If it isn't, the counters read zero
+while the cycle counter still runs, which looks like a misprogrammed event. On the RZ/A1L the CPU's NIDEN and SPNIDEN
+are one signal, and DBGEN and SPIDEN another. By default the BSCANP pin sets them (`ICEREGJTTRCSEL.PINSETEN` = 1).
+With `PINSETEN` = 0 they come from `ICEREGMDRSTCTL` bits 20 (`NIDEN_CPU0`) and 16 (`DBGEN_CPU0`). On the rig
+`DBGAUTHSTATUS` reads `0xFF` on every bench run, so every kind of debug is permitted.
+
+The PMU's overflow interrupt is `PMUIRQ0`, GIC interrupt 16 (manual chapter 7). The same signal is also a trigger input
+to the CA9 CTI (see [Cross-triggers](#cross-triggers)).
 
 ### How precise it is
 
@@ -119,8 +127,13 @@ event.
 ## The L2C-310: the L2 cache and its counters
 
 The L2 is an Arm L2C-310 (PL310) on the A9's AXI ports. It is a memory-mapped peripheral at `0x3FFFF000`, not a
-CoreSight block: it doesn't appear in the ROM tables and isn't on the debug APB. Firmware reaches it as memory; the
-probe reaches it as memory too, the same way RTT reads its buffers. The register block is `rza1_hal::pac::L2C`.
+CoreSight block: it doesn't appear in the ROM tables and isn't on the debug APB. Firmware reaches it as memory. The
+probe should too, through the DAP's AHB-AP without halting the core: the manual's address map lists
+`0x3FFFC000`–`0x3FFFFFFF` as an I/O area every north-main-bus master can reach, and CoreSight is one of those masters.
+That path is untested. The register block is `rza1_hal::pac::L2C`.
+
+The manual's chapter 4 ("Secondary Cache") gives the build options: r3p2, 128 KB, 8 ways of 16 KB, two master and two
+slave ports, lockdown by line, no speculative read. Its configuration pins fix the register base at `0x3FFFF000`.
 
 ### How it is set up
 
@@ -186,8 +199,8 @@ The sources (TRM Table 3.9 for the encodings, Table 2.21 for the meanings):
 | `0b1110` | `SRCONF` | Speculative reads confirmed |
 | `0b1111` | `EPFRCVD` | Prefetch hints received from the A9 |
 
-`SRRCVD` and `SRCONF` should never count here: prefetch control bit 26 reads 1, which the TRM gives for a controller
-built without the speculative-read option. `EPFRCVD` and `EPFHIT` need the A9's L2 prefetch hint (`ACTLR` bit 1), which
+`SRRCVD` and `SRCONF` never count here: the controller was built without the speculative-read option (manual 4.1,
+and prefetch control bit 26 reads 1, as the TRM gives for that build). `EPFRCVD` and `EPFHIT` need the A9's L2 prefetch hint (`ACTLR` bit 1), which
 is off.
 
 Two counters means one question at a time. L2 data misses are `DRREQ − DRHIT`, so counting them takes both counters.
@@ -198,14 +211,65 @@ how many of those went all the way to SDRAM.
 **They may count nothing, because the firmware runs in Secure state.** The counters only count Secure events when
 the L2C-310's `SPNIDEN` input is high; with it low they count only Non-secure events (TRM, "Cache event monitoring").
 The A9 comes out of reset Secure and nothing in the firmware or the SDK switches to Non-secure, so with `SPNIDEN` low
-every access the firmware makes is invisible to the counters. The A9's own authentication status (`DBGAUTHSTATUS`)
-reads `0xFF` on every bench run, which means its `SPIDEN` or `SPNIDEN` is high, but not which one, nor how the SoC ties
-the L2C's separate `SPNIDEN` input. Read Debug control bit 2 first; the TRM asks for a cache sync before relying on
-it.
+every access the firmware makes is invisible to the counters. The CPU's NIDEN/SPNIDEN signal is high on the rig
+(`DBGAUTHSTATUS` `0xFF`), but the manual describes it as supplied to the CPU and never says what drives the L2C's
+`SPNIDEN` input. Read Debug control bit 2 first; the TRM asks for a cache sync before relying on it.
 
 The event monitor bus enable (auxiliary control bit 20, off here) is what the TRM names for the controller's event
 output pins. The counters have their own enable at `0x200`, and the TRM doesn't say whether they also need bit 20. If
 they stay at zero with `SPNIDEN` high, set it.
+
+## Cross-triggers
+
+A CTI turns events into actions. Each one has up to eight trigger inputs and eight trigger outputs, and passes them
+through four channels. A CTM joins the CTIs' channels, so an event at one CTI can act at another. On the RZ/A1L two CTMs
+are linked: one joins the three SYS-CTIs, the other joins the CA9 CTI and CPU-CTICS. So all five CTIs share one set of
+channels, but only the CA9 CTI and CPU-CTICS have anything wired (manual Figure 43.2). The manual lists the wiring in
+Tables 43.2 to 43.5; two of their headings are misprinted, and the tables below give each its correct direction.
+
+**CA9 CTI** (`0xFC038000`):
+
+| Bit | Trigger in, from | Trigger out, to |
+|---|---|---|
+| 0 | `DBGACK` (core): the core is halted | `EDBGRQ` (core): halt request |
+| 1 | `PMUIRQ` (core): a PMU counter overflowed | `EXTIN[0]` (PTM) |
+| 2 | `EXTOUT[0]` (PTM) | `EXTIN[1]` (PTM) |
+| 3 | `EXTOUT[1]` (PTM) | `EXTIN[2]` (PTM) |
+| 4 | `COMMTX` (core): debug comms channel | `EXTIN[3]` (PTM) |
+| 5 | `COMMRX` (core): debug comms channel | not used |
+| 6 | `TRIGGER` (PTM) | `nCTIIRQ` (GIC): `CTIIRQ0`, interrupt 19 |
+| 7 | not used | `DBGRESTART` (core): leave the halt |
+
+**CPU-CTICS** (`0xFC022000`):
+
+| Bit | Trigger in, from | Trigger out, to |
+|---|---|---|
+| 0 | not used | `FLUSHIN` (ETF) |
+| 1 | not used | `TRIGIN` (ETF) |
+| 2 | `FULL` (ETF) | `FLUSHIN` (TPIU) |
+| 3 | `ACQCOMP` (ETF): acquisition complete | `TRIGIN` (TPIU) |
+| 4–7 | not used | not used |
+
+**Programming one.** Unlock it, map each input you want onto a channel (`CTIINEN<n>`), each output you want from a
+channel (`CTIOUTEN<n>`), let the channel through to the CTM (`CTIGATE`), and enable the CTI (`CTICONTROL`). Firmware or
+the probe can also fire a channel by hand (`CTIAPPPULSE`), and an output that latches (the interrupt, the halt request)
+is cleared through `CTIINTACK`. These are the standard CoreSight CTI registers (CoreSight Components TRM, DDI 0314; not
+in the local Arm document set). Firmware can reach the CTIs too: the manual's address map lets the Cortex-A9 and
+CoreSight, and nothing else, access `0xFC000000`–`0xFC07FFFF`.
+
+**What it makes possible.** Nothing in the tree uses the CTIs yet, and none of these has been tried on the rig:
+
+- **Halt on the Nth miss.** Preset a PMU counter to overflow after N events, then route `PMUIRQ` to `EDBGRQ`. The core
+  halts a few instructions after the event (skid), with the probe free to read its registers and memory. Unlike an
+  overflow interrupt, this needs no handler and doesn't disturb the caches.
+- **Gate the trace on a counter, or on code.** Route `PMUIRQ` to a PTM `EXTIN`, and use the external input in the PTM's
+  trace-enable or trigger events (`ETMEXTINSELR`, `ETMTEEVR`). Firmware can do the same by pulsing a channel itself,
+  which would start and stop tracing exactly at a code boundary, without address comparators.
+- **Mark the trigger in the trace port.** Route the PTM's `TRIGGER` to the TPIU's `TRIGIN`; the TPIU is already set to
+  mark it in the stream (`FFCR` `0x103`).
+- **Drain the trace when the core halts.** Route `DBGACK` to the ETF's and TPIU's `FLUSHIN`, so the trace up to a halt
+  reaches the probe.
+- **Interrupt the firmware.** Any channel can raise interrupt 19 through `nCTIIRQ`, for example when the ETF fills.
 
 ## Putting them together
 
@@ -215,6 +279,7 @@ they stay at zero with `SPNIDEN` high, set it.
 | How many went on to SDRAM | L2C `DRREQ`, `DRHIT` | Exact counts, two at a time |
 | Which blocks and iterations are slow | PTM, cycle-accurate | Exact cycles per branch-to-branch block |
 | Where the misses are, roughly | PMU overflow interrupt, or probe `DBGPCSR` sampling | Statistical; skid of a few instructions |
+| The core's state at the Nth miss | CA9 CTI: `PMUIRQ` → `EDBGRQ` | Exact count; halts a few instructions late |
 
 **The recipe for a cache question.** Run the bench's PMU counters on the function to get the count and the stall
 cycles. Trace the same function with the PTM to see which blocks carry extra cycles. If the excess in the trace roughly
@@ -223,8 +288,9 @@ trace. Add the L2 counters when the question is whether misses are served from t
 
 ## Traps
 
-- **Trace takes the SPI boot flash's pins.** `JTTRCSEL` muxes the trace port onto the pins the boot flash uses. While
-  trace is enabled the flash reads all `0xFF`, so a reset boots to an undefined instruction. Enable trace only once the
+- **Trace takes the SPI boot flash's pins.** `ICEREGJTTRCSEL.TRCMUX_SEL` (bit 20) makes the trace pins act as trace
+  outputs whatever the GPIO setting, and they include the pins the boot flash uses. While trace is enabled the flash
+  reads all `0xFF`, so a reset boots to an undefined instruction. Enable trace only once the
   app is running, and power-cycle (or restore the pins) before resetting or loading through the probe afterwards.
 - **Enable only funnel port 0.** With every port enabled (`FUNCTL` `0x3FF`) the ETF's flush never finishes, the PTM
   can't drain and overflows. `FUNCTL` `0x301` works, and also releases a stuck flush.
@@ -238,9 +304,7 @@ trace. Add the L2 counters when the question is whether misses are served from t
 
 ## Open questions
 
-- Which blocks the three CTIs at `0xFC002000`, `0xFC008000` and `0xFC00C000` serve.
-- How the CTIs are wired to each other, and whether the PMU's overflow reaches the core CTI on this part. Cross-triggers
-  could stop a trace or halt the core on a counter overflow, but nothing uses them yet.
+- None of the cross-triggers has been tried on the rig. Halting on the Nth miss is the first one worth trying.
 - How the SoC ties the L2C's `SPNIDEN` input (Debug control bit 2 says), and so whether its counters see the
   firmware's Secure accesses at all. Then whether they also need the event monitor bus enable.
-- Whether the probe reaches the L2C without halting the core.
+- Whether the probe's AHB-AP reaches the L2C's registers, as the address map says it should.
