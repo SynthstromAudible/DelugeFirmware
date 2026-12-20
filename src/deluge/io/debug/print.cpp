@@ -17,8 +17,6 @@
 
 #include "io/debug/print.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_engine.h"
-#include "io/midi/sysex.h"
 #include "libdeluge/system.h" // deluge_log (debug-channel sink)
 #include "util/c_string.h"
 import std.compat;
@@ -115,6 +113,8 @@ void init() {
 	initFlag = true;
 }
 
+// The MIDI debug cable: where the event drain sends the ring's frames (io/debug/event_drain.h). Text goes to the
+// ring whether or not it is set.
 deluge::midi::Device* midiDebugCable = nullptr;
 
 void prependTimeStamp(bool isNewLine) {
@@ -128,12 +128,7 @@ void prependTimeStamp(bool isNewLine) {
 		lutHexString(Debug::readCycleCounter(), buffer);
 		buffer[8] = ' ';
 		buffer[9] = 0;
-		if (midiDebugDevice) {
-			sysexDebugPrint(midiDebugDevice, buffer, false);
-		}
-		else {
-			deluge_log(buffer);
-		}
+		deluge_log(buffer);
 	}
 	lastWasNewline = isNewLine;
 #endif
@@ -142,12 +137,7 @@ void prependTimeStamp(bool isNewLine) {
 void println(char const* output) {
 #if ENABLE_TEXT_OUTPUT
 	prependTimeStamp(true);
-	if (midiDebugCable) {
-		sysexDebugPrint(*midiDebugCable, output, true);
-	}
-	else {
-		logLine(output);
-	}
+	logLine(output);
 #endif
 }
 
@@ -162,12 +152,7 @@ void println(int32_t number) {
 void print(char const* output) {
 #if ENABLE_TEXT_OUTPUT
 	prependTimeStamp(false);
-	if (midiDebugCable) {
-		sysexDebugPrint(*midiDebugCable, output, false);
-	}
-	else {
-		deluge_log(output);
-	}
+	deluge_log(output);
 #endif
 }
 
@@ -226,12 +211,7 @@ void RTimer::stop() {
 	lutHexString(deltaT, buffer + 9);
 	buffer[17] = ' ';
 	strcpy(buffer + 18, m_label);
-	if (midiDebugCable) {
-		sysexDebugPrint(*midiDebugCable, buffer, true);
-	}
-	else {
-		logLine(buffer);
-	}
+	logLine(buffer);
 
 #endif
 }
@@ -251,12 +231,7 @@ void RTimer::stop(const char* stopLabel) {
 	strcpy(buffer + 18, m_label);
 	char* stopplace = buffer + 18 + strlen(m_label);
 	strcpy(stopplace, stopLabel);
-	if (midiDebugCable) {
-		sysexDebugPrint(*midiDebugCable, buffer, true);
-	}
-	else {
-		logLine(buffer);
-	}
+	logLine(buffer);
 	startTime = endTime;
 #endif
 }
@@ -278,12 +253,7 @@ void RTimer::stop(int number) {
 	ibuffer[0] = ' ';
 	intToString(number, ibuffer + 1);
 	strcpy(stopplace, ibuffer);
-	if (midiDebugCable) {
-		sysexDebugPrint(*midiDebugCable, buffer, true);
-	}
-	else {
-		logLine(buffer);
-	}
+	logLine(buffer);
 	startTime = endTime;
 #endif
 }
