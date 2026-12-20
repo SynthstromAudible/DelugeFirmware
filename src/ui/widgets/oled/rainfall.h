@@ -28,9 +28,9 @@
 ///
 /// Legacy's `hid::display::Screensaver` renders it into its own canvas through this symbol. The
 /// arithmetic is legacy's, unchanged: every constant, every expression and every statement is
-/// legacy's -- see `tests/integration/ui/scenes/support/oracle_rainfall.{h,cpp}`, a mechanical transcription of
-/// the legacy source that `tests/integration/ui/scenes/screensaver_scene_spec.cpp` runs against this class
-/// frame by frame.
+/// legacy's (`origin/main:src/deluge/hid/display/rainfall.cpp`).
+/// `tests/integration/ui/scenes/screensaver_scene_spec.cpp` compares the scene's panel with legacy's
+/// `Screensaver` pixel for pixel, frame by frame.
 
 import std.compat;
 

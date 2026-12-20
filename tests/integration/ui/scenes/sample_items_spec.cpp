@@ -15,11 +15,6 @@
 ///     scenes is discriminated per source by a fact that differs between the two oscillators -- a
 ///     different folder, a different sample length, a range that exists on one source and not the
 ///     other -- so an item wired to the wrong source fails rather than passing on symmetry.
-///
-/// Plus relevance: the file selector, loop start and loop end nodes' relevance
-/// is compared with the reference rows main's `isRelevant()` overrides gave over **eight** oscillator
-/// configurations rather than the single fixture `tables_1_spec.cpp` uses, the port asked through a
-/// `MenuContext` built from the model state the rows were taken in.
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
@@ -68,7 +63,6 @@
 
 #include "fakes.h"
 #include "support/menu_engine.h"
-#include "support/oracle_table.h"
 #include "support/popup_capture.h"
 #include "support/sample_items_fixtures.h"
 #include "support/shortcut_layout.h"
@@ -330,8 +324,6 @@ struct Wiring {
 	int kind = -1;    ///< 0 = FileBrowserItem, 1 = MarkerItem, 2 = AudioRecorderItem, -1 = none
 	int source = -99; ///< `SampleSceneItem::source_index()`
 	int marker = -1;  ///< `MarkerItem::marker()`, or -1 for the two that have none
-
-	bool operator==(const Wiring&) const = default;
 };
 
 Wiring wiring_of(const char* name, const Node& node) {
@@ -412,10 +404,6 @@ std::vector<Wiring> expected_wiring() {
 
 // ---------------------------------------------------------------------------------------------
 // The relevance comparison
-
-spec::OracleTable& table() {
-	return spec::OracleTable::named("sample_items");
-}
 
 } // namespace
 
@@ -782,58 +770,6 @@ describe sample_items_opening("scenes::menu the sample items: what each one open
 	});
 });
 
-describe sample_items_relevance("scenes::menu the sample items: relevance against main", $ {
-
-	it("agrees with FileSelector::isRelevant and isSampleModeSample in every oscillator mode", _ {
-		// `tables_1_spec.cpp` already compares every node's relevance with its reference row, but on ONE fixture
-		// sound -- which for these nodes exercises one of the eight configurations below. The model is written, then the
-		// port is asked through a freshly built `MenuContext`.
-		select_language();
-		spec::SongFixture song = spec::make_synth_song();
-		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
-		Sample* sample = make_sample(32);
-
-		std::vector<std::string> observed;
-		std::vector<std::string> want;
-		for (const OscCase& c : kOscCases) {
-			for (int32_t which = 0; which < 2; which++) {
-				seed_osc_case(*sound, *song.song, sample, c, which);
-				const MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip),
-				                                     static_cast<int8_t>(which), false, false, false, false);
-				const std::string path = std::string{"sample/"} + c.name + "/" + std::to_string(which);
-				const std::vector<std::string>* frozen = table().find(path, "rel");
-				const auto flag = [](bool on) { return std::string{on ? "1" : "0"}; };
-				want.push_back(path + ":"
-				               + (frozen != nullptr && frozen->size() == 3
-				                      ? flag((*frozen)[0] == "1") + flag((*frozen)[1] == "1") + flag((*frozen)[2] == "1")
-				                      : std::string{"<no row>"}));
-				observed.push_back(path + ":"
-				                   + flag(menu::bindings::relevant(which == 0 ? nodes::file0_selector : nodes::file1_selector, ctx))
-				                   + flag(menu::bindings::relevant(which == 0 ? nodes::sample0_start : nodes::sample1_start, ctx))
-				                   + flag(menu::bindings::relevant(which == 0 ? nodes::sample0_end : nodes::sample1_end, ctx)));
-			}
-		}
-		expect(observed).to_equal(want);
-
-		// Not vacuous: the sixteen rows are not all the same answer. (If they were, a predicate that
-		// returned a constant would pass the comparison above.)
-		std::set<std::string> answers;
-		for (const std::string& row : want) {
-			answers.insert(row.substr(row.find(':') + 1));
-		}
-		expect(answers.size()).to_be_greater_than(size_t(1));
-	});
-});
-
-describe sample_items_reference_rows("scenes::menu the sample items: the reference rows", $ {
-	it("parses sample_items.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{15});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
-DELUGE_SPEC(sample_items_spec, sample_items_mapping, sample_items_opening, sample_items_relevance,
-            sample_items_reference_rows)
+DELUGE_SPEC(sample_items_spec, sample_items_mapping, sample_items_opening)

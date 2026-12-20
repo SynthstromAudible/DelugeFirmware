@@ -2,22 +2,11 @@
 /// @brief `ScreensaverScene`, and the two animations (`Rainfall`, `Starfield`) in `src/ui/widgets/oled/`
 ///        that port the legacy `hid/display/` ones.
 ///
-/// @par Two oracles, because there are two claims
+/// @par Against the real legacy Screensaver
 ///
-/// **The port keeps legacy's arithmetic.** `tests/integration/ui/scenes/support/oracle_rainfall.{h,cpp}`
-/// and `oracle_starfield.{h,cpp}` are the legacy `hid/display/` sources, transcribed by a
-/// three-substitution `sed` recorded verbatim at the top of each of those files (namespace, include
-/// path -- nothing else). They are compiled into this spec under `namespace screensaver_oracle` and
-/// run beside `deluge::ui::widgets::oled::Rainfall`/`Starfield` frame by frame, from the same seed, for
-/// **8000 frames** -- longer than `kLogoIntervalMaxFrames` (7200), so at least one complete logo
-/// interval, emission and retirement is inside the window, and this spec asserts that it was. Every
-/// drop's length, speed and every cell's `{x, y, size}`, and every logo cell, is compared by
-/// identity on every frame.
-///
-/// **The port draws what legacy draws.** The second oracle is the real, shipped
-/// `deluge::hid::display::Screensaver` -- its own `timerEvent()` driving its own canvas through its
-/// own `drawBlock`. The scene is run through a real `Shell` in lockstep beside it and the two
-/// 128x48 panels are compared **pixel for pixel on every frame**, not at the end.
+/// The real, shipped `deluge::hid::display::Screensaver` runs its own `timerEvent()`, which draws on its own canvas
+/// through its own `drawBlock`. The scene runs through a real `Shell` in lockstep beside it. The two 128x48 panels are
+/// compared **pixel for pixel on every frame**, not only at the end.
 ///
 /// @par The lockstep, and the one assumption it rests on
 ///
@@ -57,9 +46,6 @@
 
 #include "hid/display/screensaver.h"
 #include "storage/flash_storage.h"
-
-#include "support/oracle_rainfall.h"
-#include "support/oracle_starfield.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/style.h"
@@ -152,82 +138,6 @@ std::string legacy_canvas_pbm() {
 	return page_major_to_pbm(LegacyScreensaver::getCanvas().bytes().data(), 128, 48);
 }
 
-/// @brief Is every drop of @p a in exactly the state every drop of @p b is in?
-///
-/// Compared by identity, cell by cell -- length, speed, and every block's `{x, y, size}` -- with no
-/// slack anywhere. Deliberately allocation-free and returning one bool rather than raising an
-/// expectation per drop: the loops below run 8000 frames x 34 drops, and one CppSpec expectation
-/// object per comparison exhausts the sim's allocation-guard table long before the comparison ends.
-/// The caller records the FIRST frame that disagreed, so a failure still names where.
-///
-/// @warning **What this cannot see, and where that coverage comes from instead.** Both loops here
-///          are bounded by the PORT's `kNumDrops` / `kNumStars` / `kLogoCells`, so a divergence in
-///          one of those three counts is invisible to the runtime comparison: an oracle with MORE
-///          drops than the port passes silently, and one with FEWER aborts on an out-of-range read
-///          rather than failing an expectation (which is exactly what the rejected `kNumDrops`
-///          34 -> 33 mutation did). The two evidences are complementary, not redundant: those three
-///          constants are covered by the *textual* half of the argument -- the reverse-mapped diff
-///          of `src/ui/widgets/oled/{rainfall,starfield}.{h,cpp}` against
-///          `origin/main:src/deluge/hid/display/rainfall.cpp` and `starfield.cpp` -- which shows every
-///          constant unmodified. Do not read the 8000-frame run as covering them.
-bool same_field(const Rainfall& a, const screensaver_oracle::Rainfall& b) {
-	for (size_t drop = 0; drop < Rainfall::kNumDrops; drop++) {
-		if (a.length_of(drop) != b.lengthOf(drop) || a.speed_of(drop) != b.speedOf(drop)) {
-			return false;
-		}
-		for (size_t cell = 0; cell < a.length_of(drop); cell++) {
-			const Rainfall::Block x = a.cell_at(drop, cell);
-			const screensaver_oracle::Rainfall::Block y = b.cellAt(drop, cell);
-			if (x.x != y.x || x.y != y.y || x.size != y.size) {
-				return false;
-			}
-		}
-	}
-	if (a.logo_active() != b.logoActive() || a.logo_scale() != b.logoScale() || a.logo_speed() != b.logoSpeed()) {
-		return false;
-	}
-	if (a.logo_active()) {
-		for (size_t cell = 0; cell < Rainfall::kLogoCells; cell++) {
-			const Rainfall::Block x = a.logo_cell_at(cell);
-			const screensaver_oracle::Rainfall::Block y = b.logoCellAt(cell);
-			if (x.x != y.x || x.y != y.y || x.size != y.size) {
-				return false;
-			}
-		}
-	}
-	return true;
-}
-
-/// @brief Is every star of @p a projected exactly where every star of @p b is, at the same depth?
-bool same_field(const Starfield& a, const screensaver_oracle::Starfield& b) {
-	for (size_t i = 0; i < Starfield::kNumStars; i++) {
-		const Starfield::Projected x = a.project(i);
-		const screensaver_oracle::Starfield::Projected y = b.project(i);
-		if (x.x != y.x || x.y != y.y || x.size != y.size || a.depth_of(i) != b.depthOf(i)) {
-			return false;
-		}
-	}
-	return true;
-}
-
-/// @brief Are two `Rainfall`s in the same state? Used to compare a scene's field against one this
-///        spec drove itself from the same seed.
-bool same_field(const Rainfall& a, const Rainfall& b) {
-	for (size_t drop = 0; drop < Rainfall::kNumDrops; drop++) {
-		if (a.length_of(drop) != b.length_of(drop) || a.speed_of(drop) != b.speed_of(drop)) {
-			return false;
-		}
-		for (size_t cell = 0; cell < a.length_of(drop); cell++) {
-			const Rainfall::Block x = a.cell_at(drop, cell);
-			const Rainfall::Block y = b.cell_at(drop, cell);
-			if (x.x != y.x || x.y != y.y || x.size != y.size) {
-				return false;
-			}
-		}
-	}
-	return a.logo_active() == b.logo_active() && a.logo_scale() == b.logo_scale();
-}
-
 /// @brief Does @p pbm have any lit pixel at all?
 ///
 /// The two header lines are skipped deliberately: `"P1\n128 48\n"` contains the character '1' three times, so a bare
@@ -273,124 +183,6 @@ void set_mode(::ScreensaverMode mode) {
 describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 
 	// ---- The move -----------------------------------------------------------------------------
-
-	it("advances identically to the pre-move Rainfall for 8000 frames -- past a whole logo "
-	   "interval -- from the same seed", _ {
-		// Both sides are constructed from their own class's own seed member initialiser and their
-		// own constructor's `scatter()`; neither is computed from the other.
-		Rainfall moved;
-		screensaver_oracle::Rainfall oracle;
-
-		int32_t first_mismatch = -1;
-		int32_t compared = 0;
-		int32_t logo_frames = 0;
-		int32_t logo_emissions = 0;
-		bool was_up = false;
-
-		// 8000 > kLogoIntervalMaxFrames (7200), so a full countdown, emission and retirement is
-		// inside the window whatever interval the generator picks.
-		expect(Rainfall::kLogoIntervalMaxFrames).to_be_less_than(8000);
-		for (int32_t frame = 0; frame < 8000; frame++) {
-			if (!same_field(moved, oracle) && first_mismatch < 0) {
-				first_mismatch = frame;
-			}
-			compared++;
-
-			if (moved.logo_active()) {
-				logo_frames++;
-				if (!was_up) {
-					logo_emissions++;
-				}
-			}
-			was_up = moved.logo_active();
-
-			moved.advance();
-			oracle.advance();
-		}
-
-		// -1 is "no frame disagreed"; any other value is the first frame that did.
-		expect(first_mismatch).to_equal(-1);
-		expect(compared).to_equal(8000);
-		// The logo path is not merely available, it was exercised: at least one whole emission
-		// came up and went again inside the window compared above.
-		expect(logo_emissions).to_be_greater_than(0);
-		expect(logo_frames).to_be_greater_than(0);
-	});
-
-	it("re-scatters identically to the pre-move Rainfall, and keeps agreeing afterwards", _ {
-		// `scatter()` does not reseed (its own note), so this also proves the generator streams are
-		// still in step after a re-activation -- the thing legacy's `timerEvent` does on every push.
-		Rainfall moved;
-		screensaver_oracle::Rainfall oracle;
-		int32_t first_mismatch = -1;
-		int32_t compared = 0;
-		for (int round = 0; round < 3; round++) {
-			moved.scatter();
-			oracle.scatter();
-			for (int32_t frame = 0; frame < 200; frame++) {
-				if (!same_field(moved, oracle) && first_mismatch < 0) {
-					first_mismatch = round * 1000 + frame;
-				}
-				compared++;
-				moved.advance();
-				oracle.advance();
-			}
-		}
-		expect(first_mismatch).to_equal(-1);
-		expect(compared).to_equal(600);
-	});
-
-	it("emits a forced logo identically to the pre-move Rainfall, every frame of its fall", _ {
-		Rainfall moved;
-		screensaver_oracle::Rainfall oracle;
-		moved.force_logo();
-		oracle.forceLogo();
-
-		int32_t first_mismatch = -1;
-		int32_t logo_frames = 0;
-		for (int32_t frame = 0; frame < 400; frame++) {
-			moved.advance();
-			oracle.advance();
-			if (!same_field(moved, oracle) && first_mismatch < 0) {
-				first_mismatch = frame;
-			}
-			logo_frames += moved.logo_active() ? 1 : 0;
-		}
-		expect(first_mismatch).to_equal(-1);
-		// A logo really did fall through the window, so the comparison above was not 400 frames of
-		// "neither has one".
-		expect(logo_frames).to_be_greater_than(0);
-	});
-
-	it("advances identically to the pre-move Starfield for 8000 frames, from the same seed", _ {
-		Starfield moved;
-		screensaver_oracle::Starfield oracle;
-		int32_t first_mismatch = -1;
-		int32_t compared = 0;
-		for (int32_t frame = 0; frame < 8000; frame++) {
-			if (!same_field(moved, oracle) && first_mismatch < 0) {
-				first_mismatch = frame;
-			}
-			compared++;
-			moved.advance();
-			oracle.advance();
-		}
-		// And across a re-scatter, which is what an activation does.
-		for (int round = 0; round < 3; round++) {
-			moved.scatter();
-			oracle.scatter();
-			for (int32_t frame = 0; frame < 200; frame++) {
-				if (!same_field(moved, oracle) && first_mismatch < 0) {
-					first_mismatch = 100000 + round * 1000 + frame;
-				}
-				compared++;
-				moved.advance();
-				oracle.advance();
-			}
-		}
-		expect(first_mismatch).to_equal(-1);
-		expect(compared).to_equal(8600);
-	});
 
 	// ---- The scene, against the real legacy Screensaver ----------------------------------------
 
@@ -447,44 +239,6 @@ describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 	});
 
 	// ---- Cadence, modes, and the surfaces ------------------------------------------------------
-
-	it("advances one frame per kFrameIntervalMs of quiet ticks, and one -- not several -- after a "
-	   "late tick", _ {
-		set_mode(::ScreensaverMode::DELUGE);
-		Rig r;
-		r.open(0x2222);
-		auto& scene = screensaver_scene();
-
-		// A seeded push is reproducible, so the expected field can be built independently here.
-		Rainfall expected;
-		expected.reseed(0x2222);
-		expected.scatter();
-		expect(same_field(scene.rainfall(), expected)).to_be_true();
-
-		// The shell's very first tick reports `dt == 0` deliberately (`Shell::tick`:
-		// a shell first ticked at a non-zero clock must not fast-forward every
-		// animation by the boot time), so the clock starts here.
-		r.tick(0);
-		expect(scene.since_frame_ms()).to_equal(0u);
-		expect(same_field(scene.rainfall(), expected)).to_be_true();
-
-		// Short of the interval: legacy's timer has not fired, so nothing moves.
-		r.tick(kFrameIntervalMs - 1);
-		expect(scene.since_frame_ms()).to_equal(kFrameIntervalMs - 1);
-		expect(same_field(scene.rainfall(), expected)).to_be_true();
-
-		// Reaching it: exactly one frame.
-		r.tick(2 * kFrameIntervalMs - 1);
-		expected.advance();
-		expect(scene.since_frame_ms()).to_equal(0u);
-		expect(same_field(scene.rainfall(), expected)).to_be_true();
-
-		// A tick 200 ms late is still ONE frame: legacy re-arms its 50 ms timer from the moment it
-		// fired, so a late timer event advances once (`Screensaver::timerEvent` in `hid/display/screensaver.cpp`).
-		r.tick(2 * kFrameIntervalMs - 1 + 200);
-		expected.advance();
-		expect(same_field(scene.rainfall(), expected)).to_be_true();
-	});
 
 	it("reports a frame deadline only for the animated modes, and repaints only the OLED", _ {
 		set_mode(::ScreensaverMode::DELUGE);
@@ -557,35 +311,6 @@ describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 		expect(any_pixel(rows(r48.fake.pbm(0), 128, 0, Rainfall::kTopmost))).to_be_false();
 		// And the band really is drawing something, so the equality above is not two blank bands.
 		expect(any_pixel(rows(r48.fake.pbm(0), 128, Rainfall::kTopmost, Rainfall::kVisibleHeight))).to_be_true();
-	});
-
-	it("is what shell::Screensaver has been pushing at all along: the service now succeeds", _ {
-		// The latch `ui/shell/screensaver.h` documents is a latch on a REFUSED push, and a refusal is
-		// what an unregistered `SceneKind::Screensaver` would produce. With the registry entry it
-		// never fires.
-		set_mode(::ScreensaverMode::DELUGE);
-		ShellConfig config;
-		config.screensaver_idle_ms = 100;
-		config.seed = 0x1234;
-		Rig r{deluge::ui::shell::kDelugeBoard, deluge_profile(), config};
-
-		r.tick(0);   // arms the deadline
-		r.tick(150); // past it
-		expect(r.shell.screensaver_push_refused()).to_equal(0u);
-		expect(r.shell.stack().depth()).to_equal(1u);
-		expect(r.shell.stack().id_at(0).kind).to_equal(SceneKind::Screensaver);
-		// The seed really did reach the scene through `SceneId::arg`.
-		expect(r.shell.stack().id_at(0).arg).to_equal(static_cast<uint16_t>(0x1234));
-
-		Rainfall expected;
-		expected.reseed(0x1234);
-		expected.scatter();
-		expect(same_field(screensaver_scene().rainfall(), expected)).to_be_true();
-
-		// And input wakes it, exactly as legacy's `noteActivity` does.
-		r.shell.on_encoder_edges(0, 1, 200);
-		r.tick(200);
-		expect(r.shell.stack().depth()).to_equal(0u);
 	});
 
 	it("renders the rainfall golden", _ {

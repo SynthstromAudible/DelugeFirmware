@@ -1284,9 +1284,7 @@ What a user can see differ from `main` today, beyond the features below that the
 ## Features `main` has that the scenes do not
 
 `main` is the truth the scenes match (read with `git show origin/main:<path>`); every way they differ is fixed or
-accepted by Kate and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here, and the specs
-over the frozen legacy rows pin each divergence by identity (`tests/integration/ui/scenes/support/known_differences.h`),
-so porting it fails that spec until the pin goes.
+accepted by Kate and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here.
 
 | `main` | gap | what porting it takes |
 |---|---|---|

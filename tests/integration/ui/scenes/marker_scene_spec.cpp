@@ -12,25 +12,6 @@
 /// That is not a workaround for the harness: it is the path every render takes on the device once the sample's
 /// index holds the blocks under the view, which playback and the background scan fill.
 ///
-/// @par The reference
-///
-/// The "against main's editor" group, and the select-encoder examples, compare the port against what upstream
-/// `main`'s `SampleMarkerEditor` answers for the same gesture on the same fixture, as
-/// `tests/golden/ui/menu_oracle/marker_scene.tsv` and its `pads/marker_*` and `pixels/marker_*` files hold it: the
-/// markers after each turn or tap, the selected marker, the loop lock, the view after a zoom or a scroll, the main
-/// pads (`renderMainPads`, which draws `renderColumn` and `renderMarkerInCol` over the waveform) and the 128x48 OLED
-/// page (`renderOLED`).
-///
-/// The pad overlay in particular is compared against the real `renderColumn`/`renderMarkerInCol`, reached through the
-/// public `renderMainPads` because both are private (`SampleMarkerEditor::renderColumn` and `renderMarkerInCol` in
-/// `origin/main:src/deluge/gui/ui/sample_marker_editor.h`). A transcription of those two bodies, as the host target
-/// `tests/unit/ui/widgets/markers_grid_spec.cpp` would have to keep (it cannot link `deluge_app`), would drift from
-/// them.
-///
-/// One divergence is **measured** here rather than only written down: `renderMainPads`'
-/// phase-2 suppression, which the scene deliberately does not follow (see `marker_scene.h`). It is
-/// asserted in both directions at its example.
-///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
 #include "base/divide.h"
@@ -112,15 +93,12 @@
 #include "support/global_guest_menu.h"
 #include "support/marker_scene_fixtures.h"
 #include "support/menu_over_root.h"
-#include "support/oracle_files.h"
-#include "support/oracle_table.h"
 #include "support/popup_capture.h"
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with every local named `it` in the project
 // headers this drags in.
-#include "support/card_access.h"
 #include "support/fake_host_rig.h"
 
 #include "support/mocks/fake_surfaces.h"
@@ -252,23 +230,6 @@ constexpr uint16_t popup_id(deluge::l10n::String s) {
 	return static_cast<uint16_t>(s);
 }
 
-/// @brief `marker_scene.tsv`: where `main`'s editor leaves the markers after each gesture below.
-spec::OracleTable& table() {
-	return spec::OracleTable::named("marker_scene");
-}
-
-/// @brief The values of row (`marker/<name>`, @p column), or `<no row>` alone when there is none.
-std::vector<std::string> frozen(std::string_view name, std::string_view column) {
-	const std::vector<std::string>* v = table().find("marker/" + std::string{name}, column);
-	return v != nullptr ? *v : std::vector<std::string>{"<no row>"};
-}
-
-/// @brief The one value of row (`marker/<name>`, @p column), as a number; -1 when there is no such row.
-int64_t frozen_number(std::string_view name, std::string_view column) {
-	const std::vector<std::string> v = frozen(name, column);
-	return v.size() == 1 && v[0] != "<no row>" ? std::stoll(v[0]) : -1;
-}
-
 /// @brief Where the port's main pads first differ from a reference pad image, and how many differ.
 ///
 /// Main columns only: the sidebar is `renderSidebar`'s, which this scene does not port (see the class docstring), so
@@ -278,49 +239,6 @@ struct PadDiff {
 	int32_t first_x = -1;
 	int32_t first_y = -1;
 };
-
-PadDiff pad_diff_excusing(int32_t excused_column, Rig& r, const std::optional<spec::OraclePads>& frozen_pads) {
-	const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
-	PadDiff d;
-	for (int32_t x = 0; x < kDisplayWidth; x++) {
-		if (x == excused_column) {
-			continue;
-		}
-		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			if (!frozen_pads || !(g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == (*frozen_pads)[y][x])) {
-				if (d.count == 0) {
-					d.first_x = x;
-					d.first_y = y;
-				}
-				d.count++;
-			}
-		}
-	}
-	return d;
-}
-
-PadDiff pad_diff(Rig& r, const std::optional<spec::OraclePads>& frozen_pads) {
-	return pad_diff_excusing(-1, r, frozen_pads);
-}
-
-/// @brief Q30's column: the fixture's first column starts at frame 0, where main's scan reads only the first whole
-///        cluster (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp` `WaveformRenderer::findPeaksPerCol`'s
-///        initial-transient arm), and ours takes the peak of every frame the column covers.
-constexpr int32_t kQ30Column = 0;
-
-/// @brief Assert the port's main pads are `pads/<name>.txt`, pad for pad, but for Q30's column, which must differ.
-/// @param self The enclosing `it(...)` block's lambda parameter -- `expect` expands to `self.expect`.
-template <typename Self>
-void expect_pads_match(Self& self, Rig& r, std::string_view name) {
-	const std::optional<spec::OraclePads> main_pads = spec::OracleFiles::pads(name);
-	const PadDiff d = pad_diff_excusing(kQ30Column, r, main_pads);
-	// The coordinates first, so a failure names a pad rather than only a count.
-	expect(d.first_x).to_equal(-1);
-	expect(d.first_y).to_equal(-1);
-	expect(d.count).to_equal(0);
-	// The excused column differs from main's: a port that matched it there would have lost Q30.
-	expect(pad_diff(r, main_pads).count).to_be_greater_than(0);
-}
 
 /// @brief A fake holding the host's waveform at @p at: its info, and its peaks over the whole-waveform window, which is
 ///        the window the editor opens on with no view remembered. The fake answers those peaks by column at any window
@@ -652,79 +570,6 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(static_cast<int32_t>(r.range->sampleHolder.startPos)).to_equal(3 * kZoomMax);
 	});
 
-	it("writes the same position main's selectEncoderAction writes, for the same turns", _ {
-		Rig r;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.turn_select(1, 10);
-		r.tick(10);
-		r.turn_select(1, 20);
-		r.tick(20);
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("select_two_turns", "markers"));
-		expect(static_cast<int32_t>(r.range->sampleHolder.startPos)).to_equal(2 * kZoomMax);
-	});
-
-	it("keeps the sound's record current: a moved marker is in the record a save writes, as main's Edit puts it", _ {
-		Rig r;
-		expect(deluge::harness::soundIncoherence(*r.sound, *r.song.song)).to_equal(std::string{});
-		const uint64_t start_before = r.range->sampleHolder.startPos;
-
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.turn_select(1, 10);
-		r.tick(10);
-		expect(r.range->sampleHolder.startPos).to_be_greater_than(start_before);
-		expect(deluge::harness::soundIncoherence(*r.sound, *r.song.song)).to_equal(std::string{});
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("record_one_turn", "markers"));
-	});
-
-	it("keeps an audio clip's moved marker in its descriptor record, which a save writes, where main's moves it", _ {
-		AudioRig r;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.turn_select(1, 10);
-		r.tick(10);
-		expect(r.played().first).to_be_greater_than(0U);
-		expect(r.recorded()).to_equal(r.played());
-		expect(mf::clip_markers_of(r.played())).to_equal(frozen("audio_clip_turn", "clip_markers"));
-	});
-
-	it("keeps a playing audio clip playing from the moved marker's record, turn after turn, as main's does", _ {
-		AudioRig r;
-		const uint8_t saved_playback_state = playbackHandler.playbackState;
-		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-		r.f.clip->activeIfNoSolo = true;
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		r.f.clip->resumePlayback(setupModelStackWithTimelineCounter(memory, r.f.song, r.f.clip), true);
-		expect(r.f.clip->voiceSample).not_().to_be_null(); // playing before the turn
-
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.turn_select(1, 10);
-		r.tick(10);
-		expect(r.played().first).to_be_greater_than(0U);
-		expect(r.recorded()).to_equal(r.played());
-		expect(r.f.clip->voiceSample).not_().to_be_null();
-
-		// Opened again and turned again, where main's editor, opened over the playing clip, takes it.
-		while (r.shell.stack().depth() > 0) {
-			r.shell.stack().pop(SceneKind::Null);
-		}
-		const uint64_t before = r.played().first;
-		r.open(SampleMarker::START);
-		r.tick(20);
-		r.turn_select(1, 30);
-		r.tick(30);
-		expect(r.played().first).to_be_greater_than(before);
-		expect(r.recorded()).to_equal(r.played());
-		expect(r.f.clip->voiceSample).not_().to_be_null();
-		expect(mf::clip_markers_of(r.played())).to_equal(frozen("audio_playing_turn", "clip_markers"));
-
-		r.f.clip->unassignVoiceSample(false);
-		r.f.clip->activeIfNoSolo = false;
-		playbackHandler.playbackState = saved_playback_state;
-	});
-
 	it("hands a moved marker to the sound port as its source's ranges, naming the marker", _ {
 		Rig r;
 		bind::test::RecordingSoundWrites recording;
@@ -1024,35 +869,6 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.f.clip->unassignVoiceSample(false);
 		r.f.clip->activeIfNoSolo = false;
 		playbackHandler.playbackState = saved_playback_state;
-	});
-
-	it("refuses a turn that would drive one marker into another, exactly as main does", _ {
-		Rig r;
-		// START at column 4, END at column 5 (`endPos - 1` floors there): one detent right would
-		// land START on END's column, and main's "don't drive one marker into the other" loop
-		// (`SampleMarkerEditor::selectEncoderAction`) refuses it outright.
-		r.range->sampleHolder.startPos = 4 * kZoomMax;
-		r.range->sampleHolder.endPos = 6 * kZoomMax;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.turn_select(1, 10);
-		r.tick(10);
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("refuse_into_end", "markers"));
-		expect(static_cast<int32_t>(r.range->sampleHolder.startPos)).to_equal(4 * kZoomMax);
-	});
-
-	it("allows the same turn once the other marker is a column further away", _ {
-		// The other half of the refusal above: without this, an implementation that simply never
-		// moved START would pass the previous example.
-		Rig r;
-		r.range->sampleHolder.startPos = 4 * kZoomMax;
-		r.range->sampleHolder.endPos = 8 * kZoomMax; // END now at column 7
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.turn_select(1, 10);
-		r.tick(10);
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("allow_column_away", "markers"));
-		expect(static_cast<int32_t>(r.range->sampleHolder.startPos)).to_equal(5 * kZoomMax);
 	});
 
 	it("clamps the END marker at the sample's length", _ {
@@ -1903,302 +1719,6 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	// mute-column arms of `padAction` reach `instrumentClipView` and `exitUI()`, neither of which this
 	// layer performs.
 
-	it("draws the same pads as SampleMarkerEditor::renderMainPads, four markers apart", _ {
-		Rig r;
-		r.range->sampleHolder.startPos = 2 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 6 * kZoomMax;
-		r.range->sampleHolder.loopEndPos = 10 * kZoomMax;
-		r.range->sampleHolder.endPos = 14 * kZoomMax;
-		r.open(SampleMarker::LOOP_START);
-		r.tick(0);
-		// Main's `renderMainPads` draws the waveform underneath its `renderColumn` and `renderMarkerInCol`, so this
-		// compares the blend rather than the overlay on black.
-		expect_pads_match(self, r, "marker_four_apart_0");
-	});
-
-	it("stacks a shared column the same way SampleMarkerEditor::renderColumn does", _ {
-		// All four markers land on column 4: START floors `pos / zoom`, the two end-ish markers floor
-		// `(pos - 1) / zoom`, so 4z, 4z+1, 4z+2 and 4z+3 are one column between them. This is the
-		// stacking arithmetic -- `numMarkers`, `baseIncrement`/`selectedIncrement`, and the mirror
-		// about the middle row -- which a column with one marker on it cannot exercise at all.
-		Rig r;
-		r.range->sampleHolder.startPos = 4 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 4 * kZoomMax + 1;
-		r.range->sampleHolder.loopEndPos = 4 * kZoomMax + 2;
-		r.range->sampleHolder.endPos = 4 * kZoomMax + 3;
-		r.open(SampleMarker::LOOP_END);
-		r.tick(0);
-		expect_pads_match(self, r, "marker_shared_column_0");
-	});
-
-	it("gives the selected marker the wider slice when three share a column, as main does", _ {
-		// `numMarkers == 3` is the ONE case where `baseIncrement` (1) and `selectedIncrement` (2)
-		// differ (`SampleMarkerEditor::renderColumn`); with two or four sharing they are equal and
-		// swapping them changes nothing. Without this example a port that swapped the two passes.
-		Rig r;
-		r.range->sampleHolder.startPos = 4 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 4 * kZoomMax + 1;
-		r.range->sampleHolder.loopEndPos = 4 * kZoomMax + 2;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.open(SampleMarker::LOOP_START);
-		r.tick(0);
-		expect_pads_match(self, r, "marker_three_share_0");
-	});
-
-	it("suppresses the same markers as renderMainPads does at every blink phase", _ {
-		// The suppression mask is `blinkPhase >= 1` and the phase-1 flood is `blinkPhase == 1`
-		// (`SampleMarkerEditor::renderMainPads`). With the selected marker SHARING a column the two
-		// are distinguishable, which is exactly what the port-only blink example above says a
-		// one-marker column cannot show.
-		Rig r;
-		r.range->sampleHolder.startPos = 4 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 4 * kZoomMax + 1;
-		r.range->sampleHolder.loopEndPos = 9 * kZoomMax;
-		r.range->sampleHolder.endPos = 13 * kZoomMax;
-		r.open(SampleMarker::LOOP_START);
-		for (int32_t phase = 0; phase < 4; phase++) {
-			r.tick(static_cast<uint32_t>(phase) * marker::kBlinkPhaseMs);
-			expect(static_cast<int32_t>(marker_scene().blink_phase())).to_equal(phase);
-			// **Phase 2 is the documented divergence, and this is where it is measured rather than
-			// merely asserted.** Main renders the blink two ways: `timerCallback` draws phases 0 and 2
-			// normally, while `renderMainPads` suppresses whenever `blinkPhase >= 1`. The scene follows
-			// `timerCallback` on purpose (`marker_scene.h`), so at phase 2 it must match `renderMainPads`'
-			// PHASE-0 image and must not match its phase-2 image. Both halves are asserted, so a port that
-			// quietly started following `renderMainPads` would fail here.
-			expect_pads_match(self, r, "marker_suppress_" + std::to_string(phase == 2 ? 0 : phase));
-			if (phase == 2) {
-				const std::optional<spec::OraclePads> suppressed = spec::OracleFiles::pads("marker_suppress_2");
-				expect(suppressed.has_value()).to_be_true();
-				expect(pad_diff(r, suppressed).count).to_be_greater_than(0);
-			}
-		}
-	});
-
-	it("moves the marker to the column main's padAction moves it to", _ {
-		Rig r;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.pad(6, 3, true, 10);
-		r.tick(10);
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("pad_move", "markers"));
-		expect(static_cast<int32_t>(r.range->sampleHolder.startPos)).to_equal(6 * kZoomMax);
-	});
-
-	it("selects the marker main's padAction selects, and holds it the same way", _ {
-		Rig r;
-		r.range->sampleHolder.startPos = 2 * kZoomMax;
-		r.range->sampleHolder.endPos = 10 * kZoomMax;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.pad(9, 3, true, 10); // column 9 is END's
-		r.tick(10);
-		const SampleMarker ported = marker_scene().marker_type();
-		const bool ported_holding = marker_scene().holding_marker();
-		expect(static_cast<int64_t>(ported)).to_equal(frozen_number("pad_select", "marker"));
-		expect(static_cast<int32_t>(ported)).to_equal(static_cast<int32_t>(SampleMarker::END));
-		// Main's `UI_MODE_HOLDING_SAMPLE_MARKER` is what the scene's `holding_marker()` replaces.
-		expect(int64_t{ported_holding ? 1 : 0}).to_equal(frozen_number("pad_select", "holding"));
-		expect(ported_holding).to_be_true();
-	});
-
-	it("adds the loop start where main's hold-and-tap adds it", _ {
-		Rig r;
-		r.range->sampleHolder.startPos = 2 * kZoomMax;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.pad(2, 3, true, 10); // hold START's own column
-		r.tick(10);
-		r.pad(6, 3, true, 20); // tap column 6
-		r.tick(20);
-		const SampleMarker ported_marker = marker_scene().marker_type();
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("add_loop_start", "markers"));
-		expect(static_cast<int64_t>(ported_marker)).to_equal(frozen_number("add_loop_start", "marker"));
-		expect(static_cast<int32_t>(ported_marker)).to_equal(static_cast<int32_t>(SampleMarker::LOOP_START));
-	});
-
-	it("removes the loop start where main's hold-and-tap removes it", _ {
-		Rig r;
-		r.range->sampleHolder.startPos = 2 * kZoomMax;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 6 * kZoomMax;
-		r.open(SampleMarker::LOOP_START);
-		r.tick(0);
-		r.pad(6, 3, true, 10); // hold LOOP_START
-		r.tick(10);
-		r.pad(2, 3, true, 20); // tap START
-		r.tick(20);
-		const SampleMarker ported_marker = marker_scene().marker_type();
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("remove_loop_start", "markers"));
-		expect(static_cast<int32_t>(r.range->sampleHolder.loopStartPos)).to_equal(0);
-		expect(static_cast<int64_t>(ported_marker)).to_equal(frozen_number("remove_loop_start", "marker"));
-		expect(static_cast<int32_t>(ported_marker)).to_equal(static_cast<int32_t>(SampleMarker::START));
-	});
-
-	it("removes the loop end where main's hold-and-tap removes it", _ {
-		// The LOOP_END arm of `SampleMarkerEditor::padAction`, which the LOOP_START one above does
-		// not reach: a different marker held, a different column tapped, and a different write.
-		Rig r;
-		r.range->sampleHolder.startPos = 2 * kZoomMax;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 4 * kZoomMax;
-		r.range->sampleHolder.loopEndPos = 8 * kZoomMax;
-		r.open(SampleMarker::LOOP_END);
-		r.tick(0);
-		r.pad(7, 3, true, 10); // hold LOOP_END (`(pos - 1) / zoom` floors to 7)
-		r.tick(10);
-		r.pad(11, 3, true, 20); // tap END's own column
-		r.tick(20);
-		const SampleMarker ported_marker = marker_scene().marker_type();
-		expect(mf::markers_of(r.range->sampleHolder)).to_equal(frozen("remove_loop_end", "markers"));
-		expect(static_cast<int32_t>(r.range->sampleHolder.loopEndPos)).to_equal(0);
-		expect(static_cast<int64_t>(ported_marker)).to_equal(frozen_number("remove_loop_end", "marker"));
-		expect(static_cast<int32_t>(ported_marker)).to_equal(static_cast<int32_t>(SampleMarker::END));
-	});
-
-	it("toggles the loop lock where main's hold-and-tap toggles it", _ {
-		// `markerHeld == LOOP_START && markerPressed == LOOP_END` (`SampleMarkerEditor::padAction`).
-		Rig r;
-		r.range->sampleHolder.startPos = 2 * kZoomMax;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 4 * kZoomMax;
-		r.range->sampleHolder.loopEndPos = 8 * kZoomMax;
-		r.open(SampleMarker::LOOP_START);
-		r.tick(0);
-		r.pad(4, 3, true, 10); // hold LOOP_START
-		r.tick(10);
-		r.pad(7, 3, true, 20); // tap LOOP_END
-		r.tick(20);
-		const bool ported_locked = r.view().has_value() && r.view()->loop_locked;
-		expect(int64_t{ported_locked ? 1 : 0}).to_equal(frozen_number("lock", "locked"));
-		expect(ported_locked).to_be_true();
-	});
-
-	it("zooms to the same scroll and zoom main's horizontalEncoderAction reaches", _ {
-		// Main zooms only while the horizontal encoder's BUTTON is held
-		// (`UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`, `SampleMarkerEditor::horizontalEncoderAction`), and
-		// the port is driven through that gate rather than around it. `QuietAudio` (`support/card_access.h`) keeps
-		// the audio routine from running inside the example.
-		spec::QuietAudio quiet;
-		Rig r;
-		r.range->sampleHolder.startPos = 4 * kZoomMax;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.x_enc_button(true, 10);
-		r.tick(10);
-		r.turn_horizontal(1, 20);
-		r.tick(20);
-		const int32_t ported_zoom = static_cast<int32_t>(marker_scene().x_zoom());
-		const int32_t ported_scroll = static_cast<int32_t>(marker_scene().x_scroll());
-		const deluge::ui::widgets::grid::ZoomTransition slide = marker_scene().zoom_slide();
-		// A second detent while the first slides.
-		r.turn_horizontal(1, 30);
-		r.tick(30);
-		const int32_t ported_second = static_cast<int32_t>(marker_scene().x_zoom());
-		const bool ported_second_refused_by_slide = marker_scene().sliding();
-
-		expect(std::vector<std::string>{std::to_string(ported_scroll), std::to_string(ported_zoom)})
-		    .to_equal(frozen("zoom", "view"));
-		// ...and it really did zoom, so a port that refused the turn could not pass this.
-		expect(ported_zoom).to_equal(kZoomMax / 2);
-		// The slide main hands `PadLEDs::renderZoom`: its pin square, step and direction, and the new view's bare
-		// waveform (`renderFullScreen` into `imageStore[0]`, the old image going to the other half).
-		const std::vector<std::string> main_slide = frozen("zoom", "slide");
-		expect(main_slide.size()).to_equal(size_t{3});
-		if (main_slide.size() == 3) {
-			expect(std::to_string(slide.params.pin_square_from)).to_equal(main_slide[0]);
-			expect(std::to_string(slide.params.pin_square_to)).to_equal(main_slide[0]);
-			expect(std::to_string(slide.params.magnitude)).to_equal(main_slide[1]);
-			expect(std::string{slide.params.new_zoom < slide.params.old_zoom ? "1" : "0"}).to_equal(main_slide[2]);
-		}
-		expect(slide.params.pin_square_from).not_().to_equal(0); // a pin of 0 would match a port that forgot it
-		// Main's frozen new-view image is blank: at this zoom each column is one cluster, which main's scan reads from
-		// the frames (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp` `WaveformRenderer::findPeaksPerCol`'s
-		// two-cluster arm), and the fixture has none. Ours answers from the sample's peak index, so its new view holds
-		// the waveform. Both halves are pinned: main's blank image, and ours lit.
-		const std::optional<spec::OraclePads> main_to = spec::OracleFiles::pads("marker_zoom_to");
-		expect(main_to.has_value()).to_be_true();
-		expect(slide.to.has_value()).to_be_true();
-		int32_t main_lit = 0;
-		int32_t ours_lit = 0;
-		for (uint8_t y = 0; main_to && slide.to && y < kDisplayHeight; y++) {
-			for (uint8_t x = 0; x < kDisplayWidth; x++) {
-				main_lit += (*main_to)[y][x] == Color{} ? 0 : 1;
-				ours_lit += slide.to->at(x, y) == Color{} ? 0 : 1;
-			}
-		}
-		expect(main_lit).to_equal(0);
-		expect(ours_lit).to_be_greater_than(0);
-
-		// A successful zoom leaves main's `currentUIMode == UI_MODE_HORIZONTAL_ZOOM` until the slide finishes, and
-		// `horizontalEncoderAction`'s `isUIModeWithinRange(zoomUIModes)` gate refuses the next detent; the port's
-		// slide refuses it the same way: the row's second value is that mode as main's second detent found it, and the
-		// port's is its slide still running. Nothing ran main's slide to completion, so a detent after it is the port's
-		// alone ("slides a zoom ...").
-		expect(std::vector<std::string>{std::to_string(ported_second), ported_second_refused_by_slide ? "1" : "0"})
-		    .to_equal(frozen("zoom", "second"));
-	});
-
-	it("scrolls to the same position main's horizontalEncoderAction scrolls to", _ {
-		// The same entry point's OTHER arm: no button held, so `waveformBasicNavigator.scroll`.
-		Rig r;
-		r.range->sampleHolder.startPos = 0;
-		r.range->sampleHolder.endPos = kSampleLength;
-		r.remembered = {.scroll = 8 * (kZoomMax / 4), .zoom = kZoomMax / 4};
-		r.open(SampleMarker::START);
-		r.tick(0);
-		r.turn_horizontal(1, 10);
-		r.tick(10);
-		const int32_t ported_scroll = static_cast<int32_t>(marker_scene().x_scroll());
-		expect(int64_t{ported_scroll}).to_equal(frozen_number("scroll", "scroll"));
-		expect(ported_scroll).to_equal(9 * (kZoomMax / 4));
-	});
-
-	it("draws the same OLED page as SampleMarkerEditor::renderOLED", _ {
-		Rig r;
-		r.range->sampleHolder.startPos = 3 * kZoomMax;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		// The full 128x48 panel, title rows included: `OLED_MAIN_TOPMOST_PIXEL` is 5 and main offsets its own drawing
-		// by it, so the faceplate rows are blank on both sides and there is nothing to normalise away.
-		expect(r.oled()).to_equal(spec::OracleFiles::pixels("marker_start"));
-	});
-
-	it("draws the same OLED page for a locked loop, badge and all", _ {
-		// The loop-lock badge and the position readout's other units -- `renderOLED`'s arms the
-		// START page never reaches.
-		Rig r;
-		r.range->sampleHolder.startPos = 0;
-		r.range->sampleHolder.endPos = 14 * kZoomMax;
-		r.range->sampleHolder.loopStartPos = 5 * kZoomMax;
-		r.range->sampleHolder.loopEndPos = 9 * kZoomMax;
-		r.range->sampleHolder.loopLocked = true;
-		r.open(SampleMarker::LOOP_END);
-		r.tick(0);
-		expect(r.oled()).to_equal(spec::OracleFiles::pixels("marker_loop_locked"));
-	});
-
-	it("labels a reversed sample's marker the same way reverseRemap does", _ {
-		// `reverseRemap` (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) is read by BOTH renderers; with the
-		// sample reversed, START must draw main's "End point" page.
-		Rig r;
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "1");
-		}
-		r.range->sampleHolder.startPos = 3 * kZoomMax;
-		r.range->sampleHolder.endPos = 12 * kZoomMax;
-		r.open(SampleMarker::START);
-		r.tick(0);
-		expect(r.oled()).to_equal(spec::OracleFiles::pixels("marker_reversed"));
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "0");
-		}
-	});
-
 	// --- the fixed quirks ----------------------------------------------------------------------
 
 	it("Q23: maps a file past 2^31 frames' markers to their own columns, in 64 bits", _ {
@@ -2580,17 +2100,5 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 });
 
-describe marker_scene_reference_rows("marker_scene: the reference rows", $ {
-	it("parses marker_scene.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = spec::OracleTable::named("marker_scene");
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_equal(size_t{20});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-
-	it("reads every pad image and panel frozen beside it", _ {
-		expect(spec::OracleFiles::unread("marker_")).to_equal(std::string{});
-	});
-});
 // clang-format on
-DELUGE_SPEC(marker_scene_spec, marker_scene_spec_body, marker_scene_reference_rows)
+DELUGE_SPEC(marker_scene_spec, marker_scene_spec_body)

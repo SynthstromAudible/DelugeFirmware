@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief The sample browser's fixtures, which `browser_scene_spec` and the menu oracle freezer share: the scratch
+/// @brief The sample browser's fixtures, which `browser_scene_spec` holds: the scratch
 ///        card, the per-example reset of the process's listing globals, a `Shell` over the scene with a dispatcher
 ///        that parks the listing op, and one side's answer (the navigation numbers, the text and the panel).
 

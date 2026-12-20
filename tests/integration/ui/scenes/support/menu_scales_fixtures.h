@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief The fixtures of the two preset-scale checklists: a guard over both sets and the asymmetric set every
-///        example starts from. The spec and the menu oracle freezer share them.
+///        example starts from.
 
 #include "model/song/song.h"
 #include "storage/flash_storage.h"
