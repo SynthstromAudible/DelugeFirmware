@@ -73,9 +73,7 @@ std::expected<Inverse, Error> DeleteTrack::apply(Context& ctx) {
 
 project::TrackId park_new_output(::Song& song, ::Output& output) {
 	if (!song.live.parked.is_parked(output)) {
-		if (!output.id() || (output.doc() == nullptr && song.project.output_structure.find(*output.id()) != nullptr)) {
-			output.setId(song.generateNewOutputId());
-		}
+		song.claimOutputId(output);
 		song.live.parked.hand_in(output); // never listed: nothing to put to sleep
 	}
 	return project::TrackId{*output.id()};

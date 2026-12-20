@@ -183,6 +183,25 @@ describe track_reconciler("the output list following the song's records", $ {
 		}
 		expect(kit->own_rows().rows.size()).to_equal(std::size_t{2});
 	});
+
+	it("lists a replacing instrument read with a parked output's id at its place, under an id of its own", _ {
+		Scope scope;
+		Song& song = scope.s();
+		const TrackId parked = Scope::id_of(scope.c);
+		scope.c->editedByUser = true; // an edited synth stays parked when no step holds it
+		{
+			deluge::model::RecordOperation operation{song};
+			const LaneWriteScope write{LaneWrite::Load};
+			scope.topology().remove_track(parked);
+		}
+		// A preset file can name an id, which only a song's own outputs should: here the parked synth's
+		SoundInstrument* replacement = make_synth("R");
+		replacement->setId(std::to_underlying(parked));
+		song.replaceInstrument(scope.a, replacement);
+		expect(listed(song)).to_equal(std::vector<Output*>{scope.song.instrument, replacement, scope.b});
+		expect(replacement->id()).not_().to_equal(std::optional<uint32_t>{std::to_underlying(parked)});
+		expect(song.live.parked.find(parked)).to_equal(static_cast<Output*>(scope.c));
+	});
 });
 // clang-format on
 

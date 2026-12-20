@@ -1546,6 +1546,13 @@ static_assert(!std::is_copy_constructible_v<Song> && !std::is_copy_assignable_v<
 static_assert(!std::is_copy_constructible_v<Kit> && !std::is_copy_assignable_v<Kit>);
 static_assert(!std::is_copy_constructible_v<AudioOutput> && !std::is_copy_assignable_v<AudioOutput>);
 
+void Song::claimOutputId(Output& output) {
+	if (!output.id().has_value()
+	    || (!readingFromFile_ && output.doc() == nullptr && project.output_structure.find(*output.id()) != nullptr)) {
+		output.setId(generateNewOutputId());
+	}
+}
+
 // Bind an output to its DOM-owned DocOutput in project.output_structure (mint an id only if it lacks one, as
 // assignMissingIds does via generateNewOutputId), seed the record from the engine output via
 // seedDocOutputIdentity(), and bind it to the song's model. Idempotent: an output already bound returns immediately, so
@@ -1557,15 +1564,15 @@ void Song::adoptOutput(Output* output) {
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // an output with its id now: an address may name it
-	// Outside this song's own read, an id another output's record already holds (a preset file that names one, which
-	// only a song's own outputs should) is not this output's: it gets one of its own, so two outputs never share a
-	// record. The song's read keeps its file's ids, except a second output the file names with one id (a song saved
-	// while two outputs shared a record).
+	// The song's read keeps its file's ids, except a second output the file names with one id (a song saved while two
+	// outputs shared a record).
 	const bool takenInRead =
 	    readingFromFile_ && output->id() && std::ranges::find(outputIdsRead_, *output->id()) != outputIdsRead_.end();
-	if (!output->id().has_value() || takenInRead
-	    || (!readingFromFile_ && project.output_structure.find(*output->id()) != nullptr)) {
+	if (takenInRead) {
 		output->setId(generateNewOutputId());
+	}
+	else {
+		claimOutputId(*output);
 	}
 	if (readingFromFile_) {
 		outputIdsRead_.push_back(*output->id());
@@ -3924,11 +3931,11 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 
 	Clip* favourClipForCloningParamManager = nullptr;
 
-	// The song's table follows each binding the runtime hands over below: the replacing instrument needs its id for
-	// that before it joins the model.
+	// The song's table follows each binding the runtime hands over below, and the records list the replacing instrument
+	// in the old one's place: both name it by the id it joins the model with, so it has that id from here on.
 	const bool tableFollows = !readingFromFile_ && oldOutput->id().has_value();
-	if (tableFollows && !newOutput->id()) {
-		newOutput->setId(generateNewOutputId());
+	if (!readingFromFile_) {
+		claimOutputId(*newOutput);
 	}
 	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldOutput);
 	// The kit replaced takes its hibernated drums with it (nothing can re-add its rows), and holds its rows itself
