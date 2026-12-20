@@ -93,54 +93,45 @@ describe physical_exciter(
 		        const engine::ExciterCoeffs strike{.type = Exciter::STRIKE,
 		                                           .length = 200,
 		                                           .step = 1.f / 200.f,
-		                                           .threshold = 0xFFFFFFFFu,
+		                                           .threshold = 0,
 		                                           .pole = 0.f,
 		                                           .level = 1.f};
 		        expect(engine::render_exciter(strike, 1.f, 128, state, out.data())).to_be_true();
 		        expect(engine::render_exciter(strike, 1.f, 128, state, out.data())).to_be_true();
 		        expect(engine::render_exciter(strike, 1.f, 128, state, out.data())).to_be_false();
 		        // Noise goes on
-		        const engine::ExciterCoeffs noise{.type = Exciter::NOISE,
-		                                          .length = 0,
-		                                          .step = 0.f,
-		                                          .threshold = 0xFFFFFFFFu,
-		                                          .pole = 0.5f,
-		                                          .level = 1.f};
+		        const engine::ExciterCoeffs noise{
+		            .type = Exciter::NOISE, .length = 0, .step = 0.f, .threshold = 0, .pole = 0.5f, .level = 1.f};
 		        for (int block = 0; block < 10; block++) {
 			        expect(engine::render_exciter(noise, 1.f, 128, state, out.data())).to_be_true();
 		        }
 	        });
 
 	    it(
-	        "keeps noise, dust and pluck output continuous across block sizes", _ {
+	        "keeps noise, dust and a pluck the same in blocks of whole eights, and unbroken in any others", _ {
+		        constexpr float kPole = 0.73f;
+		        constexpr uint32_t kDust = 0x7F000000u; // lets under 1 in 100 through
+		        constexpr int kSamples = 992;
 		        const std::array<engine::ExciterCoeffs, 3> exciters{{
-		            {.type = Exciter::NOISE,
-		             .length = 0,
-		             .step = 0.f,
-		             .threshold = 0xFFFFFFFFu,
-		             .pole = 0.73f,
-		             .level = 1.f},
-		            {.type = Exciter::NOISE,
-		             .length = 0,
-		             .step = 0.f,
-		             .threshold = 0x60000000u,
-		             .pole = 0.73f,
-		             .level = 1.f},
+		            {.type = Exciter::NOISE, .length = 0, .step = 0.f, .threshold = 0, .pole = kPole, .level = 1.f},
+		            {.type = Exciter::NOISE, .length = 0, .step = 0.f, .threshold = kDust, .pole = kPole, .level = 1.f},
 		            {.type = Exciter::PLUCK,
-		             .length = 4096,
-		             .step = 1.f / 4096.f,
-		             .threshold = 0xFFFFFFFFu,
-		             .pole = 0.73f,
+		             .length = 1000,
+		             .step = 1.f / 1000.f,
+		             .threshold = 0,
+		             .pole = kPole,
 		             .level = 1.f},
 		        }};
-		        constexpr int kSamples = 1024;
+		        // What a sample can add to the lowpass: (1 − pole) times render_exciter_blocks()'s gain
+		        constexpr float kStep = (1.f - kPole) * 0.75f;
 		        bool same = true;
+		        bool unbroken = true;
 		        for (const auto& exciter : exciters) {
 			        const ExciterRender reference = render_exciter_blocks(exciter, kSamples, 128);
-			        for (const int block : {4, 8, 32, 36, 37, 125, 128}) {
+			        // Whole eights: the same noise, to a rounding
+			        for (const int block : {8, 32, 64}) {
 				        const ExciterRender rendered = render_exciter_blocks(exciter, kSamples, block);
 				        same = same && rendered.state.noise == reference.state.noise;
-				        same = same && rendered.state.noise_index == reference.state.noise_index;
 				        same = same && rendered.state.position == reference.state.position;
 				        same = same && std::abs(rendered.state.lowpass - reference.state.lowpass) < 1e-6f;
 				        for (int i = 0; i < kSamples; i++) {
@@ -150,7 +141,33 @@ describe physical_exciter(
 					        same = same && std::abs(rendered.next[i] - reference.next[i]) < 1e-6f;
 				        }
 			        }
+			        // Any others: other noise, but each sample still the lowpass's last output times its pole plus
+			        // what one sample of that noise can add, across every block's end. For a pluck that's as much as
+			        // is left of its fade. For dust it's a whole click or nothing
+			        double reference_power = 0.;
+			        for (int i = 0; i < kSamples; i++) {
+				        reference_power += static_cast<double>(reference.output[i]) * reference.output[i];
+			        }
+			        for (const int block : {4, 36, 37, 125, 128}) {
+				        const ExciterRender rendered = render_exciter_blocks(exciter, kSamples, block);
+				        unbroken = unbroken && rendered.state.position == reference.state.position;
+				        double power = 0.;
+				        for (int i = 1; i < kSamples; i++) {
+					        const float added = std::abs(rendered.output[i] - (kPole * rendered.output[i - 1]));
+					        const float fade =
+					            exciter.type == Exciter::PLUCK ? 1.f - (static_cast<float>(i) * exciter.step) : 1.f;
+					        unbroken = unbroken && added <= (kStep * fade) + 1e-5f;
+					        if (exciter.threshold != 0) {
+						        const float click = kStep * (static_cast<float>(exciter.threshold) / 2147483648.f);
+						        unbroken = unbroken && (added < 1e-5f || added >= click - 1e-5f);
+					        }
+					        power += static_cast<double>(rendered.output[i]) * rendered.output[i];
+				        }
+				        // And about as loud
+				        unbroken = unbroken && power > reference_power * 0.5 && power < reference_power * 2.;
+			        }
 		        }
+		        expect(unbroken).to_be_true();
 		        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f};
 		        engine::Scratch scratch{};
 		        scratch.excitation.fill(123.f);

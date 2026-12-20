@@ -127,8 +127,6 @@ struct ExciterState {
 	uint32_t position;
 	/// The colour lowpass's last output
 	float lowpass;
-	/// Which of the eight independent random lanes supplies the next sample (exciter.h)
-	uint8_t noise_index;
 };
 
 /// What a modal resonator's modes keep between blocks

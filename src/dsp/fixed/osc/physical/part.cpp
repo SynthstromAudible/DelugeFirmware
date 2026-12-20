@@ -125,7 +125,7 @@ constexpr float kHoldDropPerPeriod = 0.3f;
 ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t increment) {
 	const float timbre = clamp_lane(params.timbre, -1.f, 1.f);
 	const float hard = (timbre + 1.f) * 0.5f; // 0 to 1
-	ExciterCoeffs coeffs{.type = type, .length = 0, .step = 0.f, .threshold = kNoGate, .pole = 0.f, .level = 1.f};
+	ExciterCoeffs coeffs{.type = type, .length = 0, .step = 0.f, .threshold = 0, .pole = 0.f, .level = 1.f};
 	if (type == Exciter::STRIKE) {
 		const float period = period_of(increment);
 		// 400 samples (9 ms, a felt mallet) down to 2 (a click), never longer than the note's period
@@ -163,7 +163,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		break;
 	}
 	case Exciter::NOISE:
-		// From timbre 0 up, all of it (threshold kNoGate): below that, thinned to 1 in 2^12 at the bottom
+		// From timbre 0 up, all of it (threshold 0): below that, thinned to 1 in 2^12 at the bottom
 		// by letting through only samples within 2^(12·timbre) of ±1
 		// A NaN timbre comes out of the NEON clamp as the A9's default NaN, which is positive: not below 0, as < has it
 		if (is_negative_bits(timbre)) {

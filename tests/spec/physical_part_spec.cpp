@@ -33,13 +33,13 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& ar = a.state.resonator;
 	const auto& br = b.state.resonator;
 	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
-	       && ae.noise_index == be.noise_index && ar.modal.modes == br.modal.modes
-	       && ar.modal.previous == br.modal.previous && ar.string.write == br.string.write
-	       && ar.string.cancel == br.string.cancel && ar.string.cancel_left == br.string.cancel_left
-	       && ar.level == br.level && ar.struck == br.struck && ar.quiet == br.quiet
-	       && ar.string.comb.primed == br.string.comb.primed && ar.string.comb.left == br.string.comb.left
-	       && ar.string.comb.scale == br.string.comb.scale && ar.string.comb.since == br.string.comb.since
-	       && ar.string.clean == br.string.clean && ar.stretch == br.stretch && ar.string.window == br.string.window
+	       && ar.modal.modes == br.modal.modes && ar.modal.previous == br.modal.previous
+	       && ar.string.write == br.string.write && ar.string.cancel == br.string.cancel
+	       && ar.string.cancel_left == br.string.cancel_left && ar.level == br.level && ar.struck == br.struck
+	       && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
+	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.scale == br.string.comb.scale
+	       && ar.string.comb.since == br.string.comb.since && ar.string.clean == br.string.clean
+	       && ar.stretch == br.stretch && ar.string.window == br.string.window
 	       && ar.string.window_squares == br.string.window_squares && ar.string.resum == br.string.resum
 	       && ar.string.allpass == br.string.allpass && ar.string.allpass2 == br.string.allpass2 && a.line == b.line;
 }

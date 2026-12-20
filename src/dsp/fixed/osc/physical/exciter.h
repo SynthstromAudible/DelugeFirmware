@@ -28,16 +28,12 @@
 /// and the resonator runs its loop with no input. Only noise goes on for the whole note.
 namespace deluge::dsp::fixed::physical {
 
-/// The noise threshold that lets every sample through: no gate
-inline constexpr uint32_t kNoGate = 0xFFFFFFFFu;
-
 /// An exciter's settings for a block, worked out from its params (exciter_coeffs())
 struct ExciterCoeffs {
 	Exciter type;
 	uint32_t length; ///< A strike's or pluck's length in samples
 	float step;      ///< 1 / length: how far through it each sample goes
-	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more.
-	/// kNoGate lets all through.
+	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more. 0 lets all through
 	uint32_t threshold;
 	float pole;  ///< The colour lowpass's pole (0 lets everything through)
 	float level; ///< The type's own level, so they come out about as loud as each other
@@ -94,79 +90,58 @@ struct Lowpass {
 	return random.As<int32_t>().ConvertTo<float, 31>();
 }
 
-/// Noise through the lowpass into @p out, eight samples a loop. Both vectors' noise and everything of their lowpass
-/// that doesn't wait on its last output come first; then each vector takes the last output, y_last, in one
-/// multiply-accumulate, the second through pole^5..8 (its own fed sum having the first's lane 3 added through
-/// pole^1..4). The eight random lanes stay in sample order across calls; shorter tails use scalar samples.
-template <class Noise>
+/// Noise through the lowpass into @p out, eight samples a loop, for @p n samples rounded up to 8.
+///
+/// Every kind of noise goes through the one loop, so it costs the same however it's set:
+/// - @p threshold thins it to dust. A sample is let through only if its random number's size, Q31, is that or more,
+///   so the clicks are full size. (The generator's top bits, which this reads, are its best.) 0 lets all through.
+/// - It fades out in a straight line, by @p step a sample, from 1 at sample 0 down to 0. The block starts @p at
+///   samples in. A step of 0 never fades.
+///
+/// Both vectors' noise and everything of their lowpass that doesn't wait on its last output come first. Then each
+/// vector takes the last output, y_last, in one multiply-accumulate, the second through pole^5..8 (its own fed sum
+/// having the first's lane 3 added through pole^1..4).
+///
+/// The loop runs whole eights, on past the block's end, and each stream moves on four numbers a loop. So what's
+/// worked out past a block's end is dropped: a block that isn't whole eights leaves the next with different noise
+/// than it would have had. It's noise either way. The lowpass does carry on from the block's own last sample.
 [[gnu::always_inline]] inline void filtered(int32_t n, const Lowpass& colour, ExciterState& state, float* out,
-                                            Noise&& noise) {
+                                            uint32_t threshold, float at, float step) {
 	Argon<float> y{state.lowpass};
-	int32_t i = 0;
-	uint8_t sample = state.noise_index;
-	float pole = 0.f;
-	float gain = 0.f;
-	if ((sample & 3u) != 0u || (n & 3) != 0) [[unlikely]] {
-		Argon<float> decay = colour.decay;
-		Argon<float> gain_column = colour.column[3];
-		pole = decay.GetLane<0>();
-		gain = gain_column.GetLane<3>();
-	}
-	while (i < n && (sample & 3u) != 0u) {
-		Argon<uint32_t> random{state.noise[sample]};
-		const float input = noise(random, i).template GetLane<0>();
-		state.noise[sample] = random.GetLane<0>();
-		const float last = (pole * y.GetLane<0>()) + (gain * input);
-		out[i++] = last;
-		y = Argon<float>{last};
-		sample = (sample + 1u) & 7u;
-	}
-	if (i + 8 <= n) {
-		const uint8_t first_index = sample & 4u;
-		const uint8_t second_index = first_index ^ 4u;
-		Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[first_index]);
-		Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[second_index]);
-		Argon<float> first_noise = noise(first_stream, i);
-		Argon<float> second_noise = noise(second_stream, i + 4);
-		while (i + 8 <= n) {
-			Argon<float> first = feed(colour, first_noise);
-			Argon<float> second = feed(colour, second_noise);
-			if (i + 16 <= n) {
-				first_noise = noise(first_stream, i + 8);
-				second_noise = noise(second_stream, i + 12);
-			}
-			second = second.MultiplyAdd(colour.decay, first.GetLane<3>());
-			first.MultiplyAdd(colour.decay, y).StoreTo(out + i);
-			Argon<float> last = second.MultiplyAdd(colour.decay_far, y);
-			last.StoreTo(out + i + 4);
-			y = Argon<float>{last.GetLane<3>()};
-			i += 8;
+	Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[0]);
+	Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[4]);
+	const Argon<int32_t> gate{static_cast<int32_t>(threshold)};
+	const Argon<float> fade{step};
+	Argon<float> position = Argon<float>{0.f, 1.f, 2.f, 3.f} + at;
+	// A stream's next four samples, thinned and faded
+	const auto noise = [&](Argon<uint32_t>& stream) __attribute__((always_inline)) {
+		const Argon<int32_t> random = next(stream).As<int32_t>();
+		const auto through = random.Absolute() >= gate; // (an odd seed's numbers are odd: never −2^31)
+		const Argon<float> level = Argon<float>{1.f}.MultiplySubtract(position, fade).Max(Argon<float>{0.f});
+		position = position + Argon<float>{4.f};
+		return through.Select(random.ConvertTo<float, 31>(), Argon<float>{0.f}) * level;
+	};
+	// Each loop makes the next one's noise: a stream's a chain of the A9's slow 32-bit multiplies
+	Argon<float> first_noise = noise(first_stream);
+	Argon<float> second_noise = noise(second_stream);
+	for (int32_t i = 0; i < n; i += 8) {
+		Argon<float> first = feed(colour, first_noise);
+		Argon<float> second = feed(colour, second_noise);
+		if (i + 8 < n) {
+			first_noise = noise(first_stream);
+			second_noise = noise(second_stream);
 		}
-		first_stream.StoreTo(&state.noise[first_index]);
-		second_stream.StoreTo(&state.noise[second_index]);
-	}
-	while (i + 4 <= n) {
-		const uint8_t index = sample & 4u;
-		Argon<uint32_t> stream = Argon<uint32_t>::Load(&state.noise[index]);
-		const Argon<float> input = noise(stream, i);
-		Argon<float> last = feed(colour, input).MultiplyAdd(colour.decay, y);
-		last.StoreTo(out + i);
+		second = second.MultiplyAdd(colour.decay, first.GetLane<3>());
+		first.MultiplyAdd(colour.decay, y).StoreTo(out + i);
+		Argon<float> last = second.MultiplyAdd(colour.decay_far, y);
+		last.StoreTo(out + i + 4);
 		y = Argon<float>{last.GetLane<3>()};
-		stream.StoreTo(&state.noise[index]);
-		i += 4;
-		sample = (sample + 4u) & 7u;
 	}
-	while (i < n) {
-		Argon<uint32_t> random{state.noise[sample]};
-		const float input = noise(random, i).template GetLane<0>();
-		state.noise[sample] = random.GetLane<0>();
-		const float last = (pole * y.GetLane<0>()) + (gain * input);
-		out[i++] = last;
-		y = Argon<float>{last};
-		sample = (sample + 1u) & 7u;
+	first_stream.StoreTo(&state.noise[0]);
+	second_stream.StoreTo(&state.noise[4]);
+	if (n > 0) {
+		state.lowpass = out[n - 1];
 	}
-	state.noise_index = sample;
-	state.lowpass = y.GetLane<0>();
 }
 
 } // namespace exciter_internal
@@ -200,15 +175,14 @@ inline constexpr float kExciterCeiling = 1.f;
 [[gnu::always_inline]] inline bool render_exciter(const ExciterCoeffs& coeffs, float gain, int32_t n,
                                                   ExciterState& state, float* out) {
 	using namespace exciter_internal;
-	const Argon<float> lanes{0.f, 1.f, 2.f, 3.f};
 	gain *= coeffs.level;
-	switch (coeffs.type) {
-	case Exciter::STRIKE: {
-		if (state.position >= coeffs.length) {
-			return false;
-		}
+	const bool goes_on = coeffs.type == Exciter::NOISE;
+	if (!goes_on && state.position >= coeffs.length) {
+		return false;
+	}
+	if (coeffs.type == Exciter::STRIKE) {
 		// 16·(u(1 − u))², u = position / length: one smooth hump, 0 once u reaches 1
-		Argon<float> u = (lanes + static_cast<float>(state.position)) * coeffs.step;
+		Argon<float> u = (Argon<float>{0.f, 1.f, 2.f, 3.f} + static_cast<float>(state.position)) * coeffs.step;
 		const Argon<float> u_step{4.f * coeffs.step}; // (a vector: as a scalar it's loaded and duplicated every loop)
 		for (int32_t i = 0; i < n; i += 4) {
 			const Argon<float> clamped = u.Min(Argon<float>{1.f});
@@ -216,40 +190,15 @@ inline constexpr float kExciterCeiling = 1.f;
 			((hump * hump) * (16.f * gain)).StoreTo(out + i);
 			u = u + u_step;
 		}
-		break;
 	}
-	case Exciter::PLUCK: {
-		if (state.position >= coeffs.length) {
-			return false;
-		}
-		// Noise fading out across the pluck, straight down to 0
-		filtered(n, lowpass(coeffs.pole, gain), state, out,
-		         [&](Argon<uint32_t>& random, int32_t offset) __attribute__((always_inline)) {
-			         const Argon<float> envelope = Argon<float>{1.f}.MultiplySubtract(
-			             lanes + (static_cast<float>(state.position) + static_cast<float>(offset)),
-			             Argon<float>{coeffs.step});
-			         return bipolar(next(random)) * envelope.Max(Argon<float>{0.f});
-		         });
-		break;
+	else {
+		// A pluck is noise fading out across its length, straight down to 0. Noise that goes on has a step of 0, so
+		// it never fades, and its threshold may thin it to dust. Wherever its position has got to, that times a
+		// step of 0 is 0
+		filtered(n, lowpass(coeffs.pole, gain), state, out, coeffs.threshold, static_cast<float>(state.position),
+		         coeffs.step);
 	}
-	case Exciter::NOISE:
-		if (coeffs.threshold == kNoGate) {
-			filtered(n, lowpass(coeffs.pole, gain), state, out,
-			         [](Argon<uint32_t>& random, int32_t)
-			             __attribute__((always_inline)) { return bipolar(next(random)); });
-			return true;
-		}
-		{
-			// Dust: only the samples within the threshold's distance of ±1 let through, so the clicks are full size
-			// (the generator's top bits, which this reads, are its best)
-			const Argon<int32_t> threshold{static_cast<int32_t>(coeffs.threshold)};
-			filtered(n, lowpass(coeffs.pole, gain), state, out,
-			         [threshold](Argon<uint32_t>& random, int32_t) __attribute__((always_inline)) {
-				         const Argon<int32_t> r = next(random).As<int32_t>();
-				         const auto through = r.Absolute() >= threshold; // (−2^31 stays negative: never let through)
-				         return through.Select(r.ConvertTo<float, 31>(), Argon<float>{0.f});
-			         });
-		}
+	if (goes_on) {
 		return true;
 	}
 	state.position += static_cast<uint32_t>(n);
