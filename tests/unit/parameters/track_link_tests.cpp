@@ -3971,8 +3971,8 @@ constexpr std::array kPhysicalRoutes{routeId(PatchSource::VELOCITY, params::LOCA
                                      routeId(PatchSource::VELOCITY, params::LOCAL_OSC_A_WAVE_INDEX)};
 constexpr int32_t kStrikeBrightness = routeId(PatchSource::VELOCITY, params::LOCAL_OSC_B_WAVE_INDEX);
 
-// A synth switched into the physical mode as Sound::changeSynthMode() switches it, editing clip a: the mode, then the
-// routes
+// A synth switched into the physical mode as Sound::changeSynthMode() does from another mode, editing clip a: the mode,
+// then the routes
 Error switchToPhysical(LinkedWorld& world) {
 	world.sound.setSynthMode(SynthMode::PHYSICAL, &world.song);
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
@@ -4073,6 +4073,19 @@ TEST(TrackLinkTests, ChangingFromThePhysicalModeToItselfAddsNothing) {
 	for (int32_t id : kPhysicalRoutes) {
 		CHECK_FALSE(LinkedWorld::hasRoute(world.a.paramManager, id));
 	}
+}
+
+// Only entering the physical mode adds its cables: a switch into another mode leaves the routes as they were.
+TEST(TrackLinkTests, ChangingIntoAnotherModeAddsNoPhysicalCables) {
+	LinkedWorld world;
+	world.output.trackLink = false;
+	CHECK(world.sound.synthMode == SynthMode::SUBTRACTIVE);
+	const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = stackForClipA(world, memory);
+	CHECK(world.sound.changeSynthMode(SynthMode::VIRTUAL_ANALOG, stack->song, stack) == Error::NONE);
+	CHECK(world.sound.synthMode == SynthMode::VIRTUAL_ANALOG);
+	CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
 }
 
 // A physical sound's modulators are its resonators: their damping (whose minimum rings longest), tone or structure,
