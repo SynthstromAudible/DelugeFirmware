@@ -464,6 +464,12 @@ root = "src/ui/gfx/grid/tween"
 prefix = "ui/gfx/grid/tween/"
 may_include = ["base/contract/", "base/bits/", "base/small_tables.h", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
 
+[[library]]
+name = "ui-gfx-grid-clip-transition"
+root = "src/ui/gfx/grid/clip_transition"
+prefix = "ui/gfx/grid/clip_transition/"
+may_include = ["base/contract/", "base/bits/", "ui/gfx/color/", "ui/gfx/palette/", "ui/gfx/grid/pad_grid/", "ui/gfx/grid/tween/"]
+
 # Rules: a forbidden include pattern, counted per file. A count above its baseline row (zero when there is none)
 # fails.
 

@@ -67,6 +67,7 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/row_collapse.cpp
   grid/launch_countdown.cpp
   grid/waveform.cpp
+  grid/waveform_collapse.cpp
   grid/zoom_transition.cpp
 )
 target_include_directories(deluge_ui_widgets_grid PUBLIC ${SHARED_INCLUDE})
