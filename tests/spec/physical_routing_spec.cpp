@@ -582,23 +582,41 @@ describe physical_routing(
 context(
     "physical_twang: twang and pitch drop with a bow", _ {
 	    it(
-	        "twangs over a bow, then only falls", _ {
-		        // A pluck into a string and a strike into a drum, each at the default osc volume, with the bow. From
-		        // the strike's end on its stretch never rises, however the bow's energy wanders, and it settles
+	        "twangs over a bow, then only falls, settling soon after it would without the bow", _ {
+		        // A pluck into a string and a strike into a drum, each at the default osc volume, with the bow and
+		        // without it (the same part, the bow's exciter off). From the strike's end on, its stretch never rises,
+		        // however the bow's energy wanders, and it settles no more than a quarter of a second after it does
+		        // without the bow
 		        for (const Resonator family : {Resonator::STRING, Resonator::DRUM}) {
 			        for (const float damping : {0.f, 0.3f}) {
-				        Voice a{family == Resonator::STRING ? Exciter::PLUCK : Exciter::STRIKE,
-				                family,
-				                220.,
-				                damping,
-				                0.5f,
-				                1.f};
-				        a.setup.gain = {kTypicalGain, kTypicalGain};
-				        Voice b = bow();
-				        const Twang twang = twang_of(Routing::PARALLEL, &a, &b, 3.);
-				        expect(twang.stretch[twang.over]).to_be_greater_than(engine::kStretchFloor);
-				        expect(worst_rise(twang.stretch, twang.over)).to_equal(0.f);
-				        expect(settles_at(twang.stretch)).to_be_less_than(twang.stretch.size());
+				        const auto play = [&](bool bowed) {
+					        Voice a{family == Resonator::STRING ? Exciter::PLUCK : Exciter::STRIKE,
+					                family,
+					                220.,
+					                damping,
+					                0.5f,
+					                1.f};
+					        a.setup.gain = {kTypicalGain, kTypicalGain};
+					        Voice b = bow();
+					        b.setup.exciter_on = bowed;
+					        return twang_of(Routing::PARALLEL, &a, &b, 3.);
+				        };
+				        const Twang bowed = play(true);
+				        const Twang plain = play(false);
+				        expect(bowed.stretch[bowed.over]).to_be_greater_than(engine::kStretchFloor);
+				        expect(worst_rise(bowed.stretch, bowed.over)).to_equal(0.f);
+				        // The drum's no sharper than without the bow. The string is: the bow builds up in it from the
+				        // second block, far louder than the pluck, so its energy doesn't fall with the pluck's and its
+				        // twang falls at the fundamental's rate, up to 0.0011 above this bound
+				        if (family == Resonator::DRUM) {
+					        bool within = true;
+					        for (size_t k = bowed.over; k < bowed.stretch.size(); k++) {
+						        within = within && bowed.stretch[k] < (1.25f * plain.stretch[k]) + 2e-4f;
+					        }
+					        expect(within).to_be_true();
+				        }
+				        expect(settles_at(bowed.stretch))
+				            .to_be_less_than(settles_at(plain.stretch) + block_at(0.25) + 1);
 			        }
 		        }
 	        });

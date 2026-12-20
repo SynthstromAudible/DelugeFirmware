@@ -383,19 +383,23 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 }
 
 /// A bowed resonator's twang energy after a block of @p n samples (ResonatorState::twang_energy), from its @p energy:
-/// all of it if a strike or pluck feeding it came in this block (@p struck), else what it had, fallen at @p rate, and
-/// never above @p energy.
+/// all of it if a strike or pluck feeding it came in this block (@p struck), else what it had, fallen by as much as
+/// the energy fell since the last block measured it (ResonatorState::measured_energy) but at least as fast as @p rate.
 ///
 /// @p rate is the resonator's slowest natural decay, as decay_rate() gives it: its amplitude falls 2^(−rate) a
 /// sample, so its energy 2^(−2·rate). Between strikes the twang only falls, so the bow's energy adds no bend, nor can
-/// a stretch fed back through the energy it measures lift it again. It falls no faster than the resonator would ring
-/// down on its own, and as its slowest part, so it can last longer over a bow than without one, where the brighter
-/// parts that die first carried most of it
+/// a stretch fed back through the energy it measures lift it again. While the strike's energy outweighs the bow's, the
+/// twang falls with it, its bright parts dying first as they do without a bow; once the bow holds the energy up, it
+/// falls at the slowest natural rate. Never above the energy, as it starts at it and falls at least as fast
 [[gnu::always_inline]] inline float bowed_twang(ResonatorState& resonator, float energy, bool struck, float rate,
                                                 int32_t n) {
 	const float fall = exp2_lane(-2.f * rate * static_cast<float>(n));
-	const float twang = struck ? energy : min_lane(resonator.twang_energy * fall, energy);
+	// The energy's own fall, where there's a last energy to fall from: above 0 as is_positive_bits() decides
+	const float last = resonator.measured_energy;
+	const float measured_fall = is_positive_bits(last) ? energy * reciprocal_lane(last) : fall;
+	const float twang = struck ? energy : resonator.twang_energy * min_lane(fall, measured_fall);
 	resonator.twang_energy = twang;
+	resonator.measured_energy = energy;
 	return twang;
 }
 
@@ -445,7 +449,9 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	if (!bowed) {
 		// depth · 2E / (E + kStretchEnergy): depth at kStretchEnergy, twice it at most
 		resonator.stretch = 2.f * depth * energy * reciprocal_lane(energy + modal_internal::kStretchEnergy);
-		resonator.twang_energy = energy; // where a bow coming in takes the twang on from
+		// Where a bow coming in takes the twang on from
+		resonator.twang_energy = energy;
+		resonator.measured_energy = energy;
 		return;
 	}
 	const Argon<float> factors = Argon<float>::Load(&saved.factors[0]).Min(Argon<float>::Load(&saved.factors[4]));
@@ -583,7 +589,9 @@ constexpr uint32_t kResumBlocks = 32;
 	constexpr float kEnergy = kStringStretchLevel * kStringStretchLevel;
 	if (!bowed) {
 		resonator.stretch = 2.f * depth * mean_square * reciprocal_lane(mean_square + kEnergy);
-		resonator.twang_energy = mean_square; // where a bow coming in takes the twang on from
+		// Where a bow coming in takes the twang on from
+		resonator.twang_energy = mean_square;
+		resonator.measured_energy = mean_square;
 		return;
 	}
 	const float twang = bowed_twang(resonator, mean_square, struck, decay_rate(damping), n);
