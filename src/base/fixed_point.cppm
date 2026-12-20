@@ -503,6 +503,11 @@ requires(A + B >= 32)
 [[gnu::always_inline, nodiscard]] constexpr Q<A + B - 32> mul_r(Q<A> a, Q<B> b) noexcept {
 	return Q<A + B - 32>::from_raw(detail::high_word_r(a.raw(), b.raw()));
 }
+/// @brief The high word of raw words a × b, rounded half up (`smmulr`), for a product the Q types can't name: a word
+/// times a 32-bit fraction (2^32 is one) that is below one half.
+[[gnu::always_inline, nodiscard]] constexpr std::int32_t high_word_r(std::int32_t a, std::int32_t b) noexcept {
+	return detail::high_word_r(a, b);
+}
 /// @brief acc + the high word of a × b, wrapping (`smmla`).
 template <int A, int B>
 requires(A + B >= 32)
