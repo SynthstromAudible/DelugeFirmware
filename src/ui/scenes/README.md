@@ -881,9 +881,7 @@ across the main pads, and its status and audition pads beside them.
 * **Beneath the performance view** the scene draws and takes the sidebar (see the performance view above).
 * **The code outside the view** calls `arranger_root.h`'s functions (the rows' refill, the follow, the playback's
   start and end, the transitions, the hold handed over from the session).
-* **Legacy's side is frozen** (`tests/golden/ui/arranger_oracle/` and `arranger_oracle_facts.txt`);
-  `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. Its
-  differences from `main`: the instance pads shade slightly apart while a zoom slides, and a track's audition pad let go
+* **Its differences from `main`:** the instance pads shade slightly apart while a zoom slides, and a track's audition pad let go
   under the preset browser it opened ends its hold, where `main`'s stays held until a pad is next pressed.
 
 ### The instrument clip view (`instrument_clip/`)

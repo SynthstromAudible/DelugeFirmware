@@ -3070,7 +3070,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/stored_rows_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/structure_follow_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/stutter_automation_spec.cpp" = ["ui-scenes-spec"]
-"tests/integration/ui/scenes/support/arranger_facts.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/arranger_rig.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/audio_clip_answers.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/audio_clip_rig.h" = ["ui-scenes-spec"]

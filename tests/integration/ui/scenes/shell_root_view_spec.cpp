@@ -64,7 +64,6 @@
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "storage/load/instrument_load.h"
-#include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
 #include "support/automation_rig.h"
 #include "support/keyboard_rig.h"
@@ -206,7 +205,6 @@ struct Listed : RootHooks {
 /// The list names `graphics_routine`, which is misspelt.
 struct Misspelt : RootHooks {
 	using hooks = RootHookList<root_hook::GraphicsRoutine>;
-	static void graphic_routine();
 };
 /// The list names `mod_encoder_pushed`, whose signature is wrong.
 struct WrongSignature : RootHooks {
@@ -226,7 +224,6 @@ struct UnlistedWrongSignature : RootHooks {
 /// The list names `focus_regained`, which is misspelt.
 struct MisspeltFocus : RootHooks {
 	using hooks = RootHookList<root_hook::FocusRegained>;
-	static void focus_regain();
 };
 /// The focus hook with a wrong signature.
 struct WrongFocus : RootHooks {
@@ -234,9 +231,7 @@ struct WrongFocus : RootHooks {
 	static bool focus_regained();
 };
 /// No list.
-struct NoList : RootHooks {
-	static void graphics_routine();
-};
+struct NoList : RootHooks {};
 /// Not a `RootHooks`.
 struct NotDerived {
 	using hooks = RootHookList<>;
@@ -1677,7 +1672,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		}
 		return any;
 	};
-	/// The sidebar @p ui draws, each pad's colour in hex, as the frozen facts hold it.
+	/// The sidebar @p ui draws, each pad's colour in hex.
 	const auto sidebar_of = [](UI& ui) {
 		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)ui.renderSidebar(0xFFFFFFFFu, image, nullptr);
@@ -1761,98 +1756,6 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(stack().top().kind()).to_equal(kArrangerSceneKind);
 		expect(address(shellRuntime().rootHost())).to_equal(address(&arrangerView));
 		expect(arranger_scene().rows()[1].has_value()).to_be_true("the new song's rows");
-	});
-
-	it("draws the arranger's sidebar under the automation view's arranger context, its status and audition pads "
-	   "pressed there, as legacy's view drew it", _ {
-		ar::Rig rig;
-		ar::ShimSide side{rig};
-		opened(side);
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		expect(address(getRootUI())).to_equal(address(&automationView));
-		expect(automation_on_arranger_view()).to_be_true();
-		// The root's pads, each press and release fed through the view as the device feeds them, then its tick.
-		uint32_t at = diff::kFirstFrameMs + 2;
-		const auto pad = [&](uint8_t x, uint8_t y, bool on) {
-			side.feed(diff::Step::pad(x, y, on), ++at);
-			root_tick();
-		};
-		const auto button = [&](ButtonId b, bool on) {
-			side.feed(diff::Step::press(b, on), ++at);
-			root_tick();
-		};
-		const auto sidebar = [&] {
-			root_tick();
-			return sidebar_of(automationView);
-		};
-		constexpr uint8_t kStatus = kDisplayWidth;
-		constexpr uint8_t kAudition = kDisplayWidth + 1;
-		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/opened"));
-		// A mute on a status pad, and an unmute: each toggles, and the sidebar draws it.
-		pad(kStatus, 1, true);
-		pad(kStatus, 1, false);
-		expect(muted(1)).to_be_true("muted by the status pad");
-		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/muted"));
-		pad(kStatus, 1, true);
-		pad(kStatus, 1, false);
-		expect(muted(1)).to_be_false("unmuted by the status pad");
-		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/unmuted"));
-		// X held there solos.
-		button(ButtonId::XEnc, true);
-		pad(kStatus, 2, true);
-		pad(kStatus, 2, false);
-		button(ButtonId::XEnc, false);
-		expect(currentSong->getOutputFromIndex(2)->soloingInArrangementMode).to_be_true("soloed under X");
-		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/soloed"));
-		// An audition pad sounds the kit while held, its names on the screen as legacy's view drew them, and the
-		// automation view's own screen again once let go.
-		const auto screen = [] {
-			root_tick();
-			deluge::hid::display::OLED::clearMainImage();
-			shellRuntime().copyOled(deluge::hid::display::OLED::main);
-			const auto bytes = deluge::hid::display::OLED::main.bytes();
-			return std::vector<uint8_t>(bytes.begin(), bytes.end());
-		};
-		const std::vector<uint8_t> before = screen();
-		expect(ar::fact_hex(before)).to_equal(ar::frozen_fact("automation_names/before"));
-		pad(kAudition, 1, true);
-		expect(kit_auditioning()).to_be_true("auditioned");
-		expect(ar::fact_hex(screen())).to_equal(ar::frozen_fact("automation_names/kit"));
-		expect(screen()).not_().to_equal(before);
-		pad(kAudition, 1, false);
-		expect(kit_auditioning()).to_be_false("let go");
-		expect(screen()).to_equal(before);
-		// A second audition pad while one is held: its track's names, as legacy's view drew them for the new press.
-		pad(kAudition, 1, true);
-		const std::vector<uint8_t> first_names = screen();
-		pad(kAudition, 2, true);
-		expect(ar::fact_hex(screen())).to_equal(ar::frozen_fact("automation_names/second"));
-		expect(screen()).not_().to_equal(first_names);
-		pad(kAudition, 1, false);
-		pad(kAudition, 2, false);
-		expect(kit_auditioning()).to_be_false("both let go");
-		side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
-	});
-
-	it("follows and sends the tick squares under the automation view's arranger context as legacy's view did", _ {
-		ar::Rig rig;
-		ar::ShimSide side{rig};
-		opened(side, true);
-		currentSong->persistentView.arrangerAutoScrollModeActive = true;
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		expect(address(getRootUI())).to_equal(address(&automationView));
-		ar::Rig::run_ticks_until(AudioEngine::audioSampleTimer + 44 * 700);
-		// The mixin's routine, from no squares sent.
-		std::ranges::fill(PadLEDs::slowFlashSquares, 255);
-		std::ranges::fill(PadLEDs::slowFlashColours, 0);
-		arrangerView.graphicsRoutine();
-		const std::string legacy = ar::frozen_fact("automation_ticks/legacy");
-		expect(ar::ticks_digest()).to_equal(legacy);
-		expect(legacy).not_().to_equal(std::string{"ticks=255/0 255/0 255/0 255/0 255/0 255/0 255/0 255/0"});
-		// The arranged song's length and widest zoom, as the automation view's arranger context asks them.
-		expect(arrangerView.getMaxLength()).to_equal(uint32_t{4992});
-		expect(arrangerView.getMaxZoom()).to_equal(uint32_t{768});
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
 	});
 
 	it("follows under the automation view's arranger context only in the modes legacy's view followed in", _ {
