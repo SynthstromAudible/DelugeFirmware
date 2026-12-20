@@ -23,5 +23,6 @@ void log_everything() {
 	fixture::info("named {count} of {total}"_f, std::uint16_t{3}, std::uint16_t{8});
 	fixture::info("cut {}"_f,
 	              std::string_view{"0123456789012345678901234567890123456789012345678901234567890123456789"});
+	fixture::info("capped {phase} of {}"_f, deluge::site::capped<4>("steady"), std::uint8_t{2});
 	fixture::info("quote \" percent % brace {{}}"_f);
 }
