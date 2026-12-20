@@ -429,4 +429,348 @@ inline void renderZoom(const deluge::ui::gfx::Color innerImage[kDisplayHeight][k
 	                       zoomPinSquare, image);
 }
 
+// -------------------------------------------------------------------------------------------
+/// @brief Transcription of `smoothProgress` (pad_leds.cpp): smoothstep in Q16.
+inline uint16_t smoothProgress(uint16_t progress) {
+	uint32_t p = progress;
+	uint32_t pSquared = (p * p) >> 16;
+	uint32_t pCubed = (pSquared * p) >> 16;
+	return static_cast<uint16_t>(std::min<uint32_t>((3 * pSquared) - (2 * pCubed), 65535));
+}
+
+/// @brief `colors::grey` (palette.cppm), which the collapses fill past a clip's end.
+inline constexpr deluge::ui::gfx::Color kGrey = deluge::ui::gfx::Color::monochrome(7);
+
+/// @brief The globals `renderInstrumentClipCollapseAnimation` reads during a clip expand or collapse.
+struct ClipCollapseGlobals {
+	int16_t animatedRowGoingFrom[12];
+	int16_t animatedRowGoingTo[12];
+	uint8_t numAnimatedRows;
+	bool expanding; ///< `UI_MODE_INSTRUMENT_CLIP_EXPANDING`; else `UI_MODE_INSTRUMENT_CLIP_COLLAPSING`
+	bool morphKeyboardSidebar;
+	deluge::ui::gfx::Color clipMuteSquareColour;
+	deluge::ui::gfx::Color clipSectionSquareColour;
+	int32_t greyStart;      ///< `timeline.square_from_pos(clipLength - 1) + 1`
+	bool squareDefined[16]; ///< `timeline.square_defined(col)`
+};
+
+/// @brief Transcription of `renderInstrumentClipCollapseAnimation(0, kTotalWidth, progress)` (pad_leds.cpp) in a
+///        clip expand or collapse, every branch included: the UI mode is one of the two clip modes, so the note-row
+///        arms never run.
+inline void renderClipCollapseFull(const deluge::ui::gfx::Color imageStore[kDisplayHeight + 2][kTotalWidth],
+                                   const uint8_t occupancyMaskStore[kDisplayHeight + 2][kTotalWidth],
+                                   const ClipCollapseGlobals& g, int32_t progress, Image image) {
+	using deluge::ui::gfx::Color;
+	const int32_t xStart = 0;
+	const int32_t xEndOverall = kTotalWidth;
+	std::memset(image, 0, sizeof(Color) * kDisplayHeight * kTotalWidth);
+	OccupancyMask occupancyMask;
+	std::memset(occupancyMask, 0, sizeof(occupancyMask));
+
+	uint16_t intensity1Array[12];
+	uint16_t intensity2Array[12];
+	int32_t newRowPositionArray[12];
+	int8_t newRowPosition1Array[12];
+	for (int32_t i = 0; i < g.numAnimatedRows; i++) {
+		int32_t newRowPosition =
+		    static_cast<int32_t>(g.animatedRowGoingFrom[i]) * 65536
+		    + (static_cast<int32_t>(g.animatedRowGoingTo[i]) - g.animatedRowGoingFrom[i]) * (65536 - progress);
+		newRowPositionArray[i] = newRowPosition;
+		newRowPosition1Array[i] = static_cast<int8_t>(newRowPosition >> 16);
+		intensity2Array[i] = static_cast<uint16_t>(newRowPosition);
+		intensity1Array[i] = static_cast<uint16_t>(65535 - intensity2Array[i]);
+	}
+
+	bool expanding = g.expanding;
+	bool transitioning = true;
+	bool keyboardSidebarMorphing = g.morphKeyboardSidebar && transitioning;
+	uint16_t clippedProgress = static_cast<uint16_t>(std::min<int32_t>(progress, 65535));
+	uint16_t muteBlendProgress = expanding ? smoothProgress(clippedProgress) : clippedProgress;
+	uint16_t keyboardSessionBlend =
+	    keyboardSidebarMorphing ? smoothProgress(static_cast<uint16_t>(65535 - clippedProgress)) : 0;
+
+	int32_t greyStart = g.greyStart;
+	int32_t xEnd = std::min(kDisplayWidth, greyStart);
+
+	int32_t greyTop =
+	    g.animatedRowGoingTo[0] + 1 + (((kDisplayHeight - g.animatedRowGoingTo[0]) * progress + 32768) >> 16);
+	int32_t greyBottom = g.animatedRowGoingTo[0] - (((g.animatedRowGoingTo[0]) * progress + 32768) >> 16);
+	if (greyTop > kDisplayHeight) {
+		greyTop = kDisplayHeight;
+	}
+	if (greyBottom < 0) {
+		greyBottom = 0;
+	}
+
+	if (xEnd < kDisplayWidth) {
+		if (xEnd < 0) {
+			xEnd = 0;
+		}
+		for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
+			std::fill(&image[yDisplay][xEnd], &image[yDisplay][xEnd] + (kDisplayWidth - xEnd), kGrey);
+		}
+	}
+
+	for (int32_t col = xStart; col < xEndOverall; col++) {
+		if (col < kDisplayWidth) {
+			if (col >= xEnd) {
+				continue;
+			}
+			if (!g.squareDefined[col]) {
+				for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
+					image[yDisplay][col] = kGrey;
+				}
+				continue;
+			}
+		}
+
+		bool expandingMuteColumn = expanding && col == kDisplayWidth;
+		bool keyboardSidebarColumn =
+		    keyboardSidebarMorphing && col >= kDisplayWidth && col < kDisplayWidth + kSideBarWidth;
+
+		if (expandingMuteColumn && g.animatedRowGoingTo[0] >= 0 && g.animatedRowGoingTo[0] < kDisplayHeight) {
+			int32_t sessionMuteIntensity = 65535 - muteBlendProgress;
+			image[g.animatedRowGoingTo[0]][col] =
+			    drawSquare(g.clipMuteSquareColour, sessionMuteIntensity, image[g.animatedRowGoingTo[0]][col],
+				           &occupancyMask[g.animatedRowGoingTo[0]][col], 64);
+		}
+
+		for (int32_t i = 0; i < g.numAnimatedRows; i++) {
+			if (!occupancyMaskStore[i][col]) {
+				continue;
+			}
+			Color squareColours = imageStore[i][col];
+			int32_t intensity1 = intensity1Array[i];
+			int32_t intensity2 = intensity2Array[i];
+
+			if (transitioning) {
+				if (keyboardSidebarColumn) {
+					Color sessionColour = (col == kDisplayWidth) ? g.clipMuteSquareColour : g.clipSectionSquareColour;
+					uint16_t sessionBlend = keyboardSessionBlend;
+					if (g.animatedRowGoingTo[i] >= 0 && g.animatedRowGoingTo[i] < kDisplayHeight) {
+						constexpr int32_t kKeyboardColourBlendDistance = 3 * 65536;
+						int32_t distanceFromDestination =
+						    newRowPositionArray[i] - (static_cast<int32_t>(g.animatedRowGoingTo[i]) * 65536);
+						if (distanceFromDestination < 0) {
+							distanceFromDestination = -distanceFromDestination;
+						}
+						uint16_t proximityBlend = 0;
+						if (distanceFromDestination < kKeyboardColourBlendDistance) {
+							uint32_t proximityProgress = static_cast<uint32_t>(
+							    (static_cast<uint64_t>(kKeyboardColourBlendDistance - distanceFromDestination) * 65535)
+							    / kKeyboardColourBlendDistance);
+							proximityBlend =
+							    smoothProgress(static_cast<uint16_t>(std::min<uint32_t>(proximityProgress, 65535)));
+						}
+						sessionBlend = std::min(sessionBlend, proximityBlend);
+					}
+					squareColours = Color::blend(sessionColour, squareColours, sessionBlend);
+				}
+				else if (col == kDisplayWidth + kSideBarWidth - 1) {
+					intensity1 = static_cast<int32_t>(
+					    (static_cast<uint32_t>(intensity1) * static_cast<uint32_t>(progress)) >> 16);
+					intensity2 = static_cast<int32_t>(
+					    (static_cast<uint32_t>(intensity2) * static_cast<uint32_t>(progress)) >> 16);
+				}
+				else if (col == kDisplayWidth) {
+					if (expandingMuteColumn) {
+						intensity1 =
+						    static_cast<int32_t>((static_cast<uint32_t>(intensity1) * muteBlendProgress) >> 16);
+						intensity2 =
+						    static_cast<int32_t>((static_cast<uint32_t>(intensity2) * muteBlendProgress) >> 16);
+					}
+					squareColours = Color::blend(squareColours, g.clipMuteSquareColour, muteBlendProgress);
+				}
+			}
+
+			if (newRowPosition1Array[i] >= 0 && newRowPosition1Array[i] < kDisplayHeight) {
+				image[newRowPosition1Array[i]][col] =
+				    drawSquare(squareColours, intensity1, image[newRowPosition1Array[i]][col],
+					           &occupancyMask[newRowPosition1Array[i]][col], 64);
+			}
+			if (newRowPosition1Array[i] >= -1 && newRowPosition1Array[i] < kDisplayHeight - 1) {
+				image[newRowPosition1Array[i] + 1][col] =
+				    drawSquare(squareColours, intensity2, image[newRowPosition1Array[i] + 1][col],
+					           &occupancyMask[newRowPosition1Array[i] + 1][col], 64);
+			}
+		}
+	}
+}
+
+// -------------------------------------------------------------------------------------------
+/// @brief One waveform column as `PeakRead` answers it, with `bar_of` and `single_row_brightness` already applied:
+///        the waveform renderer's own reads, which `ui/views/waveform/peaks.h` holds and its specs pin.
+struct WaveformColumn {
+	bool peak;      ///< `read.column(x).peak()` has a value
+	int32_t bottom; ///< `bar.bottom`
+	int32_t top;    ///< `bar.top`
+	int32_t singleSquareBrightness;
+};
+
+/// @brief The globals the waveform's collapse and explode read (`setupAudioClipCollapseOrExplodeAnimation`).
+struct WaveformGlobals {
+	WaveformColumn columns[kDisplayWidth];
+	deluge::ui::gfx::Color audioClipColour;
+	bool sampleReversed;
+	int8_t collapseAnimationToWhichRow;
+};
+
+/// @brief Transcription of `WaveformRenderer::drawColBar` (waveform_renderer.cpp), always coloured: the clip's colour
+///        reaches it as an `std::optional` that holds a value.
+inline void drawColBar(int32_t xDisplay, int32_t min24, int32_t max24, Image thisImage, int32_t brightness,
+                       deluge::ui::gfx::Color rgb) {
+	int32_t yStart = std::max(static_cast<int32_t>(min24 >> 24), -(kDisplayHeight >> 1));
+	int32_t yStop = std::min(static_cast<int32_t>(max24 >> 24) + 1, kDisplayHeight >> 1);
+	for (int32_t y = yStart; y < yStop; y++) {
+		int32_t colourAmount;
+		if (y == (min24 >> 24)) {
+			int32_t howMuchThisSquare = (min24 - (y << 24)) >> 16;
+			colourAmount = brightness - ((howMuchThisSquare * brightness) >> 8);
+		}
+		else if (y < (max24 >> 24)) {
+			colourAmount = brightness;
+		}
+		else {
+			int32_t howMuchThisSquare = (max24 - (y << 24)) >> 16;
+			colourAmount = ((howMuchThisSquare * brightness) >> 8);
+		}
+		int32_t valueHere = (colourAmount * colourAmount) >> 8;
+		thisImage[y + (kDisplayHeight >> 1)][xDisplay] =
+		    rgb.transform([valueHere](auto channel) { return (valueHere * channel) >> 8; });
+	}
+}
+
+/// @brief Transcription of `WaveformRenderer::renderOneColForCollapseAnimationInterpolation`.
+inline void renderOneColForCollapseAnimationInterpolation(const WaveformGlobals& g, int32_t xDisplayOutput,
+                                                          int32_t min24, int32_t max24, int32_t singleSquareBrightness,
+                                                          int32_t progress, Image thisImage) {
+	int32_t minStart = (static_cast<int32_t>(g.collapseAnimationToWhichRow) - (kDisplayHeight >> 1)) << 24;
+	int32_t maxStart = (static_cast<int32_t>(g.collapseAnimationToWhichRow) - (kDisplayHeight >> 1) + 1) << 24;
+	int32_t minDistance = min24 - minStart;
+	int32_t maxDistance = max24 - maxStart;
+	int32_t brightnessDistance = 256 - singleSquareBrightness;
+	int32_t minCurrent = minStart + static_cast<int32_t>((static_cast<int64_t>(minDistance) * progress) >> 16);
+	int32_t maxCurrent = maxStart + static_cast<int32_t>((static_cast<int64_t>(maxDistance) * progress) >> 16);
+	int32_t brightnessCurrent = singleSquareBrightness + ((brightnessDistance * progress) >> 16);
+	drawColBar(xDisplayOutput, minCurrent, maxCurrent, thisImage, brightnessCurrent, g.audioClipColour);
+}
+
+/// @brief Transcription of `WaveformRenderer::renderOneColForCollapseAnimation`.
+inline void renderOneColForCollapseAnimation(const WaveformGlobals& g, int32_t xDisplayWaveform, int32_t xDisplayOutput,
+                                             int32_t progress, Image thisImage) {
+	int32_t xDisplayData = xDisplayWaveform;
+	if (g.sampleReversed) {
+		xDisplayData = kDisplayWidth - 1 - xDisplayData;
+	}
+	const WaveformColumn& column = g.columns[xDisplayData];
+	if (!column.peak) {
+		return;
+	}
+	renderOneColForCollapseAnimationInterpolation(g, xDisplayOutput, column.bottom, column.top,
+	                                              column.singleSquareBrightness, progress, thisImage);
+}
+
+/// @brief Transcription of `WaveformRenderer::renderOneColForCollapseAnimationZoomedOut`.
+inline void renderOneColForCollapseAnimationZoomedOut(const WaveformGlobals& g, int32_t xDisplayWaveformLeftEdge,
+                                                      int32_t xDisplayWaveformRightEdge, int32_t xDisplayOutput,
+                                                      int32_t progress, Image thisImage) {
+	int32_t xDisplayDataLeftEdge = xDisplayWaveformLeftEdge;
+	int32_t xDisplayDataRightEdge = xDisplayWaveformRightEdge;
+	if (g.sampleReversed) {
+		xDisplayDataLeftEdge = kDisplayWidth - 1 - xDisplayWaveformRightEdge;
+		xDisplayDataRightEdge = kDisplayWidth - 1 - xDisplayWaveformLeftEdge;
+	}
+	int32_t min24Total = 2147483647;
+	int32_t max24Total = std::numeric_limits<int32_t>::min();
+	int32_t singleSquareBrightnessTotal = 0;
+	for (int32_t xDisplayDataNow = xDisplayDataLeftEdge; xDisplayDataNow <= xDisplayDataRightEdge; xDisplayDataNow++) {
+		const WaveformColumn& column = g.columns[xDisplayDataNow];
+		if (!column.peak) {
+			return;
+		}
+		if (column.bottom < min24Total) {
+			min24Total = column.bottom;
+		}
+		if (column.top > max24Total) {
+			max24Total = column.top;
+		}
+		if (column.singleSquareBrightness > singleSquareBrightnessTotal) {
+			singleSquareBrightnessTotal = column.singleSquareBrightness;
+		}
+	}
+	renderOneColForCollapseAnimationInterpolation(g, xDisplayOutput, min24Total, max24Total,
+	                                              singleSquareBrightnessTotal, progress, thisImage);
+}
+
+/// @brief Transcription of `PadLEDs::renderAudioClipCollapseAnimation` (pad_leds.cpp).
+/// @param endSquareDisplay `divide_round_negative(clipLength - xScroll - 1, xZoom)`, the clip's last square.
+inline void renderAudioClipCollapse(const WaveformGlobals& g, int32_t endSquareDisplay, int32_t progress, Image image) {
+	std::memset(image, 0, sizeof(deluge::ui::gfx::Color) * kDisplayHeight * kTotalWidth);
+	int32_t greyStart = endSquareDisplay + 1;
+	int32_t xEnd = std::min(kDisplayWidth, greyStart);
+	for (int32_t col = 0; col < xEnd; col++) {
+		renderOneColForCollapseAnimation(g, col, col, progress, image);
+	}
+	if (xEnd < kDisplayWidth) {
+		if (xEnd < 0) {
+			xEnd = 0;
+		}
+		int32_t greyTop = g.collapseAnimationToWhichRow + 1
+		                  + (((kDisplayHeight - g.collapseAnimationToWhichRow) * progress + 32768) >> 16);
+		int32_t greyBottom =
+		    g.collapseAnimationToWhichRow - (((g.collapseAnimationToWhichRow) * progress + 32768) >> 16);
+		if (greyTop > kDisplayHeight) {
+			greyTop = kDisplayHeight;
+		}
+		if (greyBottom < 0) {
+			greyBottom = 0;
+		}
+		for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
+			std::fill(&image[yDisplay][xEnd], &image[yDisplay][xEnd] + (kDisplayWidth - xEnd), kGrey);
+		}
+	}
+}
+
+/// @brief Transcription of `PadLEDs::renderAudioClipExplodeAnimation` (pad_leds.cpp), its divide included.
+inline void renderAudioClipExplode(const WaveformGlobals& g, int32_t explodedness, int32_t explodeAnimationXStartBig,
+                                   int32_t explodeAnimationXWidthBig, Image image) {
+	std::memset(image, 0, sizeof(deluge::ui::gfx::Color) * kDisplayHeight * kTotalWidth);
+	int32_t startBigNow =
+	    static_cast<int32_t>((static_cast<int64_t>(explodeAnimationXStartBig) * (65536 - explodedness)) >> 16);
+	int32_t widthBigWhenExploded = (kDisplayWidth << 16);
+	int32_t widthBigWhenNotExploded = explodeAnimationXWidthBig;
+	int32_t difference = widthBigWhenExploded - widthBigWhenNotExploded;
+	int32_t widthBigNow =
+	    widthBigWhenNotExploded + static_cast<int32_t>((static_cast<int64_t>(difference) * explodedness) >> 16);
+	int32_t inverseScale =
+	    static_cast<int32_t>((static_cast<uint64_t>(widthBigWhenExploded) << 16) / static_cast<uint64_t>(widthBigNow));
+	int32_t xSourceRightEdge = 0;
+	for (int32_t xDestSquareRightEdge = 0; xDestSquareRightEdge <= kDisplayWidth; xDestSquareRightEdge++) {
+		int32_t xSourceLeftEdge = xSourceRightEdge;
+		int32_t xDestBig = xDestSquareRightEdge << 16;
+		int32_t xDestBigRelativeToStart = xDestBig - startBigNow;
+		int32_t xSourceBigRelativeToStartNow =
+		    static_cast<int32_t>((static_cast<int64_t>(xDestBigRelativeToStart) * inverseScale) >> 16);
+		int32_t xSourceBig = xSourceBigRelativeToStartNow;
+		xSourceRightEdge = xSourceBig >> 16;
+		if (!xDestSquareRightEdge) {
+			continue;
+		}
+		if (xSourceRightEdge <= 0) {
+			continue;
+		}
+		int32_t xSourceLeftEdgeLimited = std::max(xSourceLeftEdge, int32_t{0});
+		int32_t xSourceRightEdgeLimited = std::min(xSourceRightEdge, kDisplayWidth - 1);
+		if (xSourceLeftEdgeLimited > xSourceRightEdgeLimited) {
+			continue;
+		}
+		int32_t xDest = xDestSquareRightEdge - 1;
+		renderOneColForCollapseAnimationZoomedOut(g, xSourceLeftEdgeLimited, xSourceRightEdgeLimited, xDest,
+		                                          explodedness, image);
+		if (xSourceRightEdge >= kDisplayWidth) {
+			break;
+		}
+	}
+}
+
 } // namespace legacy

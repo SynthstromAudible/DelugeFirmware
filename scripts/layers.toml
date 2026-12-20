@@ -464,6 +464,12 @@ root = "src/ui/gfx/grid/tween"
 prefix = "ui/gfx/grid/tween/"
 may_include = ["base/contract/", "base/bits/", "base/small_tables.h", "ui/gfx/color/", "ui/gfx/grid/pad_grid/"]
 
+[[library]]
+name = "ui-gfx-grid-clip-transition"
+root = "src/ui/gfx/grid/clip_transition"
+prefix = "ui/gfx/grid/clip_transition/"
+may_include = ["base/contract/", "base/bits/", "ui/gfx/color/", "ui/gfx/palette/", "ui/gfx/grid/pad_grid/", "ui/gfx/grid/tween/"]
+
 # Rules: a forbidden include pattern, counted per file. A count above its baseline row (zero when there is none)
 # fails.
 
@@ -507,7 +513,8 @@ exclude = [
     "src/deluge/gui/views/performance_root.cpp",
     "src/deluge/gui/views/instrument_clip_root.cpp",
     "src/deluge/gui/views/session_root.cpp",
-    "src/deluge/gui/views/session_transitions.cpp",
+    "src/deluge/gui/views/clip_view_transitions.h",
+    "src/deluge/gui/views/clip_view_transitions.cpp",
 ]
 pattern = '^(ui/scenes/|ui/shell/)'
 reason = "the legacy tree reaches the scenes and the shell only through the host files that wire them"

@@ -146,15 +146,15 @@ AfterAccept accept_reset_all(const menu::MenuContext& ctx, uint8_t /*option*/) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The sixth descriptor: `AudioInputSelector` (`gui/context_menu/audio_input_selector.{h,cpp}`).
+// The sixth descriptor: `AudioInputSelector` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.{h,cpp}`).
 //
 // This is the one that made `Descriptor` grow. Legacy's class is not a confirmation dialog: it is a
 // *live* picker whose every turn writes the model, whose cursor opens on the current setting, and
 // which draws a line of its own under the options. All three of those are hooks below.
 
-/// `AudioInputSelector::Value` (`audio_input_selector.cpp`) -- the option *order*, which is
-/// what makes the cursor a value. Declared here rather than reusing `AudioInputChannel`, because
-/// the two are deliberately different orderings and legacy keeps its own enum for exactly that.
+/// `AudioInputSelector::Value` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`) -- the option
+/// *order*, which is what makes the cursor a value. Declared here rather than reusing `AudioInputChannel`, because the
+/// two are deliberately different orderings and legacy keeps its own enum for exactly that.
 enum class AudioSourceOption : uint8_t {
 	Off = 0,
 	Left,
@@ -236,8 +236,8 @@ std::optional<uint32_t> recording_from_of(const menu::MenuContext& ctx) {
 	return value >= 0 ? std::optional{static_cast<uint32_t>(value)} : std::nullopt;
 }
 
-/// `getRecordableOutputInSong` (`audio_input_selector.cpp`): the saved source, but only if it is still both
-/// recordable and in the song.
+/// `getRecordableOutputInSong` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`): the saved source,
+/// but only if it is still both recordable and in the song.
 std::optional<uint32_t> recordable_track_in_song(const menu::MenuContext& ctx, std::optional<uint32_t> selected) {
 	const std::optional<project::TrackAddress> track = audio_track_of(ctx);
 	if (!track || !selected || ctx.ports.tracks == nullptr) {
@@ -251,7 +251,7 @@ std::optional<uint32_t> recordable_track_in_song(const menu::MenuContext& ctx, s
 	return std::nullopt;
 }
 
-/// `getFirstRecordableOutput` (`audio_input_selector.cpp`).
+/// `getFirstRecordableOutput` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`).
 std::optional<uint32_t> first_recordable_track(const menu::MenuContext& ctx) {
 	const std::optional<project::TrackAddress> track = audio_track_of(ctx);
 	if (!track || ctx.ports.tracks == nullptr) {
@@ -266,9 +266,10 @@ std::optional<uint32_t> first_recordable_track(const menu::MenuContext& ctx) {
 }
 
 uint8_t initial_audio_source(const menu::MenuContext& ctx) {
-	// `AudioInputSelector::setupAndCheckAvailability` (`audio_input_selector.cpp`), switch arm for switch arm. Its
-	// `default:` is `Value::OFF`, which also covers no audio track here. The channel words are the
-	// options' own order, from none (OFF) to the specific track (TRACK).
+	// `AudioInputSelector::setupAndCheckAvailability`
+	// (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`), switch arm for switch arm. Its `default:`
+	// is `Value::OFF`, which also covers no audio track here. The channel words are the options' own order, from none
+	// (OFF) to the specific track (TRACK).
 	if (!audio_track_of(ctx)) {
 		return static_cast<uint8_t>(AudioSourceOption::Off);
 	}
@@ -276,9 +277,10 @@ uint8_t initial_audio_source(const menu::MenuContext& ctx) {
 }
 
 void on_move_audio_source(const menu::MenuContext& ctx, Selection& selection) {
-	// `AudioInputSelector::selectEncoderAction`'s tail (`gui/context_menu/audio_input_selector.cpp`), after the base
-	// class has already moved the cursor (the scene does that before calling this, exactly as legacy calls
-	// `ContextMenu::selectEncoderAction` first).
+	// `AudioInputSelector::selectEncoderAction`'s tail
+	// (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`), after the base class has already moved the
+	// cursor (the scene does that before calling this, exactly as legacy calls `ContextMenu::selectEncoderAction`
+	// first).
 	//
 	// Not ported: the `if (currentUIMode != 0u) return;` guard at the top of `AudioInputSelector::selectEncoderAction`.
 	// `currentUIMode` is a legacy UI global this layer may not read, and the shell's own input routing is what stands
@@ -330,8 +332,9 @@ std::optional<std::string_view> footer_audio_source(const menu::MenuContext& ctx
 		                                    "name")
 		            : std::nullopt;
 	if (!name) {
-		// Legacy's own literal, not an l10n id: `AudioInputSelector::renderOLED` (`audio_input_selector.cpp`)
-		// hard-codes "No track", as it does the two `popupTextTemporary` strings in `padAction`.
+		// Legacy's own literal, not an l10n id: `AudioInputSelector::renderOLED`
+		// (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`) hard-codes "No track", as it does the
+		// two `popupTextTemporary` strings in `padAction`.
 		return std::string_view{"No track"};
 	}
 	const size_t n = std::min(name->str().size(), scratch.size());
@@ -771,7 +774,10 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
 	 .accept = accept_audio_source,
 	 .initial_option = initial_audio_source,
 	 .on_move = on_move_audio_source,
-	 .footer = footer_audio_source},
+	 .footer = footer_audio_source,
+	 // `AudioInputSelector` overrides the greyout hook and sets rows alone (its opener names them, `grey_rows`), the
+	 // caller having zeroed both (`origin/main:src/deluge/gui/ui/ui.cpp`'s `getUIGreyoutColsAndRows`).
+	 .greyout = {.cols = 0, .rows = 0}},
     {.title = String::STRING_FOR_SAMPLES,
 	 .options = kSampleBrowserKitOptions,
 	 .accept = accept_sample_browser_kit,
@@ -903,6 +909,7 @@ const Descriptor& descriptor(DescriptorId id) {
 
 void ContextMenuScene::open(const menu::MenuContext& ctx) {
 	ctx_ = ctx;
+	grey_rows_.reset();
 }
 
 bool ContextMenuScene::on_enter(const SceneId& id) {
@@ -919,8 +926,9 @@ bool ContextMenuScene::switch_to(DescriptorId id) {
 	// `scrollPos` from it, and refuse to open when there is none. With availability expressed by
 	// compaction (see `Descriptor::options`) the walk is "option 0, if there is one" -- unless the
 	// descriptor replaces it outright, which is what `initial_option` is
-	// (`AudioInputSelector::setupAndCheckAvailability`, `audio_input_selector.cpp`, sets
-	// `currentOption` *and* `scrollPos` from the current channel).
+	// (`AudioInputSelector::setupAndCheckAvailability`,
+	// `origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`, sets `currentOption` *and* `scrollPos` from
+	// the current channel).
 	const Descriptor& d = descriptor(id_);
 	sel_ = Selection{};
 	refresh_available();
@@ -948,6 +956,7 @@ void ContextMenuScene::on_exit() {
 	// and this scene is a singleton that outlives every visit, so a re-entry that forgot its
 	// `open()` must not hand the accept hooks the previous song's pointers: the sample browser's menus read it.
 	ctx_ = menu::MenuContext{};
+	grey_rows_.reset();
 }
 
 void ContextMenuScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFrame& f) {
@@ -993,7 +1002,7 @@ void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// `indicator_leds::blinkLed` runs at exactly that constant (`ledBlinkTimeout` in `hid/led/indicator_leds.cpp`,
 	// `kFlashTime` in `definitions_cxx.hpp`), and `rename_scene.cpp` imports it the same way. `blinkLed`'s default
 	// blink on the phase every normal blink shares, restarted at the open (`ContextMenu::focusRegained` in
-	// `gui/context_menu/context_menu.cpp`).
+	// `origin/main:src/deluge/gui/context_menu/context_menu.cpp`).
 	if (blink_restart_) {
 		blink_restart_ = false;
 		f.restart(deluge::ui::widgets::core::BlinkRate::Normal);

@@ -5,6 +5,7 @@
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/song_actions_port.h"
@@ -15,15 +16,11 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
-#include "util/c_string.h"
-#include "util/note_editor_open.h"
-#include "util/notify.h"
 import std.compat;
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	using namespace deluge::base::notify;
@@ -56,42 +53,17 @@ void drain_notifications() {
 	using namespace deluge::base::notify;
 	// A clear the song menu asked for, outside any tick, before anything below reads the song it replaces.
 	deluge::gui::shell_host::runPendingSongActions();
+	// Stem export's DONE window, which the global controls asked for on the tick that saw the export end; in place of
+	// the cancel window if that is up.
+	if (deluge::gui::ui::takeDoneStemExport()) {
+		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::DoneStemExport);
+	}
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
 	apply_drained_facts(d);
 	if (d.any()) {
-		// The stem export ended: its DONE window, in place of the cancel window if that is up.
-		if (d.has(Dirty::StemExportFinished)) {
-			(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::DoneStemExport);
-		}
 		const LegacyRedraw r = legacy_redraw_for(d);
 		RootUI* root = getRootUI();
 
-		// Re-dispatches the legacy `RootUI::notifyPlaybackBegun()`/`playbackEnded()` hooks, before any
-		// redraw below runs: those overrides mutate state beyond redrawing (the arranger's ends a held
-		// track's audition and its follow; the clip views re-run reassessAllAuditionStatus()), so
-		// raise(Dirty::PlaybackState) alone can't reproduce them.
-		if (d.has(Dirty::PlaybackState)) {
-			// Every playback start/stop raises PlaybackState unconditionally (playback_handler.cpp
-			// setupPlayback()/endPlayback()), so this edge detector always sees the transition; the
-			// on-screen guard is applied only here, on the re-dispatch below.
-			static bool was_playing = false;
-			const bool playing = playbackHandler.playbackState != 0;
-			if (playing != was_playing) {
-				if (playing) {
-					// Only re-dispatch when the root UI is on screen, with the exception of the
-					// note / note-row editor, so note edits stay audible.
-					const bool in_note_editor =
-					    deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen();
-					if (root && (getCurrentUI() == root || in_note_editor)) {
-						root->notifyPlaybackBegun();
-					}
-				}
-				else if (currentSong && root) { // same on-screen guard as playback start
-					root->playbackEnded();
-				}
-				was_playing = playing;
-			}
-		}
 		// The held track's row may now play another clip: the knobs follow it. Dirty::OutputChanged carries no
 		// output identity, so the held row's own track is read again.
 		if (d.has(Dirty::OutputChanged) && arrangerIs(root)) {
@@ -111,38 +83,24 @@ void drain_notifications() {
 		}
 	}
 
-	// The count-in popup. The tick tree only moves currentVisualCountForCountIn and raises
-	// PlaybackState; the digit is formatted and shown here, in task context.
-	static int32_t shown_count_in = 0;
+	// A count-in's end clears its mode (the global controls show and cancel its popup). Only the count-in mode is
+	// meaningfully set during a count-in. Must be the masked compare: UI_MODE_RECORD_COUNT_IN is exclusive (45) while
+	// UI_MODE_AUDITIONING is the (1 << 30) flag ORed on top, so during an audition-pad or keyboard take currentUIMode
+	// is 0x4000002D and an exact compare would leave the count-in mode set.
+	static int32_t cleared_count_in = 0;
 	const int32_t count_in = playbackHandler.count_in_visual();
-	if (count_in != shown_count_in) {
-		if (count_in > 0) {
-			char buffer[12];
-			intToString(count_in, buffer);
-			(void)deluge::base::notify::notice_popup(buffer, 0, true);
+	if (count_in != cleared_count_in) {
+		if (count_in == 0 && isUIModeActive(UI_MODE_RECORD_COUNT_IN)) {
+			currentUIMode &= UI_MODE_AUDITIONING;
 		}
-		else {
-			deluge::base::notify::notice_cancel_popup();
-			// Only clear the count-in mode -- it's the only mode meaningfully set during a count-in.
-			// Must be the masked compare: UI_MODE_RECORD_COUNT_IN is exclusive (45) while
-			// UI_MODE_AUDITIONING is the (1 << 30) flag ORed on top, so during an audition-pad or
-			// keyboard take currentUIMode is 0x4000002D and an exact compare would leave the
-			// count-in mode set.
-			if (isUIModeActive(UI_MODE_RECORD_COUNT_IN)) {
-				currentUIMode &= UI_MODE_AUDITIONING;
-			}
-		}
-		shown_count_in = count_in;
+		cleared_count_in = count_in;
 	}
 
-	// Voice culling asked for the Play LED alert; skip if a blink is already running (same guard
-	// the audio path applies itself). exchange(false, relaxed), not a load then a store: the
-	// audio render path can set the flag again between the two, and a plain store here would
-	// silently drop that re-raise.
+	// Voice culling asked for PLAY's alert; the global controls start it on their next tick. exchange(false), not a
+	// load then a store: the audio path can set the flag again between the two.
 	if (AudioEngine::cull_alert_pending.exchange(false, std::memory_order_relaxed)) {
-		if (indicator_leds::getLedBlinkerIndex(IndicatorLED::PLAY) == 255) {
-			indicator_leds::indicateAlertOnLed(IndicatorLED::PLAY);
-		}
+		deluge::gui::ui::requestPlayAlert();
+		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 
 	// With no UI current (a song swap) nothing ticks the shell, and no scene may read the song; its notices still show,

@@ -14,6 +14,7 @@
 #include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
@@ -41,12 +42,14 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
+import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::project {
@@ -252,8 +255,25 @@ public:
 	///        only the record-arming view's timers.
 	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
 	/// @brief The arrangement context, playing or stopped: legacy's graphics routine runs the arranger's frame every
-	///        frame, which keeps the screen on the play cursor and the VU meter and tempo display current.
+	///        frame, which keeps the screen on the play cursor and the VU meter and tempo display current. A clip
+	///        context while its clip plays: its playhead moves, and a linear recording grows under it.
 	[[nodiscard]] bool frame_driven() const override;
+	/// @brief The playhead `main`'s clip views send beside each frame. An instrument clip: the column it plays at (a
+	///        row playing at a position of its own at that position's column; the note editor's one row's on every
+	///        row), a muted row's square muted, every other row's red while the clip records linearly. An audio clip:
+	///        one column on every row, red while it records linearly, the last column while tempoless or recording
+	///        into the arrangement; a linear recording grown past the screen scrolls the view, cursor on or off. None
+	///        while stopped, the clip inactive, a count-in plays or a transition animates, or the flash cursor is off.
+	///        The arrangement context: the squares the arranger's frame routine chose for it
+	///        (`ArrangerScene::unhosted_ticks`).
+	/// @return One square per row, top-down.
+	[[nodiscard]] std::array<widgets::grid::TickSquare, 8> present_ticks();
+	/// @brief Each frame (the root view's graphics routine): the tick squares the frame shows are chosen
+	///        (`present_ticks`), as `main`'s views send them to the pad driver once a frame.
+	void frame_ticks();
+	/// @brief The tick squares the pads show: the ones the last frame chose, which they show until the next; the
+	///        arranger's own under the arrangement context, which its frame chose.
+	[[nodiscard]] std::array<widgets::grid::TickSquare, 8> shown_ticks() const;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	/// @brief How `transition_pads` draws.
 	struct TransitionDraw {
@@ -274,6 +294,30 @@ public:
 	[[nodiscard]] views::grid::AutomationGrid present_grid() const;
 
 private:
+	/// @brief The flash cursor setting (`pads/playCursor`).
+	[[nodiscard]] project::FlashCursor flash_cursor() const;
+	/// @brief A muted row's tick square colour: the clip's muted pad colour.
+	[[nodiscard]] gfx::Color muted_tick_colour() const;
+	/// @brief The pads `render_grid` draws under the playhead.
+	void render_pads(widgets::grid::GridFrame& frame);
+	/// @brief The playhead over the rendered pads, as `main`'s pad driver paints the squares over its image: last.
+	void draw_playhead(widgets::grid::GridFrame& frame);
+	/// @brief The arranger's tick squares under the arrangement context (`present_ticks`'s arrangement arm).
+	[[nodiscard]] std::array<widgets::grid::TickSquare, 8> arrangement_ticks() const;
+	/// @brief An instrument clip's tick squares (`present_ticks`'s instrument arm); none on every row while
+	///        @p counting_in.
+	[[nodiscard]] std::array<widgets::grid::TickSquare, 8> instrument_ticks(project::ClipAddress c,
+	                                                                        bool counting_in) const;
+	/// @brief An audio clip's play cursor (`present_ticks`'s audio arm).
+	[[nodiscard]] uint8_t audio_tick_column(project::ClipAddress clip, bool recording, bool counting_in);
+	/// The tick squares the last frame chose (`frame_ticks`).
+	std::array<widgets::grid::TickSquare, 8> shown_ticks_{};
+	/// The flash latch: each row's square at the last flash.
+	std::array<uint8_t, 8> flashed_ticks_ = [] {
+		std::array<uint8_t, 8> a{};
+		a.fill(widgets::grid::kNoTickSquare);
+		return a;
+	}();
 	/// @brief The context and the editor again from the model: the arrangement's owner or the current clip's as its
 	///        selection names it now, and the param editor on the owner's selected param while it has one.
 	void refresh();
@@ -527,6 +571,9 @@ private:
 	[[nodiscard]] std::optional<uint8_t> sole_auditioned_y() const;
 	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
 	[[nodiscard]] bool idle() const;
+	/// @brief No note pressed and the horizontal encoder's button not held, an audition allowed: what legacy's
+	///        `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING` asks of the scene.
+	[[nodiscard]] bool idle_but_auditions() const;
 	/// @brief Whether the arranger's audition of an arrangement row holds the UI's mode, a row with no track included.
 	[[nodiscard]] bool arranger_row_held() const;
 	[[nodiscard]] const services::NoteEditSession* session() const {

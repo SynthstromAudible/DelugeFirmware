@@ -15,6 +15,7 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/notes.h"
 #include "ui/scenes/services/clip_notices.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
@@ -640,6 +641,12 @@ void KeyboardScene::scale_root_from_pad() {
 Result KeyboardScene::handle(const UiEvent& event, const UiContext& ctx) {
 	if (!refresh(&ctx)) {
 		return {};
+	}
+	// Under a clip transition into the view or out of it, the view takes no press or turn, as legacy's modes made it.
+	if (services::transition_refuses(ports_, event)) {
+		Result taken;
+		taken.handled = true;
+		return taken;
 	}
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:

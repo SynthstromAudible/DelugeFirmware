@@ -11,6 +11,7 @@
 /// timed at the press, as legacy's `padAction` times it.
 
 #include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -198,6 +199,11 @@ public:
 	[[nodiscard]] views::grid::TrackSidebar present_rows_sidebar() const;
 	/// @brief Main's screen as the present step draws it.
 	[[nodiscard]] views::oled::SessionMain present_oled() const;
+
+	/// @brief Every row whose clip does not play @p track, as a mask from the bottom row
+	///        (`SessionView::getGreyedOutRowsNotRepresentingOutput`): what the audio input selector over the rows
+	///        greys.
+	[[nodiscard]] uint32_t rows_not_showing(project::TrackId track) const;
 
 private:
 	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);

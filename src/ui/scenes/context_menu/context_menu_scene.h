@@ -2,7 +2,7 @@
 
 /// @brief `ContextMenuScene` -- the one scene that replaces legacy's `gui::ContextMenu` hierarchy.
 ///
-/// Legacy has a `ContextMenu` base (`gui/context_menu/context_menu.{h,cpp}`) and about a dozen
+/// Legacy has a `ContextMenu` base (`origin/main:src/deluge/gui/context_menu/context_menu.{h,cpp}`) and about a dozen
 /// subclasses, every one of which differs only in three virtuals -- `getTitle()`, `getOptions()`
 /// and `acceptCurrentOption()` -- plus, for a handful, `isCurrentOptionAvailable()` and
 /// `getAcceptButton()`. Those three virtuals are the whole of `Descriptor` below, and
@@ -50,16 +50,17 @@ namespace deluge::ui::scenes::context_menu {
 /// `origin/main:src/deluge/gui/views/session_view.cpp`.
 ///
 /// @note `padAction` and `getGreyoutColsAndRows` are not descriptor business for `AudioSource`:
-///       `AudioInputSelector`'s read the session view (`audio_input_selector.cpp`),
-///       which no scene reads, so this scene greys as the base class does and a pad press closes the menu.
+///       `AudioInputSelector`'s read the session view
+///       (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`), which no scene reads, so this scene
+///       greys the rows its opener names (`grey_rows`), else the descriptor's, and a pad press closes the menu.
 enum class DescriptorId : uint16_t {
 	ResetFlash = 0,
 	ResetCommunityFeatures,
 	ResetMidiFollow,
 	ResetMidiDevices,
 	ResetAll,
-	/// `context_menu::audioInputSelector` (`gui/context_menu/audio_input_selector.{h,cpp}`), opened by
-	/// `audio_clip::AudioSourceSelector::selectButtonPress`
+	/// `context_menu::audioInputSelector` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.{h,cpp}`),
+	/// opened by `audio_clip::AudioSourceSelector::selectButtonPress`
 	/// (`origin/main:src/deluge/gui/menu_item/audio_clip/audio_source_selector.h`); it uses `initial_option`, `on_move`
 	/// and `footer`.
 	AudioSource,
@@ -116,7 +117,7 @@ enum class DescriptorId : uint16_t {
 };
 
 /// @brief The cursor and the scroll window, as one value: legacy's `currentOption` / `scrollPos`
-///        pair (`gui/context_menu/context_menu.h`).
+///        pair (`origin/main:src/deluge/gui/context_menu/context_menu.h`).
 struct Selection {
 	uint8_t option = 0;
 	uint8_t scroll = 0;
@@ -176,7 +177,7 @@ struct Descriptor {
 	/// `ContextMenu::setupAndCheckAvailability` walks to the first available option and seeds
 	/// `scrollPos` from it; with availability expressed by compaction that is option 0, which is what
 	/// a null hook means. `AudioInputSelector::setupAndCheckAvailability`
-	/// (`gui/context_menu/audio_input_selector.cpp`) replaces the walk outright: it maps
+	/// (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`) replaces the walk outright: it maps
 	/// `audioOutput->inputChannel` onto its own `Value` enum and puts both `currentOption` and
 	/// `scrollPos` there.
 	///
@@ -186,8 +187,8 @@ struct Descriptor {
 
 	/// @brief Commit-on-turn, or null for a menu that commits only when the accept button is pressed.
 	///
-	/// `AudioInputSelector::selectEncoderAction` (`gui/context_menu/audio_input_selector.cpp`) calls the base and then
-	/// *writes the model* -- `audioOutput->inputChannel`, the recording source, and the
+	/// `AudioInputSelector::selectEncoderAction` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`)
+	/// calls the base and then *writes the model* -- `audioOutput->inputChannel`, the recording source, and the
 	/// `defaultAudioOutputInputChannel` global -- so the audio input follows the cursor and backing out with BACK
 	/// leaves the last row you passed through selected. That is legacy's behaviour, not an accident, and it is the
 	/// reason this is a hook rather than something the accept path could cover.
@@ -255,9 +256,9 @@ struct Descriptor {
 /// @brief The scratch a `Descriptor::footer` hook is handed.
 ///
 /// Legacy's own footer is `Output::name.c_str()` or the literal "No track" (`AudioInputSelector::renderOLED` in
-/// `audio_input_selector.cpp`), neither of which needs scratch at all; the buffer is here so a later descriptor can
-/// format one without this layer allocating. 48 is `notify::Notice`'s own text slot, the widest single line anything in
-/// this stack carries.
+/// `origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`), neither of which needs scratch at all; the
+/// buffer is here so a later descriptor can format one without this layer allocating. 48 is `notify::Notice`'s own text
+/// slot, the widest single line anything in this stack carries.
 inline constexpr size_t kFooterScratch = 48;
 
 /// @brief `sample_browser::Synth::isCurrentOptionAvailable`
@@ -283,7 +284,8 @@ const Descriptor& descriptor(DescriptorId id);
 /// so the ceiling has to be a number.
 inline constexpr size_t kMaxOptions = 17;
 
-/// @brief `ContextMenu::selectEncoderAction` (`gui/context_menu/context_menu.cpp`), as a pure function.
+/// @brief `ContextMenu::selectEncoderAction` (`origin/main:src/deluge/gui/context_menu/context_menu.cpp`), as a pure
+/// function.
 ///
 /// Split out of the scene so the window rule can be exercised at any option count -- every shipped
 /// descriptor has exactly one option and therefore never scrolls.
@@ -360,13 +362,23 @@ public:
 	/// @brief False: `ContextMenu` paints no pads at all, so the view underneath is what shows.
 	bool occludes_grid() const override { return false; }
 	/// @brief True: `ContextMenu`'s constructor sets `oledShowsUIUnderneath = true`
-	///        (`gui/context_menu/context_menu.h`), and `renderOLED` then clears only its own window.
+	///        (`origin/main:src/deluge/gui/context_menu/context_menu.h`), and `renderOLED` then clears only its own
+	///        window.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return true; }
 	/// @brief The window's box: legacy's `renderOLED` leaves everything outside it to the UI underneath.
 	std::optional<deluge::ui::gfx::oled::Rect> oled_footprint(deluge::ui::shell::SurfaceRole role,
 	                                                          deluge::ui::gfx::oled::Size panel) const override;
-	/// @brief `getGreyoutColsAndRows`, the descriptor's.
-	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return descriptor(id_).greyout; }
+	/// @brief `getGreyoutColsAndRows`: the rows `grey_rows` named, else the descriptor's.
+	[[nodiscard]] deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override {
+		if (grey_rows_) {
+			return {.cols = 0, .rows = *grey_rows_};
+		}
+		return descriptor(id_).greyout;
+	}
+	/// @brief Grey the rows @p rows and no column while the menu is up: `AudioInputSelector::getGreyoutColsAndRows`,
+	///        the rows of the view underneath that do not show the track (`getGreyedOutRowsNotRepresentingOutput`).
+	///        Set after `open`; cleared by the next `open` and when the scene exits.
+	void grey_rows(uint32_t rows) { grey_rows_ = rows; }
 	/// @brief True for a descriptor with a `pad` hook: the sample browser's menus hand a pad press to the browser's
 	///        keyboard beneath (`Kit::padAction`/`Synth::padAction` -> `SampleBrowser`), which reads it as it draws.
 	bool passes_pads_beneath() const override {
@@ -411,6 +423,7 @@ private:
 
 	menu::MenuContext ctx_{};
 	DescriptorId id_ = DescriptorId::ResetAll;
+	std::optional<uint32_t> grey_rows_; ///< the rows its opener named (`grey_rows`), or none for the descriptor's
 	Selection sel_{};
 	/// The menu a submenu returns to on BACK, and where its cursor was.
 	std::optional<std::pair<DescriptorId, Selection>> parent_;

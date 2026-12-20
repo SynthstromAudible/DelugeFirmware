@@ -11,12 +11,12 @@
 /// records after each step. The frozen oracle carries all three as the frame's model, so a later task that moves the
 /// press or audition state compares against what legacy showed.
 
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/clip_view_transitions.h"
 #include "hid/button.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -32,19 +32,18 @@
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host/scale_commands.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -103,7 +102,6 @@
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
 
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "project/keyboard_state.h"
@@ -124,6 +122,7 @@
 #include <vector>
 
 import deluge.ui.gfx.color;
+import deluge.ui.gfx.grid.clip_transition;
 
 namespace deluge::ui::test::note_edit {
 
@@ -360,18 +359,23 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	                   current_ui_letter(), editor, current);
 }
 
-/// @brief The transition store's rows 0-9 (the eight a clip's frame fills and the off-screen row on either side), one a
-///        line from row 0, each pad `rrggbb`, the sidebar included.
-[[nodiscard]] inline std::string store_digest() {
+/// @brief A transition image's margined rows 0-9 (the eight screen rows and the off-screen row on either side), one a
+///        line from row 0, each pad `rrggbb`, the sidebar included: as legacy's transition store's rows read.
+[[nodiscard]] inline std::string image_digest(const gfx::grid::MarginedImage& image) {
 	std::string out;
-	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			const gfx::Color& c = PadLEDs::imageStore[y][x];
+	for (size_t y = 0; y < gfx::grid::kMarginedRows; ++y) {
+		for (size_t x = 0; x < gfx::grid::kMarginedCols; ++x) {
+			const gfx::Color& c = image.pads[y][x];
 			out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 		}
 		out += '\n';
 	}
 	return out;
+}
+
+/// @brief What the transition store held: the image the shell's last clip transition moved (`image_digest`).
+[[nodiscard]] inline std::string store_digest() {
+	return image_digest(deluge::ui::scenes::services::clip_transition().spec().source);
 }
 
 /// @brief The audio clips' sample: thirty-two clusters of 16-bit mono with a widening peak per cluster, made once,
@@ -604,129 +608,13 @@ inline constexpr ButtonId kSongSwap = ButtonId::None;
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
-/// @brief One frame of an explode or implode, as `PadLEDs::timerRoutine` runs one: the animation, or at its end the
-///        clip's view (the keyboard at once, any other after a fade) or the view the implode is for.
-inline void explode_frame() {
-	Clip* const clip = getCurrentClip();
-	const int32_t progress = PadLEDs::getTransitionProgress();
-	const bool pads = clip->type == ClipType::INSTRUMENT || clip->onAutomationClipView;
-	if (progress < 65536) {
-		const int32_t explodedness =
-		    (PadLEDs::explodeAnimationDirection == 1 ? 0 : 65536) + progress * PadLEDs::explodeAnimationDirection;
-		if (pads) {
-			PadLEDs::renderExplodeAnimation(explodedness);
-		}
-		else {
-			PadLEDs::renderAudioClipExplodeAnimation(explodedness);
-		}
-		return;
-	}
-	if (PadLEDs::explodeAnimationDirection == 1 && clip->type == ClipType::INSTRUMENT
-	    && static_cast<InstrumentClip*>(clip)->onKeyboardScreen) {
-		currentUIMode = UI_MODE_NONE;
-		changeRootUI(&keyboardScreen);
-		return;
-	}
-	const int32_t explodedness = PadLEDs::explodeAnimationDirection == 1 ? 65536 : 0;
-	if (pads) {
-		PadLEDs::renderExplodeAnimation(explodedness, false);
-	}
-	else {
-		PadLEDs::renderAudioClipExplodeAnimation(explodedness, false);
-	}
-	std::memcpy(PadLEDs::imageStore, PadLEDs::image,
-	            (kDisplayWidth + kSideBarWidth) * kDisplayHeight * sizeof(gfx::Color));
-	currentUIMode = UI_MODE_ANIMATION_FADE;
-	bool zoomed = false;
-	if (PadLEDs::explodeAnimationDirection == 1) {
-		if (clip->onAutomationClipView) {
-			changeRootUI(&automation_root_view());
-			zoomed = deluge::gui::shell_host::clip_arrival_zoom(true);
-			if (zoomed) {
-				uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
-			}
-		}
-		else if (clip->type == ClipType::INSTRUMENT) {
-			changeRootUI(&instrumentClipRootView());
-			zoomed = deluge::gui::shell_host::clip_arrival_zoom(true);
-			if (zoomed) {
-				uiNeedsRendering(&instrumentClipRootView(), 0, 0xFFFFFFFF);
-			}
-		}
-		else {
-			changeRootUI(&audioClipView);
-			currentUIMode = UI_MODE_NONE; // no sidebar to fade in
-			renderingNeededRegardlessOfUI();
-			return;
-		}
-	}
-	else {
-		UI* next = &arrangerView;
-		if (PadLEDs::explodeAnimationTargetUI != nullptr) {
-			next = PadLEDs::explodeAnimationTargetUI;
-			PadLEDs::explodeAnimationTargetUI = nullptr;
-		}
-		changeRootUI(next);
-		if (next == &arrangerView && deluge::gui::shared_arrangement_follow().following()) {
-			currentUIMode = UI_MODE_NONE; // an auto-scroll just began: no time to fade
-			renderingNeededRegardlessOfUI();
-			return;
-		}
-		if (next == &sessionView) {
-			sessionFinishedTransitioningHere();
-		}
-	}
-	// A zoom re-rendered the sidebar: the fade waits a refresh, so the sidebar is not drawn empty.
-	if (zoomed) {
-		uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, UI_MS_PER_REFRESH);
-		return;
-	}
-	PadLEDs::recordTransitionBegin(130);
-	PadLEDs::renderFade(0);
-}
-
-/// @brief One of `PadLEDs::timerRoutine`'s animation frames, without its wait for room in the pad output queue, which
-///        nothing drains in-process: an expand or collapse, an explode or implode, or the fade after one.
-inline void step_animation() {
-	if (isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING) || isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING)) {
-		PadLEDs::renderAudioClipExpandOrCollapse();
-	}
-	else if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_EXPANDING)) {
-		PadLEDs::renderClipExpandOrCollapse();
-	}
-	else if (isUIModeActive(UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING)) {
-		PadLEDs::renderNoteRowExpandOrCollapse();
-	}
-	else if (isUIModeActive(UI_MODE_EXPLODE_ANIMATION) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
-		explode_frame();
-	}
-	else if (isUIModeActive(UI_MODE_ANIMATION_FADE)) {
-		const int32_t progress = PadLEDs::getTransitionProgress();
-		if (progress >= 65536) {
-			currentUIMode = UI_MODE_NONE;
-			renderingNeededRegardlessOfUI();
-		}
-		else {
-			PadLEDs::renderFade(progress);
-		}
-	}
-}
-
-/// @brief The legacy UI timers the note-editing views and the transitions arm, each run as `UITimerManager::routine`
-///        runs it once due (the animation frames as `step_animation` runs them): the guest's and the views' own tick,
-///        the shortcut blinks, the root note's flash, a mod
-///        knob's pending popup, the automation display and
-///        `PadLEDs`' animation frames.
+/// @brief The legacy UI timers the note-editing views arm, each run as `UITimerManager::routine` runs it once due:
+///        the guest's and the views' own tick (the shortcut blinks, the root note's flash, a mod knob's pending popup,
+///        the automation display). The pad driver's timer only marks the time its greyout steps at, which the frames
+///        do not read: the shell plays the transitions.
 inline void run_timer(TimerName name) {
-	switch (name) {
-	case TimerName::UI_SPECIFIC:
+	if (name == TimerName::UI_SPECIFIC) {
 		(void)getCurrentUI()->timerCallback();
-		break;
-	case TimerName::MATRIX_DRIVER:
-		step_animation();
-		break;
-	default:
-		break;
 	}
 }
 
@@ -850,6 +738,7 @@ public:
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
 		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
+		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		// The menu as a boot leaves it: no submenu's row remembered from the case before, and the sticky kit-global
@@ -974,11 +863,6 @@ public:
 		}
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		// The rows sliding to their scale-mode places: the step the matrix driver's timer draws on the device, which
-		// ends the mode once they have arrived
-		if (currentUIMode == UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING) {
-			PadLEDs::renderNoteRowExpandOrCollapse();
-		}
 		if (root == &instrumentClipView
 		    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
 			// A scene over the clip view (the menu) draws its own pads on the shell; the frozen frames hold the clip

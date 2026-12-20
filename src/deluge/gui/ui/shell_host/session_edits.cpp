@@ -4,6 +4,7 @@
 
 #include "gui/ui/shell_host/session_edits.h"
 
+#include "base/notify/outcome.h"
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/views/arranger_root.h"
 
@@ -24,13 +25,13 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/session_menus.h"
 
-#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_runtime.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "storage/load/preset_acquirer.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "util/outcome.h"
 
 import std.compat;
 
@@ -260,7 +261,9 @@ public:
 		if (::Clip* clip = clip_for(address)) {
 			if (const auto made = sm::convert_to_audio(*clip); made) {
 				deluge::gui::shell_host::focus_knobs_on(*made);
-				shell_host::blink_output_type(OutputType::AUDIO, *made);
+				deluge::outcome::raise(
+				    deluge::outcome::OutcomeKind::OutputTypeBlink,
+				    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(OutputType::AUDIO), (*made)->id()});
 				base::notify::raise(base::notify::Dirty::OutputChanged);
 				gui::ui::ShellRuntime::armTickSoon();
 			}

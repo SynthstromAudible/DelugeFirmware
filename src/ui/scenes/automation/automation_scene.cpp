@@ -23,11 +23,13 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/services/clip_notices.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_code_notice.h"
@@ -495,6 +497,11 @@ bool AutomationScene::idle() const {
 	return !track_audition_ && !arranger_row_held() && (s == nullptr || (s->count() == 0 && !s->auditioning()));
 }
 
+bool AutomationScene::idle_but_auditions() const {
+	const services::NoteEditSession* s = session();
+	return !x_holding_ && !arranger_row_held() && (s == nullptr || s->count() == 0);
+}
+
 bool AutomationScene::arranger_row_held() const {
 	return ports_ != nullptr && ports_->automation_arrangement != nullptr
 	       && ports_->automation_arrangement->row_audition_held();
@@ -508,11 +515,19 @@ void AutomationScene::on_exit() {
 
 void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	using base::notify::Dirty;
+	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
+	// playback stops, as `PlaybackHandler::endPlayback` clears them.
+	if (dirty.has(Dirty::TickSquares)
+	    || (dirty.has(Dirty::PlaybackState) && ports_ != nullptr && ports_->transport != nullptr
+	        && !ports_->transport->playing())) {
+		shown_ticks_ = {};
+	}
 	// `main` draws its screen afresh on most changes (`renderUIsForOled` → `displayAutomation(true)`, which a held pad
 	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
 	// was through a write, through the redraws a write asks for, and through the knobs' notice of it.
 	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar, Dirty::Oled,
-	                                Dirty::ParamAutomation, Dirty::ModTarget,   Dirty::PlayedAutomation};
+	                                Dirty::ParamAutomation, Dirty::ModTarget,   Dirty::PlayedAutomation,
+	                                Dirty::TickSquares};
 	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
@@ -598,10 +613,6 @@ void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	follow_tick();
 }
 
-bool AutomationScene::frame_driven() const {
-	return context_.caps().timeline == Timeline::Arrangement;
-}
-
 void AutomationScene::navigation_restored() {
 	const int32_t before_scroll = timeline_.x_scroll;
 	const uint32_t before_zoom = timeline_.x_zoom;
@@ -612,6 +623,11 @@ void AutomationScene::navigation_restored() {
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
+	// Under a clip transition into the view or out of it, the view takes no press or turn: `main`'s allowed modes
+	// leave the transition's out.
+	if (services::transition_refuses(ports_, event)) {
+		return handled();
+	}
 	// The scene's own input may move a held press's screen: the next draw reads it again, the rings as the input's
 	// gesture left them. MIDI reaches the scene only for learning, never as the view's input (`main`'s learned CC
 	// writes its param from outside the view), so a held screen stays through it.

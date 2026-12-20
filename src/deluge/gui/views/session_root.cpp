@@ -17,27 +17,34 @@
 
 /// @file
 /// @brief The session view, `SessionScene` hosted as the root, and the halves of its focus and graphics routine and the
-///        outside callers' members the scene cannot take.
+///        outside callers' members the scene cannot take; and its transitions into a clip's view and back, which the
+///        shell plays.
 
 #include "gui/views/session_root.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/root_views.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
+#include "gui/ui/shell_host/status_pad.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/audio_clip_root.h"
+#include "gui/views/clip_view_transitions.h"
 #include "gui/views/performance_root.h"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
@@ -47,10 +54,16 @@
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/widgets/grid/sidebar.h"
+#include "ui/widgets/grid/waveform_collapse.h"
+#include "util/misc.h"
 
 import std.compat;
 import deluge.music.core;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace {
 
@@ -144,11 +157,6 @@ void redraw(bool oled, bool main, bool side) {
 	return nullptr;
 }
 
-/// @brief The tempo the screen last showed (`SessionView::lastDisplayedTempo`).
-float shownTempoForPopup = 0;
-/// @brief The root note the screen last showed (`SessionView::lastDisplayedRootNote`).
-int32_t shownRootNote = -1;
-
 } // namespace
 
 void sessionRequestRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
@@ -158,20 +166,6 @@ void sessionRequestRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideR
 	}
 	if (ui == &sessionView) {
 		redraw(false, whichMainRows != 0, whichSideRows != 0);
-	}
-}
-
-void sessionDisplayPotentialTempoChange(UI* ui) {
-	if (hostedIsRoot() && session_scene().held_clip()) {
-		return;
-	}
-	if (getCurrentUI() != ui || deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		return;
-	}
-	const float tempo = playbackHandler.calculateBPMForDisplay();
-	if (std::abs(tempo - shownTempoForPopup) > 0.5f) {
-		shownTempoForPopup = tempo;
-		redraw(true, false, false); // the resting screen draws the tempo as it stands
 	}
 }
 
@@ -224,17 +218,6 @@ void sessionSetLedStates() {
 	}
 }
 
-bool sessionShowRootNoteAndScale() {
-	if (getCurrentUI() != &sessionView || currentSong == nullptr) {
-		return false;
-	}
-	if (const int32_t root = currentSong->project.scale.key.root; root != shownRootNote) {
-		shownRootNote = root;
-		redraw(true, false, false); // the resting screen shows the root note and scale
-	}
-	return true;
-}
-
 void sessionEditNumRepeatsTilLaunch(int32_t offset) {
 	// Legacy redraws the screen only when the count stays inside its range; the clamp is the host's.
 	const int32_t wanted = session.numRepeatsTilLaunch + offset;
@@ -259,23 +242,261 @@ const char* sessionMacroKindName(deluge::project::SessionMacroKind kind) {
 	}
 }
 
-void sessionDrawTempo(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea) {
-	const int32_t yPos = OLED_MAIN_TOPMOST_PIXEL + 3;
-	constexpr int32_t kMetronomeIconSpacingX = 7 + 3;
-	if (clearArea) {
-		canvas.clearAreaExact(OLED_MAIN_WIDTH_PIXELS - (kTextSpacingX * 6) - kMetronomeIconSpacingX,
-		                      OLED_MAIN_TOPMOST_PIXEL, OLED_MAIN_WIDTH_PIXELS - 1, yPos + kTextSpacingY);
-	}
-	canvas.drawStringAlignRight(text, yPos, kTextSpacingX, kTextSpacingY);
-	const int32_t iconX =
-	    OLED_MAIN_WIDTH_PIXELS - (kTextSpacingX * static_cast<int32_t>(std::strlen(text))) - kMetronomeIconSpacingX;
-	canvas.drawGraphicMultiLine(deluge::hid::display::OLED::metronomeIcon, iconX, yPos, 7);
+namespace {
+
+using deluge::project::ClipAddress;
+using deluge::ui::scenes::session::session_scene;
+
+/// @brief The clip's row on the rows layout's screen (`getClipPlaceOnScreen`): above or below it when off it.
+[[nodiscard]] int32_t rowOnScreen(Clip* clip) {
+	return currentSong->live.clips.session_clips.getIndexForClip(clip) - currentSong->persistentView.songViewYScroll;
 }
 
-void sessionDrawRootNoteAndScale(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea) {
-	const int32_t yPos = OLED_MAIN_TOPMOST_PIXEL + 32;
-	if (clearArea) {
-		canvas.clearAreaExact(0, yPos, OLED_MAIN_WIDTH_PIXELS - 1, yPos + kTextSpacingY);
+/// @brief The grid column of @p output's track (`gridXFromTrack(gridTrackIndexFromTrack(...))`): tracks with a clip,
+///        the last output first, less the grid's horizontal scroll; -1 off the right of the grid.
+[[nodiscard]] int32_t gridColumn(Output* output) {
+	int32_t count = 0;
+	for (Output* o = currentSong->live.media.first_output; o != nullptr; o = o->next) {
+		if (o->getActiveClip() != nullptr) {
+			++count;
+		}
 	}
-	canvas.drawString(text, 0, yPos, kTextSpacingX, kTextSpacingY);
+	int32_t reverse = 0;
+	int32_t index = -1;
+	for (Output* o = currentSong->live.media.first_output; o != nullptr; o = o->next) {
+		if (o == output) {
+			index = (count - 1) - reverse;
+			break;
+		}
+		if (o->getActiveClip() != nullptr) {
+			++reverse;
+		}
+	}
+	const int32_t x = index - currentSong->persistentView.songGridScrollX;
+	return x >= kDisplayWidth ? -1 : x;
+}
+
+/// @brief The grid row of @p section (`gridYFromSection`): section 0 at the top, less the grid's vertical scroll; -1
+///        off the top.
+[[nodiscard]] int32_t gridRow(uint32_t section) {
+	const int32_t y =
+	    (kDisplayHeight - 1) - static_cast<int32_t>(section) + currentSong->persistentView.songGridScrollY;
+	return y >= kDisplayHeight ? -1 : y;
+}
+
+namespace services = deluge::ui::scenes::services;
+using deluge::gui::clip_view;
+using deluge::gui::clip_view_root;
+using deluge::gui::ClipArrival;
+using deluge::gui::ClipView;
+using deluge::gui::play_clip_transition;
+using deluge::gui::SourceUse;
+using deluge::gui::transition_source;
+using deluge::ui::gfx::grid::ClipCollapse;
+using deluge::ui::widgets::grid::WaveformTransition;
+using services::ClipTransitionSpec;
+
+/// @brief A rows-layout expand or collapse of the current clip into session row @p row.
+[[nodiscard]] ClipCollapse rowsCollapse(Clip& clip, bool keyboard, int32_t row, bool expanding) {
+	ClipCollapse c;
+	// The keyboard moves only its visible rows, from margined row 0; the other views their off-screen rows too.
+	c.rows = keyboard ? kDisplayHeight : kDisplayHeight + 2;
+	for (size_t y = 0; y < c.rows; ++y) {
+		c.row_to[y] = static_cast<int16_t>(row);
+		c.row_from[y] = static_cast<int16_t>(keyboard ? static_cast<int32_t>(y) : static_cast<int32_t>(y) - 1);
+	}
+	c.expanding = expanding;
+	c.mute_colour = deluge::ui::widgets::grid::status_colour(deluge::gui::shell_host::status_pad_of(clip, true),
+	                                                         deluge::gui::shell_host::status_colours());
+	// The keyboard's sidebar morphs to the section colour of the clip's row, unless the row is off the screen.
+	if (keyboard && row >= 0 && row < kDisplayHeight) {
+		c.keyboard_section_colour = session_scene().transition_pads().at(kDisplayWidth + 1, static_cast<uint8_t>(row));
+	}
+	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	c.grey_start = timeline.square_from_pos(clip.loopLength() - 1) + 1;
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		if (!timeline.square_defined(x)) {
+			c.undefined_cols |= 1u << x;
+		}
+	}
+	return c;
+}
+
+/// @brief The audio clip @p clip's waveform for a transition collapsing onto @p row; none without a sample.
+[[nodiscard]] std::optional<WaveformTransition> audioWaveform(ClipAddress clip, int32_t row) {
+	return services::waveform_source(deluge::gui::shell_host::host_ports(), currentSong->project, clip, row);
+}
+
+/// @brief Back to the session, its root: no clip view zooms on the way.
+[[nodiscard]] ClipArrival toSession() {
+	return {.root = &sessionView};
+}
+
+/// @brief Straight back to the session from a clip with nothing to move: the pads shown fade into the session's, as
+///        legacy's back from an audio clip with no sample did.
+void fadeBackFromShown() {
+	play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::Shown,
+	                                        .source = deluge::gui::shown_pads(1, false),
+	                                        .duration_ms = 0,
+	                                        .then_fade_ms = kFadeSpeed},
+	                     UI_MODE_ANIMATION_FADE, toSession());
+}
+
+/// @brief The grid's explode into @p clip's view (`gridTransitionToViewForClip`).
+void gridToClip(Clip* clip) {
+	const int32_t clipX = std::clamp<int32_t>(gridColumn(clip->output), 0, kDisplayWidth);
+	const int32_t clipY = std::clamp<int32_t>(gridRow(clip->section()), 0, kDisplayHeight);
+	const ClipAddress address{clip->id()};
+	const ClipView view = clip_view(address);
+	if (view == ClipView::AUDIO_CLIP) {
+		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipY);
+		if (!waveform) {
+			currentUIMode = UI_MODE_NONE; // no sample: straight there
+			changeRootUI(&audioClipView);
+			return;
+		}
+		// No fade after it: the audio clip view has no sidebar to fade in.
+		play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::WaveformExplode,
+		                                        .waveform = *waveform,
+		                                        .x_start_big = clipX << 16,
+		                                        .x_width_big = 1 << 16,
+		                                        .duration_ms = kClipCollapseSpeed},
+		                     UI_MODE_EXPLODE_ANIMATION, {.root = &audioClipView});
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+		return;
+	}
+	const bool keyboard = view == ClipView::KEYBOARD;
+	// A clip view fades its sidebar in, unless its arrival zooms; the keyboard shows it as it arrives.
+	const bool fade = !keyboard && !deluge::gui::clip_arrival_would_zoom();
+	play_clip_transition(
+	    ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::Explode,
+		                   .source = transition_source(view, address, SourceUse::EXPLODE),
+		                   .x_start_big = clipX << 16,
+		                   .x_width_big = 1 << 16,
+		                   .y_origin_big = clipY << 16,
+		                   .duration_ms = kClipCollapseSpeed,
+		                   .then_fade_ms = fade ? deluge::ui::scenes::services::kTransitionFadeMs : 0u},
+	    UI_MODE_EXPLODE_ANIMATION, {.root = clip_view_root(view), .zooms = !keyboard});
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+}
+
+/// @brief The grid's implode back from the current clip's view (`gridTransitionToSessionView`).
+void gridBack() {
+	Clip* const clip = getCurrentClip();
+	const ClipAddress address{clip->id()};
+	const ClipView view = clip_view(address);
+	const int32_t clipX = std::clamp<int32_t>(gridColumn(clip->output), 0, kDisplayWidth);
+	const int32_t clipY = std::clamp<int32_t>(gridRow(clip->section()), 0, kDisplayHeight);
+	if (view == ClipView::AUDIO_CLIP) {
+		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipY);
+		if (!waveform) {
+			fadeBackFromShown(); // no sample: straight back
+			return;
+		}
+		play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::WaveformImplode,
+		                                        .waveform = *waveform,
+		                                        .x_start_big = clipX << 16,
+		                                        .x_width_big = 1 << 16,
+		                                        .duration_ms = kClipCollapseSpeed,
+		                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
+		                     UI_MODE_IMPLODE_ANIMATION, toSession());
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+		return;
+	}
+	play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::Implode,
+	                                        .source = transition_source(view, address, SourceUse::IMPLODE),
+	                                        .x_start_big = clipX << 16,
+	                                        .x_width_big = 1 << 16,
+	                                        .y_origin_big = clipY << 16,
+	                                        .duration_ms = kClipCollapseSpeed,
+	                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
+	                     UI_MODE_IMPLODE_ANIMATION, toSession());
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+}
+
+} // namespace
+
+uint32_t sessionClipLocalScroll(Clip* clip, uint32_t overviewScroll, uint32_t xZoom) {
+	return std::min((clip->loopLength() - 1) / (xZoom * kDisplayWidth) * xZoom * kDisplayWidth, overviewScroll);
+}
+
+void sessionTransitionToViewForClip(Clip* clip) {
+	if (clip == nullptr) {
+		clip = getCurrentClip(); // back into the one last in
+		if (clip == nullptr || clip->section() == 255) {
+			return;
+		}
+	}
+	currentSong->setCurrentClip(clip);
+	const int32_t clipPlaceOnScreen = std::clamp(rowOnScreen(clip), -1_i32, kDisplayHeight);
+	auto& view = currentSong->persistentView;
+	view.xScroll[NAVIGATION_CLIP] =
+	    sessionClipLocalScroll(clip, view.xScroll[NAVIGATION_CLIP], view.xZoom[NAVIGATION_CLIP]);
+	if (view.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
+		gridToClip(clip);
+		return;
+	}
+	const ClipAddress address{clip->id()};
+	const ClipView destination = clip_view(address);
+	if (destination == ClipView::AUDIO_CLIP) {
+		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipPlaceOnScreen);
+		if (!waveform) {
+			currentUIMode = UI_MODE_NONE; // no sample: straight there
+			changeRootUI(&audioClipView);
+			return;
+		}
+		// The frames draw no sidebar, as the audio clip view has none.
+		play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::WaveformExpand,
+		                                        .waveform = *waveform,
+		                                        .duration_ms = kClipCollapseSpeed,
+		                                        .cadence_ms = UI_MS_PER_REFRESH},
+		                     UI_MODE_AUDIO_CLIP_EXPANDING, {.root = &audioClipView});
+		return;
+	}
+	const bool keyboard = destination == ClipView::KEYBOARD;
+	play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::Expand,
+	                                        .source = transition_source(destination, address, SourceUse::EXPAND),
+	                                        .collapse = rowsCollapse(*clip, keyboard, clipPlaceOnScreen, true),
+	                                        .duration_ms = kClipCollapseSpeed,
+	                                        .cadence_ms = kClipExpandCollapseRefreshMs},
+	                     UI_MODE_INSTRUMENT_CLIP_EXPANDING, {.root = clip_view_root(destination), .zooms = !keyboard});
+	if (clip->type == ClipType::INSTRUMENT) {
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+	}
+}
+
+void sessionTransitionToSessionView() {
+	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
+		gridBack();
+		return;
+	}
+	Clip* const clip = getCurrentClip();
+	const ClipAddress address{clip->id()};
+	const ClipView destination = clip_view(address);
+	const int32_t toRow = rowOnScreen(clip);
+	if (destination == ClipView::AUDIO_CLIP) {
+		if (const std::optional<WaveformTransition> waveform = audioWaveform(address, toRow)) {
+			play_clip_transition(ClipTransitionSpec{.kind = ClipTransitionSpec::Kind::WaveformCollapse,
+			                                        .waveform = *waveform,
+			                                        .duration_ms = kClipCollapseSpeed,
+			                                        .cadence_ms = UI_MS_PER_REFRESH,
+			                                        .then_fade_ms = kFadeSpeed},
+			                     UI_MODE_AUDIO_CLIP_COLLAPSING, toSession());
+		}
+		else {
+			fadeBackFromShown(); // no sample: straight back
+		}
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+		return;
+	}
+	const bool keyboard = destination == ClipView::KEYBOARD;
+	// The source is drawn before the collapse's mode is set: the views draw nothing in it.
+	ClipTransitionSpec spec{.kind = ClipTransitionSpec::Kind::Collapse,
+	                        .source = transition_source(destination, address, SourceUse::COLLAPSE),
+	                        .duration_ms = kClipCollapseSpeed,
+	                        .cadence_ms = kClipExpandCollapseRefreshMs,
+	                        .then_fade_ms = kFadeSpeed};
+	spec.collapse = rowsCollapse(*clip, keyboard, toRow, false);
+	play_clip_transition(spec, UI_MODE_INSTRUMENT_CLIP_COLLAPSING, toSession());
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 }

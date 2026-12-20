@@ -85,8 +85,9 @@ inline const ContextMenuItem kAudioSourceItem{5};            ///< `DescriptorId:
 /// `DescriptorId::ResetParamValues`, opened over the Actions list (#5425's `shouldEnterSubmenu() == false`)
 inline constinit const ContextMenuItem kResetParamValuesItem{20, true};
 
-/// `AudioInputSelector::getOptions` (`gui/context_menu/audio_input_selector.cpp`), in its own order: the audio
-/// source page's nine options, which `context_menu_scene.cpp`'s descriptor lists and the menu dump names.
+/// `AudioInputSelector::getOptions` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`), in its own
+/// order: the audio source page's nine options, which `context_menu_scene.cpp`'s descriptor lists and the menu dump
+/// names.
 inline constexpr uint16_t kAudioSourceOptions[] = {
     sid(deluge::l10n::String::STRING_FOR_DISABLED),       sid(deluge::l10n::String::STRING_FOR_LEFT_INPUT),
     sid(deluge::l10n::String::STRING_FOR_RIGHT_INPUT),    sid(deluge::l10n::String::STRING_FOR_STEREO_INPUT),

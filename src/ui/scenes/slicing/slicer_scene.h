@@ -49,8 +49,9 @@
 /// `waveformRenderer` or `waveformBasicNavigator` (`scenes-no-legacy-waveform`):
 ///
 ///   * `renderOLED`'s window, rule, label and centred count -> `views::oled::slicer_count`.
-///   * `renderMainPads`' two `waveformRenderer.renderFullScreen` calls -> the waveforms port's read at the SLICE
-///     address (`services::read_waveform`), its columns (`present_waveform`) drawn by `views::grid::waveform`.
+///   * `renderMainPads`' two `waveformRenderer.renderFullScreen` calls (`origin/main`) -> the waveforms port's read at
+///     the SLICE address (`services::read_waveform`), its columns (`present_waveform`) drawn by
+///     `views::grid::waveform`.
 ///   * the MANUAL slice grid and slice marks -> `views::grid::slice_marks`, over what `present_marks` gathers.
 ///   * `graphicsRoutine`'s playhead -> `views::grid::playhead` on rows 7 to 4 at the column `SliceOps::play_position`
 ///     reports (`present_playhead`), asked again every `kPlayheadMs` while something plays (`next_timer`).

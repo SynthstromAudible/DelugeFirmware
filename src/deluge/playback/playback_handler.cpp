@@ -750,7 +750,7 @@ void PlaybackHandler::endPlayback() {
 
 	if (currentVisualCountForCountIn) {
 		currentVisualCountForCountIn = 0;
-		deluge::base::notify::notice_cancel_popup(); // In case the count-in was showing
+		deluge::base::notify::raise(deluge::base::notify::Dirty::CountIn); // its popup comes down
 	}
 
 	setLedStates();
@@ -1134,9 +1134,10 @@ void PlaybackHandler::actionSwungTick() {
 				}
 			}
 
-			// [audio] The UI tick sees the count go back to 0 and takes down the popup.
+			// [audio] The count back at 0 takes down its popup.
 			currentVisualCountForCountIn = 0;
 			deluge::base::notify::raise(deluge::base::notify::Dirty::PlaybackState);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::CountIn);
 
 			// And then yeah, just keep going below
 		}
@@ -1146,9 +1147,12 @@ void PlaybackHandler::actionSwungTick() {
 
 			int32_t newVisualCount = (uint32_t)(ticksLeftInCountIn - 1) / currentSong->getQuarterNoteLength() + 1;
 
-			// [audio] No formatting here -- just the fact. The UI tick polls this every pass and renders
-			// the digit; no dirty bit, since a redraw is not wanted on every count-in beat.
-			currentVisualCountForCountIn = newVisualCount;
+			// [audio] No formatting here -- just the fact, once a beat: the global controls show the digit. It
+			// is a service's fact, so no surface is redrawn for it.
+			if (newVisualCount != currentVisualCountForCountIn) {
+				currentVisualCountForCountIn = newVisualCount;
+				deluge::base::notify::raise(deluge::base::notify::Dirty::CountIn);
+			}
 			swungTicksTilNextEvent = 2147483647;
 			goto doMetronome;
 		}
@@ -2686,12 +2690,10 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 	// except: if you're in arranger view and hodling a pad, show popup for tempo at the pad's position
 	if ((currentUI == &sessionView || arrangerShowsSongScreen(currentUI))
 	    && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
-		// The session's own screen draws the tempo as it moves (its graphics routine); the arranger's borrowed one
-		// has it drawn over it here.
+		// The session's own screen draws the tempo as it moves (its graphics routine). The arranger's song screen
+		// is the session's resting screen, which draws the tempo as it stands.
 		if (currentUI != &sessionView) {
-			getTempoStringForOLED(tempoBPM, text);
-			sessionDrawTempo(deluge::hid::display::OLED::main, text.c_str(), true);
-			deluge::hid::display::OLED::markChanged();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
 	}
 	else {

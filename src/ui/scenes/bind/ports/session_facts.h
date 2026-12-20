@@ -8,7 +8,7 @@
 #include "project/launch_style.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 
 import std.compat;
 
@@ -78,10 +78,19 @@ struct GridSettings {
 	bool operator==(const GridSettings&) const = default;
 };
 
+/// @brief An audio clip's row as the model's peak scan reads it: one brightness per source column.
+struct RowWaveform {
+	std::array<int32_t, 16> brightness{}; ///< 0..`widgets::grid::kWaveformMaxBrightness`; 0 where no data is
+	PadColour colour{};                   ///< the clip's colour, which the brightness scales
+	bool reversed = false;                ///< the sample plays reversed: column x shows source column 15 - x
+	bool operator==(const RowWaveform&) const = default;
+};
+
 /// @brief A clip's single row as the rows layout draws it.
 struct RowImage {
 	std::array<PadColour, 16> pads{};
 	bool complete = true; ///< false while its samples are still loading: the session draws it again until it is whole
+	std::optional<RowWaveform> waveform; ///< an audio clip's row, which the scene draws; `pads` unused then
 	bool operator==(const RowImage&) const = default;
 };
 

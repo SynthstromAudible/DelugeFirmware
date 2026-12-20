@@ -426,7 +426,7 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	});
 
 	it("gives the sample browser's two folder menus main's headings and options", _ {
-		// `context_menu::sample_browser::Kit` and `::Synth` (`gui/context_menu/sample_browser/`).
+		// `context_menu::sample_browser::Kit` and `::Synth` (`origin/main:src/deluge/gui/context_menu/sample_browser/`).
 		const Descriptor& kit = context_menu::descriptor(DescriptorId::SampleBrowserKit);
 		expect(static_cast<int>(kit.title)).to_equal(static_cast<int>(String::STRING_FOR_SAMPLES));
 		expect(kit.options.size()).to_equal(size_t(2));
@@ -574,17 +574,38 @@ describe cm_composition("scenes::context_menu::ContextMenuScene composition", $ 
 		    .to_equal(static_cast<int>(SceneKind::FirstApp) + 2);
 
 		const deluge::ui::shell::Scene& s = context_menu_scene();
-		// `ContextMenu`'s constructor sets `oledShowsUIUnderneath = true` (`gui/context_menu/context_menu.h`).
+		// `ContextMenu`'s constructor sets `oledShowsUIUnderneath = true` (`origin/main:src/deluge/gui/context_menu/context_menu.h`).
 		expect(s.oled_transparent(SurfaceRole::Main)).to_be_true();
 		expect(s.is_grid_overlay()).to_be_true();
 		expect(s.occludes_grid()).to_be_false();
 		// `greyout_mask()` is where the greyout lives: legacy's
 		// `getGreyoutColsAndRows` sets `*cols = 0xFFFFFFFF` and leaves `*rows` at the caller's zero
-		// (`gui/context_menu/context_menu.cpp`), which is a mask, not the shell's halve-everything dim. Same
+		// (`origin/main:src/deluge/gui/context_menu/context_menu.cpp`), which is a mask, not the shell's halve-everything dim. Same
 		// split `MenuScene` and `RenameScene` make.
 		expect(static_cast<uint64_t>(s.greyout_mask().cols)).to_equal(uint64_t{0xFFFFFFFFu});
 		expect(static_cast<uint64_t>(s.greyout_mask().rows)).to_equal(uint64_t{0});
 		expect(s.input_transparent()).to_be_false();
+	});
+	it("greys the rows its opener names and no columns, for the audio input selector", _ {
+		// `AudioInputSelector::getGreyoutColsAndRows` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`)
+		// sets the rows of the view underneath that do not show the track, and no column.
+		reset_globals();
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false,
+		                                     /*kit_global_fx=*/false);
+		auto& s = context_menu_scene();
+		s.open(ctx);
+		s.grey_rows(0b1111'1011u);
+		expect(s.on_enter({context_menu::kContextMenuSceneKind, std::to_underlying(DescriptorId::AudioSource)}))
+		    .to_be_true();
+		expect(static_cast<uint64_t>(s.greyout_mask().cols)).to_equal(uint64_t{0});
+		expect(static_cast<uint64_t>(s.greyout_mask().rows)).to_equal(uint64_t{0b1111'1011u});
+		s.on_exit();
+		s.open(ctx);
+		expect(s.on_enter({context_menu::kContextMenuSceneKind, std::to_underlying(DescriptorId::AudioSource)}))
+		    .to_be_true();
+		expect(static_cast<uint64_t>(s.greyout_mask().rows)).to_equal(uint64_t{0});
+		s.on_exit();
 	});
 });
 

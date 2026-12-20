@@ -135,12 +135,12 @@ enum class OptionFooter : uint8_t {
 
 /// @brief How many option rows `option_window` shows at once.
 ///
-/// Legacy's own `if (i >= 2) break;` (`gui/context_menu/context_menu.cpp`'s `renderOLED`), not a
+/// Legacy's own `if (i >= 2) break;` (`origin/main:src/deluge/gui/context_menu/context_menu.cpp`'s `renderOLED`), not a
 /// number derived from the window height: the 40px window has room for two 9px rows below its
 /// title rule and legacy hard-codes exactly that.
 inline constexpr int32_t kOptionWindowRows = 2;
 
-/// @brief Ports legacy `ContextMenu::renderOLED` (`gui/context_menu/context_menu.cpp`): the
+/// @brief Ports legacy `ContextMenu::renderOLED` (`origin/main:src/deluge/gui/context_menu/context_menu.cpp`): the
 ///        centred 100x40 window with a heading, a rule under it, and a two-row scrolling option
 ///        list with the focused row inverted.
 ///
@@ -194,10 +194,10 @@ inline constexpr int32_t kOptionWindowRows = 2;
 ///                     by the caller across frames.
 /// @param allow_motion Whether that scroller may advance this frame.
 /// @param footer       An extra line under the option rows, or empty for none.
-///                     `AudioInputSelector::renderOLED` (`gui/context_menu/audio_input_selector.cpp`)
-///                     is the one legacy subclass that draws past the base renderer, and this is
-///                     that tail: an L arrow from the option above, then `drawString(trackName, 35,
-///                     windowMinY + 20 + kTextSpacingY, kTextSpacingX, kTextSpacingY, 0,
+///                     `AudioInputSelector::renderOLED`
+///                     (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`) is the one legacy subclass
+///                     that draws past the base renderer, and this is that tail: an L arrow from the option above, then
+///                     `drawString(trackName, 35, windowMinY + 20 + kTextSpacingY, kTextSpacingX, kTextSpacingY, 0,
 ///                     OLED_MAIN_WIDTH_PIXELS - 27)` with side scroller 1 armed over the same box.
 ///                     Its row is two pixels below the second option row's, and it is *not* cleared
 ///                     first -- legacy inks it straight over whatever the base drew there.

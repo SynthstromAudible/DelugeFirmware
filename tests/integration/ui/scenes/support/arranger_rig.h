@@ -14,6 +14,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/clip_view_transitions.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
 #include "hid/button.h"
@@ -33,12 +34,13 @@
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/arranger/arranger_state.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -48,6 +50,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/automation_root.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/encoder_input.h"
@@ -308,6 +311,22 @@ inline void settle_loads() {
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
 			out += std::format("{}{}/{}", y == 0 ? "" : " ", grid.ticks[y].col,
 			                   static_cast<int32_t>(grid.ticks[y].colour));
+		}
+		return out;
+	}
+	if (arrangerIs(getRootUI())) {
+		// The arranger draws its playhead in its own frame: its squares are the ones its last frame chose.
+		const auto& ticks = deluge::ui::scenes::arranger::arranger_scene().shown_ticks();
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			out += std::format("{}{}/{}", y == 0 ? "" : " ", ticks[y].col, static_cast<int32_t>(ticks[y].colour));
+		}
+		return out;
+	}
+	if (automation_is(getRootUI())) {
+		// So does the automation view, the arranger's squares under its arrangement context.
+		const auto ticks = deluge::ui::scenes::automation::automation_scene().shown_ticks();
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			out += std::format("{}{}/{}", y == 0 ? "" : " ", ticks[y].col, static_cast<int32_t>(ticks[y].colour));
 		}
 		return out;
 	}
@@ -612,6 +631,7 @@ public:
 		std::ranges::fill(::PadLEDs::slowFlashColours, 0);
 		PadLEDs::flashCursor = FLASH_CURSOR_SLOW;
 		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
+		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::ui::scenes::menu_scene().reset_process_state();
@@ -619,14 +639,11 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_;
 		// The arranger's latches (its held pad, its press memory, the instance last touched): a fresh scene, as static
 		// initialisation constructs it, its ports and services wired below, with no RECORD hold or arming view left in
-		// the shell's shared one; and a fresh audio input selector, which learn opens and which keeps its scroll from
-		// one opening to the next.
+		// the shell's shared one.
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
 		std::destroy_at(&scene);
 		std::construct_at(&scene);
 		deluge::gui::shell_host::shared_record_arming().reset();
-		std::destroy_at(&deluge::gui::context_menu::audioInputSelector);
-		std::construct_at(&deluge::gui::context_menu::audioInputSelector);
 		rig_.reseed(song);
 		drain(); // the last case's playback seen to end, with no root to tell
 		// The transport's stop above lit its LEDs from the last case's record mode.
@@ -748,9 +765,9 @@ public:
 		return out;
 	}
 
-	/// @brief The app loop's drain, as it runs after input and before each frame: the playback start and stop hooks it
-	///        dispatches to the root, the redraws the model's changes ask for, the count-in, and the notices shown on
-	///        legacy's display (the popup capture records each once).
+	/// @brief The app loop's drain, as it runs after input and before each frame: the redraws the model's changes ask
+	///        for, the count-in's mode, and the notices shown on legacy's display (the popup capture records each
+	///        once). Playback's start and stop reach the scenes through the shell's own fan-out, in `frame()`'s tick.
 	static void drain() { drain_notifications(); }
 
 	/// @brief The arranger (@p arranger) opened again as the root when a step has left it: every UI over it taken down,
@@ -766,7 +783,6 @@ public:
 		nullifyUIs();
 		currentUIMode = UI_MODE_NONE;
 		uiTimerManager.unsetTimer(TimerName::MATRIX_DRIVER);
-		PadLEDs::explodeAnimationTargetUI = nullptr;
 		deluge::gui::ui::wireShellGuestServices();
 		changeRootUI(&arranger);
 	}

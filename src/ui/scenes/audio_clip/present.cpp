@@ -136,9 +136,9 @@ AudioClipScene::present_waveform(const deluge::ui::scenes::services::WaveformFra
 
 	std::array<deluge::ui::widgets::grid::PeakCol, kMainCols> peaks{};
 	for (int32_t x = 0; x < x_end; x++) {
-		// `renderOneCol`'s own source mapping (`waveform_renderer.cpp`): the reversal picks which SOURCE column an
-		// output column reads, which is why `ui::widgets::grid::waveform_full` takes no `reversed` flag (its header
-		// says so).
+		// `renderOneCol`'s own source mapping (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`): the
+		// reversal picks which SOURCE column an output column reads, which is why `ui::widgets::grid::waveform_full`
+		// takes no `reversed` flag (its header says so).
 		const int32_t src = reversed ? (kMainCols - 1 - x) : x;
 		if (const std::optional<views::waveform::Bar> bar = wf.read.bar(src, wf.centre, wf.span)) {
 			peaks[static_cast<size_t>(x)] = {.min24 = bar->bottom, .max24 = bar->top, .valid = true};
@@ -154,7 +154,8 @@ gfx::Color AudioClipScene::present_colour() const {
 }
 
 deluge::ui::views::grid::PadImage AudioClipScene::present_overview() const {
-	// `renderClipShortcutsOverview`'s pads: each main pad the colour of the menu shortcut it opens.
+	// Main's `SoundEditor::renderMainShortcutsOnly` pads (`services::shortcut_overview`): each main pad the colour of
+	// the menu shortcut it opens.
 	static_assert(deluge::ui::scenes::bind::kOverviewRows == deluge::ui::gfx::grid::kDelugeGrid.rows
 	                  && deluge::ui::scenes::bind::kOverviewColumns == deluge::ui::gfx::grid::kDelugeGrid.main_cols,
 	              "the overview covers the main pads, pad for pad");

@@ -1,4 +1,5 @@
 #include "ui/scenes/session/session_scene.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -100,6 +101,17 @@ bool SessionScene::on_enter(const shell::SceneId& /*id*/) {
 	name_scroll_ = {};
 	info_scroll_ = {};
 	return true;
+}
+
+uint32_t SessionScene::rows_not_showing(project::TrackId track) const {
+	uint32_t rows = 0xFFFFFFFFu;
+	for (uint8_t y = 0; y < kRows; ++y) {
+		if (const std::optional<bind::SessionClipFact> c = clip_on_row(y);
+		    c && c->output_id == std::to_underlying(track)) {
+			rows &= ~(1u << y);
+		}
+	}
+	return rows;
 }
 
 std::optional<bind::SessionClipFact> SessionScene::clip_on_row(uint8_t y) const {

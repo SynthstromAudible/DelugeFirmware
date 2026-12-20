@@ -220,16 +220,11 @@ void wireShellKitGlobalShortcuts();
 ///        affect-entire on.
 bool editKitAffectEntire();
 
-/// @brief The clip view's SHIFT shortcut overview: every main-grid pad its shortcut colour for the current clip, as the
-///        menu's overlay paints it. A kit with neither affect-entire nor a selected drum names none, and only a
-///        sound (a synth, a kit's own effects, a kit row with a sound drum) is asked whether each item is relevant.
-///        The clip's affect-entire picks the table; whether an item is asked as on the kit's own effects is the
-///        kit-global latch (`menuKitGlobalFx`), clear right after a menu close and set once a pad press latches.
-void renderClipShortcutsOverview(deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
-                                 uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);
-
-/// @brief The overview's colours alone, `[y][x]`, with no greyout or send: what the audio clip scene paints, through
-///        `RootViews::clip_shortcut_overview`.
+/// @brief The clip view's SHIFT shortcut overview, `[y][x]`: every main-grid pad its shortcut colour for the current
+///        clip (`services::shortcut_overview`), with no greyout or send: what the audio clip scene paints, through
+///        `RootViews::clip_shortcut_overview`. The clip's affect-entire picks the table; whether an item is asked as on
+///        the kit's own effects is the kit-global latch (`menuKitGlobalFx`), clear right after a menu close and set
+///        once a pad press latches.
 void clipShortcutsOverviewColours(deluge::ui::gfx::Color colours[kDisplayHeight][kDisplayWidth]);
 
 /// @brief Shift + the keyboard's DX column pad for operator @p op: `DxParam::openForOpOrGlobal` under the menu.

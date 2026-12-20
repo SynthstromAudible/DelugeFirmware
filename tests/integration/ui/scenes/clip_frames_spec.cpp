@@ -1,17 +1,17 @@
 /// @file
-/// @brief The transition frame per destination (`shell_host/clip_frames.h`) against legacy's frozen transition store.
+/// @brief A clip view's transition source (`gui/views/clip_view_transitions.h`) against legacy's frozen transition
+///        store.
 ///
 /// Each example walks a transition case of the frozen oracle (`tests/golden/ui/note_edit_oracle/transition_*`) up to
-/// the step that starts its animation, calls `clip_transition_frame` in that step's place, and compares the transition
-/// store's rows 0-9 with the rows the oracle recorded after that step on the pre-rewire views. The opens are the
-/// session rows' expand and the grid's and the arranger's explodes, the backs the rows' collapse and the grid's and the
-/// arranger's implodes, on the synth, kit and MIDI songs, each clip opening in its own view, the keyboard or the
-/// automation view, and the songs' audio clip.
+/// the step that starts its animation, asks for the source in that step's place, and compares its margined rows 0-9
+/// with the store rows the oracle recorded after that step on the pre-rewire views. The opens are the session rows'
+/// expand and the grid's and the arranger's explodes, the backs the rows' collapse and the grid's and the arranger's
+/// implodes, on the synth, kit and MIDI songs, each clip opening in its own view, the keyboard or the automation view.
 
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/views/clip_view_transitions.h"
 #include "model/model_stack.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
@@ -20,7 +20,6 @@
 #include "ui/scenes/bind/ports/root_views.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -56,6 +55,7 @@ using deluge::ui::gfx::Color;
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
 namespace host = deluge::gui::shell_host;
+namespace gui = deluge::gui;
 using deluge::project::ClipAddress;
 using deluge::ui::scenes::bind::AutomationEntry;
 using deluge::ui::scenes::bind::ShortcutPad;
@@ -119,10 +119,16 @@ std::string store_rows(const diff::Frame& f) {
 }
 
 /// @brief The window the clip navigation shows, triplets off: its scroll, and a screen's width of its zoom on.
-host::ClipTimeWindow navigation_window() {
+std::string navigation_window() {
 	const auto& v = currentSong->persistentView;
 	const auto start = static_cast<int32_t>(v.xScroll[NAVIGATION_CLIP]);
-	return {.start = start, .end = start + static_cast<int32_t>(kDisplayWidth * v.xZoom[NAVIGATION_CLIP])};
+	return std::format("{}..{}", start, start + static_cast<int32_t>(kDisplayWidth * v.xZoom[NAVIGATION_CLIP]));
+}
+
+/// @brief The window `clip_time_window` answers, as `navigation_window` writes it.
+std::string time_window() {
+	const gui::ClipTimeWindow w = gui::clip_time_window();
+	return std::format("{}..{}", w.start, w.end);
 }
 
 const char* song_name(K k) {
@@ -167,8 +173,8 @@ struct FlashCursorOff {
 } // namespace
 
 // clang-format off
-describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn by its destination's host function", $ {
-	it("draws each instrument clip destination's open and back as legacy drew them, stopped and playing", _ {
+describe clip_frames("a clip view's transition source, as legacy's transition store held it", $ {
+	it("takes each instrument clip view's open and back as legacy drew them, stopped and playing", _ {
 		const FlashCursorOff cursor_off;
 		Walk w;
 		for (const bool playing : {false, true}) {
@@ -189,88 +195,30 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 						w.rig.start = start;
 						w.rig.opens_in = o;
 						w.rig.playing = playing;
-						const host::ClipDestination want = o == O::KEYBOARD     ? host::ClipDestination::KEYBOARD
-						                                   : o == O::AUTOMATION ? host::ClipDestination::AUTOMATION
-						                                                        : host::ClipDestination::INSTRUMENT_CLIP;
+						const gui::ClipView want = o == O::KEYBOARD     ? gui::ClipView::KEYBOARD
+						                           : o == O::AUTOMATION ? gui::ClipView::AUTOMATION
+						                                                : gui::ClipView::INSTRUMENT_CLIP;
 						const std::vector<diff::Step> steps = case_steps(start, false);
 						const Triggers t = triggers(start, o == O::INSTRUMENT_CLIP);
 						const bool rows = start == S::SESSION_ROWS;
 
 						w.to(steps, t.open);
 						const ClipAddress clip{w.rig.f.clip->id()};
-						expect(host::clip_destination(clip)).to_equal(want, name);
-						// The mode the caller sets before it asks.
-						currentUIMode = rows ? UI_MODE_INSTRUMENT_CLIP_EXPANDING : UI_MODE_EXPLODE_ANIMATION;
-						const std::optional<host::ClipFrame> open =
-						    host::clip_transition_frame(clip, rows ? host::FrameUse::EXPAND : host::FrameUse::EXPLODE);
-						currentUIMode = UI_MODE_NONE;
-						expect(open.has_value()).to_be_true(name + " opens");
-						if (open) {
-							expect(currentSong->persistentView.tripletsOn).to_be_false();
-							expect(*open).to_equal(host::ClipFrame{.destination = want, .window = navigation_window()}, name + ": the open");
-						}
-						expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
+						expect(gui::clip_view(clip)).to_equal(want, name + ": its view");
+						const deluge::ui::gfx::grid::MarginedImage open =
+						    gui::transition_source(want, clip, rows ? gui::SourceUse::EXPAND : gui::SourceUse::EXPLODE);
+						expect(currentSong->persistentView.tripletsOn).to_be_false();
+						expect(time_window()).to_equal(navigation_window(), name + ": the open's window");
+						expect(ne::image_digest(open)).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
 
 						w.to(steps, t.back); // a fresh song: the clip's address is the new one's
 						const ClipAddress again{w.rig.f.clip->id()};
-						const std::optional<host::ClipFrame> back =
-						    host::clip_transition_frame(again, rows ? host::FrameUse::COLLAPSE : host::FrameUse::IMPLODE);
-						expect(back.has_value()).to_be_true(name + " goes back");
-						if (back) {
-							expect(*back).to_equal(host::ClipFrame{.destination = want, .window = navigation_window()}, name + ": the back");
-						}
-						expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
+						const deluge::ui::gfx::grid::MarginedImage back =
+						    gui::transition_source(want, again, rows ? gui::SourceUse::COLLAPSE : gui::SourceUse::IMPLODE);
+						expect(time_window()).to_equal(navigation_window(), name + ": the back's window");
+						expect(ne::image_digest(back)).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
 					}
 				}
-			}
-		}
-	});
-
-	it("draws no pads for the audio clip's open, and implodes from the image on the LEDs", _ {
-		Walk w;
-		for (const bool playing : {false, true}) {
-			for (const S start : {S::SESSION_ROWS, S::SESSION_GRID, S::ARRANGER_AUDIO}) {
-				const std::string name = std::format("transition_{} audio ({})", start_name(start),
-				                                     playing ? "playing" : "stopped");
-				const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
-				const std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
-				expect(frames.has_value()).to_be_true(name + " is frozen");
-				if (!frames) {
-					continue;
-				}
-				w.rig.kind = K::SYNTH;
-				w.rig.start = start;
-				w.rig.opens_in = O::INSTRUMENT_CLIP;
-				w.rig.playing = playing;
-				const std::vector<diff::Step> steps = case_steps(start, true);
-				const Triggers t = triggers(start, true);
-				const bool rows = start == S::SESSION_ROWS;
-
-				w.to(steps, t.open);
-				// The caller makes the clip current before it asks.
-				currentSong->setCurrentClip(w.rig.audio);
-				const ClipAddress clip{w.rig.audio->id()};
-				expect(host::clip_destination(clip)).to_equal(host::ClipDestination::AUDIO_CLIP, name);
-				const std::optional<host::ClipFrame> open =
-				    host::clip_transition_frame(clip, rows ? host::FrameUse::EXPAND : host::FrameUse::EXPLODE);
-				expect(open.has_value()).to_be_true(name + " opens");
-				if (open) {
-					expect(*open).to_equal(host::ClipFrame{.destination = host::ClipDestination::AUDIO_CLIP,
-					                                       .window = navigation_window(),
-					                                       .pads_drawn = false},
-					                         name + ": the open");
-				}
-				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
-
-				w.to(steps, t.back); // a fresh song, its audio clip opened by the case's own steps
-				const ClipAddress again{w.rig.audio->id()};
-				const std::optional<host::ClipFrame> back =
-				    host::clip_transition_frame(again, rows ? host::FrameUse::COLLAPSE : host::FrameUse::IMPLODE);
-				expect(back.has_value()).to_be_true(name + " goes back");
-				if (back) {
-					expect(back->pads_drawn).to_be_false(name + ": the back draws no pads");
-				}
-				expect(ne::store_digest()).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
 			}
 		}
 	});
@@ -279,19 +227,25 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		ne::Rig rig{K::SYNTH};
 		InstrumentClip& clip = *rig.f.clip;
 		const ClipAddress address{clip.id()};
-		expect(host::clip_destination(address)).to_equal(host::ClipDestination::INSTRUMENT_CLIP);
+		expect(gui::clip_view(address)).to_equal(gui::ClipView::INSTRUMENT_CLIP);
 		clip.onAutomationClipView = true;
-		expect(host::clip_destination(address)).to_equal(host::ClipDestination::AUTOMATION);
+		expect(gui::clip_view(address)).to_equal(gui::ClipView::AUTOMATION);
 		clip.onKeyboardScreen = true;
-		expect(host::clip_destination(address)).to_equal(host::ClipDestination::KEYBOARD);
+		expect(gui::clip_view(address)).to_equal(gui::ClipView::KEYBOARD);
 		clip.onKeyboardScreen = false;
 		clip.onAutomationClipView = false;
 
 		const ClipAddress audio{rig.audio->id()};
-		expect(host::clip_destination(audio)).to_equal(host::ClipDestination::AUDIO_CLIP);
+		expect(gui::clip_view(audio)).to_equal(gui::ClipView::AUDIO_CLIP);
 		rig.audio->onAutomationClipView = true;
-		expect(host::clip_destination(audio)).to_equal(host::ClipDestination::AUTOMATION);
+		expect(gui::clip_view(audio)).to_equal(gui::ClipView::AUTOMATION);
 		rig.audio->onAutomationClipView = false;
+
+		uint32_t unknown = 1;
+		while (currentSong->clipForId(unknown) != nullptr) {
+			++unknown;
+		}
+		expect(gui::clip_view(ClipAddress{unknown})).to_equal(gui::ClipView::INSTRUMENT_CLIP, "a clip the song lacks");
 	});
 
 	it("draws the automation view's open without opening its scene: the entry asked for and the model wait for the open", _ {
@@ -309,13 +263,12 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		auto& scene = deluge::ui::scenes::automation::automation_scene();
 		const deluge::ui::scenes::automation::Mode mode = scene.mode();
 		// An entry asked for the switch's open: the note editor, which writes the clip's shortcut as it opens. The
-		// switch draws its transition frame before it opens the view.
+		// switch draws its transition source before it opens the view.
 		scene.open_on(AutomationEntry{.mode = AutomationEntry::Mode::NOTE_VELOCITY,
 		                              .velocity_shortcut = ShortcutPad{.x = 15, .y = 1}},
 		              [&] {
-			              currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
-			              (void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
-			              currentUIMode = UI_MODE_NONE;
+			              (void)gui::transition_source(gui::ClipView::AUTOMATION, ClipAddress{clip.id()},
+			                                           gui::SourceUse::EXPAND);
 			              expect(shortcut_of()).to_equal(shortcut, "the clip's shortcut");
 			              expect(static_cast<int>(scene.mode())).to_equal(static_cast<int>(mode), "the scene's editor");
 			              scene.open(ClipAddress{clip.id()}, &currentSong->project);
@@ -352,13 +305,12 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		// Half the screen past the clip's end.
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = static_cast<uint32_t>(clip.loopLength()) >> 3;
-		currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
-		(void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
-		currentUIMode = UI_MODE_NONE;
-		const auto column = [](int32_t x) {
+		const deluge::ui::gfx::grid::MarginedImage source =
+		    gui::transition_source(gui::ClipView::AUTOMATION, ClipAddress{clip.id()}, gui::SourceUse::EXPAND);
+		const auto column = [&source](int32_t x) {
 			std::string pads;
 			for (int32_t y = 0; y < kDisplayHeight; ++y) {
-				const Color& c = PadLEDs::imageStore[1 + y][x];
+				const Color& c = source.pads[1 + y][x];
 				pads += std::format("{},{},{} ", c.r, c.g, c.b);
 			}
 			return pads;
@@ -407,13 +359,12 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		   // The note editor's row: pad row 3's.
 		   deluge::gui::ui::shared_note_edit_session().select_row(
 		       3, host::host_ports().velocity_facts->row_at(ClipAddress{clip.id()}, 3));
-		   currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
-		   (void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
-		   currentUIMode = UI_MODE_NONE;
-		   const auto column = [](int32_t x) {
+		   const deluge::ui::gfx::grid::MarginedImage source =
+		       gui::transition_source(gui::ClipView::AUTOMATION, ClipAddress{clip.id()}, gui::SourceUse::EXPAND);
+		   const auto column = [&source](int32_t x) {
 			   std::string pads;
 			   for (int32_t y = 0; y < kDisplayHeight; ++y) {
-				   pads += PadLEDs::imageStore[1 + y][x] == deluge::ui::gfx::colors::black ? '.' : '#';
+				   pads += source.pads[1 + y][x] == deluge::ui::gfx::colors::black ? '.' : '#';
 			   }
 			   return pads;
 		   };
@@ -429,20 +380,6 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		   clip.lastSelectedParamShortcutY = kNoSelection;
 		   deluge::gui::ui::shared_note_edit_session().reset();
 	   });
-
-	it("draws nothing for a clip the song lacks or does not have current", _ {
-		ne::Rig rig{K::SYNTH};
-		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
-		const std::string blank = ne::store_digest();
-		uint32_t unknown = 1;
-		while (currentSong->clipForId(unknown) != nullptr) {
-			++unknown;
-		}
-		expect(host::clip_transition_frame(ClipAddress{unknown}, host::FrameUse::EXPLODE).has_value()).to_be_false();
-		expect(host::clip_transition_frame(ClipAddress{rig.audio->id()}, host::FrameUse::IMPLODE).has_value())
-		    .to_be_false();
-		expect(ne::store_digest()).to_equal(blank);
-	});
 });
 // clang-format on
 

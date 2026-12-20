@@ -28,7 +28,6 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
@@ -386,7 +385,9 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 		const project::Channel before = deluge::model::output_swaps::channel_of(*output);
 		::Output* const now = currentSong->navigateThroughPresetsForInstrument(output, offset);
 		if (now == output && deluge::model::output_swaps::channel_of(*output) != before) {
-			blink_output_type(output->type, nullptr);
+			deluge::outcome::raise(
+			    deluge::outcome::OutcomeKind::OutputTypeBlink,
+			    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(output->type), deluge::base::notify::kNoId});
 		}
 		track_replaced(now);
 		return;
@@ -471,7 +472,9 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	}
 
 	raise_tracks_changed();
-	blink_output_type(OutputType::AUDIO, nullptr);
+	deluge::outcome::raise(
+	    deluge::outcome::OutcomeKind::OutputTypeBlink,
+	    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(OutputType::AUDIO), deluge::base::notify::kNoId});
 	deluge::gui::shell_host::focus_knobs_on(new_clip);
 	return {};
 }

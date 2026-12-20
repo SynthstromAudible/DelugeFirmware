@@ -1,7 +1,6 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/engine_host.h"
@@ -30,7 +29,6 @@
 #include "model/output.h"
 #include "model/session/output_swaps.h"
 #include "model/song/song.h"
-#include "processing/audio_output.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
@@ -122,10 +120,6 @@ public:
 		pending = Open::TRACK_NAME;
 		pending_track = track;
 	}
-	void open_audio_input(deluge::project::TrackId track) override {
-		pending = Open::AUDIO_INPUT;
-		pending_track = track;
-	}
 	void open_stem_export_cancel() override { pending = Open::STEM_EXPORT_CANCEL; }
 
 	void open_song_saver() override { pending = Open::SAVER; }
@@ -151,7 +145,6 @@ public:
 		SESSION_HOLDING,
 		INTO_CLIP,
 		TRACK_NAME,
-		AUDIO_INPUT,
 		STEM_EXPORT_CANCEL,
 		ARRANGER_BACK,
 		AUDIO_CLIP,
@@ -165,7 +158,7 @@ public:
 	std::optional<deluge::project::ClipAddress> pending_clip{};
 	/// Where `INTO_CLIP`'s instance starts.
 	int32_t pending_instance_start = 0;
-	/// The track whose name `TRACK_NAME` opens, or whose input `AUDIO_INPUT` offers.
+	/// The track whose name `TRACK_NAME` opens.
 	std::optional<deluge::project::TrackId> pending_track{};
 	/// The pad `ARRANGER_HOLDING`, `SESSION_HOLDING` and `INTO_CLIP` act from, and where `ARRANGER_HOLDING`'s instance
 	/// was placed.
@@ -405,14 +398,6 @@ void dispatchRootViewOpens() {
 	case HostRootViews::Open::TRACK_NAME:
 		if (host.pending_track) {
 			open_track_name_scene(*host.pending_track);
-		}
-		break;
-	case HostRootViews::Open::AUDIO_INPUT:
-		if (::Output* const output = host.pending_track ? output_for(*host.pending_track) : nullptr;
-		    output != nullptr && output->type == OutputType::AUDIO) {
-			deluge::gui::context_menu::audioInputSelector.audioOutput = static_cast<AudioOutput*>(output);
-			deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
-			openUI(&deluge::gui::context_menu::audioInputSelector);
 		}
 		break;
 	case HostRootViews::Open::STEM_EXPORT_CANCEL:

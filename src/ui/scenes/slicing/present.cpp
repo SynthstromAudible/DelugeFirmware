@@ -52,8 +52,8 @@ views::oled::SlicerCount SlicerScene::present_count(SlicerCountText& text) const
 
 std::array<deluge::ui::widgets::grid::PeakCol, views::waveform::kColumns>
 SlicerScene::present_waveform(const services::WaveformFrame& wf) const {
-	// `renderOneCol`'s monochrome arm, as `renderFullScreen` passes no colour. A column the card could not give is
-	// invalid, so black.
+	// `renderOneCol`'s monochrome arm (`origin/main:src/deluge/gui/waveform/waveform_renderer.cpp`), as
+	// `renderFullScreen` passes no colour. A column the card could not give is invalid, so black.
 	return services::peak_cols(wf.read, wf.centre, wf.span, kMainCols);
 }
 

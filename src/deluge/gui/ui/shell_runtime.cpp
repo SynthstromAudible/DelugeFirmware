@@ -26,6 +26,7 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/clip_view_transitions.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
@@ -106,10 +107,12 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	shell_.set_acceleration_clock_ms(accelerationClockMs());
 	shell_.set_owns_notices(getCurrentUI() == owner);
 	drawNoticePopupsFor(owner);
+	deluge::gui::clip_transition_before_tick(now_ms);
 	const bool outer = std::exchange(ticking_, true);
 	shell_.tick(now_ms);
 	ticking_ = outer;
 	mirrorShellLearnUiMode();
+	deluge::gui::clip_transition_after_tick();
 }
 
 void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {

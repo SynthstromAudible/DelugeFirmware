@@ -49,6 +49,7 @@
 /// hands every button on to the transport tail in `Buttons::buttonAction`.
 
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -390,6 +391,16 @@ std::optional<deluge::ui::widgets::core::LedState> led_state(const deluge::ui::w
 bool led_is(const deluge::ui::widgets::core::LedFrame& f, ButtonId b, deluge::ui::widgets::core::LedState::Kind k) {
 	const std::optional<deluge::ui::widgets::core::LedState> s = led_state(f, b);
 	return s.has_value() && s->kind == k;
+}
+
+/// @brief Every notice queued since the last call, oldest first.
+std::vector<deluge::base::notify::Notice> take_notices() {
+	std::vector<deluge::base::notify::Notice> out;
+	deluge::base::notify::Notice n;
+	while (deluge::base::notify::notices().pop(n)) {
+		out.push_back(n);
+	}
+	return out;
 }
 
 } // namespace
@@ -1274,6 +1285,59 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.gc.leds(f2);
 		expect(led_state(f2, ButtonId::Clip).has_value()).to_be_false();
 		rig.press(ButtonId::SyncScaling, false, 27'500);
+	});
+
+	it("shows the count-in's beats left as a persistent popup, holds it across quiet ticks, and cancels it at zero", _ {
+		// `drain_notifications`' count-in popup, which main's `PlaybackHandler` raised itself
+		// (`origin/main:src/deluge/playback/playback_handler.cpp`, `displayPopup(buffer, 0, true)` on each new count).
+		GcRig rig;
+		deluge::base::notify::DirtySet moved;
+		moved.raise(deluge::base::notify::Dirty::CountIn);
+		(void)take_notices();
+		playbackHandler.currentVisualCountForCountIn = 3;
+		rig.gc.on_model_changed(moved);
+		rig.gc.tick(100, 0);
+		const std::vector<deluge::base::notify::Notice> shown = take_notices();
+		expect(shown.size()).to_equal(size_t{1});
+		if (!shown.empty()) {
+			expect(std::string{shown[0].text}).to_equal(std::string{"3"});
+			expect(shown[0].persistent).to_be_true();
+		}
+		// The same count again, or a tick with no count-in change, shows nothing new.
+		rig.gc.on_model_changed(moved);
+		rig.gc.tick(150, 0);
+		rig.gc.tick(160, 0);
+		expect(take_notices().size()).to_equal(size_t{0});
+		playbackHandler.currentVisualCountForCountIn = 0;
+		rig.gc.on_model_changed(moved);
+		rig.gc.tick(200, 0);
+		const std::vector<deluge::base::notify::Notice> cancelled = take_notices();
+		expect(cancelled.size()).to_equal(size_t{1});
+		if (!cancelled.empty()) {
+			expect(cancelled[0].kind).to_equal(deluge::base::notify::Notice::Kind::CancelPopup);
+		}
+	});
+
+	it("asks for stem export's DONE menu once when the export finishes", _ {
+		GcRig rig;
+		deluge::base::notify::DirtySet done;
+		done.raise(deluge::base::notify::Dirty::StemExportFinished);
+		rig.gc.on_model_changed(done);
+		rig.gc.tick(100, 0);
+		expect(rig.gc.take_done_stem_export()).to_be_true();
+		expect(rig.gc.take_done_stem_export()).to_be_false();
+	});
+
+	it("blinks PLAY for a voice cull unless its alert already runs", _ {
+		GcRig rig;
+		rig.gc.request_play_alert();
+		rig.gc.tick(100, 0);
+		deluge::ui::widgets::core::LedFrame f;
+		rig.gc.leds(f);
+		expect(led_is(f, ButtonId::Play, deluge::ui::widgets::core::LedState::Kind::Shared)).to_be_true();
+		rig.gc.request_play_alert();
+		rig.gc.tick(150, 0);
+		expect(rig.gc.next_timer()).to_equal(std::optional<uint32_t>{100 + GlobalControls::kAlertMs - 150});
 	});
 
 	it("blinks SESSION fast for the alert's length when an audition could not make its clip active", _ {

@@ -28,7 +28,6 @@
 #include "model/edits/clip_address_for.h"
 #include "modulation/params/param.h"
 #include "playback/mode/playback_mode.h"
-#include "project/note_address.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -68,13 +67,10 @@
 #include "storage/load/randomize_drums.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-#include "project/note_address.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -157,128 +153,17 @@ bool automation_knob_pushed(uint8_t which, bool on) {
 	return on && scene().mode() == Mode::Param;
 }
 
-/// The audio clip's play cursor as last sent, and the follow of a linear recording's growth (its scroll to restore).
-struct AudioCursor {
-	int32_t last_square = deluge::ui::widgets::grid::kNoTickSquare;
-	deluge::ui::scenes::timeline::TimelineState timeline{};
-};
-AudioCursor g_audio_cursor{};
-
-/// @brief An audio clip's play cursor, as `main`'s view sends it each frame: the column the clip plays at on every row,
-///        red while it records linearly, none while stopped, the clip inactive, an animation runs or a count-in plays;
-///        the last column while tempoless or recording into the arrangement. A linear recording's growth past the
-///        screen scrolls the view along with it.
-void audio_clip_cursor(::Clip& clip) {
-	if (isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING)) {
-		return;
-	}
-	const bool recording = clip.getCurrentlyRecordingLinearly();
-	int32_t square = deluge::ui::widgets::grid::kNoTickSquare;
-	if (playbackHandler.playbackState == 0 || !currentSong->isClipActive(&clip)
-	    || currentUIMode == UI_MODE_EXPLODE_ANIMATION || currentUIMode == UI_MODE_IMPLODE_ANIMATION
-	    || playbackHandler.ticksLeftInCountIn != 0) {
-		square = deluge::ui::widgets::grid::kNoTickSquare;
-	}
-	else if (!playbackHandler.isEitherClockActive() || (currentPlaybackMode == &arrangement && recording)) {
-		square = kDisplayWidth - 1;
-	}
-	else {
-		auto& state = g_audio_cursor.timeline;
-		auto& view_state = currentSong->persistentView;
-		state.adopt({.x_scroll = view_state.xScroll[NAVIGATION_CLIP],
-		             .x_zoom = view_state.xZoom[NAVIGATION_CLIP],
-		             .triplets_on = view_state.tripletsOn,
-		             .triplets_level = view_state.tripletsLevel});
-		const auto tick = state.tick_square(
-		    clip.getLivePos(), {.recording_linearly = recording,
-			                    .ui_idle = (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING)
-		                                   && automation_is(getCurrentUI()),
-			                    .clip_unarmed = clip.armState == ArmState::OFF,
-			                    .max_length = static_cast<uint32_t>(clip.getMaxLength())});
-		if (tick.scrolled) {
-			view_state.xScroll[NAVIGATION_CLIP] = state.x_scroll;
-			redraw_scene();
-		}
-		square =
-		    tick.square >= 0 && tick.square < kDisplayWidth ? tick.square : deluge::ui::widgets::grid::kNoTickSquare;
-	}
-	if (recording) {
-		// The take grows under the cursor: the pads draw it again.
-		redraw_scene();
-	}
-	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF && square != g_audio_cursor.last_square) {
-		std::array<uint8_t, kDisplayHeight> squares{};
-		squares.fill(static_cast<uint8_t>(square));
-		std::array<uint8_t, kDisplayHeight> colours{};
-		colours.fill(recording ? 2 : 0);
-		PadLEDs::setTickSquares(squares.data(), colours.data());
-		g_audio_cursor.last_square = square;
-	}
-}
-
-/// @brief An instrument clip's tick squares, as its clip view sends them each frame: the column the clip plays at,
-///        a row playing at a position of its own at that position's column (the note editor shows its one row's on
-///        every row), none while stopped, the clip inactive, an animation runs or a count-in plays; a muted row's
-///        square dimmed, every other row's red while the clip records linearly.
-void instrument_clip_cursor(::InstrumentClip& clip) {
-	if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
-	    || PadLEDs::flashCursor == FLASH_CURSOR_OFF) {
-		return;
-	}
-	constexpr auto kNone = static_cast<uint8_t>(deluge::ui::widgets::grid::kNoTickSquare);
-	const bool no_square = !playbackHandler.isEitherClockActive() || !currentSong->isClipActive(&clip)
-	                       || currentUIMode == UI_MODE_EXPLODE_ANIMATION || currentUIMode == UI_MODE_IMPLODE_ANIMATION
-	                       || playbackHandler.ticksLeftInCountIn != 0;
-	deluge::ui::scenes::timeline::TimelineState timeline{};
-	const auto& view_state = currentSong->persistentView;
-	timeline.adopt({.x_scroll = view_state.xScroll[NAVIGATION_CLIP],
-	                .x_zoom = view_state.xZoom[NAVIGATION_CLIP],
-	                .triplets_on = view_state.tripletsOn,
-	                .triplets_level = view_state.tripletsLevel});
-	const auto column = [&](int32_t pos) {
-		const int32_t square = timeline.square_from_pos(pos);
-		return square >= 0 && square < kDisplayWidth ? static_cast<uint8_t>(square) : kNone;
-	};
-	std::array<uint8_t, kDisplayHeight> squares{};
-	squares.fill(no_square ? kNone : column(static_cast<int32_t>(clip.getLivePos())));
-	std::array<uint8_t, kDisplayHeight> colours{};
-	const uint8_t playing_colour = clip.getCurrentlyRecordingLinearly() ? 2 : 0;
-	const std::optional<uint8_t> editor_y =
-	    automation_notes_root() ? std::optional<uint8_t>{deluge::gui::ui::note_edit::selected_y().value_or(0)}
-		                        : std::nullopt;
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		NoteRow* const row = clip.getNoteRowOnScreen(editor_y.has_value() ? *editor_y : y, currentSong);
-		colours[y] = row != nullptr && row->muted() ? 1 : playing_colour;
-		if (no_square || row == nullptr) {
-			continue;
-		}
-		const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(clip, *row);
-		const std::optional<int32_t> pos =
-		    address ? deluge::bridge::independent_play_pos(*currentSong, *address) : std::nullopt;
-		if (pos) {
-			squares[y] = column(*pos);
-		}
-	}
-	PadLEDs::setTickSquares(squares.data(), colours.data());
-}
-
-/// @brief The view's own graphics routine outside the scene: an instrument clip's tick squares as its clip view sends
-///        them (a drum randomize's walk first), an audio clip's play cursor. The arrangement's frame is the scene's
-///        own.
+/// @brief The view's own graphics routine outside the scene: a drum randomize's walk under an instrument clip, then
+///        the frame's tick squares, which the scene draws. The arrangement's frame is the scene's own.
 void automation_graphics_routine() {
-	if (automation_on_arranger_view() || currentSong == nullptr) {
+	if (currentSong == nullptr) {
 		return;
 	}
-	Clip* const clip = getCurrentClip();
-	if (clip == nullptr) {
-		return;
-	}
-	if (clip->type == ClipType::INSTRUMENT) {
+	Clip* const clip = automation_on_arranger_view() ? nullptr : getCurrentClip();
+	if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
 		deluge::storage::load::randomizeDrums.routine();
-		instrument_clip_cursor(static_cast<::InstrumentClip&>(*clip));
-		return;
 	}
-	audio_clip_cursor(*clip);
+	scene().frame_ticks();
 }
 
 /// @brief @p clip's param selection cleared, as `initParameterSelection` clears it: no param, no shortcut remembered.
@@ -373,15 +258,6 @@ void clear_vanished_cable(::Clip& clip) {
 	}
 }
 
-/// @brief While the fade at an explode's end runs, the scene's pads and sidebar into the transition store's fade-to
-///        rows: the sidebar fades in, as `main`'s view draws it there as it opens.
-void pads_into_fade_store() {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
-		return;
-	}
-	deluge::gui::ui::padsIntoTransitionStore(scene().transition_pads({}), kDisplayHeight);
-}
-
 /// @brief `main`'s `focusRegained` statements on the shared legacy state: the shared `View` takes its focus
 ///        with the knobs on the song (the arrangement, affect-entire on) or the clip, the LEDs the view does not own go
 ///        out, an instrument clip's minder LEDs are set and a MIDI-transpose clip leaves scale mode.
@@ -391,7 +267,6 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		currentSong->persistentView.affectEntire = true;
 		deluge::gui::shell_host::focus_knobs_on(currentSong);
-		pads_into_fade_store();
 		return;
 	}
 	Clip* const clip = getCurrentClip();
@@ -402,7 +277,6 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
 		deluge::gui::shell_host::focus_knobs_on(clip);
-		pads_into_fade_store();
 		return;
 	}
 	clear_vanished_cable(*clip);
@@ -411,7 +285,6 @@ void automation_focus_regained() {
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	instrumentClipMinderSetLedStates(instrumentClipMinder());
-	pads_into_fade_store();
 }
 
 } // namespace
@@ -691,22 +564,6 @@ void automation_redraw_screen(bool pad_selected) {
 void automation_audio_clip_length_to_sample() {
 	scene().set_audio_length_to_sample();
 	redraw_scene();
-}
-
-void automation_transition_pads(Color (*image)[kDisplayWidth + kSideBarWidth],
-                                uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
-	// Not the root yet: the pads as the scene would draw them opened on the clip the transition goes into.
-	::Clip* const current = getCurrentClip();
-	const deluge::ui::gfx::grid::PadGrid pads =
-	    scene().transition_pads({.opening = getRootUI() != &automationView,
-		                         .clip = current != nullptr ? deluge::edits::clipAddressFor(*current) : std::nullopt,
-		                         .draw_undefined = false});
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-			occupancy[y][x] = image[y][x] != Color{} ? 64 : 0;
-		}
-	}
 }
 
 bool automation_current() {

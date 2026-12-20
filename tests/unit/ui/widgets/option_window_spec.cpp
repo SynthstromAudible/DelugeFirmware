@@ -26,8 +26,8 @@ using deluge::ui::gfx::oled::Rect;
 namespace uitest = deluge::ui::test;
 
 // `option_window` -- the pixels of legacy `ContextMenu::renderOLED`
-// (`gui/context_menu/context_menu.cpp`) -- pinned the three ways the rest of this directory pins a
-// widget.
+// (`origin/main:src/deluge/gui/context_menu/context_menu.cpp`) -- pinned the three ways the rest of this directory pins
+// a widget.
 //
 // First, byte for byte against the legacy routine: `legacy::render_oled` below is that method
 // transcribed against the raw gfx `Canvas` in canvas-absolute coordinates, with every magic number
@@ -116,7 +116,7 @@ void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string
 		option++;
 	}
 
-	// `AudioInputSelector::renderOLED`'s tail (`gui/context_menu/audio_input_selector.cpp`),
+	// `AudioInputSelector::renderOLED`'s tail (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`),
 	// which runs *after* the base renderer and is the only legacy subclass that draws past it: an L
 	// arrow, then the name indented past it with the rows' `- 27` right clip.
 	if (!footer.empty() && plain_footer) {
@@ -426,7 +426,7 @@ describe option_window_w("ui::widgets::oled::option_window", $ {
 		expect(shared).to_be_true();
 	});
 
-	it("draws the footer where AudioInputSelector draws it, at both geometries", _ {
+	it("draws the footer where main's audio input selector draws it, at both geometries", _ {
 		// The one legacy subclass that draws past the base renderer. Its row is
 		// `windowMinY + 20 + kTextSpacingY` -- **two pixels below** the second option row's
 		// `windowMinY + 18 + 9`, and drawn without clearing first, so the two would collide if a

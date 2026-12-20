@@ -41,6 +41,8 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/clip_transition_running.h"
+#include "gui/views/clip_view_transitions.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -114,9 +116,10 @@ void redraw_scene() {
 } // namespace
 
 /// @brief While the fade at an explode's end runs, the clip's pads and sidebar into the transition store's fade-to
-///        rows, as the clip view draws them as it opens: what the fade ends on.
+///        rows, as the clip view draws them as it opens: what the fade ends on. The shell's fade needs none: it
+///        fades toward the live pads.
 static void pads_into_fade_store(const InstrumentClip& clip) {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
+	if (currentUIMode != UI_MODE_ANIMATION_FADE || deluge::gui::clip_transition_running()) {
 		return;
 	}
 	static const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();

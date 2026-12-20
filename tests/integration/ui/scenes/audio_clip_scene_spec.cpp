@@ -608,7 +608,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().greyout_mask().cols).to_equal(0xFFFFFFFFu);
 		expect(audio_clip_scene().greyout_mask().rows).to_equal(0u);
 		expect(audio_clip_scene().greyout_changes_instantly()).to_be_true();
-		// The pads are the host's overview for this clip (`renderClipShortcutsOverview`'s colours), greyed.
+		// The pads are the host's overview for this clip (`clipShortcutsOverviewColours`), greyed.
 		Color colours[kDisplayHeight][kDisplayWidth]{};
 		deluge::gui::ui::clipShortcutsOverviewColours(colours);
 		int32_t lit = 0;
@@ -734,6 +734,30 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		// Legacy's side-scrollers pause 400 ms, then step a pixel each 15 ms; nothing in this process runs
 		// legacy's OLED timer, so the scrolled frames are the scene's alone.
 		r.tick(400 + 15 * 4);
+		expect(r.oled()).not_().to_equal(first);
+		name_clip(r, "");
+		name_track(r, "TAPE");
+	});
+
+	it("starts a name too wide to fit from its start each time the view opens, as legacy's side-scroller did", _ {
+		Rig r;
+		name_track(r, "A TRACK NAME FAR TOO WIDE");
+		name_clip(r, "AND A CLIP NAME FAR TOO WIDE TO FIT");
+		r.f.clip->setSection(0);
+		r.seed(Sentinel{});
+		r.open();
+		r.tick(0);
+		const std::string first = r.oled();
+		r.tick(400 + 15 * 4);
+		expect(r.oled()).not_().to_equal(first);
+		// Opened again later with the names unchanged: `AudioClipView::renderOLED` set the scrollers up afresh, so the
+		// names stand at their start for the pause before they move, whatever the last visit left.
+		(void)r.scene().on_enter(SceneId{kAudioClipSceneKind, 0});
+		r.tick(2000);
+		expect(r.oled()).to_equal(first);
+		r.tick(2000 + 399);
+		expect(r.oled()).to_equal(first);
+		r.tick(2000 + 400 + 15 * 2);
 		expect(r.oled()).not_().to_equal(first);
 		name_clip(r, "");
 		name_track(r, "TAPE");

@@ -19,12 +19,10 @@
 /// | `configure_song_macros` | `song::ConfigureMacros::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) | the song actions' `enter_macros_config`, then `gui::ui::openSongMenu(SongMenu::SongMacros)` |
 // clang-format on
 ///
-/// Every one of those five statements names a symbol in `gui/views/`, `gui/ui/` or
-/// `gui/context_menu/`. `src/ui/scenes` may not include any of them (`scenes-includes-outside`,
-/// `scripts/check_layer_rules.py`), and that is not an accident of the checker -- it is the whole
-/// reason this seam exists. Two of the five (`song_midi_learn`, `configure_song_macros`) open
-/// legacy `ContextMenu` subclasses the port does not have, so even `pending_scene` could not
-/// spell them.
+/// Every one of those five statements names a symbol in `gui/views/` or `gui/ui/`. `src/ui/scenes` may not include
+/// either (`scenes-includes-outside`, `scripts/check_layer_rules.py`), and that is not an accident of the checker -- it
+/// is the whole reason this seam exists. Two of the five (`song_midi_learn`, `configure_song_macros`) open their menus
+/// through `gui::ui::openSongMenu`, which `pending_scene` cannot spell.
 ///
 /// ## Settings writes are not actions
 ///

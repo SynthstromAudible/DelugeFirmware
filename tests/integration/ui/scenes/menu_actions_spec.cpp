@@ -31,8 +31,7 @@
 ///
 /// `PerformEditorItem`'s option list and its mapping from the performance view's two bools to a mode are compared
 /// with the rows `tests/golden/ui/menu_oracle/menu_actions.tsv` holds for main's `EditingMode`; and the three one-line
-/// verbs run their real callees: the audio clip scene under `audioClipView`, `sessionView` and the `gui/context_menu/`
-/// singletons.
+/// verbs run their real callees: the audio clip scene under `audioClipView`, and `sessionView`.
 /// The identity pinning is kept alongside -- it is what says the right *item* files the right *action*, which no effect
 /// assertion can say on its own.
 

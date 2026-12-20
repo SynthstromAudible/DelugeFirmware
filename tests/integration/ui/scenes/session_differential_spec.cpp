@@ -436,6 +436,38 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 /// @brief The differences from the frozen frames the root view's runs show for a named reason, each passed over as it
 ///        is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // The pads show the shell's clip transition from its start: the frozen frames re-rendered the session beneath
+    // legacy's pad animation, which the root view does not run.
+    {.run = "clip_button (playing) (root view)", .step = 1, .field = "pads", .lingers = true},
+    {.run = "clip_button (stopped) (root view)", .step = 1, .field = "pads", .lingers = true},
+    {.run = "clip_button_after_hold (playing) (root view)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "clip_button_after_hold (stopped) (root view)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "enter_cv (playing) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "enter_cv (stopped) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "enter_kit (playing) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "enter_kit (stopped) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "enter_late_release (playing) (root view)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "enter_late_release (stopped) (root view)", .step = 4, .field = "pads", .lingers = true},
+    {.run = "enter_midi (playing) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "enter_midi (stopped) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "enter_scrolled (playing) (root view)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "enter_scrolled (stopped) (root view)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "enter_synth (playing) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "enter_synth (stopped) (root view)", .step = 2, .field = "pads", .lingers = true},
+    {.run = "grid_clip_button_held (playing) (root view)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "grid_clip_button_held (stopped) (root view)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "grid_enter (playing) (root view)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "grid_enter (stopped) (root view)", .step = 7, .field = "pads", .lingers = true},
+    {.run = "grid_new_track_button (playing) (root view)", .step = 9, .field = "pads", .lingers = true},
+    {.run = "grid_new_track_button (stopped) (root view)", .step = 9, .field = "pads", .lingers = true},
+    {.run = "grid_new_track_held (playing) (root view)", .step = 10, .field = "pads", .lingers = true},
+    {.run = "grid_new_track_held (stopped) (root view)", .step = 10, .field = "pads", .lingers = true},
+    {.run = "grid_new_track_synth_release (playing) (root view)", .step = 9, .field = "pads", .lingers = true},
+    {.run = "grid_new_track_synth_release (stopped) (root view)", .step = 9, .field = "pads", .lingers = true},
+    {.run = "grid_track_colour (playing) (root view)", .step = 8, .field = "pads", .lingers = true},
+    {.run = "grid_track_colour (stopped) (root view)", .step = 8, .field = "pads", .lingers = true},
+    {.run = "layout_grid_clip_held (playing) (root view)", .step = 12, .field = "pads", .lingers = true},
+    {.run = "layout_grid_clip_held (stopped) (root view)", .step = 12, .field = "pads", .lingers = true},
     // A type change's blink lights SCALE for the held clip in scale mode (`b9`) until the clip becomes a kit:
     // legacy's blink read a null clip and put KEYBOARD, SCALE and CROSS SCREEN out whatever the clip showed.
     {.run = "type_change (stopped) (root view)",

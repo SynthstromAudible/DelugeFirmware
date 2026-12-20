@@ -40,7 +40,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 4` | `marker::MarkerScene` |
 | `FirstApp + 5` | `recorder::RecorderScene` |
 | `FirstApp + 6` | `overlay::ParamPopupScene` |
-| `FirstApp + 7` | `overlay::CountInScene` |
+| `FirstApp + 7` | none (the count-in digit is `services::GlobalControls`' popup) |
 | `FirstApp + 8` | `slicing::SlicerScene` |
 | `FirstApp + 9` | `audio_clip::AudioClipScene` (root) |
 | `FirstApp + 10` | `save::SaveScene` |
@@ -662,8 +662,8 @@ opened on the item alone (the drum creator's) leaves the menu.
 
 ### The overlays (`overlay/`)
 
-`ParamPopupScene` (the mod-encoder value popup) and `CountInScene` are input-transparent grid
-overlays. `ScreensaverScene` is the drawing half of legacy's `Screensaver`; the policy half (idle
+`ParamPopupScene` (the mod-encoder value popup) is an input-transparent grid overlay. The record count-in digit is
+no scene: `services::GlobalControls` shows it as a persistent popup over whatever screen is up. `ScreensaverScene` is the drawing half of legacy's `Screensaver`; the policy half (idle
 deadline, wake on input, the inhibitors) is `shell::Screensaver`. `Rainfall` and `Starfield` live in
 `ui/widgets/oled/`, and `tests/integration/ui/scenes/support/oracle_*` compare them frame by frame against a
 transcription of legacy's.
@@ -833,8 +833,10 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
   UI over the view took ends the hold when the view comes back (`on_resume`).
 * **The grid's selected clip pulses** (`widgets::grid::selection_pulse`) every 50 ms while the grid shows and the view is
   current: the song's current clip, stepping with no mode up and while a clip is held or made.
-* **The way into a clip and back** is the host's transition over the scene's own pads (`session_transitions.cpp`,
-  `SessionScene::transition_pads`): the row expands, or the grid explodes, from what the scene draws.
+* **The way into a clip and back** is the shell's clip transition (`services::ClipTransition`, set up in
+  `session_root.cpp`) from the scene's own pads (`SessionScene::transition_pads`): the row expands, or the grid
+  explodes, from what the scene draws; the automation view's plays on the shell too
+  (`gui/views/clip_view_transitions.h`).
 * **The menus over it** are context-menu descriptors (New Clip Type, Clip Settings, Launch Style, the song menu's MIDI
   learn and macros windows); the view keeps drawing beneath them, and its redraws reach the pads they leave.
 * **SESSION's LED is the knobs'** (`ModKnobs::leds`, main's `View::setModLedStates`): the scene declares the type
@@ -859,8 +861,8 @@ across the main pads, and its status and audition pads beside them.
   comes from the last touched instance and `bind::SessionFacts`' sections.
 * **An instance pad** holds the instance under it, or makes one there and holds it. A second pad on the row resizes it;
   SHIFT and a press clones it white (an arrangement-only clip); SELECT turned cycles its track's session clips; a tap
-  deletes it (its head) or enters its clip (its body), through the host's transition over the scene's own pads
-  (`transition_pads`, `arranger_root.h`'s `arrangerTransitionToClip`).
+  deletes it (its head) or enters its clip (its body), through the host's explode out of the instance
+  (`arranger_root.h`'s `arrangerTransitionToClip`).
 * **Time and navigation**: X held shows the zoom and its turn zooms; a horizontal turn scrolls, and with an instance
   held drags it, the instance blinking on the scene's own clock where it may not go; SHIFT's turn inserts or deletes
   time; BACK with X held clears the arrangement. The scroll and zoom slide (`widgets::grid::Slides`).
@@ -1153,8 +1155,8 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   type change, a preset step, a conversion, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm
   serve a held arrangement row. `RootViews` takes the root views' switches to each other (`to_automation` with an
   `AutomationEntry`, the instrument clip view's return, the arranger's way to the session, holding a clip or not, into
-  a clip, and to a track's rename), so no root view names another. The transition frames a clip's open draws into the
-  transition store are legacy-side, one body per destination (`gui/ui/shell_host/clip_frames.h`).
+  a clip, and to a track's rename), so no root view names another. A clip view's open and its way back play on the
+  shell, from the frame the host draws for the destination (`gui/views/clip_view_transitions.h`).
   `tests/integration/ui/scenes/support/note_edit_fakes.h` holds a fake of each for the lanes' specs.
 * **The host side** is `src/deluge/gui/ui/shell_host/`, one file per port, built into `deluge::gui::shell_host::host_ports()` by
   `ports.cpp`. It is the only code that names legacy objects for the scenes.

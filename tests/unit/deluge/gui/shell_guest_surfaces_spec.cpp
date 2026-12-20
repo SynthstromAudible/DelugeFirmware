@@ -100,6 +100,7 @@ public:
 	explicit GuestScene(SceneKind k = kBase) : kind_(k) {}
 	SceneKind kind() const override { return kind_; }
 	PadRegions pad_regions() const override { return regions; }
+	bool is_root() const override { return root; }
 
 	void render_oled(SurfaceRole, deluge::ui::widgets::oled::OledFrame& frame) override { frame.hline(5, 0, 20); }
 
@@ -126,6 +127,8 @@ public:
 	deluge::ui::widgets::core::KnobIndicator indicator{{1, 2, 3, 4}};
 	/// What `pad_regions()` answers.
 	PadRegions regions = PadRegions::All;
+	/// What `is_root()` answers.
+	bool root = false;
 
 private:
 	SceneKind kind_;
@@ -516,6 +519,39 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		r.base.regions = PadRegions::Main;
 		r.upper.regions = PadRegions::Sidebar;
 		expect(r.set.owned_regions()).to_equal(PadRegions::All);
+	});
+
+	// ---- the root's pads under a menu ---------------------------------------------------------
+
+	it("asks, at its first look under a menu over the root, for the root's pads the pads do not show", _ {
+		// A press that opened the menu put out the learn flash in the root's grid, a frame the pads never got: they
+		// still show the flash legacy drew from the grid before.
+		ShellRig r;
+		r.base.root = true;
+		r.upper.regions = PadRegions::None;
+		r.set.observe(r.shell.stack());
+		expect(r.shell.stack().push({kBase, 0})).to_be_true();
+		expect(r.shell.stack().push({kUpper, 0})).to_be_true();
+		r.set.grid().grid().clear();
+		fill_legacy_pads(Color{});
+		PadLEDs::image[4][17] = Color{255, 80, 120};
+
+		expect(r.set.take_root_redraws()).to_equal(PadRegions::Sidebar);
+		// Seen now: the next look asks for nothing until the grid moves again.
+		expect(r.set.take_root_redraws()).to_equal(PadRegions::None);
+	});
+
+	it("asks for nothing at its first look when the pads show the root's grid", _ {
+		ShellRig r;
+		r.base.root = true;
+		r.upper.regions = PadRegions::None;
+		r.set.observe(r.shell.stack());
+		expect(r.shell.stack().push({kBase, 0})).to_be_true();
+		expect(r.shell.stack().push({kUpper, 0})).to_be_true();
+		r.set.grid().grid().clear();
+		fill_legacy_pads(Color{});
+
+		expect(r.set.take_root_redraws()).to_equal(PadRegions::None);
 	});
 
 	// ---- pad flashes ---------------------------------------------------------------------------

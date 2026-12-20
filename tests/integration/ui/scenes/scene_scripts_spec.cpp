@@ -14,13 +14,12 @@
 /// | `slicer` | `slicing::SlicerScene` | `RunOptions::initial_scene`, after the app's slicer host opens it on a sample the preview drum holds -- legacy's `SampleBrowser` opens it the same way, `open()` first and the push second |
 /// | `param_popup` | `overlay::ParamPopupScene` **pushed by `services::ModKnobs`** | nothing in the script pushes it: a gold-knob turn reaches the service, and `GuestKnobPresentation::show_value_popup` pushes the scene |
 /// | `screensaver` | `overlay::ScreensaverScene` **pushed by `shell::Screensaver`** | nothing in the script pushes it either: the script simply stops touching anything for longer than `ShellConfig::screensaver_idle_ms` |
-/// | `count_in` | `overlay::CountInScene` | **the spec pushes it**, from `RunOptions::before_tick`, over an `AudioClipScene` root. Nothing in the tree pushes this kind -- see the honesty note below |
 /// | `menu_gold_turn` | `menu::MenuScene` and a real `services::ModKnobs` in one run | `RunOptions::initial_scene` at `nodes::saturation`, exactly as `menu_scripts_spec.cpp` opens a menu. The only recorded frame on this stack with a menu and a real service together |
 // clang-format on
 ///
 /// Each script has a `_64` sibling that re-runs the geometry-sensitive frames on the 128x64 panel
-/// (`board_64()`/`profile_64()`, the same pair `slicer_scene_spec.cpp` and `count_in_spec.cpp`
-/// keep). They are separate script *files* because `expect_script_goldens` derives both the script
+/// (`board_64()`/`profile_64()`, the pair `slicer_scene_spec.cpp`
+/// keeps). They are separate script *files* because `expect_script_goldens` derives both the script
 /// path and the golden directory from one name; the 64-row files say in their own headers which
 /// frames they kept and why the rest would have added nothing.
 ///
@@ -46,7 +45,7 @@
 /// **An LED declared `Off` is not written to `.state` at all** (`unit/ui/shell/support/script_runner.h`'s `state_text`:
 /// "an LED declared off is not shown at all"), so "the services are wired in" and "the services are
 /// visible in a golden" are two different claims and only the second is worth making. What is
-/// actually in these 34 snapshots:
+/// actually in these 28 snapshots:
 ///
 ///   * `led Mod0 on` / `led Mod1 on`, `led Clip on` and both `indicator` lines, in **every** frame -- `ModKnobs`,
 ///     and they differ between scripts because the mod target does (`Mod1` and a non-zero lower ring
@@ -65,47 +64,31 @@
 /// And `param_popup` is the script that could not exist at all without the services: the popup is
 /// *pushed by a service*, so with `Services{}` a gold-knob turn produces no frame of any kind.
 ///
-/// @par 34 snapshots are 21 distinct panels, and eleven of them are one panel
+/// @par 28 snapshots are 18 distinct panels, and nine of them are one panel
 ///
-/// Counted, not estimated (`md5sum` over the ten golden directories): the 34 `.pbm` files hold **21
+/// Counted, not estimated (`md5sum` over the eight golden directories): the 28 `.pbm` files hold **18
 /// distinct panels**. Three groups are repeats.
 ///
-///   * **Eleven**, all the same panel -- `AudioClipScene::render_oled`'s output name (the port of
+///   * **Nine**, all the same panel -- `AudioClipScene::render_oled`'s output name (the port of
 ///     main's `View::displayOutputName` in `origin/main:src/deluge/gui/views/view.cpp`). It is
 ///     `audio_clip/{idle, end_marker, after_play, after_record, after_length_edit}`,
-///     `param_popup/{idle, popup_expired}`, `screensaver/{idle, after_wake}` and `count_in/{idle, after_zero}`. Four of
-///     the five scripts boot onto `AudioClipScene`, and its OLED half does not move for anything those scripts do: the
+///     `param_popup/{idle, popup_expired}` and `screensaver/{idle, after_wake}`. Three of
+///     the four scripts boot onto `AudioClipScene`, and its OLED half does not move for anything those scripts do: the
 ///     play cursor, the markers and the length edit are all GRID, and the two overlays that cover it are gone again by
 ///     the frame after.
 ///   * **Two**: `slicer/{manual, slice_selected}`.
-///   * **Three**: the 64-row idles, `{audio_clip_64, param_popup_64, count_in_64}/idle`.
+///   * **Two**: the 64-row idles, `{audio_clip_64, param_popup_64}/idle`.
 ///
 /// **None is vacuous, and the check is per script.** Within any one script no two snapshots are the
 /// same frame -- the `.state` half differs at every step, which is what each script's
 /// snapshots show. *Across* scripts five are the same frame in both halves, and that is
-/// the point rather than a defect: `audio_clip/idle`, `param_popup/idle`, `screensaver/idle` and
-/// `count_in/after_zero` are literally the same boot state reached by four routes, as are
+/// the point rather than a defect: `audio_clip/idle`, `param_popup/idle` and `screensaver/idle` are
+/// literally the same boot state reached by three routes, as are
 /// `audio_clip/end_marker` and `screensaver/after_wake`.
 ///
 /// Recorded because the count misleads in one specific way: **a regression in `AudioClipScene`'s
-/// OLED reports eleven times**, in four scripts, and a reader counting "34 goldens" is counting
-/// eleven copies of one panel. If you are triaging a wide golden diff here, check that panel first.
-///
-/// @par Honesty notes -- the two things a script here cannot do by itself
-///
-///   * **`CountInScene` has no pusher in the tree.** `count_in_scene.h` says so plainly ("fires
-///     `Action::Kind::Remove` the tick this scene stops showing, so whatever pushes it can
-///     push-and-forget"), and `grep -rn kCountInSceneKind src/` finds only the registry entry and
-///     the scene's own `Remove`. So `count_in.txt` boots onto `AudioClipScene` and the spec pushes
-///     the overlay over it on the first tick (`CountInHooks`), which is what the missing wiring
-///     will do. Written down rather than dressed up as a gesture: no user gesture reaches this
-///     scene, and inventing one would be a push no user could perform.
-///   * **The count-in digit does not move on its own in a spec process.** The scene is a poll of the host transport
-///     port's `count_in_visual()`, which reads `playbackHandler.count_in_visual()`, and the only writer of that number
-///     is `PlaybackHandler::actionSwungTick`'s count-in branch, which needs a running `AudioEngine`.
-///     `count_in_spec.cpp` writes the field directly for that reason; `count_in.txt` does the same through
-///     `RunOptions::before_tick`, which is the level-2 shape of the same stand-in. The script's own header carries the
-///     schedule, so the golden is still readable against something written down.
+/// OLED reports nine times**, in three scripts, and a reader counting "28 goldens" is counting
+/// nine copies of one panel. If you are triaging a wide golden diff here, check that panel first.
 ///
 /// @note Like `menu_scripts_spec.cpp`, this file may include `gui/` and `hid/`; the library may not.
 
@@ -126,7 +109,6 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_fx.h"
-#include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/profile.h"
@@ -403,41 +385,6 @@ std::function<void(uint32_t)> slicer_seed() {
 		}
 	};
 }
-
-/// @brief The `RunOptions::before_tick` hook both count-in scripts run under: push the overlay on
-///        the first tick, then walk `playbackHandler.count_in_visual()` down on a schedule. It installs the host's
-///        transport port on the scene, which reads that count.
-///
-/// **Both halves are stand-ins, and each is a stand-in for something different.** The push stands in for wiring that
-/// does not exist -- nothing in `src/` pushes `kCountInSceneKind`, which `count_in_scene.h` says outright. The schedule
-/// stands in for `PlaybackHandler::actionSwungTick`'s count-in branch, which needs a running `AudioEngine`;
-/// `count_in_spec.cpp` writes the same field directly for the same reason. Both are written into
-/// `tests/ui-scripts/shell/count_in.txt`'s header so the golden can be read against something.
-///
-/// The push happens in `before_tick` rather than in `after_construct` because `after_construct` runs
-/// *before* `Shell::init`, and an overlay pushed onto an empty stack would sit UNDER the root. The
-/// two hooks therefore have to be installed together: `after_construct()` only records the `Shell*`
-/// that `before_tick()` then pushes onto.
-struct CountInHooks {
-	Shell* shell = nullptr;
-
-	CountInHooks() { overlay::count_in_scene().set_transport(deluge::gui::shell_host::host_ports().transport); }
-	CountInHooks(const CountInHooks&) = delete;
-	CountInHooks& operator=(const CountInHooks&) = delete;
-
-	std::function<void(Shell&)> after_construct() {
-		return [this](Shell& s) { shell = &s; };
-	}
-	std::function<void(uint32_t)> before_tick() {
-		return [this](uint32_t now_ms) {
-			if (now_ms == 0 && shell != nullptr) {
-				(void)shell->stack().push(SceneId{overlay::kCountInSceneKind, 0});
-			}
-			playbackHandler.currentVisualCountForCountIn =
-			    now_ms < 200 ? 0 : (now_ms < 500 ? 4 : (now_ms < 800 ? 3 : 0));
-		};
-	}
-};
 
 /// @brief `RunOptions` pointed at @p id on the shipped 128x48 board.
 uitest::RunOptions opts_for(SceneId id) {
@@ -835,63 +782,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		expect(result.snapshots).to_equal(uint32_t{2});
 	});
 
-	// ---- CountInScene ---------------------------------------------------------------------------
-
-	it("CountInScene: the poll notices the digit change and the end of the count-in on quiet ticks "
-	   "alone, and removes itself when the count reaches zero", _ {
-		reset_globals();
-		install_display();
-		SceneReset reset;
-		spec::QuietAudio quiet;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
-		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
-		playbackHandler.currentVisualCountForCountIn = 0;
-
-		CountInHooks hooks;
-		RealServices svc;
-		svc.song = f.song;
-		svc.mod_target = f.clip;
-		uitest::RunOptions opts = opts_for(SceneId{kAudioClipSceneKind, 0});
-		opts.after_construct = [&](Shell& shell) {
-			hooks.after_construct()(shell);
-			svc.installer()(shell);
-		};
-		opts.before_tick = hooks.before_tick();
-
-		const uitest::RunResult result =
-		    uitest::expect_script_goldens(self, "count_in", ui::scenes::scene_registry(), svc.slots(), opts);
-		expect(result.snapshots).to_equal(uint32_t{4});
-		expect(overlay::count_in_scene().showing()).to_be_false();
-	});
-
-	it("CountInScene: the digit box over the same base scene at 64 rows", _ {
-		reset_globals();
-		install_display();
-		SceneReset reset;
-		spec::QuietAudio quiet;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
-		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
-		playbackHandler.currentVisualCountForCountIn = 0;
-
-		CountInHooks hooks;
-		RealServices svc;
-		svc.song = f.song;
-		svc.mod_target = f.clip;
-		uitest::RunOptions opts = opts_for_64(SceneId{kAudioClipSceneKind, 0});
-		opts.after_construct = [&](Shell& shell) {
-			hooks.after_construct()(shell);
-			svc.installer()(shell);
-		};
-		opts.before_tick = hooks.before_tick();
-
-		const uitest::RunResult result =
-		    uitest::expect_script_goldens(self, "count_in_64", ui::scenes::scene_registry(), svc.slots(), opts);
-		expect(result.snapshots).to_equal(uint32_t{2});
-	});
 });
 // clang-format on
 

@@ -7,6 +7,7 @@
 
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 
 import std.compat;
 
@@ -94,6 +95,8 @@ public:
 	[[nodiscard]] virtual bool any_soloing() const = 0;
 	/// @brief Whether the sidebar shows the VU meter.
 	[[nodiscard]] virtual bool vu_meter() const = 0;
+	/// @brief The colour a muted track's tick square takes: the muted pad colour setting.
+	[[nodiscard]] virtual PadColour muted_tick_colour() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

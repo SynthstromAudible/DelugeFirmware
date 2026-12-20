@@ -6,7 +6,7 @@
 ///
 /// This lives in the scenes spec rather than `tests/unit/deluge/gui/` because that suite does not build
 /// `notify_drain.cpp` (`tests/trees/host/CMakeLists.txt` compiles only `notify_drain_mapping.cpp`), while
-/// this executable links the real `deluge_app`, as `count_in_spec.cpp` already relies on.
+/// this executable links the real `deluge_app`.
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"

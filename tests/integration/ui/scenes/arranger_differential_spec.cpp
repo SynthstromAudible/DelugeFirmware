@@ -36,7 +36,6 @@
 #include "support/preset_card.h"
 
 #include "gui/views/arranger_root.h"
-#include "gui/waveform/waveform_renderer.h"
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "model/drum/drum.h"
@@ -46,6 +45,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/services/clip_transition.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
@@ -150,6 +150,9 @@ struct Fix {
 	std::optional<Swap> rows_swapped{};
 	/// One pad that shows another colour, legacy's colour checked first.
 	std::optional<PadChange> pad_changed{};
+	/// Under a root that draws its own playhead (not the arranger's, not an instrument clip's), the tick squares the
+	/// arranger left in legacy's pad driver are gone: the pads they lit are left out, and the model's squares are none.
+	bool ticks_gone = false;
 };
 
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
@@ -758,6 +761,18 @@ std::vector<LedgerCase> cases() {
 	};
 	fix("rename",
 	    {renamed(false), rename_cancel(false), kit_out(false), renamed(true), rename_cancel(true), kit_out(true)});
+	// LEARN on an audio track's audition pad opens the ported audio input selector, the context-menu scene, which the
+	// arranger pushes on its own stack, where the frozen frames hold legacy's `AudioInputSelector` UI: an oracle gap,
+	// the arranger staying the current UI under it.
+	const auto selector = [](bool playing) {
+		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 6, .was = "ui=? ", .now = "ui=a "};
+	};
+	// The selector's turn is a menu's setting write, an undo step here (P5-5 2a), where main's wrote none.
+	const auto input_step = [](bool playing) {
+		return Fix{
+		    .q = "P5-5 2a", .playing = playing, .from = 5, .to = 8, .was = "undo=0 last=-", .now = "undo=1 last=32"};
+	};
+	fix("learn_audio_selector", {selector(false), selector(true), input_step(false), input_step(true)});
 	// The last touched track is the track itself, wherever the song's order puts it: the kit, touched at the second
 	// place, holds the third once a track is made at the first; touched at the third, it holds the second once the
 	// track at the first is deleted.
@@ -815,6 +830,20 @@ std::vector<LedgerCase> cases() {
 	track_step("qa9_track_made_below", {{4, 6, "undo=1 last=16", "undo=2 last=33"},
 	                                    {6, 8, "undo=2 last=16", "undo=3 last=16"},
 	                                    {8, 10, "undo=3 last=16", "undo=4 last=16"}});
+	// QA13: legacy's arranger sent its squares to the pad driver, which kept them under the next root until a view
+	// sent its own; the scene draws its playhead in its own frame, so under the session, the keyboard, an audio clip
+	// and the automation view they are gone (`main`'s views send their own every frame).
+	for (const std::string_view name :
+	     {"session_with_clip_held", "session_with_white_held", "session_with_white_held_grid", "switch_to_arrangement",
+	      "enter_audio", "enter_keyboard", "enter_automation", "enter_audio_rows_scrolled", "session_and_back",
+	      "session_clip_held_to_arranger", "keyboard_performance_and_back"}) {
+		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+		if (c == out.end()) {
+			ar::fixture_failure(std::format("no case {} to fix", name));
+		}
+		c->fixes.push_back(
+		    Fix{.q = "QA13", .playing = true, .from = 0, .to = c->c.steps.size() + 1, .ticks_gone = true});
+	}
 	track_step("qa9_track_deleted_below", {{2, 4, none, made},
 	                                       {4, 7, "undo=1 last=16", "undo=2 last=16"},
 	                                       {7, 10, none, "undo=3 last=33"},
@@ -986,11 +1015,44 @@ std::string playback_state() {
 	return out;
 }
 
+/// @brief The set-up of the transitions a run has started, as legacy's pad driver kept it between them: every
+///        transition sets its column, width and direction, one that moves the view's image its origin row, one that
+///        moves the audio clip's waveform its row.
+struct TransitionSetUp {
+	int32_t origin_row = 0;
+	int32_t x_start_big = 0;
+	int32_t x_width_big = 0;
+	int32_t direction = 0;
+	int32_t audio_row = 0;
+};
+TransitionSetUp g_set_up;
+
+/// @brief The playing transition's set-up taken into `g_set_up`.
+void take_set_up() {
+	const deluge::ui::scenes::services::ClipTransition& player = deluge::ui::scenes::services::clip_transition();
+	if (!player.running()) {
+		return;
+	}
+	using K = deluge::ui::scenes::services::ClipTransitionSpec::Kind;
+	const deluge::ui::scenes::services::ClipTransitionSpec& spec = player.spec();
+	const bool waveform = spec.kind == K::WaveformExplode || spec.kind == K::WaveformImplode;
+	g_set_up.x_start_big = spec.x_start_big;
+	g_set_up.x_width_big = spec.x_width_big;
+	g_set_up.direction = spec.kind == K::Explode || spec.kind == K::WaveformExplode ? 1 : -1;
+	if (waveform) {
+		g_set_up.audio_row = spec.waveform.to_row;
+	}
+	else {
+		g_set_up.origin_row = spec.y_origin_big >> 16;
+	}
+}
+
 /// @brief What a transition leaves, read straight after an input and after each frame: the root and current UI, the
 ///        current clip, the clip it was entered from (`lastClipInstanceEnteredStartPos`), the clip's and the
 ///        arrangement's scroll and zoom and the rows, an instance held, and the animation under way with its origin
 ///        row and column and its width (an audio clip's row too).
 std::string transition_state() {
+	take_set_up();
 	const auto letter = [](const UI* ui) { return deluge::ui::test::note_edit::ui_letter(ui); };
 	const auto& persistent = currentSong->persistentView;
 	const Clip* const clip = currentSong->getCurrentClip();
@@ -1007,9 +1069,8 @@ std::string transition_state() {
 	                   persistent.lastClipInstanceEnteredStartPos, persistent.xScroll[NAVIGATION_CLIP],
 	                   persistent.xZoom[NAVIGATION_CLIP], persistent.xScroll[NAVIGATION_ARRANGEMENT],
 	                   persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll,
-	                   arrangerHoldingInstance(), animation, PadLEDs::explodeAnimationYOriginBig >> 16,
-	                   PadLEDs::explodeAnimationXStartBig, PadLEDs::explodeAnimationXWidthBig,
-	                   PadLEDs::explodeAnimationDirection, waveformRenderer.collapseAnimationToWhichRow);
+	                   arrangerHoldingInstance(), animation, g_set_up.origin_row, g_set_up.x_start_big,
+	                   g_set_up.x_width_big, g_set_up.direction, g_set_up.audio_row);
 }
 
 /// @brief Every case and every walk.
@@ -1215,6 +1276,41 @@ bool swap_ticks(std::string& model, Swap swap) {
 /// @brief @p lc's frozen frames for the @p playing run as the scene must show them: legacy's, with each fixed quirk's
 ///        change.
 /// @return The frames, or the first change that no longer finds legacy's text.
+/// @brief @p frame with the arranger's squares left in legacy's pad driver taken out, under a root other than the
+///        arranger and an instrument clip (`Fix::ticks_gone`).
+/// @return Whether the frame's model holds its squares.
+bool ticks_gone(diff::Frame& frame) {
+	const size_t root = frame.model.find("root=");
+	if (root == std::string::npos) {
+		return false;
+	}
+	const char letter = frame.model[root + 5];
+	if (letter == 'a' || letter == 'i') {
+		return true; // the root's own squares
+	}
+	const size_t at = frame.model.find("ticks=");
+	if (at == std::string::npos) {
+		return false;
+	}
+	size_t from = at + 6;
+	std::string none;
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		const size_t slash = frame.model.find('/', from);
+		if (slash == std::string::npos) {
+			return false;
+		}
+		const int32_t col = std::stoi(frame.model.substr(from, slash - from));
+		if (col >= 0 && col < 16) { // a main column: 255 is none
+			frame.pads_left_out.set(y * diff::Mask::kColumns + static_cast<size_t>(col));
+		}
+		const size_t end = frame.model.find_first_of(" |", slash);
+		from = end == std::string::npos ? frame.model.size() : end + 1;
+		none += y == 0 ? "255/0" : " 255/0";
+	}
+	frame.model.replace(at + 6, from - (at + 6) - 1, none);
+	return true;
+}
+
 std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc, bool playing,
                                                            std::vector<diff::Frame> frames) {
 	for (const Fix& f : lc.fixes) {
@@ -1250,6 +1346,9 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 					                                   f.pad_changed->x, f.pad_changed->y));
 				}
 				pad = f.pad_changed->now;
+			}
+			if (f.ticks_gone && !ticks_gone(frames[i])) {
+				return std::unexpected(std::format("{}: frame {} lacks its ticks", f.q, i));
 			}
 			if (f.places_swapped && !swap_places(frames[i].model, *f.places_swapped)) {
 				return std::unexpected(std::format("{}: frame {} lacks places {} and {}", f.q, i, f.places_swapped->a,
@@ -1348,6 +1447,44 @@ std::vector<diff::Frame> qa2_walk(const std::vector<diff::Step>& steps, std::vec
 	return frames;
 }
 
+/// @brief The differences from the fixed frozen frames the runs show for a named reason, each passed over as it is met.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // The pads show the shell's clip transition from its start, as the board's do: legacy's frame at the input still
+    // shows the view it leaves, before its pad driver's first animation frame.
+    {.run = "enter_automation (playing)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "enter_automation (stopped)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "enter_keyboard (playing)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "enter_keyboard (stopped)", .step = 3, .field = "pads", .lingers = true},
+    {.run = "resize_left_of_held (playing)", .step = 6, .field = "pads", .lingers = true},
+    {.run = "resize_left_of_held (stopped)", .step = 6, .field = "pads", .lingers = true},
+    // The transition store's rows: legacy's store also held what its zoom drew after an arrival, where the digest reads
+    // the image the shell's transition moved, which nothing draws over.
+    {.run = "enter_automation (playing)", .step = 4, .field = "model", .lingers = true},
+    {.run = "enter_automation (stopped)", .step = 4, .field = "model", .lingers = true},
+    {.run = "enter_keyboard (playing)", .step = 4, .field = "model", .lingers = true},
+    {.run = "enter_keyboard (stopped)", .step = 4, .field = "model", .lingers = true},
+    {.run = "enter_automation (playing)", .step = 2, .field = "model", .lingers = true},
+    {.run = "enter_automation (stopped)", .step = 2, .field = "model", .lingers = true},
+    {.run = "enter_cv (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_cv (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_empty (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_empty (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_kit_following (playing)", .step = 10, .field = "model", .lingers = true},
+    {.run = "enter_kit_following (stopped)", .step = 10, .field = "model", .lingers = true},
+    {.run = "enter_kit (playing)", .step = 8, .field = "model", .lingers = true},
+    {.run = "enter_kit (stopped)", .step = 8, .field = "model", .lingers = true},
+    {.run = "enter_midi (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_midi (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_rows_scrolled (playing)", .step = 4, .field = "model", .lingers = true},
+    {.run = "enter_rows_scrolled (stopped)", .step = 4, .field = "model", .lingers = true},
+    {.run = "enter_synth (playing)", .step = 2, .field = "model", .lingers = true},
+    {.run = "enter_synth (stopped)", .step = 2, .field = "model", .lingers = true},
+    {.run = "enter_white (playing)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_white (stopped)", .step = 6, .field = "model", .lingers = true},
+    {.run = "enter_zoomed_in (playing)", .step = 2, .field = "model", .lingers = true},
+    {.run = "enter_zoomed_in (stopped)", .step = 2, .field = "model", .lingers = true},
+});
+
 /// @brief Set @p side up for @p lc's run.
 void configure(ar::ShimSide& side, const LedgerCase& lc, bool playing) {
 	side.song = lc.song;
@@ -1421,7 +1558,8 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 				}
 				diff::FrozenSide oracle{want};
 				ScreenLeftOut checked{scene, want, lc, playing};
-				expect(diff::report(compared, diff::run(compared, oracle, checked))).to_equal(std::string{});
+				expect(diff::report_named(compared, diff::run_named(compared, oracle, checked, kNamed)))
+				    .to_equal(std::string{});
 			}
 		}
 	});
@@ -1554,11 +1692,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 				std::vector<std::string> seen;
 				configure(side, *found, playing);
 				// The animation's set-up as a fresh start leaves it, not as the last run left it.
-				PadLEDs::explodeAnimationYOriginBig = 0;
-				PadLEDs::explodeAnimationXStartBig = 0;
-				PadLEDs::explodeAnimationXWidthBig = 0;
-				PadLEDs::explodeAnimationDirection = 0;
-				waveformRenderer.collapseAnimationToWhichRow = 0;
+				g_set_up = {};
 				side.enter();
 				uint32_t at = diff::kFirstFrameMs;
 				(void)side.frame(at);

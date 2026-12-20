@@ -29,8 +29,7 @@
 /// therefore each require the field they drive to be untouched when they start**, and each asserts
 /// `Screensaver::isActive()` is false first. They are safe against each other because the DELUGE
 /// examples touch only the two `Rainfall`s and the STARSCAPE ones only the two `Starfield`s; a
-/// third example driving the same mode would have to re-establish the lockstep for itself. This is
-/// the same process-singleton discipline `count_in_spec.cpp` documents for `count_in_scene()`.
+/// third example driving the same mode would have to re-establish the lockstep for itself.
 ///
 /// @par Coverage this spec does NOT have, stated at the site
 ///

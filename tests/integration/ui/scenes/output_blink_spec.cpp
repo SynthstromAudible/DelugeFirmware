@@ -1,7 +1,8 @@
-// The type LEDs a clip's track swap leaves (shell_host::blink_output_type): the type blinking, the other types out,
-// and the clip's own view LEDs as the clip shows them.
+// The type LEDs a clip's track swap leaves (the engine host presenting OutputTypeBlink through the Indicators port):
+// the type blinking, the other types out, and the clip's own view LEDs as the clip shows them.
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/output_blink.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 
@@ -51,17 +52,24 @@ void put_out_all() {
 	}
 }
 
+/// The engine host presents an OutputTypeBlink for @p type, the clip @p clip shown.
+void blink(OutputType type, uint32_t clip) {
+	deluge::gui::shell_host::handleOutcome(
+	    {deluge::base::notify::OutcomeKind::OutputTypeBlink,
+		 deluge::base::notify::BlinkOutcome{.output_type = static_cast<uint8_t>(type), .clip = clip}});
+}
+
 } // namespace
 
 // clang-format off
-describe output_blink_spec_body("shell_host::blink_output_type", ${
+describe output_blink_spec_body("engine host's OutputTypeBlink", ${
 	it("blinks a synth's type and lights the clip's keyboard, scale and cross-screen LEDs", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->onKeyboardScreen = true;
 		f.clip->inScaleMode = true;
 		f.clip->wrapEditing = true;
 		light_all();
-		deluge::gui::shell_host::blink_output_type(OutputType::SYNTH, f.clip);
+		blink(OutputType::SYNTH, f.clip->id());
 		expect(leds()).to_equal(std::string{"blink off off off on on on "});
 		put_out_all();
 	});
@@ -72,7 +80,7 @@ describe output_blink_spec_body("shell_host::blink_output_type", ${
 		f.clip->inScaleMode = true;
 		f.clip->wrapEditing = false;
 		light_all();
-		deluge::gui::shell_host::blink_output_type(OutputType::KIT, f.clip);
+		blink(OutputType::KIT, f.clip->id());
 		expect(leds()).to_equal(std::string{"off blink off off off off off "});
 		put_out_all();
 	});
@@ -80,7 +88,7 @@ describe output_blink_spec_body("shell_host::blink_output_type", ${
 	it("blinks no type for an audio track, and puts the clip's LEDs out with no instrument clip", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		light_all();
-		deluge::gui::shell_host::blink_output_type(OutputType::AUDIO, f.clip);
+		blink(OutputType::AUDIO, f.clip->id());
 		expect(leds()).to_equal(std::string{"off off off off off off off "});
 		put_out_all();
 	});
