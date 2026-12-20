@@ -82,7 +82,7 @@ void audio_on_automation() {
 } // namespace
 
 // clang-format off
-describe note_edit_differential("scenes/note editing: the live clip and automation views against their frozen frames", $ {
+describe note_edit_differential("scenes/note editing: the live clip and automation views' transitions", $ {
 
 	// The explode is the destination's: the automation view's pads gathered into the clip's grid square, not the
 	// one-square waveform explode an audio clip opened in its own view plays.

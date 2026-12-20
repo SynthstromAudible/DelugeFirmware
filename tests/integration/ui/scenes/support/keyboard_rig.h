@@ -1,7 +1,7 @@
 #pragma once
 /// @file
-/// @brief The keyboard view's differential rig: a song whose current clip the view plays, legacy's side of the
-///        differential driver, and the model digest both sides are compared on.
+/// @brief The keyboard view's rig: a song whose current clip the view plays, legacy's side that drives the view, and
+///        the model digest its examples assert.
 ///
 /// The digest reads the song, its clip and its instrument, never either side: what is sounding (the note log), the
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid

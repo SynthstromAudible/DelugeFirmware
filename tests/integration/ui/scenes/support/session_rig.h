@@ -1,7 +1,7 @@
 #pragma once
 /// @file
-/// @brief The session view's differential rig: a song of the case's kind, legacy's side of the differential driver,
-///        and the model digest and launch log both sides are compared on.
+/// @brief The session view's rig: a song of the case's kind, legacy's side that drives the view, and the model digest
+///        and launch log its examples assert.
 ///
 /// The digest and the launch log read the song, the playback handler and the session playback mode, never either
 /// side: each clip's place, type, names, colour and section, the sections' repeats, the layout and its scroll, the

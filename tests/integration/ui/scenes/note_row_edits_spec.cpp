@@ -1,7 +1,6 @@
 /// @file
 /// @brief `bind::NoteRowEdits`: the host's port on the live instrument clip view's songs, each edit's result
-///        asserted on its rows' notes, lengths, undo steps and popups. The view's own encoder arms call this port, so
-///        the comparison with legacy is the frozen oracle's (`clip_note_edits_differential_spec`).
+///        asserted on its rows' notes, lengths, undo steps and popups. The view's own encoder arms call this port.
 ///
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`); pad row 2 shows a pitch with no row.
 /// The kit song's three drums are on pad rows 0 to 2.

@@ -1,8 +1,7 @@
 /// @file
 /// @brief `bind::ClipEdits`' kit-row members: the host's port on the live instrument clip view's kit song, each
 ///        member's result asserted on the clip's rows, the kit's drums, the undo log and the selection; and each clip
-///        view gesture asserted to reach its member, through a recording fake. The comparison of the gestures with
-///        legacy is the frozen oracle's (`clip_note_edits_differential_spec`'s kit cases).
+///        view gesture asserted to reach its member, through a recording fake.
 ///
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 

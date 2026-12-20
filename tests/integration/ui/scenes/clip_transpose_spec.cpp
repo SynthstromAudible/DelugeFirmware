@@ -1,8 +1,7 @@
 /// @file
 /// @brief `bind::ClipEdits::transpose_screen`: the host's port on the live instrument clip view's synth song, each
 ///        transpose's rows, notes and undo step asserted on literal values; and the clip view's X-held vertical turn
-///        asserted to reach the port through a recording fake. The comparison of the gesture with legacy is the frozen
-///        oracle's (`clip_note_edits_differential_spec`'s transpose cases).
+///        asserted to reach the port through a recording fake.
 ///
 /// The synth song is in C major, a square 24 ticks, the screen 384: its rows are pitches 62 (notes at 48, 72 and 336,
 /// velocity 60), 65 (120 and 288, velocity 80) and 69 (216, velocity 100).

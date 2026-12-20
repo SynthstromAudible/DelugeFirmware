@@ -8,8 +8,7 @@
 /// notes with every per-note and per-row parameter, the row count (so a row an editor makes shows), the undo depth and
 /// the last step's type (`model_digest`); the press count, the held audition rows, the selected row, the UI mode and
 /// which views are up (`ui_digest`); and the transition store's rows 0-9 (`store_digest`), which a transition case
-/// records after each step. The frozen oracle carries all three as the frame's model, so a later task that moves the
-/// press or audition state compares against what legacy showed.
+/// records after each step.
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"

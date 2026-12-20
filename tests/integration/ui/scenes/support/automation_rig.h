@@ -1,8 +1,7 @@
 #pragma once
 /// @file
-/// @brief The automation view's differential rig: a song for each of the view's contexts, the live side that drives
-///        the automation view (the scene's root view) through legacy's hooks, and the digests it and the frozen frames
-///        are compared on.
+/// @brief The automation view's rig: a song for each of the view's contexts, the live side that drives the automation
+///        view (the scene's root view) through legacy's hooks, and the digests its examples assert.
 ///
 /// The rig stands on the note-editing rig (`note_edit_rig.h`): its songs (an instrument clip with notes on three rows,
 /// an audio clip after it in the session), its live side (the device's hooks, held buttons, due timers, the root's

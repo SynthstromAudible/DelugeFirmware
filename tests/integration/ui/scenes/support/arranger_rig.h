@@ -7,7 +7,7 @@
 /// frame: each track's kind, name, arrangement mute, solo, arming and arrangement-record wish, and its instances with
 /// their clips; the arrangement-only clips; the arrangement's scroll, zoom and row scroll; the follow mode; the
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
-/// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
+/// view last sent beside the frame, and the LEDs.
 
 #include "base/error.h"
 #include "board_layout.hpp"

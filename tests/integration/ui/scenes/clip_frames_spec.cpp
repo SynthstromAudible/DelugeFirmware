@@ -14,7 +14,6 @@
 #include "ui/scenes/bind/ports/root_views.h"
 
 #include "definitions_cxx.hpp"
-#include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -118,13 +117,6 @@ struct Walk {
 			(void)live.frame(at);
 		}
 	}
-};
-
-/// @brief The play cursor off while a case runs: the frozen frames hold the clip view's pads without its tick column.
-struct FlashCursorOff {
-	uint8_t saved = PadLEDs::flashCursor;
-	FlashCursorOff(const FlashCursorOff&) = delete;
-	FlashCursorOff& operator=(const FlashCursorOff&) = delete;
 };
 
 } // namespace
