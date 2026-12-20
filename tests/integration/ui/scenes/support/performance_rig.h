@@ -136,8 +136,8 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 	return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 }
 
-/// @brief How many steps the undo log holds. (Legacy's frozen frames left out the steps holding only its column-press
-///        records, which the scene never makes.)
+/// @brief How many steps the undo log holds. (Steps holding only legacy's column-press records are not counted; the
+///        scene never makes them.)
 inline int32_t undo_steps() {
 	int32_t n = 0;
 	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {

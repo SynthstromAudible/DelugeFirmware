@@ -535,9 +535,8 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		// The UI timers and the transport's ticks due by the frame run first; then the shell's popups are recorded and
-		// taken down (the frozen frames draw none), and the screen drawn again at the frame, as the frozen frames hold
-		// the view's screen drawn afresh for each frame: a value read at the play position is the frame's, not a
-		// tick's before.
+		// taken down (a frame's screen carries none), and the screen drawn again at the frame, so each frame holds the
+		// view's screen drawn afresh: a value read at the play position is the frame's, not a tick's before.
 		const diff::Frame first = live_.frame(at_ms);
 		take_shell_popups();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
@@ -626,9 +625,9 @@ private:
 	bool screens_over_ = false;
 };
 
-/// @brief A side whose frames list the popups raised and no cancel: the frozen frames legacy recorded hold a cancel for
-///        each popup it took down, up or not (it takes down whatever may be up as it opens a UI or changes a row),
-///        where the shared shell takes its popups down itself and records none. The frames' screens leave popups out,
+/// @brief A side whose frames list the popups raised and no cancel: legacy's frames hold a cancel for each popup it
+///        took down, up or not (it takes down whatever may be up as it opens a UI or changes a row), where the shared
+///        shell takes its popups down itself and records none. The frames' screens leave popups out,
 ///        so a cancel shows nothing they compare.
 class NoCancels final : public diff::Side {
 public:

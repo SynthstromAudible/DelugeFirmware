@@ -278,7 +278,7 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	return "repaint shell" + digest.substr(digest.find(" stale="));
 }
 
-/// @brief @p frames, legacy's frozen ones, with each repaint digest taken under the automation view or the instrument
+/// @brief @p frames, legacy's, with each repaint digest taken under the automation view or the instrument
 ///        clip view (`root=t`, `root=i`) read as the shell's (`shell_repaint_digest`): legacy's masks were its own
 ///        view's mechanism, and its stale rows stay compared. A step that asked for any main row drew all eight, as the
 ///        automation view's `renderMainPads` draws every row whatever rows are asked for and the pad driver sends every
@@ -370,8 +370,8 @@ public:
 		grid_renders_ = renders;
 		before_ = out;
 		// Under the automation view the root's blinks are the shell's, which it drives by turning the indicator on and
-		// off; the frozen frames hold them as legacy's blinkers. A menu over the view on the shared shell blinks as the
-		// guest's menu did, which the frozen frames read as the indicator's state.
+		// off, as legacy's blinkers did. A menu over the view on the shared shell blinks as the guest's menu did,
+		// read as the indicator's state.
 		deluge::ui::test::session::g_digest_shell_blinks =
 		    getCurrentUI() == getRootUI() && shell_drawn_root(getRootUI())
 		    && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();

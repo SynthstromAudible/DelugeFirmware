@@ -315,24 +315,16 @@ public:
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 			out = inner_.frame(at_ms);
 		}
-		const auto pads = out.pads;
 		blank_ui_over_view(out, false);
-		if (keep_pads_under_ui_) {
-			out.pads = pads;
-		}
 		out.model = scene_compared_digest(start_, deluge::gui::ui::shellRuntime().nowMs());
 		out.popups = popups_.take();
 		return out;
 	}
 
-	/// @brief Keep the pads of a frame taken under a UI open over the clip, as the frozen frames keep them.
-	void keep_pads_under_ui() { keep_pads_under_ui_ = true; }
-
 private:
 	cn::LiveSide inner_;
 	RunPopups& popups_;
 	std::vector<NoteKey> start_;
-	bool keep_pads_under_ui_ = false;
 };
 
 } // namespace deluge::ui::test::instrument_clip

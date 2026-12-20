@@ -347,7 +347,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 			drum = std::format("{}", *selected->id());
 		}
 	}
-	// Legacy's arranger held an instance in a UI mode of its own, which the frozen frames record.
+	// Legacy's arranger held an instance in a UI mode of its own, which the digest carries as this value.
 	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
 	uint32_t mode = currentUIMode;
 	if (getRootUI() == &arrangerView && arrangerHoldingInstance() && (mode & EXCLUSIVE_UI_MODES_MASK) == 0) {
@@ -464,7 +464,7 @@ struct Rig {
 	/// Whether each frame's model carries the transition store's rows (`store_digest`).
 	bool record_store = false;
 	/// Whether a TEMPO press the view leaves runs the tempo button's own arm, as `Buttons::buttonAction` does on the
-	/// device. Off where frozen frames recorded without it are compared.
+	/// device. Off for the cases that run without it.
 	bool tempo_button_arm = false;
 	/// The play cursor setting (`PadLEDs::flashCursor`) a case runs under while the clip scene is the root, when it
 	/// sets one: frames recorded without a tick column are compared with the cursor off. Unset leaves the setting as
@@ -848,8 +848,8 @@ public:
 		UI* const ui = getCurrentUI();
 		RootUI* const root = getRootUI();
 		if (ui == &arrangerView) {
-			// The whole-screen render the frozen frames are read through, which the arranger's root hears of, then
-			// its shell's frame drawn.
+			// The whole-screen render the frame is read through, which the arranger's root hears of, then its
+			// shell's frame drawn.
 			ui->renderOLED(deluge::hid::display::OLED::main);
 			(void)ui->timerCallback();
 		}
@@ -864,8 +864,8 @@ public:
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		if (root == &instrumentClipView
 		    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
-			// A scene over the clip view (the menu) draws its own pads on the shell; the frozen frames hold the clip
-			// view's, which it draws alone.
+			// A scene over the clip view (the menu) draws its own pads on the shell; the frame holds the clip view's,
+			// which it draws alone.
 			deluge::ui::test::GridRig g;
 			g.begin_tick(deluge::gui::ui::shellRuntime().nowMs());
 			deluge::ui::scenes::instrument_clip::instrument_clip_scene().render_grid(g.frame);
@@ -992,7 +992,7 @@ private:
 	}
 
 	/// @brief A scroll or zoom slide the clip scene began on the frame's tick ended at once and the pads drawn again,
-	///        as the frozen frames hold the settled view.
+	///        so the frame holds the settled view.
 	static void finish_clip_slides() {
 		auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
 		if (!scene.sliding()) {

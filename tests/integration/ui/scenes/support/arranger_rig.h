@@ -747,8 +747,8 @@ public:
 			}
 		}
 		// The LEDs the scene declares blink on the shell, which turns the indicator on and off while it ticks: while
-		// the arranger's view is the current UI, or the rename over it, whose BACK and the renamed track's type the
-		// frozen frames hold as legacy's blinkers.
+		// the arranger's view is the current UI, or the rename over it, whose BACK and the renamed track's type
+		// blink as the arranger's blinkers do.
 		auto& stack = deluge::gui::ui::shellRuntime().shell().stack();
 		session::g_digest_shell_blinks =
 		    getCurrentUI() == &this->root()

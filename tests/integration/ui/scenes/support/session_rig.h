@@ -117,7 +117,7 @@ using deluge::ui::shell::ButtonId;
 /// @brief The root view and the transition both sides hand the host: which view is the root (`s` session, `a`
 ///        arranger, `i` instrument clip, `u` audio clip, `t` automation, `k` keyboard, `p` performance), the pad
 ///        animation under way (legacy's transition modes, `-` for none; the arranger holding an instance handed over
-///        reads as legacy's arranger's hold mode, which the frozen frames carry here), and the song's current clip by
+///        reads as legacy's arranger's hold mode), and the song's current clip by
 ///        session index (`-1` for none or one outside the session).
 inline std::string view_digest() {
 	const RootUI* root = getRootUI();
@@ -151,7 +151,7 @@ inline std::string view_digest() {
 			anim = std::format("{}", mode);
 		}
 	}
-	// Legacy's arranger held an instance in a UI mode of its own, which the frozen frames record.
+	// Legacy's arranger held an instance in a UI mode of its own, which the digest carries as this value.
 	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
 	if (root == &arrangerView && arrangerHoldingInstance()) {
 		anim = std::format("{}", kLegacyArrangerInstanceHold);
@@ -212,8 +212,8 @@ inline std::string legacy_leds() {
 	auto add = [&](indicator_leds::LED led, std::string_view name, std::optional<ButtonId> button = std::nullopt) {
 		// A blink is legacy's blinker, or on the shared shell the root view's blink, which the shell drives by turning
 		// the indicator on and off. AFFECT ENTIRE, SESSION and CLIP blink on the shell under every root view the knobs
-		// declare them for, and legacy's UIs over it (`ModKnobs::leds`); a guest's are its own, which the frozen frames
-		// do not hold.
+		// declare them for, and legacy's UIs over it (`ModKnobs::leds`); a guest's are its own, which the digest leaves
+		// out.
 		const bool view_led =
 		    button && (*button == ButtonId::AffectEntire || *button == ButtonId::Session || *button == ButtonId::Clip)
 		    && getCurrentUI() != &shellHostUI;
