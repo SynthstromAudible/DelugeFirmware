@@ -103,12 +103,30 @@ inline constexpr float kStringStretchLevel = 0.006f;
 	}
 }
 
+/// Zero @p count samples of a string's ring from ring index @p first, then refresh the guard copies past its ends.
+///
+/// @param first Where the stretch starts, below kStringLength.
+/// @param count At most kStringLength. The stretch can run past the ring's end. The rest of it is cleared from the
+///        ring's start.
+///
+/// The taps read the guard copies as copies of the ring's ends (store_ring()), so the copies are taken again from the
+/// ring as it is now. The ones the taps read already matched the ring, so only the samples just zeroed change.
+inline void zero_ring(float* line, uint32_t first, uint32_t count) {
+	const uint32_t to_end = static_cast<uint32_t>(kStringLength) - first;
+	std::fill_n(line + first, std::min(count, to_end), 0.f);
+	if (count > to_end) { // past the ring's end: the rest from its start
+		std::fill_n(line, count - to_end, 0.f);
+	}
+	std::copy_n(line + kStringLength - kStringFront, kStringFront, line - kStringFront);
+	std::copy_n(line, kStringBack, line + kStringLength);
+}
+
 /// Zero the part of a reused line that this block's taps could read but the string hasn't written.
 ///
 /// A line can be handed on from an old note without being cleared, so its ring may hold that note's samples.
-/// ResonatorState::clean says how far back from the write position the ring is known clean. This clears from there
-/// out to @p reach, refreshes the guard copies past the ring's ends, and sets clean to @p reach. Each sample is cleared
-/// at most once: on a new line that is as far as the taps reach, and after that only as far as the period has grown.
+/// ResonatorState::clean says how far back from the write position the ring is known clean. This clears from there out
+/// to @p reach with zero_ring(), and sets clean to @p reach. Each sample is cleared at most once: on a new line that is
+/// as far as the taps reach, and after that only as far as the period has grown.
 ///
 /// @param reach One past the farthest tap: the block's whole period + 3. With a glide, the largest whole period of its
 ///        runs + 3. The taps sit on a run's whole period whatever its fraction (string_coeffs_on()).
@@ -129,15 +147,7 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 	const uint32_t first = ring_back(state.write, reach); // the farthest back, then on round the ring
 	const uint32_t count = reach - state.clean;
 	state.clean = reach;
-	const uint32_t to_end = static_cast<uint32_t>(kStringLength) - first;
-	std::fill_n(line + first, std::min(count, to_end), 0.f);
-	if (count > to_end) {
-		std::fill_n(line, count - to_end, 0.f);
-	}
-	// The copies past the ends, from the ring as it is now: those the taps read (store_ring()) were copies of it
-	// already, so it's just any zeroed that change
-	std::copy_n(line + kStringLength - kStringFront, kStringFront, line - kStringFront);
-	std::copy_n(line, kStringBack, line + kStringLength);
+	zero_ring(line, first, count);
 }
 
 /// A string's coefficients: its loop @p period in samples (fractional, legal), its @p damping (0 to 1) and @p tone (0
@@ -335,24 +345,16 @@ struct StiffLoop {
 /// a node there, every 1/p-th; the scale keeps it about as loud (1/√2 for a bright excitation, the comb doubling the
 /// power on average).
 ///
-/// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
-/// (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its history goes. The line can
-/// hold an old note's samples there. The comb runs only while there's an excitation, so a ringing string costs nothing
-/// more
+/// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string
+/// writes (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its
+/// history goes. The line can hold an old note's samples there. The comb runs only while there's an
+/// excitation, so a ringing string costs nothing more
 inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, ResonatorState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
 	const uint32_t history = state.write + kCombOffset;
 	if (!state.comb_primed) {
-		const uint32_t first = ring_wrap(history - kCombMaxDelay);
-		const uint32_t to_end = static_cast<uint32_t>(kStringLength) - first;
-		std::fill_n(line + first, std::min(kCombMaxDelay, to_end), 0.f);
-		if (kCombMaxDelay > to_end) {
-			std::fill_n(line, kCombMaxDelay - to_end, 0.f);
-		}
-		// The copies past the ends, from the ring as it is now, as clear_unwritten() refreshes them
-		std::copy_n(line + kStringLength - kStringFront, kStringFront, line - kStringFront);
-		std::copy_n(line, kStringBack, line + kStringLength);
+		zero_ring(line, ring_wrap(history - kCombMaxDelay), kCombMaxDelay);
 		state.comb_primed = true;
 	}
 	const Argon<float> scale_vector{scale};
