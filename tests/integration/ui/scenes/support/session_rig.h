@@ -442,6 +442,11 @@ public:
 	/// @brief Run after each entry, when a case sets it: the scene's own entry to the mode legacy's hook enters.
 	void (*after_enter)() = nullptr;
 
+	/// @brief The shell's MIDI learn, which a spec sends a note or CC to as the device's input would.
+	[[nodiscard]] deluge::ui::scenes::services::MidiLearn& learn() { return *services_->learn; }
+	/// @brief How many scenes the shell's stack holds: above one, a UI is open over the session.
+	[[nodiscard]] size_t stack_depth() { return shell_.stack().depth(); }
+
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
