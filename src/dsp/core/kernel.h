@@ -16,14 +16,11 @@
  */
 #pragma once
 
-#include "base/fixed_point.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack.h"
+#include "dsp/core/step_traits.h"
 #include "dsp/core/stereo_of.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
-#include "dsp/core/vector_step.h"
 import std.compat;
 
 /// @file
@@ -457,28 +454,10 @@ concept declares_kernel_types = std::is_class_v<K> && !std::is_final_v<K> && req
 template <typename K>
 concept scalar_step_kernel = std::same_as<typename K::step_type, typename K::value_type>;
 
-/// @brief Whether @p T is a Q31 sample.
-template <typename T>
-concept q31_sample = std::same_as<T, Q<31>>;
-
-/// @brief Whether @p T is a 32-bit fixed-point sample a kernel steps: Q<F> of any format.
-template <typename T>
-concept q_sample = std::same_as<T, Q<T::kFractionalBits>>;
-
-/// @brief K steps a vector of consecutive 32-bit samples: `QVec<F>` over Q<F>.
+/// @brief Whether a wrapper has a loop for K's step type over its value type: the step type is the value type, or a
+/// vector whose header specialises @ref step_traits (`QVec<F>` over Q<F>, StereoVector over StereoSample).
 template <typename K>
-concept vector_step_kernel =
-    q_sample<typename K::value_type> && std::same_as<typename K::step_type, vector_t<typename K::value_type>>;
-
-/// @brief K steps a vector of consecutive stereo frames, de-interleaved one vector per channel.
-template <typename K>
-concept stereo_vector_step_kernel =
-    std::same_as<typename K::value_type, StereoSample> && std::same_as<typename K::step_type, StereoVector>;
-
-/// @brief Whether a wrapper has a loop for K's step type over its value type: the step type is the value type,
-/// `QVec<F>` over Q<F>, or StereoVector over StereoSample.
-template <typename K>
-concept supported_step_pair = scalar_step_kernel<K> || vector_step_kernel<K> || stereo_vector_step_kernel<K>;
+concept supported_step_pair = scalar_step_kernel<K> || step_traits<K>::kVector;
 
 /// @brief Whether K has `static Coefficients coefficients(const Settings&)`.
 template <typename K>

@@ -17,9 +17,6 @@
 
 #pragma once
 
-#include "base/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
-
 import std.compat;
 
 /// @file
@@ -27,8 +24,8 @@ import std.compat;
 namespace deluge::dsp {
 
 /// @brief N samples, one per lane: a block of frames is N independent streams interleaved, lane 0 first in each frame.
-/// @details A trivially copyable aggregate whose layout is N @p T's in lane order, so `Frame<q31, 2>` has the layout of
-/// @ref StereoSample, left in lane 0.
+/// @details A trivially copyable aggregate whose layout is N @p T's in lane order, so `Frame<Q<31>, 2>` has a stereo
+/// frame's layout, left in lane 0 (stereo_frame.h converts the two).
 /// @tparam T The sample type: q31 for the fixed-point core.
 /// @tparam N The number of lanes. At least 1.
 template <class T, std::size_t N>
@@ -43,19 +40,5 @@ struct Frame {
 	/// @brief Lane @p i's sample. @p i is less than N.
 	[[nodiscard]] [[gnu::always_inline]] constexpr const T& operator[](std::size_t i) const { return lane[i]; }
 };
-
-static_assert(sizeof(Frame<Q<31>, 2>) == sizeof(StereoSample) && alignof(Frame<Q<31>, 2>) == alignof(StereoSample)
-                  && std::is_trivially_copyable_v<Frame<Q<31>, 2>>,
-              "a two-lane frame of Q31 has a stereo frame's layout, so the two convert by bit cast");
-
-/// @brief A stereo frame as two lanes: left in lane 0, right in lane 1, Q31 unchanged.
-[[nodiscard]] [[gnu::always_inline]] constexpr Frame<Q<31>, 2> to_frame(StereoSample s) {
-	return __builtin_bit_cast(Frame<Q<31>, 2>, s);
-}
-
-/// @brief Two lanes as a stereo frame: lane 0 to left, lane 1 to right, Q31 unchanged.
-[[nodiscard]] [[gnu::always_inline]] constexpr StereoSample to_stereo(Frame<Q<31>, 2> f) {
-	return __builtin_bit_cast(StereoSample, f);
-}
 
 } // namespace deluge::dsp

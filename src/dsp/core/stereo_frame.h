@@ -1,0 +1,44 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "base/fixed_point.h"
+#include "dsp/core/frame.h"
+#include "dsp/core/stereo_sample.h"
+
+import std.compat;
+
+/// @file
+/// @brief A stereo frame and a two-lane Frame of Q31, which share a layout, converted by bit cast.
+namespace deluge::dsp {
+
+static_assert(sizeof(Frame<Q<31>, 2>) == sizeof(StereoSample) && alignof(Frame<Q<31>, 2>) == alignof(StereoSample)
+                  && std::is_trivially_copyable_v<Frame<Q<31>, 2>>,
+              "a two-lane frame of Q31 has a stereo frame's layout, so the two convert by bit cast");
+
+/// @brief A stereo frame as two lanes: left in lane 0, right in lane 1, Q31 unchanged.
+[[nodiscard]] [[gnu::always_inline]] constexpr Frame<Q<31>, 2> to_frame(StereoSample s) {
+	return __builtin_bit_cast(Frame<Q<31>, 2>, s);
+}
+
+/// @brief Two lanes as a stereo frame: lane 0 to left, lane 1 to right, Q31 unchanged.
+[[nodiscard]] [[gnu::always_inline]] constexpr StereoSample to_stereo(Frame<Q<31>, 2> f) {
+	return __builtin_bit_cast(StereoSample, f);
+}
+
+} // namespace deluge::dsp

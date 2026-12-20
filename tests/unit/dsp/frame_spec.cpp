@@ -21,6 +21,7 @@
 #include "base/fixed_point.h"
 #include "dsp/core/frame.h"
 
+#include "dsp/core/stereo_frame.h"
 #include "dsp/core/stereo_sample.h"
 
 #include <array>

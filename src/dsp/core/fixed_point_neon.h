@@ -18,6 +18,7 @@
 #pragma once
 
 #include "base/fixed_point.h"
+#include "dsp/core/step_traits.h"
 #include <argon.hpp>
 #include <argon/vectorize/first_n.hpp>
 #include <arm_neon.h>
@@ -458,5 +459,19 @@ requires(F >= 0 && F <= 32)
 		return QVec<F>::from_raw(x.ConvertTo<std::int32_t, F>());
 	}
 }
+
+namespace detail {
+/// @brief K steps a vector of consecutive 32-bit samples: `QVec<F>` over Q<F>.
+template <typename K>
+concept vector_step_kernel =
+    q_sample<typename K::value_type> && std::same_as<typename K::step_type, QVec<K::value_type::kFractionalBits>>;
+
+/// @brief A kernel stepping `QVec<F>` over Q<F> is one Mono's vector loop takes.
+template <typename K>
+requires vector_step_kernel<K>
+struct step_traits<K> {
+	static constexpr bool kVector = true; ///< K steps a vector that Mono's vector loops take.
+};
+} // namespace detail
 
 } // namespace deluge::dsp

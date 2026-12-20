@@ -17,7 +17,8 @@
 #pragma once
 
 #include "dsp/core/fixed_point_neon.h" // QVec
-#include "dsp/core/stereo_sample.h"    // StereoSample
+#include "dsp/core/step_traits.h"
+#include "dsp/core/stereo_sample.h" // StereoSample
 #include <argon.hpp>
 import std.compat;
 
@@ -65,6 +66,18 @@ namespace detail {
 	static_assert(sizeof(StereoVector) == sizeof(channels));
 	return __builtin_bit_cast(StereoVector, channels);
 }
+
+/// @brief K steps a vector of consecutive stereo frames, de-interleaved one vector per channel.
+template <typename K>
+concept stereo_vector_step_kernel =
+    std::same_as<typename K::value_type, StereoSample> && std::same_as<typename K::step_type, StereoVector>;
+
+/// @brief A kernel stepping StereoVector over StereoSample is one Mono's vector loop takes.
+template <typename K>
+requires stereo_vector_step_kernel<K>
+struct step_traits<K> {
+	static constexpr bool kVector = true; ///< K steps a vector that Mono's vector loops take.
+};
 
 } // namespace detail
 
