@@ -89,7 +89,7 @@ def stop(host: str) -> bool:
 
 
 def parked_in(out: str) -> bool:
-    """Whether the dsp_bench result written to `out` records the device's `bench: parked` line."""
+    """Whether the dsp_bench result written to `out` records the device's BENCH-PARKED event."""
     for result in Path(out).glob("*.json"):
         try:
             if json.loads(result.read_text())["meta"]["parked"]:
