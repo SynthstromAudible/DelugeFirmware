@@ -37,6 +37,11 @@ void deluge_trace_emit(const uint8_t* body, size_t length) DELUGE_NOEXCEPT;
 /// [task] [audio] [isr] The event stream's clock: a monotonic 64-bit tick count.
 uint64_t deluge_trace_now(void) DELUGE_NOEXCEPT;
 
+/// [task] Set the runtime level of every channel whose name hashes to @p hash (FNV-1a, 32-bit) to @p level (a
+/// DELUGE_EVENTS_* level; past OFF is OFF). A call below its channel's level returns before it writes. The device
+/// answers with a CHANNEL-LEVEL event naming how many records it set.
+void deluge_trace_set_level(uint32_t hash, uint8_t level) DELUGE_NOEXCEPT;
+
 #ifdef __cplusplus
 }
 #endif

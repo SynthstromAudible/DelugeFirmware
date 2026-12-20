@@ -126,6 +126,23 @@ void register_channel(std::string_view name, std::atomic<std::uint8_t>& level) {
 	apply_rules(r, name, level);
 }
 
+void set_level_by_hash(std::uint32_t hash, std::uint8_t level) {
+	const auto fnv1a = [](std::string_view name) {
+		std::uint32_t h = 0x811c9dc5U;
+		for (const char c : name) {
+			h = (h ^ static_cast<std::uint8_t>(c)) * 0x01000193U;
+		}
+		return h;
+	};
+	Registry& r = registry();
+	const std::scoped_lock lock{r.mutex};
+	for (const auto& [name, channel_level] : r.channels) {
+		if (fnv1a(name) == hash) {
+			channel_level->store(std::min<std::uint8_t>(level, 5), std::memory_order_relaxed);
+		}
+	}
+}
+
 void set_level_from(std::string_view text) {
 	Registry& r = registry();
 	const std::scoped_lock lock{r.mutex};
@@ -222,6 +239,10 @@ extern "C" void deluge_trace_emit(const std::uint8_t* body, std::size_t length) 
 	} catch (...) { // NOLINT(bugprone-empty-catch): a record that cannot be kept or printed is dropped, as the device
 	                // drops a frame it has no room for.
 	}
+}
+
+extern "C" void deluge_trace_set_level(std::uint32_t hash, std::uint8_t level) noexcept {
+	deluge::log::set_level_by_hash(hash, level);
 }
 
 extern "C" std::uint64_t deluge_trace_now() noexcept {

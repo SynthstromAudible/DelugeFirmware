@@ -231,6 +231,13 @@ pub extern "C" fn deluge_trace_now() -> u64 {
     crate::trace::now()
 }
 
+/// Sets the runtime level of every channel record with @p hash, and answers with a CHANNEL-LEVEL event. `[task]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_trace_set_level(hash: u32, level: u8) {
+    crate::trace::channels::apply(hash, level);
+}
+
 /// The CPU cycles spent on the caller's work: [`deluge_cycle_count`] less the USB interrupt's time; 0
 /// on the host. `[task]` `[audio]`
 #[unsafe(no_mangle)]
@@ -447,4 +454,4 @@ abi_pin!(
 );
 // The host builds' event stream is the C++ log sink's.
 #[cfg(target_os = "none")]
-abi_pin!(deluge_trace_emit, deluge_trace_now);
+abi_pin!(deluge_trace_emit, deluge_trace_now, deluge_trace_set_level);

@@ -78,6 +78,75 @@ pub fn set(hash: u32, level: u8) -> usize {
     set_level(records(), hash, level)
 }
 
+/// Parses a level line, `L <hash, hex> <level 0..=5>`: the command a host writes on RTT down 0.
+pub fn parse_line(line: &str) -> Option<(u32, u8)> {
+    let mut f = line.trim_end_matches(['\r', '\n']).split(' ');
+    if f.next()? != "L" {
+        return None;
+    }
+    let hash = u32::from_str_radix(f.next()?, 16).ok()?;
+    let level: u8 = f.next()?.parse().ok()?;
+    (level <= OFF && f.next().is_none()).then_some((hash, level))
+}
+
+/// Sets the level and says so in a CHANNEL-LEVEL event, which a host waits for to know its command arrived. The
+/// event is itself on the `rust` channel, so a host that silences `rust` gets no answer.
+pub fn apply(hash: u32, level: u8) {
+    let records = set(hash, level);
+    log::info!(target: "deluge::log", "CHANNEL-LEVEL hash={hash:08x} level={level} records={records}");
+}
+
+/// Down 0 in an image without the rig harness: the host's level lines and nothing else.
+#[cfg(all(target_os = "none", feature = "rtt", not(feature = "rig-harness")))]
+mod input {
+    use core::cell::RefCell;
+
+    use critical_section::Mutex;
+    use embassy_time::{Duration, Timer};
+
+    /// The longest level line: `L`, a space, eight hex digits, a space, a digit.
+    const MAX_LINE: usize = 16;
+
+    static DOWN: Mutex<RefCell<Option<rtt_target::DownChannel>>> = Mutex::new(RefCell::new(None));
+
+    /// Hands over down 0, once RTT is set up.
+    pub fn set_input_channel(channel: rtt_target::DownChannel) {
+        critical_section::with(|cs| *DOWN.borrow_ref_mut(cs) = Some(channel));
+    }
+
+    /// Polls down 0 (RTT has no interrupt for host writes) and applies each level line; other lines are ignored.
+    #[embassy_executor::task]
+    pub async fn level_task() {
+        let mut line: heapless::String<MAX_LINE> = heapless::String::new();
+        let mut too_long = false;
+        loop {
+            Timer::after(Duration::from_millis(50)).await;
+            let mut buf = [0u8; 32];
+            let n = critical_section::with(|cs| {
+                DOWN.borrow_ref_mut(cs)
+                    .as_mut()
+                    .map_or(0, |d| d.read(&mut buf))
+            });
+            for &b in &buf[..n] {
+                if b == b'\n' {
+                    if let Some((hash, level)) =
+                        (!too_long).then(|| super::parse_line(&line)).flatten()
+                    {
+                        super::apply(hash, level);
+                    }
+                    line.clear();
+                    too_long = false;
+                } else if !b.is_ascii() || line.push(b as char).is_err() {
+                    too_long = true;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(all(target_os = "none", feature = "rtt", not(feature = "rig-harness")))]
+pub use input::{level_task, set_input_channel};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +187,17 @@ mod tests {
         let ptr = core::mem::size_of::<*const u8>();
         assert_eq!(core::mem::offset_of!(ChannelRecord, level), ptr.max(4));
         assert_eq!(core::mem::size_of::<ChannelRecord>(), 2 * ptr.max(4));
+    }
+
+    #[test]
+    fn a_level_line_names_a_hash_in_hex_and_a_level() {
+        assert_eq!(parse_line("L 1d3fbde7 3"), Some((0x1d3f_bde7, 3)));
+        assert_eq!(parse_line("L 1D3FBDE7 0\r"), Some((0x1d3f_bde7, 0)));
+        assert_eq!(parse_line("L 1d3fbde7"), None);
+        assert_eq!(parse_line("L zz 3"), None);
+        assert_eq!(parse_line("L 1d3fbde7 6"), None);
+        assert_eq!(parse_line("L 1d3fbde7 3 x"), None);
+        assert_eq!(parse_line("B 0 0 1"), None);
     }
 
     #[test]
