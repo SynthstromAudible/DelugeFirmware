@@ -21,6 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "model/action/action_logger.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
@@ -38,6 +39,8 @@
 #include "model/song/track_reconciler.h"
 #include "model/song/track_replace.h"
 #include "model/topology/track_table.h"
+#include "playback/playback_handler.h"
+#include "processing/audio_output.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
@@ -103,7 +106,7 @@ std::expected<Inverse, Error> MoveTrack::apply(Context& ctx) {
 std::expected<Inverse, Error> ReplaceTrack::apply(Context& ctx) {
 	::Output* const old = ctx.song.outputForId(std::to_underlying(old_track_));
 	::Output* const now = ctx.song.live.parked.find(new_track_);
-	if (old == nullptr || now == nullptr || old->type == OutputType::AUDIO || now->type == OutputType::AUDIO) {
+	if (old == nullptr || now == nullptr || old->type == OutputType::AUDIO) {
 		return std::unexpected(Error::BUG);
 	}
 	std::vector<project::ClipId> clips;
@@ -113,6 +116,14 @@ std::expected<Inverse, Error> ReplaceTrack::apply(Context& ctx) {
 				clips.push_back(project::ClipId{clip->id()});
 			}
 		}
+	}
+	// A convert to audio: the track has no clips left to move (convert_to_audio removed its one)
+	if (now->type == OutputType::AUDIO) {
+		if (!clips.empty()) {
+			return std::unexpected(Error::BUG);
+		}
+		model::replace_track_with_audio(ctx.song, *old, static_cast<::AudioOutput&>(*now));
+		return Inverse{};
 	}
 	auto& replacing = static_cast<::Instrument&>(*now);
 	model::replace_track_records(ctx.song, static_cast<::Instrument&>(*old), replacing, keep_rows_with_midi_input_);
@@ -405,6 +416,76 @@ Error move_clip_to_output(Context& ctx, ::InstrumentClip& clip, ::Output& target
 		actionLogger.updateAction(in); // a redo scrolls as the gesture did
 	}
 	return done(Error::NONE);
+}
+
+std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& old, ::InstrumentClip* clip,
+                                                      StepOpening opening) {
+	if (old.type == OutputType::AUDIO || !old.id()) {
+		return std::unexpected(Error::BUG);
+	}
+	const std::optional<ClipPlace> place = clip != nullptr ? place_of(ctx.song, *clip) : std::nullopt;
+	if (clip != nullptr && (!place || clip->output != &old)) {
+		return std::unexpected(Error::BUG);
+	}
+	::AudioOutput* const audio = ctx.song.createNewAudioOutput(nullptr, false); // a new track's, unlisted
+	if (audio == nullptr) {
+		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
+	const project::TrackId to = park_new_output(ctx.song, *audio);
+	Action* in = nullptr;
+	bool opened = false;
+	const auto in_step = [&](ReversibleEdit& edit) {
+		if (!std::exchange(opened, true)) {
+			return apply(ctx, edit, opening, &in);
+		}
+		return opening.run ? apply(ctx, edit, in, *opening.run) : apply(ctx, edit, in);
+	};
+	const auto failed = [&](Error error) -> std::expected<::AudioOutput*, Error> {
+		if (in == nullptr) {
+			actionLogger.note_record_failed(); // part of a gesture done with no record of it
+		}
+		return std::unexpected(error);
+	};
+
+	// The clip is made before its instrument clip leaves the list, which it takes its timing and mute from
+	::AudioClip* const made = clip != nullptr ? ctx.song.makeAudioClipFrom(*clip, *audio) : nullptr;
+	if (clip != nullptr && made == nullptr) {
+		return failed(Error::INSUFFICIENT_RAM);
+	}
+	const project::ClipId original{clip != nullptr ? clip->id() : 0};
+	model::ClipLaunch launch = clip != nullptr
+	                               ? model::clip_writes::launch_of(ctx.song, original).value_or(model::ClipLaunch{})
+	                               : model::ClipLaunch{};
+	// While playing, the audio clip of a playing clip starts silent, unsoloed (Song::makeAudioClipFrom)
+	if (clip != nullptr && playbackHandler.playbackState && ctx.song.isClipActive(clip)) {
+		launch.active_if_no_solo = false;
+		launch.soloing = false;
+	}
+	if (clip != nullptr) {
+		// The instrument clip leaves the list, kept for the undo: the track then has no clips for the replace to move
+		RemoveClip remove{original};
+		if (const Error error = in_step(remove); error != Error::NONE) {
+			return failed(error);
+		}
+	}
+	ReplaceTrack replace{project::TrackId{*old.id()}, to};
+	if (const Error error = in_step(replace); error != Error::NONE) {
+		return failed(error);
+	}
+	if (in != nullptr) {
+		lead_newest_pairs(*in); // the tracks go back before the clips the step listed or took away
+	}
+	if (made != nullptr) {
+		const std::expected<project::ClipId, Error> added = hand_in(ctx, *made, place->list, place->index, in);
+		if (!added) {
+			return failed(added.error());
+		}
+		ClipLaunchHandOver hand_over{original, *added, launch, false};
+		if (const Error error = in_step(hand_over); error != Error::NONE) {
+			return failed(error);
+		}
+	}
+	return audio;
 }
 
 std::optional<ClipPlace> place_of(const ::Song& song, const ::Clip& clip) {

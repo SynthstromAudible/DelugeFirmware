@@ -13,6 +13,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/session_edits.h"
 #include "hid/led/indicator_leds.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "support/session_song.h"
@@ -150,6 +151,25 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		expect(ss::type_letter(*currentSong->live.clips.session_clips[0])).to_equal('s');
 		expect(capture.seen_text())
 		    .to_equal(popup_of(deluge::l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
+	});
+
+	it("a session convert to audio keeps the steps before it, and its undo gives the clip's track back", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		actionLogger.deleteAllLogs();
+		auto& edits = deluge::gui::shell_host::session_edits();
+		Clip* const clip = currentSong->live.clips.session_clips[5];
+		Output* const output = clip->output;
+		const char letter = ss::type_letter(*clip);
+		expect(edits.delete_clip(clip_at(7)).has_value()).to_equal(true); // a step of its own before the convert
+		expect(ss::undo_steps()).to_equal(1);
+		expect(refusal_of(edits.convert_to_audio(clip_at(5)))).to_equal(-1);
+		expect(ss::type_letter(*currentSong->live.clips.session_clips[5])).to_equal('a');
+		expect(ss::undo_steps()).to_equal(2);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(currentSong->live.clips.session_clips[5]).to_equal(clip);
+		expect(ss::type_letter(*clip)).to_equal(letter);
+		expect(clip->output).to_equal(output);
+		expect(ss::undo_steps()).to_equal(1);
 	});
 
 	it("places a held clip's instance into the arrangement, a second one after the first", _ {

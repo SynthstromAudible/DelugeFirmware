@@ -24,6 +24,7 @@
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "processing/audio_output.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -46,6 +47,11 @@ void replace_track_records(::Song& song, ::Instrument& old, ::Instrument& now, b
 	for (const project::ClipId clip : clips) {
 		clip_writes::set_track(song, clip, project::TrackId{now.id().value_or(0)}, keep_rows_with_midi_input);
 	}
+}
+
+void replace_track_with_audio(::Song& song, ::Output& old, ::AudioOutput& now) {
+	(void)song.live.parked.unpark(song, now); // listed in old's place below
+	song.replaceOutputLowLevel(&now, &old, ::Song::ReplacedOutput::HandedIn);
 }
 
 } // namespace deluge::model

@@ -16,7 +16,9 @@
  */
 #pragma once
 
+class AudioOutput;
 class Instrument;
+class Output;
 class Song;
 
 namespace deluge::model {
@@ -27,5 +29,11 @@ namespace deluge::model {
 ///        name @p now's track. @p now must be off the list (in the pool or nowhere); neither may be a kit.
 /// @param keep_rows_with_midi_input The clips' rows with a learned MIDI input stay rows of their clips.
 void replace_track_records(::Song& song, ::Instrument& old, ::Instrument& now, bool keep_rows_with_midi_input = true);
+
+/// @brief [interaction] Puts @p now, an audio output off the list (in the pool or nowhere), on @p old's track in
+///        @p song: the track's place, state and instances go to it, a track it records from follows it, and @p old is
+///        handed in to the pool for the step that holds the replace. @p old has no clips (a convert to audio removes
+///        its one clip first).
+void replace_track_with_audio(::Song& song, ::Output& old, ::AudioOutput& now);
 
 } // namespace deluge::model

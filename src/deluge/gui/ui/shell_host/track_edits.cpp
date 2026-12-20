@@ -9,7 +9,6 @@
 #include "base/notify/outcome.h"
 #include "definitions.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/track_audition.h"
@@ -427,7 +426,6 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	}
 
 	auto* const instrument_clip = static_cast<InstrumentClip*>(currentSong->getClipWithOutput(old_output));
-	int32_t clip_index = -1;
 	if (instrument_clip != nullptr) {
 		if (instrument_clip->containsAnyNotes()) {
 			return std::unexpected{EditRefusal::NotEmpty};
@@ -435,10 +433,9 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 		if (currentSong->getClipWithOutput(old_output, false, instrument_clip) != nullptr) {
 			return std::unexpected{EditRefusal::InstrumentHasClips}; // more than its one clip
 		}
-		// replaceInstrumentClipWithAudioClip() swaps it in place in sessionClips, so it has to be in there. An
-		// arrangement-only clip isn't, and would otherwise be written to index -1.
-		clip_index = currentSong->live.clips.session_clips.getIndexForClip(instrument_clip);
-		if (clip_index == -1) {
+		// The audio clip takes its place in the session clips, so it has to be in there. An arrangement-only clip
+		// isn't.
+		if (currentSong->live.clips.session_clips.getIndexForClip(instrument_clip) == -1) {
 			if (ALPHA_OR_BETA_VERSION) {
 				FREEZE_WITH_ERROR("E266");
 			}
@@ -446,39 +443,20 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 		}
 	}
 
-	actionLogger.deleteAllLogs(); // Can't undo past this!
 	end_track_audition(track);
 	old_output->cutAllSound();
 
-	AudioOutput* new_output = nullptr;
-	Clip* new_clip = nullptr;
-	if (instrument_clip != nullptr) {
-		// The track's one clip replaced too, by an audio clip on a new audio track.
-		const int32_t place = currentSong->getOutputIndex(old_output);
-		const int32_t y_scroll = currentSong->persistentView.arrangementYScroll;
-		new_clip = currentSong->replaceInstrumentClipWithAudioClip(instrument_clip, clip_index);
-		if (new_clip == nullptr) {
-			return std::unexpected{EditRefusal::InsufficientRam};
-		}
-		new_output = static_cast<AudioOutput*>(new_clip->output);
-		// The new audio track went in at the head of the song's order, and the old track's removal may have scrolled
-		// the rows too: the audio track goes back to the converted track's place and the scroll back to what it was,
-		// so every track keeps its row.
-		for (int32_t at = 0; at < place; ++at) {
-			currentSong->moveOutput(new_output, 1);
-		}
-		const auto& persistent = currentSong->persistentView;
-		set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT], persistent.xZoom[NAVIGATION_ARRANGEMENT],
-		                           y_scroll);
+	// One step: the audio track takes the track's place, so every track keeps its row
+	edits::Context ctx{*currentSong, currentSong->project};
+	const std::optional<edits::ClipPlace> place =
+	    instrument_clip != nullptr ? edits::place_of(*currentSong, *instrument_clip) : std::nullopt;
+	const std::expected<AudioOutput*, Error> converted =
+	    edits::convert_to_audio(ctx, *old_output, instrument_clip, edits::kTrackStep);
+	if (!converted) {
+		return std::unexpected{converted.error() == Error::INSUFFICIENT_RAM ? EditRefusal::InsufficientRam
+		                                                                    : EditRefusal::NothingThere};
 	}
-	else {
-		new_output = currentSong->createNewAudioOutput(old_output);
-		if (new_output == nullptr) {
-			return std::unexpected{EditRefusal::InsufficientRam};
-		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		new_output->setupWithoutActiveClip(setupModelStackWithSong(memory, currentSong));
-	}
+	Clip* const new_clip = edits::clip_at(*currentSong, place);
 
 	raise_tracks_changed();
 	deluge::outcome::raise(

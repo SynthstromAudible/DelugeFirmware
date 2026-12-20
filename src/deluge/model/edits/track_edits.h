@@ -28,6 +28,7 @@
 import std.compat;
 
 class Action;
+class AudioOutput;
 class Clip;
 class Instrument;
 class InstrumentClip;
@@ -185,6 +186,15 @@ private:
 /// @return The first edit's error, with what came before it in the step.
 [[nodiscard]] Error move_clip_to_output(Context& ctx, ::InstrumentClip& clip, ::Output& target, StepOpening opening,
                                         Action** step = nullptr);
+
+/// @brief [interaction] Turns @p old's track into an audio track as one step: @p clip, its one clip (none: a track with
+///        no clips), leaves the list, kept for the undo; a new audio output takes the track's place, state and
+///        instances (ReplaceTrack), @p old kept in the pool; and an audio clip made from @p clip is handed in in its
+///        place, taking its launch state.
+/// @return The audio output; Error::BUG for an audio @p old or a clip not its, and the first edit's error, with what
+///         came before it in the step.
+[[nodiscard]] std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& old, ::InstrumentClip* clip,
+                                                                    StepOpening opening);
 
 /// A clip's place: its list and its index there. A replace or move with a kit on either side swaps a clip for a copy
 /// in its place, so a holder of the clip finds the copy there.

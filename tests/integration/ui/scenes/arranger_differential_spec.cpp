@@ -805,8 +805,8 @@ std::vector<LedgerCase> cases() {
 	fix("qa9_track_deleted_below", {kit_moved(false, 7, 10, "last=2/384/0", "last=1/384/0"),
 	                                kit_moved(true, 7, 10, "last=2/384/0", "last=1/384/0")});
 	// A new track, a track delete and a held track's moves are undo steps of their own (TRACK_EDIT, 33) where legacy's
-	// history had none or was cleared: legacy's count after them is short by the steps it never kept. A convert still
-	// clears it. P5-5 2b.
+	// history had none or was cleared: legacy's count after them is short by the steps it never kept. A convert to
+	// audio is one too (P5-5 2b-ii-b). P5-5 2b.
 	const auto track_step = [&](std::string_view name,
 	                            std::vector<std::tuple<size_t, size_t, std::string, std::string>> spans) {
 		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
@@ -827,7 +827,9 @@ std::vector<LedgerCase> cases() {
 	track_step("new_track_below", {{2, 0, none, made}});
 	track_step("new_track_let_go", {{2, 0, none, made}});
 	track_step("new_track_let_go_other_row", {{3, 0, none, made}});
-	track_step("new_track_convert_delete", {{1, 2, none, made}, {4, 0, none, made}});
+	track_step("new_track_convert_delete",
+	           {{1, 2, none, made}, {2, 4, none, "undo=2 last=33"}, {4, 0, none, "undo=3 last=33"}});
+	track_step("convert_cv_to_audio", {{2, 0, none, made}});
 	track_step("qa9_track_made_below", {{4, 6, "undo=1 last=16", "undo=2 last=33"},
 	                                    {6, 8, "undo=2 last=16", "undo=3 last=16"},
 	                                    {8, 10, "undo=3 last=16", "undo=4 last=16"}});

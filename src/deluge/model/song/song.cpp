@@ -5578,7 +5578,7 @@ Output* Song::getNextAudioOutput(int32_t offset, Output* oldOutput, Availability
 }
 
 // Unassign all Voices first
-void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
+void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput, ReplacedOutput replaced) {
 	// The list held as this splices it: the records follow below, before the list's reconcile when the hold ends
 	deluge::model::TrackListHold hold{*this};
 	// One structural change: no refresh runs while the old output is off the list and still holds the instances
@@ -5612,8 +5612,13 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 
 	followReplacement(*oldOutput, *newOutput, place);
 
-	// Properly do away with the oldInstrument
-	deleteOrAddToHibernationListOutput(oldOutput);
+	// Properly do away with the oldInstrument: a step holding the replace keeps it in the pool
+	if (replaced == ReplacedOutput::HandedIn && !readingFromFile_) {
+		live.parked.hand_in(*oldOutput);
+	}
+	else {
+		deleteOrAddToHibernationListOutput(oldOutput);
+	}
 
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
@@ -6246,41 +6251,45 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
+	AudioOutput* newOutput = createNewAudioOutput();
+	if (!newOutput) {
+		return nullptr;
+	}
+	AudioClip* newClip = makeAudioClipFrom(*oldClip, *newOutput);
+	if (newClip == nullptr) {
+		return nullptr;
+	}
+	// Must unsolo the Clip before we delete it, in case its play-pos needs to be grabbed for another Clip
+	if (playbackHandler.playbackState && isClipActive(oldClip) && oldClip->soloingInSessionMode) {
+		session.unsoloClip(oldClip);
+	}
+	swapClips(newClip, oldClip, clipIndex);
+	return newClip;
+}
 
-	// Allocate memory for audio clip
+AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));
 	if (!clipMemory) {
 		return nullptr;
 	}
+	output.setColour(oldClip.output->colour);
 
-	// Suss output
-	AudioOutput* newOutput = createNewAudioOutput();
-	if (!newOutput) {
-		delugeDealloc(clipMemory);
-		return nullptr;
-	}
-
-	newOutput->setColour(oldClip->output->colour);
-
-	// Create the audio clip and ParamManager
-	AudioClip* newClip = new (clipMemory) AudioClip(*this);
-
-	// Give the new clip its stuff
-	newClip->cloneFrom(oldClip);
-	deluge::bridge::applyPendingMappingOps(*this);                 // the render's writes land first
-	project.mappings.copy_clip_mute(oldClip->id(), newClip->id()); // the mute command it took
+	auto* newClip = new (clipMemory) AudioClip(*this);
+	newClip->cloneFrom(&oldClip);
+	deluge::bridge::applyPendingMappingOps(*this);                // the render's writes land first
+	project.mappings.copy_clip_mute(oldClip.id(), newClip->id()); // the mute command it took
 	deluge::markMappingIndexStale();
 	newClip->setColourOffset(new_clip_colour(*this, *newClip));
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
-	newClip->setOutput(modelStack->addTimelineCounter(newClip), newOutput);
+	newClip->setOutput(modelStack->addTimelineCounter(newClip), &output);
 
 	if (defaultAudioClipOverdubOutputCloning == -1) {
 		defaultAudioClipOverdubOutputCloning = 1;
-		// For each Clip in session
 		for (int32_t c = 0; c < std::ssize(live.clips.session_clips); c++) {
 			Clip* clip = live.clips.session_clips[c];
-
 			if (clip->type == ClipType::AUDIO && clip->armedForRecording) {
 				defaultAudioClipOverdubOutputCloning = ((AudioClip*)clip)->overdubsShouldCloneOutput;
 				break;
@@ -6289,18 +6298,10 @@ Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex)
 	}
 	newClip->setOverdubsShouldCloneOutput(defaultAudioClipOverdubOutputCloning);
 
-	// Might want to prevent new audio clip from being active if playback is on
-	if (playbackHandler.playbackState && isClipActive(oldClip)) {
+	// Not active while playing when the clip it replaces plays
+	if (playbackHandler.playbackState && isClipActive(&oldClip)) {
 		newClip->activeIfNoSolo = false;
-
-		// Must unsolo the Clip before we delete it, in case its play-pos needs to be grabbed for another Clip
-		if (oldClip->soloingInSessionMode) {
-			session.unsoloClip(oldClip);
-		}
 	}
-
-	swapClips(newClip, oldClip, clipIndex);
-
 	return newClip;
 }
 

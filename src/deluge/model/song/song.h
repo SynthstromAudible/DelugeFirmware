@@ -525,7 +525,10 @@ public:
 	/// buffer must have at least 5 characters on 7seg, or 30 for OLED
 	void getNoteLengthName(etl::istring& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const;
-	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput);
+	/// @brief Puts @p newOutput in @p oldOutput's place on the list, with the track's state and its instances; @p
+	///        oldOutput, off the list, goes as @p replaced says.
+	void replaceOutputLowLevel(Output* newOutput, Output* oldOutput,
+	                           ReplacedOutput replaced = ReplacedOutput::DeletedOrHibernated);
 	/// @brief The engine half of @p output leaving the list: no auditioning (unless @p stopAuditioning is false: a read
 	///        dropping invalid data), and a kit's rows its own.
 	void releaseFromList(Output& output, bool stopAuditioning);
@@ -560,6 +563,9 @@ public:
 	void scrollArrangementAfterTrackLeft(int32_t outputIndex);
 	void swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex);
 	Clip* replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex);
+	/// @brief An audio clip made from @p oldClip (its timing, colour and mute command), on @p output, listed nowhere:
+	///        not active while playing when @p oldClip plays. Null when there is no room for it.
+	AudioClip* makeAudioClipFrom(Clip& oldClip, AudioOutput& output);
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);
 	void midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
 	                                         int32_t whichBendRange, int32_t bendSemitones);

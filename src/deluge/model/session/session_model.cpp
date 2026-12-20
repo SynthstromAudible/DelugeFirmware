@@ -449,14 +449,15 @@ std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip) {
 	if (!static_cast<InstrumentClip&>(clip).isEmpty()) {
 		return std::unexpected{EditRefusal::NotEmpty};
 	}
-	const int32_t index = currentSong->live.clips.session_clips.getIndexForClip(&clip);
-	Clip* audio = currentSong->replaceInstrumentClipWithAudioClip(&clip, index);
-	if (audio == nullptr) {
-		return out_of_ram();
+	// One step: the audio track takes the track's place, and its audio clip the clip's
+	edits::Context ctx{*currentSong, currentSong->project};
+	const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
+	const std::expected<AudioOutput*, Error> converted =
+	    edits::convert_to_audio(ctx, *clip.output, &static_cast<InstrumentClip&>(clip), edits::kTrackStep);
+	if (!converted) {
+		return converted.error() == Error::INSUFFICIENT_RAM ? out_of_ram() : std::unexpected{EditRefusal::NothingThere};
 	}
-	// The new audio track went in at the head of the song's order: one row down keeps the arrangement looking still.
-	currentSong->persistentView.arrangementYScroll -= 1;
-	return audio;
+	return edits::clip_at(*currentSong, place);
 }
 
 std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, OverDubType nature) {
