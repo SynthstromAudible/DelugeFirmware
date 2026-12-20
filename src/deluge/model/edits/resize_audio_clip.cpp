@@ -48,9 +48,10 @@ public:
 
 	/// Drag the sample's end (its start, reversed) to make the clip @p newLength long. A missing @p sample clamps
 	/// nothing.
-	void sampleLength(const ::Sample* sample, int32_t newLength, int32_t oldLength, uint64_t oldLengthSamples) {
+	/// @return The undo step it was logged in, or null.
+	::Action* sampleLength(const ::Sample* sample, int32_t newLength, int32_t oldLength, uint64_t oldLengthSamples) {
 		if (oldLength == 0) {
-			return;
+			return nullptr;
 		}
 		const uint64_t newLengthSamples =
 		    static_cast<uint64_t>(oldLengthSamples * static_cast<uint64_t>(newLength) + (oldLength >> 1))
@@ -75,7 +76,7 @@ public:
 		}
 		const ActionType type =
 		    newLength < oldLength ? ActionType::CLIP_LENGTH_DECREASE : ActionType::CLIP_LENGTH_INCREASE;
-		markedLength(marker, newPos, static_cast<uint32_t>(newLength), type);
+		return markedLength(marker, newPos, static_cast<uint32_t>(newLength), type);
 	}
 
 	/// Drag the sample's start (its end, reversed) to start the clip at @p newStartTicks.
@@ -119,11 +120,15 @@ public:
 private:
 	/// Move @p marker to @p newPos, then the length, as one undo step of its own (a drag never joins a run): its
 	/// inverse restores both.
-	void markedLength(Marker marker, int64_t newPos, uint32_t newLength, ActionType type) {
+	/// @return The undo step, or null.
+	::Action* markedLength(Marker marker, int64_t newPos, uint32_t newLength, ActionType type) {
 		SetAudioClipLength edit{address_, newLength,
 		                        AudioMarker{.which = marker, .pos = static_cast<uint64_t>(newPos)}};
-		(void)deluge::edits::apply(ctx_, edit, StepOpening{.type = type, .addition = ActionAddition::NOT_ALLOWED});
+		::Action* step = nullptr;
+		(void)deluge::edits::apply(ctx_, edit, StepOpening{.type = type, .addition = ActionAddition::NOT_ALLOWED},
+		                           &step);
 		actionLogger.closeAction(type);
+		return step;
 	}
 
 	/// A lengthening resumes a shortening run of this clip first; successive turns coalesce; a paste being built
@@ -154,7 +159,7 @@ Error ResizeAudioClip::apply(Context& ctx) {
 
 	switch (kind_) {
 	case Kind::END:
-		resize.sampleLength(resize.playedSample(), new_length_, oldLength, oldLengthSamples);
+		(void)resize.sampleLength(resize.playedSample(), new_length_, oldLength, oldLengthSamples);
 		return Error::NONE;
 	case Kind::START: {
 		const ::Sample* sample = resize.playedSample();
@@ -172,10 +177,15 @@ Error ResizeAudioClip::apply(Context& ctx) {
 		if (new_length_ <= 0 || new_length_ > static_cast<int32_t>(kMaxSequenceLength)) {
 			return Error::UNSPECIFIED;
 		}
-		length_action_ = resize.length(new_length_, old_length_);
+		// With a sample, the length and its end marker move as one step, so one undo restores both. Without one there
+		// is no marker to move, and it is a plain length turn.
 		if (const ::Sample* sample = resize.guideSample(); sample != nullptr) {
-			resize.sampleLength(sample, new_length_, oldLength, oldLengthSamples);
+			if (new_length_ != oldLength) {
+				length_action_ = resize.sampleLength(sample, new_length_, oldLength, oldLengthSamples);
+			}
+			return Error::NONE;
 		}
+		length_action_ = resize.length(new_length_, old_length_);
 		return Error::NONE;
 	case Kind::TO_SAMPLE_LENGTH: {
 		auto* holder = static_cast<SampleHolder*>(clip.guide.audioFileHolder);
