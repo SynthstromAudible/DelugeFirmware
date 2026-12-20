@@ -206,19 +206,20 @@ struct StringCoeffs {
 };
 static_assert(alignof(StringCoeffs) <= 8);
 
-/// One source's last resonator coefficients. Raw floats keep the voice state independent of the DSP vector headers.
+/// One source's last resonator coefficients. Plain structs keep the voice state independent of the DSP vector headers.
 struct CoefficientCache {
 	enum class Kind : uint8_t { NONE, STRING, MODAL };
 
 	/// A string's coefficients and the inputs they were worked out from (part.cpp's cached_string_coeffs()). The four
 	/// key fields are those inputs: the period after legal_string_period(), the damping held to 1e-12 .. 1, the tone
-	/// and the stiffness. coeffs is the result, worked out again whenever one of them changes
+	/// and the stiffness. coeffs is what string.h's string_coeffs() made of them, worked out again whenever one of them
+	/// changes
 	struct String {
 		float period_input;
 		float damping;
 		float tone;
 		float stiffness;
-		StringCoeffs coeffs; ///< What string.h's string_coeffs() made of the four above
+		StringCoeffs coeffs;
 	};
 
 	struct Modal {

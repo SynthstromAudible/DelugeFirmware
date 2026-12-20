@@ -43,7 +43,8 @@ inline constexpr float kStretchFloor = 0.000578f;
 }
 
 /// The longest T60's decay rate, undamped: log2(1000) over 8 s in samples. It is decay_rate()'s rate at no damping,
-/// near enough: they differ by the 1e-12 floor's 1e-6 of a menu step
+/// near enough. decay_rate() holds the damping to at least 1e-12, which is 1e-6 up the menu, so its rate there is about
+/// 2^(4e-6) times this
 inline constexpr float kLongestDecayRate = 9.96578428f / (8.f * 44100.f);
 
 /// The menu's 0 to 1 that a square-law @p level came from: its square root. @p level is held to 1e-12 .. 1 first. It's
