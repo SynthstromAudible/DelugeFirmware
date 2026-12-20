@@ -38,6 +38,62 @@ DECLARED: tuple[Event, ...] = (
     _event("BENCH-DONE", "cases"),
     _event("BENCH-ERROR", "direction size"),
     _event("BENCH-PARKED", rust=True),
+    # The stream bench (src/deluge/bench/stream_bench.cpp), read by tools/stream_bench.py, which keeps every per-phase
+    # event's numbers, and tools/audio_timing.py.
+    _event(
+        "STREAM-BENCH-PHASE",
+        "phase ms underrun_wait underrun_unassign depth_mean_x100 depth_max",
+    ),
+    _event("STREAM-BENCH-HIST", "phase metric unit n mean max"),
+    _event("STREAM-BENCH-BUCKET", "phase metric i count"),
+    _event(
+        "STREAM-BENCH-SCANS",
+        "phase resident_calls resident_slots ptr_calls ptr_slots free_calls free_slots evict_calls evict_slots",
+    ),
+    _event("STREAM-BENCH-CARD", "phase meta_sectors data_calls data_sectors"),
+    _event(
+        "STREAM-BENCH-FS",
+        "phase long_waits_interaction long_waits_storage long_waits_audio max_us_interaction max_us_storage "
+        "max_us_audio",
+    ),
+    _event("STREAM-BENCH-JOB", "phase name max_us runs"),
+    _event(
+        "STREAM-BENCH-LOADER",
+        "phase requests request_ms request_max_ms open_hits open_hit_ms open_misses open_miss_ms reads read_ms "
+        "other_ms",
+    ),
+    _event("STREAM-BENCH-LOADER-CARD", "phase open_card_reads open_card_sectors"),
+    _event("STREAM-BENCH-HOLD", "phase longest_ms file line"),
+    _event(
+        "STREAM-BENCH-RENDER",
+        "phase voice_render_kcyc sound_patch_kcyc voice_note_on_kcyc voice_blocks sound_blocks note_ons "
+        "culled_voices direness_max stolen_voices players_kcyc",
+    ),
+    _event(
+        "STREAM-BENCH-VOICEKIND",
+        "phase osc_cpb sample_cpb fm_cpb ringmod_cpb osc_vf sample_vf fm_vf ringmod_vf note_on_cyc",
+    ),
+    _event("STREAM-BENCH-LOADPHASE", "phase steps step_ms span_ms"),
+    _event("STREAM-BENCH-LOADED", "song ok"),
+    _event("STREAM-BENCH-BEGIN", "first second"),
+    _event("STREAM-BENCH-ARMED", "ms"),
+    _event("STREAM-BENCH-DONE", "failures"),
+    # A failure's text is its message; the sites name what failed differently.
+    _event("STREAM-BENCH-FAIL", optional="what asked got"),
+    _event("STREAM-BENCH-LOADSTEP", "phase ms bound empty in_flight"),
+    _event(
+        "STREAM-BENCH-WALK",
+        "ms demands in_flight_acquire_ms candidates_key_ms collect_ms",
+    ),
+    _event("STREAM-BENCH-RELEASE", "released ms"),
+    _event("STREAM-BENCH-LOADPART", "what ms"),
+    _event("STREAM-BENCH-BIND", "acquire_ms set_ms instruction path"),
+    _event("STREAM-BENCH-BUILD", "begin_ms bind_ms geometry_ms finish_ms kib path"),
+    _event("LOAD-STAGE", "parse_ms"),
+    _event("LOAD-BEGIN", "teardown_ms construct_ms read_ms claim_ms"),
+    # The audio-timing probes' records (src/platform/device/src/audio), read by tools/audio_timing.py.
+    _event("AUDIO-TIMING", rust=True),
+    _event("USB-AUDIO-TIMING", rust=True),
 )
 
 EVENTS: dict[str, Event] = {e.name: e for e in DECLARED}

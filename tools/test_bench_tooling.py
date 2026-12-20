@@ -5,7 +5,7 @@ Gate bench-tooling:
     the bench tools' host side: stream_bench_matrix flattens a run into named metrics (histograms, underruns, tagged
     phase lines, the arm time, load phases, log lines), summarises each image's runs as mean, deviation and range,
     leaves incomplete runs out, and marks two images' ranges apart or overlapping; bench_image points the SDK override
-    at another checkout and refuses an override with nothing to redirect; audio_timing reads AUDIO-TIMING lines per
+    at another checkout and refuses an override with nothing to redirect; audio_timing reads AUDIO-TIMING records per
     stream-bench phase and fits the per-render overhead from two fixed window sizes
 """
 
@@ -18,42 +18,53 @@ import bench_image
 import rig
 import stream_bench
 import stream_bench_matrix
+from testdata.device_events_fixtures import hist, rust_event, sb
 
-PREFIX = "[stream_bench.cpp:1] "
 
-
-def capture(fill_mean_us: int, armed_ms: int, data_us: int) -> list[str]:
+def capture(fill_mean_us: int, armed_ms: int, data_us: int) -> list[dict]:
     """A complete capture whose steady fill mean, arm time and one log value vary."""
-    lines = [
-        'STREAM-BENCH-BEGIN first="A.XML" second="B.XML"',
-        "STREAM-BENCH-LOADED song=A ok=1",
+    events = [
+        sb("STREAM-BENCH-BEGIN", first="A.XML", second="B.XML"),
+        sb("STREAM-BENCH-LOADED", song="A", ok=True),
     ]
     for phase in stream_bench.PHASES:
-        lines += [
-            (
-                f"STREAM-BENCH-PHASE phase={phase} ms=30000 underrun_wait=0 underrun_unassign=1 "
-                "depth_mean_x100=50 depth_max=2"
+        events += [
+            sb(
+                "STREAM-BENCH-PHASE",
+                phase=phase,
+                ms=30000,
+                underrun_wait=0,
+                underrun_unassign=1,
+                depth_mean_x100=50,
+                depth_max=2,
             ),
-            (
-                f"STREAM-BENCH-HIST phase={phase} metric=read unit=us n=4 mean={fill_mean_us} "
-                f"max={fill_mean_us + 1000} b=0,0,0,0,0,0,0,0,0,0,0,0,0,4"
+            *hist(
+                phase,
+                "read",
+                "us",
+                4,
+                fill_mean_us,
+                fill_mean_us + 1000,
+                [0] * 13 + [4],
             ),
-            f"STREAM-BENCH-LOADER phase={phase} requests=10 open_hit_ms=140",
+            sb("STREAM-BENCH-LOADER", phase=phase, requests=10, open_hit_ms=140),
         ]
-    lines += [
-        "STREAM-BENCH-LOADPHASE phase=begin steps=1 step_ms=650 span_ms=650",
-        f"STREAM-BENCH-ARMED ms={armed_ms}",
-        f"SD-PHASE cmd_us=19 data_us={data_us} drain_us=2",
-        "STREAM-BENCH-LOADED song=B ok=1",
-        "STREAM-BENCH-DONE failures=0",
+    events += [
+        sb("STREAM-BENCH-LOADPHASE", phase="begin", steps=1, step_ms=650, span_ms=650),
+        sb("STREAM-BENCH-ARMED", ms=armed_ms),
+        rust_event(
+            f"SD-PHASE cmd_us=19 data_us={data_us} drain_us=2", target="deluge_bsp::sd"
+        ),
+        sb("STREAM-BENCH-LOADED", song="B", ok=True),
+        sb("STREAM-BENCH-DONE", failures=0),
     ]
-    return [PREFIX + l for l in lines]
+    return events
 
 
-def write_run(root: Path, label: str, r: int, lines: list[str]) -> None:
+def write_run(root: Path, label: str, r: int, events: list[dict]) -> None:
     run_dir = root / f"{label}-{r}"
     run_dir.mkdir(parents=True)
-    doc = {"meta": {}, "run": stream_bench.parse_capture(lines)}
+    doc = {"meta": {}, "run": stream_bench.parse_capture(events)}
     (run_dir / "stream-x.json").write_text(json.dumps(doc))
 
 
@@ -69,7 +80,7 @@ class FlattenTests(unittest.TestCase):
         self.assertEqual(m["load1.begin.step_ms"], 650)
         self.assertEqual(m["log.SD-PHASE.data_us"], 4390)
         self.assertEqual(m["log.SD-PHASE.count"], 1)
-        # Logged before song B's LOADED line, after song A's: load 2.
+        # Logged before song B's LOADED event, after song A's: load 2.
         self.assertEqual(m["load2.log.SD-PHASE.data_us"], 4390)
         self.assertNotIn("load1.log.SD-PHASE.data_us", m)
 
@@ -104,7 +115,9 @@ class SummariseTests(unittest.TestCase):
 
     def test_an_incomplete_run_is_not_counted(self) -> None:
         (self.root / "after-4").mkdir()
-        (self.root / "after-4" / "stream-x.rtt").write_text("partial\n")
+        (self.root / "after-4" / "stream-x.events.jsonl").write_text(
+            '{"kind": "text"}\n'
+        )
         md = stream_bench_matrix.summarise(self.root, None, "^armed_ms$")
         self.assertIn("n=3 |", md)
 

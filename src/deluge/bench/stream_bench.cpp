@@ -22,7 +22,6 @@
 #include "deluge_storage_resource.h"
 #include "gui/ui/ui.h"
 #include "harness/streaming_underrun.h"
-#include "io/debug/log.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/streaming_loader.h"
 #include "model/song/song.h"
@@ -33,6 +32,8 @@
 #include "storage/storage_manager.h"
 
 import std.compat;
+import deluge.base.log;
+import deluge.base.site;
 
 using deluge::storage::load::songLoader;
 using deluge::storage::load::SongLoadOutcome;
@@ -45,7 +46,22 @@ Totals g_totals{};
 
 namespace {
 
+using namespace deluge::log::literals;
+using deluge::site::capped;
 using runtime::appLoop;
+
+/// The stream bench's events, which tools/stream_bench.py and tools/audio_timing.py read (tools/device_events.py).
+using sb_log = deluge::log::Channel<"stream_bench", deluge::log::Level::Info>;
+
+/// @p v as a 32-bit field: every count and time the bench reports fits one, as the text lines it replaced did.
+constexpr uint32_t u32(auto v) {
+	return static_cast<uint32_t>(v);
+}
+
+/// A phase's, metric's or load phase's name as an event field.
+constexpr auto name(const char* text) {
+	return capped<24>(text);
+}
 using runtime::Micros;
 using runtime::nowUs;
 
@@ -107,7 +123,7 @@ bool stageTimedOut(const char* what) {
 	if (nowUs() - g.stage_start < kStageTimeout) {
 		return false;
 	}
-	D_PRINTLN("STREAM-BENCH-FAIL %s", what);
+	sb_log::error("STREAM-BENCH-FAIL {what}"_f, what);
 	g.failures++;
 	enter(Stage::Report);
 	g.after_report = Stage::Done;
@@ -155,24 +171,15 @@ void endPhase(Stage next) {
 
 void printHist(const char* metric, const char* unit, uint64_t n, uint64_t total, uint64_t max, const uint32_t* buckets,
                size_t num_buckets) {
-	// Trailing empty buckets are left off, so the line fits the log's buffer.
-	size_t used = num_buckets;
-	while (used > 0 && buckets[used - 1] == 0) {
-		used--;
-	}
-	std::array<char, 160> list{};
-	size_t at = 0;
-	for (size_t i = 0; i < used && at < list.size(); i++) {
-		int written = snprintf(list.data() + at, list.size() - at, i == 0 ? "%lu" : ",%lu",
-		                       static_cast<unsigned long>(buckets[i]));
-		if (written < 0) {
-			break;
+	sb_log::info("STREAM-BENCH-HIST phase={phase} metric={metric} unit={unit} n={n} mean={mean} max={max}"_f,
+	             name(g.phase), name(metric), capped<8>(unit), u32(n), u32(n != 0 ? total / n : 0), u32(max));
+	// Each bucket that counted anything, as an event of its own: the empty ones are left out.
+	for (size_t i = 0; i < num_buckets; i++) {
+		if (buckets[i] != 0) {
+			sb_log::info("STREAM-BENCH-BUCKET phase={phase} metric={metric} i={i} count={count}"_f, name(g.phase),
+			             name(metric), u32(i), buckets[i]);
 		}
-		at += static_cast<size_t>(written);
 	}
-	D_PRINTLN("STREAM-BENCH-HIST phase=%s metric=%s unit=%s n=%lu mean=%lu max=%lu b=%s", g.phase, metric, unit,
-	          static_cast<unsigned long>(n), static_cast<unsigned long>(n != 0 ? total / n : 0),
-	          static_cast<unsigned long>(max), list.data());
 }
 
 void printTraceHist(const char* metric, const DelugeFillTraceHist& h) {
@@ -189,9 +196,8 @@ void printJobs() {
 	std::sort(jobs.begin(), jobs.begin() + count,
 	          [](const runtime::JobStats& a, const runtime::JobStats& b) { return a.maxRun > b.maxRun; });
 	for (size_t i = 0; i < std::min(count, kJobsReported); i++) {
-		D_PRINTLN("STREAM-BENCH-JOB phase=%s name=\"%s\" max_us=%lu runs=%lu", g.phase,
-		          jobs[i].name != nullptr ? jobs[i].name : "?", static_cast<unsigned long>(jobs[i].maxRun),
-		          static_cast<unsigned long>(jobs[i].runs));
+		sb_log::info("STREAM-BENCH-JOB phase={phase} name={name} max_us={max_us} runs={runs}"_f, name(g.phase),
+		             capped<40>(jobs[i].name != nullptr ? jobs[i].name : "?"), u32(jobs[i].maxRun), u32(jobs[i].runs));
 	}
 }
 
@@ -201,13 +207,11 @@ bool printReportLine() {
 	const DelugeResourceStats& r = g.resource;
 	switch (g.line++) {
 	case 0:
-		D_PRINTLN("STREAM-BENCH-PHASE phase=%s ms=%lu underrun_wait=%lu underrun_unassign=%lu depth_mean_x100=%lu "
-		          "depth_max=%lu",
-		          g.phase, static_cast<unsigned long>(g.phase_us / 1000), static_cast<unsigned long>(g.underrun_wait),
-		          static_cast<unsigned long>(g.underrun_unassign),
-		          static_cast<unsigned long>(
-		              r.loader_depth_polls != 0 ? (r.loader_depth_total * 100) / r.loader_depth_polls : 0),
-		          static_cast<unsigned long>(r.loader_depth_max));
+		sb_log::info("STREAM-BENCH-PHASE phase={phase} ms={ms} underrun_wait={underrun_wait} "
+		             "underrun_unassign={underrun_unassign} depth_mean_x100={depth_mean_x100} depth_max={depth_max}"_f,
+		             name(g.phase), u32(g.phase_us / 1000), u32(g.underrun_wait), u32(g.underrun_unassign),
+		             u32(r.loader_depth_polls != 0 ? (r.loader_depth_total * 100) / r.loader_depth_polls : 0),
+		             u32(r.loader_depth_max));
 		return true;
 	case 1:
 		printHist("queue_wait", "frames", r.queue_wait_samples, r.queue_wait_total, r.queue_wait_max,
@@ -251,73 +255,68 @@ bool printReportLine() {
 		printTraceHist("read_data", t.read_data);
 		return true;
 	case 14:
-		D_PRINTLN("STREAM-BENCH-CARD phase=%s meta_sectors=%lu data_calls=%lu data_sectors=%lu", g.phase,
-		          static_cast<unsigned long>(t.read_meta_sectors), static_cast<unsigned long>(t.read_data_calls),
-		          static_cast<unsigned long>(t.read_data_sectors));
-		D_PRINTLN(
-		    "STREAM-BENCH-LOADER phase=%s requests=%lu request_ms=%lu request_max_ms=%lu open_hits=%lu "
-		    "open_hit_ms=%lu open_misses=%lu open_miss_ms=%lu reads=%lu read_ms=%lu other_ms=%lu",
-		    g.phase, static_cast<unsigned long>(t.loader_requests),
-		    static_cast<unsigned long>(t.loader_request_us / 1000),
-		    static_cast<unsigned long>(t.loader_request_max_us / 1000), static_cast<unsigned long>(t.loader_open_hits),
-		    static_cast<unsigned long>(t.loader_open_hit_us / 1000), static_cast<unsigned long>(t.loader_open_misses),
-		    static_cast<unsigned long>(t.loader_open_miss_us / 1000), static_cast<unsigned long>(t.loader_reads),
-		    static_cast<unsigned long>(t.loader_read_us / 1000), static_cast<unsigned long>(t.loader_other_us / 1000));
-		D_PRINTLN("STREAM-BENCH-LOADER-CARD phase=%s open_card_reads=%lu open_card_sectors=%lu", g.phase,
-		          static_cast<unsigned long>(t.loader_open_card_reads),
-		          static_cast<unsigned long>(t.loader_open_card_sectors));
+		sb_log::info("STREAM-BENCH-CARD phase={phase} meta_sectors={meta_sectors} data_calls={data_calls} "
+		             "data_sectors={data_sectors}"_f,
+		             name(g.phase), u32(t.read_meta_sectors), u32(t.read_data_calls), u32(t.read_data_sectors));
+		sb_log::info("STREAM-BENCH-LOADER phase={phase} requests={requests} request_ms={request_ms} "
+		             "request_max_ms={request_max_ms} open_hits={open_hits} open_hit_ms={open_hit_ms} "
+		             "open_misses={open_misses} open_miss_ms={open_miss_ms} reads={reads} read_ms={read_ms} "
+		             "other_ms={other_ms}"_f,
+		             name(g.phase), u32(t.loader_requests), u32(t.loader_request_us / 1000),
+		             u32(t.loader_request_max_us / 1000), u32(t.loader_open_hits), u32(t.loader_open_hit_us / 1000),
+		             u32(t.loader_open_misses), u32(t.loader_open_miss_us / 1000), u32(t.loader_reads),
+		             u32(t.loader_read_us / 1000), u32(t.loader_other_us / 1000));
+		sb_log::info("STREAM-BENCH-LOADER-CARD phase={phase} open_card_reads={open_card_reads} "
+		             "open_card_sectors={open_card_sectors}"_f,
+		             name(g.phase), u32(t.loader_open_card_reads), u32(t.loader_open_card_sectors));
 		return true;
 	case 15:
-		D_PRINTLN("STREAM-BENCH-SCANS phase=%s resident=%lu/%lu ptr=%lu/%lu free=%lu/%lu evict=%lu/%lu", g.phase,
-		          static_cast<unsigned long>(r.scan_resident_calls), static_cast<unsigned long>(r.scan_resident_slots),
-		          static_cast<unsigned long>(r.scan_ptr_calls), static_cast<unsigned long>(r.scan_ptr_slots),
-		          static_cast<unsigned long>(r.scan_free_calls), static_cast<unsigned long>(r.scan_free_slots),
-		          static_cast<unsigned long>(r.scan_evict_calls), static_cast<unsigned long>(r.scan_evict_slots));
+		sb_log::info("STREAM-BENCH-SCANS phase={phase} resident_calls={resident_calls} resident_slots={resident_slots} "
+		             "ptr_calls={ptr_calls} ptr_slots={ptr_slots} free_calls={free_calls} free_slots={free_slots} "
+		             "evict_calls={evict_calls} evict_slots={evict_slots}"_f,
+		             name(g.phase), u32(r.scan_resident_calls), u32(r.scan_resident_slots), u32(r.scan_ptr_calls),
+		             u32(r.scan_ptr_slots), u32(r.scan_free_calls), u32(r.scan_free_slots), u32(r.scan_evict_calls),
+		             u32(r.scan_evict_slots));
 		return true;
 	case 16:
-		D_PRINTLN("STREAM-BENCH-HOLD phase=%s longest_ms=%lu at=%s:%lu", g.phase,
-		          static_cast<unsigned long>(t.longest_fs_hold_us / 1000), t.longest_fs_hold_file,
-		          static_cast<unsigned long>(t.longest_fs_hold_line));
+		sb_log::info("STREAM-BENCH-HOLD phase={phase} longest_ms={longest_ms} file={file} line={line}"_f, name(g.phase),
+		             u32(t.longest_fs_hold_us / 1000), capped<48>(t.longest_fs_hold_file), u32(t.longest_fs_hold_line));
 		return true;
 	case 17:
-		D_PRINTLN("STREAM-BENCH-FS phase=%s long_waits=%lu,%lu,%lu max_us=%lu,%lu,%lu", g.phase,
-		          static_cast<unsigned long>(t.long_fs_waits_by_tier[0]),
-		          static_cast<unsigned long>(t.long_fs_waits_by_tier[1]),
-		          static_cast<unsigned long>(t.long_fs_waits_by_tier[2]),
-		          static_cast<unsigned long>(t.long_fs_wait_max_by_tier[0]),
-		          static_cast<unsigned long>(t.long_fs_wait_max_by_tier[1]),
-		          static_cast<unsigned long>(t.long_fs_wait_max_by_tier[2]));
+		sb_log::info("STREAM-BENCH-FS phase={phase} long_waits_interaction={long_waits_interaction} "
+		             "long_waits_storage={long_waits_storage} long_waits_audio={long_waits_audio} "
+		             "max_us_interaction={max_us_interaction} max_us_storage={max_us_storage} "
+		             "max_us_audio={max_us_audio}"_f,
+		             name(g.phase), u32(t.long_fs_waits_by_tier[0]), u32(t.long_fs_waits_by_tier[1]),
+		             u32(t.long_fs_waits_by_tier[2]), u32(t.long_fs_wait_max_by_tier[0]),
+		             u32(t.long_fs_wait_max_by_tier[1]), u32(t.long_fs_wait_max_by_tier[2]));
 		return true;
 	case 18:
 		printJobs();
 		return true;
 	case 19:
-		D_PRINTLN("STREAM-BENCH-RENDER phase=%s voice_render_kcyc=%lu sound_patch_kcyc=%lu "
-		          "voice_note_on_kcyc=%lu voice_blocks=%lu sound_blocks=%lu note_ons=%lu culled_voices=%lu "
-		          "direness_max=%ld stolen_voices=%lu players_kcyc=%lu",
-		          g.phase, static_cast<unsigned long>(g.render.voice_render / 1000),
-		          static_cast<unsigned long>(g.render.sound_patch / 1000),
-		          static_cast<unsigned long>(g.render.voice_note_on / 1000),
-		          static_cast<unsigned long>(g.render.voice_blocks), static_cast<unsigned long>(g.render.sound_blocks),
-		          static_cast<unsigned long>(g.render.note_ons), static_cast<unsigned long>(g.render.culled_voices),
-		          static_cast<long>(g.render.direness_max), static_cast<unsigned long>(g.render.stolen_voices),
-		          static_cast<unsigned long>(g.render.players / 1000));
+		sb_log::info("STREAM-BENCH-RENDER phase={phase} voice_render_kcyc={voice_render_kcyc} "
+		             "sound_patch_kcyc={sound_patch_kcyc} voice_note_on_kcyc={voice_note_on_kcyc} "
+		             "voice_blocks={voice_blocks} sound_blocks={sound_blocks} note_ons={note_ons} "
+		             "culled_voices={culled_voices} direness_max={direness_max} stolen_voices={stolen_voices} "
+		             "players_kcyc={players_kcyc}"_f,
+		             name(g.phase), u32(g.render.voice_render / 1000), u32(g.render.sound_patch / 1000),
+		             u32(g.render.voice_note_on / 1000), u32(g.render.voice_blocks), u32(g.render.sound_blocks),
+		             u32(g.render.note_ons), u32(g.render.culled_voices), static_cast<int32_t>(g.render.direness_max),
+		             u32(g.render.stolen_voices), u32(g.render.players / 1000));
 		return true;
 	case 20: {
 		const auto& r = g.render;
-		auto perBlock = [&](size_t k) -> unsigned long {
-			return r.voice_frames_by_kind[k] == 0
-			           ? 0UL
-					   : static_cast<unsigned long>(r.voice_render_by_kind[k] * 128 / r.voice_frames_by_kind[k]);
+		auto perBlock = [&](size_t k) -> uint32_t {
+			return r.voice_frames_by_kind[k] == 0 ? 0
+			                                      : u32(r.voice_render_by_kind[k] * 128 / r.voice_frames_by_kind[k]);
 		};
-		D_PRINTLN("STREAM-BENCH-VOICEKIND phase=%s osc_cpb=%lu sample_cpb=%lu fm_cpb=%lu ringmod_cpb=%lu "
-		          "osc_vf=%lu sample_vf=%lu fm_vf=%lu ringmod_vf=%lu note_on_cyc=%lu",
-		          g.phase, perBlock(0), perBlock(1), perBlock(2), perBlock(3),
-		          static_cast<unsigned long>(r.voice_frames_by_kind[0]),
-		          static_cast<unsigned long>(r.voice_frames_by_kind[1]),
-		          static_cast<unsigned long>(r.voice_frames_by_kind[2]),
-		          static_cast<unsigned long>(r.voice_frames_by_kind[3]),
-		          static_cast<unsigned long>(r.note_ons == 0 ? 0 : r.voice_note_on / r.note_ons));
+		sb_log::info("STREAM-BENCH-VOICEKIND phase={phase} osc_cpb={osc_cpb} sample_cpb={sample_cpb} fm_cpb={fm_cpb} "
+		             "ringmod_cpb={ringmod_cpb} osc_vf={osc_vf} sample_vf={sample_vf} fm_vf={fm_vf} "
+		             "ringmod_vf={ringmod_vf} note_on_cyc={note_on_cyc}"_f,
+		             name(g.phase), perBlock(0), perBlock(1), perBlock(2), perBlock(3), u32(r.voice_frames_by_kind[0]),
+		             u32(r.voice_frames_by_kind[1]), u32(r.voice_frames_by_kind[2]), u32(r.voice_frames_by_kind[3]),
+		             u32(r.note_ons == 0 ? 0 : r.voice_note_on / r.note_ons));
 		return true;
 	}
 	default:
@@ -343,9 +342,8 @@ void printLoadPhases() {
 	for (size_t i = 0; i < g_loadPhases.size(); i++) {
 		const LoadPhaseTime& t = g_loadPhases[i];
 		if (t.steps != 0) {
-			D_PRINTLN("STREAM-BENCH-LOADPHASE phase=%s steps=%lu step_ms=%lu span_ms=%lu", kLoadPhaseNames[i],
-			          static_cast<unsigned long>(t.steps), static_cast<unsigned long>(t.step_us / 1000),
-			          static_cast<unsigned long>((t.last - t.first) / 1000));
+			sb_log::info("STREAM-BENCH-LOADPHASE phase={phase} steps={steps} step_ms={step_ms} span_ms={span_ms}"_f,
+			             name(kLoadPhaseNames[i]), u32(t.steps), u32(t.step_us / 1000), u32((t.last - t.first) / 1000));
 		}
 	}
 	g_loadPhases = {};
@@ -365,12 +363,13 @@ std::string_view expectedName(std::string_view path) {
 /// Reports the load that just finished, and fails the run unless it loaded the song at @p path.
 void reportLoaded(const char* path) {
 	const char* got = currentSong->project.metadata.name.c_str();
-	D_PRINTLN("STREAM-BENCH-LOADED song=%s ok=%d", got, g.load_ok ? 1 : 0);
+	sb_log::info("STREAM-BENCH-LOADED song={song} ok={ok}"_f, capped<64>(got), g.load_ok);
 	if (!g.load_ok) {
 		g.failures++;
 	}
 	else if (expectedName(path) != std::string_view{got}) {
-		D_PRINTLN("STREAM-BENCH-FAIL asked for %s, the browser loaded %s", path, got);
+		sb_log::error("STREAM-BENCH-FAIL asked for {asked}, the browser loaded {got}"_f, capped<56>(path),
+		              capped<56>(got));
 		g.failures++;
 	}
 }
@@ -398,8 +397,8 @@ void step() {
 	switch (g.stage) {
 	case Stage::Settle:
 		if (isCardReady() && !songLoader.loadInFlight() && nowUs() >= kSettle) {
-			D_PRINTLN("STREAM-BENCH-BEGIN first=\"%s\" second=\"%s\"", DELUGE_STREAM_BENCH_SONG_A,
-			          DELUGE_STREAM_BENCH_SONG_B);
+			sb_log::info("STREAM-BENCH-BEGIN first={first} second={second}"_f, capped<56>(DELUGE_STREAM_BENCH_SONG_A),
+			             capped<56>(DELUGE_STREAM_BENCH_SONG_B));
 			openLoad(DELUGE_STREAM_BENCH_SONG_A);
 			enter(Stage::OpenFirst);
 		}
@@ -435,7 +434,7 @@ void step() {
 			return;
 		}
 		if (!playbackHandler.isEitherClockActive()) {
-			D_PRINTLN("STREAM-BENCH-FAIL playback stopped during the steady phase");
+			sb_log::error("STREAM-BENCH-FAIL playback stopped during the steady phase"_f);
 			g.failures++;
 		}
 		if (nowUs() - g.stage_start >= kSteady) {
@@ -460,7 +459,7 @@ void step() {
 		// While playing, a load that has its essential samples arms a song swap for the end of the current loop and
 		// loads the rest meanwhile; it completes only once the swap happens. The arm is the end of the load proper.
 		if (currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
-			D_PRINTLN("STREAM-BENCH-ARMED ms=%lu", static_cast<unsigned long>((nowUs() - g.stage_start) / 1000));
+			sb_log::info("STREAM-BENCH-ARMED ms={ms}"_f, u32((nowUs() - g.stage_start) / 1000));
 			printLoadPhases();
 			enter(Stage::AfterLoad);
 			return;
@@ -483,7 +482,7 @@ void step() {
 				if (playbackHandler.isEitherClockActive()) {
 					playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 				}
-				D_PRINTLN("STREAM-BENCH-DONE failures=%d", static_cast<int>(g.failures));
+				sb_log::info("STREAM-BENCH-DONE failures={failures}"_f, u32(g.failures));
 			}
 			enter(g.after_report);
 		}
@@ -496,13 +495,13 @@ void step() {
 } // namespace
 
 void noteLoadStage(uint64_t parse_us) {
-	D_PRINTLN("LOAD-STAGE parse_ms=%lu", static_cast<unsigned long>(parse_us / 1000));
+	sb_log::info("LOAD-STAGE parse_ms={parse_ms}"_f, u32(parse_us / 1000));
 }
 
 void noteLoadBegin(uint64_t teardown_us, uint64_t construct_us, uint64_t read_us, uint64_t claim_us) {
-	D_PRINTLN("LOAD-BEGIN teardown_ms=%lu construct_ms=%lu read_ms=%lu claim_ms=%lu",
-	          static_cast<unsigned long>(teardown_us / 1000), static_cast<unsigned long>(construct_us / 1000),
-	          static_cast<unsigned long>(read_us / 1000), static_cast<unsigned long>(claim_us / 1000));
+	sb_log::info("LOAD-BEGIN teardown_ms={teardown_ms} construct_ms={construct_ms} read_ms={read_ms} "
+	             "claim_ms={claim_ms}"_f,
+	             u32(teardown_us / 1000), u32(construct_us / 1000), u32(read_us / 1000), u32(claim_us / 1000));
 }
 
 void noteLoadStep(int phase, uint64_t us, int32_t bound, int32_t empty, int32_t in_flight) {
@@ -519,10 +518,10 @@ void noteLoadStep(int phase, uint64_t us, int32_t bound, int32_t empty, int32_t 
 	if (us < 50'000) {
 		return;
 	}
-	const char* name = phase >= 0 && static_cast<size_t>(phase) < kLoadPhaseNames.size() ? kLoadPhaseNames[phase] : "?";
-	D_PRINTLN("STREAM-BENCH-LOADSTEP phase=%s ms=%lu bound=%d empty=%d in_flight=%d", name,
-	          static_cast<unsigned long>(us / 1000), static_cast<int>(bound), static_cast<int>(empty),
-	          static_cast<int>(in_flight));
+	const char* phase_name =
+	    phase >= 0 && static_cast<size_t>(phase) < kLoadPhaseNames.size() ? kLoadPhaseNames[phase] : "?";
+	sb_log::info("STREAM-BENCH-LOADSTEP phase={phase} ms={ms} bound={bound} empty={empty} in_flight={in_flight}"_f,
+	             name(phase_name), u32(us / 1000), bound, empty, in_flight);
 }
 
 namespace {
@@ -535,33 +534,31 @@ void noteWalkPart(WalkPart part, uint64_t us) {
 
 void noteWalkEnd(uint64_t us, int32_t demands) {
 	if (us >= 20'000) {
-		D_PRINTLN("STREAM-BENCH-WALK ms=%lu demands=%d in_flight_acquire_ms=%lu candidates_key_ms=%lu collect_ms=%lu",
-		          static_cast<unsigned long>(us / 1000), static_cast<int>(demands),
-		          static_cast<unsigned long>(g_walkParts[0] / 1000), static_cast<unsigned long>(g_walkParts[1] / 1000),
-		          static_cast<unsigned long>(g_walkParts[2] / 1000));
+		sb_log::info("STREAM-BENCH-WALK ms={ms} demands={demands} in_flight_acquire_ms={in_flight_acquire_ms} "
+		             "candidates_key_ms={candidates_key_ms} collect_ms={collect_ms}"_f,
+		             u32(us / 1000), demands, u32(g_walkParts[0] / 1000), u32(g_walkParts[1] / 1000),
+		             u32(g_walkParts[2] / 1000));
 	}
 	g_walkParts.fill(0);
 }
 
 void noteRelease(int32_t released, uint64_t us) {
-	D_PRINTLN("STREAM-BENCH-RELEASE released=%d ms=%lu", static_cast<int>(released),
-	          static_cast<unsigned long>(us / 1000));
+	sb_log::info("STREAM-BENCH-RELEASE released={released} ms={ms}"_f, released, u32(us / 1000));
 }
 
 void noteLoadPart(const char* what, uint64_t us) {
 	if (us < 20'000) {
 		return;
 	}
-	D_PRINTLN("STREAM-BENCH-LOADPART what=\"%s\" ms=%lu", what, static_cast<unsigned long>(us / 1000));
+	sb_log::info("STREAM-BENCH-LOADPART what={what} ms={ms}"_f, capped<48>(what), u32(us / 1000));
 }
 
 void noteBind(const char* path, uint64_t acquire_us, uint64_t set_us, int instruction) {
 	if (acquire_us + set_us < 20'000) {
 		return;
 	}
-	D_PRINTLN("STREAM-BENCH-BIND acquire_ms=%lu set_ms=%lu instruction=%d path=%s",
-	          static_cast<unsigned long>(acquire_us / 1000), static_cast<unsigned long>(set_us / 1000), instruction,
-	          path);
+	sb_log::info("STREAM-BENCH-BIND acquire_ms={acquire_ms} set_ms={set_ms} instruction={instruction} path={path}"_f,
+	             u32(acquire_us / 1000), u32(set_us / 1000), static_cast<int32_t>(instruction), capped<64>(path));
 }
 
 void noteSampleBuild(const char* path, uint64_t begin_us, uint64_t bind_us, uint64_t geometry_us, uint64_t finish_us,
@@ -569,10 +566,10 @@ void noteSampleBuild(const char* path, uint64_t begin_us, uint64_t bind_us, uint
 	if (begin_us + bind_us + geometry_us + finish_us < 20'000) {
 		return;
 	}
-	D_PRINTLN("STREAM-BENCH-BUILD begin_ms=%lu bind_ms=%lu geometry_ms=%lu finish_ms=%lu kib=%lu path=%s",
-	          static_cast<unsigned long>(begin_us / 1000), static_cast<unsigned long>(bind_us / 1000),
-	          static_cast<unsigned long>(geometry_us / 1000), static_cast<unsigned long>(finish_us / 1000),
-	          static_cast<unsigned long>(size_bytes / 1024), path);
+	sb_log::info("STREAM-BENCH-BUILD begin_ms={begin_ms} bind_ms={bind_ms} geometry_ms={geometry_ms} "
+	             "finish_ms={finish_ms} kib={kib} path={path}"_f,
+	             u32(begin_us / 1000), u32(bind_us / 1000), u32(geometry_us / 1000), u32(finish_us / 1000),
+	             u32(size_bytes / 1024), capped<64>(path));
 }
 
 void registerStreamBench() {

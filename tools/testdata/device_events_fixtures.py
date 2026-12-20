@@ -61,3 +61,29 @@ def text_event(text: str, t: float = 0.0) -> dict:
 def panic_event(message: str, t: float = 0.0) -> dict:
     """A panic's event."""
     return {"t": t, "kind": "panic", "text": message, "display": f"PANIC: {message}"}
+
+
+def sb(name: str, /, t: float = 0.0, level: str = "info", **fields) -> dict:
+    """A stream bench event (channel stream_bench)."""
+    return log_event(name, t=t, level=level, channel="stream_bench", **fields)
+
+
+def hist(
+    phase: str, metric: str, unit: str, n: int, mean: int, max: int, buckets: list[int]
+) -> list[dict]:
+    """A stream bench histogram as the device reports it: its STREAM-BENCH-HIST, then a STREAM-BENCH-BUCKET for each
+    bucket that counted anything."""
+    head = sb(
+        "STREAM-BENCH-HIST",
+        phase=phase,
+        metric=metric,
+        unit=unit,
+        n=n,
+        mean=mean,
+        max=max,
+    )
+    return [head] + [
+        sb("STREAM-BENCH-BUCKET", phase=phase, metric=metric, i=i, count=c)
+        for i, c in enumerate(buckets)
+        if c
+    ]
