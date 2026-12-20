@@ -761,6 +761,18 @@ std::vector<LedgerCase> cases() {
 	};
 	fix("rename",
 	    {renamed(false), rename_cancel(false), kit_out(false), renamed(true), rename_cancel(true), kit_out(true)});
+	// LEARN on an audio track's audition pad opens the ported audio input selector, the context-menu scene, which the
+	// arranger pushes on its own stack, where the frozen frames hold legacy's `AudioInputSelector` UI: an oracle gap,
+	// the arranger staying the current UI under it.
+	const auto selector = [](bool playing) {
+		return Fix{.q = "oracle gap", .playing = playing, .from = 2, .to = 6, .was = "ui=? ", .now = "ui=a "};
+	};
+	// The selector's turn is a menu's setting write, an undo step here (P5-5 2a), where main's wrote none.
+	const auto input_step = [](bool playing) {
+		return Fix{
+		    .q = "P5-5 2a", .playing = playing, .from = 5, .to = 8, .was = "undo=0 last=-", .now = "undo=1 last=32"};
+	};
+	fix("learn_audio_selector", {selector(false), selector(true), input_step(false), input_step(true)});
 	// The last touched track is the track itself, wherever the song's order puts it: the kit, touched at the second
 	// place, holds the third once a track is made at the first; touched at the third, it holds the second once the
 	// track at the first is deleted.

@@ -4,7 +4,7 @@
 #
 # This is the sixth `DescriptorId` and the only one that uses all three optional `Descriptor`
 # hooks (`initial`, `on_move`, `footer`), so it is the one worth driving: `initial_audio_source`
-# picks the row from `AudioOutput::inputChannel` (`gui/context_menu/audio_input_selector.cpp`
+# picks the row from `AudioOutput::inputChannel` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`
 # setupAndCheckAvailability), and `on_move_audio_source` (`AudioInputSelector::selectEncoderAction`) runs on
 # every turn.
 #

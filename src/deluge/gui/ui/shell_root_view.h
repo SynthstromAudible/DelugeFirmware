@@ -628,6 +628,15 @@ public:
 		const uint32_t now = rt.nowMs();
 		// The notices are this view's shell's while it is the current UI; one raised under a legacy UI over it waits.
 		rt.tick(now, this);
+		// A scene the view's own scene pushed over itself (a context menu) leaves the view's pads to legacy's walk, as
+		// a menu the host opens over the view does: what the scene redrew under it goes out through this view's
+		// renders.
+		using deluge::ui::shell::holds;
+		using deluge::ui::shell::PadRegions;
+		if (const PadRegions redrawn = rt.surfaces().take_root_redraws(); redrawn != PadRegions::None) {
+			uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
+			                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
+		}
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		if (legacyAnimating()) {

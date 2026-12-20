@@ -20,7 +20,7 @@
 // clang-format on
 ///
 /// Every one of those five statements names a symbol in `gui/views/`, `gui/ui/` or
-/// `gui/context_menu/`. `src/ui/scenes` may not include any of them (`scenes-includes-outside`,
+/// `origin/main:src/deluge/gui/context_menu/`. `src/ui/scenes` may not include any of them (`scenes-includes-outside`,
 /// `scripts/check_layer_rules.py`), and that is not an accident of the checker -- it is the whole
 /// reason this seam exists. Two of the five (`song_midi_learn`, `configure_song_macros`) open
 /// legacy `ContextMenu` subclasses the port does not have, so even `pending_scene` could not

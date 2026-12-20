@@ -185,7 +185,7 @@ void popup_text(OledFrame& f, std::string_view text_view, PopupStyle style) {
 
 namespace {
 
-// `ContextMenu::renderOLED`'s literals (`gui/context_menu/context_menu.cpp`). The four "inset"
+// `ContextMenu::renderOLED`'s literals (`origin/main:src/deluge/gui/context_menu/context_menu.cpp`). The four "inset"
 // numbers are all `OLED_MAIN_WIDTH_PIXELS - n` in legacy and are applied to the *panel* width
 // here, so a wider panel widens the window's furniture with it rather than leaving it hanging.
 constexpr int32_t kOptionWindowW = 100;
@@ -291,10 +291,10 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
 		}
 	}
 
-	// `AudioInputSelector::renderOLED` (`audio_input_selector.cpp`) calls the base renderer
-	// and *then* draws this line, so it is drawn last here too -- ordering, not "different rows", is
-	// what makes it safe, and matching legacy's ordering is what stops that from mattering. An L
-	// arrow from the option above points at the footer, which is indented past it.
+	// `AudioInputSelector::renderOLED` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`) calls the
+	// base renderer and *then* draws this line, so it is drawn last here too -- ordering, not "different rows", is what
+	// makes it safe, and matching legacy's ordering is what stops that from mattering. An L arrow from the option above
+	// points at the footer, which is indented past it.
 	if (!footer.empty() && footer_style == OptionFooter::Plain) {
 		// `ConfigureSongMacros::renderOLED`'s tail: the same row, no arrow, the heading's column, no scroller.
 		const int32_t footer_y = p.y + min_y + kOptionFooterDy + line_h;

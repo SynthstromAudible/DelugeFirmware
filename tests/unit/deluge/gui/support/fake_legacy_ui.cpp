@@ -462,8 +462,8 @@ bool menuLearnMode() {
 }
 
 // `gui/ui/shell_action_dispatch.cpp`'s share, on the terms of the one above: the real one
-// reads `deluge::ui::scenes::menu_scene()` and its seven arms name `performanceView`, `audioClipView`,
-// `stemExport`, two `gui/context_menu/` singletons, `soundEditor` and
+// reads `deluge::ui::scenes::menu_scene()` and its arms name `performanceView`, `audioClipView`,
+// `stemExport`, `soundEditor` and
 // `hid::display::Screensaver` -- the `deluge_ui_scenes` and legacy-view closures this suite never
 // builds. The counter and the callback are what let
 // `tests/unit/deluge/gui/shell_action_dispatch_spec.cpp` ask the only questions that live on this side of that seam:

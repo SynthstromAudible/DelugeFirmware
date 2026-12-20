@@ -27,13 +27,14 @@
 #include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/guest_scenes.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
@@ -56,14 +57,16 @@
 #include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
-#include "processing/audio_output.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/outcome.h"
@@ -178,6 +181,26 @@ constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCO
 	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 }
 
+/// @brief The audio input selector opened over the root for @p output's track, the rows of the root that do not show
+///        it greyed (`AudioInputSelector`, which the arranger's learn arm opened).
+/// @return Whether it opened.
+bool open_audio_input_menu(::Output& output) {
+	const std::optional<uint32_t> id = output.id();
+	if (!id || output.type != OutputType::AUDIO) {
+		return false;
+	}
+	namespace cm = deluge::ui::scenes::context_menu;
+	deluge::ui::scenes::menu::MenuContext ctx{};
+	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.model = &currentSong->project;
+	ctx.is_audio_clip = true;
+	ctx.addresses.track = deluge::project::TrackAddress{.output_id = *id};
+	cm::context_menu_scene().open(ctx);
+	cm::context_menu_scene().grey_rows(getRootUI()->getGreyedOutRowsNotRepresentingOutput(&output));
+	return deluge::gui::shell_host::open_guest_scene(
+	    {.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(cm::DescriptorId::AudioSource)});
+}
+
 /// @brief An audition pad of row @p y under MIDI learn: an instrument's input learns from the pad, an audio track's
 ///        press opens its input's choice instead.
 void learn_audition_pad(int32_t y, int32_t velocity) {
@@ -194,9 +217,7 @@ void learn_audition_pad(int32_t y, int32_t velocity) {
 	}
 	if (velocity != 0) {
 		deluge::gui::ui::sharedMidiLearn().end();
-		deluge::gui::context_menu::audioInputSelector.audioOutput = static_cast<AudioOutput*>(output);
-		deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
-		openUI(&deluge::gui::context_menu::audioInputSelector);
+		(void)open_audio_input_menu(*output);
 	}
 }
 

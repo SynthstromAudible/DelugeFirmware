@@ -1,0 +1,8 @@
+start 0 offset 1: channel 1 recording_from none default 1 option 1 scroll 0
+start 1 offset 1: channel 2 recording_from none default 2 option 2 scroll 1
+start 1 offset -1: channel 0 recording_from none default 0 option 0 scroll 0
+start 0 offset -1: channel 0 recording_from none default 0 option 0 scroll 0
+start 7 offset 1: channel 8 recording_from none default 8 option 8 scroll 8
+start 8 offset -1: channel 7 recording_from none default 7 option 7 scroll 7
+start 8 offset 1: channel 8 recording_from none default 8 option 8 scroll 8
+start 6 offset 2: channel 8 recording_from none default 8 option 8 scroll 8

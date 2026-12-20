@@ -47,8 +47,8 @@ NON_UI = (
 
 # The `scenes-no-root-ui` row's alternatives, named rather than inlined so `--audit-symbols` can
 # check that each one is a symbol the source actually has. Every entry below was taken from an
-# `extern <T> <name>;` declaration in `src/deluge/gui/views/*.h`, `src/deluge/gui/ui/**/*.h` or
-# `src/deluge/gui/context_menu/*.h` whose type is a `UI` subclass -- i.e. from the declarations,
+# `extern <T> <name>;` declaration in `src/deluge/gui/views/*.h` or `src/deluge/gui/ui/**/*.h`
+# whose type is a `UI` subclass -- i.e. from the declarations,
 # not from memory.
 #
 # The legacy `View` global has a row of its own, `no-view-global`, which matches its declaration rather than the
@@ -1197,6 +1197,20 @@ RULES = [
         ("src/**",),
         "symbol",
         r"\bsession(DrawTempo|DrawRootNoteAndScale|ShowRootNoteAndScale|DisplayPotentialTempoChange)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-context-menu",
+        ("src/**",),
+        "symbol",
+        r"\b(audioInputSelector|AudioInputSelector|deluge::gui::ContextMenu)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        "gui-gaps-context-menu",
+        ("tests/**",),
+        "symbol",
+        r"\b(audioInputSelector|AudioInputSelector|deluge::gui::ContextMenu)\b",
         "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (

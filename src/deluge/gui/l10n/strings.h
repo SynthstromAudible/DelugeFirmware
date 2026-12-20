@@ -128,7 +128,7 @@ enum class String : size_t {
 	STRING_FOR_LOAD_PRESET,
 	STRING_FOR_OVERWRITE_QMARK,
 
-	// gui/context_menu/audio_input_selector.cpp
+	// origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp
 	STRING_FOR_LEFT_INPUT,
 	STRING_FOR_RIGHT_INPUT,
 	STRING_FOR_STEREO_INPUT,
@@ -143,7 +143,7 @@ enum class String : size_t {
 	STRING_FOR_MIX_POST_FX,
 	STRING_FOR_TRACK,
 
-	// gui/context_menu/clip_settings/launch_style.cpp
+	// origin/main:src/deluge/gui/context_menu/clip_settings/launch_style.cpp
 	STRING_FOR_DEFAULT_LAUNCH,
 	STRING_FOR_FILL_LAUNCH,
 	STRING_FOR_ONCE_LAUNCH,
@@ -152,7 +152,7 @@ enum class String : size_t {
 	STRING_FOR_LOAD_ALL,
 	STRING_FOR_SLICE,
 
-	// gui/context_menu/sample_browser/synth.cpp
+	// origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp
 	STRING_FOR_MULTISAMPLES,
 	STRING_FOR_BASIC,
 	STRING_FOR_SINGLE_CYCLE,

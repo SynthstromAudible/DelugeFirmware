@@ -133,8 +133,6 @@ public:
 	virtual void into_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start) = 0;
 	/// @brief The rename scene on @p track's name (its `Output` target), the context built on the host.
 	virtual void open_track_name(project::TrackId track) = 0;
-	/// @brief The audio input's choice opened on audio track @p track, as MIDI learn on its audition pad opens it.
-	virtual void open_audio_input(project::TrackId track) = 0;
 	/// @brief The running stem export's cancel offered, as BACK offers it.
 	virtual void open_stem_export_cancel() = 0;
 };

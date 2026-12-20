@@ -824,9 +824,6 @@ struct RecordingRootViews final : RootViews {
 	void open_track_name(deluge::project::TrackId track) override {
 		calls.push_back(std::format("track name {}", std::to_underlying(track)));
 	}
-	void open_audio_input(deluge::project::TrackId track) override {
-		calls.push_back(std::format("audio input {}", std::to_underlying(track)));
-	}
 	void open_stem_export_cancel() override { calls.push_back("stem export cancel"); }
 	/// @brief What `clip_shortcut_overview` answers: pad (x, y) is (x * 16, y * 32, 7), so every pad differs.
 	void clip_shortcut_overview(deluge::ui::scenes::bind::OverviewPads& pads) override {

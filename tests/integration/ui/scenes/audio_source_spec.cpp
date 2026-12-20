@@ -1,26 +1,19 @@
 /// @file
-/// @brief The sixth context-menu descriptor -- the audio-source selector -- against the real legacy
-///        `context_menu::audioInputSelector`.
+/// @brief The sixth context-menu descriptor -- the audio-source selector -- against main's
+///        `AudioInputSelector` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`).
 ///
 /// This is the descriptor that made `Descriptor` grow three hooks (`initial_option`, `on_move`,
-/// `footer`), so the spec is shaped around proving each of them against the legacy override it
+/// `footer`), so the spec is shaped around proving each of them against main's override it
 /// ports, and around proving that the five reset descriptors did **not** change: they are checked
 /// hook-by-hook in `context_menu_scene_spec.cpp`'s descriptor group (all three null on all five) and
 /// end-to-end by that spec's `cm_actions` group, which drives four of the five factory resets
-/// against a witness. Both were re-run against this table; neither needed an edit beyond the count.
+/// against a witness.
 ///
-/// Every comparison below drives **both** sides from the same sentinel state:
-///
-///   1. write `audioOutput->inputChannel` (and, where it matters, the recording-from output),
-///   2. run legacy (`setupAndCheckAvailability` / `selectEncoderAction` / `renderOLED`) and record,
-///   3. write the same sentinel again,
-///   4. drive the port through a real `Shell` and the real input path,
-///
-/// then compare. That matters more here than anywhere else in this spec, because legacy and the port
-/// address the *same* `AudioOutput` -- a comparison that forgot step 3 would be reading legacy's own
-/// answer back.
+/// Main's answers -- its options and heading, the option it opens on, what each turn writes, and its panel -- are
+/// goldens under `tests/golden/ui/scenes/audio_source/`, recorded from that selector driven from the same sentinel
+/// state each example here starts from (`seed`). Each example drives the port through a real `Shell` and the real
+/// input path and compares against them.
 
-#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/language.h"
@@ -48,9 +41,7 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/context_menu/audio_input_selector.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/oled.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 
@@ -58,7 +49,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/style.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include <array>
 #include <cstddef>
@@ -112,7 +102,7 @@ constexpr uint8_t kSelectEncButtonX = 4, kSelectEncButtonY = 3;
 
 constexpr const Node* kRoots[] = {&nodes::root_audio_clip};
 
-/// `AudioInputSelector::Value`'s order (`gui/context_menu/audio_input_selector.cpp`),
+/// `AudioInputSelector::Value`'s order (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`),
 /// transcribed here so the spec names rows by meaning rather than by number.
 enum : uint8_t { kOff = 0, kLeft, kRight, kStereo, kBalanced, kUsb, kMaster, kOutput, kTrack, kOptionCount };
 
@@ -237,6 +227,17 @@ struct SourceGuard {
 	}
 };
 
+/// @brief @p w as one line of a golden: the recorded output named by its id, not its address.
+std::string witness_line(const SourceWitness& w) {
+	std::string from = "none";
+	if (w.recording_from != nullptr) {
+		const auto id = w.recording_from->id();
+		from = id ? std::to_string(*id) : "unnamed";
+	}
+	return std::format("channel {} recording_from {} default {} option {} scroll {}\n", std::to_underlying(w.channel),
+	                   from, std::to_underlying(w.song_default), w.option, w.scroll);
+}
+
 /// @brief Put @p out into a known state, the sentinel every comparison starts from.
 void seed(AudioOutput* out, AudioInputChannel channel, Output* from) {
 	{
@@ -245,11 +246,6 @@ void seed(AudioOutput* out, AudioInputChannel channel, Output* from) {
 		out->setOutputRecordingFrom(from);
 	}
 	defaultAudioOutputInputChannel = AudioInputChannel::UNSET;
-}
-
-std::string legacy_panel_pbm() {
-	const auto& canvas = deluge::hid::display::OLED::main;
-	return page_major_to_pbm(canvas.bytes().data(), OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
 }
 
 /// @brief Drop the five bezel rows the port's root frame cannot ink, from both sides
@@ -284,39 +280,27 @@ const std::array<AudioInputChannel, 10> kAllChannels{
 
 // clang-format off
 describe audio_source_table("scenes::context_menu the audio-source descriptor", $ {
-	it("offers exactly the options the real legacy AudioInputSelector offers, in its order", _ {
+	it("offers the options main's audio input selector offers, in its order", _ {
+		// Recorded from main's `AudioInputSelector::getOptions` (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`).
 		select_language();
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		SourceGuard guard{f.output};
-
-		// Legacy is driven: `getOptions()` is a real call on the shipped singleton.
-		deluge::gui::context_menu::audioInputSelector.audioOutput = f.output;
-		const std::span<const char*> legacy =
-		    deluge::gui::context_menu::audioInputSelector.getOptions();
-		std::vector<std::string> legacy_names;
-		for (const char* v : legacy) {
-			legacy_names.emplace_back(v);
-		}
-
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
-		std::vector<std::string> port_names;
+		std::string names;
 		for (const String id : d.options) {
 			deluge::ui::shell::TextScratch scratch;
-			port_names.emplace_back(deluge_profile().text_or_digits(std::to_underlying(id), scratch));
+			names += std::string(deluge_profile().text_or_digits(std::to_underlying(id), scratch)) + "\n";
 		}
-		expect(port_names).to_equal(legacy_names);
 		expect(static_cast<int>(d.options.size())).to_equal(kOptionCount);
+		expect_golden(self, "ui/scenes/audio_source/options.txt", names);
 	});
 
-	it("carries the legacy heading, and all three of the new hooks", _ {
+	it("carries main's heading, and all three of the new hooks", _ {
+		// The heading recorded from main's `AudioInputSelector::getTitle`.
 		select_language();
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		deluge::gui::context_menu::audioInputSelector.audioOutput = f.output;
 		const Descriptor& d = cm::descriptor(DescriptorId::AudioSource);
 
 		deluge::ui::shell::TextScratch scratch;
-		expect(std::string(deluge_profile().text_or_digits(std::to_underlying(d.title), scratch)))
-		    .to_equal(std::string(deluge::gui::context_menu::audioInputSelector.getTitle()));
+		expect_golden(self, "ui/scenes/audio_source/title.txt",
+		              std::string(deluge_profile().text_or_digits(std::to_underlying(d.title), scratch)) + "\n");
 
 		// The three this descriptor needs. Asserted present here and
 		// asserted *absent* on all five resets in `context_menu_scene_spec.cpp`, so "the extension
@@ -354,27 +338,21 @@ describe audio_source_table("scenes::context_menu the audio-source descriptor", 
 });
 
 describe audio_source_seed("scenes::context_menu the audio-source descriptor: opening", $ {
-	it("opens on the option legacy's setupAndCheckAvailability opens on, for every channel", _ {
+	it("opens on the option main's setupAndCheckAvailability opens on, for every channel", _ {
+		// Recorded from main's `AudioInputSelector::setupAndCheckAvailability`, from the same sentinel.
 		select_language();
+		std::string opened;
 		for (const AudioInputChannel channel : kAllChannels) {
 			Rig r;
 			SourceGuard guard{r.song.output};
-
-			// --- legacy, driven from the sentinel
-			seed(r.song.output, channel, nullptr);
-			deluge::gui::context_menu::audioInputSelector.audioOutput = r.song.output;
-			(void)deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
-			const int32_t legacy_option = deluge::gui::context_menu::audioInputSelector.currentOption;
-			const int32_t legacy_scroll = deluge::gui::context_menu::audioInputSelector.scrollPos;
-
-			// --- port, same sentinel, through a real scene entry
 			seed(r.song.output, channel, nullptr);
 			r.open_selector();
 			r.shell.tick(5);
-
-			expect(static_cast<int>(cm::context_menu_scene().selection().option)).to_equal(legacy_option);
-			expect(static_cast<int>(cm::context_menu_scene().selection().scroll)).to_equal(legacy_scroll);
+			opened += std::format("channel {} option {} scroll {}\n", std::to_underlying(channel),
+			                      static_cast<int>(cm::context_menu_scene().selection().option),
+			                      static_cast<int>(cm::context_menu_scene().selection().scroll));
 		}
+		expect_golden(self, "ui/scenes/audio_source/opening.txt", opened);
 	});
 
 	it("actually distinguishes the channels, so the loop above is not vacuous", _ {
@@ -397,7 +375,8 @@ describe audio_source_seed("scenes::context_menu the audio-source descriptor: op
 });
 
 describe audio_source_move("scenes::context_menu the audio-source descriptor: committing on the turn", $ {
-	it("writes what legacy's selectEncoderAction writes, over every start and every turn", _ {
+	it("writes what main's selectEncoderAction writes, over every start and every turn", _ {
+		// Recorded from main's `AudioInputSelector::selectEncoderAction`, each case from the same sentinel.
 		select_language();
 		struct Case {
 			AudioInputChannel start;
@@ -413,24 +392,12 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 		    {AudioInputChannel::SPECIFIC_OUTPUT, 1}, // off the bottom: refused
 		    {AudioInputChannel::MIX, 2},             // two detents at once
 		};
+		std::string recorded;
 		for (const Case& c : cases) {
 			Rig r;
 			SourceGuard guard{r.song.output};
 
-			// --- legacy, driven from the sentinel
-			seed(r.song.output, c.start, nullptr);
-			deluge::gui::context_menu::audioInputSelector.audioOutput = r.song.output;
-			(void)deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
-			deluge::gui::context_menu::audioInputSelector.selectEncoderAction(static_cast<int8_t>(c.offset));
-			const SourceWitness want{
-			    .channel = r.song.output->inputChannel,
-			    .recording_from = r.song.output->getOutputRecordingFrom(),
-			    .song_default = defaultAudioOutputInputChannel,
-			    .option = static_cast<uint8_t>(deluge::gui::context_menu::audioInputSelector.currentOption),
-			    .scroll = static_cast<uint8_t>(deluge::gui::context_menu::audioInputSelector.scrollPos),
-			};
-
-			// --- port, same sentinel, through the real select encoder
+			// From the sentinel, through the real select encoder
 			seed(r.song.output, c.start, nullptr);
 			r.open_selector();
 			r.shell.tick(5);
@@ -444,12 +411,13 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 			    .scroll = cm::context_menu_scene().selection().scroll,
 			};
 
-			expect(got).to_equal(want);
 			// The song-wide default is written on every turn, refused ones included -- that is
 			// legacy's shape (the write in `AudioInputSelector::selectEncoderAction` is outside every guard), and asserting it
 			// is what stops a "tidy" guard being added later.
 			expect(got.song_default).not_().to_equal(AudioInputChannel::UNSET);
+			recorded += std::format("start {} offset {}: ", std::to_underlying(c.start), c.offset) + witness_line(got);
 		}
+		expect_golden(self, "ui/scenes/audio_source/moves.txt", recorded);
 	});
 
 	it("keeps TRACK on the first visible row, which is what makes room for the footer", _ {
@@ -462,8 +430,9 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 		expect(static_cast<int>(cm::context_menu_scene().selection().option)).to_equal(kOutput);
 		r.turn(1, 10);
 		r.shell.tick(15);
-		// `AudioInputSelector::selectEncoderAction` (`audio_input_selector.cpp`): `scrollPos = currentOption` on TRACK,
-		// so TRACK is the top of the two-row window rather than the bottom the base rule would leave it on.
+		// `AudioInputSelector::selectEncoderAction`
+		// (`origin/main:src/deluge/gui/context_menu/audio_input_selector.cpp`): `scrollPos = currentOption` on TRACK, so
+		// TRACK is the top of the two-row window rather than the bottom the base rule would leave it on.
 		expect(static_cast<int>(cm::context_menu_scene().selection().option)).to_equal(kTrack);
 		expect(static_cast<int>(cm::context_menu_scene().selection().scroll)).to_equal(kTrack);
 	});
@@ -532,29 +501,19 @@ describe audio_source_sink("scenes::context_menu the audio-source descriptor: th
 });
 
 describe audio_source_pixels("scenes::context_menu the audio-source descriptor: pixels", $ {
-	it("draws exactly what the real legacy AudioInputSelector::renderOLED draws, footer included", _ {
+	it("draws what main's audio input selector draws, footer included", _ {
+		// Recorded from main's `AudioInputSelector::renderOLED` over the same sentinel, below the bezel rows.
 		select_language();
 		for (const AudioInputChannel channel :
 		     {AudioInputChannel::NONE, AudioInputChannel::STEREO, AudioInputChannel::OUTPUT,
 		      AudioInputChannel::SPECIFIC_OUTPUT}) {
 			Rig r;
 			SourceGuard guard{r.song.output};
-
-			// --- legacy
-			seed(r.song.output, channel, nullptr);
-			deluge::gui::context_menu::audioInputSelector.audioOutput = r.song.output;
-			(void)deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
-			deluge::hid::display::OLED::main.clear();
-			deluge::gui::context_menu::audioInputSelector.renderOLED(deluge::hid::display::OLED::main);
-			const std::string legacy = below_bezel(legacy_panel_pbm());
-
-			// --- port, same sentinel
 			seed(r.song.output, channel, nullptr);
 			r.open_selector();
 			r.shell.tick(5);
-			const std::string port = below_bezel(r.fake.pbm(0));
-
-			expect(port).to_equal(legacy);
+			expect_golden(self, std::format("ui/scenes/audio_source/panel_{}.pbm", std::to_underlying(channel)),
+			              below_bezel(r.fake.pbm(0)));
 		}
 	});
 

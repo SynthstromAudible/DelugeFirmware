@@ -277,6 +277,9 @@ public:
 	/// @}
 
 private:
+	/// @brief Open the audio input selector for @p track over the view, its rows not showing the track greyed
+	///        (`AudioInputSelector`, which `ArrangerView`'s learn arm opened).
+	shell::Result open_audio_input(project::TrackId track);
 	/// @brief The arrangement's pads and its tracks' sidebar, under the tick squares.
 	void render_pads(widgets::grid::GridFrame& frame);
 	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);

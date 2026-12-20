@@ -412,6 +412,19 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 		scene.set_ports(nullptr);
 	});
 
+	it("names the rows not showing a track, for the audio input selector's greyout", _ {
+		// `SessionView::getGreyedOutRowsNotRepresentingOutput` (`origin/main:src/deluge/gui/views/session_view.cpp`):
+		// every row but those whose clip plays the track.
+		RowsFacts facts;
+		bind::Ports ports{};
+		ports.session = &facts;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		expect(scene.rows_not_showing(deluge::project::TrackId{2})).to_equal(uint32_t{0xFFFFFFFFu & ~(1u << 1)});
+		expect(scene.rows_not_showing(deluge::project::TrackId{9})).to_equal(uint32_t{0xFFFFFFFFu});
+		scene.set_ports(nullptr);
+	});
+
 	it("reads the session's clips once for a whole render of the pads", _ {
 		// Each fact carries the track's and the clip's names: one list per frame, not one per part of it.
 		RowsFacts facts;
