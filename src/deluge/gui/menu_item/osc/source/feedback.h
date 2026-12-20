@@ -48,9 +48,16 @@ public:
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
 		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
-			// Every exciter's position (voice_physical.cpp), but the second's in Chain, which feeds the second
-			// resonator from the first alone
-			return source_id_ == 0 || sound->physicalRouting != PhysicalRouting::CHAIN;
+			// Every exciter's position (voice_physical.cpp), but in Chain only the one that strikes a resonator: the
+			// first's while resonator 1 is on, as it feeds resonator 2 from itself alone, and the second's while it's
+			// OFF, as resonator 2 is then struck at the second's position. A resonator is OFF for any type its
+			// controls don't apply to, as the voice takes it (resonatorFor())
+			if (sound->physicalRouting != PhysicalRouting::CHAIN) {
+				return true;
+			}
+			const bool firstOn =
+			    modulatorControlApplies(sound->synthMode, sound->analogWarpTypes[0], WarperControl::LEVEL);
+			return (source_id_ == 0) == firstOn;
 		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			// The saw's shape and the sine's feedback; the square doesn't use it (voice_virtual_analog.cpp)

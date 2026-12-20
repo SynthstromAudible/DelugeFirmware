@@ -17,6 +17,7 @@
 namespace deluge::gui {
 extern menu_item::modulator::Destination modulatorDestMenu;
 extern menu_item::modulator::PulseWidth modulator0PulseWidthMenu;
+extern menu_item::osc::source::Feedback source0FeedbackMenu;
 extern menu_item::osc::source::Feedback source1FeedbackMenu;
 } // namespace deluge::gui
 
@@ -393,14 +394,36 @@ TEST(PhysicalRoutingTests, AResonatorsPulseWidthMenuIsItsDampingFromZeroToFifty)
 	soundEditor.currentParamManager = nullptr;
 }
 
-// Chain feeds the second resonator from the first, so the second exciter has no say in it: its position isn't shown
+// Chain feeds the second resonator from the first, so the second exciter has no say in it: its position isn't shown.
+// With resonator 1 OFF, resonator 2 is struck at the second exciter's position, so that one's shown and the first's
+// isn't. A virtual analog warp type stands for OFF, as the voice takes it
 TEST(PhysicalRoutingTests, TheSecondExcitersPositionIsHiddenInChain) {
+	using enum AnalogWarpType;
 	Instruments world;
-	auto& menu = deluge::gui::source1FeedbackMenu;
-	routedSynth(world, AnalogWarpType::STRING, AnalogWarpType::STRING, PhysicalRouting::CHAIN);
-	CHECK_FALSE(menu.isRelevant(world.synth, 0));
+	auto& first = deluge::gui::source0FeedbackMenu;
+	auto& second = deluge::gui::source1FeedbackMenu;
+	routedSynth(world, STRING, STRING, PhysicalRouting::CHAIN);
+	CHECK_TRUE(first.isRelevant(world.synth, 0));
+	CHECK_FALSE(second.isRelevant(world.synth, 0));
 	world.synth->physicalRouting = PhysicalRouting::PARALLEL;
-	CHECK_TRUE(menu.isRelevant(world.synth, 0));
+	CHECK_TRUE(first.isRelevant(world.synth, 0));
+	CHECK_TRUE(second.isRelevant(world.synth, 0));
 	world.synth->physicalRouting = PhysicalRouting::PAIRS;
-	CHECK_TRUE(menu.isRelevant(world.synth, 0));
+	CHECK_TRUE(first.isRelevant(world.synth, 0));
+	CHECK_TRUE(second.isRelevant(world.synth, 0));
+
+	for (const AnalogWarpType off : {OFF, FM, SYNC, RING}) {
+		routedSynth(world, off, BELL, PhysicalRouting::CHAIN);
+		CHECK_FALSE(first.isRelevant(world.synth, 0));
+		CHECK_TRUE(second.isRelevant(world.synth, 0));
+		for (const PhysicalRouting routing : {PhysicalRouting::PAIRS, PhysicalRouting::PARALLEL}) {
+			world.synth->physicalRouting = routing;
+			CHECK_TRUE(first.isRelevant(world.synth, 0));
+			CHECK_TRUE(second.isRelevant(world.synth, 0));
+		}
+	}
+	// Resonator 2 OFF in Chain leaves resonator 1 heard alone, struck at the first exciter's position
+	routedSynth(world, DRUM, OFF, PhysicalRouting::CHAIN);
+	CHECK_TRUE(first.isRelevant(world.synth, 0));
+	CHECK_FALSE(second.isRelevant(world.synth, 0));
 }
