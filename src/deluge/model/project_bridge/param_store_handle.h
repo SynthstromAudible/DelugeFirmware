@@ -65,6 +65,10 @@ struct ParamStoreHandle {
 
 	/// @brief [interaction] As set(), to write (write()).
 	[[nodiscard]] project::DocParamSet* write_set(plugin::ParamKind kind) const;
+	/// @brief [interaction] The manager's store for a @p kind collection of @p params params, to write, made with the
+	///        manager where the model holds neither (the entry a restore dropped is made again, empty): never a store
+	///        apart from the model. On the render a fault, and nullptr.
+	[[nodiscard]] project::DocParamSet* make_set(plugin::ParamKind kind, std::size_t params) const;
 	/// @brief [interaction] As cableDepths(), to write (write()).
 	[[nodiscard]] std::vector<project::DocCableDepth>* write_cable_depths() const;
 	/// @brief [interaction] As cables(), to write (write()).

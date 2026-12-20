@@ -105,6 +105,26 @@ project::DocParamSet* ParamStoreHandle::write_set(plugin::ParamKind kind) const 
 	return &**store;
 }
 
+project::DocParamSet* ParamStoreHandle::make_set(plugin::ParamKind kind, std::size_t params) const {
+	if (model == nullptr || render_fault()) {
+		return nullptr;
+	}
+	project::DocParamManager& manager = std::holds_alternative<SongMaster>(owner)
+	                                        ? model->master_params
+	                                        : tree_slot(*model, std::get<ParamOwnerKey>(owner));
+	std::optional<project::DocParamSet>* const store = storeFor(manager, kind);
+	if (store == nullptr) {
+		return nullptr;
+	}
+	if (!store->has_value()) {
+		project::DocParamSet made;
+		made.first = firstParamId(kind);
+		made.params.resize(params);
+		*store = std::move(made);
+	}
+	return &**store;
+}
+
 std::vector<project::DocCableDepth>* ParamStoreHandle::write_cable_depths() const {
 	project::DocParamManager* const manager = write();
 	return manager != nullptr ? &manager->cable_depths : nullptr;

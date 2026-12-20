@@ -11,6 +11,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
@@ -33,6 +34,7 @@
 #include "ui/scenes/bind/ports/track_edits.h"
 
 #include "support/arranger_rig.h"
+#include "support/param_store_digest.h"
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
@@ -459,6 +461,67 @@ describe track_undo("a new track, an undo step", $ {
 		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::OUTPUT_CYCLE);
 		actionLogger.deleteAllLogs(); // the step goes, and the output with it
 		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
+	});
+
+	it("undoes deleting a clip whose track keeps another: its param manager and lanes come back, and go with the redo", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		actionLogger.deleteAllLogs();
+		Clip* clip = nullptr;
+		for (Clip* candidate : currentSong->live.clips.session_clips) {
+			for (Clip* other : currentSong->live.clips.session_clips) {
+				if (clip == nullptr && other != candidate && other->output == candidate->output) {
+					clip = candidate;
+				}
+			}
+		}
+		expect(clip).not_().to_be_null();
+		if (clip == nullptr) {
+			return;
+		}
+		const std::string before = deluge::ui::scenes::spec::param_store_digest(currentSong->project);
+		const auto deleted =
+		    deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
+		expect(deleted.has_value()).to_equal(true);
+		expect(ss::undo_steps()).to_equal(1);
+		const std::string after = deluge::ui::scenes::spec::param_store_digest(currentSong->project);
+		expect(undo()).to_equal(true);
+		expect(deluge::ui::scenes::spec::param_store_digest(currentSong->project)).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(deluge::ui::scenes::spec::param_store_digest(currentSong->project)).to_equal(after);
+	});
+
+	it("lets go of a deleted clip the budget drops as a lifetime write, which no step holds", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		actionLogger.deleteAllLogs();
+		std::vector<Clip*> doomed;
+		for (Clip* candidate : currentSong->live.clips.session_clips) {
+			for (Clip* other : currentSong->live.clips.session_clips) {
+				if (doomed.size() < 2 && other != candidate && other->output == candidate->output
+				    && std::ranges::find(doomed, other) == doomed.end()) {
+					doomed.push_back(candidate);
+					break;
+				}
+			}
+		}
+		expect(doomed.size()).to_equal(2UZ);
+		if (doomed.size() != 2) {
+			return;
+		}
+		const uint32_t first = doomed[0]->id();
+		for (Clip* clip : doomed) {
+			(void)deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
+			actionLogger.closeAction(ActionType::MISC);
+		}
+		expect(ss::undo_steps()).to_equal(2);
+		deluge::project::reset_unscoped_record_writes();
+		deluge::project::reset_unheld_record_edits();
+		actionLogger.set_budget_for_test(1); // the newest step kept, the first delete's dropped
+		actionLogger.enforce_budget();
+		actionLogger.reset_budget_for_test();
+		expect(std::tuple{ss::undo_steps(), currentSong->live.unlisted_clips.holds(deluge::project::ClipId{first}),
+		                  deluge::project::unscoped_record_writes(), deluge::project::unheld_record_edits()})
+		    .to_equal(std::tuple{int32_t{1}, false, uint32_t{0}, uint32_t{0}});
+		actionLogger.deleteAllLogs();
 	});
 });
 // clang-format on

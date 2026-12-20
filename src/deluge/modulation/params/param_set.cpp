@@ -169,8 +169,14 @@ deluge::project::DocAutoParam* ParamSet::docForParam(int32_t p) {
 	// (e.g. mid-deserialize, or a fresh runtime set), lazily create this set's own store here so the first node
 	// access binds it. Owner-resolution is then uniform and `AutoParam::ownDoc_` is unused by ParamSets.
 	deluge::project::DocParamSet* store = writableStore();
+	if (store == nullptr && treeStore_) {
+		// Bound to a slot the model no longer holds (a restore dropped it): the entry is made again, empty, in the
+		// model
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
+		store = treeStore_->make_set(getParamKind(), numParams_);
+	}
 	if (store == nullptr) {
-		// Unbound, or bound to a slot the model no longer holds: the set takes a store of its own
+		// Unbound (mid-deserialize, or a fresh runtime set): the set takes a store of its own
 		auto own = std::make_unique<deluge::project::DocParamSet>();
 		own->first = deluge::bridge::firstParamId(getParamKind());
 		own->params.resize(numParams_);

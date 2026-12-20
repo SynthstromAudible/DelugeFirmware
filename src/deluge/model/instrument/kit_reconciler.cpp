@@ -131,8 +131,8 @@ bool DrumHibernation::held(project::KitRowId id) const {
 }
 
 void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Load}; // the records follow a drum the history lets go
+	// The records follow a drum the history lets go: no step holds them, whichever is open
+	const deluge::project::LaneWriteScope lifetime{deluge::project::LaneWrite::Load};
 	Drum* drum = take(id);
 	if (drum == nullptr) {
 		return;

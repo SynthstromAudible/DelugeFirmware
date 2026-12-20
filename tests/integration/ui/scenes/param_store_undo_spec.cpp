@@ -20,6 +20,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
@@ -302,6 +303,27 @@ describe param_store_undo("an undo step's param manager versions", ${
 		expect(std::pair{held[0].before->engine_params[0]->params.front().clip_offset,
 		                 held[0].after->engine_params[0]->params.front().clip_offset})
 		    .to_equal(std::pair{int64_t{110}, int64_t{120}});
+	});
+
+	it("docForParam with no entry makes the tree entry, never a store of the set's own", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::BackedParamKey key = clip_key(f);
+		{
+			const LaneWriteScope drop{LaneWrite::Load}; // the entry gone, the set still bound to its key
+			f.song->project.backed_params.remove(key.owner, *key.clip_id);
+		}
+		PatchedParamSet* set = f.clip->paramManager.getPatchedParamSet();
+		Run write{[&](deluge::edits::Context& /*ctx*/) {
+			(void)set->docForParam(params::LOCAL_LPF_FREQ)->write_nodes().insertSorted(7);
+		}};
+		expect(in_new_step(*f.song, write)).to_equal(Error::NONE);
+		const project::DocParamManager* made = f.song->project.backed_params.find(key.owner, key.clip_id);
+		const project::DocAutoParam* lane = made != nullptr ? made->findEngineParam(ip::kLpfFrequency) : nullptr;
+		expect(std::pair{lane != nullptr ? lane->nodes().size() : 0UZ, set->domStoreIsExternal()})
+		    .to_equal(std::pair{1UZ, true});
+		actionLogger.deleteAllLogs();
 	});
 });
 // clang-format on

@@ -30,6 +30,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 
 #include <strings.h>
@@ -188,6 +189,7 @@ void OutputPool::settle(::Song& song, Output& output) {
 		}
 		return; // an edited synth or kit stays for the browser to wake
 	}
+	const project::LaneWriteScope lifetime{project::LaneWrite::Load}; // the records follow an output the pool lets go
 	unlink(song, output);
 	song.deleteOutput(&output);
 }
@@ -207,6 +209,7 @@ void OutputPool::let_go_unheld_unparkable(::Song& song) {
 void OutputPool::let_go_named(::Song& song, OutputType type, const char* name) {
 	for (Output* output : wakeable()) {
 		if (output->type == type && strcasecmp(name, output->name.c_str()) == 0) {
+			const project::LaneWriteScope lifetime{project::LaneWrite::Load}; // the records follow the output let go
 			unlink(song, *output);
 			song.deleteOutput(output);
 			return;
@@ -215,6 +218,7 @@ void OutputPool::let_go_named(::Song& song, OutputType type, const char* name) {
 }
 
 void OutputPool::let_go_all(::Song& song) {
+	const project::LaneWriteScope lifetime{project::LaneWrite::Load}; // the records follow the outputs the song lets go
 	for (Output* output : std::exchange(handed_in_, {})) {
 		song.clearRecordingFromReferencesTo(output);
 		destroy(*output);
