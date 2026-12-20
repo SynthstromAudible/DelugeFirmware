@@ -26,6 +26,7 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
@@ -83,7 +84,12 @@ bool Follow<project::TrackRecords>::admits(const Context& ctx, const project::Tr
 
 void Follow<project::OutputRecords>::restored(Context& ctx, const project::PairsOf<project::OutputRecords>& restored) {
 	for (const auto& pair : restored) {
-		if (Output* output = ctx.song.outputForId(pair.key); output != nullptr && output->doc() != nullptr) {
+		// A parked output follows its record too: the track list re-lists it as it is
+		Output* output = ctx.song.outputForId(pair.key);
+		if (output == nullptr) {
+			output = ctx.song.live.parked.find(project::TrackId{pair.key});
+		}
+		if (output != nullptr && output->doc() != nullptr) {
 			output->projectRecord(ctx.song);
 		}
 	}

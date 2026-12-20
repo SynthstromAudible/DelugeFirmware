@@ -91,6 +91,7 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/note_spelling.h"
 #include "model/song/track_reconciler.h"
+#include "model/song/track_state.h"
 #include "model/timeline_counter.h"
 #include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
@@ -4052,29 +4053,10 @@ traverseClips:
 
 	arrangementClipsMayLackInstances = false;
 
-	// Copy default velocity
-	newOutput->defaultVelocity = oldOutput->defaultVelocity;
-
-	newOutput->colour = oldOutput->colour;
-	oldOutput->colour = 0;
-
-	newOutput->mutedInArrangementMode = oldOutput->mutedInArrangementMode;
-	oldOutput->mutedInArrangementMode = false;
-
-	newOutput->soloingInArrangementMode = oldOutput->soloingInArrangementMode;
-	oldOutput->soloingInArrangementMode = false;
-
-	newOutput->armedForRecording = oldOutput->armedForRecording;
-	oldOutput->armedForRecording = false;
-
-	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
-	newOutput->takeTrackLink(*oldOutput);
-
-	// The field copies above (colour/mutedInArrangementMode/soloingInArrangementMode/armedForRecording) bypass the
-	// setters for a bulk cross-Output copy and reset, so reseed both records from their final native values so
-	// neither is stale at save (oldOutput may only be hibernated, not destroyed, below).
-	newOutput->seedDocOutputIdentity();
-	oldOutput->seedDocOutputIdentity();
+	// The track's own state (its colour, arranger flags, Track Link, default velocity) goes with the track: taken from
+	// the old instrument's record while it has one, given to the new one's once it has its own
+	const deluge::model::TrackState trackState = deluge::model::take_track_state(*this, *oldOutput);
+	oldOutput->seedDocOutputIdentity(); // the name and knob mode are the instrument's: its record follows them
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
 	// Properly do away with the oldInstrument
@@ -4088,6 +4070,8 @@ traverseClips:
 	if (!readingFromFile_) {
 		adoptOutput(newOutput);
 	}
+	deluge::model::give_track_state(*this, *newOutput, trackState);
+	newOutput->seedDocOutputIdentity();
 	if (tableFollows) {
 		// A hibernating instrument woken here was bound already: what it brings the table lacks goes in all the same.
 		deluge::bridge::recordArrivingOutput(*newOutput, *this);
@@ -5584,30 +5568,16 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 		deluge::edits::writes::swap(ctx, *newOutput, *oldOutput);
 	}
 
-	newOutput->colour = oldOutput->colour;
-	oldOutput->colour = 0;
-
-	newOutput->mutedInArrangementMode = oldOutput->mutedInArrangementMode;
-	oldOutput->mutedInArrangementMode = false;
-
-	newOutput->soloingInArrangementMode = oldOutput->soloingInArrangementMode;
-	oldOutput->soloingInArrangementMode = false;
-
-	newOutput->armedForRecording = oldOutput->armedForRecording;
-	oldOutput->armedForRecording = false;
-
-	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
-	newOutput->takeTrackLink(*oldOutput);
-
-	// Reseed both records from their final native values (see the matching comment in the sibling clone block
-	// above); oldOutput may only be hibernated, not destroyed.
-	newOutput->seedDocOutputIdentity();
-	oldOutput->seedDocOutputIdentity();
+	// The track's own state goes with the track (as replaceInstrument's does)
+	const deluge::model::TrackState trackState = deluge::model::take_track_state(*this, *oldOutput);
+	oldOutput->seedDocOutputIdentity(); // the name and knob mode are the instrument's: its record follows them
 	retargetRecordingFromReferences(oldOutput, newOutput);
 	// The new output joins the model now, as addOutput's does: its record, and its backups under its id.
 	if (!readingFromFile_) {
 		adoptOutput(newOutput);
 	}
+	deluge::model::give_track_state(*this, *newOutput, trackState);
+	newOutput->seedDocOutputIdentity();
 
 	followReplacement(*oldOutput, *newOutput, place);
 

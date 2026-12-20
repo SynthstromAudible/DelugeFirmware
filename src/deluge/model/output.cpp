@@ -118,17 +118,6 @@ void Output::projectRecord(Song& /*song*/) {
 	armedForRecording = doc()->arrangement->armed_for_recording;
 }
 
-void Output::takeTrackLink(Output& replaced) {
-	const bool linked = replaced.doc() != nullptr ? std::exchange(replaced.writeDoc()->track_link, false)
-	                                              : std::exchange(replaced.trackLinkPending, false);
-	if (doc() != nullptr) {
-		writeDoc()->track_link = linked;
-	}
-	else {
-		trackLinkPending = linked;
-	}
-}
-
 void Output::setName(std::string_view newName) {
 	name = newName;
 	if (doc() != nullptr) {
