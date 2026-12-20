@@ -150,6 +150,15 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 	zero_ring(line, first, count);
 }
 
+/// sin(π / @p loop) for a legal loop, by its Taylor series to x^7. π / loop is at most π/5, so the error is under a
+/// float's last bit. It's a polynomial after NEON's reciprocal, so it doesn't hold the A9 up as a divide and std::sin
+/// would
+[[gnu::always_inline]] inline float sin_pi_over(float loop) {
+	const float x = reciprocal_lane(loop) * 3.14159265f;
+	const float x2 = x * x;
+	return x * (1.f - ((x2 * (1.f / 6.f)) * (1.f - ((x2 * 0.05f) * (1.f - (x2 * (1.f / 42.f)))))));
+}
+
 /// A string's coefficients: its loop @p period in samples (fractional, legal), its @p damping (0 to 1) and @p tone (0
 /// dark to 1 bright), with its taps on @p whole: at delays whole − 1 .. whole + 2, so the period must be from whole to
 /// whole + 1, both ends included. At a whole period either whole either side of it gives the same filter, a tap along
@@ -159,7 +168,7 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 /// The taps take something from the fundamental every time round: the tone's loss, and a little of the
 /// interpolation's. A high note goes round thousands of times a second, so it loses a lot. The loop gain makes up that
 /// loss. It's worked out from the taps' own response at the fundamental, so, within the limit below, the fundamental
-/// dies away in the T60 asked. But the gain is never above the longest T60's own gain (decay_rate(0), 8 s), which is
+/// dies away in the T60 asked. But the gain is never above the longest T60's gain (kLongestDecayRate, 8 s), which is
 /// under 1. So the make-up only works while the decay asked is faster than the longest T60's by at least the loss.
 /// The tone eases off for high notes, so the loss is at most 3 nepers a second (a T60 of 2.3 s). An undamped high
 /// note gets both losses, so it rings for about 1.8 s.
@@ -182,13 +191,11 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 	const Argon<float> dip{1.f - (0.5f * d), ((3.f * d) - 5.f) * 0.5f, (4.f - (3.f * d)) * 0.5f, (d - 1.f) * 0.5f};
 	const Argon<float> shape = lagrange.MultiplyAdd(dip, 2.f * c);
 
-	// The taps' response at the fundamental, ω = 2π / period: |Σ shape_k·e^(−jkω)|. cos ω and sin ω from
-	// sin(ω/2) = sin(π / period) (π/period at most π/5: its Taylor series to x^5), then the angle doubled and tripled
-	const float x = reciprocal_lane(loop) * 3.14159265f;
-	const float x2 = x * x;
-	const float half = x * (1.f - ((x2 * (1.f / 6.f)) * (1.f - (x2 * 0.05f))));
-	const float cos1 = 1.f - (2.f * half * half);
-	const float sin1 = 2.f * half * (1.f - (0.5f * half * half) - (0.125f * half * half * half * half)); // ·√(1 − h²)
+	// The taps' response at the fundamental, ω = 2π / loop: |Σ shape_k·e^(−jkω)|. cos ω and sin ω come from
+	// sin(ω/2) = sin(π / loop) (sin_pi_over()), then the angle's doubled and tripled
+	const float s = sin_pi_over(loop);
+	const float cos1 = 1.f - (2.f * s * s);
+	const float sin1 = 2.f * s * (1.f - (0.5f * s * s) - (0.125f * s * s * s * s)); // 2s·√(1 − s²)
 	const float cos2 = (2.f * cos1 * cos1) - 1.f;
 	const float sin2 = 2.f * sin1 * cos1;
 	const Argon<float> real = shape * Argon<float>{1.f, cos1, cos2, (cos1 * cos2) - (sin1 * sin2)};
@@ -200,7 +207,7 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 	// The gain per trip round the loop for the T60, made up for the response (1 / √(re² + im²)), but no more than the
 	// longest T60's
 	const Argon<float> wanted = fast_exp2(Argon<float>{-decay_rate(damping) * loop});
-	const Argon<float> most = fast_exp2(Argon<float>{-decay_rate(0.f) * loop});
+	const Argon<float> most = fast_exp2(Argon<float>{-kLongestDecayRate * loop});
 	const Argon<float> gain = (wanted * neon::reciprocal_sqrt<2>(Argon<float>{(re * re) + (im * im)})).Min(most);
 	StringCoeffs coeffs{.taps = {},
 	                    .period = whole,
@@ -289,11 +296,9 @@ struct StiffLoop {
 	constexpr float kStiffestX = 3.14159265f / kStiffestLoop;
 	constexpr float kStiffestTangent =
 	    kStiffestX * (1.f + ((kStiffestX * kStiffestX) * ((1.f / 3.f) + ((kStiffestX * kStiffestX) * (2.f / 15.f)))));
-	// tan(π / loop) from sin(π / loop) (π / loop at most π/5: its Taylor series to x^7)
-	const float x = reciprocal_lane(loop) * 3.14159265f;
-	const float x2 = x * x;
-	const float half = x * (1.f - ((x2 * (1.f / 6.f)) * (1.f - ((x2 * 0.05f) * (1.f - (x2 * (1.f / 42.f)))))));
-	const float tangent = half * neon::reciprocal_sqrt<2>(Argon<float>{1.f - (half * half)}).GetLane<0>();
+	// tan(π / loop) from sin(π / loop) (sin_pi_over())
+	const float sine = sin_pi_over(loop);
+	const float tangent = sine * neon::reciprocal_sqrt<2>(Argon<float>{1.f - (sine * sine)}).GetLane<0>();
 	const float most = loop - static_cast<float>(kMinStringPeriod);
 	// The coefficient for a delay of K at 0 Hz
 	const auto coefficient = [](float k) { return (1.f - k) * reciprocal_lane(1.f + k); };

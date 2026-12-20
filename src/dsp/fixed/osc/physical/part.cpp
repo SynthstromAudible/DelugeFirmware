@@ -129,8 +129,8 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		const float length =
 		    Argon<float>{exp2_lane(octaves + 1.f)}.Min(Argon<float>{period}).Max(Argon<float>{2.f}).GetLane<0>();
 		coeffs.length = static_cast<uint32_t>(length);
-		coeffs.step = 1.f / length;
-		coeffs.bandwidth = 2.f * period * reciprocal_lane(length);
+		coeffs.step = reciprocal_lane(length);
+		coeffs.bandwidth = 2.f * period * coeffs.step;
 		// Taller the shorter it is, as √(28 / length) (at most 2), so it's about as loud at either end.
 		coeffs.level =
 		    (neon::reciprocal_sqrt<1>(Argon<float>{length}) * 5.29150262f).Min(Argon<float>{2.f}).GetLane<0>();
@@ -154,7 +154,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		// Two of the note's periods down to a quarter of one
 		const float length = clamp_lane(exp2_lane(1.f - (3.f * hard)) * period_of(increment), 4.f, 16384.f);
 		coeffs.length = static_cast<uint32_t>(length);
-		coeffs.step = 1.f / length;
+		coeffs.step = reciprocal_lane(length);
 		coeffs.level = makeup.GetLane<0>();
 		break;
 	}
@@ -735,8 +735,8 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			before = state.coefficients.payload.string;
 		}
 		// Darker as it's damped: its tone falls from kUndampedStringTone to 0 in a straight line across the damping's
-		// menu (a square law, so the damping's square root), and its shape's its stiffness
-		const float tone = kUndampedStringTone * (1.f - std::sqrt(clamp_lane(params.colour, 0.f, 1.f)));
+		// menu (a square law, undone by menu_of()), and its shape's its stiffness
+		const float tone = kUndampedStringTone * (1.f - menu_of(params.colour));
 		const float stiffness = kMaxStringStiffness * clamp_lane(params.shape, 0.f, 1.f);
 		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
 		std::array<StringRun, kMaxGlideWholes + 1> runs;
