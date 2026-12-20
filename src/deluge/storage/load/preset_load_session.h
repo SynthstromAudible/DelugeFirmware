@@ -12,6 +12,7 @@
 #include "base/error.h"
 
 #include "definitions_cxx.hpp"
+#include "model/edits/track_edits.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "storage/browse/walks/preset_navigation.h"
@@ -101,10 +102,10 @@ public:
 
 private:
 	/// @return Where the visit's clip is listed: its list (arrangement-only or not) and place, or nothing with no clip.
-	[[nodiscard]] std::optional<std::pair<bool, int32_t>> clipPlace() const;
+	[[nodiscard]] std::optional<deluge::edits::ClipPlace> clipPlace() const;
 	/// @brief Follow the visit's clip to the clip now at @p place, when a kit replace or its undo swapped it for
 	///        another (the copy, or the original back) in that place.
-	void followClip(std::optional<std::pair<bool, int32_t>> place);
+	void followClip(const std::optional<deluge::edits::ClipPlace>& place);
 	/// @brief Undo the visit's step if it is the newest, and drop its redo.
 	/// @return Whether it did: the track is back as the visit found it.
 	bool undoVisit();

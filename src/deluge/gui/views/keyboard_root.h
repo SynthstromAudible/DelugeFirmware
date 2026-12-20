@@ -63,6 +63,9 @@ void keyboardLayoutRefresh();
 void keyboardInstrumentChanged(Instrument* instrument);
 /// @brief The view opened behind something else (`openedInBackground`).
 void keyboardOpenedInBackground();
+/// @brief The keyboard opens on the current clip when it is open on another (followCurrentClip).
+/// @return Whether it opened again.
+bool keyboard_follow_current_clip();
 /// @brief The current clip's keyboard drawn into @p image for the transition into the view: every main pad occupied
 ///        in @p occupancy, as legacy's `renderMainPads` marked them, and the sidebar too when @p sidebar.
 void keyboardTransitionPads(deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],

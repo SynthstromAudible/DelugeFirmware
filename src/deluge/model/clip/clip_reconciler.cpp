@@ -158,7 +158,7 @@ void clone_source(::Song& song, ClipId clip, ClipId source) {
 namespace {
 
 /// Makes the runtime lists match the model's, after an Edit wrote them.
-void match_lists(::Song& song, ClipStagePending& pending) {
+void match_lists(::Song& song, ClipStagePending& pending, std::vector<ClipMove>& moves) {
 	const auto sources = std::exchange(pending.clone_sources, {});
 	const auto removed = std::exchange(pending.removed, {});
 	Topology& topology = song.project.topology;
@@ -187,6 +187,11 @@ void match_lists(::Song& song, ClipStagePending& pending) {
 		::Clip* clip = original != nullptr ? clone_of(song, *original, id) : nullptr;
 		if (clip != nullptr) {
 			brought.push_back(clip);
+			// A copy on another track than its source's moves there once listed
+			const std::optional<project::TrackId> track = topology.track_of(id);
+			if (track && clip->output != nullptr && clip->output->id() != std::to_underlying(*track)) {
+				moves.push_back({.clip = id, .copy = true});
+			}
 		}
 		return clip;
 	};
@@ -254,7 +259,8 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 		    || (clip->type == ClipType::AUDIO) != (target->type == OutputType::AUDIO)) {
 			continue;
 		}
-		if (clip->type != ClipType::AUDIO && (left->type == OutputType::KIT || target->type == OutputType::KIT)) {
+		if (clip->type != ClipType::AUDIO && !move.copy
+		    && (left->type == OutputType::KIT || target->type == OutputType::KIT)) {
 			// A kit's rows are its drums: a clip moves to or from a kit only as a copy (edits::replace_track's swap)
 			FREEZE_WITH_ERROR("E490");
 			continue;
@@ -303,10 +309,10 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 
 void reconcile_clips(::Song& song) {
 	ClipStagePending& pending = song.live.clip_stage;
-	const std::vector<ClipMove> moved = std::exchange(pending.moved, {});
+	std::vector<ClipMove> moved = std::exchange(pending.moved, {});
 	if (pending.lists_written) {
 		pending.lists_written = false;
-		match_lists(song, pending);
+		match_lists(song, pending, moved);
 	}
 	move_clips(song, moved);
 }

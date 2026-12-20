@@ -70,7 +70,7 @@ public:
 		return clips_.erase(at);
 	}
 
-	int32_t getIndexForClip(Clip* clip) const {
+	int32_t getIndexForClip(const Clip* clip) const {
 		auto it = std::ranges::find(clips_, clip);
 		return (it != clips_.end()) ? static_cast<int32_t>(it - clips_.begin()) : -1;
 	}

@@ -16,6 +16,7 @@
  */
 
 #include "model/clip/clip_writes.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
@@ -246,8 +247,9 @@ bool give_launch(::Song& song, project::ClipId id, const ClipLaunch& launch) {
 		clip->soloingInSessionMode = true;
 		song.anyClipsSoloing = true;
 	}
-	if (launch.current) {
+	if (launch.current && song.runtimeView.currentClip != clip) {
 		song.runtimeView.currentClip = clip;
+		base::notify::raise(base::notify::Dirty::CurrentClip); // a clip view open on the clip it left follows
 	}
 	if (launch.sync_scaling) {
 		song.setSyncScalingClipRaw(clip);

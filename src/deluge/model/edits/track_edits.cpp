@@ -24,6 +24,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
+#include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
@@ -258,19 +259,43 @@ StepOpening preset_step_on(project::TrackId track) {
 	return preset_run_step(preset_run && preset_run->current == track ? preset_run->origin : track);
 }
 
+std::optional<project::TrackId> preset_run_origin(project::TrackId current) {
+	if (!preset_run || preset_run->current != current) {
+		return std::nullopt;
+	}
+	const Action* const newest = actionLogger.firstAction[BEFORE];
+	const std::optional<RunKey> run = preset_run_step(preset_run->origin).run;
+	if (newest == nullptr || !run || !holds_run(*newest, *run)) {
+		return std::nullopt; // the run's step is not the newest: another step came between
+	}
+	return preset_run->origin;
+}
+
+bool step_back_to_run_origin(const ::Output& landed, project::TrackId current) {
+	const std::optional<project::TrackId> origin = preset_run_origin(current);
+	if (!origin || landed.id() != std::to_underlying(*origin)) {
+		return false;
+	}
+	(void)actionLogger.revert(BEFORE, false, false);
+	actionLogger.deleteLog(AFTER); // back where the run started: nothing to redo
+	preset_run.reset();
+	return true;
+}
+
 void preset_run_landed(const StepOpening& opening, project::TrackId now) {
 	if (opening.run && opening.run->key == MergeKey::PresetRun) {
 		preset_run = PresetRun{.origin = project::TrackId{static_cast<uint32_t>(opening.run->scope)}, .current = now};
 	}
 }
 
-Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening, Action** step) {
+Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening, Action** step,
+                    bool keep_rows_with_midi_input) {
 	const bool kit = old.type == OutputType::KIT || now.type == OutputType::KIT;
 	const Action* const newest = actionLogger.firstAction[BEFORE];
 	const bool in_run = opening.run && newest != nullptr && holds_run(*newest, *opening.run);
 	const project::TrackId leaving{old.id().value_or(0)};
 	if (!kit || in_run) {
-		ReplaceTrack edit{leaving, park_new_output(ctx.song, now)};
+		ReplaceTrack edit{leaving, park_new_output(ctx.song, now), keep_rows_with_midi_input};
 		Action* opened = nullptr;
 		const Error error = apply(ctx, edit, opening, &opened);
 		if (opened != nullptr) {
@@ -286,7 +311,7 @@ Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpen
 	// Handed in only once the swap is done, failed or not: each of its edits ends in a reconcile, which parks a
 	// handed-in output, and parking puts its sounds to sleep (their samples let go); an edit with no step to record
 	// into would then let go of the output itself
-	ReplaceTrack edit{leaving, park_new_output(ctx.song, now)};
+	ReplaceTrack edit{leaving, park_new_output(ctx.song, now), keep_rows_with_midi_input};
 	if (error == Error::NONE) {
 		error = opening.run ? apply(ctx, edit, swap_step, *opening.run) : apply(ctx, edit, swap_step);
 	}
@@ -300,6 +325,105 @@ Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpen
 		*step = error == Error::NONE ? swap_step : nullptr;
 	}
 	return error;
+}
+
+Error move_clip_to_output(Context& ctx, ::InstrumentClip& clip, ::Output& target, StepOpening opening, Action** step) {
+	const std::optional<ClipPlace> place = place_of(ctx.song, clip);
+	::Output* const left = clip.output;
+	if (!place || left == nullptr || left == &target) {
+		return Error::BUG;
+	}
+	const project::TrackId leaving{left->id().value_or(0)};
+	const project::ClipId id{clip.id()};
+	Action* in = nullptr;
+	bool opened = false;
+	const auto in_step = [&](ReversibleEdit& edit) {
+		if (!std::exchange(opened, true)) {
+			return apply(ctx, edit, opening, &in);
+		}
+		return opening.run ? apply(ctx, edit, in, *opening.run) : apply(ctx, edit, in);
+	};
+	const auto done = [&](Error error) {
+		if (step != nullptr) {
+			*step = in;
+		}
+		return error;
+	};
+
+	// A target new to the song is listed at its start, as Song::addOutput lists one: the arrangement scrolls a row,
+	// so the tracks already there stay still
+	const bool listed = target.id() && ctx.model.topology.track(project::TrackId{*target.id()}) != nullptr;
+	const project::TrackId to = listed ? project::TrackId{*target.id()} : park_new_output(ctx.song, target);
+	if (!listed) {
+		CreateTrack create{to, 0};
+		if (const Error error = in_step(create); error != Error::NONE) {
+			return done(error);
+		}
+		ctx.song.persistentView.arrangementYScroll++;
+	}
+
+	if (left->type == OutputType::KIT || target.type == OutputType::KIT) {
+		// A kit's rows are its drums: the clip goes as a copy in its place, on the target's track, and the original is
+		// removed and kept for the undo
+		const model::ClipLaunch launch = model::clip_writes::launch_of(ctx.song, id).value_or(model::ClipLaunch{});
+		AddClip copy{to, place->list, place->index, id};
+		if (const Error error = in_step(copy); error != Error::NONE) {
+			return done(error);
+		}
+		RemoveClip remove{id};
+		if (const Error error = in_step(remove); error != Error::NONE) {
+			return done(error);
+		}
+		ClipLaunchHandOver hand_over{id, *copy.id(), launch, true};
+		if (const Error error = in_step(hand_over); error != Error::NONE) {
+			return done(error);
+		}
+	}
+	else {
+		SetClipTrack move{id, to};
+		if (const Error error = in_step(move); error != Error::NONE) {
+			return done(error);
+		}
+	}
+
+	// The track left with no clips goes, as Song::deleteOrHibernateOutputIfNoClips takes it
+	const auto has_clip = [&](const ClipArray& clips) {
+		for (std::size_t i = 0; i < clips.size(); ++i) {
+			if (clips[i]->output == left) {
+				return true;
+			}
+		}
+		return false;
+	};
+	if (!has_clip(ctx.song.live.clips.session_clips) && !has_clip(ctx.song.live.clips.arrangement_only_clips)) {
+		DeleteTrack remove{leaving};
+		if (const Error error = in_step(remove); error != Error::NONE) {
+			return done(error);
+		}
+	}
+	if (!listed && in != nullptr) {
+		actionLogger.updateAction(in); // a redo scrolls as the gesture did
+	}
+	return done(Error::NONE);
+}
+
+std::optional<ClipPlace> place_of(const ::Song& song, const ::Clip& clip) {
+	if (const int32_t at = song.live.clips.session_clips.getIndexForClip(&clip); at >= 0) {
+		return ClipPlace{.list = model::ClipList::SESSION, .index = at};
+	}
+	if (const int32_t at = song.live.clips.arrangement_only_clips.getIndexForClip(&clip); at >= 0) {
+		return ClipPlace{.list = model::ClipList::ARRANGEMENT_ONLY, .index = at};
+	}
+	return std::nullopt;
+}
+
+::Clip* clip_at(const ::Song& song, const std::optional<ClipPlace>& place) {
+	if (!place) {
+		return nullptr;
+	}
+	const ClipArray& clips = place->list == model::ClipList::SESSION ? song.live.clips.session_clips
+	                                                                 : song.live.clips.arrangement_only_clips;
+	return place->index >= 0 && place->index < std::ssize(clips) ? clips[place->index] : nullptr;
 }
 
 project::TrackId park_new_output(::Song& song, ::Output& output) {

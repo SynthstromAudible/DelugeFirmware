@@ -30,6 +30,8 @@ struct ClipMove {
 	project::ClipId clip;
 	/// An instrument clip's rows with a learned MIDI input stay rows of its clip (InstrumentClip::changeInstrument).
 	bool keep_rows_with_midi_input{true};
+	/// A copy this stage just made, which may move to or from a kit: its original keeps its rows.
+	bool copy{false};
 	bool operator==(const ClipMove&) const = default;
 };
 

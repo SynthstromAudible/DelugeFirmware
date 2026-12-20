@@ -19,6 +19,7 @@
 #include "libdeluge/file_io.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
+#include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "runtime/app_loop.h"
 #include "storage/directory_open.h"
@@ -71,7 +72,8 @@ int name_order(const char* a, const char* b, bool note_names) {
 		return true;
 	}
 	// A hibernating instrument is out of the song, as main's `FileItem::setupWithInstrument` lists it; one an undo step
-	// holds is not listed at all
+	// holds is not listed at all, but for the one the spec wakes (a preset run's first device, edited, on the run's
+	// track)
 	const auto add = [&](Output* output, bool in_song) {
 		if (output->type != *type) {
 			return true;
@@ -86,8 +88,13 @@ int name_order(const char* a, const char* b, bool note_names) {
 			return false;
 		}
 	}
-	for (Output* output : currentSong->live.parked.wakeable()) {
-		if (!add(output, false)) {
+	const model::OutputPool& pool = currentSong->live.parked;
+	for (Output* output : pool.parked()) {
+		// Woken only as main would have kept it: an edited synth or kit (main deleted an unedited one it replaced)
+		const bool woken = spec.wake_track != 0 && output->id() == spec.wake_track
+		                   && output->type != OutputType::MIDI_OUT
+		                   && static_cast<const Instrument*>(output)->editedByUser;
+		if ((woken || !pool.held(*output)) && !add(output, false)) {
 			return false;
 		}
 	}

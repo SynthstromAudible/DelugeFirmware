@@ -28,7 +28,9 @@
 import std.compat;
 
 class Action;
+class Clip;
 class Instrument;
+class InstrumentClip;
 class Output;
 class Song;
 
@@ -171,8 +173,31 @@ private:
 ///        launch state handed over): the replace remaps only the copies, and undo brings the originals back as they
 ///        were.
 /// @return The edit's result.
+/// @param keep_rows_with_midi_input The clips' rows with a learned MIDI input stay rows of their clips.
 [[nodiscard]] Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening,
-                                  Action** step = nullptr);
+                                  Action** step = nullptr, bool keep_rows_with_midi_input = true);
+
+/// @brief [interaction] Moves @p clip, which has no arrangement instance, onto @p target's track as one step: a target
+///        not yet in the song parked and listed first (a CreateTrack at the song's start, as Song::addOutput lists
+///        one); with a kit on either side, the clip swapped for a copy on the target's track, the original removed and
+///        kept; otherwise moved (SetClipTrack). The track it leaves, with no clips left, is deleted in the same step.
+///        A holder of @p clip follows it by place (place_of, clip_at).
+/// @return The first edit's error, with what came before it in the step.
+[[nodiscard]] Error move_clip_to_output(Context& ctx, ::InstrumentClip& clip, ::Output& target, StepOpening opening,
+                                        Action** step = nullptr);
+
+/// A clip's place: its list and its index there. A replace or move with a kit on either side swaps a clip for a copy
+/// in its place, so a holder of the clip finds the copy there.
+struct ClipPlace {
+	model::ClipList list;
+	int32_t index;
+};
+
+/// @return @p clip's place in @p song's lists; none when it is in neither.
+[[nodiscard]] std::optional<ClipPlace> place_of(const ::Song& song, const ::Clip& clip);
+
+/// @return The clip at @p place in @p song's lists; null when there is none there, or no place.
+[[nodiscard]] ::Clip* clip_at(const ::Song& song, const std::optional<ClipPlace>& place);
 
 /// @return The step a preset step on a track opens, or joins while it holds the run from @p origin, the track the run
 ///         started from (a replace gives the track a new id).
@@ -190,6 +215,17 @@ private:
 
 /// @brief The run @p opening is of (preset_step_on's) is on @p now: a replace gave its track a new id.
 void preset_run_landed(const StepOpening& opening, project::TrackId now);
+
+/// @return The track the preset run now on @p current started from, while the history's newest step is that run's:
+///         its device, which the run holds, a step back in the run wakes on @p current (spec decision 7). Nullopt
+///         when no run is on @p current.
+[[nodiscard]] std::optional<project::TrackId> preset_run_origin(project::TrackId current);
+
+/// @brief A preset step on @p current that landed on @p landed: when that is the device the run started from (which
+///        its step holds, so it is woken only so), the step is the run's undo, which lists it again as the run found
+///        it, and leaves nothing to redo; the run then records nothing (spec decision 7).
+/// @return Whether @p landed was the run's first device, and the run was undone.
+[[nodiscard]] bool step_back_to_run_origin(const ::Output& landed, project::TrackId current);
 
 /// @return The step a preset browser's visit @p visit opens, or joins while it holds the visit's run.
 [[nodiscard]] constexpr StepOpening preset_visit_step(uint32_t visit) {

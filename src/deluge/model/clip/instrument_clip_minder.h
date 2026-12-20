@@ -52,9 +52,10 @@ public:
 	/// @param newOutputType SYNTH or KIT (never MIDI/CV -- those never reach this function at all).
 	/// @param is_dx Whether the new Synth should be FM (DX7). Ignored for KIT.
 	/// @param acquired The unused slot name InstrumentLoad's walk found, or why there is none.
-	/// @return Whether an instrument was actually created.
-	bool createNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
-	                         const deluge::storage::AcquireResult& acquired);
+	/// @return The clip now in @p clip's place, on the new instrument (a copy, when a kit on either side swapped it);
+	///         null when no instrument was created.
+	InstrumentClip* createNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
+	                                    const deluge::storage::AcquireResult& acquired);
 	/// @brief Ask InstrumentLoad for new-instrument creation. Non-virtual, matching
 	///        changeOutputType()'s shape and for the same reason: an unqualified call from a derived
 	///        class's own scope resolves to THIS version, which is exactly why `consumer` defaults to

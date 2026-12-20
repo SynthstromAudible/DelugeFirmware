@@ -429,14 +429,7 @@ public:
 		}
 		ShellRuntime& rt = runtime_();
 		// The view showed whichever clip is current; undo comes back to it on another clip without opening it again.
-		if (currentSong != nullptr) {
-			::Clip* clip = currentSong->getCurrentClip();
-			const std::optional<deluge::project::ClipAddress> at =
-			    clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
-			if (at != scene().clip()) {
-				scene().open(at, &currentSong->project);
-			}
-		}
+		(void)followCurrentClip();
 		if (rt.shell().stack().depth() > 0) {
 			rt.shell().stack().input_top().on_resume();
 		}
@@ -457,6 +450,23 @@ public:
 		runtime_().surfaces().take_grid();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		ShellRuntime::armTickSoon();
+	}
+
+	/// @brief Opens the scene on the current clip when it is open on another: one a kit swap handed the current clip
+	///        on from (its copy), or an undo's original.
+	/// @return Whether it opened again.
+	bool followCurrentClip() {
+		if (currentSong == nullptr) {
+			return false;
+		}
+		::Clip* clip = currentSong->getCurrentClip();
+		const std::optional<deluge::project::ClipAddress> at =
+		    clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
+		if (at == scene().clip()) {
+			return false;
+		}
+		scene().open(at, &currentSong->project);
+		return true;
 	}
 
 	/// @brief The song's clip scroll and zoom changed under the view (an undo): the scene takes them, sliding, as

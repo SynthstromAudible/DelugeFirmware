@@ -12,8 +12,11 @@
 #include "io/midi/learned_midi.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
@@ -28,6 +31,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/param_held.h"
+#include "model/session/output_swaps.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -44,6 +48,7 @@
 #include "project/topology/topology.h"
 #include "project/version_capture.h"
 #include "storage/load/instrument_load.h"
+#include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -322,6 +327,22 @@ spec::SongFixture& kit_song(spec::SongFixture& f, int32_t notes_per_row = 3) {
 	setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
 	actionLogger.deleteAllLogs();
 	return f;
+}
+
+/// @return The boot song's synth clip, with a second empty session clip on its track after it, and no history.
+InstrumentClip* two_clip_synth() {
+	auto* const clip = static_cast<InstrumentClip*>(currentSong->live.clips.session_clips[0]);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::AddClip copy{TrackId{clip->output->id().value_or(0)}, deluge::model::ClipList::SESSION, 1,
+	                            ClipId{clip->id()}};
+	(void)deluge::edits::apply(ctx, copy, nullptr);
+	actionLogger.deleteAllLogs();
+	return clip;
+}
+
+/// @return The session clip at @p index.
+InstrumentClip* session_clip_at(int32_t index) {
+	return static_cast<InstrumentClip*>(currentSong->live.clips.session_clips[index]);
 }
 
 /// @brief The transport as it was, put back at the case's end.
@@ -643,6 +664,22 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(currentSong->getOutputFromIndex(0)->name).to_equal(last);
 	});
 
+	it("an arranger preset step back to the run's first preset, edited, wakes its instrument, and the run records nothing", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		Output* const first = currentSong->getOutputFromIndex(0);
+		static_cast<Instrument*>(first)->editedByUser = true; // main keeps only an edited one to scroll back to
+		const int32_t steps = undo_steps();
+		deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), 1);
+		ar::settle_loads();
+		expect(currentSong->getOutputFromIndex(0)).not_().to_equal(first);
+		deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), -1);
+		ar::settle_loads();
+		expect(currentSong->getOutputFromIndex(0)).to_equal(first); // woken, not read off the card again
+		expect(undo_steps()).to_equal(steps);
+	});
+
 	it("a preset completion after another gesture opened a step records its own", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
@@ -733,6 +770,123 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(undo()).to_be_true();
 		expect(visit.song.clip->output).to_equal(static_cast<Output*>(visit.song.instrument));
+	});
+
+	it("a session rows type change of a clip on a two-clip synth track to a kit moves that clip alone, one step", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		InstrumentClip* const clip = two_clip_synth();
+		Output* const synth = clip->output;
+		const std::string before = ar::model_digest();
+		const int32_t steps = undo_steps();
+		(void)deluge::model::output_swaps::change_output_type(OutputType::KIT, *clip, false, deluge::storage::PresetConsumer::SessionRowsChangeType);
+		ar::settle_loads();
+		expect(session_clip_at(0)->output->type).to_equal(OutputType::KIT);
+		expect(session_clip_at(1)->output).to_equal(synth);
+		expect(currentSong->getNumOutputs()).to_equal(2);
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(actionLogger.revert(BEFORE, false, true)).to_be_true(); // BACK: the arranger's row scroll goes back too
+		expect(ar::model_digest()).to_equal(before);
+		expect(currentSong->getNumOutputs()).to_equal(1);
+	});
+
+	it("a session rows type change of a lone clip to a kit and back plays the copy each time, and undo the original", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		for (const OutputType type : {OutputType::KIT, OutputType::SYNTH}) {
+			(void)deluge::model::output_swaps::change_output_type(type, *session_clip_at(0), false, deluge::storage::PresetConsumer::SessionRowsChangeType);
+			ar::settle_loads();
+			expect(session_clip_at(0)->output->type).to_equal(type);
+			expect(session_clip_at(0)->output->getActiveClip()).to_equal(static_cast<Clip*>(session_clip_at(0)));
+		}
+		expect(actionLogger.revert(BEFORE, false, true)).to_be_true();
+		expect(session_clip_at(0)->output->getActiveClip()).to_equal(static_cast<Clip*>(session_clip_at(0)));
+	});
+
+	it("a clip-view preset step of a lone clip replaces its track as a run: two steps, one undo", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const std::string name = currentSong->getOutputFromIndex(0)->name;
+		const int32_t steps = undo_steps();
+		for (int32_t i = 0; i < 2; ++i) {
+			deluge::model::output_swaps::navigate_presets_for_clip(1, *session_clip_at(0), {.ui_idle = true});
+			ar::settle_loads();
+		}
+		expect(currentSong->getOutputFromIndex(0)->name).not_().to_equal(name);
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(currentSong->getOutputFromIndex(0)->name).to_equal(name);
+	});
+
+	it("a new blank instrument from the clip view is one step", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const std::string before = ar::model_digest();
+		const int32_t steps = undo_steps();
+		InstrumentClip* const clip = session_clip_at(0);
+		expect(instrumentClipMinder().createNewInstrument(clip, OutputType::SYNTH, false, {.name = "SYNT099"})).not_().to_equal(static_cast<InstrumentClip*>(nullptr));
+		expect(currentSong->getOutputFromIndex(0)->name).to_equal(std::string{"SYNT099"});
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(ar::model_digest()).to_equal(before);
+	});
+
+	it("a new blank kit from the clip view of a synth's lone clip is one step, and undo gives the synth back", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const std::string before = ar::model_digest();
+		const int32_t steps = undo_steps();
+		expect(instrumentClipMinder().createNewInstrument(session_clip_at(0), OutputType::KIT, false, {.name = "KIT099"})).to_equal(session_clip_at(0));
+		expect(currentSong->getOutputFromIndex(0)->type).to_equal(OutputType::KIT);
+		expect(session_clip_at(0)->output->type).to_equal(OutputType::KIT);
+		expect(session_clip_at(0)->output->getActiveClip()).to_equal(static_cast<Clip*>(session_clip_at(0))); // the copy
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(ar::model_digest()).to_equal(before);
+		expect(session_clip_at(0)->output->getActiveClip()).to_equal(static_cast<Clip*>(session_clip_at(0)));
+	});
+
+	it("a preset step back to a new blank synth wakes it, and the run back where it started records nothing", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		InstrumentClip* clip = instrumentClipMinder().createNewInstrument(session_clip_at(0), OutputType::SYNTH, false, {.name = "SYNT099"});
+		expect(clip).not_().to_equal(static_cast<InstrumentClip*>(nullptr));
+		Output* const blank = clip->output;
+		const int32_t steps = undo_steps();
+		deluge::model::output_swaps::navigate_presets_for_clip(1, *session_clip_at(0), {.ui_idle = true});
+		ar::settle_loads();
+		expect(currentSong->getOutputFromIndex(0)->name).not_().to_equal(std::string{"SYNT099"});
+		expect(currentSong->live.parked.held(*blank)).to_be_true(); // the run's step holds it
+		deluge::model::output_swaps::navigate_presets_for_clip(-1, *session_clip_at(0), {.ui_idle = true});
+		ar::settle_loads();
+		expect(currentSong->getOutputFromIndex(0)).to_equal(blank); // woken, not read again
+		expect(undo_steps()).to_equal(steps); // a run back where it started records nothing
+	});
+
+	it("a per-clip move that empties its track deletes it in the same step, and undo lists it again with its state", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		Output* const midi = currentSong->getOutputFromIndex(2);
+		Output* const cv = currentSong->getOutputFromIndex(3);
+		give_track_state(*static_cast<Instrument*>(midi));
+		actionLogger.deleteAllLogs();
+		auto* const clip = static_cast<InstrumentClip*>(currentSong->getSessionClipWithOutput(midi));
+		const std::string before = ar::model_digest();
+		const int32_t outputs = currentSong->getNumOutputs();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		expect(deluge::edits::move_clip_to_output(ctx, *clip, *cv, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(clip->output).to_equal(cv);
+		expect(currentSong->getNumOutputs()).to_equal(outputs - 1);
+		expect(undo_steps()).to_equal(1);
+		expect(undo()).to_be_true();
+		expect(ar::model_digest()).to_equal(before);
+		expect(clip->output).to_equal(midi);
 	});
 
 	it("a MIDI track's channel steps are one step", _ {

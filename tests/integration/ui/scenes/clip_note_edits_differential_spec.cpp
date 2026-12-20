@@ -1078,6 +1078,20 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     {.run = "walk 8 kit (playing)", .step = 133, .field = "oled", .lingers = true},
     {.run = "walk 8 kit (stopped)", .step = 156, .field = "pads", .lasts = true},
     {.run = "walk 8 kit (playing)", .step = 156, .field = "pads", .lasts = true},
+    // A type change, a preset step and a new instrument are undo steps (TRACK_EDIT, 33) where legacy cleared the
+    // history (P5-5 2b-ii-b): the history holds the steps before it and the change from there on.
+    {.run = "walk 8 kit (stopped)",
+	 .step = 105,
+	 .field = "model",
+	 .legacy = "undo=0",
+	 .scene = "undo=11",
+	 .steps_added = 11},
+    {.run = "walk 8 kit (playing)",
+	 .step = 105,
+	 .field = "model",
+	 .legacy = "undo=0",
+	 .scene = "undo=11",
+	 .steps_added = 11},
 });
 
 /// @brief The text of @p frame a difference in @p field is checked against: its popups, else its model digest.

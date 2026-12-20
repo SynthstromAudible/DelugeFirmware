@@ -35,6 +35,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/scale_change_request.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -152,8 +153,8 @@ void InstrumentClipMinder::completeNewInstrument(InstrumentClip* clip, OutputTyp
 // beginNewInstrumentAcquisition(). Reads no card: `acquired` carries the slot name. Acts on `clip`
 // (the dispatch-time snapshot) throughout, not getCurrentInstrumentClip()/getCurrentOutput() -- see
 // this function's doc.
-bool InstrumentClipMinder::createNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
-                                               const deluge::storage::AcquireResult& acquired) {
+InstrumentClip* InstrumentClipMinder::createNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
+                                                          const deluge::storage::AcquireResult& acquired) {
 	Error error;
 
 	OutputType oldOutputType = clip->output->type;
@@ -166,7 +167,7 @@ bool InstrumentClipMinder::createNewInstrument(InstrumentClip* clip, OutputType 
 	if (false) {
 gotError:
 		deluge::base::notify::notice(error);
-		return false;
+		return nullptr;
 	}
 
 	error = acquired.error;
@@ -177,7 +178,7 @@ gotError:
 	if (newName.empty()) {
 		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NO_FURTHER_UNUSED_INSTRUMENT_NUMBERS,
 		                                         0, false);
-		return false;
+		return nullptr;
 	}
 
 	ParamManagerForTimeline newParamManager;
@@ -189,8 +190,6 @@ gotError:
 
 	// Set dirPath.
 	newInstrument->setDirPath(getInstrumentFolder(newOutputType));
-
-	actionLogger.deleteAllLogs(); // Can't undo past this!
 
 	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E059", "H059");
 
@@ -215,26 +214,26 @@ gotError:
 		((SoundInstrument*)newInstrument)->setupAsBlankSynth(&newParamManager, is_dx);
 	}
 
+	// One undo step: the whole instrument replaced, or the clip alone moved to the new one's track. Its params are
+	// held for its first clip, which the swap finds them for. A kit on either side swaps the clip for a copy in its
+	// place, which what follows touches.
+	deluge::bridge::hold_params(*newInstrument, nullptr, &newParamManager, true);
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	const std::optional<deluge::edits::ClipPlace> place = deluge::edits::place_of(*currentSong, *clip);
+	error = shouldReplaceWholeInstrument
+	            ? deluge::edits::replace_track(ctx, *static_cast<Instrument*>(clip->output), *newInstrument,
+	                                           deluge::edits::kTrackStep, nullptr, false)
+	            : deluge::edits::move_clip_to_output(ctx, *clip, *newInstrument, deluge::edits::kTrackStep);
+	if (error != Error::NONE) {
+		goto gotError; // the song's pool has the new instrument
+	}
+	clip = static_cast<InstrumentClip*>(deluge::edits::clip_at(*currentSong, place));
+	if (clip == nullptr) {
+		error = Error::BUG;
+		goto gotError;
+	}
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
-
-	// If replacing whole Instrument
-	if (shouldReplaceWholeInstrument) {
-		// newInstrument->loadAllSamples(true); // There'll be no samples cos it's new and blank
-		//  This is how we feed a ParamManager into the replaceInstrument() function
-		deluge::bridge::hold_params(*newInstrument, nullptr, &newParamManager, true);
-		currentSong->replaceInstrument((Instrument*)clip->output, newInstrument, false);
-	}
-
-	// Or if just adding new Instrument
-	else {
-		// There'll be no samples cos it's new and blank
-		// TODO: deal with errors
-		Error error = clip->changeInstrument(modelStack, newInstrument, &newParamManager,
-		                                     InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED, nullptr, false);
-
-		currentSong->addOutput(newInstrument);
-	}
 
 	newInstrument->editedByUser = true;
 	newInstrument->mightExistOnCard = false;
@@ -273,7 +272,7 @@ gotError:
 
 	renderUIsForOled();
 
-	return true;
+	return clip;
 }
 
 void InstrumentClipMinder::displayOrLanguageChanged() {

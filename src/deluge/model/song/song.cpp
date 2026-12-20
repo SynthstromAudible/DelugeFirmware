@@ -19,6 +19,7 @@
 #include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -5258,6 +5259,12 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 		return removeWorkingAnimationAndGetOut();
 	}
 	Instrument* newInstrument = acquired.instrument;
+	// Back on the device the run started from, which its step holds: the run's undo lists it again
+	if (deluge::edits::step_back_to_run_origin(*newInstrument,
+	                                           deluge::project::TrackId{oldInstrument->id().value_or(0)})) {
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		return newInstrument;
+	}
 	if (acquired.wasHibernating) {
 		removeInstrumentFromHibernationList(newInstrument);
 	}
