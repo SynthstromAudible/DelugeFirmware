@@ -21,10 +21,10 @@
 #include "base/fixed_point.h"
 #include "base/sample_rate.h" // base::kSampleRate
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/triangle.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/noise/triangle.h"
 #include "dsp/fixed/vca/pan.h"
 
 import std.compat;

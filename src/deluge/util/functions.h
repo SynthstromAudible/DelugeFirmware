@@ -19,7 +19,7 @@
 #include "base/fixed_point.h"
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/triangle.h"
+#include "dsp/fixed/noise/triangle.h"
 #include "libdeluge/types.h"
 #include "project/track_kind.h"
 #include "util/cfunctions.h" // IWYU pragma: export — the helpers with C linkage, which the legacy tree reaches here

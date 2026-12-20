@@ -1,5 +1,5 @@
 #include "base/fixed_point.h"
-#include "dsp/core/triangle.h"
+#include "dsp/fixed/noise/triangle.h"
 
 #include <cstdint>
 #include <cstdlib>

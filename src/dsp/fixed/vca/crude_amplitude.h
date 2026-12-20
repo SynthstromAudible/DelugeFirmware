@@ -18,8 +18,8 @@
 
 #include "base/fixed_point.h"
 #include "dsp/core/concepts.h"
-#include "dsp/core/ramp.h"
 #include "dsp/core/types.h"
+#include "dsp/fixed/vca/ramp.h"
 import std.compat;
 
 namespace deluge::dsp::fixed {

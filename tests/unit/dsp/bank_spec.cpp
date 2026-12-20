@@ -6,7 +6,6 @@
 
 #include "dsp/core/bank.h"
 #include "dsp/core/concepts.h"
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/types.h"
@@ -14,6 +13,7 @@
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/vca/vca.h"
 

@@ -21,8 +21,8 @@
 
 #include "base/fixed_point.h"
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/ramp.h"
 #include "dsp/fixed/osc/supersaw.h"
+#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include <algorithm>

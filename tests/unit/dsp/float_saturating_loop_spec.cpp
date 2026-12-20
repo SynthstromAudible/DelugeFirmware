@@ -21,12 +21,12 @@
 // reused lane starts silent; NaN settings clamp; every Poly lane equals its Mono bit for bit; its output is pinned by
 // digest.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/saturating_loop.h"
 
 #include "float_kernel_records.h"

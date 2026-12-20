@@ -18,7 +18,6 @@
 // host and the A9 under qemu are held to one record (float_kernel_records.h), and the fused build to its own.
 // Linked runs each lane exactly as Mono does.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/frame.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
@@ -31,6 +30,7 @@
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 
 #include "float_kernel_records.h"
 

@@ -17,10 +17,10 @@
 // fp::BlepOscillator on Mono: its spectrum (DC, harmonics, aliasing), its pulse duty, and its output pinned by digest
 // (float_kernel_records.h).
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/table_oscillator.h"

@@ -16,8 +16,8 @@
  */
 #pragma once
 
+#include "base/constexpr_for.h"
 #include "base/fixed_point.h"
-#include "dsp/core/constexpr_for.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/table.h"
@@ -86,7 +86,7 @@ struct PulseOscillator {
 		// half the time, and an alignment-qualified NEON load of it faults on ARM (see TableOscillator).
 		Argon<uint32_t> pair_a{0U};
 		Argon<uint32_t> pair_b{0U};
-		dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
+		base::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
 			uint32_t here = phase + increment * (i + 1);
 			uint32_t index_a = here >> (32 - c.magnitude);
 			uint32_t word_a;

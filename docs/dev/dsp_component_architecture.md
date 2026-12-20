@@ -101,7 +101,7 @@ and at the ThinLTO link (`CMakeLists.txt`), so a function above that stays a
 call unless it is `always_inline`. The wrappers are header templates instantiated in those
 translation units, so the DSP library's own `-finline-functions` does not reach
 them. Every function a kernel calls per sample or per vector (its `step`, the
-`Phasor` accessors, `dsp::constexpr_for` and its lane lambdas, the noise
+`Phasor` accessors, `base::constexpr_for` and its lane lambdas, the noise
 step) is therefore `[[gnu::always_inline]]`. Code that runs once per block needs
 no attribute.
 

@@ -20,11 +20,11 @@
 // blowing up; the pitch holds; every Poly lane equals its Mono bit for bit; NaN settings clamp; and each mode's output
 // is pinned by a digest record.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/event_oscillator.h"
 
 #include "float_kernel_records.h"

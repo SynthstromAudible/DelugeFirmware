@@ -19,8 +19,8 @@
 // density, steps four samples at a time as the scalar network does, reads a dirty line as silence, glides, clamps the
 // note to fit its longest line, sweeps its macros without jumps, and clamps its settings.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/fdn.h"
 
 #include <algorithm>

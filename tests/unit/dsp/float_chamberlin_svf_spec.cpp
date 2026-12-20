@@ -20,12 +20,12 @@
 // it is stable over the whole cutoff range; NaN settings clamp; every Poly lane equals its Mono bit for bit; its output
 // is pinned by digest.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/types.h"
 #include "dsp/float/filter/chamberlin_svf.h"
+#include "dsp/float/flush_to_zero.h"
 
 #include "float_kernel_records.h"
 #include "spectrum.h"

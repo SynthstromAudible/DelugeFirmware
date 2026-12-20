@@ -18,9 +18,9 @@
 // The exciters spike: the LCG's four-a-step stream is its one-a-step stream; each exciter's four-a-step form is its
 // per-sample form (to rounding, or exactly where only integers move); each does what it says.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/exciters.h"
 
 #include <algorithm>

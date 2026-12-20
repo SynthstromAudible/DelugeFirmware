@@ -20,13 +20,13 @@
 // placements (Mono, Poly with lanes as voices, Bank with lanes as modes) agree with Mono bit for bit.
 
 #include "dsp/core/bank.h"
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/physical/modal_bank.h"
 

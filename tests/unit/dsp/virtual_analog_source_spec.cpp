@@ -22,7 +22,7 @@
 // directly. cpu_direness is set high to force the crude (non-band-limited) arms for deterministic comparison.
 
 #include "base/fixed_point.h"
-#include "dsp/core/ramp.h"
+#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"

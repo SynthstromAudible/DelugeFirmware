@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 
 #include <algorithm>
 #include <array>

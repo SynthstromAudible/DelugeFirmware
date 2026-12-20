@@ -17,8 +17,8 @@
 
 #include "synth/engines/block_controls.h"
 #include "base/fixed_point.h"
-#include "dsp/core/phasor.h" // deluge::dsp::Phasor
-#include "dsp/core/ramp.h"   // deluge::dsp::Ramp
+#include "dsp/core/phasor.h"    // deluge::dsp::Phasor
+#include "dsp/fixed/vca/ramp.h" // deluge::dsp::Ramp
 #include "synth/sources/source.h"
 import std.compat;
 

@@ -16,22 +16,14 @@
  */
 #pragma once
 
-/// @file
-/// @brief A compile-time loop: a callable run once per index, each index a template argument.
+#include "base/fixed_point.h"
 
 namespace deluge::dsp {
 
-/// @brief Calls `f.template operator()<i>()` for i = Start, Start + Inc, … while i < End.
-/// @tparam Start The first index.
-/// @tparam End One past the last index.
-/// @tparam Inc The step between indices.
-/// @param f A callable with a templated `operator()<i>()`.
-template <auto Start, auto End, auto Inc, class F>
-[[gnu::always_inline]] constexpr void constexpr_for(const F& f) {
-	if constexpr (Start < End) {
-		f.template operator()<Start>();
-		constexpr_for<Start + Inc, End, Inc>(f);
-	}
+/// @brief A triangle distribution on [−1, 1), centred on 0 (Irwin–Hall of two), from two uniform Q31 draws: the sum of
+/// their halves, each floored, so it never leaves the range.
+[[nodiscard, gnu::always_inline]] constexpr Q<31> triangle(Q<31> u1, Q<31> u2) {
+	return add_wrap(halve_floor(u1), halve_floor(u2));
 }
 
 } // namespace deluge::dsp

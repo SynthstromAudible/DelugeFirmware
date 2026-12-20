@@ -18,9 +18,9 @@
 // The mode tables and their voicing: each shape's ratios, the morph, the decay, the material, the tilt and the strike
 // point, the gains' total and the level across structure, the ceiling, and knobs out of range.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/exciters.h"
 #include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/modal_voice.h"

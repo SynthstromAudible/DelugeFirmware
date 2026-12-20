@@ -18,9 +18,9 @@
 
 #include "base/fixed_point.h"
 #include "dsp/core/phasor.h" // deluge::dsp::Phasor
-#include "dsp/core/ramp.h"   // deluge::dsp::Ramp
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/vca/ramp.h"                  // deluge::dsp::Ramp
 #include "dsp/fixed/wavetable/wave_table_data.h" // deluge::dsp::fixed::WaveTableData (storage-independent view)
 #include "synth/sources/backend.h"
 #include "synth/types/osc_type.h"

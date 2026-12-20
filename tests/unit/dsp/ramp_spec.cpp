@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "base/fixed_point.h"
-#include "dsp/core/ramp.h"
+#include "dsp/fixed/vca/ramp.h"
 #include <cstdint>
 #include <type_traits>
 

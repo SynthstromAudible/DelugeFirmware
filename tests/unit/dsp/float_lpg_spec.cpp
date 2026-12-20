@@ -20,7 +20,6 @@
 // retrigger mid-decay is click-free; the gate is silent closed, opens its top end with colour, matches MI at a
 // fixed vactrol state; tails stay finite; every Poly lane equals its Mono; NaN settings clamp; digests pin both.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
@@ -28,6 +27,7 @@
 #include "dsp/core/types.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
+#include "dsp/float/flush_to_zero.h"
 
 #include "float_kernel_records.h"
 #include "reference_mi_macro.h"

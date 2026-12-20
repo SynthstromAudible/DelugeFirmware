@@ -6,7 +6,7 @@
 #include "bench/cases.h"
 
 #include "dsp/core/phasor.h"
-#include "dsp/core/ramp.h"
+#include "dsp/fixed/vca/ramp.h"
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h"
 

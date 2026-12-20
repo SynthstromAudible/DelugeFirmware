@@ -18,9 +18,9 @@
 // fp::VoicePool against a fake two-stage chain: the stage contract, placement, the packing invariant, release,
 // retire, steals, culls and cost.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"

@@ -19,7 +19,6 @@
 // get_lane move a lane of the chain's coefficients and state; its output is pinned by digest (float_kernel_records.h).
 
 #include "dsp/core/chain.h"
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
@@ -30,6 +29,7 @@
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/blep_oscillator.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/table_oscillator.h"

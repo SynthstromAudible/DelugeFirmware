@@ -18,11 +18,11 @@
 // fp::Terrain, MI's formula wave terrains: each terrain matches MI over a grid, the index interpolates between
 // neighbours, indices above 4 clamp, every Poly lane equals its Mono, NaN settings and inputs clamp, a digest pins it.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/shaping/terrain.h"
 
 #include "float_kernel_records.h"

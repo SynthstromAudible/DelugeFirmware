@@ -20,8 +20,8 @@
 // harmonic bin); every modulator is periodic in f0, so every legitimate component sits on a multiple of bin 185 and
 // everything else is alias. WARP_ALIAS_PRINT=1 prints the measurements for re-recording.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"

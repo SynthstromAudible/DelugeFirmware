@@ -41,8 +41,8 @@
 
 #pragma once
 
+#include "base/constexpr_for.h"
 #include "base/fixed_point.h"
-#include "dsp/core/constexpr_for.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/dx7/algorithms.h"
@@ -148,7 +148,7 @@ struct MkIFeedbackStack {
 		auto y =
 		    Q<24>::from_raw(mki_sin(*c.tables, add_wrap(l.phase[0], scaled).raw(), static_cast<uint16_t>(l.gain[0])));
 		l.phase[0] = add_wrap(l.phase[0], c.freq[0]);
-		dsp::constexpr_for<1, N, 1>([&]<std::size_t K> [[gnu::always_inline]] {
+		base::constexpr_for<1, N, 1>([&]<std::size_t K> [[gnu::always_inline]] {
 			l.gain[K] = wrapping_add(l.gain[K], b.dgain[K]);
 			const Phase at = add_wrap(l.phase[K], y); // a sample is a phase offset
 			y = Q<24>::from_raw(mki_sin(*c.tables, at.raw(), static_cast<uint16_t>(l.gain[K])));

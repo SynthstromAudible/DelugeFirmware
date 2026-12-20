@@ -18,8 +18,8 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/supersaw_tuning.h"
 #include "dsp/core/types.h"
+#include "dsp/fixed/osc/supersaw_tuning.h"
 #include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/param_ramp.h"

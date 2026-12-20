@@ -20,12 +20,12 @@
 // shares the state update, which holds all of the step's mul_adds, and the HIGH_PASS and NOTCH output expressions use
 // none, so one mode bounds them all.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/types.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
+#include "dsp/float/flush_to_zero.h"
 
 #include <algorithm>
 #include <cmath>

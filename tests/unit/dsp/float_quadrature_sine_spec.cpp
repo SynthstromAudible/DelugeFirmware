@@ -19,12 +19,12 @@
 // x² + y² + ε·x·y held over 10^7 samples; a drifted state renormalised by the next block; MI's pitch; every Poly
 // lane equal to its Mono; NaN settings clamped; digests pinning both outputs.
 
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/types.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/quadrature_sine.h"
 
 #include "float_kernel_records.h"
