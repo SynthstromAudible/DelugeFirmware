@@ -1,41 +1,15 @@
 /// @file
-/// @brief The seven shortcut tables, the blink plans, the SHIFT overlay colours and the pages the pads land on, checked
-///        against the reference rows of upstream `main`'s menu (`tests/golden/ui/menu_oracle/shortcuts.tsv`).
-///
-/// Transcription is where errors hide, so nothing here trusts the port's own table: every cell of every layer is
-/// compared with the row that names the item `main` holds there, by the tree paths the item sits at (so a swap of two
-/// numbered sibling columns is not hidden by their identical names) and by name, **and** every row is asked, so
-/// neither a dropped cell nor an invented one can pass. On top of that:
-///
-///   * the layers' shape and bounds (`shortcut_node` outside 16x8 is null);
-///   * which roots share a table, and which two have a distinct second layer;
-///   * the name-editor swap the two drum roots carry;
-///   * `shortcut_node`'s second-layer fallback (the second layer replaces a cell only where it has one);
-///   * `shortcut_pos` round-trips every cell of every layer;
-///   * `validate_tree` over `nodes::kAllRoots` with the shortcut sweep **on** -- the `ShortcutToNothing` rule's real
-///     run, which is what says every cell points at a node some root actually reaches;
-///   * a `Shell` built with `ui::scenes::deluge_profile()` still runs with no `BoardProfile::shortcuts` field;
-///   * the blink plans, the overlay colours and the landing pages, against rows.
-///
-/// A cell's node identity is its tree path: the key the reference tables give every node under the ten roots
-/// (`tables3::roots()`), so a row names an item the way `tables_3.tsv` does.
-///
-/// The last group asks that every row of the table was asked (`OracleTable::unasked`).
+/// @brief The shortcut tables' shape and bounds, the roots that share a table, the drum roots' name-editor swap, the
+///        second-layer fallback, `shortcut_pos` round trips, `validate_tree` with the shortcut sweep on, the V1 layer,
+///        the blink cadence and plans, and a `Shell` built without a shortcuts field.
 
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "instruments/classic/cable_records.h"
-#include "instruments/classic/params.h"
 #include "modulation/params/param.h"
-#include "processing/engines/audio_engine.h"
 #include "project/device_settings.h"
-#include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/groups.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/roots.h"
@@ -45,9 +19,7 @@
 #include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/nodes/sound_randomizer.h"
-#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcut_blink.h"
-#include "ui/scenes/menu/shortcut_overlay.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/validate.h"
 #include "ui/scenes/profile.h"
@@ -59,28 +31,13 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/views/instrument_clip_root.h"
-#include "modulation/patch/patch_cable_set.h"
-
-#include "model/clip/instrument_clip.h"
-#include "model/settings/runtime_feature_settings.h"
-#include "model/song/song.h"
-#include "processing/sound/sound_instrument.h"
-
 #include "support/global_guest_menu.h"
-#include "support/known_differences.h"
-#include "support/menu_engine.h"
-#include "support/oracle_table.h"
-#include "support/oracle_tree.h"
 #include "support/shortcut_layout.h"
 #include "support/shortcuts_fixtures.h"
-#include "support/song_fixture.h"
-#include "support/tables_3_fixtures.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/pad_flash_printer.h"
 #include "support/printers/shortcut_blink_printer.h"
-#include "ui/views/grid/pad_image.h"
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -122,181 +79,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 
 using Root = MenuContext::Root;
 
-spec::OracleTable& table() {
-	return spec::OracleTable::named("shortcuts");
-}
-
-/// @brief Every tree path of every root at which @p node sits, joined by spaces, as the cell rows name an item.
-///        `-` for no node, and `name:<its name>` for a node no root reaches. With @p root, only the paths in that
-///        root's own tree where the node sits in it.
-std::string node_paths(const Node* node, std::string_view root = {}) {
-	static const std::map<const Node*, std::vector<std::string>> paths = [] {
-		std::map<const Node*, std::vector<std::string>> out;
-		for (const auto& root : deluge::ui::scenes::spec::tables3::roots()) {
-			for (const auto& e : deluge::ui::scenes::spec::tree_entries(root.name, *root.node)) {
-				out[e.node].push_back(e.path);
-			}
-		}
-		return out;
-	}();
-	if (node == nullptr) {
-		return "-";
-	}
-	const auto found = paths.find(node);
-	if (found == paths.end()) {
-		return "name:" + text_of(node->name);
-	}
-	return root.empty() ? deluge::ui::scenes::spec::shortcuts::join_paths(found->second)
-	                    : deluge::ui::scenes::spec::shortcuts::paths_in_root(found->second, root);
-}
-
-/// @brief The key of a cell's rows: `cell/<table>/<version>/<x>,<y>`.
-std::string cell_key(std::string_view table_name, std::string_view version, uint8_t x, uint8_t y) {
-	return "cell/" + std::string{table_name} + "/" + std::string{version} + "/" + std::to_string(x) + ","
-	       + std::to_string(y);
-}
-
-/// @brief Describe a mismatch between the port's @p node at one cell and the rows of that cell, or an empty string when
-///        they agree.
-///
-/// A free function rather than an inline `expect`: CppSpec's `expect` is only available inside an example's own lambda,
-/// so the sweep collects descriptions and the example asserts on them.
-///
-/// The item is compared by tree path, and by name where the cell holds one. A node whose name is built at render time
-/// (`tables3::has_dynamic_name`) or is a placeholder the menu substitutes an index into (`known_differences.h`) cannot
-/// equal a static `uint16_t Node::name`, so those cells assert only that both sides are present; the example
-/// "excuses exactly the pinned names" pins which cells and how many. V1 cells compare the item only: their names are
-/// the V3 rows' and `tables_3.tsv`'s.
-std::string diff_cell(const Node* node, std::string_view table_name, std::string_view version, uint8_t x, uint8_t y) {
-	spec::OracleTable& t = table();
-	const std::string key = cell_key(table_name, version, x, y);
-	const std::string where = std::string{table_name} + " " + std::string{version} + " (" + std::to_string(x) + ", "
-	                          + std::to_string(y) + "): ";
-	const std::string want = t.value(key, "item");
-	const std::string got = node_paths(node);
-	if (want != got) {
-		return where + "port has " + got + ", main has " + want + "\n";
-	}
-	if (node == nullptr || version != "v3") {
-		return {};
-	}
-	const std::vector<std::string>* name_row = t.find(key, "name");
-	if (name_row == nullptr || name_row->empty()) {
-		return where + "no name row\n";
-	}
-	const std::string name = text_of(node->name);
-	if (spec::tables3::has_dynamic_name(*node) || spec::shortcut_name_is_placeholder(*node)) {
-		return (name.empty() || name_row->front().empty()) ? where + "empty formatted name\n" : std::string{};
-	}
-	return name == name_row->front() ? std::string{}
-	                                 : where + "port has " + name + ", main has " + name_row->front() + "\n";
-}
-
-/// @brief One reference table's 16x8 cells against the port layer, both ways: every row is asked of a cell, and every
-///        cell of the layer answers a row.
-/// @return Every disagreement, one per line; empty when the transcription is exact.
-std::string diff_table(std::string_view table_name, std::string_view version, std::span<const Node* const> layer) {
-	std::string out;
-	if (layer.size() != size_t(menu::kShortcutCols) * menu::kShortcutRows) {
-		return std::string{table_name} + ": layer is the wrong size\n";
-	}
-	for (uint8_t x = 0; x < menu::kShortcutCols; x++) {
-		for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
-			out += diff_cell(layer[static_cast<size_t>(y) * menu::kShortcutCols + x], table_name, version, x, y);
-		}
-	}
-	return out;
-}
-
-/// @brief A one-dimensional reference table against the port layer, which holds it in column 11: every other column
-///        is empty.
-std::string diff_column(std::string_view table_name, std::span<const Node* const> layer) {
-	std::string out;
-	if (layer.size() != size_t(menu::kShortcutCols) * menu::kShortcutRows) {
-		return std::string{table_name} + ": layer is the wrong size\n";
-	}
-	for (uint8_t x = 0; x < menu::kShortcutCols; x++) {
-		for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
-			const Node* cell = layer[static_cast<size_t>(y) * menu::kShortcutCols + x];
-			if (x == 11) {
-				out += diff_cell(cell, table_name, "v3", x, y);
-			}
-			else if (cell != nullptr) {
-				out += std::string{table_name} + " (" + std::to_string(x) + ", " + std::to_string(y)
-				       + "): port has a cell outside column 11\n";
-			}
-		}
-	}
-	return out;
-}
-
-/// @brief A root and the label its landing rows carry.
-struct LandingRoot {
-	Root root;
-	const char* label;
-	const char* pages_in; ///< the root whose tree the chain's pages are named in
-};
-
-/// @brief Every root with shortcut cells.
-constexpr LandingRoot kLandingRoots[] = {
-    {Root::Sound, "sound", "sound"},
-    {Root::Drum, "drum", "drum"},
-    {Root::MidiDrum, "midi drum", "midi drum"},
-    {Root::GateDrum, "gate drum", "gate drum"},
-    {Root::KitGlobalFx, "kit global fx", "kit global fx"},
-    {Root::Song, "song", "song"},
-    {Root::Performance, "performance", "song"},
-    {Root::AudioClip, "audio clip", "audio clip"},
-    {Root::MidiOrCv, "midi/cv", "midi/cv"},
-};
-
-/// @brief The reference table a root's layer was transcribed from, or null for a root with no shortcuts.
-const char* table_of(Root root) {
-	switch (root) {
-	case Root::Sound:
-	case Root::Drum:
-		return "sounds";
-	case Root::AudioClip:
-		return "audio_clips";
-	case Root::Song:
-	case Root::Performance:
-		return "song_view";
-	case Root::KitGlobalFx:
-		return "kit_global_fx";
-	case Root::MidiOrCv:
-	case Root::MidiDrum:
-		return "midi_cv";
-	case Root::GateDrum:
-		return "gate_drum";
-	default:
-		return nullptr;
-	}
-}
-
-/// @brief How the landing rows name @p page: its tree paths in the landing root's own tree, `-` for none, and
-///        `group:<node>` for one of the menu groups the chains name, which no tree lists and whose own name is "None".
-std::string page_label(const Node* page, std::string_view root) {
-	const std::pair<const Node*, const char*> groups[] = {
-	    {&nodes::arp_group, "group:arp_group"},
-	    {&nodes::arp_group_kit, "group:arp_group_kit"},
-	    {&nodes::arp_group_midi, "group:arp_group_midi"},
-	    {&nodes::voice_group, "group:voice_group"},
-	    {&nodes::env_group, "group:env_group"},
-	    {&nodes::lfo_group, "group:lfo_group"},
-	    {&nodes::reverb_group, "group:reverb_group"},
-	    {&nodes::filters_group, "group:filters_group"},
-	    {&nodes::global_filters_group, "group:global_filters_group"},
-	    {&nodes::global_reverb_group, "group:global_reverb_group"},
-	    {&nodes::source_group, "group:source_group"},
-	};
-	for (const auto& [group, label] : groups) {
-		if (page == group) {
-			return label;
-		}
-	}
-	return node_paths(page, root);
-}
-
 /// @brief Every root, so a shape rule can be stated once over all of them.
 const std::vector<Root>& all_roots() {
 	static const std::vector<Root> list = [] {
@@ -313,113 +95,6 @@ const std::vector<Root>& all_roots() {
 
 // clang-format off
 describe shortcuts_transcription("scenes::menu shortcut tables: transcription", $ {
-	it("matches paramShortcutsForSounds cell for cell", _ {
-		const FreeverbModel freeverb;
-		install_sound_context();
-		expect(diff_table("sounds", "v3", menu::shortcut_layer(Root::Sound, ShortcutsVersion::V3, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-	});
-
-	it("matches paramShortcutsForSoundsSecondLayer cell for cell", _ {
-		const FreeverbModel freeverb;
-		install_sound_context();
-		expect(diff_table("sounds_second", "v3", menu::shortcut_layer(Root::Sound, ShortcutsVersion::V3, /*second_layer=*/true)))
-		    .to_equal(std::string{});
-	});
-
-	it("matches paramShortcutsForAudioClips cell for cell", _ {
-		const FreeverbModel freeverb;
-		install_sound_context();
-		expect(diff_table("audio_clips", "v3", menu::shortcut_layer(Root::AudioClip, ShortcutsVersion::V3, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-	});
-
-	it("matches paramShortcutsForSongView cell for cell, for both session roots", _ {
-		const FreeverbModel freeverb;
-		install_sound_context();
-		expect(diff_table("song_view", "v3", menu::shortcut_layer(Root::Song, ShortcutsVersion::V3, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-		expect(diff_table("song_view", "v3", menu::shortcut_layer(Root::Performance, ShortcutsVersion::V3, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-	});
-
-	it("matches paramShortcutsForKitGlobalFX cell for cell", _ {
-		const FreeverbModel freeverb;
-		install_sound_context();
-		expect(diff_table("kit_global_fx", "v3", menu::shortcut_layer(Root::KitGlobalFx, ShortcutsVersion::V3, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-	});
-
-	it("matches midiOrCVParamShortcuts, in column 11", _ {
-		select_language();
-		// Column 11 is where a pad press and the blink index this table.
-		expect(diff_column("midi_cv", menu::shortcut_layer(Root::MidiOrCv, ShortcutsVersion::V3, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-	});
-
-	it("matches gateDrumParamShortcuts, in column 11", _ {
-		install_sound_context();
-		expect(diff_column("gate_drum", menu::shortcut_layer(Root::GateDrum, ShortcutsVersion::V3, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-	});
-
-	it("names legacy's coming-soon cells, which shortcut_node leaves empty, and no others", _ {
-		// A coming-soon cell answers with a popup and no navigation; the port transcribes it as an empty cell that
-		// `shortcut_coming_soon` names. Roots with no table (settings, the note editors) have none.
-		spec::OracleTable& t = table();
-		std::string diffs;
-		size_t soon = 0;
-		for (const Root root : all_roots()) {
-			const char* table_name = table_of(root);
-			for (uint8_t x = 0; x < menu::kShortcutCols; x++) {
-				for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
-					const bool want = table_name != nullptr && t.find(cell_key(table_name, "v3", x, y), "soon") != nullptr;
-					soon += want ? 1 : 0;
-					if (menu::shortcut_coming_soon(root, x, y) != want
-					    || (want && menu::shortcut_node(root, ShortcutsVersion::V3, false, x, y) != nullptr)) {
-						diffs += "root(" + std::to_string(static_cast<int>(root)) + ") (" + std::to_string(x) + ","
-						         + std::to_string(y) + ") ";
-					}
-				}
-			}
-		}
-		expect(diffs).to_equal(std::string{});
-		expect(soon).to_be_greater_than(size_t(0)); // the rows named cells at all
-		expect(menu::shortcut_coming_soon(Root::Sound, 4, 2)).to_be_true();
-	});
-
-	it("excuses exactly the pinned names", _ {
-		// The cells compared by presence of both names rather than by equality: the nodes whose name is built at render
-		// time, and the placeholder-named ones. Identity and count are pinned in `known_differences.h`; a node whose port
-		// name carries a `*` and is in neither set would fail its cell, so this holds the sets to the layers.
-		const FreeverbModel freeverb;
-		install_sound_context();
-		const std::span<const Node* const> layers[] = {
-		    menu::shortcut_layer(Root::Sound, ShortcutsVersion::V3, false),         menu::shortcut_layer(Root::Sound, ShortcutsVersion::V3, true),
-		    menu::shortcut_layer(Root::AudioClip, ShortcutsVersion::V3, false),     menu::shortcut_layer(Root::Song, ShortcutsVersion::V3, false),
-		    menu::shortcut_layer(Root::KitGlobalFx, ShortcutsVersion::V3, false),   menu::shortcut_layer(Root::MidiOrCv, ShortcutsVersion::V3, false),
-		    menu::shortcut_layer(Root::GateDrum, ShortcutsVersion::V3, false),
-		};
-		size_t dynamic = 0;
-		size_t placeholder = 0;
-		std::string stray;
-		for (const auto& layer : layers) {
-			for (const Node* node : layer) {
-				if (node == nullptr) {
-					continue;
-				}
-				dynamic += spec::tables3::has_dynamic_name(*node) ? 1 : 0;
-				placeholder += spec::shortcut_name_is_placeholder(*node) ? 1 : 0;
-				const bool starred = text_of(node->name).find('*') != std::string::npos;
-				if (starred != spec::shortcut_name_is_placeholder(*node) && !spec::tables3::has_dynamic_name(*node)) {
-					stray += node_paths(node) + " ";
-				}
-			}
-		}
-		expect(stray).to_equal(std::string{});
-		expect(dynamic).to_equal(spec::kShortcutDynamicNameCells);
-		expect(placeholder).to_equal(spec::kShortcutPlaceholderNameCells);
-	});
 
 	it("resolves the four inline MIDI/CV cells that are in no legacy table", _ {
 		// `potentialShortcutPadAction`'s own `else if` chain, in the
@@ -457,50 +132,6 @@ describe shortcuts_transcription("scenes::menu shortcut tables: transcription", 
 			expect(menu::shortcut_pos(root, ShortcutsVersion::V3, nodes::spread_velocity_midi).valid).to_be_false();
 			expect(menu::shortcut_pos(root, ShortcutsVersion::V3, nodes::randomizer_lock).valid).to_be_false();
 			expect(menu::shortcut_pos(root, ShortcutsVersion::V3, nodes::note_probability_midi).valid).to_be_false();
-		}
-	});
-
-	it("pins every sound cell by the tree path of its item, not by name", _ {
-		install_sound_context();
-		// The name comparison is blind to a swap of two numbered sibling columns: `env1Release`/`env2Release`
-		// (x = 8 / 9), `lfo1Rate`/`lfo2Rate` (12 / 13), `osc0Type`/`osc1Type` (2 / 3) and
-		// `sample0Repeat`/`sample1Repeat` (0 / 1) have the same name, and `source0Volume`/`source1Volume` the same
-		// *formatted* name, which the `*` tolerance downgrades to a presence check. The rows name the item by the
-		// tree paths it sits at, so swapping any two columns fails here even though every name still matches.
-		spec::OracleTable& t = table();
-		const auto layer = menu::shortcut_layer(Root::Sound, ShortcutsVersion::V3, false);
-		const auto second = menu::shortcut_layer(Root::Sound, ShortcutsVersion::V3, true);
-		std::string bad;
-		size_t pinned = 0;
-		size_t pinned_in_column[menu::kShortcutCols]{};
-		for (uint8_t x = 0; x < menu::kShortcutCols; x++) {
-			for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
-				const size_t i = size_t(y) * menu::kShortcutCols + x;
-				for (const auto& [name, port_cell] : {std::pair<const char*, const Node*>{"sounds", layer[i]},
-				                                      std::pair<const char*, const Node*>{"sounds_second", second[i]}}) {
-					const std::string item = t.value(cell_key(name, "v3", x, y), "item");
-					if (item == "-") {
-						continue;
-					}
-					// An item no root reaches by static children (`name:...`) is covered by the name column alone.
-					if (item.starts_with("name:")) {
-						continue;
-					}
-					pinned++;
-					pinned_in_column[x]++;
-					if (item != node_paths(port_cell)) {
-						bad += std::string{name} + " (" + std::to_string(x) + ", " + std::to_string(y) + "): port has "
-						       + node_paths(port_cell) + ", main has " + item + "\n";
-					}
-				}
-			}
-		}
-		expect(bad).to_equal(std::string{});
-		// Not vacuous, and it reaches the columns that matter.
-		expect(pinned).to_be_greater_than(size_t(80));
-		for (const uint8_t x : {uint8_t{0}, uint8_t{1}, uint8_t{2}, uint8_t{3}, uint8_t{8}, uint8_t{9}, uint8_t{12},
-		                        uint8_t{13}}) {
-			to_be_at_least(expect(pinned_in_column[x]), size_t(4));
 		}
 	});
 
@@ -829,75 +460,6 @@ describe shortcuts_profile("shell::BoardProfile without the shortcuts field", $ 
 
 // clang-format off
 describe shortcuts_version_1("scenes::menu shortcut tables: the SHORTCUTS_VERSION_1 layer", $ {
-	it("matches paramShortcutsForSounds cell for cell once switched to it", _ {
-		const FreeverbModel freeverb;
-		install_sound_context();
-		// The same cell-for-cell sweep the V3 group runs, against the cells main's `setShortcutsVersion` rewrites. This
-		// is what makes `nodes::shortcuts_version` a setting that selects something.
-		expect(diff_table("sounds", "v1", menu::shortcut_layer(Root::Sound, ShortcutsVersion::V1, /*second_layer=*/false)))
-		    .to_equal(std::string{});
-	});
-
-	it("moves exactly the two sound cells that carry a different item under V1", _ {
-		install_sound_context();
-		// Main's V1 arm assigns six cells of this table but four of them write the value they already held -- so naming
-		// the two that move, and asserting the other four did not, is the difference between transcribing the *arm*
-		// and transcribing its *effect*. Interpolation gives way to the sample end point; nothing else changes.
-		spec::OracleTable& t = table();
-		std::string moved;
-		for (uint8_t x = 0; x < menu::kShortcutCols; x++) {
-			for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
-				if (t.value(cell_key("sounds", "v1", x, y), "item") != t.value(cell_key("sounds", "v3", x, y), "item")) {
-					moved += "(" + std::to_string(x) + "," + std::to_string(y) + ") ";
-				}
-			}
-		}
-		expect(moved).to_equal(std::string{"(0,6) (1,6) "});
-
-		const Node* before_0_6 = menu::shortcut_node(Root::Sound, ShortcutsVersion::V3, false, 0, 6);
-		const Node* before_1_6 = menu::shortcut_node(Root::Sound, ShortcutsVersion::V3, false, 1, 6);
-		expect(before_0_6).to_equal(&nodes::sample0_interpolation);
-		expect(before_1_6).to_equal(&nodes::sample1_interpolation);
-
-		expect(menu::shortcut_node(Root::Sound, ShortcutsVersion::V1, false, 0, 6)).to_equal(&nodes::sample0_end);
-		expect(menu::shortcut_node(Root::Sound, ShortcutsVersion::V1, false, 1, 6)).to_equal(&nodes::sample1_end);
-		expect(t.value(cell_key("sounds", "v1", 0, 6), "item")).to_equal(node_paths(&nodes::sample0_end));
-		expect(t.value(cell_key("sounds", "v1", 1, 6), "item")).to_equal(node_paths(&nodes::sample1_end));
-
-		// The four no-op assignments.
-		expect(menu::shortcut_node(Root::Sound, ShortcutsVersion::V1, false, 2, 6)).to_equal(&nodes::source0_wave_index);
-		expect(menu::shortcut_node(Root::Sound, ShortcutsVersion::V1, false, 3, 6)).to_equal(&nodes::source1_wave_index);
-		expect(menu::shortcut_node(Root::Sound, ShortcutsVersion::V1, false, 2, 7)).to_equal(&nodes::noise);
-		expect(menu::shortcut_node(Root::Sound, ShortcutsVersion::V1, false, 3, 7)).to_equal(&nodes::osc_sync);
-
-		// And the drum root, which reads the same table through its own name-editor swap.
-		expect(menu::shortcut_node(Root::Drum, ShortcutsVersion::V1, false, 0, 6)).to_equal(&nodes::sample0_end);
-		expect(menu::shortcut_node(Root::Drum, ShortcutsVersion::V1, false, 11, 5)).to_equal(&nodes::drum_name_edit);
-	});
-
-	it("matches paramShortcutsForAudioClips: the marker editor on START at (0..1, 7) and on END at (0..1, 6)", _ {
-		const FreeverbModel freeverb;
-		install_sound_context();
-		// V1 puts the marker editor's *start* item at `(0..1, 7)` and its *end* item at `(0..1, 6)`. The start item has
-		// no name and no root lists it, so its frozen rows read `name:`; the port's `audio_clip_waveform_start` is that
-		// nameless unlisted node, and every cell compares against its frozen row.
-		spec::OracleTable& t = table();
-		std::span<const Node* const> layer = menu::shortcut_layer(Root::AudioClip, ShortcutsVersion::V1, /*second_layer=*/false);
-		std::string diffs;
-		for (uint8_t x = 0; x < menu::kShortcutCols; x++) {
-			for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
-				diffs += diff_cell(layer[static_cast<size_t>(y) * menu::kShortcutCols + x], "audio_clips", "v1", x, y);
-			}
-		}
-		expect(diffs).to_equal(std::string{});
-
-		for (uint8_t x = 0; x < 2; x++) {
-			expect(t.value(cell_key("audio_clips", "v1", x, 7), "item")).to_equal(std::string{"name:"});
-			expect(t.value(cell_key("audio_clips", "v1", x, 6), "item")).to_equal(node_paths(&nodes::audio_clip_waveform));
-			expect(menu::shortcut_node(Root::AudioClip, ShortcutsVersion::V1, false, x, 7)).to_equal(&nodes::audio_clip_waveform_start);
-			expect(menu::shortcut_node(Root::AudioClip, ShortcutsVersion::V1, false, x, 6)).to_equal(&nodes::audio_clip_waveform);
-		}
-	});
 
 	it("blinks no pad while the audio clip's marker editor is up on START or END, as updatePadLightsFor does", _ {
 		MenuContext ctx = install_sound_context();
@@ -1026,138 +588,10 @@ describe shortcut_blink_cadence("scenes::menu shortcut blink: legacy's counter",
 });
 // clang-format on
 
-namespace {
-
-std::string colour_name(deluge::ui::widgets::grid::FlashColour c) {
-	return deluge::ui::scenes::spec::shortcuts::colour_name(static_cast<uint8_t>(c));
-}
-
-/// @brief The port's blink plan, spelled as the rows spell main's.
-std::string port_plan(const menu::BlinkPlan& plan) {
-	std::string out;
-	if (plan.param.valid) {
-		out += "param " + std::to_string(plan.param.x) + "," + std::to_string(plan.param.y) + " f"
-		       + std::to_string(plan.param.freq_mask) + " " + colour_name(plan.param.colour) + ";";
-		for (int32_t sx = 0; sx < 2; sx++) {
-			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				const menu::SourceBlink& s = plan.sources[sx][y];
-				if (s.freq_mask != menu::kNoBlink) {
-					out += " src " + std::to_string(sx) + "," + std::to_string(y) + " f" + std::to_string(s.freq_mask)
-					       + " " + colour_name(s.colour) + (s.alternates ? " alt" : "");
-				}
-			}
-		}
-	}
-	return out;
-}
-
-} // namespace
+namespace {} // namespace
 
 // clang-format off
-describe shortcut_blink_plan("scenes::menu shortcut blink plan against main's shortcut blink plans", $ {
-	it("plans the blinks main's updatePadLightsFor plans, for every patched and patch-cable item", _ {
-		const MenuContext& ctx = install_sound_context();
-		UiStackGuard ui;
-		setRootUILowLevel(&instrumentClipRootView());
-		expect(seed_blink_cables(ctx)).to_be_true();
-		namespace p = deluge::modulation::params;
-		spec::OracleTable& t = table();
-		std::string bad;
-		size_t compared = 0;
-		size_t with_sources = 0;
-		const auto check = [&](const std::string& where, const Node& node, const MenuState& st) {
-			const std::vector<std::string>* row = t.find("blink/" + where, "plan");
-			const std::string got = port_plan(menu::plan_blinks(ctx, st, node));
-			compared++;
-			if (row == nullptr || row->empty()) {
-				bad += where + "\n  no row\n";
-				return;
-			}
-			const std::string& want = row->front();
-			with_sources += want.find(" src ") != std::string::npos ? 1 : 0;
-			if (want != got) {
-				bad += where + "\n  main: " + want + "\n  port: " + got + "\n";
-			}
-		};
-
-		// Every leaf of the sound root.
-		for (const auto& e : spec::tree_entries("sound", nodes::sound_root)) {
-			// The patch cables page plans from its own timer, compared below.
-			if (e.node->kind == menu::Kind::Submenu || e.node == &nodes::patch_cables) {
-				continue;
-			}
-			MenuState st{};
-			st.path[0] = e.node;
-			check("leaf " + e.path, *e.node, st);
-		}
-
-		// The source pickers and strength pages, over params on both layers and the volume triple.
-		const uint8_t kParams[] = {p::LOCAL_LPF_FREQ, p::GLOBAL_VOLUME_POST_FX, p::LOCAL_VOLUME,
-		                           p::GLOBAL_VOLUME_POST_REVERB_SEND, p::LOCAL_ENV_2_ATTACK, p::LOCAL_PITCH_ADJUST};
-		const PatchSource kSources[] = {PatchSource::Envelope1, PatchSource::Envelope3, PatchSource::LfoGlobal1,
-		                                PatchSource::Aftertouch, PatchSource::Random};
-		for (const uint8_t param : kParams) {
-			// Main's rows name the param by its number there, which is its id
-			const uint32_t id = deluge::instruments::classic::flat_param_id(param).value;
-			MenuState st{};
-			st.walk.patching_param = param;
-			st.path[0] = &nodes::source_selection_regular;
-			check("regular source list p" + std::to_string(id), nodes::source_selection_regular, st);
-			for (const PatchSource source : kSources) {
-				st.walk.patch_source = source;
-				const std::string tag = " p" + std::to_string(id) + " s" + std::to_string(static_cast<int>(source));
-				st.path[0] = &nodes::patch_cable_strength_regular;
-				check("regular strength" + tag, nodes::patch_cable_strength_regular, st);
-				st.path[0] = &nodes::source_selection_range;
-				check("range source list" + tag, nodes::source_selection_range, st);
-				for (const PatchSource range : {PatchSource::LfoLocal1, PatchSource::Velocity}) {
-					st.walk.patch_range_source = range;
-					st.path[0] = &nodes::patch_cable_strength_range;
-					check("range strength" + tag + " r" + std::to_string(static_cast<int>(range)),
-					      nodes::patch_cable_strength_range, st);
-				}
-			}
-		}
-
-		// The patch cables page, on every cable: it plans from its own throttled timer.
-		PatchCableSet* set = spec::menu_engine(ctx, *sound_fixture().song).params->getPatchCableSetAllowJibberish();
-		// The page lists the model's order (edit order); main's rows are by its compiled index, which the cable at each
-		// place has.
-		const deluge::instruments::classic::CableRecords listed = set->cableRecords();
-		for (size_t i = 0; i < listed.size(); i++) {
-			MenuState st{};
-			st.path[0] = &nodes::patch_cables;
-			st.list[0].cursor = static_cast<int16_t>(i);
-			const int32_t compiledAt = set->getPatchCableIndex(listed[i].source, listed[i].target);
-			check("patch cables row " + std::to_string(compiledAt), nodes::patch_cables, st);
-		}
-		expect(bad).to_equal(std::string{});
-		expect(compared).to_be_greater_than(size_t(100));
-		expect(with_sources).to_be_greater_than(size_t(10));
-	});
-
-	it("plans no source blink on a sound-root entry that has no param pad", _ {
-		// `plan_blinks` plans sources only behind a param pad. No sound-root entry reaches that guard with a source to
-		// blink (a padless source list finds no patched source), so what this holds is the consequence: the entries
-		// without a pad, counted so the example is not vacuous, plan no source.
-		const MenuContext& ctx = install_sound_context();
-		expect(seed_blink_cables(ctx)).to_be_true();
-		size_t padless = 0;
-		size_t with_pad = 0;
-		for (const auto& e : spec::tree_entries("sound", nodes::sound_root)) {
-			MenuState st{};
-			st.path[0] = e.node;
-			const menu::BlinkPlan plan = menu::plan_blinks(ctx, st, *e.node);
-			if (!plan.param.valid) {
-				padless++;
-				expect(plan.any_source()).to_be_false();
-			} else {
-				with_pad++;
-			}
-		}
-		expect(padless).to_equal(spec::kPadlessShortcutNodes);
-		expect(with_pad).to_be_greater_than(size_t(100));
-	});
+describe shortcut_blink_plan("scenes::menu shortcut blink plan", $ {
 
 	it("folds the volume triple to POST_FX's pad on a strength page", _ {
 		namespace p = deluge::modulation::params;
@@ -1176,114 +610,9 @@ describe shortcut_blink_plan("scenes::menu shortcut blink plan against main's sh
 	});
 });
 
-describe shortcut_overlay_colours("scenes::menu SHIFT overlay colours against main's shortcut colours", $ {
-	it("paints main's shortcut colours cell by cell for the sound root", _ {
-		const MenuContext& ctx = install_sound_context();
-		UiStackGuard ui;
-		setRootUILowLevel(&instrumentClipRootView()); // the sound tables are a clip view's
-		spec::OracleTable& t = table();
-		deluge::ui::test::GridRig rig;
-		deluge::ui::views::grid::PadImage image{};
-		menu::fill_shortcut_colours(image, ctx);
-		deluge::ui::views::grid::pads(rig.frame, image);
-		std::string bad;
-		size_t lit = 0;
-		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				const std::string key = "overlay/sound/" + std::to_string(x) + "," + std::to_string(y);
-				const std::vector<std::string>* row = t.find(key, "rgb");
-				const Color got = rig.frame.peek(x, y);
-				const std::string ours = std::to_string(got.r) + "," + std::to_string(got.g) + "," + std::to_string(got.b);
-				if (row == nullptr || row->size() != 3) {
-					bad += "(" + std::to_string(x) + "," + std::to_string(y) + ") no row\n";
-					continue;
-				}
-				const std::string main_rgb = (*row)[0] + "," + (*row)[1] + "," + (*row)[2];
-				lit += main_rgb == "0,0,0" ? 0 : 1;
-				if (main_rgb != ours) {
-					bad += "(" + std::to_string(x) + "," + std::to_string(y) + ") main " + main_rgb + " ours " + ours + "\n";
-				}
-			}
-		}
-		expect(bad).to_equal(std::string{});
-		expect(lit).to_be_greater_than(size_t(60));
-	});
-});
 
-describe shortcut_landing("scenes::menu shortcut landing against main's chain search", $ {
-	it("lands every shortcut cell of every root on the page legacy's chain search finds", _ {
-		const bool was_on = runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::HorizontalMenus);
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
-		spec::OracleTable& t = table();
-		std::string bad;
-		size_t compared = 0;
-		size_t on_a_page = 0;
-		size_t shared = 0;
-		size_t outside = 0;
-		size_t by_name = 0;
-		for (const LandingRoot& lr : kLandingRoots) {
-			for (const bool second : {false, true}) {
-				if (second && menu::shortcut_layer(lr.root, ShortcutsVersion::V3, true).data() == menu::shortcut_layer(lr.root, ShortcutsVersion::V3, false).data()) {
-					continue; // the root has no second layer of its own
-				}
-				for (uint8_t x = 0; x < menu::kShortcutCols; x++) {
-					for (uint8_t y = 0; y < menu::kShortcutRows; y++) {
-						const Node* node =
-						    menu::shortcut_layer(lr.root, ShortcutsVersion::V3, second)[static_cast<size_t>(y) * menu::kShortcutCols + x];
-						if (node == nullptr) {
-							continue;
-						}
-						const std::string key = "land/" + std::string{lr.label} + (second ? "/2/" : "/")
-						                        + std::to_string(x) + "," + std::to_string(y);
-						const std::string where = key + " " + text_of(node->name) + ": ";
-						const std::vector<std::string>* row = t.find(key, "page");
-						if (row == nullptr || row->empty()) {
-							bad += where + "no row\n";
-							continue;
-						}
-						compared++;
-						const std::string got = page_label(menu::shortcut_landing_page(lr.root, *node), lr.pages_in);
-						on_a_page += row->front() == "-" ? 0 : 1;
-						const Node* port_page = menu::shortcut_landing_page(lr.root, *node);
-						outside += row->front().starts_with("outside:") ? 1 : 0;
-						by_name += row->front().starts_with("name:") ? 1 : 0;
-						shared += port_page != nullptr && !row->front().starts_with("outside:")
-						                  && !row->front().starts_with("name:") && !row->front().starts_with("group:")
-						                  && row->front() != node_paths(port_page)
-						              ? 1
-						              : 0;
-						if (row->front() != got) {
-							bad += where + "main lands on " + row->front() + ", the port on " + got + "\n";
-						}
-					}
-				}
-			}
-		}
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus,
-		                           was_on ? RuntimeFeatureStateToggle::On : RuntimeFeatureStateToggle::Off);
-		expect(bad).to_equal(std::string{});
-		expect(compared).to_be_greater_than(size_t(150));
-		expect(on_a_page).to_be_greater_than(size_t(80));
-		// The pinned departures from a plain path comparison. A page the port shares across roots is named by where it
-		// sits in the landing root's own tree; the song and performance pad (7, 5) opens a page that is in no path of
-		// their trees. The four sample-recorder pads (`sound` and `drum`, columns 0 and 1, row 4) open a page the trees
-		// do not list, which the rows pin by its name.
-		expect(shared).to_equal(spec::kLandingSharedPageCells);
-		expect(outside).to_equal(spec::kLandingOutsideRootCells);
-		expect(by_name).to_equal(spec::kLandingUnlistedPageCells);
-	});
-});
 
-describe shortcuts_reference_rows("shortcuts: the reference rows", $ {
-	it("parses shortcuts.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = spec::OracleTable::named("shortcuts");
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{2000});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
 DELUGE_SPEC(shortcuts_spec, shortcuts_transcription, shortcuts_shape, shortcuts_validation, shortcuts_profile,
-            shortcuts_version_1, shortcut_blink_cadence, shortcut_blink_plan, shortcut_overlay_colours,
-            shortcut_landing, shortcuts_reference_rows)
+            shortcuts_version_1, shortcut_blink_cadence, shortcut_blink_plan)

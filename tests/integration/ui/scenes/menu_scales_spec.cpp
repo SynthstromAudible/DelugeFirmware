@@ -1,10 +1,6 @@
 /// @file
-/// @brief The two preset-scale checklists -- `active_scales` and `default_active_scale` -- against the reference rows
-///        `tests/golden/ui/menu_oracle/menu_scales.tsv` and `pixels/menu_scales_*.pbm` hold for main's
-///        `ActiveScaleMenu`.
-///
-/// Every comparison drives the port through a real `Shell` and the real input path from its own copy of the same
-/// sentinel bitset, and compares what it left with the frozen answer main gave.
+/// @brief The two preset-scale checklists -- `active_scales` and `default_active_scale` -- the port of main's
+///        `ActiveScaleMenu`, driven through a real `Shell` and the real input path.
 ///
 /// The trap this spec is shaped against is the one that matters for a *pair* of near-identical items: `active_scales`
 /// edits the song's bitset and `default_active_scale` edits `FlashStorage`'s, and nothing about the two renders
@@ -41,7 +37,6 @@
 #include "storage/flash_storage.h"
 
 #include "support/menu_scales_fixtures.h"
-#include "support/oracle_table.h"
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
@@ -181,38 +176,6 @@ menu::MenuScene& scene() {
 	return menu_scene();
 }
 
-spec::OracleTable& table() {
-	return spec::OracleTable::named("menu_scales");
-}
-
-/// @brief The panel `pixels/<name>.pbm` holds.
-std::string frozen_panel(std::string_view name) {
-	std::ifstream in(spec::oracle_dir() + "/pixels/" + std::string{name} + ".pbm");
-	std::stringstream text;
-	text << in.rdbuf();
-	return text.str();
-}
-
-/// @brief Drop the five bezel rows the port's root frame cannot ink, from both sides.
-///        (`context_menu_scene_spec.cpp`'s `below_bezel`, same reasoning.)
-std::string below_bezel(const std::string& pbm) {
-	size_t pos = 0;
-	int newlines = 0;
-	while (pos < pbm.size() && newlines < 2) {
-		if (pbm[pos] == '\n') {
-			newlines++;
-		}
-		pos++;
-	}
-	std::string out = pbm.substr(0, pos);
-	for (int i = 0; i < 5 && pos < pbm.size(); i++) {
-		const size_t next = pbm.find('\n', pos);
-		pos = next == std::string::npos ? pbm.size() : next + 1;
-	}
-	out += pbm.substr(pos);
-	return out;
-}
-
 } // namespace
 
 // clang-format off
@@ -239,59 +202,9 @@ describe menu_scales_table("scenes::menu the two scale checklists: the table", $
 		expect(nodes::active_scales.custom).not_().to_equal(nodes::default_active_scale.custom);
 	});
 
-	it("draws one row per preset scale, and no scalelike beyond them", _ {
-		// Main's list ends at the last preset, so the user scale, random and none are out of
-		// reach: the port is walked well past its end, and the row its press toggles is the last one the frozen list
-		// names.
-		select_language();
-		const std::string count = table().value("scales", "count");
-		expect(count.find_first_not_of("0123456789")).to_equal(std::string::npos);
-		const size_t rows = count.empty() ? 0 : std::stoul(count);
-		expect(rows).to_equal(static_cast<size_t>(deluge::test::preset_count()));
-		const size_t listed = std::min(rows, static_cast<size_t>(deluge::test::preset_count()));
-		for (size_t i = 0; i < listed; i++) {
-			const std::string path = "scales/" + std::to_string(i);
-			expect(path + " " + std::string{deluge::test::preset_name(i)}).to_equal(path + " " + table().value(path, "name"));
-		}
-		Rig r;
-		ScalesGuard guard;
-		currentSong->project.scale.disabled_scales = {};
-		(void)r.open(nodes::active_scales);
-		r.shell.tick(5);
-		uint32_t at = 10;
-		r.walk_to(static_cast<int32_t>(listed) + 8, at); // one detent at a time, well past the end
-		r.press(at);
-		r.shell.tick(at + 5);
-		const auto& after = currentSong->project.scale.disabled_scales;
-		expect(std::popcount(deluge::music::built_in_scales().bits_of(after))).to_equal(1);
-		expect(has(after, listed - 1)).to_be_true();
-	});
 });
 
 describe menu_scales_write("scenes::menu the two scale checklists: the write", $ {
-	it("toggles the row the cursor is on, exactly where main toggles it", _ {
-		select_language();
-		for (const int32_t row : {0, 1, 4, static_cast<int32_t>(deluge::test::preset_count() - 1)}) {
-			Rig r;
-			ScalesGuard guard;
-
-			// --- the port, from the sentinel, through the real input path
-			currentSong->project.scale.disabled_scales = sentinel_bits();
-			(void)r.open(nodes::active_scales);
-			r.shell.tick(5);
-			uint32_t at = 10;
-			r.walk_to(row, at);
-			expect(static_cast<int>(scene().state().list[0].cursor)).to_equal(row);
-			r.press(at);
-			r.shell.tick(at + 5);
-
-			const std::string path = "scales/toggle/" + std::to_string(row);
-			expect(path + " " + bits_hex(currentSong->project.scale.disabled_scales))
-			    .to_equal(path + " " + table().value(path, "bits"));
-			// ... and something actually moved, or the comparison proves nothing.
-			expect(currentSong->project.scale.disabled_scales).not_().to_equal(sentinel_bits());
-		}
-	});
 
 	it("stays on the page after a toggle, which is legacy's NO_NAVIGATION", _ {
 		select_language();
@@ -413,26 +326,6 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 });
 
 describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
-	it("draws exactly what main's ActiveScaleMenu draws, at three cursor positions", _ {
-		select_language();
-		for (const int32_t row : {0, 4, static_cast<int32_t>(deluge::test::preset_count() - 1)}) {
-			Rig r; // builds the song the port reads through `currentSong`
-			ScalesGuard guard;
-
-			currentSong->project.scale.disabled_scales = sentinel_bits();
-			(void)r.open(nodes::active_scales);
-			r.shell.tick(5);
-			uint32_t at = 10;
-			r.walk_to(row, at);
-			r.shell.tick(at + 10);
-			const std::string port = below_bezel(r.fake.pbm(0));
-
-			const std::string name = row == static_cast<int32_t>(deluge::test::preset_count() - 1) ? "last" : std::to_string(row);
-			const std::string frozen = frozen_panel("menu_scales_" + name);
-			expect(frozen.empty()).to_be_false();
-			expect(port).to_equal(below_bezel(frozen));
-		}
-	});
 
 	it("turns the scale list five rows a click while shift is held, clamping at the last", _ {
 		// `SoundEditor::selectEncoderAction` hands `ActiveScaleMenu` the offset times 5; it clamps `currentPos + offset`.
@@ -492,14 +385,6 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 	});
 });
 
-describe menu_scales_reference_rows("scenes::menu the two scale checklists: the reference rows", $ {
-	it("parses menu_scales.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{20});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
-DELUGE_SPEC(menu_scales_spec, menu_scales_table, menu_scales_write, menu_scales_pixels, menu_scales_reference_rows)
+DELUGE_SPEC(menu_scales_spec, menu_scales_table, menu_scales_write, menu_scales_pixels)

@@ -350,7 +350,7 @@ private:
 		check_shown("ramp");
 	}
 
-	using Steps2 = deluge::ui::test::automation_ledger::Steps;
+	using Steps2 = deluge::ui::test::automation_steps::Steps;
 
 	RootRun& run_;
 	const Lane& lane_;

@@ -1,7 +1,7 @@
 #pragma once
 /// @file
-/// @brief The keyboard view's differential rig: a song whose current clip the view plays, legacy's side of the
-///        differential driver, and the model digest both sides are compared on.
+/// @brief The keyboard view's rig: a song whose current clip the view plays, legacy's side that drives the view, and
+///        the model digest its examples assert.
 ///
 /// The digest reads the song, its clip and its instrument, never either side: what is sounding (the note log), the
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
@@ -36,10 +36,10 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "project/keyboard_state.h"
-#include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/scene_steps.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -389,8 +389,8 @@ public:
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
@@ -558,8 +558,8 @@ public:
 			(void)keyboardScreen.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 			(void)keyboardScreen.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		}
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};

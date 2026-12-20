@@ -5,9 +5,9 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include "fakes.h"
 

@@ -1,8 +1,8 @@
 #pragma once
 /// @file
-/// @brief The clip's note edits' differential rig: the note-editing rig's songs plus a scale-mode clip with an
-///        accidental row, a CV clip and a clip that wrap-edits, the live side that drives the instrument clip view and
-///        the automation view through their legacy hooks, and the digests every side is compared on.
+/// @brief The clip's note edits' rig: the note-editing rig's songs plus a scale-mode clip with an accidental row, a CV
+///        clip and a clip that wrap-edits, the live side that drives the instrument clip view and the automation view
+///        through the shell's input path, and the digests its frames carry.
 ///
 /// A frame's model is the note-editing rig's (`note_edit::model_digest`, `note_edit::ui_digest`), then the rows the
 /// step asked to repaint and the rows whose pads changed without being asked for (`repaint_digest`), then the lit
@@ -14,8 +14,8 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
@@ -244,8 +244,8 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	uint32_t stale_main = 0;
 	uint32_t stale_side = 0;
 	if (before) {
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				if (now.pads[y][x] == before->pads[y][x]) {
 					continue;
 				}
@@ -276,34 +276,6 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	const uint32_t asked = drew ? 0xFFFFFFFF : 0;
 	const std::string digest = repaint_digest({asked, asked}, now, before);
 	return "repaint shell" + digest.substr(digest.find(" stale="));
-}
-
-/// @brief @p frames, legacy's frozen ones, with each repaint digest taken under the automation view or the instrument
-///        clip view (`root=t`, `root=i`) read as the shell's (`shell_repaint_digest`): legacy's masks were its own
-///        view's mechanism, and its stale rows stay compared. A step that asked for any main row drew all eight, as the
-///        automation view's `renderMainPads` draws every row whatever rows are asked for and the pad driver sends every
-///        column
-///        (`origin/main:src/deluge/gui/views/automation_view.cpp`), so it leaves no main row stale; the digest, which
-///        counted the rows not asked for as stale, is read that way.
-[[nodiscard]] inline std::vector<diff::Frame> shell_hosted_repaints(std::vector<diff::Frame> frames) {
-	constexpr std::string_view kMain = "repaint main=";
-	constexpr std::string_view kStale = " stale=";
-	for (diff::Frame& f : frames) {
-		if (f.model.find(" root=t ") == std::string::npos && f.model.find(" root=i ") == std::string::npos) {
-			continue;
-		}
-		const size_t at = f.model.find(kMain);
-		const size_t stale = f.model.find(kStale, at);
-		if (at == std::string::npos || stale == std::string::npos) {
-			continue;
-		}
-		const bool asked_main = f.model.compare(at + kMain.size(), 8, "00000000") != 0;
-		if (asked_main) {
-			f.model.replace(stale + kStale.size(), 2, "00");
-		}
-		f.model.replace(at, stale - at, "repaint shell");
-	}
-	return frames;
 }
 
 /// @brief The live legacy views as the note-editing rig drives them (`note_edit::LiveSide`), each case from the same
@@ -370,8 +342,8 @@ public:
 		grid_renders_ = renders;
 		before_ = out;
 		// Under the automation view the root's blinks are the shell's, which it drives by turning the indicator on and
-		// off; the frozen frames hold them as legacy's blinkers. A menu over the view on the shared shell blinks as the
-		// guest's menu did, which the frozen frames read as the indicator's state.
+		// off, as legacy's blinkers did. A menu over the view on the shared shell blinks as the guest's menu did,
+		// read as the indicator's state.
 		deluge::ui::test::session::g_digest_shell_blinks =
 		    getCurrentUI() == getRootUI() && shell_drawn_root(getRootUI())
 		    && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();

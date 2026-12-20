@@ -42,10 +42,10 @@
 #include "project/note_probability.h"
 #include "storage/load/randomize_drums.h"
 
-#include "support/differential/differential.h"
 #include "support/global_guest_menu.h"
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
+#include "support/scene_steps.h"
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 

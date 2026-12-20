@@ -18,7 +18,7 @@
 
 #include "gui/ui/shell_host/automation_facts.h"
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 #include "upstream_5459/main_editor.h"
 
 #include "cppspec.hpp"
@@ -49,7 +49,7 @@ struct ClipViewWithAutomation {
 	explicit ClipViewWithAutomation(RootRun& run) {
 		main_clip();
 		clear_notes();
-		run.feed(deluge::ui::test::automation_ledger::editor(K::SYNTH));
+		run.feed(deluge::ui::test::automation_steps::editor(K::SYNTH));
 		Steps pads;
 		for (uint8_t x = 0; x < 16; ++x) {
 			pads.pad(x, x % 8);

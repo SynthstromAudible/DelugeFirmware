@@ -70,3 +70,15 @@ than just diffing it:
   stop at `"ref"`**, or it will loop only if it also follows the id back; resolve the id against
   the full entry it has already seen on this path. `"ref"` appears on no other entry, so a consumer
   that ignores the key sees a normal childless node rather than a shape it cannot parse.
+- **`"range"` and `"format"` describe a number.** A node that edits one (not a toggle or an enumeration, whose
+  `"options"` are its values) carries `"range": {"max", "min", "step"}`, the bounds and coarse step the menu edits it
+  inside (the widest an owner gives, as `"options"` lists every value an owner adds), and `"format"`: `"text"`, its
+  least and greatest values as the menu spells them (`["0.50MS", "63.24MS"]`, `["C", "B"]`), then, only where they
+  are not the default, the meter it draws (`"hint"`), `"decimal_places"`, `"unit"`, `"off_at_zero"`, `"continuous"`,
+  `"label_in_digits"` and `"scaling"`.
+- **`"shortcuts"` is a root's shortcut grid.** Each root the menu opens as carries its pads as
+  `{"cells", "layer", "version"}` entries: the current layout's (version 3) first layer in full, its second layer's own
+  pads (a press anywhere else falls back to the first layer), and the older layout (version 1) only where it differs,
+  a cell with no `"id"` being a pad it leaves empty. A cell is `{"x", "y", "id", "name"}`, plus `"blinks": false` where
+  a press opens a node the pad never blinks for, `"presses": false` where it blinks for one a press cannot open, and
+  `"coming_soon": true` where main answers "Feature not (yet?) implemented".

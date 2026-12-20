@@ -2,6 +2,7 @@
 /// @brief The session scene's grid layout: a track a column, a section a row; the mode column (Launch, Edit, the loop
 ///        pads), the section column, the pads' launch, selection and copy, and the selected clip's pulse.
 
+#include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
@@ -35,7 +36,6 @@ using widgets::grid::GridMode;
 constexpr uint8_t kModeColumn = kSectionColumn;
 /// @brief The grid's section column, the first sidebar column.
 constexpr uint8_t kGridSectionColumn = kStatusColumn;
-constexpr uint8_t kMaxSections = 12;
 /// @brief The pulse: its period, the blend's ends and steps (legacy's `kPulseRate`, `kMinProgress`, `kMaxProgress*`,
 ///        `kBlendOffset*`).
 constexpr uint32_t kPulseMs = 50;
@@ -75,7 +75,7 @@ std::optional<uint32_t> SessionScene::grid_track_at(uint8_t x) const {
 int32_t SessionScene::grid_section_at(uint8_t y) const {
 	const bind::SessionFacts* const f = facts();
 	const int32_t section = (kRows - 1 - y) + (f != nullptr ? f->grid_scroll_y() : 0);
-	return section < kMaxSections ? section : -1;
+	return section >= 0 && section < project::kMaxNumSections ? section : -1;
 }
 
 std::optional<bind::SessionClipFact> SessionScene::grid_clip_at(uint8_t x, uint8_t y) const {
@@ -188,6 +188,11 @@ Result SessionScene::grid_pad(uint8_t x, uint8_t y, bool on, const UiContext& ct
 			grid_mode_ = grid_mode_selected_;
 		}
 		return repaint();
+	}
+	// A press on a row that is no section (past either end of the sections) does nothing; releases still go through,
+	// and macro pads do not follow the sections (main's `gridHandlePads`).
+	if (on && grid_mode_ != GridMode::Macros && grid_section_at(y) < 0) {
+		return handled();
 	}
 	grid_mode_used_ = true;
 	if (grid_mode_ == GridMode::Macros) {

@@ -1,6 +1,6 @@
 /// @file
-/// @brief What of the keyboard scene the differential driver cannot compare: the recording tick square, which legacy
-///        hands to the PIC rather than the pad image, and the requests whose effect only the root host carries out.
+/// @brief The keyboard scene's recording tick square, which legacy hands to the PIC rather than the pad image, and the
+///        requests whose effect only the root host carries out.
 
 #include "fakes.h"
 #include "project/clip_address.h"
@@ -10,12 +10,13 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "support/differential/differential.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/profile.h"

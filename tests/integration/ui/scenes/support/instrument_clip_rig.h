@@ -1,6 +1,6 @@
 #pragma once
 /// @file
-/// @brief The instrument clip view's differential rig: the clip note rig's songs plus a kit of sixteen rows, the
+/// @brief The instrument clip view's rig: the clip note rig's songs plus a kit of sixteen rows, the
 ///        clip view's own state in each frame's model, and the notes a case recorded.
 ///
 /// A frame's model is the clip note rig's (`clip_note::LiveSide`: the song, the views' press and audition state, the
@@ -16,9 +16,9 @@
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/song_fixture.h"
 
@@ -315,24 +315,16 @@ public:
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 			out = inner_.frame(at_ms);
 		}
-		const auto pads = out.pads;
 		blank_ui_over_view(out, false);
-		if (keep_pads_under_ui_) {
-			out.pads = pads;
-		}
 		out.model = scene_compared_digest(start_, deluge::gui::ui::shellRuntime().nowMs());
 		out.popups = popups_.take();
 		return out;
 	}
 
-	/// @brief Keep the pads of a frame taken under a UI open over the clip, as the frozen frames keep them.
-	void keep_pads_under_ui() { keep_pads_under_ui_ = true; }
-
 private:
 	cn::LiveSide inner_;
 	RunPopups& popups_;
 	std::vector<NoteKey> start_;
-	bool keep_pads_under_ui_ = false;
 };
 
 } // namespace deluge::ui::test::instrument_clip

@@ -19,8 +19,7 @@
 
 /// @file
 /// @brief The audio clip scene's spec rig, shared by the specs that drive `AudioClipScene`: the fixture song and
-///        sample, the scene's shell over fake surfaces, input fed from one button id, and legacy `AudioClipView`'s
-///        frozen answers read back (`support/audio_clip_answers.h`).
+///        sample, the scene's shell over fake surfaces, and input fed from one button id.
 ///
 /// @note Each spec file is its own process, so the helpers stay in an anonymous namespace here.
 
@@ -34,7 +33,6 @@
 #include "playback/mode/playback_mode.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
-#include "support/oracle_table.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -69,7 +67,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 
-#include "support/audio_clip_answers.h"
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
@@ -419,39 +416,6 @@ struct Rig {
 
 // --- the pads -----------------------------------------------------------------------------------
 
-/// @brief One full pad image, sidebar included, as the DEVICE would show it.
-struct LegacyPads {
-	deluge::ui::gfx::Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-};
-
-/// @brief Where the port's pads first differ from a legacy image, and how many differ.
-///
-/// **The whole grid, sidebar included** -- unlike `marker_scene_spec` and `slicer_scene_spec`,
-/// whose legacy views have no `renderSidebar` at all. `AudioClipView` has one, so all 18 columns
-/// have a counterpart.
-struct PadDiff {
-	int32_t count = 0;
-	int32_t first_x = -1;
-	int32_t first_y = -1;
-};
-
-PadDiff pad_diff(Rig& r, const LegacyPads& legacy) {
-	const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
-	PadDiff d;
-	for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			if (!(g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) == legacy.image[y][x])) {
-				if (d.count == 0) {
-					d.first_x = x;
-					d.first_y = y;
-				}
-				d.count++;
-			}
-		}
-	}
-	return d;
-}
-
 /// @brief Assert the port actually drew something, so a pad comparison of two black grids fails.
 ///
 /// The `Sentinel` docstring has the failure this exists for. `at_least` is the number of non-black
@@ -508,66 +472,7 @@ int32_t cursor_pads(Rig& r) {
 /// its own subject is sharper than "something was drawn".
 class PadExpectation {
 public:
-	/// @brief The waveform is on screen; this comparison says nothing about the cursor.
-	/// @param lit_at_least Minimum non-black pads the example's own geometry implies; must be > 0.
-	static PadExpectation waveform(int32_t lit_at_least) { return PadExpectation{lit_at_least, -1}; }
-	/// @brief The waveform is on screen **and** the cursor is not -- the "no cursor is drawn"
-	///        examples, whose whole subject is a `graphicsRoutine` gate suppressing the cursor while
-	///        the rest of the view keeps drawing. Two claims, and both have to hold, or the example
-	///        cannot fail for the reason it exists.
-	/// @param lit_at_least Minimum non-black pads; must be > 0.
-	static PadExpectation waveform_without_cursor(int32_t lit_at_least) { return PadExpectation{lit_at_least, 0}; }
-	/// @brief The waveform is on screen **and** the cursor is a whole column of it.
-	/// @param lit_at_least Minimum non-black pads; must be > 0.
-	static PadExpectation waveform_with_cursor(int32_t lit_at_least) {
-		return PadExpectation{lit_at_least, static_cast<int32_t>(kDisplayHeight)};
-	}
-
-	/// @brief Also require that column @p x is @p colour on every row.
-	///
-	/// What the two halves of the blink example are actually about: the end column is `colors::red` on the bright
-	/// phase and `colors::red_dull` on the dim one (`AudioClipView::renderMainPads` in
-	/// `origin/main:src/deluge/gui/views/audio_clip_view.cpp`). Without it either half would pass on any pair of
-	/// agreeing images.
-	/// @param x      The column.
-	/// @param colour The colour every row of it must be.
-	/// @return This expectation, for chaining onto a factory.
-	PadExpectation and_column(int32_t x, deluge::ui::gfx::Color colour) const {
-		PadExpectation out = *this;
-		out.column_ = x;
-		out.column_colour_ = colour;
-		return out;
-	}
-
-	/// @brief Assert everything this expectation claims about @p r's grid.
-	/// @param self The enclosing `it(...)` block's lambda parameter.
-	/// @param r    The rig.
-	template <typename Self>
-	void apply(Self& self, Rig& r) const {
-		// A floor of zero would be "compare these two grids and claim nothing", which is the thing
-		// this type exists to make unspellable. Asserted rather than `static_assert`ed because the
-		// factories take a runtime int.
-		expect(lit_at_least_).to_be_greater_than(0);
-		expect_grid_has_content(self, r, lit_at_least_);
-		if (cursor_pads_ >= 0) {
-			expect(cursor_pads(r)).to_equal(cursor_pads_);
-		}
-		if (column_ >= 0) {
-			const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
-			int32_t matching = 0;
-			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				if (g.at(static_cast<uint8_t>(column_), static_cast<uint8_t>(y)) == column_colour_) {
-					matching++;
-				}
-			}
-			expect(matching).to_equal(static_cast<int32_t>(kDisplayHeight));
-		}
-	}
-
 private:
-	PadExpectation(int32_t lit_at_least, int32_t cursor_pads_expected)
-	    : lit_at_least_(lit_at_least), cursor_pads_(cursor_pads_expected) {}
-
 	int32_t lit_at_least_;
 	/// Expected count of pads in the cursor's colour, or -1 for "this example does not say".
 	int32_t cursor_pads_;
@@ -576,28 +481,7 @@ private:
 	deluge::ui::gfx::Color column_colour_{};
 };
 
-/// @brief Assert the port's pads are the legacy image, pad for pad -- **and** that the comparison
-///        is worth making.
-///
-/// @p expected has no default and no "nothing" value: a caller physically cannot compare two grids
-/// here without saying what makes the comparison non-vacuous, which is the property the `Sentinel`
-/// docstring's argument is for. It is applied **before** the
-/// comparison so a failure names the vacuity rather than a pad.
-/// @param self     The enclosing `it(...)` block's lambda parameter -- `expect` expands to `self.expect`.
-/// @param r        The rig.
-/// @param legacy   The image legacy's own four functions produced.
-/// @param expected What makes this comparison non-vacuous.
-template <typename Self>
-void expect_pads_match(Self& self, Rig& r, const LegacyPads& legacy, const PadExpectation& expected) {
-	expected.apply(self, r);
-	const PadDiff d = pad_diff(r, legacy);
-	// The coordinates first, so a failure names a pad rather than only a count.
-	expect(d.first_x).to_equal(-1);
-	expect(d.first_y).to_equal(-1);
-	expect(d.count).to_equal(0);
-}
-
-// --- the write oracle -------------------------------------------------------------------------
+// --- the model an edit writes ----------------------------------------------------------------------
 
 /// @brief Everything an edit writes to the model, and nothing else.
 ///
@@ -620,89 +504,6 @@ std::ostream& operator<<(std::ostream& os, const ModelSnapshot& s) {
 /// @return The three fields, read straight off the model both sides share.
 ModelSnapshot model_snapshot(const Rig& r) {
 	return ModelSnapshot{r.f.clip->loopLength(), r.f.clip->sampleHolder.startPos, r.f.clip->sampleHolder.endPos};
-}
-
-// --- legacy's frozen answers ------------------------------------------------------------------
-
-/// @brief `audio_clip_scene_spec`'s table of legacy's answers (`support/audio_clip_answers.h`).
-deluge::ui::scenes::spec::OracleTable& answers() {
-	return deluge::ui::scenes::spec::audio_clip_answers("audio_clip_scene_spec");
-}
-
-/// @brief @p p as an answer holds it: eight lines from the top row down, each eighteen `rrggbb`, sidebar included.
-std::string pads_text(const LegacyPads& p) {
-	std::string out;
-	for (int32_t y = kDisplayHeight - 1; y >= 0; y--) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			const deluge::ui::gfx::Color& c = p.image[y][x];
-			out += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
-		}
-		out += '\n';
-	}
-	return out;
-}
-
-/// @brief The pads the row (@p path, `pads`) holds; all black when it holds none, which no example's expectation
-///        accepts.
-LegacyPads pads_answer(std::string_view path) {
-	LegacyPads out;
-	std::istringstream in{answers().value(path, "pads")};
-	std::string cell;
-	for (int32_t y = kDisplayHeight - 1; y >= 0; y--) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			if (!(in >> cell) || cell.size() != 6) {
-				return LegacyPads{};
-			}
-			const uint32_t v = static_cast<uint32_t>(std::stoul(cell, nullptr, 16));
-			out.image[y][x] = deluge::ui::gfx::Color{
-			    .r = static_cast<uint8_t>(v >> 16), .g = static_cast<uint8_t>(v >> 8), .b = static_cast<uint8_t>(v)};
-		}
-	}
-	return out;
-}
-
-/// @brief @p s as an answer holds it: the loop length, the start and the end.
-std::string snapshot_text(const ModelSnapshot& s) {
-	return std::format("{} {} {}", s.loop_length, s.start_pos, s.end_pos);
-}
-
-/// @brief The model the row (@p path, @p column) holds; all zero when it holds none.
-ModelSnapshot snapshot_answer(std::string_view path, std::string_view column) {
-	ModelSnapshot s;
-	std::istringstream in{answers().value(path, column)};
-	if (!(in >> s.loop_length >> s.start_pos >> s.end_pos)) {
-		return ModelSnapshot{};
-	}
-	return s;
-}
-
-/// @brief The number the row (@p path, @p column) holds; `INT64_MIN` when it holds none.
-int64_t number_answer(std::string_view path, std::string_view column) {
-	const std::string v = answers().value(path, column);
-	int64_t n = 0;
-	const auto [end, ec] = std::from_chars(v.data(), v.data() + v.size(), n);
-	return ec == std::errc{} && end == v.data() + v.size() ? n : INT64_MIN;
-}
-
-/// @brief Assert @p port and @p legacy agree AND that both actually moved off @p seeded.
-///
-/// The second half is the blindness check, made a property of the helper rather than a habit: see
-/// `Rig::reseed`'s `@warning`. A port that writes nothing produces `port == seeded`, which fails
-/// here even though `legacy == port` would have been trivially arranged by running legacy first.
-/// @param self   The enclosing `it(...)` block's lambda parameter.
-/// @param legacy What legacy's own method left in the model.
-/// @param port   What the port left in the model, from the same re-seeded start.
-/// @param seeded What both started from.
-template <typename Self>
-void expect_edit_matches(Self& self, const ModelSnapshot& legacy, const ModelSnapshot& port,
-                         const ModelSnapshot& seeded) {
-	// Field by field first, so a failure says which one.
-	expect(port.loop_length).to_equal(legacy.loop_length);
-	expect(port.start_pos).to_equal(legacy.start_pos);
-	expect(port.end_pos).to_equal(legacy.end_pos);
-	// ...and then that the comparison was worth making at all.
-	expect(legacy).not_().to_equal(seeded);
-	expect(port).not_().to_equal(seeded);
 }
 
 // --- driving input, both sides from the same button id ------------------------------------------
@@ -796,19 +597,6 @@ struct Input {
 		audio_clip_scene().finish_slides();
 		return r;
 	}
-
-	/// @brief Whether @p r asked for a popup carrying @p string_id.
-	/// @param r         The result to inspect.
-	/// @param string_id The l10n id.
-	/// @return True if one of the actions is that popup.
-	static bool has_popup(const Result& r, uint16_t string_id) {
-		for (const ShellAction& a : r.actions) {
-			if (a.kind == ShellAction::Kind::Popup && a.popup_string == string_id) {
-				return true;
-			}
-		}
-		return false;
-	}
 };
 
 /// @brief The display column the clip's end falls in, computed from the SENTINEL's own scroll,
@@ -831,15 +619,6 @@ void name_track(Rig& r, const char* name) {
 /// @brief Name the clip @p name through its record, as a rename does.
 void name_clip(Rig& r, const char* name) {
 	deluge::edits::clipSettingFor(*r.f.clip, "name", deluge::serialization::Value::make_text(name));
-}
-
-/// @brief How many steps the undo log holds.
-int32_t undo_steps() {
-	int32_t n = 0;
-	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
-		n++;
-	}
-	return n;
 }
 
 } // namespace

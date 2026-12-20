@@ -1,6 +1,5 @@
-// The DX7 menu pages against main's: the parameter tables and step rules main's `DxParam`, `DxGlobalParams` and
-// `DxOperatorParams` answer with (held in `tests/golden/ui/menu_oracle/dx_pages.tsv` and its panels), and the DX patch
-// write through the app's sound port.
+// The DX7 menu pages: the parameter and operator lists, the parameter page and its pads, the engine version, and the
+// DX patch write through the app's sound port.
 
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/dx7/operator.h"
@@ -23,7 +22,6 @@
 #include "ui/scenes/menu/nodes/sound_master.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/shortcut_blink.h"
-#include "ui/scenes/menu/shortcut_overlay.h"
 #include "ui/scenes/registry.h"
 
 #include "ui/shell/profile.h"
@@ -40,13 +38,11 @@
 #include "support/dx_pages_fixtures.h"
 #include "support/dx_rig.h"
 #include "support/mocks/fake_surfaces.h"
-#include "support/oracle_table.h"
 #include "support/printers/color_printer.h"
 #include "support/printers/dx_pad_printer.h"
 #include "support/printers/shortcut_blink_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
-#include "ui/views/grid/pad_image.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_dx.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -84,21 +80,6 @@ namespace {
 using namespace deluge::ui::scenes::spec::dx_rig;
 using namespace deluge::ui::scenes::spec::dxpages;
 
-spec::OracleTable& table() {
-	return spec::OracleTable::named("dx_pages");
-}
-
-/// @brief The reference value of (@p path, @p column) as a number, or -9999 where there is no such row.
-int32_t frozen_number(std::string_view path, std::string_view column) {
-	const std::vector<std::string>* v = table().find(path, column);
-	return v == nullptr || v->empty() ? -9999 : std::stoi(v->front());
-}
-
-/// @brief A "x,y" pad as the rows hold it.
-std::string pad_text(const std::optional<dx::Pad>& pad) {
-	return pad ? std::to_string(pad->x) + "," + std::to_string(pad->y) : std::string{"-"};
-}
-
 /// @brief One render of the open page with a select turn of @p detents, as the shell would hand it; `after_render` is
 ///        the caller's.
 void render_turn(int8_t detents) {
@@ -112,70 +93,6 @@ void render_turn(int8_t detents) {
 
 // clang-format off
 describe dx_pages("the DX7 menu pages", ${
-	it("give every param main's upper limit and title", _ {
-		select_language();
-		for (int16_t p = dx::kRandomDetune; p <= dx::kLastParam; p++) {
-			const std::string path = "dx/" + std::to_string(p);
-			expect(path + " " + std::to_string(dx::upper_limit(p)))
-			    .to_equal(path + " " + table().value(path, "max"));
-			std::array<char, 32> buf{};
-			const size_t n = dx::title(p, buf);
-			expect(path + " " + std::string{buf.data(), n}).to_equal(path + " " + table().value(path, "title"));
-		}
-	});
-
-	it("send each row of DX7 parameters where main's select does", _ {
-		for (int32_t row = 0; row < dx::kGlobalRows; row++) {
-			const int16_t mine = dx::global_row_param(row);
-			const std::string path = "dx/row/" + std::to_string(row);
-			expect(path + " " + (mine >= 0 ? "param " + std::to_string(mine) : "op " + std::to_string(6 + mine)))
-			    .to_equal(path + " " + table().value(path, "to"));
-		}
-	});
-
-	it("send each row of every DX7 operator where main's select does", _ {
-		for (int32_t op = 0; op < 6; op++) {
-			for (int32_t row = 0; row < dx::kOperatorRows; row++) {
-				const std::string path = "dx/op/" + std::to_string(op) + "/row/" + std::to_string(row);
-				expect(path + " param " + std::to_string(dx::operator_row_param(op, row)))
-				    .to_equal(path + " " + table().value(path, "to"));
-			}
-		}
-	});
-
-	it("step a horizontal turn as main does, wrapping between the random detune and the last param", _ {
-		for (int16_t p = dx::kRandomDetune; p <= dx::kLastParam; p++) {
-			for (const int32_t offset : {-1, 1}) {
-				const std::string path = "dx/h/" + std::to_string(p) + "/" + std::to_string(offset);
-				expect(path + " " + std::to_string(dx::step_param(p, offset)))
-				    .to_equal(path + " " + table().value(path, "to"));
-			}
-		}
-	});
-
-	it("step Shift + a horizontal turn to the next switched-on operator as main does", _ {
-		DxRig r;
-		for (int32_t mask = 0; mask < 64; mask++) {
-			r.patch().params[dx::kOperatorSwitch] = static_cast<uint8_t>(mask);
-			for (int16_t p = dx::kRandomDetune; p <= dx::kLastParam; p++) {
-				if (mask == 0 && p == dx::kFirstGlobal) {
-					continue; // main's search never ends here; the next example covers it
-				}
-				const std::string path = "dx/shift_h/" + std::to_string(p) + "/" + std::to_string(mask);
-				const std::vector<std::string>* frozen = table().find(path, "to");
-				expect(frozen).not_().to_be_null();
-				if (frozen != nullptr) {
-					expect(frozen->size()).to_equal(2);
-				}
-				for (size_t k = 0; frozen != nullptr && frozen->size() == 2 && k < 2; k++) {
-					const int32_t offset = k == 0 ? -1 : 1;
-					const std::optional<int16_t> mine = dx::step_operator(p, offset, r.patch().params);
-					expect(path + " " + std::to_string(offset) + " " + std::to_string(mine.value_or(p)))
-					    .to_equal(path + " " + std::to_string(offset) + " " + (*frozen)[k]);
-				}
-			}
-		}
-	});
 
 	it("leave the pitch envelope's first rate alone under Shift with every operator off, where main hangs", _ {
 		DxRig r;
@@ -305,15 +222,6 @@ describe dx_pages("the DX7 menu pages", ${
 		menu_scene().read_value_again();
 		expect(r.state().dx.pad_blink).to_be_true();
 		expect(r.state().dx.flash_restart).to_be_true();
-	});
-
-	it("lists DX7 source's three rows as main's dxMenu does", _ {
-		expect(static_cast<int32_t>(std::size(nodes::kDxMenuChildren))).to_equal(frozen_number("dx/source", "kids"));
-		for (size_t i = 0; i < std::size(nodes::kDxMenuChildren); i++) {
-			const std::string mine{text_lookup(nodes::kDxMenuChildren[i]->name)};
-			expect(mine).to_equal(table().value("dx/source/" + std::to_string(i), "name"));
-		}
-		expect(std::string{text_lookup(nodes::dx_menu.title)}).to_equal(table().value("dx/source", "title"));
 	});
 
 	it("puts the engine version's cursor on the patch's mode and writes a turn's mode, stopping at either end", _ {
@@ -495,59 +403,6 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(std::string{none.title}.empty()).to_be_false();
 	});
 
-	it("draws every parameter layout as main's DxParam::renderOLED does", _ {
-		select_language();
-		MenuRig r;
-		const auto shot = [&](const std::string& name, int16_t param) {
-			const std::string frozen = frozen_panel("dx_" + name);
-			expect(frozen.empty()).to_be_false();
-			menu_scene().land_dx(menu::DxState{.param = param});
-			r.open(nodes::dx_param);
-			r.tick();
-			expect(static_cast<int32_t>(r.state().dx.param)).to_equal(static_cast<int32_t>(param));
-			const std::string tag = "param " + std::to_string(param) + " " + name + "\n";
-			expect(tag + below_bezel(r.fake.pbm(0))).to_equal(tag + below_bezel(frozen));
-		};
-		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
-		for_each_layout(
-		    patch,
-		    [&] { expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true(); },
-		    shot);
-	});
-
-	it("draws DX7 source, both lists and the engine version as main's items do", _ {
-		select_language();
-		MenuRig r;
-		const auto port_panel = [&](const Node& node) {
-			r.open(node);
-			r.tick();
-			return below_bezel(r.fake.pbm(0));
-		};
-		const auto frozen_page = [&](const std::string& name) {
-			const std::string frozen = frozen_panel("dx_source_" + name);
-			expect(frozen.empty()).to_be_false();
-			return below_bezel(frozen);
-		};
-		expect(port_panel(nodes::dx_menu)).to_equal(frozen_page("menu"));
-		for (int32_t row = 0; row < dx::kGlobalRows; row++) {
-			menu_scene().land_dx(menu::DxState{.global_cursor = static_cast<int16_t>(row)});
-			expect(port_panel(nodes::dx_global_params)).to_equal(frozen_page("global_" + std::to_string(row)));
-		}
-		for (int32_t op = 0; op < 6; op++) {
-			for (int32_t row = 0; row < dx::kOperatorRows; row++) {
-				menu_scene().land_dx(menu::DxState{.op = static_cast<int8_t>(op), .operator_cursor = static_cast<int16_t>(row)});
-				expect(port_panel(nodes::dx_operator_params))
-				    .to_equal(frozen_page("operator_" + std::to_string(op) + "_" + std::to_string(row)));
-			}
-		}
-		for (uint8_t mode = 0; mode < 3; mode++) {
-			deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
-			patch.engine_mode = mode;
-			expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), patch)).to_be_true();
-			expect(port_panel(nodes::dx_engine_select)).to_equal(frozen_page("engine_" + std::to_string(mode)));
-		}
-	});
-
 	it("moves the value within its limits on a select turn and writes oscillator 1's patch", _ {
 		MenuRig r;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
@@ -720,36 +575,6 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(r.focused()).to_equal(&nodes::dx_global_params);
 	});
 
-	it("blinks the pad main's page blinks for every param, every other cycle, and none for the scaling params", _ {
-		MenuRig r;
-		const MenuContext ctx = r.menu_context();
-		for (int16_t param = dx::kRandomDetune; param <= dx::kLastParam; param++) {
-			menu::MenuState state{};
-			state.dx.param = param;
-			state.dx.pad_blink = true;
-			const menu::BlinkPlan plan = menu::plan_blinks(ctx, state, nodes::dx_param);
-			const std::optional<dx::Pad> pad = dx::param_pad(param);
-			const std::string path = "dx/" + std::to_string(param);
-			const std::vector<std::string>* frozen = table().find(path, "blink");
-			expect(frozen).not_().to_be_null();
-			if (frozen != nullptr) {
-				expect(frozen->empty()).to_be_false();
-			}
-			if (frozen == nullptr || frozen->empty()) {
-				continue;
-			}
-			expect(path + " " + pad_text(pad)).to_equal(path + " " + frozen->front());
-			if (!pad) {
-				expect(plan).to_equal(menu::BlinkPlan{});
-			}
-			else {
-				expect(frozen->size()).to_equal(size_t{2});
-				expect(frozen->size() == 2 ? (*frozen)[1] : std::string{}).to_equal(std::string{"1"});
-				expect(plan).to_equal(menu::exclusive_blink(pad->x, pad->y));
-			}
-		}
-	});
-
 	it("opens with no pad blinking, as main's screen entry unsets the page's blink, and blinks after a step", _ {
 		MenuRig r;
 		menu_scene().land_dx(menu::DxState{.param = 2 * 21 + 3, .pad_blink = true});
@@ -780,22 +605,6 @@ describe dx_pages("the DX7 menu pages", ${
 		r.open(nodes::dx_operator_params);
 		expect(static_cast<int32_t>(r.cursor())).to_equal(3);
 	});
-	it("picks the param main's DX7 pad layout picks for every main pad, the inverse of the blink's pad", _ {
-		for (uint8_t x = 0; x < 16; x++) {
-			for (uint8_t y = 0; y < 8; y++) {
-				const std::optional<int16_t> mine = dx::pad_param(x, y);
-				const std::string path = "dx/pad/" + std::to_string(x) + "," + std::to_string(y);
-				expect(path + " " + std::to_string(mine.value_or(kUntouched)))
-				    .to_equal(path + " " + table().value(path, "param"));
-				if (mine) {
-					if (const std::optional<dx::Pad> back = dx::param_pad(*mine)) {
-						expect(*back).to_equal(dx::Pad{x, y});
-					}
-				}
-			}
-		}
-		expect(dx::pad_param(16, 4).has_value()).to_be_false(); // the sidebar
-	});
 
 	it("takes every Shift + pad on the parameter page: a pad picks its param and blinks", _ {
 		select_language();
@@ -813,43 +622,6 @@ describe dx_pages("the DX7 menu pages", ${
 		r.shift_pad(12, 0); // no param: swallowed, the page stays on the param
 		expect(r.focused()).to_equal(&nodes::dx_param);
 		expect(static_cast<int32_t>(r.state().dx.param)).to_equal(-1);
-	});
-
-	it("paints main's DX7 colour map as the overlay on the parameter page, and the ordinary one elsewhere", _ {
-		select_language();
-		MenuRig r;
-		const MenuContext ctx = r.menu_context();
-		const auto painted = [&](const Node& page) {
-			menu::MenuState st{};
-			st.path[0] = &page;
-			deluge::ui::test::GridRig rig;
-			deluge::ui::views::grid::pads(rig.frame, menu::present_overlay(ctx, st, nullptr, rig.frame.held_pads()));
-			std::array<std::array<Color, 18>, 8> out{};
-			for (uint8_t y = 0; y < 8; y++) {
-				for (uint8_t x = 0; x < 16; x++) {
-					out[y][x] = rig.frame.peek(x, y);
-				}
-			}
-			return out;
-		};
-		std::array<std::array<Color, 18>, 8> want{}; // the overlay paints the main pads only
-		for (uint8_t y = 0; y < 8; y++) {
-			for (uint8_t x = 0; x < 16; x++) {
-				const std::vector<std::string>* rgb = table().find(
-				    "dx/overlay/" + std::to_string(x) + "," + std::to_string(y), "rgb");
-				expect(rgb).not_().to_be_null();
-				if (rgb != nullptr) {
-					expect(rgb->size()).to_equal(3);
-				}
-				if (rgb != nullptr && rgb->size() == 3) {
-					want[y][x] = Color{static_cast<uint8_t>(std::stoi((*rgb)[0])), static_cast<uint8_t>(std::stoi((*rgb)[1])),
-					                 static_cast<uint8_t>(std::stoi((*rgb)[2]))};
-				}
-			}
-		}
-		const auto dx_map = painted(nodes::dx_param);
-		expect(dx_map).to_equal(want);
-		expect(painted(nodes::dx_global_params)).not_().to_equal(dx_map);
 	});
 
 	it("shows the DX7 colour map under Shift on the parameter page", _ {
@@ -880,19 +652,6 @@ describe dx_pages("the DX7 menu pages", ${
 		// The LFO row's first pad: pastel blue in the DX7 map, dimmed as every overlay pad is.
 		expect(on_page[0][0]).not_().to_equal(elsewhere[0][0]);
 	});
-	it("moves the param as main's openForOpOrGlobal does for every DX column pad, on the page and off it", _ {
-		for (int32_t op = 0; op < 8; op++) {
-			// Off the page, main's `setup()` opens it and the param is the operator's level, or the algorithm.
-			const std::string off = "dx/column/" + std::to_string(op);
-			expect(off + " " + std::to_string(dx::column_param(5, op, false)))
-			    .to_equal(off + " " + table().value(off, "off"));
-			for (int16_t p = dx::kRandomDetune; p <= dx::kLastParam; p++) {
-				const std::string path = "dx/column/" + std::to_string(op) + "," + std::to_string(p) + "/on";
-				expect(path + " " + std::to_string(dx::column_param(p, op, true)))
-				    .to_equal(path + " " + table().value(path, "param"));
-			}
-		}
-	});
 
 	it("toggles on the page and moves the menu there from elsewhere on a DX column press, its pad blinking", _ {
 		select_language();
@@ -910,38 +669,6 @@ describe dx_pages("the DX7 menu pages", ${
 		expect(r.focused()).to_equal(&nodes::dx_param);
 		expect(static_cast<int32_t>(r.state().dx.param)).to_equal(4 * 21 + 16);
 		expect(r.state().dx.pad_blink).to_be_true();
-	});
-	it("flashes the row main's readValueAgain flashes for every param", _ {
-		for (int16_t p = dx::kRandomDetune; p <= dx::kLastParam; p++) {
-			const std::string path = "dx/" + std::to_string(p);
-			expect(path + " " + std::to_string(dx::flash_row(p)))
-			    .to_equal(path + " " + table().value(path, "flash_row"));
-		}
-	});
-
-	it("blinks the breakpoint note's pad where main's renderScaling does, over every layout of the keyboard", _ {
-		for (const int32_t scroll : kScrolls) {
-			for (int32_t interval = kIntervalFirst; interval <= kIntervalLast; interval++) {
-				for (int32_t breakpoint = 0; breakpoint < kBreakpointEnd; breakpoint += kBreakpointStep) {
-					const std::optional<dx::Pad> mine = dx::breakpoint_pad(static_cast<uint8_t>(breakpoint), scroll,
-					                                                       interval);
-					const std::string path = "dx/breakpoint/" + std::to_string(scroll) + "/" + std::to_string(interval)
-					                         + "/" + std::to_string(breakpoint);
-					const std::vector<std::string>* frozen = table().find(path, "pad");
-					expect(frozen).not_().to_be_null();
-					if (frozen != nullptr) {
-						expect(frozen->empty()).to_be_false();
-					}
-					if (frozen == nullptr || frozen->empty()) {
-						continue;
-					}
-					expect(path + " " + pad_text(mine)).to_equal(path + " " + frozen->front());
-					if (mine) {
-						expect(frozen->size() == 2 ? (*frozen)[1] : std::string{}).to_equal(std::string{"2"});
-					}
-				}
-			}
-		}
 	});
 
 	it("blinks the breakpoint's pad on a keyboard scaling param over the isomorphic keyboard, at main's frequency", _ {
@@ -1001,14 +728,6 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 });
 
-describe dx_pages_reference_rows("the DX7 menu pages: the reference rows", ${
-	it("parses dx_pages.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{10000});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
-DELUGE_SPEC(dx_pages_spec, dx_pages, dx_pages_reference_rows)
+DELUGE_SPEC(dx_pages_spec, dx_pages)

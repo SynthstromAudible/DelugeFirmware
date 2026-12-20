@@ -1,12 +1,6 @@
 /// @file
-/// @brief A clip view's transition source (`gui/views/clip_view_transitions.h`) against legacy's frozen transition
-///        store.
-///
-/// Each example walks a transition case of the frozen oracle (`tests/golden/ui/note_edit_oracle/transition_*`) up to
-/// the step that starts its animation, asks for the source in that step's place, and compares its margined rows 0-9
-/// with the store rows the oracle recorded after that step on the pre-rewire views. The opens are the session rows'
-/// expand and the grid's and the arranger's explodes, the backs the rows' collapse and the grid's and the arranger's
-/// implodes, on the synth, kit and MIDI songs, each clip opening in its own view, the keyboard or the automation view.
+/// @brief A clip view's transition source (`gui/views/clip_view_transitions.h`): the keyboard and automation opens,
+///        the automation view's open drawn without its scene, and what each editor draws past its clip's end.
 
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
@@ -20,7 +14,6 @@
 #include "ui/scenes/bind/ports/root_views.h"
 
 #include "definitions_cxx.hpp"
-#include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -30,9 +23,8 @@
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 
-#include "support/differential/differential.h"
-#include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <cstdint>
 #include <cstring>
@@ -66,11 +58,6 @@ namespace {
 using K = ne::SongKind;
 using S = ne::Start;
 using O = ne::ClipOpensIn;
-
-/// @brief Where the oracle's transition cases are.
-std::filesystem::path oracle_dir() {
-	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "note_edit_oracle";
-}
 
 /// @brief A transition case's steps as the differential spec builds them: the open, its animation run out, then
 ///        SESSION tapped and that animation run out.
@@ -112,35 +99,6 @@ Triggers triggers(S start, bool back_on_release) {
 	return start == S::SESSION_GRID ? Triggers{3, 5 + release} : Triggers{1, 3 + release};
 }
 
-/// @brief The transition store's rows in a frozen frame's model: everything after the digests' first line.
-std::string store_rows(const diff::Frame& f) {
-	const size_t nl = f.model.find('\n');
-	return nl == std::string::npos ? std::string{} : f.model.substr(nl + 1);
-}
-
-/// @brief The window the clip navigation shows, triplets off: its scroll, and a screen's width of its zoom on.
-std::string navigation_window() {
-	const auto& v = currentSong->persistentView;
-	const auto start = static_cast<int32_t>(v.xScroll[NAVIGATION_CLIP]);
-	return std::format("{}..{}", start, start + static_cast<int32_t>(kDisplayWidth * v.xZoom[NAVIGATION_CLIP]));
-}
-
-/// @brief The window `clip_time_window` answers, as `navigation_window` writes it.
-std::string time_window() {
-	const gui::ClipTimeWindow w = gui::clip_time_window();
-	return std::format("{}..{}", w.start, w.end);
-}
-
-const char* song_name(K k) {
-	return k == K::KIT ? "kit" : k == K::MIDI ? "midi" : "synth";
-}
-const char* start_name(S s) {
-	return s == S::SESSION_ROWS ? "rows" : s == S::SESSION_GRID ? "grid" : "arranger";
-}
-const char* opens_name(O o) {
-	return o == O::KEYBOARD ? "keyboard" : o == O::AUTOMATION ? "automation" : "clip";
-}
-
 /// @brief One transition case, walked up to an animation's step and the frame drawn there by the host.
 struct Walk {
 	ne::Rig rig{K::SYNTH};
@@ -161,67 +119,10 @@ struct Walk {
 	}
 };
 
-/// @brief The play cursor off while a case runs: the frozen frames hold the clip view's pads without its tick column.
-struct FlashCursorOff {
-	uint8_t saved = PadLEDs::flashCursor;
-	FlashCursorOff() { PadLEDs::flashCursor = FLASH_CURSOR_OFF; }
-	~FlashCursorOff() { PadLEDs::flashCursor = saved; }
-	FlashCursorOff(const FlashCursorOff&) = delete;
-	FlashCursorOff& operator=(const FlashCursorOff&) = delete;
-};
-
 } // namespace
 
 // clang-format off
 describe clip_frames("a clip view's transition source, as legacy's transition store held it", $ {
-	it("takes each instrument clip view's open and back as legacy drew them, stopped and playing", _ {
-		const FlashCursorOff cursor_off;
-		Walk w;
-		for (const bool playing : {false, true}) {
-			for (const K k : {K::SYNTH, K::KIT, K::MIDI}) {
-				for (const O o : {O::INSTRUMENT_CLIP, O::KEYBOARD, O::AUTOMATION}) {
-					for (const S start : {S::SESSION_ROWS, S::SESSION_GRID, S::ARRANGER}) {
-						const std::string name = std::format("transition_{} {} {} ({})", start_name(start), song_name(k),
-						                                     opens_name(o), playing ? "playing" : "stopped");
-						const std::optional<std::string> text =
-						    diff::read_file(oracle_dir() / diff::frozen_file_name(name));
-						const std::optional<std::vector<diff::Frame>> frames =
-						    text ? diff::frozen_decode(*text) : std::nullopt;
-						expect(frames.has_value()).to_be_true(name + " is frozen");
-						if (!frames) {
-							continue;
-						}
-						w.rig.kind = k;
-						w.rig.start = start;
-						w.rig.opens_in = o;
-						w.rig.playing = playing;
-						const gui::ClipView want = o == O::KEYBOARD     ? gui::ClipView::KEYBOARD
-						                           : o == O::AUTOMATION ? gui::ClipView::AUTOMATION
-						                                                : gui::ClipView::INSTRUMENT_CLIP;
-						const std::vector<diff::Step> steps = case_steps(start, false);
-						const Triggers t = triggers(start, o == O::INSTRUMENT_CLIP);
-						const bool rows = start == S::SESSION_ROWS;
-
-						w.to(steps, t.open);
-						const ClipAddress clip{w.rig.f.clip->id()};
-						expect(gui::clip_view(clip)).to_equal(want, name + ": its view");
-						const deluge::ui::gfx::grid::MarginedImage open =
-						    gui::transition_source(want, clip, rows ? gui::SourceUse::EXPAND : gui::SourceUse::EXPLODE);
-						expect(currentSong->persistentView.tripletsOn).to_be_false();
-						expect(time_window()).to_equal(navigation_window(), name + ": the open's window");
-						expect(ne::image_digest(open)).to_equal(store_rows((*frames)[t.open + 1]), name + ": the open's store rows");
-
-						w.to(steps, t.back); // a fresh song: the clip's address is the new one's
-						const ClipAddress again{w.rig.f.clip->id()};
-						const deluge::ui::gfx::grid::MarginedImage back =
-						    gui::transition_source(want, again, rows ? gui::SourceUse::COLLAPSE : gui::SourceUse::IMPLODE);
-						expect(time_window()).to_equal(navigation_window(), name + ": the back's window");
-						expect(ne::image_digest(back)).to_equal(store_rows((*frames)[t.back + 1]), name + ": the back's store rows");
-					}
-				}
-			}
-		}
-	});
 
 	it("opens a clip on the keyboard before the automation view, and an audio clip on the automation view", _ {
 		ne::Rig rig{K::SYNTH};

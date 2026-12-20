@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief The marker editor's fixtures, which `marker_scene_spec` and the menu oracle freezer share: a sample whose
+/// @brief The marker editor's fixtures, which `marker_scene_spec` holds: a sample whose
 ///        every display column is answered from its peak index, a synth whose source 0 holds it in one range, an audio
 ///        clip that holds it, and the holder's markers as a value to put back.
 ///
@@ -84,7 +84,6 @@ inline constexpr int32_t kBytesPerFrame = 2; // 16-bit mono, so one frame is two
 /// which in a spec process fails on every column. Halving this length is enough to turn the whole
 /// waveform black -- found by doing exactly that.
 inline constexpr uint64_t kSampleLength = static_cast<uint64_t>(kClusterSize) * 32 / kBytesPerFrame;
-inline constexpr int32_t kNumClusters = 32;
 /// `WaveformView::max_zoom()` for `kSampleLength`: `ceil(len / 16)`.
 inline constexpr int32_t kZoomMax = static_cast<int32_t>(((kSampleLength - 1) >> 4) + 1);
 
@@ -293,34 +292,6 @@ struct Rig {
 	Song* const saved_song = currentSong;
 };
 
-/// @brief Everything about the holder an editor run can move, so a second run can start from exactly the model the
-///        first started from rather than from the model it left behind.
-struct HolderState {
-	uint64_t start{};
-	uint64_t end{};
-	uint32_t loop_start{};
-	uint32_t loop_end{};
-	bool locked{};
-	deluge::ui::scenes::services::SampleView view{};
-};
-
-inline HolderState holder_snapshot(Rig& r) {
-	const SampleHolderForVoice& h = r.range->sampleHolder;
-	return HolderState{h.startPos, h.endPos, h.loopStartPos, h.loopEndPos, h.loopLocked, r.remembered};
-}
-
-inline void restore(Rig& r, const HolderState& s) {
-	SampleHolderForVoice& h = r.range->sampleHolder;
-	h.startPos = s.start;
-	h.endPos = s.end;
-	h.loopStartPos = s.loop_start;
-	h.loopEndPos = s.loop_end;
-	h.loopLocked = s.locked;
-	r.remembered = s.view;
-	// Set by hand, so recorded as a load would: the record is what an Edit starts from.
-	deluge::bridge::recordLoadedSound(*r.sound, *r.song.song);
-}
-
 /// @brief An audio clip holding the sample, its markers set through the clip's own setters, with a `Shell` for the
 ///        scene. An audio clip's markers live in its descriptor record (`AudioClip::docAudioClip_`), which a save
 ///        writes.
@@ -390,16 +361,5 @@ struct AudioRig {
 
 	Song* const saved_song = currentSong;
 };
-
-/// @brief A range's four markers as a reference row holds them: start, loop start, loop end, end.
-inline std::vector<std::string> markers_of(const SampleHolderForVoice& h) {
-	return {std::to_string(h.startPos), std::to_string(h.loopStartPos), std::to_string(h.loopEndPos),
-	        std::to_string(h.endPos)};
-}
-
-/// @brief An audio clip's two markers as a reference row holds them: start, end.
-inline std::vector<std::string> clip_markers_of(std::pair<uint64_t, uint64_t> markers) {
-	return {std::to_string(markers.first), std::to_string(markers.second)};
-}
 
 } // namespace deluge::ui::scenes::spec::marker_fx

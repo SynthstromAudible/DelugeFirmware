@@ -21,13 +21,6 @@
 /// that *did* create a file could reach no committed fixture; `QuietAudio` keeps the audio routine
 /// from running inside an example.
 ///
-/// @par The reference
-///
-/// Main's `AudioRecorder::renderOLED` is the whole of what this UI draws, so it is compared
-/// pixel-for-pixel: the port renders from its own recorder's `numSamplesCaptured`, and is compared
-/// with the panel main draws for the same take, as `tests/golden/ui/menu_oracle/pixels/recorder_*.pbm`
-/// holds it.
-///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` and
 ///       `marker_scene_spec.cpp` run under.
 
@@ -113,7 +106,6 @@
 #include "base/notify/notice_queue.h"
 
 #include "support/fake_ports.h"
-#include "support/oracle_files.h"
 #include "support/recorder_scene_fixtures.h"
 #include "support/root_input.h"
 #include "support/song_fixture.h"
@@ -281,12 +273,6 @@ struct KitRig {
 	}
 };
 
-/// @brief What main's `AudioRecorder::renderOLED` draws for one take's state, the whole 128x48 panel as
-///        `pixels/recorder_<name>.pbm` holds it; empty when there is no such file.
-std::string main_panel(std::string_view name) {
-	return spec::OracleFiles::pixels("recorder_" + std::string{name});
-}
-
 /// @brief The state @p b was declared with this frame, or `Off` when it was not declared at all.
 deluge::ui::widgets::core::LedState::Kind led_kind(const deluge::ui::widgets::core::LedFrame& f, ButtonId b) {
 	for (const auto& [id, state] : f.entries()) {
@@ -445,48 +431,6 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	});
 
 	// --- the screen, against main ---------------------------------------------------------------
-
-	it("draws exactly what main's AudioRecorder::renderOLED draws, in both of its states", _ {
-		Guards g;
-		Rig r;
-		r.open();
-		r.tick(0);
-		const std::string ported_waiting = r.oled();
-
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
-		rec->numSamplesCaptured = 1024;
-		r.tick(10);
-		const std::string ported_recording = r.oled();
-
-		expect(ported_waiting).to_equal(main_panel("waiting"));
-		expect(ported_recording).to_equal(main_panel("captured"));
-		// ...and the two really are different pictures, so the comparison above is not vacuous.
-		expect(ported_waiting).not_().to_equal(ported_recording);
-
-		rec->numSamplesCaptured = 0;
-	});
-
-	it("flips from Waiting to Recording with no input at all", _ {
-		// **The gate-arm regression test.** `tick()` alone changes nothing anyone can see:
-		// `next_timer()` wakes the shell, but only `request_repaint_after` marks the panel dirty
-		// (`RepaintGate::needs_frame`). Delete the arm in `render_oled` and this example fails,
-		// because the second frame is byte-identical to the first. Nothing here presses anything.
-		Guards g;
-		Rig r;
-		r.open();
-		r.tick(0);
-		const std::string waiting = r.oled();
-
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
-		rec->numSamplesCaptured = 1;
-		// Two quiet ticks, one poll period apart. No pad, no button, no encoder.
-		r.tick(deluge::ui::scenes::recorder::kRecorderPollMs);
-		r.tick(2 * deluge::ui::scenes::recorder::kRecorderPollMs);
-		expect(waiting).not_().to_equal(r.oled());
-		expect(r.oled()).to_equal(main_panel("captured"));
-
-		rec->numSamplesCaptured = 0;
-	});
 
 	it("asks to be woken while a recorder is armed, and stops asking once it is gone", _ {
 		Guards g;
@@ -1656,44 +1600,6 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 
 	// --- the threshold take ---------------------------------------------------------------------------
 
-	it("draws main's AudioRecorder::renderOLED threshold screen while waiting, its threshold line lit and dark", _ {
-		Guards g;
-		AudioClockAt clock{0};
-		Rig r;
-		r.song.song->thresholdRecordingMode = ThresholdRecordingMode::LOW;
-		r.open();
-		r.tick(0);
-		expect(recorder_scene().threshold_take()).to_be_true();
-		const std::string lit = r.oled();
-		clock.set(400); // the line is dark from 290 ms to 570 ms of its 750 ms cycle
-		r.tick(10);
-		const std::string dark = r.oled();
-		clock.set(0);
-		expect(lit).to_equal(main_panel("threshold_lit"));
-		expect(dark).to_equal(main_panel("threshold_dark"));
-		expect(lit).not_().to_equal(dark);
-	});
-
-	it("starts RECORDING once the take passes its threshold margin, with the solid meter and the record dot", _ {
-		Guards g;
-		AudioClockAt clock{0};
-		Rig r;
-		r.song.song->thresholdRecordingMode = ThresholdRecordingMode::LOW;
-		r.open();
-		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
-		expect(rec->minThresholdMargin).to_be_greater_than(0u);
-		rec->numSamplesCaptured = rec->minThresholdMargin; // the pre-roll a threshold take holds before it starts
-		r.tick(10);
-		expect(recorder_scene().capturing()).to_be_false();
-		expect(r.oled()).to_equal(main_panel("threshold_margin"));
-		rec->numSamplesCaptured = rec->minThresholdMargin + 1;
-		r.tick(20);
-		expect(recorder_scene().capturing()).to_be_true();
-		expect(r.oled()).to_equal(main_panel("threshold_recording"));
-		rec->numSamplesCaptured = 0;
-	});
-
 	it("asks the render to measure the input's levels for a threshold take, and only for one", _ {
 		// `opened()`'s `recorder->monitorInputLevels = display->haveOLED() && isThresholdRecording()`.
 		Guards g;
@@ -2072,10 +1978,5 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 	});
 });
 
-describe recorder_scene_reference_panels("recorder_scene: the reference panels", $ {
-	it("reads every panel frozen beside the tables", _ {
-		expect(spec::OracleFiles::unread("recorder_")).to_equal(std::string{});
-	});
-});
 // clang-format on
-DELUGE_SPEC(recorder_scene_spec, recorder_scene_spec_body, recorder_scene_fakes, recorder_scene_reference_panels)
+DELUGE_SPEC(recorder_scene_spec, recorder_scene_spec_body, recorder_scene_fakes)

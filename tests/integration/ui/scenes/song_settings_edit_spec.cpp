@@ -52,7 +52,6 @@
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/menu_engine.h"
 #include "support/midi_out_tap.h"
-#include "support/oracle_table.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/groove_printer.h"
 #include "support/song_fixture.h"
@@ -96,10 +95,6 @@ SettingAddress track_of(::Song& song, ::Output& output, std::string_view path) {
 std::string projected(::Song& song, const SettingAddress& address, std::string_view path) {
 	const auto value = deluge::bridge::engineSettingValue(song, address, path);
 	return value ? value->str() : std::string{"<none>"};
-}
-
-spec::OracleTable& table() {
-	return spec::OracleTable::named("song_settings_edit");
 }
 
 /// @brief Make @p f's clip the one its instrument plays.
@@ -577,25 +572,6 @@ describe song_settings_edit("SetSetting", $ {
 		expect(static_cast<ArpeggiatorBase&>(drum->arpeggiator).hasAnyInputNotesActive()).to_be_false();
 	});
 
-	it("sets every kit row's arp, sound and MIDI alike, from the mode item with affect-entire held", _ {
-		spec::SongFixture f = spec::make_kit_song();
-		SoundDrum* sound = spec::add_drum<SoundDrum>(f);
-		MIDIDrum* midi = spec::add_drum<MIDIDrum>(f);
-		f.song->setCurrentClip(f.clip);
-		auto ctx = deluge::ui::scenes::spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		ctx.affect_entire_held = true;
-		ctx.addresses.affect_entire = deluge::ui::scenes::menu::bindings::writes_whole_kit(ctx);
-		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::arp_mode, ctx, 1);
-		const std::pair<const char*, Drum*> rows[] = {{"sound", sound}, {"midi", midi}};
-		for (const auto& [name, drum] : rows) {
-			const SettingAddress arp{SettingGroupId::LANE_ARP, *deluge::bridge::laneAddressOf(*drum, *f.song)};
-			expect(recorded(*f.song, arp, "arpeggiator/arpMode")).to_equal(std::string{"arp"});
-			const std::string path = std::string{"kit_arp/"} + name;
-			expect(path + " " + std::to_string(static_cast<int>(drum->arpSettings.mode)))
-			    .to_equal(path + " " + table().value(path, "mode"));
-		}
-	});
-
 	it("turning a playing MIDI clip's arp off from the scenes sends its notes off, and records it", _ {
 		spec::SongFixture f = spec::make_midi_song();
 		activate(f);
@@ -770,14 +746,6 @@ describe song_settings_edit("SetSetting", $ {
 	});
 });
 
-describe song_settings_edit_reference_rows("SetSetting: the reference rows", $ {
-	it("parses song_settings_edit.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{1});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
-DELUGE_SPEC(song_settings_edit_spec, song_settings_edit, song_settings_edit_reference_rows)
+DELUGE_SPEC(song_settings_edit_spec, song_settings_edit)

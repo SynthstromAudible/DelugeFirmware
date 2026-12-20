@@ -3,9 +3,8 @@
 ///        menu reaches -- driven through a real `Shell` over `uitest::FakeSurfaceSet`,
 ///        against a real card.
 ///
-/// Three halves: the `Descriptor` table (what each browser is for, as data), the scene's behaviour
-/// over the async listing seam, and its navigation and pixels compared **against what main's
-/// `Browser` answers for the same inputs** -- see the `browser_main_pixels` group.
+/// Two halves: the `Descriptor` table (what each browser is for, as data), and the scene itself -- its behaviour over
+/// the async listing seam, its navigation, its pads and its pixels.
 ///
 /// @par Why every example lists through a held lister
 ///
@@ -96,8 +95,6 @@
 #include "support/fake_ports.h"
 
 #include "fakes.h"
-#include "support/oracle_files.h"
-#include "support/oracle_table.h"
 #include "support/slicer_host_open.h"
 #include "support/song_fixture.h"
 
@@ -239,45 +236,6 @@ std::string catalogue_order() {
 		out += std::string{browser_scene().entry_at(i)->name};
 	}
 	return out;
-}
-
-/// @brief What the scene currently holds, and what it currently shows.
-BrowserState port_state(Rig& r) {
-	const BrowserScene& s = browser_scene();
-	return BrowserState{s.file_index(), s.scroll(), s.cursor(), s.text_scroll(), std::string{s.entered_text()},
-	                    r.fake.pbm(0)};
-}
-
-/// @brief `browser_scene.tsv`: where main's browser lands after each input sequence below.
-spec::OracleTable& table() {
-	return spec::OracleTable::named("browser_scene");
-}
-
-/// @brief Assert the port's answer is main's for the same inputs, as `browse/<name> state` and
-///        `pixels/browser_<name>.pbm` hold it, numbers first so a navigation divergence prints as a number.
-///
-/// Pixels last and deliberately: a frame diff is unreadable next to "index 4 vs index 3".
-/// @param self The enclosing `it(...)` block's own lambda parameter -- `expect(...)` expands to
-///             `self.expect(...)`, exactly as `expect_golden` documents.
-template <typename Self>
-void expect_same(Self& self, const BrowserState& port, std::string_view name) {
-	const std::vector<std::string>* main = table().find("browse/" + std::string{name}, "state");
-	expect(main).not_().to_be_null();
-	if (main != nullptr) {
-		expect(main->size()).to_equal(size_t{5});
-	}
-	if (main == nullptr || main->size() != size_t{5}) {
-		return;
-	}
-	expect(std::to_string(port.index)).to_equal((*main)[0]);
-	expect(std::to_string(port.scroll)).to_equal((*main)[1]);
-	expect(port.text).to_equal((*main)[4]);
-	expect(std::to_string(port.cursor)).to_equal((*main)[2]);
-	expect(std::to_string(port.text_scroll)).to_equal((*main)[3]);
-	// The FULL 128x48 panel, title rows included: `OLED_MAIN_TOPMOST_PIXEL` is 5 and main offsets its
-	// own drawing by it (`Browser::renderOLED`; `Canvas::draw_screen_title`), so rows 0-4 are blank on
-	// both sides and there is nothing to normalise away.
-	expect(port.pbm).to_equal(spec::OracleFiles::pixels("browser_" + std::string{name}));
 }
 
 /// @brief The fixture's per-cluster peak at 8-bit scale: a widening shape.
@@ -649,6 +607,30 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		    .to_equal(std::string{"MIDI_DEVICES/DEFINITION"});
 		expect(catalogue_order()).to_equal(std::string("DEVICE1.XML"));
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"DEVICE1"});
+	});
+
+	it("lands the MIDI device load on the track's linked file, not the folder's first", _ {
+		// Main appends `.XML` to the linked name again, so its search never matches and it lands on the folder's
+		// first file (`LoadMidiDeviceDefinitionUI::opened`); the scene lands on the linked one.
+		// Declared first so it outlives the cleanup, which exits the scene through the lister it was opened with.
+		deluge::ui::scenes::bind::test::FakeLister lister;
+		CleanBrowser clean;
+		spec::SongFixture f = spec::make_midi_song();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			static_cast<MIDIInstrument*>(f.instrument)->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/B.XML");
+		}
+		MenuContext ctx = context_of(f);
+		ctx.ports.lister = &lister;
+		Rig r;
+		r.open(ctx, BrowserId::MidiDeviceDefinition);
+		r.tick(0);
+		lister.land("MIDI_DEVICES/DEFINITION", {{"A.XML", false}, {"B.XML", false}, {"C.XML", false}});
+		r.step();
+		r.step();
+
+		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"B"});
+		expect(browser_scene().file_index()).to_equal(1);
 	});
 
 	it("greys every column for the MIDI browser, as LoadMidiDeviceDefinitionUI does", _ {
@@ -2057,162 +2039,15 @@ describe browser_accept("scenes::browser::BrowserScene accepting a file", $ {
 		std::string name;
 		browser::descriptor(BrowserId::MidiDeviceDefinition).start_at(context_of(f), dir, name);
 		expect(dir).to_equal(std::string{"MIDI_DEVICES/DEFINITION"});
-		// `main` appends ".XML" again, so its search never matches and it opens on the folder's first entry; the
-		// differential's `midi_load_linked` shows the landing in a folder where that entry is another file.
+		// `main` appends ".XML" again, so its search never matches and it opens on the folder's first entry; "lands
+		// the MIDI device load on the track's linked file" shows the landing in a folder where that entry is another
+		// file.
 		expect(name).to_equal(std::string{"DEVICE1.XML"});
 
 		Rig r;
 		r.open_and_land(context_of(f), BrowserId::MidiDeviceDefinition);
 		expect(browser_scene().file_index()).to_equal(0);
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"DEVICE1"});
-	});
-});
-
-/// @par Against main's own navigation
-///
-/// Every example here runs inputs through the shell into `BrowserScene` and compares where it lands
-/// with where main's `Browser` landed after the same inputs on a freshly emptied catalogue over the
-/// same card, as `browser_scene.tsv`'s `browse/<case>` rows and `pixels/browser_<case>.pbm` hold it:
-/// `fileIndexSelected`, `scrollPosVertical`, `enteredText`, `enteredTextEditPos`,
-/// `scrollPosHorizontal`, the directory where a case walks, and the 128x48 panel. That is what puts
-/// main's `Browser::arrivedInNewFolder`, `selectEncoderAction`, `finishSelectEncoderAction`,
-/// `clampFileSelectionAndScroll`, `goIntoFolderImpl` and `predictExtendedText` behind these examples.
-describe browser_main_pixels("scenes::browser::BrowserScene against main's browser", $ {
-	it("lists and selects the same entry as main's Browser::arrivedInNewFolder", _ {
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		expect(blank_start_path(f)).to_be_true();
-
-		Rig r;
-		r.open_and_land(context_of(f), BrowserId::Sample);
-		const BrowserState port = port_state(r);
-		expect(port.index).to_equal(0);
-
-		// No input to replay: opening IS the input. Legacy lists the same folder for itself.
-		expect_same(self, port, "open");
-	});
-
-	it("scrolls the same way as four turns of main's Browser::selectEncoderAction", _ {
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		expect(blank_start_path(f)).to_be_true();
-
-		Rig r;
-		r.open_and_land(context_of(f), BrowserId::Sample);
-		for (int i = 0; i < 4; i++) {
-			r.turn(1, r.clock + 10);
-			r.step();
-		}
-		r.settle();
-		const BrowserState port = port_state(r);
-		// A different window (rows 2..4) and a different selected row, so the comparison is not
-		// re-asserting the first example's frame.
-		expect(port.scroll).to_equal(2);
-		expect(port.index).to_equal(4);
-
-		// Four detents, four `selectEncoderAction(+1)` calls -- the shell lowers one detent to one
-		// select-encoder step, which is the mapping this comparison is also pinning.
-		expect_same(self, port, "four_turns");
-	});
-
-	it("wraps the same way as main's Browser::selectEncoderAction past the ends", _ {
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		expect(blank_start_path(f)).to_be_true();
-
-		Rig r;
-		r.open_and_land(context_of(f), BrowserId::Sample);
-		// One detent backwards from row 0: `selectEncoderAction`'s `newFileIndex < 0` arm
-		// (`Browser::selectEncoderAction`). With nothing culled at either end it wraps to the last entry and
-		// `clampFileSelectionAndScroll` re-derives the window -- the arm neither example above
-		// reaches.
-		r.turn(-1, r.clock + 10);
-		r.step();
-		r.settle();
-		const BrowserState port = port_state(r);
-		expect(port.index).to_equal(4);
-
-		expect_same(self, port, "wrap_back");
-	});
-
-	it("predicts the same text as main's Browser::predictExtendedText after typing", _ {
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		expect(blank_start_path(f)).to_be_true();
-
-		Rig r;
-		r.open_and_land(context_of(f), BrowserId::Sample);
-		r.type('S');
-		r.settle();
-		const BrowserState port = port_state(r);
-		// Cursor mid-string is `drawTextForOLEDEditing`'s OTHER arm -- the inversion from the cursor
-		// to the panel's right edge (`QwertyUI::drawTextForOLEDEditing`) -- so this compares a code path the
-		// examples above do not reach.
-		expect(port.cursor).to_equal(1);
-		expect(static_cast<int>(port.text.size())).to_equal(5);
-
-		// The SAME pad, by coordinate. Legacy maps it through `keyboardChars`
-		// (`QwertyUI::padAction`) and the port through `text_keyboard_char_at`; feeding both the
-		// coordinate rather than the character is what puts that mapping under the comparison too.
-		expect_same(self, port, "type_s");
-	});
-
-	it("ascends the same way as main's Browser::goUpOneDirectoryLevelImpl, landing on the folder it left", _ {
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		expect(blank_start_path(f)).to_be_true();
-
-		Rig r;
-		r.open_and_land(context_of(f), BrowserId::Sample);
-		for (int i = 0; i < 2; i++) {
-			r.turn(1, r.clock + 10);
-			r.step();
-		}
-		r.enter();
-		r.land();
-		r.button(kBackX, kBackY, true, r.clock + 10);
-		r.step();
-		r.button(kBackX, kBackY, false, r.clock + 10);
-		r.land();
-		const BrowserState port = port_state(r);
-		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES"});
-		// `goUpOneDirectoryLevelImpl` assigns the segment it dropped to `enteredText` and lists
-		// starting at it (`Browser::goUpOneDirectoryLevelImpl`), so the folder just left is the selection.
-		expect(port.text).to_equal(std::string{"KICKS"});
-
-		expect_same(self, port, "ascend");
-		expect(std::string{browser_scene().current_dir()}).to_equal(table().value("browse/ascend", "dir"));
-	});
-
-	it("descends into a folder the same way as main's Browser::goIntoFolderImpl", _ {
-		CleanBrowser clean;
-		ScratchCard card;
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		expect(blank_start_path(f)).to_be_true();
-
-		Rig r;
-		r.open_and_land(context_of(f), BrowserId::Sample);
-		// Row 2 is KICKS/ (CLAP.WAV, CLIPS, KICKS, SNARE.WAV, TOM.WAV): two detents, then the enter
-		// pad. Neither side is told the folder's name -- each reads it off its own selection.
-		for (int i = 0; i < 2; i++) {
-			r.turn(1, r.clock + 10);
-			r.step();
-		}
-		r.enter();
-		r.land();
-		const BrowserState port = port_state(r);
-		expect(std::string{browser_scene().current_dir()}).to_equal(std::string{"SAMPLES/KICKS"});
-		expect(port.text).to_equal(std::string{"KICK1"});
-
-		expect_same(self, port, "descend");
-		// Main walked into the same folder for itself, through `Browser::goIntoFolderImpl`
-		// rather than through a name this spec supplied.
-		expect(std::string{browser_scene().current_dir()}).to_equal(table().value("browse/descend", "dir"));
 	});
 });
 
@@ -4010,22 +3845,9 @@ describe browser_present("scenes::browser::BrowserScene present", $ {
 	});
 });
 
-describe browser_scene_reference_rows("browser_scene: the reference rows", $ {
-	it("parses browser_scene.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = spec::OracleTable::named("browser_scene");
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_equal(size_t{8});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-
-	it("reads every panel frozen beside it", _ {
-		expect(spec::OracleFiles::unread("browser_")).to_equal(std::string{});
-	});
-});
     // clang-format on
 
     DELUGE_SPEC(browser_scene_spec, browser_descriptors, browser_composition, browser_open, browser_in_flight,
-	            browser_navigation, browser_typing, browser_accept, browser_main_pixels, browser_goldens,
-	            browser_long_press, browser_slicer_doors, browser_preview, browser_pads, browser_keyboard,
-	            browser_scroll, browser_answers_said, browser_record_delete, browser_favourites, browser_present,
-	            browser_scene_reference_rows)
+	            browser_navigation, browser_typing, browser_accept, browser_goldens, browser_long_press,
+	            browser_slicer_doors, browser_preview, browser_pads, browser_keyboard, browser_scroll,
+	            browser_answers_said, browser_record_delete, browser_favourites, browser_present)

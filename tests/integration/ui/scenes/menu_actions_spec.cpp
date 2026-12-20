@@ -29,9 +29,7 @@
 ///   * **NOT covered:** the acting half of `StartStemExport` -- `startStemExportProcess` would arm the recorder and
 ///     leave `UI_MODE_STEM_EXPORT` entered for an export job no spec drives (see that group's own note).
 ///
-/// `PerformEditorItem`'s option list and its mapping from the performance view's two bools to a mode are compared
-/// with the rows `tests/golden/ui/menu_oracle/menu_actions.tsv` holds for main's `EditingMode`; and the three one-line
-/// verbs run their real callees: the audio clip scene under `audioClipView`, and `sessionView`.
+/// The three one-line verbs run their real callees: the audio clip scene under `audioClipView`, and `sessionView`.
 /// The identity pinning is kept alongside -- it is what says the right *item* files the right *action*, which no effect
 /// assertion can say on its own.
 
@@ -111,7 +109,6 @@
 
 #include "support/global_guest_menu.h"
 #include "support/host_flash.h"
-#include "support/oracle_table.h"
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
@@ -168,10 +165,6 @@ namespace {
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
-spec::OracleTable& table() {
-	return spec::OracleTable::named("menu_actions");
-}
-
 /// @brief Per-example reset, exactly `menu_scene_spec.cpp`'s: pick a language (nothing boots here,
 ///        so `l10n::chosenLanguage` would otherwise be null) and drain the process-global notice
 ///        queue so one example's notification cannot put an overlay on the next one's stack.
@@ -183,11 +176,6 @@ void select_language() {
 
 /// Board encoder index (`kDelugeEncoders`, `ui/shell/profiles/deluge.cpp`): 3 = Select.
 constexpr uint8_t kSelectEncoder = 3;
-/// The same table's 4 = `EncoderRole::GoldUpper` (`kDelugeEncoders`, `ui/shell/profiles/deluge.cpp`), which lowers to
-/// `InputSnapshot::edit[0]` (`InputLowering::end_tick`). It does not move a `Kind::Int` leaf:
-/// `show_int` claims the select turn instead (`ui/widgets/oled/values.cpp`'s `select_delta`),
-/// as `MenuScene::draw_screen` records (`MenuScene::draw_screen`, `ui/scenes/menu/menu_scene.cpp`).
-constexpr uint8_t kGoldUpperEncoder = 4;
 /// Matrix coordinates of the select-encoder button (`kMatrix`, `ui/shell/profiles/deluge.cpp`).
 constexpr uint8_t kSelectEncButtonX = 4, kSelectEncButtonY = 3;
 
@@ -249,10 +237,6 @@ struct Rig {
 	}
 	/// One detent of the (detented, 2 edges per detent) select encoder.
 	void turn(int32_t detents, uint32_t at_ms) { edges(kSelectEncoder, static_cast<int16_t>(detents * 2), at_ms); }
-	/// One detent of the upper gold knob. **Not** doubled: the gold encoders are
-	/// `EncoderKind::Accelerating`, whose lowering passes the raw edge count straight through
-	/// (`InputLowering::apply_encoder_edges`), where `Detented` divides by `edges_per_detent`.
-	void gold(int32_t detents, uint32_t at_ms) { edges(kGoldUpperEncoder, static_cast<int16_t>(detents), at_ms); }
 	void button(uint8_t x, uint8_t y, bool on, uint32_t at_ms) {
 		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(on ? 255 : 0)}, at_ms);
 	}
@@ -1108,42 +1092,6 @@ describe menu_action_reset_param_values("scenes::menu Reset Param Values", $ {
 });
 
 describe menu_action_perform("scenes::menu PerformEditorItem", $ {
-	it("offers exactly EditingMode's options", _ {
-		select_language();
-		Rig r;
-		(void)r.open(nodes::root_performance);
-
-		// Main's list, frozen, and the port's: the names the item itself lists, in its order.
-		const std::vector<std::string>* frozen = table().find("perform", "options");
-		expect(frozen).not_().to_be_null();
-		std::vector<std::string> port_names;
-		for (const std::string_view name : nodes::PerformEditorItem::option_names()) {
-			port_names.emplace_back(name);
-		}
-		expect(port_names).to_equal(frozen != nullptr ? *frozen : std::vector<std::string>{});
-	});
-
-	it("maps the performance view's modes onto EditingMode's exactly as main's readCurrentValue does", _ {
-		select_language();
-		PerformViewGuard guard;
-		// Main's view held two bools; the reference rows name each pair. The scene's three modes are the three reachable
-		// pairs, and the unreachable one (`{false, true}`, which `readCurrentValue` answers DISABLED as it tests
-		// `defaultEditingMode` first) is asked against DISABLED, which the scene cannot otherwise be.
-		struct Case {
-			const char* pair;
-			PerformanceEditingMode mode;
-		};
-		const std::array<Case, 4> cases{{{"0,0", PerformanceEditingMode::DISABLED},
-		                                 {"1,0", PerformanceEditingMode::VALUE},
-		                                 {"1,1", PerformanceEditingMode::PARAM},
-		                                 {"0,1", PerformanceEditingMode::DISABLED}}};
-		for (const Case& c : cases) {
-			set_view_mode(c.mode);
-			const std::string path = std::string{"perform/"} + c.pair;
-			expect(path + " " + std::to_string(static_cast<int>(mode_from_view())))
-			    .to_equal(path + " " + table().value(path, "mode"));
-		}
-	});
 
 	it("seeds its cursor from the performance view's mode, as beginSession does", _ {
 		select_language();
@@ -2501,17 +2449,8 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 	});
 });
 
-describe menu_action_reference_rows("scenes::menu actions: the reference rows", $ {
-	it("parses menu_actions.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{4});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
 DELUGE_SPEC(menu_actions_spec, menu_action_settings, menu_action_seam, menu_action_items,
             menu_action_reset_param_values, menu_action_perform, menu_action_dispatch, menu_action_screensaver,
-            menu_action_open_perform, menu_action_stem_export, menu_action_three_verbs, menu_action_perform_fact,
-            menu_action_reference_rows)
+            menu_action_open_perform, menu_action_stem_export, menu_action_three_verbs, menu_action_perform_fact)

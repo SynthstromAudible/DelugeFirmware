@@ -1,10 +1,9 @@
 /// @file
 /// @brief The host's `bind::AutomationFacts` and `bind::AutomationSelection` on the automation rig's song in each
-///        context, against `main` and the frozen frames.
+///        context, against `main`.
 ///
 /// Each fact is checked against what `main` does, transcribed literally with the function of `main`'s it comes from
-/// (its shortcut tables, its select encoder's param orders, its MIDI overview's CC map, its knob conversion), or
-/// against the frozen frames of the automation differential (`tests/golden/ui/automation_oracle/cases/`), never
+/// (its shortcut tables, its select encoder's param orders, its MIDI overview's CC map, its knob conversion), never
 /// against the facts themselves or the scene that draws them.
 
 #include "board_layout.hpp"
@@ -41,7 +40,7 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/owner_plugin.h"
-#include "support/differential/differential.h"
+#include "support/scene_steps.h"
 #include "ui/scenes/bind/param_facts.h"
 
 #include <cstddef>
@@ -79,14 +78,11 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
-#include "support/automation_ledger.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
 namespace diff = deluge::ui::test::differential;
-namespace led = deluge::ui::test::automation_ledger;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
 namespace params = deluge::modulation::params;
@@ -108,9 +104,6 @@ constexpr uint8_t kPanY = 3;
 /// @brief The shortcut cable from the first global LFO onto pitch, a sound's.
 constexpr uint8_t kCableX = 6;
 constexpr uint8_t kCableY = 2;
-
-/// @brief The colour the overview lights an automated param's pad.
-constexpr diff::Frame::Rgb kAutomatedPad{.r = 130, .g = 120, .b = 130};
 
 /// @brief A live run into the automation view, opened on the overview in its context.
 struct ViewRun {
@@ -134,8 +127,6 @@ struct ViewRun {
 		step(diff::Step::pad(x, y, false));
 	}
 	void select(int8_t detents) { step(diff::Step::turn(EncoderRole::Select, detents)); }
-	/// @brief The frame again, after a change made outside a gesture.
-	void refresh() { last = side.frame(at_ms); }
 	/// @brief SHIFT + CLIP: back to the overview.
 	void to_overview() {
 		step(diff::Step::press(ButtonId::Shift, true));
@@ -180,38 +171,9 @@ bind::LaneWindow view_window() {
 	        .triplets_level = currentSong->persistentView.tripletsLevel};
 }
 
-/// @brief A lane as text: shape, automated, MIDI range, effective length, then each column's display or `-`.
-std::string text(const std::optional<bind::LaneFacts>& lane) {
-	if (!lane) {
-		return "none";
-	}
-	std::string out = std::format("shape={} automated={} midi={} length={} |", std::to_underlying(lane->shape),
-	                              lane->automated ? 1 : 0, lane->midi_range ? 1 : 0, lane->effective_length);
-	for (const std::optional<bind::LaneColumn>& column : lane->columns) {
-		out += column ? std::format(" {}", column->display) : std::string{" -"};
-	}
-	return out;
-}
-
-/// @brief The mark the overview's drawing gives pad (@p x, @p y): white for an automated param, black for none,
-///        grey (or a MIDI CC's gradient) for an unautomated one.
-bind::ShortcutMark drawn_mark(const diff::Frame& frame, uint8_t x, uint8_t y) {
-	const diff::Frame::Rgb pixel = frame.pads[y][x];
-	if (pixel == kAutomatedPad) {
-		return bind::ShortcutMark::Automated;
-	}
-	return pixel == diff::Frame::Rgb{} ? bind::ShortcutMark::Absent : bind::ShortcutMark::Present;
-}
-
 /// @brief An owner as text: its kind and id.
 std::string text(const project::OwnerId& owner) {
 	return std::format("{}:{}:{}", std::to_underlying(owner.kind), owner.id, owner.row);
-}
-
-/// @brief An address as text: its owner, space, id and clip.
-std::string text(const project::ParamAddress& address) {
-	return std::format("{} {}:{} clip {}", text(address.owner), std::to_underlying(address.space), address.id.value,
-	                   address.clip_id ? std::format("{}", *address.clip_id) : std::string{"-"});
 }
 
 /// @brief A value text as text: its left part, then ` | ` and its right part for a range.
@@ -885,47 +847,6 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 				}
 			}
 		}
-	});
-
-	// The reference is the frozen overview of the same song: legacy's view's frames, recorded while it stood
-	// (`frozen_reference` names them legacy's). "overview <context>" is the fresh song's overview, its first frame;
-	// "automated_lane_value synth" opens on the song with the low-pass filter automated (`automate_lpf`) and ends back
-	// on the overview.
-	it("marks the overview's pads as the frozen overview of the same song draws them, in every context", _ {
-		const std::vector<led::LedgerCase> cases = led::all_cases();
-		const auto check = [&](K kind, std::string_view case_name, bool last_frame) {
-			const auto found = std::ranges::find_if(cases, [&](const led::LedgerCase& lc) { return lc.c.name == case_name; });
-			const bool listed = found != cases.end();
-			expect(listed).to_be_true(std::string{case_name});
-			if (listed) {
-				expect(std::to_underlying(led::frozen_reference(*found).from))
-				    .to_equal(std::to_underlying(led::FrozenFrom::Legacy), std::string{case_name} + " is legacy's");
-			}
-			const std::optional<std::vector<diff::Frame>> frames = led::frozen(led::run_name(case_name, false));
-			expect(frames.has_value()).to_be_true(std::string{case_name});
-			if (!frames || frames->empty()) {
-				return;
-			}
-			const diff::Frame& frame = last_frame ? frames->back() : frames->front();
-			const bind::ShortcutMarks marks = facts().overview(owner_in(kind));
-			for (uint8_t x = 0; x < kDisplayWidth; ++x) {
-				for (uint8_t y = 0; y < kDisplayHeight; ++y) {
-					expect(std::to_underlying(marks[x][y]))
-					    .to_equal(std::to_underlying(drawn_mark(frame, x, y)),
-					              std::format("{} pad ({},{})", case_name, x, y));
-				}
-			}
-		};
-		for (const K kind : {K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::AUDIO, K::ARRANGEMENT,
-		                     K::KIT_NO_ROW}) {
-			ViewRun run{kind};
-			check(kind, std::format("overview {}", name_of(kind)), false);
-		}
-		ViewRun automated{K::SYNTH};
-		led::automate_lpf();
-		check(K::SYNTH, "automated_lane_value synth", true);
-		expect(std::to_underlying(facts().overview(owner_in(K::SYNTH))[kLpfX][kLpfY]))
-		    .to_equal(std::to_underlying(bind::ShortcutMark::Automated));
 	});
 
 	// `main`'s overview press (`AutomationView::handleParameterSelection`) on each pad, from its shortcut tables

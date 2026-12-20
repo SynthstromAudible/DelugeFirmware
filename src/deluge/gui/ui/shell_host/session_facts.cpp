@@ -279,7 +279,10 @@ public:
 	}
 
 	[[nodiscard]] int32_t grid_scroll_y() const override {
-		return currentSong != nullptr ? currentSong->persistentView.songGridScrollY : 0;
+		// A song file's scroll is read as written, so it is held to the sections here as the grid's own scroll is.
+		return currentSong != nullptr ? std::clamp<int32_t>(currentSong->persistentView.songGridScrollY, 0,
+		                                                    kMaxNumSections - kDisplayHeight)
+		                              : 0;
 	}
 
 	[[nodiscard]] deluge::ui::scenes::bind::SessionNavigation navigation() const override {

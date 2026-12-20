@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief The fixtures and port-side predicates of the sound-root tables: a synth clip, a two-drum kit, and the
-///        facts the spec and the menu oracle freezer both need to decide what to ask.
+///        facts the spec needs to decide what to ask.
 
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
@@ -69,29 +69,14 @@ inline std::string shown(uint16_t id, const Node& node, const MenuContext& ctx) 
 	return std::string{menu::node_text(id, node, ctx, scratch)};
 }
 
-/// @brief Nodes whose name or title is built at render time (the mod-FX type's, the reverb model's, the morph
-///        and source ones), keyed on the node so a shared name id never hides a static one.
-inline bool has_dynamic_name(const Node& node) {
-	static const std::set<const Node*> kDynamic = {
-	    &nodes::lpf_morph,     &nodes::hpf_morph,        &nodes::source0,
-	    &nodes::source1,       &nodes::mod_fx_depth,     &nodes::mod_fx_feedback,
-	    &nodes::mod_fx_offset, &nodes::reverb_room_size, &nodes::reverb_width,
-	};
-	return kDynamic.contains(&node);
-}
-
-/// @brief Nodes whose write is not driven through a reference item, because each reaches a UI global only a booted
-///        app has. Every one has its port hook driven on its own in the writes group.
+/// @brief Nodes whose write reaches state a `bindings::read` cannot see. Every one has its hook driven on its own in
+///        the writes group, and its effect asserted.
 inline constexpr const Node* kWritesNeedingBootedUi[] = {
     &nodes::synth_mode,
     &nodes::arp_mode,
     &nodes::arp_preset,
     &nodes::mod_fx_type,
 };
-
-inline bool write_needs_booted_ui(const Node& node) {
-	return std::ranges::find(kWritesNeedingBootedUi, &node) != std::end(kWritesNeedingBootedUi);
-}
 
 /// @brief One fixture and the `MenuContext` resolved from it.
 struct Rigged {
