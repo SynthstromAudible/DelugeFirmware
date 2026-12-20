@@ -409,7 +409,30 @@ pub extern "C" fn deluge_audio_overruns() -> u32 {
     OVERRUNS.load(Ordering::Relaxed)
 }
 
+/// Fades the output ring to silence from just past the DMA play head (`ring::fade_ring`): the codec plays out the ramp
+/// and then silence, whatever stops rendering. The ramp starts [`FADE_LEAD`] frames on, past the frame the DMA may be
+/// reading. Before board audio init there is no ring and nothing to do. `[task]` `[audio]` `[isr]`
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_audio_fade_out() {
+    let ring = tx_ring();
+    if ring.is_null() {
+        return;
+    }
+    // SAFETY: the TX ring holds TX_FRAMES stereo frames on the uncached alias.
+    unsafe {
+        super::ring::fade_ring(
+            ring,
+            TX_FRAMES,
+            (tx_play_frame() + FADE_LEAD) & (TX_FRAMES - 1),
+        )
+    };
+}
+
+/// How far past the play head a halt's fade starts: the DMA may be part way through the frame at its head.
+const FADE_LEAD: usize = 2;
+
 abi_pin!(
+    deluge_audio_fade_out,
     deluge_audio_play_stamp,
     deluge_audio_render_offset_to_stamp,
     deluge_audio_await_block,

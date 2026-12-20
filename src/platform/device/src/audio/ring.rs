@@ -42,6 +42,31 @@ pub(crate) unsafe fn read_frame(ring: *const u32, frame: usize) -> (i32, i32) {
     }
 }
 
+/// A halt's fade-out, in frames: ~5.8 ms at 44.1 kHz, short enough to finish before the DMA reaches its end and long
+/// enough not to click. A power of two, so the gain is a shift.
+const FADE_SHIFT: u32 = 8;
+pub(crate) const FADE_FRAMES: usize = 1 << FADE_SHIFT;
+
+/// Fade the ring at `ring` (`frames` stereo frames, a power of two) to silence from frame `start`: frame `start + k`
+/// is scaled by `(FADE_FRAMES - k) / FADE_FRAMES` for `k < FADE_FRAMES`, and every other frame is zeroed. Played on
+/// from `start`, the ring falls to silence and stays there.
+///
+/// # Safety
+/// A non-null `ring` holds `2 * frames` words, on the uncached alias.
+pub(crate) unsafe fn fade_ring(ring: *mut u32, frames: usize, start: usize) {
+    debug_assert!(frames.is_power_of_two());
+    let mask = frames - 1;
+    for frame in 0..frames {
+        let k = frame.wrapping_sub(start) & mask;
+        let gain = FADE_FRAMES.saturating_sub(k) as i64;
+        // SAFETY: `frame` is below `frames`; the caller's bound.
+        let (l, r) = unsafe { read_frame(ring, frame) };
+        let scale = |s: i32| ((i64::from(s) * gain) >> FADE_SHIFT) as i32;
+        // SAFETY: as above.
+        unsafe { write_frame(ring, frame, scale(l), scale(r)) };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,6 +93,25 @@ mod tests {
         assert_eq!((ring[200], ring[201]), (u32::MAX, 7));
         assert!(ring[..200].iter().chain(&ring[202..]).all(|&w| w == 0));
         assert_eq!(unsafe { read_frame(ring.as_ptr(), 100) }, (-1, 7));
+    }
+
+    /// A halt's fade: the frame at the play head keeps its level, the ramp halves it halfway down, and every frame from
+    /// the ramp's end round to the head is silence, so the ring plays out to nothing whatever the DMA reads next.
+    #[test]
+    fn fade_ramps_from_the_play_head_and_silences_the_rest() {
+        let frames = 1024;
+        let mut ring = vec![0x4000_0000u32; frames * 2];
+        unsafe { fade_ring(ring.as_mut_ptr(), frames, 1000) };
+        let at = |f: usize| ring[(f % frames) * 2] as i32;
+        assert_eq!(at(1000), 0x4000_0000);
+        assert_eq!(at(1000 + FADE_FRAMES / 2), 0x2000_0000);
+        assert_eq!(at(1000 + FADE_FRAMES), 0);
+        assert_eq!(at(999), 0);
+        assert_eq!(
+            ring[(1000 % frames) * 2 + 1] as i32,
+            0x4000_0000,
+            "the right channel ramps too"
+        );
     }
 
     /// Before init the cached ring pointers are null: writes are dropped and reads are silence.

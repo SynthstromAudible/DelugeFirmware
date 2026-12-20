@@ -161,6 +161,68 @@ pub extern "C" fn deluge_in_audio_context() -> bool {
     false
 }
 
+/// Stops for good: IRQ and FIQ masked, the core waiting for an event that wakes nothing. The probe still reads memory.
+/// `[task]` `[audio]` `[isr]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_halt() -> ! {
+    // SAFETY: masks interrupts; nothing runs after this.
+    unsafe { core::arch::asm!("cpsid if", options(nomem, nostack, preserves_flags)) };
+    loop {
+        // SAFETY: waits for an event; with interrupts masked only a debugger's halt or an SEV wakes it, and the loop
+        // waits again.
+        unsafe { core::arch::asm!("wfe", options(nomem, nostack, preserves_flags)) };
+    }
+}
+
+/// A host build's halt: the process ends.
+#[cfg(not(target_os = "none"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_halt() -> ! {
+    std::process::abort()
+}
+
+/// The linker's build id, from the note `linker/build_id.x` places.
+#[cfg(target_os = "none")]
+pub(crate) fn build_id() -> &'static [u8] {
+    unsafe extern "C" {
+        static __deluge_build_id_note: [u32; 3];
+    }
+    // SAFETY: the note is loaded and laid out as an ELF note: name size, id size, type, the name padded to 4, the id.
+    unsafe {
+        let note = &raw const __deluge_build_id_note;
+        let [name_size, id_size, _] = *note;
+        let id = note.cast::<u8>().add(12 + ((name_size as usize + 3) & !3));
+        core::slice::from_raw_parts(id, (id_size as usize).min(32))
+    }
+}
+
+/// A host build has no linker build id.
+#[cfg(not(target_os = "none"))]
+pub(crate) fn build_id() -> &'static [u8] {
+    &[]
+}
+
+/// The image's linker build id: its bytes at `*bytes` (null when it has none), and how many. `[task]` `[audio]` `[isr]`
+///
+/// # Safety
+/// `bytes` is null or points at a writable pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deluge_build_id(bytes: *mut *const u8) -> usize {
+    let id = build_id();
+    if !bytes.is_null() {
+        // SAFETY: the caller's bound.
+        unsafe {
+            *bytes = if id.is_empty() {
+                core::ptr::null()
+            } else {
+                id.as_ptr()
+            }
+        };
+    }
+    id.len()
+}
+
 /// Writes debug text, no implicit newline, to the event stream as text frames. Best effort. `[task]` `[isr]`
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_log(text: *const core::ffi::c_char) {
@@ -448,6 +510,8 @@ mod cs_tests {
 }
 
 abi_pin!(
+    deluge_build_id,
+    deluge_halt,
     deluge_clock_delay_ms,
     deluge_clock_delay_us,
     deluge_clock_now,

@@ -49,6 +49,11 @@ bool deluge_in_interrupt(void) DELUGE_NOEXCEPT;
 /// @return true iff currently executing in the audio render context.
 bool deluge_in_audio_context(void) DELUGE_NOEXCEPT;
 
+/// Stop: mask IRQ and FIQ and wait, forever. The last thing a contract violation, a Rust panic or a CPU fault does,
+/// after its report; the probe can still read memory (the event stream's ring) while the core waits. On a host build it
+/// aborts the process. [task] [audio] [isr]
+DELUGE_NORETURN void deluge_halt(void) DELUGE_NOEXCEPT;
+
 /// Enter a critical section: mask interrupts so the following code runs without
 /// preemption. Nestable — each ENTER must be paired with one EXIT, and only the
 /// outermost pair actually toggles interrupts (a shared depth counter tracks the

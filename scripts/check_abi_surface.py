@@ -53,9 +53,7 @@ BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 LINE_COMMENT = re.compile(r"//[^\n]*")
 # An optional noexcept spelling or `__attribute__((...))` (one level of nested parens allowed, e.g.
 # `__attribute__((format(printf, 1, 2)))`), any number of either, in any order, trailing the parameter list.
-_QUALIFIER = (
-    r"(?:DELUGE_NOEXCEPT|noexcept|__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\))"
-)
+_QUALIFIER = r"(?:DELUGE_CONTRACT_NOEXCEPT|DELUGE_NOEXCEPT|noexcept|__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\))"
 # A declaration: one to four type words or stars, a name, a parameter list, trailing qualifiers (group
 # `qualifiers`), a `;`.
 DECLARATION = re.compile(
@@ -134,7 +132,10 @@ def not_noexcept(headers: list[Path] = HEADERS) -> list[str]:
             words = match.group(1).split()
             if not words or words[0] in NOT_A_RETURN_TYPE:
                 continue
-            if not re.search(r"\bDELUGE_NOEXCEPT\b", match.group("qualifiers")):
+            # The contract's entry points are noexcept except in host builds, where a spec's violation throws.
+            if not re.search(
+                r"\bDELUGE_(?:CONTRACT_)?NOEXCEPT\b", match.group("qualifiers")
+            ):
                 line = text.count("\n", 0, match.start(2)) + 1
                 missing.append(
                     f"{match.group(2)} ({header.relative_to(ROOT).as_posix()}:{line})"
@@ -221,13 +222,15 @@ RUST = source_files(
     suffixes=(".rs",),
 )
 CXX_APP = source_files("src/deluge", suffixes=(".c", ".cpp", ".cppm", ".h", ".hpp"))
+# The base tier's C++ bodies of its own crate-style headers (the contract's violation path), counted with the app.
+CXX_BASE = source_files("src/base", suffixes=(".c", ".cpp", ".cppm", ".h", ".hpp"))
 CXX_TESTS = source_files("tests", suffixes=(".c", ".cpp", ".cppm", ".h", ".hpp", ".rs"))
 
 
 def cxx_definition(name: str) -> re.Pattern[str]:
     """A C/C++ body for `name`: a type-like prefix at the start of a line, the name, a parameter list, a `{`."""
     return re.compile(
-        r'(?m)^[ \t]*(?:extern\s+"C"\s+)?(?:[A-Za-z_][\w:<>]*[ \t\*&]+)+'
+        r'(?m)^[ \t]*(?:extern\s+"C"\s+)?(?:\[\[[^\]]*\]\]\s*)?(?:[A-Za-z_][\w:<>]*[ \t\*&]+)+'
         + re.escape(name)
         + r"\s*\([^;{}]*\)\s*(?:noexcept|DELUGE_NOEXCEPT)?\s*\{"
     )
@@ -382,7 +385,7 @@ def scan(name: str) -> dict[str, int]:
     row = {"rust_def": 0, "cxx_def": 0, "mock": 0, "app": 0, "tests": 0, "rust": 0}
     areas = (
         [(p, "rust") for p in RUST]
-        + [(p, "app") for p in CXX_APP]
+        + [(p, "app") for p in CXX_APP + CXX_BASE]
         + [(p, "tests") for p in CXX_TESTS]
     )
     for path, area in areas:

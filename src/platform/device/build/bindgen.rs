@@ -5,10 +5,11 @@ use std::path::Path;
 
 use super::{allowlist, crate_types};
 
-/// The include directories, relative to the repo root, of the Rust library crates whose C header the wrapper reads:
-/// each holds `<crate name>.h` beside the crate's `Cargo.toml`.
+/// The include directories, relative to the repo root, of the libraries whose C header the wrapper reads: each holds
+/// `<library name>.h`, beside a Rust crate's `Cargo.toml` or a C++ library's `CMakeLists.txt`.
 const CRATE_INCLUDE_DIRS: &[&str] = &[
     "src/base/alloc/include",
+    "src/base/contract/include",
     "src/base/events/include",
     "src/storage/resource/include",
     "src/storage/sample/source/include",
