@@ -457,8 +457,14 @@ struct FourAllpass {
 
 enum class Stiffness : uint8_t { NONE, ONE, TWO }; ///< How many allpasses the loop runs through
 
+/// How many allpasses a string with @p coeffs runs through. An allpass of 0 is none (stiff_loop()), and a second one
+/// comes only with a first.
+[[gnu::always_inline]] inline Stiffness string_stiffness(const StringCoeffs& coeffs) {
+	return coeffs.allpass2 != 0.f ? Stiffness::TWO : coeffs.allpass != 0.f ? Stiffness::ONE : Stiffness::NONE;
+}
+
 /// What a string's taps move by every four samples: from @p from's to @p to's over @p n samples, so the four holding
-/// the block's last sample are @p to's own. Exactly 0 when @p from is @p to
+/// the block's last sample are @p to's own. Exactly 0 when @p from is @p to, for n > 0
 [[gnu::always_inline]] inline Argon<float> string_glide(int32_t n, const StringCoeffs& to, const StringCoeffs& from) {
 	const auto steps = static_cast<float>((n + 3) / 4);
 	return (Argon<float>::Load(to.taps.data()) - Argon<float>::Load(from.taps.data()))
@@ -642,9 +648,7 @@ requires(kGlide || kStiffness == Stiffness::NONE)
 [[gnu::noinline]] inline float render_string_narrow(int32_t* out, int32_t n, const float* input, bool add,
                                                     const StringCoeffs& to, const StringCoeffs& from, float* line,
                                                     ResonatorState& state, bool cancels_dc) {
-	const Stiffness stiffness = to.allpass2 != 0.f  ? Stiffness::TWO
-	                            : to.allpass != 0.f ? Stiffness::ONE
-	                                                : Stiffness::NONE;
+	const Stiffness stiffness = string_stiffness(to);
 	const bool two = stiffness == Stiffness::TWO;
 	// (not const: GetLane() needs it so)
 	Argon<float> taps = Argon<float>::Load(from.taps.data());
@@ -669,6 +673,7 @@ requires(kGlide || kStiffness == Stiffness::NONE)
 		// Lane 0's newest tap, a period less one back
 		const float* tap = line + ring_back(write, newest);
 		taps = taps + glide;
+		// This tap sum isn't shared with the wide loop's, which interleaves two fours' multiply-accumulates on purpose
 		// The newest tap's product and the next in one sum, the other two in another, so no chain is longer than two
 		Argon<float> near = dc.MultiplyAdd(Argon<float>::Load(tap), taps.GetLane<0>());
 		Argon<float> far = Argon<float>::Load(tap - 2).Multiply(taps.GetLane<2>());

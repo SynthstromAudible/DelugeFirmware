@@ -791,10 +791,11 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		clear_unwritten(setup.line, resonator, reach);
 		const uint32_t start = resonator.write; // where this block's samples go in the line
 		// Its energy is followed while something comes in or its stretch is at least kStretchFloor. With nothing
-		// coming in, the loop's gain is at most 1 at every frequency, so its energy only falls. The measure of it can
-		// still wobble back over the floor by a fraction of a cent, from a change of pitch or from the sample at the
-		// window's edge. That is left at pitch: once the stretch is under kStretchFloor, it stays 0 until the string
-		// is struck again. Not following sets the stretch and the window to 0, so this needs no more state.
+		// coming in, the loop's gain is at most 1 at every frequency, so its energy only falls. The stretch measured
+		// from it can still wobble back over the floor by a fraction of a cent, from a change of pitch or from the
+		// sample at the window's edge. That is left at pitch: once the stretch is under kStretchFloor, it stays 0 until
+		// the string is struck again. Not following sets the stretch and the window to 0, so the string needs no more
+		// state to stay settled.
 		const bool following = depth > 0.f && (input || resonator.stretch >= kStretchFloor);
 		if (following) {
 			string_energy_before(resonator, setup.line, start, n, coeffs.period);
@@ -802,9 +803,7 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		// Its peak says when it's quiet
 		float loudest = 0.f;
 		// Through one allpass, both, or none, as its coefficients have them (stiff_loop())
-		const Stiffness allpasses = coeffs.allpass2 != 0.f  ? Stiffness::TWO
-		                            : coeffs.allpass != 0.f ? Stiffness::ONE
-		                                                    : Stiffness::NONE;
+		const Stiffness allpasses = string_stiffness(coeffs);
 		// One run of the block, its taps stepping from from's to to's
 		const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from,
 		                      bool glide) {

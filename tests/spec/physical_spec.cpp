@@ -821,6 +821,93 @@ describe physical(
 	        });
 
 	    it(
+	        "plays a glide the same four at a time as eight at a time", _ {
+		        // A real glide: from and to on the same whole period, at different fractions. Blocks are whole eights,
+		        // so neither loop overruns the block, and the lines match over the whole ring
+		        for (const auto& [loop, stiffness] :
+		             std::array<std::pair<float, float>, 3>{{{37.3f, 0.f}, {37.3f, 0.4f}, {600.f, 0.4f}}}) {
+			        const engine::StringCoeffs to = engine::string_coeffs(loop, 0.7f, 0.4f, stiffness);
+			        const float fraction = to.period_samples - static_cast<float>(to.period);
+			        const float other = fraction > 0.5f ? fraction - 0.4f : fraction + 0.4f;
+			        const engine::StringCoeffs from = engine::string_coeffs_on(
+			            static_cast<float>(to.period) + other, to.period, 0.7f, 0.4f, loop, to.allpass, to.allpass2);
+			        expect(std::equal(to.taps.begin(), to.taps.end(), from.taps.begin())).to_be_false();
+			        const engine::Stiffness kind = engine::string_stiffness(to);
+			        expect(kind).to_equal(stiffness == 0.f               ? engine::Stiffness::NONE
+			                              : loop > engine::kStiffestLoop ? engine::Stiffness::TWO
+			                                                             : engine::Stiffness::ONE);
+			        for (const bool input_on : {false, true}) {
+				        for (const bool add : {false, true}) {
+					        for (const int n : {8, 16, 64, 128}) {
+						        engine::ResonatorState narrow_state{};
+						        narrow_state.write = engine::kStringLength - 40; // so the blocks wrap the ring
+						        engine::ResonatorState wide_state = narrow_state;
+						        std::vector<float> narrow_line(engine::kStringStorage, 0.f);
+						        for (size_t i = 0; i < narrow_line.size(); i++) {
+							        narrow_line[i] = std::sin(static_cast<float>(i) * 0.61f) * 0.3f;
+						        }
+						        std::vector<float> wide_line = narrow_line;
+						        alignas(16) std::array<float, engine::kMaxBlock> input{};
+						        alignas(16) std::array<int32_t, engine::kMaxBlock> narrow{};
+						        alignas(16) std::array<int32_t, engine::kMaxBlock> wide{};
+						        bool same = true;
+						        bool heard = false;
+						        for (int block = 0; block < 24; block++) {
+							        for (int i = 0; i < n; i++) {
+								        input[i] = std::sin(static_cast<float>((block * n) + i) * 0.37f) * 0.2f;
+								        narrow[i] = wide[i] = (i * 7919) - (block * 104729);
+							        }
+							        // Back and forth, so each block glides
+							        const engine::StringCoeffs& end = block % 2 == 0 ? to : from;
+							        const engine::StringCoeffs& start = block % 2 == 0 ? from : to;
+							        float* narrow_ring = narrow_line.data() + engine::kStringFront;
+							        float* wide_ring = wide_line.data() + engine::kStringFront;
+							        const float a = engine::render_string_narrow(
+							            narrow.data(), n, input_on ? input.data() : nullptr, add, end, start,
+							            narrow_ring, narrow_state, true);
+							        float b = 0.f;
+							        const auto wide_loop = [&]<bool kInput, bool kAdd>() {
+								        switch (kind) {
+								        case engine::Stiffness::NONE:
+									        b = engine::render_string_wide<kInput, kAdd, engine::Stiffness::NONE, true>(
+									            wide.data(), n, input.data(), end, start, wide_ring, wide_state, true);
+									        break;
+								        case engine::Stiffness::ONE:
+									        b = engine::render_string_wide<kInput, kAdd, engine::Stiffness::ONE, true>(
+									            wide.data(), n, input.data(), end, start, wide_ring, wide_state, true);
+									        break;
+								        case engine::Stiffness::TWO:
+									        b = engine::render_string_wide<kInput, kAdd, engine::Stiffness::TWO, true>(
+									            wide.data(), n, input.data(), end, start, wide_ring, wide_state, true);
+									        break;
+								        }
+							        };
+							        if (input_on) {
+								        add ? wide_loop.template operator()<true, true>()
+								            : wide_loop.template operator()<true, false>();
+							        }
+							        else {
+								        add ? wide_loop.template operator()<false, true>()
+								            : wide_loop.template operator()<false, false>();
+							        }
+							        same =
+							            same && a == b && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
+							        same = same && narrow_state.write == wide_state.write
+							               && narrow_state.allpass == wide_state.allpass
+							               && narrow_state.allpass2 == wide_state.allpass2;
+							        same =
+							            same && std::equal(narrow_ring, narrow_ring + engine::kStringLength, wide_ring);
+							        heard = heard || a > 0.01f;
+						        }
+						        expect(same).to_be_true();
+						        expect(heard).to_be_true();
+					        }
+				        }
+			        }
+		        }
+	        });
+
+	    it(
 	        "plays a stiff string alike however its blocks are cut", _ {
 		        // Each loop works out its last four or eight whole, past the block's end; the allpass's state has to
 		        // be where the block ends, not past it (both allpasses', a low string's). Lanes fall differently, so to
@@ -911,7 +998,8 @@ describe physical(
 			        settled = settled && voice.state.resonator.stretch == 0.f && voice.state.resonator.window == 0;
 		        }
 		        expect(settled).to_be_true();
-		        // And it stays at its pitch, so its coefficients stay cached. Under a cent was left at pitch before too
+		        // And it stays at its pitch, so its coefficients stay cached. The old code also left a stretch under a
+		        // cent at pitch
 		        expect(engine::testing::coefficientCacheStats().stringRecomputes).to_equal(0u);
 	        });
 
