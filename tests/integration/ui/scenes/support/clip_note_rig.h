@@ -1,8 +1,8 @@
 #pragma once
 /// @file
-/// @brief The clip's note edits' differential rig: the note-editing rig's songs plus a scale-mode clip with an
-///        accidental row, a CV clip and a clip that wrap-edits, the live side that drives the instrument clip view and
-///        the automation view through their legacy hooks, and the digests every side is compared on.
+/// @brief The clip's note edits' rig: the note-editing rig's songs plus a scale-mode clip with an accidental row, a CV
+///        clip and a clip that wrap-edits, the live side that drives the instrument clip view and the automation view
+///        through the shell's input path, and the digests its frames carry.
 ///
 /// A frame's model is the note-editing rig's (`note_edit::model_digest`, `note_edit::ui_digest`), then the rows the
 /// step asked to repaint and the rows whose pads changed without being asked for (`repaint_digest`), then the lit
@@ -276,34 +276,6 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	const uint32_t asked = drew ? 0xFFFFFFFF : 0;
 	const std::string digest = repaint_digest({asked, asked}, now, before);
 	return "repaint shell" + digest.substr(digest.find(" stale="));
-}
-
-/// @brief @p frames, legacy's, with each repaint digest taken under the automation view or the instrument
-///        clip view (`root=t`, `root=i`) read as the shell's (`shell_repaint_digest`): legacy's masks were its own
-///        view's mechanism, and its stale rows stay compared. A step that asked for any main row drew all eight, as the
-///        automation view's `renderMainPads` draws every row whatever rows are asked for and the pad driver sends every
-///        column
-///        (`origin/main:src/deluge/gui/views/automation_view.cpp`), so it leaves no main row stale; the digest, which
-///        counted the rows not asked for as stale, is read that way.
-[[nodiscard]] inline std::vector<diff::Frame> shell_hosted_repaints(std::vector<diff::Frame> frames) {
-	constexpr std::string_view kMain = "repaint main=";
-	constexpr std::string_view kStale = " stale=";
-	for (diff::Frame& f : frames) {
-		if (f.model.find(" root=t ") == std::string::npos && f.model.find(" root=i ") == std::string::npos) {
-			continue;
-		}
-		const size_t at = f.model.find(kMain);
-		const size_t stale = f.model.find(kStale, at);
-		if (at == std::string::npos || stale == std::string::npos) {
-			continue;
-		}
-		const bool asked_main = f.model.compare(at + kMain.size(), 8, "00000000") != 0;
-		if (asked_main) {
-			f.model.replace(stale + kStale.size(), 2, "00");
-		}
-		f.model.replace(at, stale - at, "repaint shell");
-	}
-	return frames;
 }
 
 /// @brief The live legacy views as the note-editing rig drives them (`note_edit::LiveSide`), each case from the same

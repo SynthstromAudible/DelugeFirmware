@@ -768,8 +768,9 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
   transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
   view goes back (the peek: `performanceViewOpenedByKeyboard`); any KEYBOARD press ends the peek.
 * **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it.
-* **Its spec**, `performance_differential_spec.cpp`, asserts the scene's frames, the layout files it writes, and its
-  answers to outside writes and exits, on its own shell and through the root view.
+* **Its specs**: `performance_behaviour_spec.cpp` asserts its pads, rows and editing modes and the layout files it
+  reads, saves and loads, through its ports; `performance_differential_spec.cpp` asserts the sidebars beneath it, its
+  layout file's reader and undo following its columns, on its own shell and through the root view.
 
 ### The keyboard view (`keyboard/`)
 
@@ -1281,7 +1282,7 @@ What a user can see differ from `main` today, beyond the features below that the
 ## Features `main` has that the scenes do not
 
 `main` is the truth the scenes match (read with `git show origin/main:<path>`); every way they differ is fixed or
-accepted by Kate and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here.
+accepted and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here.
 
 | `main` | gap | what porting it takes |
 |---|---|---|

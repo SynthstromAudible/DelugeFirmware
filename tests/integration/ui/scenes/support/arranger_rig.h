@@ -1,7 +1,7 @@
 #pragma once
 /// @file
-/// @brief The arranger's differential rig: a song of the case's kind with an arrangement on it, the side that drives
-///        the arranger's root view through the device's own input paths, and the digests its frames are compared on.
+/// @brief The arranger's rig: a song of the case's kind with an arrangement on it, the side that drives the
+///        arranger's root view through the device's own input paths, and the digests its frames carry.
 ///
 /// The model digest reads the song, the arranger's interaction memory the playback reads, and the undo log, never a
 /// frame: each track's kind, name, arrangement mute, solo, arming and arrangement-record wish, and its instances with
@@ -707,7 +707,7 @@ public:
 		if (getRootUI() == &root()) {
 			root().graphicsRoutine();
 			if (getCurrentUI() == &root()) {
-				// A slide ends at once: the oracle's frames are drawn settled.
+				// A slide ends at once, so a frame reads the settled view.
 				deluge::ui::scenes::arranger::arranger_scene().finish_slides();
 				// The graphics routine's whole-screen render, which the view's root hears of.
 				::doAnyPendingOLEDRendering();

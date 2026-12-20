@@ -5,8 +5,8 @@
 ///        does not allow, or an edit that undo and redo do not return to the same lanes.
 ///
 /// The view runs as the scene's root view through the live rig (`am::RootRun`). The expected values come from the
-/// grid's rules (column `x` is at `scroll + x * zoom`, a pad row's value is `scale::press_knob`'s) and from the port a
-/// pad's write is the same as (`bind::AutomationEdits::write_region`), never from a recorded frame.
+/// grid's rules (column `x` is at `scroll + x * zoom`, a pad row's value is main's, from its row tables) and from the
+/// port a pad's write is the same as (`bind::AutomationEdits::write_region`), never from a recorded frame.
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/automation_edits.h"
@@ -24,6 +24,7 @@
 #include "ui/scenes/automation/value_scale.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -35,7 +36,6 @@
 #include <vector>
 
 #include "ui/scenes/bind/ports/automation_edits.h"
-#include "ui/scenes/bind/ports/automation_types.h"
 
 #include "support/automation_steps.h"
 
@@ -186,6 +186,29 @@ bool mode_is_allowed() {
 	return scene.automation_context().allows(scene.mode());
 }
 
+/// @name Main's pad rows for a lane that is not a cable's
+/// From origin/main:src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp (`nonPatchCable*` tables) and
+/// note/velocity.cpp (`padPressValues`, the same rows).
+/// @{
+constexpr std::array<int32_t, 8> kMainPress{0, 18, 37, 55, 73, 91, 110, 128};
+constexpr std::array<int32_t, 8> kMainRowMin{0, 17, 33, 49, 65, 81, 97, 113};
+constexpr std::array<int32_t, 8> kMainRowMax{16, 32, 48, 64, 80, 96, 112, 128};
+/// @}
+
+/// The knob position main writes for a press on row @p y, or with @p held also down in the column: the row's press
+/// value, or the mean of the lower row's minimum and the upper row's maximum shifted down; less the knob offset of 64.
+int32_t mains_knob(uint8_t y, std::optional<uint8_t> held) {
+	if (!held) {
+		return kMainPress[y] - 64;
+	}
+	return ((kMainRowMin[std::min(y, *held)] + kMainRowMax[std::max(y, *held)]) >> 1) - 64;
+}
+
+/// The velocity main's note editor writes for a press on row @p y: the row's press value held to 1..127.
+int32_t mains_velocity(uint8_t y) {
+	return std::clamp<int32_t>(kMainPress[y], 1, 127);
+}
+
 } // namespace
 
 // NOLINTBEGIN(readability-function-cognitive-complexity)
@@ -233,8 +256,7 @@ describe automation_behaviour_spec_body("scenes/automation behaviour", $ {
 			run.settle();
 			if (through_port) {
 				deluge::gui::shell_host::automation_edits().write_region(
-				    *lpf_address(), c.square(3), scale::press_knob(bind::LaneShape::Unipolar, {.y = y, .held_y = held}, false),
-				    project::Interpolation::step());
+				    *lpf_address(), c.square(3), mains_knob(y, held), project::Interpolation::step());
 			}
 			else if (held) {
 				run.feed(Steps{}.down(3, *held).down(3, y).up(3, y).up(3, *held));
@@ -366,7 +388,7 @@ describe automation_behaviour_spec_body("scenes/automation behaviour", $ {
 		run.settle();
 		const std::vector<NoteKey> after = notes_now();
 		expect(after).not_().to_equal(before);
-		expect(velocity_at(after, 2)).to_equal(static_cast<int32_t>(scale::velocity_for_row(6)));
+		expect(velocity_at(after, 2)).to_equal(mains_velocity(6));
 		expect(ne::undo_steps()).to_equal(depth + 1);
 		actionLogger.undo();
 		expect(notes_now()).to_equal(before);
@@ -383,8 +405,8 @@ describe automation_behaviour_spec_body("scenes/automation behaviour", $ {
 		run.settle();
 		const std::vector<NoteKey> after = notes_now();
 		// The ends take the two rows' velocities and the note between them is between.
-		expect(velocity_at(after, 2)).to_equal(static_cast<int32_t>(scale::velocity_for_row(1)));
-		expect(velocity_at(after, 14)).to_equal(static_cast<int32_t>(scale::velocity_for_row(7)));
+		expect(velocity_at(after, 2)).to_equal(mains_velocity(1));
+		expect(velocity_at(after, 14)).to_equal(mains_velocity(7));
 		const int32_t mid = velocity_at(after, 3);
 		to_be_at_least(expect(mid), velocity_at(after, 2));
 		to_be_at_most(expect(mid), velocity_at(after, 14));

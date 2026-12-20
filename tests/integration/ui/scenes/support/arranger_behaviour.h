@@ -116,8 +116,8 @@ struct Inst {
 	return currentSong->persistentView.arrangerAutoScrollModeActive;
 }
 
-/// @brief A hand on the arranger: each gesture is fed a millisecond after the frame before it, as the rig's runs were,
-///        and the frame is read as long after as the gesture waits.
+/// @brief A hand on the arranger: each gesture is fed a millisecond after the frame before it, the rig's step, and the
+///        frame is read as long after as the gesture waits.
 class Hand {
 public:
 	explicit Hand(ar::ShimSide& side) : side_(side) { (void)side_.frame(at_); }

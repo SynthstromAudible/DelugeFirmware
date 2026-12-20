@@ -600,7 +600,7 @@ struct Played {
 };
 
 describe performance_undo_follows(
-    "an undo's re-derived columns, which legacy's frames cannot show", $ {
+    "an undo's re-derived columns", $ {
 	    namespace gp = deluge::host::chains::param;
 
 	    it(

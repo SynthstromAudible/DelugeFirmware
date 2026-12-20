@@ -1,6 +1,6 @@
 #pragma once
 /// @file
-/// @brief The instrument clip view's differential rig: the clip note rig's songs plus a kit of sixteen rows, the
+/// @brief The instrument clip view's rig: the clip note rig's songs plus a kit of sixteen rows, the
 ///        clip view's own state in each frame's model, and the notes a case recorded.
 ///
 /// A frame's model is the clip note rig's (`clip_note::LiveSide`: the song, the views' press and audition state, the

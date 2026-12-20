@@ -1,6 +1,6 @@
 #pragma once
 /// @file
-/// @brief The songs the session's differential rigs play on: the boot song, and eight clips of every type over three
+/// @brief The songs the session's rigs play on: the boot song, and eight clips of every type over three
 ///        sections, built the same for the session view's rig and the performance view's.
 
 #include "arp/params.h"

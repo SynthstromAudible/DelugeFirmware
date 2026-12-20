@@ -1,8 +1,8 @@
 #pragma once
 /// @file
-/// @brief The note-editing views' differential rig: a song of the case's kind with notes on three rows, the live side
-///        that drives the instrument clip view and the automation view through their legacy hooks, and the digests
-///        every side is compared on.
+/// @brief The note-editing views' rig: a song of the case's kind with notes on three rows, the live side that drives
+///        the instrument clip view and the automation view through the shell's input path, and the digests its frames
+///        carry.
 ///
 /// The digests read the song, the undo log and the views' public state, never a frame: each instrument clip's rows and
 /// notes with every per-note and per-row parameter, the row count (so a row an editor makes shows), the undo depth and
@@ -144,6 +144,15 @@ enum class Start : uint8_t { CLIP, AUTOMATION, SESSION_ROWS, SESSION_GRID, ARRAN
 ///        view.
 enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 
+/// @brief A root view's notice popups left out of the frames' screens while in scope: the shell still shows, times and
+///        replaces them, and the popup capture is where examples read them.
+struct RootNoticePopupsHidden {
+	RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(false); }
+	~RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(true); }
+	RootNoticePopupsHidden(const RootNoticePopupsHidden&) = delete;
+	RootNoticePopupsHidden& operator=(const RootNoticePopupsHidden&) = delete;
+};
+
 /// @brief Seed the two legacy globals a main pad's create-or-select press on the clip's root needs outside a booted
 ///        UI, place and select one note through it, and undo all of it on scope exit.
 ///
@@ -152,15 +161,6 @@ enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 /// the real `session`, and `display` with an `OLED` of its own, both restored on scope exit so no example leaks either
 /// global into the next. Releasing the press in the destructor (the pad-up a user makes) leaves the session's presses
 /// as the next example expects them.
-/// @brief A root view's notice popups left out of the frames while in scope, as legacy's frames left them: its display
-///        drew them on a layer of their own. The shell still shows, times and replaces them; the capture compares them.
-struct RootNoticePopupsHidden {
-	RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(false); }
-	~RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(true); }
-	RootNoticePopupsHidden(const RootNoticePopupsHidden&) = delete;
-	RootNoticePopupsHidden& operator=(const RootNoticePopupsHidden&) = delete;
-};
-
 struct RealNoteSelectionGuard {
 	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;

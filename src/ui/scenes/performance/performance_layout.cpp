@@ -10,6 +10,17 @@ import std.compat;
 
 namespace deluge::ui::scenes::performance {
 
+namespace {
+
+/// Every row of a column, as a layout the scene hands over gives them all.
+constexpr std::array<bool, kRows> all_rows_read() {
+	std::array<bool, kRows> rows{};
+	rows.fill(true);
+	return rows;
+}
+
+} // namespace
+
 void PerformanceScene::poll_layout() {
 	if (!layout_pending_ || ports_ == nullptr || ports_->performance_layouts == nullptr) {
 		return;
@@ -113,7 +124,7 @@ void PerformanceScene::load_layout() {
 		// The saved copy holds every row, so every row is put back, edited or not.
 		from.columns[x] = bind::PerformanceLayout::Column{.param = column.param,
 		                                                  .row_values = column.row_values,
-		                                                  .rows_read = {true, true, true, true, true, true, true, true},
+		                                                  .rows_read = all_rows_read(),
 		                                                  .held = press.latched,
 		                                                  .held_row = press.row,
 		                                                  .previous_knob_pos = press.previous_knob_pos};

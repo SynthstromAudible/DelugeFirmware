@@ -128,6 +128,7 @@ public:
 	~Play() {
 		side_.reset();
 		detail::g_rig = nullptr;
+		detail::g_kind = ss::SongKind::EightClips;
 		detail::g_playing = false;
 	}
 

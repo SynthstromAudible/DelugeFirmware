@@ -9,6 +9,8 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
@@ -16,6 +18,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "storage/audio/audio_file_holder.h"
 #include "support/card_access.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -28,6 +31,8 @@
 #include <vector>
 
 #include "ui/widgets/core/input.h"
+
+#include "support/popup_capture.h"
 
 #include "support/audio_clip_rig.h"
 
@@ -243,11 +248,32 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		// 48 of 768 ticks of the sample are dropped, so the sample's end moves in, in proportion.
 		expect(r.f.clip->sampleHolder.endPos).to_be_less_than(start.end_pos);
 		expect(r.f.clip->sampleHolder.startPos).to_equal(start.start_pos);
-		// One step, whose undo puts back the length and the sample's end together, as main's
-		// `setClipLengthWithMarker` (origin/main:src/deluge/gui/views/audio_clip_view.cpp) files it.
+		// One step, whose undo puts back the length and the sample's end together. (Main files the length and then the
+		// marker as two steps, and the second's undo restores nothing; one step is the rule here.)
 		expect(undo_depth()).to_equal(1);
 		actionLogger.undo();
 		expect(model_snapshot(r)).to_equal(start);
+	});
+
+	it("records the view's scroll after a length edit without timestretching on its undo step, for its redo", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		RootGuard root;
+		Input in;
+		// The view starts at 192 and the clip ends one column past it; shortening it to 192 leaves nothing of it on
+		// screen, so the view steps back a page, to 0, after the step was opened at 192.
+		r.reseed(Sentinel{.x_scroll = 192, .x_zoom = 12, .loop_length = 192 + 12});
+		r.open_scene_only();
+		fresh_log();
+		(void)in.press(ButtonId::Shift, true);
+		(void)in.press(ButtonId::XEnc, true);
+		(void)in.turn(EncoderRole::Horizontal, -1);
+		(void)in.press(ButtonId::XEnc, false);
+		(void)in.press(ButtonId::Shift, false);
+		expect(r.f.clip->loopLength()).to_equal(192);
+		expect(scroll_of(r)).to_equal(0);
+		expect(undo_depth()).to_equal(1);
+		expect(actionLogger.firstAction[BEFORE]->xScrollClip[AFTER]).to_equal(0);
 	});
 
 	it("refuses to shorten a clip to nothing, and writes no undo step for it", _ {
@@ -339,12 +365,19 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		r.reseed(Sentinel{});
 		r.open_scene_only();
 		fresh_log();
-		r.f.clip->sampleHolder.audioFile = nullptr;
+		// The length is measured from the playback guide's sample, so the guide is what has none.
+		struct NoGuideSample {
+			AudioFileHolder*& holder;
+			AudioFileHolder* const kept = holder;
+			~NoGuideSample() { holder = kept; }
+		} no_sample{r.f.clip->guide.audioFileHolder};
+		no_sample.holder = nullptr;
+		deluge::ui::scenes::spec::PopupCapture popups;
 		const int32_t length = r.f.clip->loopLength();
 		r.scene().set_clip_length_equal_to_sample_length();
 		expect(r.f.clip->loopLength()).to_equal(length);
 		expect(undo_depth()).to_equal(0);
-		r.f.clip->sampleHolder.audioFile = r.sample;
+		expect(popups.seen_text()).to_contain(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_SAMPLE)});
 	});
 
 	// ---- colour and clearing --------------------------------------------------------------------------

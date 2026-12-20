@@ -625,38 +625,6 @@ private:
 	bool screens_over_ = false;
 };
 
-/// @brief A side whose frames list the popups raised and no cancel: legacy's frames hold a cancel for each popup it
-///        took down, up or not (it takes down whatever may be up as it opens a UI or changes a row), where the shared
-///        shell takes its popups down itself and records none. The frames' screens leave popups out,
-///        so a cancel shows nothing they compare.
-class NoCancels final : public diff::Side {
-public:
-	explicit NoCancels(diff::Side& inner) : inner_(inner) {}
-
-	void enter() override { inner_.enter(); }
-	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		diff::Frame out = inner_.frame(at_ms);
-		std::string kept;
-		size_t at = 0;
-		while (at < out.popups.size()) {
-			const size_t end = out.popups.find('\n', at);
-			const std::string_view line{out.popups.data() + at,
-			                            (end == std::string::npos ? out.popups.size() : end) - at};
-			at = end == std::string::npos ? out.popups.size() : end + 1;
-			if (line != "cancel") {
-				kept += line;
-				kept += '\n';
-			}
-		}
-		out.popups = std::move(kept);
-		return out;
-	}
-
-private:
-	diff::Side& inner_;
-};
-
 /// @brief The editor's param type as `lane_digest` names it: `V` in the note editor, `P` elsewhere.
 [[nodiscard]] inline char editor_type() {
 	return automation_in_note_editor() ? 'V' : 'P';

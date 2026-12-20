@@ -106,8 +106,9 @@ describe menu_behaviour("the menu, whatever it lists", $ {
 				}
 			}
 			int32_t backs = 0;
+			// The walk's depth counts from 0 at the menu it opened on, which takes one BACK more to close.
 			const int32_t bound = spec::walk_depth() + 1;
-			while (r.shell.stack().depth() > 0 && backs <= bound) {
+			while (r.shell.stack().depth() > 0 && backs < bound) {
 				r.back(t);
 				t += 100;
 				backs++;

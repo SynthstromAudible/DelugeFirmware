@@ -1,10 +1,10 @@
 #pragma once
 /// @file
-/// @brief The performance view's differential rig: a song with the view over it, legacy's side of the differential
-///        driver, and the model digest both sides are compared on.
+/// @brief The performance view's rig: a song with the view over it, the sides that drive the scene on its own shell
+///        and through its root view, and the model digest their frames carry.
 ///
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
-/// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
+/// and the undo log's depth, never through either side.
 
 #include "board_config.h"
 #include "board_layout.hpp"
