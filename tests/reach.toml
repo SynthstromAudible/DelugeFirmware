@@ -1288,7 +1288,7 @@ gates = ["arrangement-take", "arrangement-take-undo-mid", "audio-clip-edit-diff"
 "src/dsp/core/recip_estimate.h" = "all"
 "src/dsp/core/sample_lanes.h" = { except = ["corpus-guard"] }
 "src/dsp/core/stereo.h" = "all"
-"src/dsp/core/stereo_of.h" = "all"
+"src/dsp/core/stereo_pair.h" = "all"
 "src/dsp/core/stereo_sample.h" = "all"
 "src/dsp/core/stereo_vector.h" = "all"
 "src/dsp/core/supersaw_tuning.h" = { except = ["corpus-guard"] }

@@ -18,6 +18,7 @@
 
 #include "dsp/core/fixed_point_neon.h" // QVec
 #include "dsp/core/step_traits.h"
+#include "dsp/core/stereo_pair.h"
 #include "dsp/core/stereo_sample.h" // StereoSample
 #include <argon.hpp>
 import std.compat;
@@ -30,11 +31,8 @@ namespace deluge::dsp {
 /// @brief A vector's worth of stereo frames, one Q31 vector per channel.
 /// @details The SIMD stereo form of a @ref StereoSample component: its `render` takes and returns a
 /// StereoVector, and Mono's loop fills a block of interleaved frames from it, de-interleaving on load and
-/// re-interleaving on store. Lane `i` of @ref l and of @ref r belong to the same frame.
-struct StereoVector {
-	QVec<31> l; ///< The left channel of each frame.
-	QVec<31> r; ///< The right channel of each frame.
-};
+/// re-interleaving on store. Lane `i` of each channel belongs to the same frame.
+using StereoVector = StereoPair<QVec<31>>;
 
 namespace detail {
 

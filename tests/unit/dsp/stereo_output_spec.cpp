@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Stereo-output kernels: a step returning StereoOf<V> renders to a left and a right buffer under Mono, Poly and Bank;
+// Stereo-output kernels: a step returning StereoPair<V> renders to a left and a right buffer under Mono, Poly and Bank;
 // every Poly lane equals its Mono bit for bit in each channel, a Bank sums each channel in lane order, and one-output
 // kernels are untouched.
 
@@ -26,7 +26,7 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/stereo_of.h"
+#include "dsp/core/stereo_pair.h"
 #include "dsp/core/types.h"
 #include "dsp/float/filter/svf.h"
 
@@ -82,10 +82,10 @@ struct TestPan {
 
 	[[nodiscard]] static Coefficients coefficients(const Settings& s) { return {.l = s.l, .r = s.r}; }
 	template <class V>
-	[[nodiscard]] [[gnu::always_inline]] static StereoOf<V> step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/,
-	                                                             StateT<V>& s, std::type_identity_t<V> x) {
+	[[nodiscard]] [[gnu::always_inline]] static StereoPair<V> step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/,
+	                                                               StateT<V>& s, std::type_identity_t<V> x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const StereoOf<V> out{.left = (x * c.l) + s.y, .right = (x * c.r) - s.y};
+		const StereoPair<V> out{.l = (x * c.l) + s.y, .r = (x * c.r) - s.y};
 		s.y = V{0.25f} * x;
 		return out;
 	}
@@ -94,11 +94,11 @@ struct TestPan {
 /// The mixer form: {a·l + y, b·r − y}, then y = 0.25·(a − b).
 struct TestPanMix : TestPan {
 	template <class V>
-	[[nodiscard]] [[gnu::always_inline]] static StereoOf<V> step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/,
-	                                                             StateT<V>& s, std::type_identity_t<V> a,
-	                                                             std::type_identity_t<V> b) {
+	[[nodiscard]] [[gnu::always_inline]] static StereoPair<V> step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/,
+	                                                               StateT<V>& s, std::type_identity_t<V> a,
+	                                                               std::type_identity_t<V> b) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const StereoOf<V> out{.left = (a * c.l) + s.y, .right = (b * c.r) - s.y};
+		const StereoPair<V> out{.l = (a * c.l) + s.y, .r = (b * c.r) - s.y};
 		s.y = V{0.25f} * (a - b);
 		return out;
 	}
@@ -107,11 +107,11 @@ struct TestPanMix : TestPan {
 /// The generator form: a ramp y += 0.125 panned {y·l, −y·r}.
 struct TestPanGen : TestPan {
 	template <class V>
-	[[nodiscard]] [[gnu::always_inline]] static StereoOf<V> step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/,
-	                                                             StateT<V>& s) {
+	[[nodiscard]] [[gnu::always_inline]] static StereoPair<V> step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/,
+	                                                               StateT<V>& s) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		s.y = s.y + V{0.125f};
-		return {.left = s.y * c.l, .right = V{0.f} - (s.y * c.r)};
+		return {.l = s.y * c.l, .r = V{0.f} - (s.y * c.r)};
 	}
 };
 

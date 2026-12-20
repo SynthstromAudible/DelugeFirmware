@@ -19,7 +19,7 @@
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/stereo_of.h"
+#include "dsp/core/stereo_pair.h"
 #include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"
 
@@ -98,13 +98,13 @@ struct QuadratureSine {
 
 	/// @brief One sample over V: {x, y} after the step.
 	template <class V>
-	[[nodiscard]] [[gnu::always_inline]] static StereoOf<V> step(const CoefficientsT<V>& /*c*/, const BlockT<V>& b,
-	                                                             StateT<V>& s) {
+	[[nodiscard]] [[gnu::always_inline]] static StereoPair<V> step(const CoefficientsT<V>& /*c*/, const BlockT<V>& b,
+	                                                               StateT<V>& s) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V e = ramp_next(s.epsilon, b.epsilon);
 		s.x = s.x + (e * s.y);
 		s.y = s.y - (e * s.x);
-		return {.left = s.x, .right = s.y};
+		return {.l = s.x, .r = s.y};
 	}
 
 private:

@@ -341,8 +341,8 @@ private:
 			value_type* r = right.data();
 			for (std::ptrdiff_t i = 0; i < n; ++i) {
 				const auto y = kernel_ops::step_with<K, M>(c, block, s, none, in.data()[i]...);
-				l[i] = y.left;
-				r[i] = y.right;
+				l[i] = y.l;
+				r[i] = y.r;
 			}
 		});
 		kernel_ops::loop_state<K>(state_) = s;

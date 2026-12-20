@@ -1476,7 +1476,7 @@ layout per bank without moving a sample.
 
 ### Stereo-output kernels (`core/stereo_of.h`)
 
-A float kernel whose `step` returns `StereoOf<V>` — `{left, right}`, or out and aux — is a `stereo_output_kernel`. Its
+A float kernel whose `step` returns `StereoPair<V>` — `{l, r}`, or out and aux — is a `stereo_output_kernel`. Its
 `value_type` and `step_type` stay `f32`; only the step's return changes, so a generator, processor or mixer can each
 have two outputs. The wrappers give it two-buffer `render_block`s and keep its one-output ones out of reach:
 
@@ -1750,7 +1750,7 @@ host-only spec (`tests/unit/dsp/mi_physical_reference_spec.cpp`) holds them to t
 
 M band-pass modes per copy, each fp::Svf's section (through `svf_tick`, so it rounds as `Svf` does) at its own
 frequency and Q, its band-pass added into left and right through its own two gains, in mode order. A processor with a
-stereo output (`StereoOf<V>`).
+stereo output (`StereoPair<V>`).
 
 - **Placements.** `Mono<ModalBank<64>>` is one 64-mode resonator. `Poly<ModalBank<64>, 4>` is four, lanes as voices.
   `Bank<ModalBank<16>, 4, mix::Sum>` is one 64-mode resonator with lanes as modes, mode i in lane i mod 4

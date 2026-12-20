@@ -1,5 +1,5 @@
 // Bank<K, N, Mix>: one input into N copies, each with its own settings, mixed: Sum equals the Mono outputs summed in
-// lane order, Weighted the same with each lane's gain, StereoPair the even lanes to left and the odd to right, bit for
+// lane order, Weighted the same with each lane's gain, Stereo the even lanes to left and the odd to right, bit for
 // bit, at N = 2 and 4, over whole groups of N samples and a tail; a Smoother bank (which prepares each block) equals
 // the summed Monos, and so do OnePole and Svf banks decaying from an impulse through the flush-to-zero range; reset
 // and state act on one lane; configure between blocks takes effect at the next block.
@@ -223,7 +223,7 @@ void bank_specs(auto& self) {
 		for (const std::size_t n : {kBlock * 2, kBlock - 1}) {
 			const auto in = input(n);
 			const auto ref = mono_outputs<N>(in);
-			Bank<fp::Svf, N, mix::StereoPair> bank;
+			Bank<fp::Svf, N, mix::Stereo> bank;
 			for (std::size_t l = 0; l < N; ++l) {
 				bank.configure(l, band(l));
 			}

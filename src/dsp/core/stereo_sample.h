@@ -17,38 +17,14 @@
 #pragma once
 
 #include "base/fixed_point.h"
+#include "dsp/core/stereo_pair.h"
 #include <cstddef>
 import std.compat;
 
 namespace deluge::dsp {
 
 /// @brief One interleaved stereo audio frame: a left/right pair of Q31 samples.
-///
-/// A trivial value type (an aggregate of two Q<31>). It deliberately carries only value semantics — a named
-/// mono constructor and frame addition; everything that *operates on* frames (panning, VCA, mixing) is a free
-/// function or a dedicated component, not a member, so the data frame stays decoupled from the DSP.
-struct StereoSample {
-	Q<31> l; ///< The left channel.
-	Q<31> r; ///< The right channel.
-
-	/// A frame with both channels set to @p mono.
-	[[nodiscard]] static constexpr StereoSample from_mono(Q<31> mono) { return {.l = mono, .r = mono}; }
-
-	/// @brief @p a + @p b in each channel: add_wrap per channel, a frame's mix.
-	/// @param a,b The frames to add.
-	/// @return Their sum.
-	[[nodiscard]] friend constexpr StereoSample operator+(StereoSample a, StereoSample b) {
-		return {.l = add_wrap(a.l, b.l), .r = add_wrap(a.r, b.r)};
-	}
-	/// @brief Adds @p rhs in each channel: add_wrap per channel.
-	/// @param rhs The frame to add.
-	/// @return This frame.
-	constexpr StereoSample& operator+=(StereoSample rhs) {
-		l = add_wrap(l, rhs.l);
-		r = add_wrap(r, rhs.r);
-		return *this;
-	}
-};
+using StereoSample = StereoPair<Q<31>>;
 
 static_assert(std::is_standard_layout_v<StereoSample> && sizeof(StereoSample) == 2 * sizeof(std::int32_t)
                   && offsetof(StereoSample, l) == 0 && offsetof(StereoSample, r) == sizeof(std::int32_t),

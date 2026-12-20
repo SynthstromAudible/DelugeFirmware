@@ -21,7 +21,7 @@
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/stereo_of.h"
+#include "dsp/core/stereo_pair.h"
 #include "dsp/core/types.h"
 
 import std.compat;
@@ -38,7 +38,7 @@ struct Sum {};
 /// @brief Each lane times its gain, summed in lane order.
 struct Weighted {};
 /// @brief The even lanes summed to left, the odd lanes to right, each in lane order.
-struct StereoPair {};
+struct Stereo {};
 } // namespace mix
 
 /// @brief N copies of @p K reading one input: each sample broadcasts to every lane, one step over Pack<f32, N> steps
@@ -47,7 +47,7 @@ struct StereoPair {};
 /// on the packed coefficients and state, as Poly does. A block of a kernel with runs (@ref runs_kernel) is split at the
 /// least run of its lanes, as Poly splits it. Each copy is bit for bit Mono<K> with its settings (for a kernel with
 /// runs, a scalar copy stepped at the lanes' split); the mix adds the lanes in lane order, unfused (a lane's gain
-/// multiplies, then the sum adds), so the output is the Mono outputs' sum in that order. N = 4 StereoPair: left = lane
+/// multiplies, then the sum adds), so the output is the Mono outputs' sum in that order. N = 4 Stereo: left = lane
 /// 0 + lane 2, right = lane 1 + lane 3; N = 2: left = lane 0, right = lane 1. The mix takes N samples at a time: their
 /// N packs transpose into one pack per lane, which add as packs in lane order and store as one vector; the last n mod N
 /// samples mix one at a time. A @ref stereo_output_kernel takes mix::Sum and renders `(in, left, right)`, each channel
@@ -84,7 +84,7 @@ public:
 
 	/// @brief One block into one output; the mode is dispatched once per block.
 	void render_block(fp::Signal in, fp::Buffer out)
-	requires(processor_kernel<K> && !std::same_as<Mix, mix::StereoPair> && !stereo_output_kernel<K>)
+	requires(processor_kernel<K> && !std::same_as<Mix, mix::Stereo> && !stereo_output_kernel<K>)
 	{
 		assert(out.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, out.data(), nullptr); });
@@ -92,13 +92,13 @@ public:
 
 	/// @brief One block of a generator K into one output; the mode is dispatched once per block.
 	void render_block(fp::Buffer out)
-	requires(generator_kernel<K> && !std::same_as<Mix, mix::StereoPair> && !stereo_output_kernel<K>)
+	requires(generator_kernel<K> && !std::same_as<Mix, mix::Stereo> && !stereo_output_kernel<K>)
 	{
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run_generator<M>(out); });
 	}
 	/// @brief One block into left and right; the mode is dispatched once per block.
 	void render_block(fp::Signal in, fp::Buffer left, fp::Buffer right)
-	requires processor_kernel<K> && std::same_as<Mix, mix::StereoPair> && (!stereo_output_kernel<K>)
+	requires processor_kernel<K> && std::same_as<Mix, mix::Stereo> && (!stereo_output_kernel<K>)
 	{
 		assert(left.size() == in.size() && right.size() == in.size());
 		kernel_ops::dispatch_mode<K>(this->coefficients(), [&]<auto M> { run<M>(in, left.data(), right.data()); });
@@ -152,17 +152,17 @@ private:
 				Frames l;
 				Frames r;
 				for (std::size_t t = 0; t < N; ++t) {
-					const StereoOf<V> y = kernel_ops::step_at<K, M>(c, block, s, V{in[i + t]});
-					l[t] = y.left;
-					r[t] = y.right;
+					const StereoPair<V> y = kernel_ops::step_at<K, M>(c, block, s, V{in[i + t]});
+					l[t] = y.l;
+					r[t] = y.r;
 				}
 				mix_frames(l, unit, left, nullptr, i);
 				mix_frames(r, unit, right, nullptr, i);
 			}
 			for (; i < end; ++i) {
-				const StereoOf<V> y = kernel_ops::step_at<K, M>(c, block, s, V{in[i]});
-				mix_one(y.left, unit, left, nullptr, i);
-				mix_one(y.right, unit, right, nullptr, i);
+				const StereoPair<V> y = kernel_ops::step_at<K, M>(c, block, s, V{in[i]});
+				mix_one(y.l, unit, left, nullptr, i);
+				mix_one(y.r, unit, right, nullptr, i);
 			}
 		});
 	}
@@ -170,7 +170,7 @@ private:
 	/// N samples' outputs: element t is every lane's output for the t-th of them.
 	using Frames = std::array<V, N>;
 
-	/// One block into @p first (the output, or left) and @p second (right, for StereoPair): N samples at a time, the
+	/// One block into @p first (the output, or left) and @p second (right, for Stereo): N samples at a time, the
 	/// last n mod N one at a time.
 	template <auto M>
 	void run(fp::Signal in, f32* first, f32* second) {
@@ -217,7 +217,7 @@ private:
 			}
 		}
 		transpose(y); // y[l] = lane l's outputs for the N samples
-		if constexpr (std::same_as<Mix, mix::StereoPair>) {
+		if constexpr (std::same_as<Mix, mix::Stereo>) {
 			if constexpr (N == 4) {
 				(y[0] + y[2]).store(first + i);
 				(y[1] + y[3]).store(second + i);
@@ -242,7 +242,7 @@ private:
 		if constexpr (std::same_as<Mix, mix::Weighted>) {
 			y = y * gains;
 		}
-		if constexpr (std::same_as<Mix, mix::StereoPair>) {
+		if constexpr (std::same_as<Mix, mix::Stereo>) {
 			if constexpr (N == 4) {
 				first[i] = y.get(0) + y.get(2);
 				second[i] = y.get(1) + y.get(3);

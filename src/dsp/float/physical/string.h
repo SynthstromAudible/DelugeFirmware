@@ -19,7 +19,7 @@
 
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/stereo_of.h"
+#include "dsp/core/stereo_pair.h"
 #include "dsp/core/types.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/filter/svf.h"
@@ -266,9 +266,9 @@ struct String {
 
 	/// @brief One sample over V: excitation @p x, dispersion noise @p noise; returns {out, aux}.
 	template <Mode M, class V>
-	[[nodiscard]] [[gnu::always_inline]] static StereoOf<V> step(const CoefficientsT<V>& c, const BlockT<V>& b,
-	                                                             StateT<V>& s, std::type_identity_t<V> x,
-	                                                             std::type_identity_t<V> noise, const Memory& m) {
+	[[nodiscard]] [[gnu::always_inline]] static StereoPair<V> step(const CoefficientsT<V>& c, const BlockT<V>& b,
+	                                                               StateT<V>& s, std::type_identity_t<V> x,
+	                                                               std::type_identity_t<V> noise, const Memory& m) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V one{1.f};
 		const V zero{0.f};
@@ -355,8 +355,8 @@ struct String {
 		s.out_cur = select(commit, low, s.out_cur);
 		s.aux_prev = select(commit, s.aux_cur, s.aux_prev);
 		s.aux_cur = select(commit, aux, s.aux_cur);
-		return {.left = s.out_prev + ((s.out_cur - s.out_prev) * phase),
-		        .right = s.aux_prev + ((s.aux_cur - s.aux_prev) * phase)};
+		return {.l = s.out_prev + ((s.out_cur - s.out_prev) * phase),
+		        .r = s.aux_prev + ((s.aux_cur - s.aux_prev) * phase)};
 	}
 
 private:

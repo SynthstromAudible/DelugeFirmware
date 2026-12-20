@@ -18,7 +18,7 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/stereo_of.h"
+#include "dsp/core/stereo_pair.h"
 #include "dsp/core/types.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/param_ramp.h"
@@ -118,8 +118,8 @@ struct SvfLowHigh {
 
 	/// @brief One sample over V: {low-pass, high-pass}.
 	template <class V>
-	[[nodiscard]] [[gnu::always_inline]] static StereoOf<V> step(const CoefficientsT<V>& /*c*/, const BlockT<V>& b,
-	                                                             StateT<V>& s, std::type_identity_t<V> x) {
+	[[nodiscard]] [[gnu::always_inline]] static StereoPair<V> step(const CoefficientsT<V>& /*c*/, const BlockT<V>& b,
+	                                                               StateT<V>& s, std::type_identity_t<V> x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V k = ramp_next(s.k, b.k);
 		const V a1 = ramp_next(s.a1, b.a1);
@@ -127,7 +127,7 @@ struct SvfLowHigh {
 		const V a3 = ramp_next(s.a3, b.a3);
 		V v2{};
 		const V v1 = svf_tick(a1, a2, a3, s.ic1, s.ic2, x, v2);
-		return {.left = v2, .right = (x - (k * v1)) - v2};
+		return {.l = v2, .r = (x - (k * v1)) - v2};
 	}
 };
 

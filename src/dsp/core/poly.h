@@ -321,7 +321,7 @@ private:
 			}
 		}();
 		if constexpr (kOutputs == 2) {
-			return {y.left, y.right};
+			return {y.l, y.r};
 		}
 		else {
 			return {y};

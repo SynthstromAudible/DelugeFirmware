@@ -19,7 +19,7 @@
 #include "dsp/core/mode.h"
 #include "dsp/core/pack.h"
 #include "dsp/core/step_traits.h"
-#include "dsp/core/stereo_of.h"
+#include "dsp/core/stereo_pair.h"
 #include "dsp/core/types.h"
 import std.compat;
 
@@ -326,23 +326,23 @@ concept unmoded_steps_returning =
 template <typename K, typename R, typename... X>
 concept steps_returning = moded_steps_returning<K, R, X...> || unmoded_steps_returning<K, R, X...>;
 
-/// @brief Whether K's step returns a StereoOf its step type: a stereo-output kernel's two outputs.
+/// @brief Whether K's step returns a StereoPair its step type: a stereo-output kernel's two outputs.
 template <typename K, typename... X>
-concept steps_stereo_with = steps_returning<K, StereoOf<typename K::step_type>, X...>;
+concept steps_stereo_with = steps_returning<K, StereoPair<typename K::step_type>, X...>;
 
 /// @brief Whether moded K's `step<first mode>` is callable with Coefficients, Block and loop-state lvalues followed by
-/// @p X, returning `step_type` (or, for a stereo-output kernel, StereoOf<step_type>).
+/// @p X, returning `step_type` (or, for a stereo-output kernel, StereoPair<step_type>).
 template <typename K, typename... X>
 concept moded_steps_with = has_modes<K>
                            && (moded_steps_returning<K, typename K::step_type, X...>
-                               || moded_steps_returning<K, StereoOf<typename K::step_type>, X...>);
+                               || moded_steps_returning<K, StereoPair<typename K::step_type>, X...>);
 
 /// @brief Whether K, which has no modes, has a non-template `step` callable with Coefficients, Block and loop-state
-/// lvalues followed by @p X, returning `step_type` (or StereoOf<step_type>).
+/// lvalues followed by @p X, returning `step_type` (or StereoPair<step_type>).
 template <typename K, typename... X>
 concept unmoded_steps_with = !has_modes<K>
                              && (unmoded_steps_returning<K, typename K::step_type, X...>
-                                 || unmoded_steps_returning<K, StereoOf<typename K::step_type>, X...>);
+                                 || unmoded_steps_returning<K, StereoPair<typename K::step_type>, X...>);
 
 /// @brief Whether K's `step` is callable with Coefficients, Block and loop-state lvalues followed by @p X, returning
 /// `step_type`. A moded kernel is checked at its first mode; a kernel without modes at its non-template `step`.
@@ -728,7 +728,7 @@ concept control_kernel = kernel_base<K> && detail::kernel_form_count_v<K> == 1 &
 template <typename K>
 concept kernel = generator_kernel<K> || processor_kernel<K> || mixer_kernel<K> || staged_kernel<K> || control_kernel<K>;
 
-/// @brief A float generator, processor or mixer kernel whose step returns two outputs, StereoOf<f32> (StereoOf<V>
+/// @brief A float generator, processor or mixer kernel whose step returns two outputs, StereoPair<f32> (StereoPair<V>
 /// written over V): left and right, or out and aux. Its `value_type` and `step_type` stay f32; Mono, Poly and Bank
 /// render it into two buffers (see their stereo `render_block`s), and Chain does not take it.
 template <typename K>
@@ -1011,7 +1011,7 @@ template <kernel K, auto M, typename C = K::Coefficients, typename S = loop_stat
 /// @param s K's loop state (@ref loop_state).
 /// @param context The block-local context (a detail::NoContext for a kernel without one).
 /// @param x The step's inputs, then an ActiveLanes for the counted partial step.
-/// @return The step's output: one `K::step_type`, or StereoOf one for a @ref stereo_output_kernel.
+/// @return The step's output: one `K::step_type`, or StereoPair one for a @ref stereo_output_kernel.
 template <kernel K, auto M, typename Context, typename... X>
 [[gnu::always_inline]] inline auto step_with(const typename K::Coefficients& c, const kernel_block_t<K>& block,
                                              loop_state_t<K>& s, [[maybe_unused]] Context& context, X&&... x) {
