@@ -70,12 +70,12 @@ public:
 	///
 	/// @pre `storage.size() >= g.bytes()`. A shorter span is a programming error, not a runtime
 	///      condition to recover from -- the canvas would index off the end of it on the first
-	///      draw call. Enforced below via `deluge::base::expects`.
+	///      draw call. Enforced below via `deluge::contract::expects`.
 	constexpr Canvas(std::span<uint8_t> storage, Geometry g) : geometry_(g) {
 		// Body form rather than a member initialiser so the check runs FIRST: `storage.first(n)`
 		// with n > storage.size() is itself undefined, so it must not happen before the check.
 		// `expects`, not assert: this survives -DNDEBUG.
-		deluge::base::expects(storage.size() >= g.bytes());
+		deluge::contract::expects(storage.size() >= g.bytes());
 		bytes_ = storage.first(g.bytes());
 		clip_box_ = whole_canvas();
 	}

@@ -139,14 +139,3 @@ public:
 #endif
 
 } // namespace deluge::contract
-
-export namespace deluge::base {
-
-/// @brief Traps unless @p condition holds. The leaf libraries' precondition until they move to contract::expects.
-[[gnu::always_inline]] constexpr void expects(bool condition) {
-	if (!condition) {
-		__builtin_trap();
-	}
-}
-
-} // namespace deluge::base

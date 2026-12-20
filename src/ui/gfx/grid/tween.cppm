@@ -9,7 +9,7 @@ export import deluge.ui.gfx.grid.pad_grid;
 
 export namespace deluge::ui::gfx::grid {
 // Pure frame→frame transitions. The caller owns timing; `out` must share `dims()` with the inputs
-// -- a precondition, checked with `deluge::base::expects` in each function, because a
+// -- a precondition, checked with `deluge::contract::expects` in each function, because a
 // mismatch indexes one of the grids past its own extent.
 
 /// @brief Occupancy for one grid, in the layout `ui::core::PadMask` uses: one `uint32_t` per

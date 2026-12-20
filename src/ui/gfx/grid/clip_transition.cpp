@@ -187,7 +187,7 @@ void collapse_pad(const MarginedImage& from, const CollapseFrame& f, size_t i, i
 
 void explode_margined(const MarginedImage& from, int32_t explodedness, int32_t x_start_big, int32_t x_width_big,
                       int32_t y_origin_big, PadGrid& out) {
-	deluge::base::expects(out.dims() == kDelugeGrid);
+	deluge::contract::expects(out.dims() == kDelugeGrid);
 	out.clear();
 	Occupancy occupancy{};
 	const ExplodeColumns cols = explode_columns(explodedness, x_start_big, x_width_big);
@@ -207,8 +207,8 @@ void explode_margined(const MarginedImage& from, int32_t explodedness, int32_t x
 }
 
 void clip_collapse(const MarginedImage& from, const ClipCollapse& c, int32_t progress, PadGrid& out) {
-	deluge::base::expects(out.dims() == kDelugeGrid);
-	deluge::base::expects(c.rows <= kClipCollapseRows);
+	deluge::contract::expects(out.dims() == kDelugeGrid);
+	deluge::contract::expects(c.rows <= kClipCollapseRows);
 	out.clear();
 	Occupancy occupancy{};
 

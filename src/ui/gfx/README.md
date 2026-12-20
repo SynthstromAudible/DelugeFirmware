@@ -38,13 +38,14 @@ Run the check locally with `python3 scripts/check_layers.py`; it is also the `la
 module, which nothing re-exports, so an edit to it rebuilds only the files that name one of its colors.
 `src/ui/gfx/color/README.md` has the rules.
 
-## Preconditions: `deluge::base::expects`
+## Preconditions: `deluge::contract::expects`
 
-Memory-safety preconditions here use `deluge::base::expects` (`src/base/contract.cppm`), which traps whether or not
-`NDEBUG` is defined: a `Canvas` built over a span shorter than its geometry, a `PadGrid` indexed out of range, a
-tween or `composite` given grids of different dimensions, `zoom` past `kMaxZoomMagnitude`. A leaf cannot report
-through the app's `FREEZE_WITH_ERROR`, so it stops. Never used for a condition a caller can legitimately produce at
-runtime -- clipping, an out-of-range value arriving from the model, a full queue -- those stay return values.
+Memory-safety preconditions here use `deluge::contract::expects` (`src/base/contract.cppm`), which holds whether or
+not `NDEBUG` is defined: a `Canvas` built over a span shorter than its geometry, a `PadGrid` indexed out of range, a
+tween or `composite` given grids of different dimensions, `zoom` past `kMaxZoomMagnitude`. A failure is a contract
+violation: it reports its site and halts, and in a constant expression it is a compile error. Never used for a
+condition a caller can legitimately produce at runtime -- clipping, an out-of-range value arriving from the model, a
+full queue -- those stay return values.
 
 ## `ui::gfx::oled::Canvas`: the clip rect
 

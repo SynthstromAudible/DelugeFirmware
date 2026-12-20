@@ -8,4 +8,4 @@ timing. The interface is `src/ui/gfx/grid/tween.cppm`; this directory holds its 
 Rules (enforced by `scripts/check_layers.py`, as the `ui-gfx-grid-tween` library in `scripts/layers.toml`):
 - May import only `deluge.ui.gfx.grid.pad_grid`, `deluge.ui.gfx.color`, `deluge.base.contract`, `deluge.base.bits`,
   include `base/small_tables.h`, and the C/C++ standard library.
-- Every input and output grid shares one `GridDimensions`: a precondition, checked with `deluge::base::expects`.
+- Every input and output grid shares one `GridDimensions`: a precondition, checked with `deluge::contract::expects`.

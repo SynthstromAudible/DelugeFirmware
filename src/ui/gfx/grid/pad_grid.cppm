@@ -69,18 +69,18 @@ public:
 	/// @warning Does NOT clamp, unlike set()/clear_row()/fill_rect(): this hands back a reference
 	///          the caller writes through, so there is no in-range answer to return for an
 	///          out-of-range request. `in_range(x, y)` is the caller's precondition; violating it
-	///          is a programming error and traps rather than silently clamping (see
-	///          `deluge::base::expects` for why this survives -DNDEBUG).
+	///          is a programming error and a contract violation rather than a silent clamp (see
+	///          `deluge::contract::expects`, which holds under -DNDEBUG).
 	/// @param x Column index; must satisfy in_range(x, y).
 	/// @param y Row index; must satisfy in_range(x, y).
 	/// @return Reference to the cell.
 	constexpr Color& at(uint8_t x, uint8_t y) {
-		deluge::base::expects(in_range(x, y));
+		deluge::contract::expects(in_range(x, y));
 		return cells_[y][x];
 	}
 	/// @copydoc at(uint8_t, uint8_t)
 	[[nodiscard]] constexpr const Color& at(uint8_t x, uint8_t y) const {
-		deluge::base::expects(in_range(x, y));
+		deluge::contract::expects(in_range(x, y));
 		return cells_[y][x];
 	}
 	/// @brief Pointer to the start of row @p y (dims().cols() cells wide).
@@ -90,12 +90,12 @@ public:
 	/// @param y Row index; must satisfy y < dims().rows.
 	/// @return Pointer to the first cell of row y.
 	constexpr Color* row(uint8_t y) {
-		deluge::base::expects(y < dims_.rows);
+		deluge::contract::expects(y < dims_.rows);
 		return cells_[y];
 	}
 	/// @copydoc row(uint8_t)
 	[[nodiscard]] constexpr const Color* row(uint8_t y) const {
-		deluge::base::expects(y < dims_.rows);
+		deluge::contract::expects(y < dims_.rows);
 		return cells_[y];
 	}
 
