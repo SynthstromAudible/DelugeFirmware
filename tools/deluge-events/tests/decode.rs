@@ -28,12 +28,19 @@ fn elf_file(dir: &std::path::Path) -> std::path::PathBuf {
     sites.extend_from_slice(&[1, 2, 1, 5, 4, 0, 0, 0, 3]);
     sites.extend_from_slice(b"audion={}");
     let note = build_id_note(&[1, 2, 3, 4]);
+    // The channel records: `audio`'s (its sites name it) and one no site names.
+    let mut channels = Vec::new();
+    for hash in [0xe061_3999_u32, 0x1234_5678] {
+        channels.extend_from_slice(&hash.to_le_bytes());
+        channels.extend_from_slice(&0x2000_1000u32.to_le_bytes());
+    }
     let path = dir.join("image.elf");
     std::fs::write(
         &path,
         build_elf(&[
             (".note.gnu.build-id", 7, 2, 0x2000_0000, &note),
             (".deluge.sites", 1, 0, 0, &sites),
+            (".deluge.channels", 1, 2, 0x2000_0100, &channels),
         ]),
     )
     .unwrap();
@@ -217,4 +224,15 @@ fn an_elf_named_by_its_build_id_is_found_and_a_misnamed_one_is_not() {
         find_by_build_id(std::slice::from_ref(&scratch.0), &[1, 2, 3, 4]),
         Some(wrong)
     );
+}
+
+#[test]
+fn channels_lists_each_channel_with_its_hash() {
+    let scratch = Scratch::new("channels");
+    let args = Args {
+        channels: true,
+        ..scratch.args()
+    };
+    let (out, _) = decoded_from(&args, &[][..]);
+    assert_eq!(out, "e0613999 audio\n1d3fbde7 rust\n12345678 (unnamed)\n");
 }

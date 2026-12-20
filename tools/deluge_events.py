@@ -48,6 +48,36 @@ def binary() -> Path:
     return TARGET_DIR / "release" / "deluge-events"
 
 
+def channel_hash(name: str) -> int:
+    """FNV-1a (32-bit) of a channel's name, as the device's channel records carry it."""
+    h = 0x811C9DC5
+    for b in name.encode():
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+# The runtime levels, by the code a level command carries.
+LEVELS = ("trace", "debug", "info", "warn", "error", "off")
+
+
+def level_line(name: str, level: str) -> bytes:
+    """The RTT down line that sets channel @p name to @p level on the device: `L <hash, hex> <level code>`."""
+    if level not in LEVELS:
+        raise ValueError(f"no level {level!r}: one of {', '.join(LEVELS)}")
+    return b"L %08x %d\n" % (channel_hash(name), LEVELS.index(level))
+
+
+def level_answer(event: dict) -> tuple[int, int] | None:
+    """The hash and the record count of a CHANNEL-LEVEL answer; None for any other event."""
+    if event_name(event) != "CHANNEL-LEVEL":
+        return None
+    words = dict(w.split("=", 1) for w in event.get("text", "").split()[1:] if "=" in w)
+    try:
+        return int(words["hash"], 16), int(words["records"])
+    except (KeyError, ValueError):
+        return None
+
+
 def event_name(event: dict) -> str | None:
     """The name a tool finds @p event by: a site's or a Rust message's first word (the decoder's `event`), or
     `panic` for a panic."""

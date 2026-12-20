@@ -42,6 +42,25 @@ uploads each firmware build's ELF as the artifact `deluge-elf-<build id>`, and a
 or the release asset) and give `tools/deluge-events` the directory with `--elf-dir DIR` or `$DELUGE_ELF_ARCHIVE`: it
 looks for `<build id>.elf` there before scanning the directory's ELFs.
 
+**Channel levels.** Each log channel has a runtime level, set by the hash of its name (32-bit FNV-1a).
+`tools/deluge-events --elf X --channels` lists an image's channels with their hashes. The Rust `log` calls are one
+channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storage=warn` (repeatable; the levels are
+trace, debug, info, warn, error and off), or type `L <hash> <level>` on the J-Link RTT telnet port, with the level as
+a digit from 0 (trace) to 5 (off). The rig harness reads the same lines among its gestures, and
+`DeviceSession.set_level` sends one. The device answers with `CHANNEL-LEVEL hash=… level=… records=N`, N being the
+number of records it set. A missing answer is unconfirmed, not failed: the answer is an info record on the `rust`
+channel, so with `rust` at warn or above, the command that sets it included, there is none. A runtime level cannot bring back a call below the channel's compile-time
+floor: that call is not in the image.
+
+**The MIDI debug cable.** Without a probe, the event ring reaches the host over MIDI. `./dbt sysex-logging --elf
+<the image's ELF> [--level storage=warn ...]` turns the drain on, and the device then sends the ring's frames as sysex
+(debug namespace, command `41`, the frames packed 8 bits to 7). The task passes them to `deluge-events`, which prints
+the events as a probe capture would. The cable and a probe are exclusive readers: the frames the cable takes are gone
+from the ring. The device says `EVENTS-DRAIN on=true` before it starts, and `deluge_jlink.py` warns when it sees that.
+The probe keeps reading the ring for 10 to 12 s after its session ends (`device_check.py --no-park`, say), so the
+cable misses what is logged in that time; a new J-Link session stops it at once.
+A DIN cable carries about 3 KB/s, so a busy stream drops frames there; the drop frames show where.
+
 **Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
 can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
 (`deluge_jlink.py --no-load`) to a slot-booted image that is reading the SD card has crashed it each time. The probe

@@ -196,6 +196,38 @@ class StreamsEventsTest(unittest.TestCase):
             self.assertIs(deluge_events.open_link(sock, "a.elf", "nm"), sock)
 
 
+class ChannelHashTest(unittest.TestCase):
+    def test_the_hash_is_fnv1a_32_as_the_device_computes_it(self):
+        for name, want in [
+            ("", 0x811C9DC5),
+            ("a", 0xE40C292C),
+            ("rust", 0x1D3FBDE7),
+            ("storage", 0x01CA9A66),
+            ("memory", 0x84E9F1AE),
+            ("stream_bench", 0xDE8A396C),
+        ]:
+            self.assertEqual(deluge_events.channel_hash(name), want, name)
+
+
+class LevelLineTest(unittest.TestCase):
+    def test_a_level_line_names_the_channel_by_hash(self):
+        self.assertEqual(deluge_events.level_line("storage", "warn"), b"L 01ca9a66 3\n")
+        self.assertEqual(deluge_events.level_line("rust", "off"), b"L 1d3fbde7 5\n")
+
+    def test_an_unknown_level_is_refused(self):
+        with self.assertRaises(ValueError):
+            deluge_events.level_line("storage", "loud")
+
+    def test_a_level_answer_gives_its_hash_and_records(self):
+        answer = {
+            "kind": "rust-log",
+            "event": "CHANNEL-LEVEL",
+            "text": "CHANNEL-LEVEL hash=01ca9a66 level=3 records=2",
+        }
+        self.assertEqual(deluge_events.level_answer(answer), (0x01CA9A66, 2))
+        self.assertIsNone(deluge_events.level_answer({"kind": "log", "event": "MEM"}))
+
+
 class EventsTest(unittest.TestCase):
     def test_a_log_event_is_named_by_its_event_key_and_a_panic_by_its_kind(self):
         self.assertEqual(

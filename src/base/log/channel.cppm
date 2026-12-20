@@ -2,6 +2,7 @@
 /// @brief Channels: a named source of log lines with a compile-time floor and a runtime level.
 
 module;
+#include "deluge_base_events.h"
 #include "libdeluge/trace.h"
 
 export module deluge.base.log:channel;
@@ -67,6 +68,13 @@ public:
 private:
 	static inline std::atomic<std::uint8_t> runtime_level{std::to_underlying(Default)};
 	static inline const bool kRegistered = (register_channel(Name.view(), runtime_level), true);
+#if DELUGE_SITE_DEVICE_RECORDS
+	/// @brief The channel's record in `.deluge.channels`: its name's hash and its level, which a host's level command
+	///        reaches by hash.
+	static constexpr std::uint32_t kHash = site::channel_hash(Name.view());
+	[[gnu::used, gnu::section(".deluge.channels")]] static inline constinit const ::DelugeEventsChannel kChannelRecord{
+	    .hash = kHash, .level = &runtime_level};
+#endif
 
 	template <Level L, site::fixed_string F, class... A>
 	[[gnu::always_inline]] static void emit(site::fmt<F> /*format*/, const A&... args) {
@@ -78,6 +86,9 @@ private:
 			constexpr std::size_t kArgBytes = (site::max_encoded_size<A>() + ... + 0);
 			static_assert(kArgBytes <= kArgsCapacity, "the arguments can take more than a frame's 119 bytes");
 			static_cast<void>(kRegistered);
+#if DELUGE_SITE_DEVICE_RECORDS
+			static_cast<void>(&kChannelRecord);
+#endif
 			if (std::to_underlying(L) < runtime_level.load(std::memory_order_relaxed)) {
 				return;
 			}

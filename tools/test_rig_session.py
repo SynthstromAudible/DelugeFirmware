@@ -16,7 +16,12 @@ import unittest
 from pathlib import Path
 
 from rig_session import FULL_STATE, DeviceSession
-from testdata.device_events_fixtures import log_event, panic_event, text_event
+from testdata.device_events_fixtures import (
+    log_event,
+    panic_event,
+    rust_event,
+    text_event,
+)
 
 LEDS = {0: "PLAY", 9 + 6: "LOAD"}
 
@@ -126,6 +131,20 @@ class Attaching(unittest.TestCase):
         self.assertEqual(s.log, [MAIN_LOOP["display"]])
         link.chunks.append(wire("@T 4 5400100"))
         s.run_until(100_000_000)
+
+    def test_a_level_is_sent_and_its_answer_read(self):
+        link = FakeLink()
+        s = attached(link)
+        link.sent = b""
+        link.chunks.append(
+            jsonl(rust_event("CHANNEL-LEVEL hash=84e9f1ae level=2 records=1", t=1.0))
+        )
+        self.assertEqual(s.set_level("memory", "info"), 1)
+        self.assertEqual(link.sent, b"L 84e9f1ae 2\n")
+
+    def test_a_level_without_an_answer_is_none(self):
+        s = attached(FakeLink())
+        self.assertIsNone(s.set_level("memory", "info", timeout=0.05))
 
     def test_a_panic_event_is_an_abort(self):
         link = FakeLink()

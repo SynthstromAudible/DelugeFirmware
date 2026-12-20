@@ -69,12 +69,14 @@ It is only loaded to RAM and then executed. Consequences:
 
 ### Printing debug log messages on the console
 
-While the Deluge is connected over USB, you can print the messages it produces to the console. In order to do that
-execute this command:
+While the Deluge is connected over USB, you can print the events and messages it produces to the console. In order
+to do that execute this command, giving it the ELF of the firmware the Deluge runs:
 
-`./dbt sysex-logging`
+`./dbt sysex-logging --elf build/Debug/deluge.elf`
 
-Same as with `loadfw`, the command should auto-identify the correct MIDI port.
+Same as with `loadfw`, the command should auto-identify the correct MIDI port. It turns on the Deluge's MIDI debug
+cable, which sends the device's event stream as sysex, and decodes the stream with `tools/deluge-events` against the
+ELF. `--level NAME=LEVEL` sets a log channel's level first (`tools/deluge-events --elf … --channels` lists them).
 
 More instructions available via:
 `./dbt sysex-logging -h`

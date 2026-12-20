@@ -442,6 +442,25 @@ class DeviceSession:
                 self._lock.__exit__(None, None, None)
                 self._lock = None
 
+    def set_level(self, channel: str, level: str, timeout: float = 2.0) -> int | None:
+        """Sets log channel `channel`'s runtime level on the device (deluge_events.LEVELS) and waits for its
+        CHANNEL-LEVEL answer: the number of records it set, or None when no answer came (the answer is an info record
+        on the `rust` channel: with `rust` above info there is none)."""
+        want = deluge_events.channel_hash(channel)
+        seen = len(self.events)
+        self.link.sendall(deluge_events.level_line(channel, level))
+        deadline = time.monotonic() + timeout
+        while True:
+            for event in self.events[seen:]:
+                answer = deluge_events.level_answer(event)
+                if answer and answer[0] == want:
+                    return answer[1]
+            seen = len(self.events)
+            try:
+                self._read_once(deadline, silence=False)
+            except TimeoutError:
+                return None
+
     def assert_no_aborts(self) -> None:
         """Raises AssertionError if the firmware logged a panic or a freeze, as delugemu's check does."""
         for event in self.events:

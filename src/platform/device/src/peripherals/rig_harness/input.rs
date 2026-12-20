@@ -8,6 +8,7 @@
 //! | `E <idx> <edges>` | quadrature edges on the app's encoder ordinal `idx`, signed |
 //! | `N` | no presses |
 //! | `S` | resend the whole panel, then `@R` |
+//! | `L <hash> <level>` | set the runtime level of the log channels whose name hashes to `hash` (hex) |
 
 /// The longest line accepted.
 pub const MAX_LINE: usize = 64;
@@ -30,6 +31,7 @@ pub enum Command {
     Encoder { idx: u8, edges: i32 },
     NoPresses,
     Resend,
+    Level { hash: u32, level: u8 },
 }
 
 /// Why a line was refused.
@@ -79,6 +81,10 @@ pub fn parse(line: &str) -> Result<Command, ParseError> {
         },
         Some("N") => Command::NoPresses,
         Some("S") => Command::Resend,
+        Some("L") => {
+            let (hash, level) = crate::trace::channels::parse_line(line).ok_or(ParseError)?;
+            return Ok(Command::Level { hash, level });
+        }
         _ => return Err(ParseError),
     };
     match f.next() {

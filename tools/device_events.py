@@ -104,6 +104,8 @@ DECLARED: tuple[Event, ...] = (
     _event("STACK", "used free", "at"),
     # The audio-timing probes' records (src/platform/device/src/audio), read by tools/audio_timing.py.
     _event("AUDIO-TIMING", rust=True),
+    _event("CHANNEL-LEVEL", rust=True),
+    _event("EVENTS-DRAIN", required="on"),
     _event("USB-AUDIO-TIMING", rust=True),
 )
 

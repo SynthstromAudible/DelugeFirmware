@@ -20,6 +20,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -27,6 +28,7 @@ ROOT = HERE.parents[2]
 HOST_TREE = ROOT / "build/test-host"
 ARM_TREE = ROOT / "build/log-round-trip-arm"
 KEYS = ("channel", "level", "text", "fields")
+OBJCOPY = ROOT / "toolchain/v30/linux-x86_64/atfe/bin/llvm-objcopy"
 
 sys.path.insert(0, str(ROOT / "tools"))
 import deluge_events
@@ -66,6 +68,51 @@ def differences(host: list[str], device: list[str], lines: list[int]) -> list[st
                 f"record {i}: located at {where[0]} line {where[1]}, not fixture.cpp line {lines[i]}"
             )
     return found
+
+
+def fnv1a(name: str) -> int:
+    """A channel's hash, as its record carries it (FNV-1a, 32-bit)."""
+    h = 0x811C9DC5
+    for b in name.encode():
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def channel_hashes(section: bytes) -> list[int]:
+    """The hashes of the channel records in a 32-bit image's .deluge.channels: 4-byte hash, 4-byte level address."""
+    return [
+        int.from_bytes(section[i : i + 4], "little")
+        for i in range(0, len(section) - 7, 8)
+    ]
+
+
+def section_bytes(elf: Path, name: str) -> bytes:
+    """The contents of section @p name in @p elf; empty when it has none."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "section.bin"
+        proc = subprocess.run(
+            [
+                str(OBJCOPY),
+                "--dump-section",
+                f"{name}={out}",
+                str(elf),
+                str(Path(tmp) / "discard"),
+            ],
+            capture_output=True,
+            check=False,
+        )
+        return out.read_bytes() if proc.returncode == 0 and out.exists() else b""
+
+
+def channel_differences(host: list[str], section: bytes) -> list[str]:
+    """What differs between the channels the host records log on and the device image's channel records."""
+    want = sorted({fnv1a(json.loads(h)["channel"]) for h in host if h.strip()})
+    got = sorted(set(channel_hashes(section)))
+    if got == want:
+        return []
+    return [
+        f".deluge.channels hashes {[hex(h) for h in got]}, the fixture's channels {[hex(h) for h in want]}"
+    ]
 
 
 def run_ctests() -> None:
@@ -129,6 +176,9 @@ def main(argv: list[str] | None = None) -> int:
         text=True,
     ).stdout.splitlines()
     found = differences(host, decoded, call_lines((HERE / "fixture.cpp").read_text()))
+    found += channel_differences(
+        host, section_bytes(ARM_TREE / "log_round_trip_device", ".deluge.channels")
+    )
     for line in found:
         print(f"log-round-trip: {line}", file=sys.stderr)
     print(f"log-round-trip: {len(host)} records, {'differ' if found else 'the same'}")

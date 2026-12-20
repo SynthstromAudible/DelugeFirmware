@@ -138,6 +138,8 @@ class Result:
     rtt: list[str] = field(default_factory=list)
     # The decoder's JSON events, when the image writes the event stream.
     events: list[dict] = field(default_factory=list)
+    # Each --level channel and the records its CHANNEL-LEVEL answer set; None when no answer came.
+    levels: dict[str, int | None] = field(default_factory=dict)
     probe_log: list[str] = field(default_factory=list)
     error: str | None = None
 
@@ -246,6 +248,24 @@ def require_free_rtt_port(port: int) -> None:
     )
 
 
+def parse_level(text: str) -> tuple[str, str]:
+    """A --level argument, `NAME=LEVEL`."""
+    name, _, level = text.partition("=")
+    if not name or level not in deluge_events.LEVELS:
+        raise argparse.ArgumentTypeError(
+            f"{text!r}: NAME=LEVEL, LEVEL one of {', '.join(deluge_events.LEVELS)}"
+        )
+    return name, level
+
+
+# What a capture says when the device starts draining its ring to the MIDI debug cable: the cable then takes frames
+# the probe would have read.
+DRAIN_WARNING = "deluge_jlink: the MIDI debug cable is draining the event ring: this capture misses what the cable takes"
+
+# Seconds between level lines: RTT down 0 holds about two, and the device reads it every 50 ms.
+LEVEL_SPACING_S = 0.2
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="Load, run and capture RTT from the Deluge via J-Link."
@@ -328,6 +348,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="also write the event stream, as the decoder reads it, to this file (tools/deluge-events decodes it)",
+    )
+    ap.add_argument(
+        "--level",
+        action="append",
+        default=[],
+        type=parse_level,
+        metavar="NAME=LEVEL",
+        help="set a log channel's runtime level once the stream runs (repeatable; levels "
+        + ", ".join(deluge_events.LEVELS)
+        + "); the result's `levels` says how many records each set",
     )
     ap.add_argument(
         "--save-events",
@@ -662,7 +692,21 @@ def run(args: argparse.Namespace) -> int:
         # A character split across two reads is decoded whole.
         utf8 = codecs.getincrementaldecoder("utf-8")("replace")
         buf = ""
+        # Level lines go one at a time once the stream runs (its first line), so down 0 never overfills.
+        pending_levels = list(args.level)
+        by_hash = {deluge_events.channel_hash(n): n for n, _ in args.level}
+        res.levels = {n: None for n, _ in args.level}
+        stream_running = False
+        level_sent_at = 0.0
         while time.time() < deadline and len(res.rtt) < args.max_lines:
+            if (
+                pending_levels
+                and stream_running
+                and time.time() - level_sent_at >= LEVEL_SPACING_S
+            ):
+                name_, level_ = pending_levels.pop(0)
+                rtt.sendall(deluge_events.level_line(name_, level_))
+                level_sent_at = time.time()
             try:
                 chunk = rtt.recv(4096)
             except TimeoutError:
@@ -691,6 +735,7 @@ def run(args: argparse.Namespace) -> int:
                 line = line.rstrip("\r")
                 if not line:
                     continue
+                stream_running = True
                 name = None
                 if decoding:
                     try:
@@ -703,6 +748,11 @@ def run(args: argparse.Namespace) -> int:
                     res.events.append(event)
                     name = deluge_events.event_name(event)
                     line = event.get("display")
+                    answer = deluge_events.level_answer(event)
+                    if answer and answer[0] in by_hash:
+                        res.levels[by_hash[answer[0]]] = answer[1]
+                    if name == "EVENTS-DRAIN" and event.get("fields", {}).get("on"):
+                        res.probe_log.append(DRAIN_WARNING)
                 elif RTT_NOISE.match(line):
                     res.probe_log.append(line)
                     continue

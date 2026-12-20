@@ -99,3 +99,15 @@ fn queued_edges_go_out_one_per_tick() {
     assert_eq!(p.tick(), [0, -1, 0, 0, 0, 0]);
     assert_eq!(p.tick(), [0; 6]);
 }
+
+#[test]
+fn a_level_line_is_a_level_command() {
+    assert_eq!(
+        parse("L 01ca9a66 2"),
+        Ok(Command::Level {
+            hash: 0x01ca_9a66,
+            level: 2
+        })
+    );
+    assert!(parse("L 01ca9a66 9").is_err());
+}

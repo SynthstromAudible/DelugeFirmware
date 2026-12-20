@@ -6,3 +6,4 @@ export import :text;
 export import :encode;
 export import :assembly;
 export import :record;
+export import :channel_hash;
