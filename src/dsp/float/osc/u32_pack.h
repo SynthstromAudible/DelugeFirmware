@@ -35,7 +35,7 @@ namespace deluge::dsp::fp {
 template <std::size_t N>
 requires(N == 2 || N == 4)
 struct U32Pack {
-	using Vector = dsp::detail::ArgonU32<N>; ///< The Argon vector.
+	using Vector = dsp::ArgonU32<N>;         ///< The Argon vector.
 	static constexpr std::size_t kLanes = N; ///< The lanes.
 	Vector v;                                ///< The lanes.
 

@@ -15,7 +15,7 @@ imports them itself.
   run N copies of a kernel, one per NEON lane, each with its own settings (`Bank` mixes its lanes down by a `mix::`
   tag); `:copies` is the per-lane code both share. `SampleLanes<K, N>` puts one voice's consecutive samples in the
   lanes instead, computing bit for bit what the kernel's per-sample form does.
-- **`:poly_kernel`**: what the lane-wise drivers ask of a kernel, and the loop copies of its State (`looped`,
+- **`:poly_kernel`**: what the lane-wise drivers ask of a kernel, and the loop copies of its State (`looped_state`,
   `copy_stepped`), which the synth's voice pool also uses.
 
 ## Rules

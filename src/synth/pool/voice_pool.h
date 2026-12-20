@@ -1642,7 +1642,7 @@ private:
 				    (enter.template operator()<J>(), ...);
 				    const std::size_t m = std::min({run_left[J]...});
 				    assert(m > 0);
-				    auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
+				    auto looped = std::tuple{dsp::looped_state(std::get<kF + J>(bank.state))...};
 				    const std::size_t end = i + m;
 				    const auto exact_piece = [&] [[gnu::always_inline]] {
 					    for (; i < end; ++i) {
@@ -1704,7 +1704,7 @@ private:
 						    }
 					    }
 				    }
-				    (dsp::detail::copy_stepped(std::get<kF + J>(bank.state), std::get<J>(looped)), ...);
+				    (dsp::copy_stepped(std::get<kF + J>(bank.state), std::get<J>(looped)), ...);
 				    ((run_left[J] -= m), ...);
 			    }
 		    });

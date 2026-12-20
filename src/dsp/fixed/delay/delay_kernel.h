@@ -373,7 +373,7 @@ struct Delay {
 };
 
 static_assert(processor_kernel<Delay>);
-static_assert(dsp::detail::state_in_place_v<Delay>);
+static_assert(dsp::state_in_place_v<Delay>);
 static_assert(!std::is_polymorphic_v<Delay>);
 
 } // namespace deluge::dsp::fixed

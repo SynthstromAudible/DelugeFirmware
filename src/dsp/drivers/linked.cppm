@@ -149,7 +149,7 @@ class Linked {
 	using Coefficients = typename K::Coefficients; ///< K's coefficients, computed on configure, shared by every lane.
 	using State = typename K::State;               ///< K's state, one per lane, carried from block to block.
 	using LoopState = loop_state_t<K>;             ///< The part of K's State the loop steps, one per lane.
-	static constexpr bool kInPlace = detail::state_in_place_v<K>;       ///< Whether the loop steps the members.
+	static constexpr bool kInPlace = state_in_place_v<K>;               ///< Whether the loop steps the members.
 	static constexpr bool kSplitsLoop = detail::declares_loop_state<K>; ///< Whether the loop state is a member.
 	using Block = kernel_block_t<K>;             ///< K's per-block values, one per lane, or EmptyBlock.
 	using Context = detail::context_of<K>::type; ///< K's per-block context, shared by the lanes.
@@ -397,9 +397,9 @@ private:
 				for (std::size_t i = 0; i < out.size();) {
 					const std::size_t m = kernel_ops::run_length<K>(coefficients_, kept, out.size() - i);
 					kernel_ops::prepare_run<K>(coefficients_, kept, m);
-					State s = detail::looped(kept);
+					State s = looped_state(kept);
 					lane_loop(c, block, s, context, in.data() + i, out.data() + i, static_cast<std::ptrdiff_t>(m));
-					detail::copy_stepped(kept, s);
+					copy_stepped(kept, s);
 					i += m;
 				}
 			}

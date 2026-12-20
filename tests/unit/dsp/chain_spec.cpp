@@ -279,7 +279,7 @@ using Mixed = Chain<SumMix, AddK>;
 using Quirky = Chain<AddK, QuirkK, ScaleK>;
 
 // WithMode: the kernel at one mode, with no modes of its own.
-static_assert(processor_kernel<Remove> && !moded_kernel<Remove> && !detail::has_modes<Remove>);
+static_assert(processor_kernel<Remove> && !moded_kernel<Remove> && !has_modes<Remove>);
 static_assert(!lane_packable<Remove>, "a pinned kernel steps lane by lane");
 static_assert(std::same_as<Remove::Settings, Tracker::Settings> && std::same_as<Remove::State, Tracker::State>
               && std::same_as<Remove::Coefficients, Tracker::Coefficients>
@@ -303,10 +303,10 @@ static_assert(detail::declares_reset<Quirky> && detail::resets_exactly<Quirky>);
 static_assert(detail::declares_reset<Chain<Quirky, Tanh3>>, "a nested chain's reset quirk is the outer chain's");
 
 // Every aggregate of a three-part chain is a plain value.
-static_assert(detail::plain_value<Three::Settings> && detail::plain_value<Three::Coefficients>
-              && detail::plain_value<Three::State> && detail::plain_value<Three::Block>);
-static_assert(detail::plain_value<Nested::Settings> && detail::plain_value<Nested::Coefficients>
-              && detail::plain_value<Nested::State> && detail::plain_value<Nested::Block>);
+static_assert(plain_value<Three::Settings> && plain_value<Three::Coefficients> && plain_value<Three::State>
+              && plain_value<Three::Block>);
+static_assert(plain_value<Nested::Settings> && plain_value<Nested::Coefficients> && plain_value<Nested::State>
+              && plain_value<Nested::Block>);
 
 // What a chain rejects.
 static_assert(chainable<AddK, ScaleK> && chainable<VecK, VecK>);
@@ -327,10 +327,9 @@ using FilteredBoth = Chain<OnePole, Tracker>;
 // A chain's mode is its moded parts' modes; a chain of unmoded parts stays unmoded.
 static_assert(moded_kernel<Picked> && processor_kernel<Picked> && moded_kernel<PickedAround>);
 static_assert(moded_kernel<Filtered> && moded_kernel<FilteredBoth> && moded_kernel<Chain<Filtered, fixed::Tanh<3>>>);
-static_assert(!detail::has_modes<Three> && !detail::has_modes<Nested> && !detail::has_modes<Chain<Remove, Remove>>);
+static_assert(!has_modes<Three> && !has_modes<Nested> && !has_modes<Chain<Remove, Remove>>);
 static_assert(std::same_as<std::remove_cv_t<decltype(Picked::Coefficients{}.mode)>, Picked::Mode>);
-static_assert(detail::plain_value<Picked::Coefficients> && detail::plain_value<Filtered::Coefficients>
-              && detail::plain_value<Filtered::State>);
+static_assert(plain_value<Picked::Coefficients> && plain_value<Filtered::Coefficients> && plain_value<Filtered::State>);
 static_assert(std::is_aggregate_v<Picked::Mode>, "a chain's mode is a structural aggregate");
 
 /// How many modes a ModeList lists.
@@ -525,7 +524,7 @@ using WithModeSplit = WithMode<loop_state_test::SplitLoop, loop_state_test::Mode
 static_assert(processor_kernel<SplitPair> && !detail::declares_loop_state<SplitPair>);
 static_assert(processor_kernel<WithModeSplit> && std::same_as<loop_state_t<WithModeSplit>, loop_state_test::Loop>);
 using WithModeSplitInPlace = WithMode<loop_state_test::SplitLoopInPlace, loop_state_test::Mode::XOR>;
-static_assert(detail::state_in_place_v<WithModeSplitInPlace> && !detail::state_in_place_v<WithModeSplit>);
+static_assert(state_in_place_v<WithModeSplitInPlace> && !state_in_place_v<WithModeSplit>);
 
 /// Three @p n-sample blocks through Mono<K>, configured with @p first then, from the third block, @p third. Returns
 /// the outputs, with the final State's bytes appended as words.

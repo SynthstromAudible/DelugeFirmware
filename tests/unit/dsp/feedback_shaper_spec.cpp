@@ -64,8 +64,8 @@ static_assert(processor_kernel<FeedbackShaper>);
 static_assert(moded_kernel<FeedbackShaper>);
 static_assert(!std::is_polymorphic_v<FeedbackShaper>);
 static_assert(processor<Stereo<FeedbackShaper>>);
-static_assert(deluge::dsp::detail::plain_value<FeedbackShaper::State>
-              && deluge::dsp::detail::plain_value<FeedbackShaper::Coefficients>);
+static_assert(deluge::dsp::plain_value<FeedbackShaper::State>
+              && deluge::dsp::plain_value<FeedbackShaper::Coefficients>);
 static_assert(deluge::dsp::detail::first_mode_v<FeedbackShaper::Modes> == Mode::DIGITAL,
               "the default mode is listed first");
 static_assert(FeedbackShaper::Coefficients{}.mode == Mode::DIGITAL);

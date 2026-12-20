@@ -154,9 +154,9 @@ protected:
 			while (i < n) {
 				const std::size_t m = kernel_ops::run_length<K>(c, state_, n - i);
 				kernel_ops::prepare_run<K>(c, state_, m);
-				PackedState looped = detail::looped(state_);
+				PackedState looped = looped_state(state_);
 				body(c, looped, block, i, i + m);
-				detail::copy_stepped(state_, looped);
+				copy_stepped(state_, looped);
 			}
 			finish(state_);
 		}

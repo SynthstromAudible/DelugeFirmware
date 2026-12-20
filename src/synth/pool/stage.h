@@ -117,12 +117,12 @@ concept pool_stage = std::equality_comparable<typename S::Shared> && starts_part
                                   const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state,
                                   std::span<dsp::f32> io) { S::render_block(shared, coefficients, block, state, io); }
                          || has_lines<S>)
-                     && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::f32>>
-                     && dsp::detail::declares_fields<typename S::template CoefficientsT<dsp::Pack<dsp::f32, 4>>>
-                     && dsp::detail::declares_fields<typename S::template BlockT<dsp::f32>>
-                     && dsp::detail::declares_fields<typename S::template BlockT<dsp::Pack<dsp::f32, 4>>>
-                     && dsp::detail::declares_fields<typename S::template StateT<dsp::f32>>
-                     && dsp::detail::declares_fields<typename S::template StateT<dsp::Pack<dsp::f32, 4>>>;
+                     && dsp::declares_fields<typename S::template CoefficientsT<dsp::f32>>
+                     && dsp::declares_fields<typename S::template CoefficientsT<dsp::Pack<dsp::f32, 4>>>
+                     && dsp::declares_fields<typename S::template BlockT<dsp::f32>>
+                     && dsp::declares_fields<typename S::template BlockT<dsp::Pack<dsp::f32, 4>>>
+                     && dsp::declares_fields<typename S::template StateT<dsp::f32>>
+                     && dsp::declares_fields<typename S::template StateT<dsp::Pack<dsp::f32, 4>>>;
 
 /// @return A part's coefficients for @p on, under @p shared and @p settings.
 template <class S>

@@ -179,9 +179,6 @@ struct ArgonOf<T, 2> {
 /// N f32 lanes as Argon's vector.
 template <std::size_t N>
 using ArgonF32 = ArgonOf<float, N>::type;
-/// N u32 lanes as Argon's vector: a mask's lanes, and U32Pack's.
-export template <std::size_t N>
-using ArgonU32 = ArgonOf<uint32_t, N>::type;
 /// N i32 lanes as Argon's vector.
 template <std::size_t N>
 using ArgonI32 = ArgonOf<int32_t, N>::type;
@@ -189,12 +186,16 @@ using ArgonI32 = ArgonOf<int32_t, N>::type;
 
 export namespace deluge::dsp {
 
+/// N u32 lanes as Argon's vector: a mask's lanes, and U32Pack's.
+template <std::size_t N>
+using ArgonU32 = detail::ArgonOf<uint32_t, N>::type;
+
 /// @brief The per-lane result of a comparison of two Pack<f32, N>, which @ref select reads.
 template <std::size_t N>
 requires(N == 2 || N == 4)
 struct Mask {
 	/// All ones in a lane where the comparison held, zero elsewhere.
-	detail::ArgonU32<N> bits;
+	ArgonU32<N> bits;
 
 	/// @brief Whether the comparison held in lane @p i. No float arithmetic: a read of the lane's bits.
 	[[nodiscard]] [[gnu::always_inline]] bool get(std::size_t i) const { return bits.GetLane(i).Get() != 0; }
@@ -287,7 +288,7 @@ struct Pack<f32, N> {
 	/// @brief |@p a|: the sign bit cleared, as std::fabs and vabs do (a bitwise and, so a host's SIMDe, whose vabs
 	/// need not clear a zero's or a denormal's sign, agrees).
 	[[nodiscard]] [[gnu::always_inline]] friend Pack abs(Pack a) {
-		const detail::ArgonU32<N> magnitude = a.v.template As<uint32_t>().BitwiseAnd(detail::ArgonU32<N>{0x7fffffffU});
+		const ArgonU32<N> magnitude = a.v.template As<uint32_t>().BitwiseAnd(ArgonU32<N>{0x7fffffffU});
 		return Pack{magnitude.template As<float>()};
 	}
 	[[nodiscard]] [[gnu::always_inline]] friend Mask<N> operator<(Pack a, Pack b) {
@@ -346,7 +347,7 @@ struct Pack<f32, N> {
 	[[nodiscard]] [[gnu::always_inline]] friend Pack select(Mask<N> m, Pack a, Pack b) {
 		// A predicate's Select, not the mask's bit blend: the optimiser keeps it as a select (vbsl), where nested
 		// blends fold into AND/BIC/ORR and change how it unrolls the loops around them.
-		return Pack{argon::Predicate<typename detail::ArgonU32<N>::vector_type>::FromMask(m.bits).Select(a.v, b.v)};
+		return Pack{argon::Predicate<typename ArgonU32<N>::vector_type>::FromMask(m.bits).Select(a.v, b.v)};
 	}
 	/// @brief Lane i is `base[index.get(i)]`. No float arithmetic: N scalar loads.
 	/// @pre Every index is a non-negative integer held in f32 and inside the table (asserted in debug builds up to
@@ -476,7 +477,7 @@ template <class V>
 template <std::size_t N>
 [[nodiscard]] [[gnu::always_inline]] inline bool any(Mask<N> m) {
 	if constexpr (N == 4) {
-		const detail::ArgonU32<2> halves = m.bits.GetLow().BitwiseOr(m.bits.GetHigh());
+		const ArgonU32<2> halves = m.bits.GetLow().BitwiseOr(m.bits.GetHigh());
 		return halves.PairwiseMax(halves).GetLane(0).Get() != 0;
 	}
 	else {

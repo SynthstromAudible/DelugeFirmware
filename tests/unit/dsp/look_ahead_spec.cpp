@@ -360,7 +360,7 @@ double stage_block(const typename S::Shared& shared, const typename S::template 
 				St::look_run(l, c, s);
 				run_into(d, s);
 				std::array<double, kGroup> want{};
-				auto looped = dsp::detail::looped(s);
+				auto looped = dsp::looped_state(s);
 				std::size_t j = 0;
 				if (ahead) {
 					stepped = true;
@@ -379,7 +379,7 @@ double stage_block(const typename S::Shared& shared, const typename S::template 
 					io[i + j] = St::template step<f32>(c, b, p, looped, io[i + j]);
 					worst = std::max(worst, std::fabs(static_cast<double>(io[i + j]) - w));
 				}
-				dsp::detail::copy_stepped(s, looped);
+				dsp::copy_stepped(s, looped);
 				i += m;
 			}
 		}

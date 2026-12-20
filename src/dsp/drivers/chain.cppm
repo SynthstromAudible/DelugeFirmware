@@ -635,9 +635,9 @@ private:
 	/// @brief The first part, whose arity the chain takes.
 	using First = part_t<0>;
 	/// @brief How many parts are moded.
-	static constexpr std::size_t kModedCount = (std::size_t{detail::has_modes<Ks>} + ... + 0);
+	static constexpr std::size_t kModedCount = (std::size_t{has_modes<Ks>} + ... + 0);
 	/// @brief Whether each part is moded, part order.
-	static constexpr std::array<bool, sizeof...(Ks)> kPartModed{detail::has_modes<Ks>...};
+	static constexpr std::array<bool, sizeof...(Ks)> kPartModed{has_modes<Ks>...};
 	/// @brief Each moded part's index, part order: moded part @c J is part `kModedParts[J]`.
 	static constexpr std::array<std::size_t, kModedCount> kModedParts = [] {
 		std::array<std::size_t, kModedCount> parts{};
@@ -764,7 +764,7 @@ private:
 	/// @brief Part @p P's mode within the chain's mode @p M: its member of @p M when it is moded, else NoMode::NONE.
 	template <std::size_t P, StepMode M>
 	static constexpr auto kPartMode = [] {
-		if constexpr (detail::has_modes<part_t<P>>) {
+		if constexpr (has_modes<part_t<P>>) {
 			return get<kModedIndex[P]>(M);
 		}
 		else {
@@ -890,7 +890,7 @@ export namespace deluge::dsp {
 /// lane. Its step forwards whatever K's takes, the counted partial step included, and it declares K's
 /// kPartialStepAdvancesByCount and kStateInPlace.
 template <kernel K, auto M>
-requires detail::has_modes<K> && std::same_as<decltype(M), std::remove_cv_t<decltype(K::Coefficients::mode)>>
+requires has_modes<K> && std::same_as<decltype(M), std::remove_cv_t<decltype(K::Coefficients::mode)>>
              && (detail::lists_mode(typename K::Modes{}, M))
 struct WithMode : detail::WithModePrepare<detail::declares_prepare<K>, K>,
                   detail::WithModeRuns<runs_kernel<K>, K>,
@@ -905,7 +905,7 @@ struct WithMode : detail::WithModePrepare<detail::declares_prepare<K>, K>,
 	/// @brief Whether K's partial last vector advances by the active lanes.
 	static constexpr bool kPartialStepAdvancesByCount = partial_step_advances_by_count_v<K>;
 	/// @brief Whether the wrappers step K's loop state in place: K's choice.
-	static constexpr bool kStateInPlace = detail::state_in_place_v<K>;
+	static constexpr bool kStateInPlace = state_in_place_v<K>;
 
 	/// @brief K's coefficients for @p settings, with @p M as their mode whatever the settings say.
 	[[nodiscard]] [[gnu::always_inline]] static Coefficients coefficients(const Settings& settings) {

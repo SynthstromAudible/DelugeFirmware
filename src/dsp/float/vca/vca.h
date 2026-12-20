@@ -37,7 +37,7 @@ template <class E>
 struct Vca {
 	static_assert(generator_kernel<E> && poly_kernel<E>, "a Vca's envelope part is a float generator kernel");
 	static_assert(runs_kernel<E>, "a Vca's envelope part has runs");
-	static_assert(!deluge::dsp::detail::has_modes<E> && std::same_as<kernel_block_t<E>, EmptyBlock>,
+	static_assert(!deluge::dsp::has_modes<E> && std::same_as<kernel_block_t<E>, EmptyBlock>,
 	              "a Vca's envelope part has no modes and no per-block values");
 
 	using value_type = f32; ///< A sample.

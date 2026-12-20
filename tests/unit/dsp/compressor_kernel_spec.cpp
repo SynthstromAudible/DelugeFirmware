@@ -58,10 +58,10 @@ using deluge::dsp::fixed::Compressor;
 using deluge::dsp::fixed::CompressorKnobs;
 using deluge::dsp::test::RawFrame;
 
-static_assert(deluge::dsp::detail::plain_value<Compressor::Coefficients>);
-static_assert(deluge::dsp::detail::plain_value<Compressor::State>);
+static_assert(deluge::dsp::plain_value<Compressor::Coefficients>);
+static_assert(deluge::dsp::plain_value<Compressor::State>);
 static_assert(std::same_as<deluge::dsp::loop_state_t<Compressor>, Compressor::Loop>);
-static_assert(deluge::dsp::detail::plain_value<Compressor::Block>);
+static_assert(deluge::dsp::plain_value<Compressor::Block>);
 static_assert(deluge::dsp::processor_kernel<Compressor>);
 static_assert(deluge::dsp::moded_kernel<Compressor>);
 

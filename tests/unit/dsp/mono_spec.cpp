@@ -376,12 +376,12 @@ struct ModedRingInPlace : ModedRingCore {
 	static constexpr bool kStateInPlace = true;
 };
 
-static_assert(detail::state_in_place_v<RingInPlace>);
-static_assert(detail::state_in_place_v<ModedRingInPlace>);
-static_assert(!detail::state_in_place_v<RingCore>);
-static_assert(!detail::state_in_place_v<RingFalse>);
-static_assert(!detail::state_in_place_v<RingWrongType>);
-static_assert(!detail::state_in_place_v<Gain>);
+static_assert(state_in_place_v<RingInPlace>);
+static_assert(state_in_place_v<ModedRingInPlace>);
+static_assert(!state_in_place_v<RingCore>);
+static_assert(!state_in_place_v<RingFalse>);
+static_assert(!state_in_place_v<RingWrongType>);
+static_assert(!state_in_place_v<Gain>);
 static_assert(processor<Mono<RingInPlace>> && processor<Mono<ModedRingInPlace>>);
 static_assert(processor<Mono<loop_state_test::SplitLoop>> && processor<Mono<loop_state_test::SplitLoopInPlace>>);
 

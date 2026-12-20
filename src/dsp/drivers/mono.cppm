@@ -355,7 +355,7 @@ private:
 	/// local copies of the coefficients and of the loop state (@ref loop_state_t: the whole State unless K declares
 	/// `kLoopState`), written back after the block, so they stay in registers: the output buffer may alias the
 	/// component, which would otherwise force a reload and a store of the state on every step. The rest of the State
-	/// is neither copied nor written. A kernel declaring `kStateInPlace` (see @ref detail::state_in_place_v) steps its
+	/// is neither copied nor written. A kernel declaring `kStateInPlace` (see @ref state_in_place_v) steps its
 	/// member loop state directly instead: it is too large for registers, so the copy would only add a load and a
 	/// store of all of it per block.
 	template <typename Ctx, typename... In>
@@ -371,15 +371,15 @@ private:
 				for (std::size_t i = 0; i < out.size();) {
 					const std::size_t m = kernel_ops::run_length<K>(coefficients_, state_, out.size() - i);
 					kernel_ops::prepare_run<K>(coefficients_, state_, m);
-					State s = detail::looped(state_);
+					State s = looped_state(state_);
 					scalar_loop<M>(c, block, s, context, out.data() + i, static_cast<std::ptrdiff_t>(m),
 					               (in.data() + i)...);
-					detail::copy_stepped(state_, s);
+					copy_stepped(state_, s);
 					i += m;
 				}
 			});
 		}
-		else if constexpr (detail::state_in_place_v<K>) {
+		else if constexpr (state_in_place_v<K>) {
 			LoopState& s = kernel_ops::loop_state<K>(state_);
 			kernel_ops::dispatch_mode<K>(
 			    c, [&]<auto M> [[gnu::always_inline]] () { loop<M>(c, block, s, context, out, in...); });
@@ -440,7 +440,7 @@ private:
 	                                               const Src*... src) {
 		if constexpr (has_mono_block<K>) {
 			static_assert(!has_context<K> && !has_memory<K>, "mono_block takes no Context or Memory");
-			if constexpr (detail::has_modes<K>) {
+			if constexpr (has_modes<K>) {
 				K::template mono_block<M>(c, block, s, dst, n, src...);
 			}
 			else {
@@ -503,7 +503,7 @@ private:
 	template <auto M, typename... G>
 	static constexpr bool steps_chains_v = [] {
 		using Group = ChainVectors<step_type, chains_of_v<K>>;
-		if constexpr (detail::has_modes<K>) {
+		if constexpr (has_modes<K>) {
 			return requires(const Coefficients& c, const Block& b, LoopState& s, const G&... g) {
 				{ K::template step_chains<M>(c, b, s, g...) } -> std::same_as<Group>;
 			};
@@ -519,7 +519,7 @@ private:
 	template <auto M, typename... G>
 	[[gnu::always_inline]] static ChainVectors<step_type, chains_of_v<K>>
 	chain_step_at(const Coefficients& c, const Block& block, LoopState& s, const G&... group) {
-		if constexpr (detail::has_modes<K>) {
+		if constexpr (has_modes<K>) {
 			return K::template step_chains<M>(c, block, s, group...);
 		}
 		else {

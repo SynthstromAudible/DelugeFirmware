@@ -904,7 +904,7 @@ static_assert(!kernel<ScalarCount> && detail::steps_as_processor<ScalarCount> &&
 static_assert(!kernel<StagedPrepare> && detail::processes_blocks<StagedPrepare>);
 static_assert(!kernel<StereoVectorOverQ31> && detail::steps_as_processor<StereoVectorOverQ31>);
 static_assert(!kernel<VectorOverFrames> && detail::steps_as_processor<VectorOverFrames>);
-static_assert(!kernel<UnlistedDefaultMode> && detail::has_modes<UnlistedDefaultMode>);
+static_assert(!kernel<UnlistedDefaultMode> && has_modes<UnlistedDefaultMode>);
 static_assert(moded_kernel<ListedDefaultMode>);
 static_assert(staged_kernel<ModedStaged> && moded_kernel<ModedStaged>);
 static_assert(!generator_kernel<ModedStaged> && !processor_kernel<ModedStaged> && !mixer_kernel<ModedStaged>);

@@ -132,18 +132,6 @@ struct first_mode<ModeList<M0, Ms...>> {
 export template <typename List>
 inline constexpr auto first_mode_v = first_mode<List>::value;
 
-/// @brief Whether K has modes: K::Modes is a ModeList, and K::Coefficients has a `mode` member of the list's
-/// mode type (an enumeration, or a structural class such as a chain's), which carries the mode chosen by
-/// `coefficients()` to the wrapper's per-block dispatch.
-export template <typename K>
-concept has_modes = requires {
-	typename K::Modes;
-	typename K::Coefficients;
-} && is_mode_list_v<typename K::Modes> && requires {
-	requires std::same_as<std::remove_cv_t<decltype(K::Coefficients::mode)>,
-	                      std::remove_cv_t<decltype(first_mode_v<typename K::Modes>)>>;
-};
-
 /// @brief Whether @p mode is one of the modes of the ModeList passed as the first argument.
 export template <auto... Ms, typename Mode>
 constexpr bool lists_mode(ModeList<Ms...> /*list*/, Mode mode) {
@@ -159,19 +147,31 @@ concept default_mode_listed = requires {
 	typename std::bool_constant<lists_mode(typename K::Modes{}, typename K::Coefficients{}.mode)>;
 } && lists_mode(typename K::Modes{}, typename K::Coefficients{}.mode);
 
-/// @brief A plain value struct: default-constructible and trivially copyable, so it can be reset, copied and slotted
-/// as bytes.
-export template <typename T>
-concept plain_value = std::default_initializable<T> && std::is_trivially_copyable_v<T>;
-
 } // namespace deluge::dsp::detail
 
 export namespace deluge::dsp {
 
+/// @brief A plain value struct: default-constructible and trivially copyable, so it can be reset, copied and slotted
+/// as bytes.
+template <typename T>
+concept plain_value = std::default_initializable<T> && std::is_trivially_copyable_v<T>;
+
+/// @brief Whether K has modes: K::Modes is a ModeList, and K::Coefficients has a `mode` member of the list's
+/// mode type (an enumeration, or a structural class such as a chain's), which carries the mode chosen by
+/// `coefficients()` to the wrapper's per-block dispatch.
+template <typename K>
+concept has_modes = requires {
+	typename K::Modes;
+	typename K::Coefficients;
+} && detail::is_mode_list_v<typename K::Modes> && requires {
+	requires std::same_as<std::remove_cv_t<decltype(K::Coefficients::mode)>,
+	                      std::remove_cv_t<decltype(detail::first_mode_v<typename K::Modes>)>>;
+};
+
 /// @brief K declares a per-block context: a plain value its owner passes to each block, which every step of every
 /// lane draws on in turn (see the **Context** paragraph above).
 template <typename K>
-concept has_context = requires { typename K::Context; } && detail::plain_value<typename K::Context>;
+concept has_context = requires { typename K::Context; } && plain_value<typename K::Context>;
 
 /// @brief K declares `Memory`: a plain-value view of storage its owner holds and hands over with the wrapper's
 /// `set_memory`, outside the render. The step takes it as its last argument, by const reference; the wrapper never
@@ -179,7 +179,7 @@ concept has_context = requires { typename K::Context; } && detail::plain_value<t
 /// every lane and the kernel defines the layout (a region per lane, or interleaved), locating its lane's share with
 /// @ref lane_index.
 template <typename K>
-concept has_memory = requires { typename K::Memory; } && detail::plain_value<typename K::Memory>;
+concept has_memory = requires { typename K::Memory; } && plain_value<typename K::Memory>;
 
 } // namespace deluge::dsp
 
@@ -510,6 +510,10 @@ concept prepare_well_formed =
 template <typename K>
 concept reset_well_formed = !declares_reset<K> || resets_exactly<K>;
 
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
+
 /// @brief Whether `Mono` and `Linked` step K's member loop state in place rather than on a local copy.
 /// @details False unless K declares `static constexpr bool kStateInPlace` true. The wrappers normally copy the loop
 /// state to locals for the block and write it back, so a scalar loop state stays in registers across the loop.
@@ -518,13 +522,21 @@ concept reset_well_formed = !declares_reset<K> || resets_exactly<K>;
 /// anyway. A declaring kernel behaves identically; only where the loop state lives during the block differs. The
 /// output buffer may alias the component, as with any member State, so the compiler cannot assume the buffer and the
 /// State are disjoint. A kernel declaring it is never @ref lane_packable.
-export template <typename K>
+template <typename K>
 inline constexpr bool state_in_place_v = false;
+
+} // namespace deluge::dsp
+
+namespace deluge::dsp {
 
 /// @brief Whether the wrappers step K's member loop state in place; K declares `kStateInPlace` as a `const bool`.
 template <typename K>
 requires std::same_as<std::remove_cv_t<decltype(K::kStateInPlace)>, bool>
 inline constexpr bool state_in_place_v<K> = K::kStateInPlace;
+
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 /// @brief Whether K's runs, if it declares them, are exactly their signatures, on a step of one sample at a time that
 /// steps the whole State on a copy.
@@ -676,11 +688,10 @@ concept has_mono_block =
 ///   whose zero enumerator is not listed gives `mode` a default member initialiser).
 template <typename K>
 concept kernel_base =
-    detail::declares_kernel_types<K> && detail::supported_step_pair<K> && detail::plain_value<typename K::Coefficients>
-    && detail::plain_value<typename K::State> && detail::plain_value<kernel_block_t<K>>
-    && detail::computes_coefficients<K> && detail::prepare_well_formed<K> && detail::reset_well_formed<K>
-    && detail::loop_state_well_formed<K> && detail::runs_well_formed<K>
-    && (!detail::has_modes<K> || detail::default_mode_listed<K>);
+    detail::declares_kernel_types<K> && detail::supported_step_pair<K> && plain_value<typename K::Coefficients>
+    && plain_value<typename K::State> && plain_value<kernel_block_t<K>> && detail::computes_coefficients<K>
+    && detail::prepare_well_formed<K> && detail::reset_well_formed<K> && detail::loop_state_well_formed<K>
+    && detail::runs_well_formed<K> && (!has_modes<K> || detail::default_mode_listed<K>);
 
 /// @brief A kernel that is prepared again within a block: `run_length(c, s, n)`, how many of the next @c n samples it
 /// may take before that, and `prepare_run(c, s, m)`, called before exactly @c m samples of steps.
@@ -780,7 +791,7 @@ concept stereo_output_kernel =
 /// template on the mode. Its default `Coefficients{}` names a listed mode (kernel_base requires it), so a
 /// default-constructed wrapper's first block dispatches on a mode the kernel has.
 template <typename K>
-concept moded_kernel = kernel<K> && detail::has_modes<K>;
+concept moded_kernel = kernel<K> && has_modes<K>;
 
 } // namespace deluge::dsp
 
@@ -853,7 +864,7 @@ concept lane_packable =
     (generator_kernel<K> || processor_kernel<K> || mixer_kernel<K>)
     && detail::q_sample<typename K::value_type> && std::same_as<typename K::step_type, typename K::value_type>
     && detail::declares_lane_packable<K> && !detail::declares_prepare<K> && !detail::declares_runs<K>
-    && !detail::declares_reset<K> && !detail::declares_loop_state<K> && !detail::state_in_place_v<K> && !has_context<K>
+    && !detail::declares_reset<K> && !detail::declares_loop_state<K> && !state_in_place_v<K> && !has_context<K>
     && detail::state_written_over_value<K, detail::ProbePack<K>> && detail::steps_packed<K, detail::ProbePack<K>>;
 
 } // namespace deluge::dsp

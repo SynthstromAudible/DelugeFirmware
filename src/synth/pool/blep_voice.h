@@ -325,11 +325,11 @@ struct AmpStage {
 		while (i < n) {
 			const std::size_t m = run_length(shared, coefficients, state, n - i);
 			prepare_run(shared, coefficients, state, m);
-			StateT<V> looped = dsp::detail::looped(state);
+			StateT<V> looped = dsp::looped_state(state);
 			for (const std::size_t end = i + m; i < end; ++i) {
 				io[i] = Stepper::step<V>(coefficients, block, b, looped, io[i]);
 			}
-			dsp::detail::copy_stepped(state, looped);
+			dsp::copy_stepped(state, looped);
 		}
 	}
 };
