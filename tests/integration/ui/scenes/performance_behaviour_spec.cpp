@@ -595,6 +595,26 @@ describe performance_files("performance scene: the layout file", $ {
 		expect(h.state().any_changes_to_save).to_be_false();
 	});
 
+	it("brings back the saved row values on LOAD + KEYBOARD, undoing value edits made since", _ {
+		// Main's load copies every row value back from the saved layout
+		// (origin/main:src/deluge/gui/views/performance_view.cpp, readDefaultsFromBackedUpFile).
+		Harness h;
+		h.chord(ButtonId::Save);
+		const int32_t saved = h.state().layout[kReverb].row_values[3];
+		h.walk_mode(); // value editing
+		h.down(kReverb, 3);
+		h.turn(5);
+		h.up(kReverb, 3);
+		expect(h.state().layout[kReverb].row_values[3]).to_equal(saved + 5);
+		h.press(ButtonId::Back);
+		(void)h.button(ButtonId::Load, true);
+		(void)h.button(ButtonId::Keyboard, true);
+		(void)h.button(ButtonId::Keyboard, false);
+		(void)h.button(ButtonId::Load, false);
+		expect(h.state().layout[kReverb].row_values[3]).to_equal(saved);
+		expect(h.state().any_changes_to_save).to_be_false();
+	});
+
 	it("says it loaded on LOAD + KEYBOARD", _ {
 		Harness h;
 		(void)h.button(ButtonId::Load, true);

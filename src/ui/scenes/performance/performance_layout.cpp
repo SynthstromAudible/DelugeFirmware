@@ -110,8 +110,10 @@ void PerformanceScene::load_layout() {
 	for (size_t x = 0; x < kColumns; x++) {
 		const ColumnLayout& column = state_.saved.layout[x];
 		const ColumnPress& press = state_.saved.press[x];
+		// The saved copy holds every row, so every row is put back, edited or not.
 		from.columns[x] = bind::PerformanceLayout::Column{.param = column.param,
 		                                                  .row_values = column.row_values,
+		                                                  .rows_read = {true, true, true, true, true, true, true, true},
 		                                                  .held = press.latched,
 		                                                  .held_row = press.row,
 		                                                  .previous_knob_pos = press.previous_knob_pos};
