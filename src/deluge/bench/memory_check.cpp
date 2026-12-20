@@ -387,26 +387,21 @@ const char* find_in_library(const char* text, int c) {
 	return std::strchr(text, c);
 }
 
-void print(void (*log)(std::string_view), std::string_view key, uint32_t failures) {
-	std::array<char, kLineCapacity> buffer{};
-	log(format_info_line(buffer, key, failures));
-}
-
 } // namespace
 
-void memory_check(void (*log)(std::string_view line)) {
-	print(log, "rtcheck_mem_memcpy_failures", check_copy(opaque(&std::memcpy)));
-	print(log, "rtcheck_mem_memmove_failures", check_move(opaque(&std::memmove)));
-	print(log, "rtcheck_mem_memset_failures", check_set(opaque(&std::memset)));
-	print(log, "rtcheck_mem_aeabi_memcpy_failures", check_copy(opaque(&abi_copy)));
-	print(log, "rtcheck_mem_aeabi_memmove_failures", check_move(opaque(&abi_move)));
-	print(log, "rtcheck_mem_aeabi_memset_failures", check_set(opaque(&abi_set)));
-	print(log, "rtcheck_mem_aeabi_memclr_failures", check_set(opaque(&abi_clear)));
-	print(log, "rtcheck_mem_memcmp_failures", check_bytes_compare(opaque(&std::memcmp)));
-	print(log, "rtcheck_mem_strcmp_failures", check_compare(opaque(&std::strcmp)));
-	print(log, "rtcheck_mem_strncmp_failures", check_bounded_compare(opaque(&std::strncmp)));
-	print(log, "rtcheck_mem_strlen_failures", check_length(opaque(&std::strlen)));
-	print(log, "rtcheck_mem_strchr_failures", check_find(opaque(&find_in_library)));
+void memory_check(InfoSink info) {
+	info("rtcheck_mem_memcpy_failures", check_copy(opaque(&std::memcpy)));
+	info("rtcheck_mem_memmove_failures", check_move(opaque(&std::memmove)));
+	info("rtcheck_mem_memset_failures", check_set(opaque(&std::memset)));
+	info("rtcheck_mem_aeabi_memcpy_failures", check_copy(opaque(&abi_copy)));
+	info("rtcheck_mem_aeabi_memmove_failures", check_move(opaque(&abi_move)));
+	info("rtcheck_mem_aeabi_memset_failures", check_set(opaque(&abi_set)));
+	info("rtcheck_mem_aeabi_memclr_failures", check_set(opaque(&abi_clear)));
+	info("rtcheck_mem_memcmp_failures", check_bytes_compare(opaque(&std::memcmp)));
+	info("rtcheck_mem_strcmp_failures", check_compare(opaque(&std::strcmp)));
+	info("rtcheck_mem_strncmp_failures", check_bounded_compare(opaque(&std::strncmp)));
+	info("rtcheck_mem_strlen_failures", check_length(opaque(&std::strlen)));
+	info("rtcheck_mem_strchr_failures", check_find(opaque(&find_in_library)));
 }
 
 } // namespace deluge::bench

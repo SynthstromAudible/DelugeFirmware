@@ -162,6 +162,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_widgets_grid
     deluge_ui_shell # surfaces, scene stack, input lowering, services, tick, flush
     deluge_base_notify # the model->UI notification channel
+    deluge_base_log # log sites (deluge.base.log)
 )
 # The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
 # headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure

@@ -4,6 +4,7 @@
 #include <libdeluge/app.h>
 
 #if DELUGE_DSP_BENCH
+#include "bench/bench_log.h"
 #include "bench/cases.h"
 #include "bench/pmu_a9.h"
 #include "bench/runner.h"
@@ -22,9 +23,14 @@
 #endif
 
 import std.compat;
-#include <libdeluge/system.h>
+import deluge.base.log;
+import deluge.base.site;
 
 namespace {
+
+using namespace deluge::log::literals;
+using deluge::bench::bench_log;
+using deluge::site::capped;
 
 /// @brief CPSR.I, the IRQ mask bit: bit 7, set while IRQs are masked (ARMv7-A ARM, DDI 0406C.b, B1.3.3).
 constexpr uint32_t kCpsrIrqMask = uint32_t{1} << 7;
@@ -36,23 +42,39 @@ constexpr uint32_t kCpsrIrqMask = uint32_t{1} << 7;
 	return (cpsr & kCpsrIrqMask) != 0;
 }
 
-/// @brief Prints one line over the log channel, then its newline.
-/// @details deluge_log takes a NUL-terminated string, and a line is a view into the runner's buffer, so it is copied
-/// into one with room for the terminator.
-void log_line(std::string_view line) {
-	std::array<char, deluge::bench::kLineCapacity + 1> text{};
-	line.copy(text.data(), deluge::bench::kLineCapacity);
-	deluge_log(text.data());
-	deluge_log("\n");
+/// @brief One measurement as a BENCH event; a case of several lanes names its lane count.
+void report(const deluge::bench::Result& r) {
+	using deluge::bench::Event;
+	const auto count = [&](Event which) { return r.delta.events[std::to_underlying(which)]; };
+	const auto n = static_cast<uint32_t>(r.n);
+	const auto k = static_cast<uint32_t>(r.k);
+	if (r.lanes > 1) {
+		bench_log::info("BENCH case={case} n={n} lanes={lanes} k={k} cycles={cycles} l1d_refill={l1d_refill} "
+		                "inst={inst} dc_stall={dc_stall} issue_empty={issue_empty} neon={neon}"_f,
+		                capped<deluge::bench::kMaxCaseNameBytes>(r.name), n, static_cast<uint32_t>(r.lanes), k,
+		                r.delta.cycles, count(Event::L1D_REFILL), count(Event::INSTRUCTIONS), count(Event::DC_STALL),
+		                count(Event::ISSUE_EMPTY), count(Event::NEON));
+	}
+	else {
+		bench_log::info("BENCH case={case} n={n} k={k} cycles={cycles} l1d_refill={l1d_refill} inst={inst} "
+		                "dc_stall={dc_stall} issue_empty={issue_empty} neon={neon}"_f,
+		                capped<deluge::bench::kMaxCaseNameBytes>(r.name), n, k, r.delta.cycles,
+		                count(Event::L1D_REFILL), count(Event::INSTRUCTIONS), count(Event::DC_STALL),
+		                count(Event::ISSUE_EMPTY), count(Event::NEON));
+	}
 }
 
-/// @brief Prints the debug authentication status, which says whether the event counters can count.
+/// @brief One value of metadata as a BENCH-INFO event.
+void info(std::string_view key, uint32_t value) {
+	bench_log::info("BENCH-INFO key={key} value={value:x}"_f, capped<48>(key), value);
+}
+
+/// @brief Reports the debug authentication status, which says whether the event counters can count.
 /// @details See read_dbgauthstatus().
 void log_dbgauthstatus() {
-	// A plain line first: a fault or hang in the CP14 read below then shows where the run stopped.
-	log_line("bench: reading debug authentication");
-	std::array<char, deluge::bench::kLineCapacity> buffer{};
-	log_line(deluge::bench::format_info_line(buffer, "dbgauthstatus", deluge::bench::read_dbgauthstatus()));
+	// An event first: a fault or hang in the CP14 read below then shows where the run stopped.
+	bench_log::info("BENCH-STEP reading debug authentication"_f);
+	info("dbgauthstatus", deluge::bench::read_dbgauthstatus());
 }
 
 } // namespace
@@ -64,7 +86,7 @@ extern "C" bool deluge_app_bench(void) noexcept {
 	asm volatile("cpsid i" ::: "memory");
 	log_dbgauthstatus();
 #ifdef DELUGE_RUNTIME_CHECK
-	deluge::bench::runtime_check(log_line);
+	deluge::bench::runtime_check(info);
 #endif
 	deluge::bench::PmuA9 pmu;
 #if defined(DELUGE_DSP_BENCH_FLOAT_VOICE) || defined(DELUGE_DSP_BENCH_FLOAT_WARP)                                      \
@@ -74,10 +96,7 @@ extern "C" bool deluge_app_bench(void) noexcept {
 	const deluge::bench::Sample before = pmu.read();
 	deluge::dsp::fp::build_saw_bands();
 	const deluge::bench::Sample after = pmu.read();
-	{
-		std::array<char, deluge::bench::kLineCapacity> buffer{};
-		log_line(deluge::bench::format_info_line(buffer, "build_saw_bands_cycles", after.cycles - before.cycles));
-	}
+	info("build_saw_bands_cycles", after.cycles - before.cycles);
 #endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_WARP) || defined(DELUGE_DSP_BENCH_FLOAT_POOL_WARP)
 	// The triangle bands too, timed the same way.
@@ -85,9 +104,7 @@ extern "C" bool deluge_app_bench(void) noexcept {
 		const deluge::bench::Sample tri_before = pmu.read();
 		deluge::dsp::fp::build_tri_bands();
 		const deluge::bench::Sample tri_after = pmu.read();
-		std::array<char, deluge::bench::kLineCapacity> buffer{};
-		log_line(
-		    deluge::bench::format_info_line(buffer, "build_tri_bands_cycles", tri_after.cycles - tri_before.cycles));
+		info("build_tri_bands_cycles", tri_after.cycles - tri_before.cycles);
 	}
 #endif
 #if defined(DELUGE_DSP_BENCH_FLOAT_WAVETABLE)
@@ -109,9 +126,7 @@ extern "C" bool deluge_app_bench(void) noexcept {
 			const deluge::bench::Sample build_before = pmu.read();
 			const bool built = deluge::bench::build_float_wavetable(b.kind, b.frames);
 			const deluge::bench::Sample build_after = pmu.read();
-			std::array<char, deluge::bench::kLineCapacity> buffer{};
-			log_line(
-			    deluge::bench::format_info_line(buffer, b.key, built ? build_after.cycles - build_before.cycles : 0));
+			info(b.key, built ? build_after.cycles - build_before.cycles : 0);
 		}
 	}
 	// The build's parts alone: the 256-frame map, and 256 transforms each way at 2048 points.
@@ -120,16 +135,16 @@ extern "C" bool deluge_app_bench(void) noexcept {
 			const deluge::bench::Sample part_before = pmu.read();
 			part();
 			const deluge::bench::Sample part_after = pmu.read();
-			std::array<char, deluge::bench::kLineCapacity> buffer{};
-			log_line(deluge::bench::format_info_line(buffer, key, part_after.cycles - part_before.cycles));
+			info(key, part_after.cycles - part_before.cycles);
 		};
 		timed("wavetable_map_256_cycles", [] { deluge::bench::float_wavetable_map_256(); });
 		timed("wavetable_forward_2048_x256_cycles", [] { deluge::bench::float_wavetable_transforms(false, 256); });
 		timed("wavetable_inverse_2048_x256_cycles", [] { deluge::bench::float_wavetable_transforms(true, 256); });
 	}
 #endif
-	std::ignore = deluge::bench::run(deluge::bench::cases(deluge::bench::kBenchCaseList),
-	                                 {.block_sizes = deluge::bench::kBlockSizes}, pmu, log_line);
+	const std::size_t results = deluge::bench::run(deluge::bench::cases(deluge::bench::kBenchCaseList),
+	                                               {.block_sizes = deluge::bench::kBlockSizes}, pmu, report);
+	bench_log::info("BENCH-DONE cases={cases}"_f, static_cast<uint32_t>(results));
 	if (!were_masked) {
 		asm volatile("cpsie i" ::: "memory");
 	}

@@ -46,6 +46,7 @@
 #include "support/matchers/address_of.h"
 #include "support/printers/fixed_point_printer.h"
 
+#include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 
 using namespace deluge::bench;
@@ -146,11 +147,26 @@ struct HandTanh {
 	[[nodiscard]] uint32_t previous() const { return state.position; }
 };
 
-/// Every line the runner emitted, in order.
+/// A result as one comparable row: `case=<name> n=<n> [lanes=<N>] k=<K> cycles=… l1d_refill=… inst=… dc_stall=…
+/// issue_empty=… neon=…`, `lanes` only for a case of more than one.
+std::string row(std::string_view name, std::size_t n, std::size_t k, const Sample& delta, std::size_t lanes = 1) {
+	std::string out = "case=" + std::string{name} + " n=" + std::to_string(n);
+	if (lanes > 1) {
+		out += " lanes=" + std::to_string(lanes);
+	}
+	out += " k=" + std::to_string(k) + " cycles=" + std::to_string(delta.cycles);
+	constexpr std::array<std::string_view, kEventCount> kNames{"l1d_refill", "inst", "dc_stall", "issue_empty", "neon"};
+	for (std::size_t i = 0; i < kEventCount; ++i) {
+		out += " " + std::string{kNames[i]} + "=" + std::to_string(delta.events[i]);
+	}
+	return out;
+}
+
+/// Every result the runner reported, in order, as rows.
 std::vector<std::string> lines;
 
-void capture(std::string_view line) {
-	lines.emplace_back(line);
+void capture(const Result& result) {
+	lines.push_back(row(result.name, result.n, result.k, result.delta, result.lanes));
 }
 
 /// A counter bank whose first reading after each start() is 2^32 - 1 in every counter, so every timed delta that is
@@ -280,15 +296,8 @@ struct IntLanesComponent {
 static_assert(!Benchable<IntLanesComponent>, "a kLanes of another type than std::size_t is rejected, not read as 1");
 static_assert(Benchable<CheaperThanCalibration>);
 
-/// The lines the app prints over RTT before the run's own: a plain marker and the debug authentication line.
-constexpr std::size_t kAppPreambleLines = 2;
-/// The lines a bench run may print, preamble included: the filters list's 113 come back whole over the J-Link probe
-/// (the rig's capture of 2026-10-27).
-constexpr std::size_t kMaxCaptureLines = 120;
-
 std::string expected_line(std::string_view name, std::size_t n, std::size_t k, const Sample& delta) {
-	std::array<char, kLineCapacity> buffer{};
-	return std::string{format_line(buffer, name, n, k, delta)};
+	return row(name, n, k, delta);
 }
 
 // The timed blocks alone carry the synced pulse's master through at least one whole cycle at the smallest block, and
@@ -1304,93 +1313,16 @@ describe bench_runner("The DSP benchmark runner", ${
 		expect(delta.events[4]).to_equal(0u);
 	});
 
-	it("formats a result line exactly", _ {
-		std::array<char, kLineCapacity> buffer{};
-		const Sample delta{.cycles = 1234, .events = {1, 2, 3, 4, 5}};
-		expect(std::string{format_line(buffer, "osc.sine", 32, 64, delta)})
-		    .to_equal(std::string{"BENCH case=osc.sine n=32 k=64 cycles=1234 cps=0.60 l1d_refill=1 inst=2 dc_stall=3 "
-		                          "issue_empty=4 neon=5"});
-	});
-
-	it("prints the largest counts in full", _ {
-		std::array<char, kLineCapacity> buffer{};
-		const Sample delta{.cycles = 0xFFFF'FFFF,
-		                   .events = {0xFFFF'FFFF, 0xFFFF'FFFF, 0xFFFF'FFFF, 0xFFFF'FFFF, 0xFFFF'FFFF}};
-		expect(std::string{format_line(buffer, "max", 1, 1, delta)})
-		    .to_equal(std::string{"BENCH case=max n=1 k=1 cycles=4294967295 cps=4294967295.00 l1d_refill=4294967295 "
-		                          "inst=4294967295 dc_stall=4294967295 issue_empty=4294967295 neon=4294967295"});
-	});
-
-	it("formats an info line with eight hex digits, zero-padded", _ {
-		std::array<char, kLineCapacity> buffer{};
-		expect(std::string{format_info_line(buffer, "dbgauthstatus", 0xAA)})
-		    .to_equal(std::string{"BENCH-INFO dbgauthstatus=0x000000aa"});
-		expect(std::string{format_info_line(buffer, "dbgauthstatus", 0)})
-		    .to_equal(std::string{"BENCH-INFO dbgauthstatus=0x00000000"});
-		expect(std::string{format_info_line(buffer, "x", 0xDEAD'BEEF)}).to_equal(std::string{"BENCH-INFO x=0xdeadbeef"});
-	});
-
-	it("returns an empty view for an info line that does not fit", _ {
-		std::array<char, 16> buffer{};
-		expect(format_info_line(buffer, "dbgauthstatus", 0xAA)).to_equal(std::string_view{});
-	});
-
-	it("rounds cycles per sample half up, to exactly two decimals", _ {
-		std::array<char, kLineCapacity> buffer{};
-		const auto cps = [&](uint32_t cycles, std::size_t n, std::size_t k) {
-			const std::string line{format_line(buffer, "c", n, k, Sample{.cycles = cycles, .events = {}})};
-			const auto from = line.find("cps=") + 4;
-			return line.substr(from, line.find(' ', from) - from);
-		};
-		// 1234 / 2048 = 0.6025...: rounds down.
-		expect(cps(1234, 32, 64)).to_equal(std::string{"0.60"});
-		// 256 / 2048 = 0.125 exactly: a tie rounds up.
-		expect(cps(256, 32, 64)).to_equal(std::string{"0.13"});
-		// 2047 / 2048 = 0.9995...: the carry reaches the units.
-		expect(cps(2047, 32, 64)).to_equal(std::string{"1.00"});
-		expect(cps(0, 32, 64)).to_equal(std::string{"0.00"});
-		expect(cps(4096 * 100 + 41, 64, 64)).to_equal(std::string{"100.01"});
-		// A measurement of no samples has no rate.
-		expect(cps(1234, 0, 64)).to_equal(std::string{"0.00"});
-	});
-
-	it("names a case's lanes and gives its cycles per channel-sample", _ {
-		std::array<char, kLineCapacity> buffer{};
-		const Sample delta{.cycles = 1234, .events = {1, 2, 3, 4, 5}};
-		expect(std::string{format_line(buffer, "x4", 32, 64, delta, 4)})
-		    .to_equal(std::string{"BENCH case=x4 n=32 lanes=4 k=64 cycles=1234 cps=0.15 l1d_refill=1 inst=2 dc_stall=3 "
-		                          "issue_empty=4 neon=5"});
-		// One lane is a mono case's line, with no lanes field.
-		expect(std::string{format_line(buffer, "x1", 32, 64, delta, 1)})
-		    .to_equal(std::string{format_line(buffer, "x1", 32, 64, delta)});
-		// cps divides by K · n · lanes: 4096 / (64 · 32 · 2) = 1 exactly, and 4096 / (64 · 32 · 8) = 0.25.
-		const auto cps = [&](uint32_t cycles, std::size_t lanes) {
-			const std::string line{format_line(buffer, "c", 32, 64, Sample{.cycles = cycles, .events = {}}, lanes)};
-			const auto from = line.find("cps=") + 4;
-			return line.substr(from, line.find(' ', from) - from);
-		};
-		expect(cps(4096, 2)).to_equal(std::string{"1.00"});
-		expect(cps(4096, 8)).to_equal(std::string{"0.25"});
-		// 8274 / 16384 = 0.50500...: rounds half up, over the lanes' samples.
-		expect(cps(8274, 8)).to_equal(std::string{"0.51"});
-	});
-
-	it("passes a case's lane count to its line", _ {
+	it("passes a case's lane count to its result", _ {
 		FourLanes four;
 		const std::array cases{make_case("four", four)};
 		expect(cases[0].lanes).to_equal(std::size_t{4});
 		const std::array<std::size_t, 1> sizes{32};
 		const RunConfig config{.block_sizes = sizes};
 		std::ignore = run(cases, config, counters, capture);
-		// 10 cycles per frame over 64 blocks of 32 frames, of 4 lanes: 2.50 per channel-sample.
-		expect(lines[1]).to_start_with(std::string{"BENCH case=four n=32 lanes=4 k=64 cycles=20480 cps=2.50 "});
-		expect(lines[0]).to_start_with(std::string{"BENCH case=calibration n=32 k=64 "});
-	});
-
-	it("gives an empty line when the buffer cannot hold it", _ {
-		std::array<char, 16> buffer{};
-		const Sample delta{.cycles = 1234, .events = {1, 2, 3, 4, 5}};
-		expect(format_line(buffer, "osc.sine", 32, 64, delta)).to_equal(std::string_view{});
+		// 10 cycles per frame over 64 blocks of 32 frames: totals per block of frames, whatever the lanes.
+		expect(lines[1]).to_start_with(std::string{"case=four n=32 lanes=4 k=64 cycles=20480 "});
+		expect(lines[0]).to_start_with(std::string{"case=calibration n=32 k=64 "});
 	});
 
 	it("sets each case up once per block size and renders warm-up plus timed blocks there", _ {
@@ -1438,7 +1370,7 @@ describe bench_runner("The DSP benchmark runner", ${
 		}
 	});
 
-	it("prints the calibration and each case at each size, then BENCH-DONE with the count", _ {
+	it("reports the calibration and each case at each size, and returns the count", _ {
 		FlatCost flat;
 		PerSampleCost per_sample;
 		const std::array cases{make_case("flat", flat), make_case("per_sample", per_sample)};
@@ -1446,12 +1378,11 @@ describe bench_runner("The DSP benchmark runner", ${
 		const std::size_t count = run(cases, config, counters, capture);
 
 		expect(count).to_equal(std::size_t{9});
-		expect(lines.size()).to_equal(std::size_t{10});
-		expect(lines.back()).to_equal(std::string{"BENCH-DONE cases=9"});
+		expect(lines.size()).to_equal(std::size_t{9});
 		for (std::size_t size = 0; size < kSizes.size(); ++size) {
-			expect(lines[size * 3]).to_start_with("BENCH case=calibration n=" + std::to_string(kSizes[size]) + " ");
-			expect(lines[size * 3 + 1]).to_start_with("BENCH case=flat n=" + std::to_string(kSizes[size]) + " ");
-			expect(lines[size * 3 + 2]).to_start_with("BENCH case=per_sample n=" + std::to_string(kSizes[size]) + " ");
+			expect(lines[size * 3]).to_start_with("case=calibration n=" + std::to_string(kSizes[size]) + " ");
+			expect(lines[size * 3 + 1]).to_start_with("case=flat n=" + std::to_string(kSizes[size]) + " ");
+			expect(lines[size * 3 + 2]).to_start_with("case=per_sample n=" + std::to_string(kSizes[size]) + " ");
 		}
 	});
 
@@ -1473,8 +1404,8 @@ describe bench_runner("The DSP benchmark runner", ${
 			    .to_equal(expected_line("per_sample", n, 64,
 			                            {.cycles = 64 * 3 * w, .events = {64 * w, 128 * w, 0, 64, 64 * w}}));
 		}
-		expect(lines[1]).to_equal(std::string{"BENCH case=flat n=32 k=64 cycles=640 cps=0.31 l1d_refill=64 inst=0 "
-		                                      "dc_stall=128 issue_empty=0 neon=192"});
+		expect(lines[1]).to_equal(
+		    std::string{"case=flat n=32 k=64 cycles=640 l1d_refill=64 inst=0 dc_stall=128 issue_empty=0 neon=192"});
 	});
 
 	it("calibrates the first block size warm, as every later one", _ {
@@ -1521,18 +1452,6 @@ describe bench_runner("The DSP benchmark runner", ${
 		expect(lines[1]).to_equal(expected_line("cheap", 32, 64, Sample{.cycles = 0, .events = {}}));
 	});
 
-	it("counts a line too long to format, so the capture reads as incomplete", _ {
-		FlatCost flat;
-		const std::string long_name(kLineCapacity, 'x');
-		const std::array cases{make_case(long_name, flat)};
-		const std::array<std::size_t, 1> sizes{32};
-		const RunConfig config{.block_sizes = sizes};
-		const std::size_t count = run(cases, config, counters, capture);
-		expect(count).to_equal(std::size_t{2});
-		expect(lines[1]).to_equal(std::string{"BENCH-ERROR line-overflow"});
-		expect(lines.back()).to_equal(std::string{"BENCH-DONE cases=2"});
-	});
-
 	context("the case list", _ {
 		it("the sample_lanes list holds the breakover grid", _ {
 			std::vector<std::string> expected{"calibration_loop"};
@@ -1570,7 +1489,10 @@ describe bench_runner("The DSP benchmark runner", ${
 			const RunConfig config{.block_sizes = sizes};
 			const std::size_t count = run(cases(CaseList::SAMPLE_LANES), config, counters, capture);
 			expect(count).to_equal(cases(CaseList::SAMPLE_LANES).size() + 1);
-			expect(lines.back()).to_equal("BENCH-DONE cases=" + std::to_string(count));
+			expect(lines.size()).to_equal(count);
+			for (const Case& c : cases(CaseList::SAMPLE_LANES)) {
+				to_be_at_most(expect(c.name.size()), kMaxCaseNameBytes);
+			}
 		});
 
 		it("the look_ahead list holds each SvfAmp voice's Mono bank exact and ahead, warm and cold, and the splits", _ {
@@ -1606,10 +1528,13 @@ describe bench_runner("The DSP benchmark runner", ${
 			const RunConfig config{.block_sizes = sizes};
 			const std::size_t count = run(cases(CaseList::LOOK_AHEAD), config, counters, capture);
 			expect(count).to_equal(cases(CaseList::LOOK_AHEAD).size() + 1);
-			expect(lines.back()).to_equal("BENCH-DONE cases=" + std::to_string(count));
+			expect(lines.size()).to_equal(count);
+			for (const Case& c : cases(CaseList::LOOK_AHEAD)) {
+				to_be_at_most(expect(c.name.size()), kMaxCaseNameBytes);
+			}
 		});
 
-		it("names every case in snake_case, with no space or '='", _ {
+		it("names every case in snake_case, with no space or '=', short enough for a BENCH event", _ {
 			for (const auto& [list, expected] : {std::pair{CaseList::KERNELS, kKernelCaseNames},
 			                                     std::pair{CaseList::LANES, kLaneCaseNames},
 			                                     std::pair{CaseList::CHAIN, kChainCaseNames},
@@ -1648,6 +1573,7 @@ describe bench_runner("The DSP benchmark runner", ${
 					names.push_back(c.name);
 					expect(c.name.find_first_of(" =")).to_equal(std::string_view::npos);
 					expect(c.name.size()).to_be_greater_than(std::size_t{0});
+					to_be_at_most(expect(c.name.size()), kMaxCaseNameBytes);
 				}
 				expect(names).to_equal(expected);
 			}
@@ -1731,7 +1657,7 @@ describe bench_runner("The DSP benchmark runner", ${
 			}
 		});
 
-		it("runs every case at every device block size, the calibration's line included, in fewer than 120 lines", _ {
+		it("runs every case at every device block size, the calibration's result included", _ {
 			for (const auto& [list, names] : {std::pair{CaseList::KERNELS, kKernelCaseNames},
 			                                  std::pair{CaseList::LANES, kLaneCaseNames},
 			                                  std::pair{CaseList::CHAIN, kChainCaseNames},
@@ -1772,17 +1698,15 @@ describe bench_runner("The DSP benchmark runner", ${
 
 				const std::size_t per_size = cases(list).size() + 1;
 				expect(count).to_equal(kBlockSizes.size() * per_size);
-				expect(lines.size()).to_equal(kBlockSizes.size() * per_size + 1);
-				expect(kAppPreambleLines + lines.size()).to_be_less_than(kMaxCaptureLines);
-				expect(lines.back()).to_equal("BENCH-DONE cases=" + std::to_string(kBlockSizes.size() * per_size));
+				expect(lines.size()).to_equal(kBlockSizes.size() * per_size);
 				for (std::size_t size = 0; size < kBlockSizes.size(); ++size) {
 					const std::string n = std::to_string(kBlockSizes[size]);
-					expect(lines[size * per_size]).to_start_with("BENCH case=calibration n=" + n + " ");
+					expect(lines[size * per_size]).to_start_with("case=calibration n=" + n + " ");
 					for (std::size_t i = 0; i < names.size(); ++i) {
 						const std::size_t lanes = cases(list)[i].lanes;
 						const std::string lanes_field = lanes > 1 ? " lanes=" + std::to_string(lanes) : "";
 						expect(lines[size * per_size + 1 + i])
-						    .to_start_with("BENCH case=" + std::string{names[i]} + " n=" + n + lanes_field + " k=");
+						    .to_start_with("case=" + std::string{names[i]} + " n=" + n + lanes_field + " k=");
 					}
 				}
 			}

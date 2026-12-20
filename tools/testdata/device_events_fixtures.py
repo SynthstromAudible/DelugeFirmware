@@ -19,7 +19,7 @@ def _text(value) -> str:
 
 
 def log_event(
-    name: str, t: float = 0.0, level: str = "info", channel: str = "bench", **fields
+    name: str, /, t: float = 0.0, level: str = "info", channel: str = "bench", **fields
 ) -> dict:
     """A site's event; its text is `name` and the fields as `key=value`, in order."""
     text = " ".join([name, *(f"{k}={_text(v)}" for k, v in fields.items())])

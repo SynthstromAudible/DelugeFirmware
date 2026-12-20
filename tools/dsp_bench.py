@@ -1,40 +1,45 @@
 #!/usr/bin/env python3
-"""Flash the DSP bench build, capture its BENCH lines over RTT and tabulate them.
+"""Flash the DSP bench build, capture its BENCH events over RTT and tabulate them.
 
 Usage:
     tools/dsp_bench.py [--elf build/RelWithDebInfo/deluge.elf] [--timeout 120]
                        [--out .superpowers/estate/bench] [--from-capture FILE] [--select SEL]
 
 The ELF is built with `./dbt configure -DDELUGE_DSP_BENCH=ON`. By default the script runs
-deluge_jlink.py, which decodes the device's event stream, until the device's `bench: parked` line,
-failing on a panic or a `BENCH-ERROR` line, and reads the captured RTT lines from its --json result.
---from-capture parses a saved capture (one RTT line per line) instead, for re-tabulating.
+deluge_jlink.py, which decodes the device's event stream, until the device's BENCH-PARKED event,
+failing on a panic or a BENCH-ERROR event, and reads the events from its --json result; it saves them
+beside the table as <stem>.events.jsonl. --from-capture parses a saved capture (JSONL, one event per
+line) instead, for re-tabulating.
 
-A bench image never starts the app. After `BENCH-DONE` it turns off the pads, button LEDs, gold-knob
-rings and OLED, which keep their state across a CPU reset, then prints
-`bench: parked, pads/LEDs/OLED off` and parks. The script waits for that line before the probe
-detaches, so the device it leaves running is dark. A complete run without it is still written, with a
-warning that the device may still be lit and the last line it printed; "parked" in the JSON meta
-records which.
+A bench image never starts the app. After BENCH-DONE it turns off the pads, button LEDs, gold-knob
+indicators and OLED, which keep their state across a CPU reset, then logs BENCH-PARKED and parks. The
+script waits for that event before the probe detaches, so the device it leaves running is dark. A
+complete run without it is still written, with a warning that the device may still be lit and the
+last line it printed; "parked" in the JSON meta records which.
 
-The device prints one line per measurement:
-    BENCH case=<name> n=<block> [lanes=<N>] k=<blocks> cycles=<u32> cps=<x.xx> l1d_refill=<u32> inst=<u32>
-    dc_stall=<u32> issue_empty=<u32> neon=<u32>
-A case of N lanes (`lanes=` present, N > 1) renders blocks of n frames, N samples each. Its cps is per
-channel-sample, cycles / (k*n*N), as the device prints it; the table divides its events by N too, and
-shows its n as `<n>x<N>`.
-and ends with `BENCH-DONE cases=<count>`, where count covers every BENCH line before it, the
-per-size `calibration` lines included. Before the cases the device prints metadata lines,
-`BENCH-INFO <key>=<value>` (today `dbgauthstatus=0x...`, the Cortex-A9 DBGAUTHSTATUS register); they
-are not measurements, are not counted by BENCH-DONE and are recorded under "info" in the JSON meta.
-Other RTT lines (the boot log, and the plain `bench: ...` marker lines the device prints, the parked
-line apart) are ignored. The run is complete only when BENCH-DONE is present, its count equals the parsed lines and no
-line is malformed or a BENCH-ERROR.
+The device's events (tools/device_events.py lists their fields):
+    BENCH case n [lanes] k cycles l1d_refill inst dc_stall issue_empty neon
+        one measurement. A case of N lanes (`lanes` present, N > 1) renders blocks of n frames, N
+        samples each; its cps is per channel-sample, cycles / (k*n*N), and the table divides its
+        events by N too and shows its n as `<n>x<N>`.
+    BENCH-DONE cases
+        the run's end: cases counts the BENCH events before it, the per-size `calibration` ones
+        included.
+    BENCH-INFO key value
+        metadata (today dbgauthstatus, the Cortex-A9 DBGAUTHSTATUS register, and the runtime
+        self-check's values): not measurements, not counted by BENCH-DONE, recorded under "info" in
+        the JSON meta as 0x and eight hex digits.
+    BENCH-ERROR
+        a case that could not run.
+Other events are ignored. The run is complete only when BENCH-DONE is present, its count equals the
+BENCH events read and no event is malformed or a BENCH-ERROR.
+
+cps is computed here, as cycles per channel-sample to two decimals, rounded half up (`per_sample`).
 
 A complete run is then checked for sanity:
   * `calibration_loop` is present at every block size n in the run, with `inst` in
     [1024*n, 1024*n + 2048] and `cps` at least 32.00 (the arithmetic is in cases.h);
-  * `BENCH-INFO dbgauthstatus` is present with SNE, bit 6, set: without it the event counters do not
+  * BENCH-INFO dbgauthstatus is present with SNE, bit 6, set: without it the event counters do not
     count in Secure state.
 A failure means the counters, not the components, are at fault.
 
@@ -42,11 +47,11 @@ Output, in --out: <YYYY-MM-DD>-<git short sha>.md (a Markdown table: case, n, cp
 event per sample, to two decimals) and .json (the records plus the run's metadata, its "sanity"
 result among it: {"passed": bool, "failures": [...]}). A run that fails the sanity check is still
 written, with a `**SANITY CHECK FAILED**` banner line above the table. Re-running on the same sha
-overwrites. Nothing is written for an incomplete run.
+overwrites. Nothing but the events is written for an incomplete run.
 
 Exit codes:
     0  success
-    2  incomplete or malformed capture (nothing written)
+    2  incomplete or malformed capture (only the events written)
     3  the probe script failed (its own exit code is in the message)
     4  the run is complete but fails the sanity check (the marked table is written)
 """
@@ -54,7 +59,6 @@ Exit codes:
 import argparse
 import datetime
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -62,17 +66,15 @@ from typing import NamedTuple
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
+import deluge_events
+import device_events
 import rig_lock
 
 REPO = TOOLS.parent
 PROBE_SCRIPT = "deluge_jlink.py"
 EVENTS = ("l1d_refill", "inst", "dc_stall", "issue_empty", "neon")
-FIELDS = ("case", "n", "k", "cycles", "cps", *EVENTS)
 INT_FIELDS = ("n", "k", "cycles", *EVENTS)
-CPS_FORM = re.compile(r"\d+\.\d\d")
-DONE = re.compile(r"^BENCH-DONE cases=(\d+)\s*$")
-INFO = re.compile(r"^BENCH-INFO (\w+)=(\S+)\s*$")
-PARKED = "^bench: parked"
+PARKED = "BENCH-PARKED"
 CALIBRATION_LOOP = "calibration_loop"
 # calibration_loop renames 4 instructions * 4 iterations per sample in each block, plus under 32
 # instructions of per-block constant: inst lies in [16*k*n, 16*k*n + 32*k], [1024*n, 1024*n + 2048] at
@@ -87,7 +89,7 @@ EXIT_INSANE = 4
 
 
 class Record(NamedTuple):
-    """One BENCH line. `cps` stays the device's two-decimal text."""
+    """One BENCH event. `cps` is its cycles per channel-sample, as two-decimal text."""
 
     case: str
     n: int
@@ -103,7 +105,7 @@ class Record(NamedTuple):
 
 
 class Capture(NamedTuple):
-    """What a stream of RTT lines contained."""
+    """What a stream of events contained."""
 
     records: list[Record]
     done_count: int | None
@@ -112,75 +114,64 @@ class Capture(NamedTuple):
     parked: bool
 
 
-def parse_line(line: str) -> Record:
-    """Parse one `BENCH case=...` line; raise ValueError naming what is wrong."""
-    pairs = {}
-    for token in line.split()[1:]:
-        key, sep, value = token.partition("=")
-        if not sep:
-            raise ValueError(f"token {token!r} is not key=value")
-        pairs[key] = value
-    missing = [f for f in FIELDS if f not in pairs]
+def record(event: dict) -> Record:
+    """The Record of a BENCH event; raise ValueError naming what is wrong."""
+    fields = device_events.fields(event, "BENCH")
+    missing = [f for f in ("case", *INT_FIELDS) if f not in fields]
     if missing:
         raise ValueError("missing field " + ", ".join(missing))
-    if not CPS_FORM.fullmatch(pairs["cps"]):
-        raise ValueError(f"cps {pairs['cps']!r} is not x.xx")
-    try:
-        numbers = {f: int(pairs[f]) for f in INT_FIELDS}
-    except ValueError as e:
-        raise ValueError(f"non-integer field ({e})") from e
-    lanes = 1
-    if "lanes" in pairs:
-        try:
-            lanes = int(pairs["lanes"])
-        except ValueError as e:
-            raise ValueError(f"non-integer field ({e})") from e
-        if lanes < 1:
-            raise ValueError(f"lanes {lanes} is below 1")
-    return Record(case=pairs["case"], cps=pairs["cps"], lanes=lanes, **numbers)
+    numbers = {f: fields[f] for f in INT_FIELDS}
+    lanes = fields.get("lanes", 1)
+    bad = [f for f, v in [*numbers.items(), ("lanes", lanes)] if not isinstance(v, int)]
+    if bad:
+        raise ValueError("non-integer field " + ", ".join(bad))
+    if lanes < 1:
+        raise ValueError(f"lanes {lanes} is below 1")
+    cps = per_sample(numbers["cycles"], numbers["k"], numbers["n"], lanes)
+    return Record(case=str(fields["case"]), cps=cps, lanes=lanes, **numbers)
 
 
-def parse_capture(lines: list[str]) -> Capture:
-    """Pick the BENCH lines out of a capture, and whether the device parked after them.
+def parse_capture(events: list[dict]) -> Capture:
+    """Pick the BENCH events out of a capture, and whether the device parked after them.
 
-    Lines after BENCH-DONE are not measurements; only the parked line is looked for there.
+    Events after BENCH-DONE are not measurements; only BENCH-PARKED is looked for there.
     """
     records: list[Record] = []
     errors: list[str] = []
     info: dict[str, str] = {}
     done_count = None
     parked = False
-    for number, raw in enumerate(lines, start=1):
-        line = raw.strip()
+    for number, event in enumerate(events, start=1):
+        name = deluge_events.event_name(event)
         if done_count is not None:
-            if re.match(PARKED, line):
+            if name == PARKED:
                 parked = True
                 break
             continue
-        if line.startswith("BENCH-ERROR"):
-            errors.append(f"line {number}: {line}")
-        elif m := DONE.match(line):
-            done_count = int(m.group(1))
-        elif m := INFO.match(line):
-            info[m.group(1)] = m.group(2)
-        elif line.startswith(("BENCH-INFO", "BENCH-DONE")):
-            errors.append(f"line {number}: malformed {line!r}")
-        elif line.startswith("BENCH "):
+        if name == "BENCH-ERROR":
+            errors.append(f"event {number}: {event.get('text', '')}")
+        elif name in ("BENCH", "BENCH-INFO", "BENCH-DONE"):
             try:
-                records.append(parse_line(line))
-            except ValueError as e:
-                errors.append(f"line {number}: malformed BENCH line: {e}")
+                if name == "BENCH":
+                    records.append(record(event))
+                elif name == "BENCH-INFO":
+                    fields = device_events.fields(event, name)
+                    info[str(fields["key"])] = f"0x{int(fields['value']):08x}"
+                else:
+                    done_count = int(device_events.fields(event, name)["cases"])
+            except (KeyError, TypeError, ValueError) as e:
+                errors.append(f"event {number}: malformed {name}: {e}")
     return Capture(records, done_count, errors, info, parked)
 
 
-def last_line(lines: list[str]) -> str | None:
-    """The capture's last non-blank line, or None for an empty capture.
+def last_line(events: list[dict]) -> str | None:
+    """The capture's last event's text line, or None when none has one.
 
     For a run that did not park it says where the device stopped: a boot step after BENCH-DONE
     means its boot stalled before the park task ran, while BENCH-DONE itself means nothing
     reached the probe after it.
     """
-    return next((line.strip() for line in reversed(lines) if line.strip()), None)
+    return next((e["display"] for e in reversed(events) if e.get("display")), None)
 
 
 def per_sample(count: int, k: int, n: int, lanes: int = 1) -> str:
@@ -211,12 +202,10 @@ def problems(cap: Capture) -> list[str]:
     """Why the capture is not a complete run; empty when it is."""
     found = list(cap.errors)
     if cap.done_count is None:
-        found.append("no BENCH-DONE line: the run did not finish")
-    elif cap.done_count != len(cap.records) + len(cap.errors):
-        parsed = len(cap.records) + len(cap.errors)
+        found.append("no BENCH-DONE event: the run did not finish")
+    elif cap.done_count != len(cap.records):
         found.append(
-            f"BENCH-DONE counts {cap.done_count} lines but {len(cap.records)} BENCH lines"
-            f" and {len(cap.errors)} errors make {parsed}"
+            f"BENCH-DONE counts {cap.done_count} results but {len(cap.records)} BENCH events were read"
         )
     return found
 
@@ -233,7 +222,7 @@ def sanity(cap: Capture) -> list[str]:
     for n in sorted({r.n for r in cap.records}):
         loops = [r for r in cap.records if r.case == CALIBRATION_LOOP and r.n == n]
         if not loops:
-            found.append(f"no {CALIBRATION_LOOP} line at n={n}")
+            found.append(f"no {CALIBRATION_LOOP} result at n={n}")
         for r in loops:
             low = LOOP_INST_PER_BLOCK_SAMPLE * r.k * n
             high = low + LOOP_INST_SLACK_PER_BLOCK * r.k
@@ -245,7 +234,7 @@ def sanity(cap: Capture) -> list[str]:
                 found.append(f"{CALIBRATION_LOOP} n={n}: cps={r.cps} is below 32.00")
     status = cap.info.get("dbgauthstatus")
     if status is None:
-        found.append("no BENCH-INFO dbgauthstatus line")
+        found.append("no BENCH-INFO dbgauthstatus event")
     else:
         try:
             value = int(status, 16)
@@ -291,18 +280,18 @@ def elf_stamp(elf: str) -> str | None:
     )
 
 
-def run_probe(args: argparse.Namespace) -> tuple[int, list[str]]:
-    """Run the probe script; return its exit code and the RTT lines it captured."""
+def run_probe(args: argparse.Namespace) -> tuple[int, list[dict]]:
+    """Run the probe script; return its exit code and the events it captured."""
     cmd = [
         sys.executable,
         str(TOOLS / PROBE_SCRIPT),
         args.elf,
-        "--until",
+        "--until-event",
         PARKED,
-        "--fail-on",
-        "panicked at",
-        "--fail-on",
-        "^BENCH-ERROR",
+        "--fail-on-event",
+        "panic",
+        "--fail-on-event",
+        "BENCH-ERROR",
         "--json",
         "--quiet",
         "--timeout",
@@ -312,24 +301,24 @@ def run_probe(args: argparse.Namespace) -> tuple[int, list[str]]:
         cmd += ["--select", args.select]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     try:
-        rtt = list(json.loads(proc.stdout).get("rtt", []))
+        events = list(json.loads(proc.stdout).get("events", []))
     except (json.JSONDecodeError, AttributeError):
-        rtt = []
+        events = []
         if proc.returncode in (0, 1, 2):
             print("dsp_bench: the probe script printed no JSON result", file=sys.stderr)
-            return EXIT_PROBE, rtt
+            return EXIT_PROBE, events
     if proc.returncode not in (0, 1, 2):
         print(
             f"dsp_bench: probe failed ({proc.returncode}): {proc.stderr.strip()}",
             file=sys.stderr,
         )
-        return EXIT_PROBE, rtt
-    return proc.returncode, rtt
+        return EXIT_PROBE, events
+    return proc.returncode, events
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Flash the DSP bench build, capture BENCH lines and tabulate them."
+        description="Flash the DSP bench build, capture BENCH events and tabulate them."
     )
     ap.add_argument("--elf", default="build/RelWithDebInfo/deluge.elf")
     ap.add_argument(
@@ -339,7 +328,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--from-capture",
         metavar="FILE",
-        help="parse a saved capture instead of running",
+        help="parse a saved capture (JSONL events) instead of running",
     )
     ap.add_argument(
         "--select",
@@ -350,8 +339,9 @@ def main(argv: list[str] | None = None) -> int:
     rig_lock.add_argument(ap)
     args = ap.parse_args(argv)
 
+    out = Path(args.out)
     if args.from_capture:
-        rtt = Path(args.from_capture).read_text().splitlines()
+        events = deluge_events.read_events(args.from_capture)
         probe = "capture"
     else:
         try:
@@ -360,18 +350,22 @@ def main(argv: list[str] | None = None) -> int:
                 f"dsp_bench {Path(args.elf).name}",
                 args.wait,
             ):
-                code, rtt = run_probe(args)
+                code, events = run_probe(args)
         except (rig_lock.RigBusy, rig_lock.RigLockError) as exc:
             print(f"dsp_bench: {exc}", file=sys.stderr)
             return rig_lock.EXIT_BUSY
         if code not in (0, 1, 2):
             return code
         probe = "jlink"
+        out.mkdir(parents=True, exist_ok=True)
+        saved = out / f"{today()}-{git_sha()}.events.jsonl"
+        deluge_events.write_events(saved, events)
+        print(f"dsp_bench: the events are in {saved}", file=sys.stderr)
 
-    cap = parse_capture(rtt)
+    cap = parse_capture(events)
     found = problems(cap)
     if found:
-        print("dsp_bench: incomplete run, nothing written:", file=sys.stderr)
+        print("dsp_bench: incomplete run, no table written:", file=sys.stderr)
         for p in found:
             print(f"  {p}", file=sys.stderr)
         return EXIT_INCOMPLETE
@@ -387,7 +381,6 @@ def main(argv: list[str] | None = None) -> int:
         "parked": cap.parked,
         "sanity": {"passed": not failures, "failures": failures},
     }
-    out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"{meta['date']}-{meta['sha']}"
     table = render_table(cap.records)
@@ -400,11 +393,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"dsp_bench: wrote {stem}.md and .json", file=sys.stderr)
     if not cap.parked:
         print(
-            "dsp_bench: warning: no `bench: parked` line after BENCH-DONE; "
+            "dsp_bench: warning: no BENCH-PARKED event after BENCH-DONE; "
             "the pads, LEDs and OLED may still be lit",
             file=sys.stderr,
         )
-        print(f"dsp_bench: the device's last line: {last_line(rtt)!r}", file=sys.stderr)
+        print(
+            f"dsp_bench: the device's last line: {last_line(events)!r}", file=sys.stderr
+        )
     if failures:
         print("dsp_bench: the run fails the sanity check:", file=sys.stderr)
         for f in failures:

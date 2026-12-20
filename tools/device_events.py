@@ -29,7 +29,16 @@ def _event(
     return Event(name, frozenset(required.split()), frozenset(optional.split()), rust)
 
 
-DECLARED: tuple[Event, ...] = ()
+DECLARED: tuple[Event, ...] = (
+    # The DSP bench (src/deluge/bench/app_bench.cpp, fft_cases.cpp), read by tools/dsp_bench.py.
+    _event(
+        "BENCH", "case n k cycles l1d_refill inst dc_stall issue_empty neon", "lanes"
+    ),
+    _event("BENCH-INFO", "key value"),
+    _event("BENCH-DONE", "cases"),
+    _event("BENCH-ERROR", "direction size"),
+    _event("BENCH-PARKED", rust=True),
+)
 
 EVENTS: dict[str, Event] = {e.name: e for e in DECLARED}
 
