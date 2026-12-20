@@ -128,11 +128,14 @@ Read on the rig (2026-12-07):
 
 | Register | Offset | Value | Meaning |
 |---|---|---|---|
-| Cache ID | `0x000` | `0x410000C8` | L2C-310, RTL r3p2 |
+| Cache ID | `0x000` | `0x410000C8` | Arm, part 0x3 (L2C-310), RTL release 0x8 (r3p2) |
 | Control | `0x100` | `0x00000001` | L2 enabled |
-| Auxiliary control | `0x104` | `0x32020000` | 8 ways of 16 KB (128 KB); instruction and data prefetch on |
-| Prefetch control | `0xF60` | `0x34000000` | Instruction and data prefetch on, offset 0 |
-| Power control | `0xF80` | `0x00000001` | Standby mode enabled |
+| Auxiliary control | `0x104` | `0x32020000` | Instruction and data prefetch on (bits 29, 28); round-robin replacement (bit 25); 16 KB ways (bits 19:17 = 0b001), 8 ways (bit 16 = 0): 128 KB. Event monitor bus (bit 20), parity and early write response off |
+| Prefetch control | `0xF60` | `0x34000000` | Instruction and data prefetch on (bits 29, 28), offset 0; double linefill off. Bit 26 is reserved and reads 1 only when the controller was built without the speculative-read option |
+| Power control | `0xF80` | `0x00000001` | Standby mode on; dynamic clock gating off |
+
+The bit meanings are from the L2C-310 TRM r3p3 (DDI 0246H). Its counter and auxiliary-register changes all date from
+r3p0, so they hold for r3p2. The TRM gives only r3p3's release number (0x9); 0x8 is r3p2 by Linux's `cache-l2x0.h`.
 
 Lines are 32 bytes, as in the L1. The A9's `ACTLR` reads `0x00000004` at the same point: L1 D-side prefetch on, the L2
 prefetch hint (bit 1) off, write-full-line-of-zeros (bit 3) off.
@@ -148,37 +151,61 @@ at most 0.6 %, and a prefetch offset of 7 costs 2 % (see [a9_dsp_performance.md]
 
 The L2C-310 has two event counters of its own. The registers are in the PAC (`reg2_ev_counter_ctrl`,
 `reg2_ev_counter{0,1}_cfg`, `reg2_ev_counter{0,1}`, and the interrupt registers beside them), but nothing in the tree
-uses them yet.
+uses them yet, and they have not been tried on the rig.
 
-| Offset | Register |
-|---|---|
-| `0x200` | Event counter control: enable, reset each counter |
-| `0x204` | Counter 1 configuration: event source, overflow interrupt |
-| `0x208` | Counter 0 configuration |
-| `0x20C` | Counter 1 value |
-| `0x210` | Counter 0 value |
+| Offset | Register | Fields |
+|---|---|---|
+| `0x200` | Event counter control | Bit 0 enables counting; writing 1 to bit 1 or bit 2 resets counter 0 or counter 1 |
+| `0x204` | Counter 1 configuration | Bits 5:2 the event source; bits 1:0 the interrupt: `0b01` on each increment, `0b10` on overflow |
+| `0x208` | Counter 0 configuration | As counter 1 |
+| `0x20C` | Counter 1 value | 32 bits |
+| `0x210` | Counter 0 value | 32 bits |
+| `0xF40` | Debug control | Bit 2 reads the `SPNIDEN` input |
 
-The sources, from the L2C-310 TRM (DDI 0246; not in the local Arm document set, and not tried on the rig):
+**The counters saturate.** A counter that reaches `0xFFFFFFFF` stays there until it is reset; it doesn't wrap the way
+the PMU's do, so a long run reads as the maximum, not a small number.
 
-| Source | Counts |
-|---|---|
-| `CO` | Evictions (castouts) of a line from the L2 |
-| `DRREQ`, `DRHIT` | Data reads that reach the L2, and the ones that hit |
-| `DWREQ`, `DWHIT` | Data writes that reach the L2, and the ones that hit |
-| `DWTREQ` | Data writes with write-through |
-| `IRREQ`, `IRHIT` | Instruction reads that reach the L2, and the ones that hit |
-| `WA` | Write-allocate allocations |
-| `IPFALLOC` | Allocations made by the L2's own prefetcher |
-| `EPFRCVD`, `EPFHIT`, `EPFALLOC` | Prefetch hints from the A9, the ones that hit, and the allocations they caused |
-| `SRRCVD`, `SRCONF` | Speculative reads received, and the ones confirmed |
+The sources (TRM Table 3.9 for the encodings, Table 2.21 for the meanings):
+
+| Encoding | Source | Counts |
+|---|---|---|
+| `0b0000` | — | Counter disabled |
+| `0b0001` | `CO` | Evictions (castouts) of a line from the L2 |
+| `0b0010` | `DRHIT` | Data reads that hit in the L2 |
+| `0b0011` | `DRREQ` | Data read lookups in the L2, hit or miss |
+| `0b0100` | `DWHIT` | Data writes that hit in the L2 |
+| `0b0101` | `DWREQ` | Data write lookups in the L2, hit or miss |
+| `0b0110` | `DWTREQ` | Data write lookups with the write-through attribute |
+| `0b0111` | `IRHIT` | Instruction reads that hit in the L2 |
+| `0b1000` | `IRREQ` | Instruction read lookups in the L2, hit or miss |
+| `0b1001` | `WA` | Allocations caused by a write miss with the write-allocate attribute |
+| `0b1010` | `IPFALLOC` | Allocations of prefetches the L2C-310 generated itself |
+| `0b1011` | `EPFHIT` | Prefetch hints from the A9 that hit in the L2 |
+| `0b1100` | `EPFALLOC` | Prefetch hints from the A9 allocated into the L2 |
+| `0b1101` | `SRRCVD` | Speculative reads received |
+| `0b1110` | `SRCONF` | Speculative reads confirmed |
+| `0b1111` | `EPFRCVD` | Prefetch hints received from the A9 |
+
+`SRRCVD` and `SRCONF` should never count here: prefetch control bit 26 reads 1, which the TRM gives for a controller
+built without the speculative-read option. `EPFRCVD` and `EPFHIT` need the A9's L2 prefetch hint (`ACTLR` bit 1), which
+is off.
 
 Two counters means one question at a time. L2 data misses are `DRREQ − DRHIT`, so counting them takes both counters.
 Like the PMU, the counts are exact totals between reads. Because an L1 miss reaches the L2 as a request, `DRREQ` should
 roughly match the PMU's `L1D_REFILL` from data reads; the PMU says how many L1 misses there were, the L2 counters say
 how many of those went all the way to SDRAM.
 
-**Unchecked:** whether this part gates the L2 counters on the debug-authentication signals as the PMU's are gated. The
-L2C-310's Debug Control register (`0xF40`) reports `SPNIDEN`. Read it before trusting a zero.
+**They may count nothing, because the firmware runs in Secure state.** The counters only count Secure events when
+the L2C-310's `SPNIDEN` input is high; with it low they count only Non-secure events (TRM, "Cache event monitoring").
+The A9 comes out of reset Secure and nothing in the firmware or the SDK switches to Non-secure, so with `SPNIDEN` low
+every access the firmware makes is invisible to the counters. The A9's own authentication status (`DBGAUTHSTATUS`)
+reads `0xFF` on every bench run, which means its `SPIDEN` or `SPNIDEN` is high, but not which one, nor how the SoC ties
+the L2C's separate `SPNIDEN` input. Read Debug control bit 2 first; the TRM asks for a cache sync before relying on
+it.
+
+The event monitor bus enable (auxiliary control bit 20, off here) is what the TRM names for the controller's event
+output pins. The counters have their own enable at `0x200`, and the TRM doesn't say whether they also need bit 20. If
+they stay at zero with `SPNIDEN` high, set it.
 
 ## Putting them together
 
@@ -214,4 +241,6 @@ trace. Add the L2 counters when the question is whether misses are served from t
 - Which blocks the three CTIs at `0xFC002000`, `0xFC008000` and `0xFC00C000` serve.
 - How the CTIs are wired to each other, and whether the PMU's overflow reaches the core CTI on this part. Cross-triggers
   could stop a trace or halt the core on a counter overflow, but nothing uses them yet.
-- Whether the L2C's event counters need `SPNIDEN`, and whether the probe reaches the L2C without halting the core.
+- How the SoC ties the L2C's `SPNIDEN` input (Debug control bit 2 says), and so whether its counters see the
+  firmware's Secure accesses at all. Then whether they also need the event monitor bus enable.
+- Whether the probe reaches the L2C without halting the core.
