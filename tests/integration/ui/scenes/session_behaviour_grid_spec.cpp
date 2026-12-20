@@ -477,6 +477,21 @@ describe session_grid_scroll("scenes/session the grid scrolls inside its section
 		expect(p.grid_scroll_y()).to_equal(0);
 	});
 
+	it("reaches every one of the song's 24 sections: scrolled to the top, the top row makes a clip in section 23", _ {
+		// origin/main:src/deluge/gui/views/session_view.cpp `gridSectionFromY`: any section below kMaxNumSections.
+		Play p;
+		to_grid(p);
+		p.edit_mode();
+		for (int i = 0; i < 40; ++i) {
+			p.turn(EncoderRole::Vertical, -1);
+		}
+		const uint8_t x = p.grid_x(3);
+		p.down(x, 0);
+		expect(p.clips()).to_equal(9);
+		expect(p.section(0)).to_equal(23);
+		p.up(x, 0);
+	});
+
 	it("does not scroll the tracks sideways while six fit the screen", _ {
 		Play p;
 		to_grid(p);
