@@ -4,6 +4,7 @@
 #include <iostream>
 #include <span>
 
+#include "support/freeze_count.h"
 #include "support/spec_main.h"
 
 /// @brief The log sink's count of errors no capture took (deluge.base.log's host sink); null when a spec executable
@@ -40,7 +41,11 @@ int run_specs(int argc, char** argv, std::span<CppSpec::Description* const> spec
 	if (unexpected != 0) {
 		std::cout << "LOG-UNEXPECTED-ERRORS " << unexpected << std::endl;
 	}
-	return passed && examples > 0 && unexpected == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+	const std::size_t freezes = deluge::test::unexpected_freezes();
+	if (freezes != 0) {
+		std::cout << "UNEXPECTED-FREEZES " << freezes << " (see stderr)" << std::endl;
+	}
+	return passed && examples > 0 && unexpected == 0 && freezes == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 } // namespace deluge_spec

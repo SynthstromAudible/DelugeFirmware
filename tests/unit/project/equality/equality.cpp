@@ -18,6 +18,7 @@
 #include "equality/equality.h"
 #include "controls_test_plugins.h"
 #include "mock_panic.h"
+#include "support/freeze_count.h"
 #include "support/tree_of.h"
 
 #include "instruments/classic/cable_codec.h"
@@ -476,7 +477,11 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 		return std::unexpected("has no song");
 	}
 	deluge::test::clear_freeze();
-	serialization::Value encoded = encode_song(*a, kWriter, deluge::project::test::test_plugins());
+	// A freeze here is the probe's own finding, reported below as the encode's failure.
+	serialization::Value encoded = [&] {
+		const deluge::test::ExpectFreeze expected;
+		return encode_song(*a, kWriter, deluge::project::test::test_plugins());
+	}();
 	if (!deluge::test::last_freeze().empty()) {
 		// E466: an element the encode built holds a key twice.
 		return std::unexpected("its encode froze with " + deluge::test::last_freeze());

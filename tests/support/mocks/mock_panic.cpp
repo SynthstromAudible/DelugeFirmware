@@ -2,6 +2,8 @@
 // not terminal, so a spec can check which code an impossible state froze with.
 #include "mock_panic.h"
 
+#include "../freeze_count.h"
+
 #include "base/panic.h"
 #include <cstdint>
 #include <string>
@@ -21,6 +23,7 @@ void clear_freeze() {
 
 extern "C" void freezeWithError(char const* errmsg) {
 	last = errmsg;
+	deluge::test::note_freeze(errmsg);
 }
 
 extern "C" void fault_handler_print_freeze_pointers(uint32_t, uint32_t) {

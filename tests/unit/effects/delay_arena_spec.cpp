@@ -23,6 +23,7 @@
 #include "effects/delay_arena.h"
 
 #include "mock_panic.h"
+#include "support/freeze_count.h"
 
 #include <array>
 #include <cstddef>
@@ -343,6 +344,7 @@ describe delay_arena("the delay's arena", ${
 	});
 	it("freezes on counting out an owner it never counted in", _ {
 		fresh_memory();
+		const deluge::test::ExpectFreeze expected;
 		deluge::test::clear_freeze();
 		DelayArena arena{kMemory};
 		maintain(arena, -1);
@@ -351,6 +353,7 @@ describe delay_arena("the delay's arena", ${
 	});
 	it("freezes on giving back storage it never handed out", _ {
 		fresh_memory();
+		const deluge::test::ExpectFreeze expected;
 		deluge::test::clear_freeze();
 		DelayArena arena{kMemory};
 		maintain(arena, +1);

@@ -53,6 +53,7 @@
 #include "processing/engines/audio_engine.h"
 #include "support/song_fixture.h"
 
+#include "support/freeze_count.h"
 #include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/style.h"
 #include "unit/ui/gfx/support/pbm.h"
@@ -131,7 +132,7 @@ struct SpyDisplay final : deluge::hid::Display {
 	void popupText(char const*, PopupType) override {}
 	void popupTextTemporary(char const*, PopupType) override {}
 	void cancelPopup() override {}
-	void freezeWithError(char const*) override {}
+	void freezeWithError(char const* text) override { deluge::test::note_freeze(text); }
 	void displayError(Error) override {}
 	void removeWorkingAnimation() override {}
 	void displayLoadingAnimationText(char const*, bool, bool) override {}

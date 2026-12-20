@@ -37,6 +37,7 @@
 #include <string>
 #include <variant>
 #include "mock_panic.h"
+#include "support/freeze_count.h"
 
 #include <cppspec.hpp>
 
@@ -198,6 +199,7 @@ describe pages("the pages a press moves between, from the published records and 
 	it("freezes on a chain with no view reading", _{
 		ui::controls::PageSources bare = kSources;
 		bare.chain_view = nullptr;
+		const deluge::test::ExpectFreeze expected;
 		test::clear_freeze();
 		(void)ui::controls::current_page(song_in_mode(1), kSong, bare);
 		expect(test::last_freeze()).to_equal(std::string{"E-chainview"});

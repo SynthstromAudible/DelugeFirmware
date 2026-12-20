@@ -1,4 +1,5 @@
 #include "mock_display.h"
+#include "../freeze_count.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "hid/display/display.h"
@@ -26,7 +27,10 @@ public:
 	void popupTextTemporary(char const* /*text*/, PopupType /*type*/) override {}
 
 	void cancelPopup() override {}
-	void freezeWithError(char const* text) override { std::cout << text << std::endl; }
+	void freezeWithError(char const* text) override {
+		std::cout << text << std::endl;
+		deluge::test::note_freeze(text);
+	}
 	void displayError(Error error) override { deluge::test::lastDisplayedError = error; }
 
 	void removeWorkingAnimation() override {}

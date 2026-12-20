@@ -1,5 +1,6 @@
 
 #include "mock_panic.h"
+#include "support/freeze_count.h"
 
 #include <cstdint>
 #include <optional>
@@ -31,6 +32,7 @@ describe pitch_class_set("PitchClassSet and the octave helpers", ${
 
 	it("reads a known degree with at, and freezes past the count", _ {
 		const PitchClassSet set{0, 4, 7};
+		const deluge::test::ExpectFreeze expected;
 		deluge::test::clear_freeze();
 		expect(static_cast<int>(set.at(2))).to_equal(7);
 		expect(deluge::test::last_freeze()).to_equal(std::string{});
@@ -41,6 +43,7 @@ describe pitch_class_set("PitchClassSet and the octave helpers", ${
 
 	it("freezes on a class outside the octave", _ {
 		PitchClassSet set;
+		const deluge::test::ExpectFreeze expected;
 		deluge::test::clear_freeze();
 		set.add(12);
 		expect(deluge::test::last_freeze()).to_equal(std::string{"PC01"});
