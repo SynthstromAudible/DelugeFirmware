@@ -14,6 +14,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -357,6 +358,9 @@ void ArrangerScene::end_held_track() {
 	const project::TrackId track = held_track_->track;
 	held_track_.reset();
 	after_hold(false);
+	if (bind::TrackEdits* edits = ports_ != nullptr ? ports_->track_edits : nullptr) {
+		edits->end_track_moves(track); // the next hold's moves are a step of their own
+	}
 	if (bind::TrackAudition* audition = ports_ != nullptr ? ports_->track_audition : nullptr) {
 		audition->end_audition(track);
 	}

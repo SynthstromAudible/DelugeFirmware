@@ -417,7 +417,7 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
 	});
 
-	it("moves a track up the song's order with +1, and wipes the history as main does", _ {
+	it("moves a track up the song's order with +1, keeping the history: the move a step above the older one", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
 		setRootUILowLevel(&arrangerView);
 		const auto kit = ar::track(1);
@@ -426,9 +426,16 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		    ar::bar());
 		expect(made.has_value()).to_equal(true);
 		expect(ar::undo_depth()).to_equal(1);
+		const Action* const older = actionLogger.firstAction[BEFORE];
 		expect(deluge::gui::shell_host::track_edits().move_track(kit, 1)).to_equal(true);
 		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
-		expect(ar::undo_depth()).to_equal(0);
+		expect(ar::undo_depth()).to_equal(2);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		if (actionLogger.firstAction[BEFORE] == nullptr || actionLogger.firstAction[BEFORE]->nextAction == nullptr) {
+			return;
+		}
+		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::TRACK_EDIT);
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(older);
 		nullifyUIs();
 	});
 

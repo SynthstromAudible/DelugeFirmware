@@ -43,6 +43,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/topology/topology.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -789,8 +790,9 @@ std::vector<LedgerCase> cases() {
 	                             kit_moved(true, 4, 6, "last=1/384/0", "last=2/384/0")});
 	fix("qa9_track_deleted_below", {kit_moved(false, 7, 10, "last=2/384/0", "last=1/384/0"),
 	                                kit_moved(true, 7, 10, "last=2/384/0", "last=1/384/0")});
-	// A new track and a track delete are undo steps of their own (TRACK_EDIT, 33) where legacy's history had none or
-	// was cleared: legacy's count after them is short by the steps it never kept. A convert still clears it. P5-5 2b.
+	// A new track, a track delete and a held track's moves are undo steps of their own (TRACK_EDIT, 33) where legacy's
+	// history had none or was cleared: legacy's count after them is short by the steps it never kept. A convert still
+	// clears it. P5-5 2b.
 	const auto track_step = [&](std::string_view name,
 	                            std::vector<std::tuple<size_t, size_t, std::string, std::string>> spans) {
 		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
@@ -820,6 +822,8 @@ std::vector<LedgerCase> cases() {
 	                                       {7, 10, none, "undo=3 last=33"},
 	                                       {10, 12, "undo=1 last=16", "undo=4 last=16"},
 	                                       {12, 0, "undo=2 last=16", "undo=5 last=16"}});
+	track_step("move_track", {{4, 0, none, made}}); // the two turns up refused: the track is already last
+	track_step("move_track_fast_turn", {{2, 0, none, made}});
 	return out;
 }
 
@@ -961,6 +965,30 @@ std::vector<LedgerCase> walks() {
 	};
 	out[7].fixes = fast_turn(false);
 	std::ranges::copy(fast_turn(true), std::back_inserter(out[7].fixes));
+	// Seeds 8 and 11: a held track's moves are an undo step (TRACK_EDIT, 33) where legacy cleared the history; seed
+	// 11's ten older steps stay beneath it, so its later counts are eleven above legacy's. P5-5 2b.
+	const auto moved = [](LedgerCase& lc, size_t from, size_t to, std::string was, std::string now) {
+		for (const bool playing : {false, true}) {
+			const size_t end = to != 0 ? to : lc.c.steps.size() + 1; // 0: to the last frame
+			lc.fixes.push_back(
+			    Fix{.q = "P5-5 2b", .playing = playing, .from = from, .to = end, .was = was, .now = now});
+		}
+	};
+	const std::string cleared = "undo=0 last=-";
+	moved(out[7], 190, 194, cleared, "undo=1 last=33"); // to SELECT's channel step on the held MIDI track, which clears
+	moved(out[10], 141, 166, cleared, "undo=11 last=33");
+	moved(out[10], 166, 172, "undo=1 last=17", "undo=12 last=17");
+	moved(out[10], 172, 180, "undo=2 last=8", "undo=13 last=8");
+	moved(out[10], 180, 0, "undo=3 last=16", "undo=14 last=16");
+	return out;
+}
+
+/// @return The topology's track ids, in the song's order.
+std::vector<uint32_t> track_ids() {
+	std::vector<uint32_t> out;
+	for (const deluge::project::Track& track : currentSong->project.topology.tracks()) {
+		out.push_back(std::to_underlying(track.id));
+	}
 	return out;
 }
 
@@ -1434,6 +1462,35 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			expect(scene.claims_live_pad(0, y)).to_equal(false);
 			expect(scene.claims_live_pad(15, y)).to_equal(false);
 		}
+	});
+
+	it("makes a held track's moves one undo step, and a second hold of it a step of its own", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.enter();
+		const deluge::project::TrackId held = ar::track(1);
+		uint32_t at = diff::kFirstFrameMs;
+		const auto hold_and_turn = [&](int8_t detents) {
+			for (const diff::Step& step : Steps{}.down(kAudition, 1).turn(EncoderRole::Vertical, detents).s) {
+				side.feed(step, ++at);
+				(void)side.frame(at += 10);
+			}
+			// The rows scrolled with the track, so it is still under the finger: the pad let go is the one pressed
+			for (const diff::Step& step : Steps{}.up(kAudition, 1).s) {
+				side.feed(step, ++at);
+				(void)side.frame(at += 10);
+			}
+		};
+		hold_and_turn(2);
+		const std::vector<uint32_t> first = track_ids();
+		hold_and_turn(1);
+		expect(std::to_underlying(ar::track(4))).to_equal(std::to_underlying(held)); // moved two places, then one
+		expect(ar::undo_depth()).to_equal(2);
+		pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
+		playbackHandler.slowRoutine();
+		(void)side.frame(at += 10);
+		expect(ar::undo_depth()).to_equal(1);
+		expect(track_ids()).to_equal(first);
 	});
 
 	it("refuses a MIDI undo while an instance is held, and takes one once let go", _ {

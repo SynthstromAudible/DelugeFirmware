@@ -391,6 +391,9 @@ Result ArrangerScene::vertical_turn(int8_t offset, const UiContext& ctx) {
 	}
 	nav.y_scroll += offset;
 	ports_->arrangement_scroll->set_navigation(nav);
+	if (held_track_) {
+		ports_->track_edits->track_moves_scrolled(held_track_->track); // its step keeps the scroll for a redo
+	}
 	refresh_rows();
 	return repaint();
 }

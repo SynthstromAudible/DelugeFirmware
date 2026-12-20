@@ -77,6 +77,40 @@ private:
 	project::TrackId id_;
 };
 
+/// @brief Moves a track one place through the song's order, the list following it. Its undo is the version of the order
+///        it replaced.
+class MoveTrack final : public ReversibleEdit {
+public:
+	/// @param track     The track to move.
+	/// @param direction +1 for the next place in the song's order, -1 for the previous.
+	MoveTrack(project::TrackId track, int8_t direction) : track_{track}, direction_{direction} {}
+
+	/// @return No inverse (its undo is versions), with nothing written at either end of the order; Error::BUG, with
+	///         nothing written, for no such track or a @p direction other than +1 or -1.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::TrackId track_;
+	int8_t direction_;
+};
+
+/// @return The run of @p track's moves while it is held: one step, which its release closes.
+[[nodiscard]] constexpr RunKey track_order_run(project::TrackId track) {
+	return RunKey{.key = MergeKey::TrackOrder, .scope = std::to_underlying(track)};
+}
+
+/// @return The step a held track's moves open, or join while it holds their run; with none to open (a menu up), the
+///         history breaks, as a track gesture's does.
+[[nodiscard]] constexpr StepOpening track_order_step(project::TrackId track) {
+	return StepOpening{.type = kTrackStep.type,
+	                   .addition = ActionAddition::ALLOWED,
+	                   .break_history_without_step = true,
+	                   .join_same_scope_only = true,
+	                   .run = track_order_run(track)};
+}
+
 /// @brief [interaction] Puts @p output, made or woken for a new track, in @p song's pool for a CreateTrack to list: its
 ///        id first (a new one when it has none, or one another output's record holds); one already parked keeps its
 ///        place and its id.

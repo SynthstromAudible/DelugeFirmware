@@ -27,6 +27,7 @@
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
 #include "storage/document_format.h"
@@ -40,9 +41,11 @@
 #include "support/session_song.h"
 #include "support/song_load.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -151,6 +154,38 @@ Output* made_track() {
 	Output* made = create_at(2);
 	actionLogger.deleteAllLogs();
 	return made;
+}
+
+/// @return The topology's track ids, in the song's order.
+std::vector<uint32_t> order() {
+	std::vector<uint32_t> out;
+	for (const deluge::project::Track& track : currentSong->project.topology.tracks()) {
+		out.push_back(std::to_underlying(track.id));
+	}
+	return out;
+}
+
+/// @brief @p track held and turned @p turns detents of @p direction, as the arranger moves a held track: a place a
+///        detent while it can move, the rows scrolling as far as it moved, then let go.
+/// @return How many places it moved.
+int32_t hold_and_turn(TrackId track, int8_t direction, int32_t turns) {
+	deluge::ui::scenes::bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+	int32_t moved = 0;
+	for (int32_t turn = 0; turn < turns && tracks.move_track(track, direction); ++turn) {
+		currentSong->persistentView.arrangementYScroll += direction;
+		tracks.track_moves_scrolled(track);
+		++moved;
+	}
+	tracks.end_track_moves(track);
+	return moved;
+}
+
+/// @return @p ids with the one at @p from moved to @p to.
+std::vector<uint32_t> moved(std::vector<uint32_t> ids, std::size_t from, std::size_t to) {
+	const uint32_t id = ids[from];
+	ids.erase(ids.begin() + static_cast<std::ptrdiff_t>(from));
+	ids.insert(ids.begin() + static_cast<std::ptrdiff_t>(to), id);
+	return ids;
 }
 
 /// @return The arranger's delete of @p output's track went through.
@@ -298,6 +333,78 @@ describe track_undo("a new track, an undo step", $ {
 		expect(scroll).to_equal(kept);
 		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
 		expect(scroll).to_equal(left);
+	});
+
+	it("undoes a held track moved up the order three detents in one step, stopping at the end", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const std::vector<uint32_t> before = order();
+		const std::size_t last = before.size() - 1;
+		expect(hold_and_turn(ar::track(static_cast<int32_t>(last - 2)), 1, 3)).to_equal(2);
+		const std::vector<uint32_t> after = moved(before, last - 2, last);
+		expect(order()).to_equal(after);
+		expect(ids(*currentSong)).to_equal(after);
+		expect(ar::undo_depth()).to_equal(1);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true);
+		expect(order()).to_equal(before);
+		expect(ids(*currentSong)).to_equal(before);
+	});
+
+	it("redoes the held track's moves", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const std::vector<uint32_t> before = order();
+		const std::size_t last = before.size() - 1;
+		expect(hold_and_turn(ar::track(static_cast<int32_t>(last - 2)), 1, 3)).to_equal(2);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true);
+		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
+		const std::vector<uint32_t> after = moved(before, last - 2, last);
+		expect(order()).to_equal(after);
+		expect(ids(*currentSong)).to_equal(after);
+	});
+
+	it("makes a second hold of the same track a step of its own", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const TrackId held = ar::track(1);
+		expect(hold_and_turn(held, 1, 1)).to_equal(1);
+		const std::vector<uint32_t> first = order();
+		expect(hold_and_turn(held, 1, 1)).to_equal(1);
+		expect(ar::undo_depth()).to_equal(2);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(first);
+		expect(ids(*currentSong)).to_equal(first);
+	});
+
+	it("brings the arrangement's scroll back on undo, and the turns' scroll on redo", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		int32_t& scroll = currentSong->persistentView.arrangementYScroll;
+		const int32_t before = scroll;
+		expect(hold_and_turn(ar::track(1), 1, 3)).to_equal(3);
+		const int32_t after = scroll;
+		expect(after).to_equal(before + 3);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true); // BACK: the view goes back too
+		expect(scroll).to_equal(before);
+		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
+		expect(scroll).to_equal(after);
+	});
+
+	it("keeps an older step through a move: undoing both takes the new track away and the order back", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const std::vector<uint32_t> before = order();
+		Output* made = create_at(2);
+		expect(made).not_().to_be_null();
+		if (made == nullptr) {
+			return;
+		}
+		expect(hold_and_turn(TrackId{made->id().value_or(0)}, 1, 1)).to_equal(1);
+		expect(ar::undo_depth()).to_equal(2);
+		expect(undo()).to_equal(true);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(before);
+		expect(ids(*currentSong)).to_equal(before);
 	});
 
 	it("undoes an arranger track delete and the track is back at its place", _ {

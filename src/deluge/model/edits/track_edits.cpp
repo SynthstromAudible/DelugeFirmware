@@ -25,6 +25,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
+#include "model/song/track_reconciler.h"
 #include "model/topology/track_table.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -68,6 +69,23 @@ std::expected<Inverse, Error> DeleteTrack::apply(Context& ctx) {
 		ctx.song.releaseFromList(*output, true);         // a kit's rows its own, read while its track is there
 		ctx.model.topology.remove_track(id_);
 	}
+	return Inverse{};
+}
+
+std::expected<Inverse, Error> MoveTrack::apply(Context& ctx) {
+	project::Topology& topology = ctx.model.topology;
+	const auto tracks = topology.tracks();
+	const auto at = std::ranges::find(tracks, track_, &project::Track::id);
+	if (at == tracks.end() || (direction_ != 1 && direction_ != -1)) {
+		return std::unexpected(Error::BUG);
+	}
+	const std::ptrdiff_t place = std::distance(tracks.begin(), at) + direction_;
+	if (place < 0 || place >= std::ssize(tracks)) {
+		return Inverse{}; // at the end of the order: nothing moves
+	}
+	model::RecordOperation operation{ctx.song}; // the list follows the order inside this Edit's frame
+	topology.move_track(track_, static_cast<std::size_t>(place));
+	model::reconcile_tracks(ctx.song);
 	return Inverse{};
 }
 
