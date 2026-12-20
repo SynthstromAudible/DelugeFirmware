@@ -322,7 +322,7 @@ describe physical_part(
 		        stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.modal_ratio_recomputes).to_equal(2u);
 		        const engine::ModalCoeffs fresh =
-		            engine::modal_coeffs<false>(Resonator::DRUM, drum.setup.increment, 0.1f, 1.f, 0.f, 0.f);
+		            engine::modal_coeffs(Resonator::DRUM, drum.setup.increment, 0.1f, 1.f, 0.f, 0.f, false);
 		        const std::array<float, 8> want = unpack(fresh.minus_a2);
 		        const auto& saved = drum.state.coefficients.payload.modal;
 		        for (size_t i = 0; i < 8; i++) {

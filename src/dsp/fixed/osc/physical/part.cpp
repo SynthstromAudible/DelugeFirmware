@@ -219,13 +219,15 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 ///   nothing. The pitch moves far more often than these.
 /// - The recurrence, a1 and −a2, keyed on the family, @p increment, the damping (clamped to 1e-12 to 1) and the held
 ///   structure.
-/// - The input weights b, only with kInput. Keyed on the position and bandwidth, each held to at least 0, and
-///   recomputed whenever the recurrence is. A recurrence recomputed without kInput marks the weights stale.
+/// - The input weights b, only if @p excited: the modes are being struck this block. Keyed on the position and
+///   bandwidth, each held to at least 0, and recomputed whenever the recurrence is. A recurrence recomputed while not
+///   excited marks the weights stale.
 ///
-/// If the source's cache last held string coefficients, it's reset first. Without kInput, the b returned is 0.
-template <bool kInput>
+/// If the source's cache last held string coefficients, it's reset first. While not excited, the b returned is 0, and
+/// @p position and @p bandwidth aren't read.
 [[gnu::noinline]] ModalCoeffs cached_modal_coeffs(SourceState& source, Resonator family, uint32_t increment,
-                                                  float damping, float structure, float position, float bandwidth) {
+                                                  float damping, float structure, float position, float bandwidth,
+                                                  bool excited) {
 	CoefficientCache& cache = source.coefficients;
 	if (cache.kind != CoefficientCache::Kind::MODAL) {
 		cache.payload.modal = {};
@@ -261,9 +263,8 @@ template <bool kInput>
 		                                         Argon<float>::Load(&saved.ratios[4])};
 		const std::array<Argon<float>, 2> factors{Argon<float>::Load(&saved.factors[0]),
 		                                          Argon<float>::Load(&saved.factors[4])};
-		ModalCoeffs computed =
-		    modal_coeffs<kInput>(family, ratios, factors, increment, effective_damping, effective_structure,
-		                         kInput ? effective_position : 0.f, kInput ? effective_bandwidth : 0.f);
+		ModalCoeffs computed = modal_coeffs(family, ratios, factors, increment, effective_damping, effective_structure,
+		                                    effective_position, effective_bandwidth, excited);
 		for (size_t h = 0; h < 2; h++) {
 			computed.a1[h].StoreTo(&saved.a1[4 * h]);
 			computed.minus_a2[h].StoreTo(&saved.minus_a2[4 * h]);
@@ -275,7 +276,7 @@ template <bool kInput>
 		saved.recurrence_valid = true;
 		saved.weights_valid = false;
 		PHYSICAL_COUNT(modal_recurrence_recomputes);
-		if constexpr (kInput) {
+		if (excited) {
 			for (size_t h = 0; h < 2; h++) {
 				computed.b[h].StoreTo(&saved.b[4 * h]);
 			}
@@ -287,7 +288,7 @@ template <bool kInput>
 	}
 	else {
 		PHYSICAL_COUNT(modal_recurrence_hits);
-		if constexpr (kInput) {
+		if (excited) {
 			if (!saved.weights_valid || !same_bits(saved.position, effective_position)
 			    || !same_bits(saved.bandwidth, effective_bandwidth)) {
 				const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
@@ -314,37 +315,23 @@ template <bool kInput>
 	for (size_t h = 0; h < 2; h++) {
 		result.a1[h] = Argon<float>::Load(&saved.a1[4 * h]);
 		result.minus_a2[h] = Argon<float>::Load(&saved.minus_a2[4 * h]);
-		if constexpr (kInput) {
+		if (excited) {
 			result.b[h] = Argon<float>::Load(&saved.b[4 * h]);
 		}
 	}
 	return result;
 }
 
-/// The exciter's block, from @p excitation, into @p out as it is (no resonator)
-template <bool kAdd>
+/// The exciter's block, from @p excitation, added into @p out as it is (no resonator)
 [[gnu::noinline]] void write_excitation(int32_t* out, int32_t n, const float* excitation) {
 	for (int32_t i = 0; i < n; i += 4) {
-		Argon<int32_t> sample = Argon<float>::Load(excitation + i).ConvertTo<int32_t, 31>();
-		if constexpr (kAdd) {
-			sample = Argon<int32_t>::Load(out + i).AddSaturate(sample);
-		}
-		sample.StoreTo(out + i);
-	}
-}
-
-/// Call @p f.template operator()<kInput, kAdd>() for the two flags
-template <class F>
-[[gnu::always_inline]] inline void with_flags(bool input, bool add, F&& f) {
-	if (input) {
-		add ? f.template operator()<true, true>() : f.template operator()<true, false>();
-	}
-	else {
-		add ? f.template operator()<false, true>() : f.template operator()<false, false>();
+		const Argon<int32_t> sample = Argon<float>::Load(excitation + i).ConvertTo<int32_t, 31>();
+		Argon<int32_t>::Load(out + i).AddSaturate(sample).StoreTo(out + i);
 	}
 }
 
 /// Prepare the string's comb history and cancellation for this block, then return whether the input was combed.
+/// @p excitation holds the exciter's block if @p excited, and zeros if not (render_source()).
 [[gnu::always_inline]] inline bool prepare_string_comb(float* excitation, int32_t n, const StringCoeffs& coeffs,
                                                        float bandwidth, float position, bool excited, float* line,
                                                        StringState& string) {
@@ -353,11 +340,7 @@ template <class F>
 	const bool combed = delay != 0 && (feeding || string.comb.left > 0);
 	if (combed) {
 		const int32_t rounded = (n + 7) & ~7; // as far as render_string_wide() reads
-		if (!excited) {
-			std::fill_n(excitation, rounded, 0.f);
-		}
-		const float dc =
-		    excited ? cancel_dc<true>(excitation, n, coeffs, string) : cancel_dc<false>(excitation, n, coeffs, string);
+		const float dc = cancel_dc(excitation, n, coeffs, string, excited);
 		const Argon<float> dc_vector{dc};
 		for (int32_t i = 0; i < rounded; i += 4) {
 			(Argon<float>::Load(excitation + i) + dc_vector).StoreTo(excitation + i);
@@ -667,42 +650,11 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	return wholes + 1;
 }
 
-/// A string's eight-wide loop (string.h's render_string_wide()) for its options. A stiff loop always glides: with no
-/// glide it's passed its taps as both ends, and they step by exactly 0.
-///
-/// It calls each loop directly rather than through a table of pointers. Taking a loop's address stops the compiler
-/// specialising it for its call. The plain ringing loop measured 43 cycles a pass through a table, against 41 called
-/// directly.
-[[gnu::always_inline]] inline float render_wide(bool input, bool add, Stiffness stiffness, bool glide, int32_t* out,
-                                                int32_t n, const float* excitation, const StringCoeffs& to,
-                                                const StringCoeffs& from, float* line, StringState& state,
-                                                bool cancels_dc) {
-	float level = 0.f;
-	with_flags(input, add, [&]<bool kInput, bool kAdd>() {
-		switch (stiffness) {
-		case Stiffness::NONE:
-			level = glide ? render_string_wide<kInput, kAdd, Stiffness::NONE, true>(out, n, excitation, to, from, line,
-			                                                                        state, cancels_dc)
-			              : render_string_wide<kInput, kAdd, Stiffness::NONE, false>(out, n, excitation, to, from, line,
-			                                                                         state, cancels_dc);
-			break;
-		case Stiffness::ONE:
-			level = render_string_wide<kInput, kAdd, Stiffness::ONE, true>(out, n, excitation, to, from, line, state,
-			                                                               cancels_dc);
-			break;
-		case Stiffness::TWO:
-			level = render_string_wide<kInput, kAdd, Stiffness::TWO, true>(out, n, excitation, to, from, line, state,
-			                                                               cancels_dc);
-			break;
-		}
-	});
-	return level;
-}
-
 /// An exciter's block, as its resonator takes it
 struct Excitation {
-	float* samples; ///< The part's scratch block
-	bool written;   ///< Whether the exciter wrote into it this block
+	/// The part's scratch block. A resonator is passed zeros in it when the exciter wrote nothing (render_source())
+	float* samples;
+	bool written; ///< Whether the exciter wrote into it this block
 	/// How many of the note's harmonics the exciter reaches. Set whenever the exciter ran this block, written or not,
 	/// and 0 when it didn't run
 	float bandwidth;
@@ -742,14 +694,14 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	return block;
 }
 
-/// Render a string resonator's block into @p out, driven by @p excitation, adding to @p out if @p add.
+/// Render a string resonator's block, driven by @p excitation, added into @p out.
 ///
 /// The string is pulled sharp by how loud it is, and its taps glide from the last block's to this block's. What goes in
 /// is combed for where it's struck along the string. The block's level says when the string has gone quiet. While its
 /// energy is followed, that energy sets its stretch for the next block.
 ///
 /// @param excitation The exciter's block. Its bandwidth sets the comb's make-up. The comb writes into its samples.
-[[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add,
+[[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup,
                                             const Excitation& excitation) {
 	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
@@ -804,24 +756,21 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	}
 	// Its peak says when it's quiet
 	float loudest = 0.f;
-	// Through one allpass, both, or none, as its coefficients have them (stiff_loop())
-	const Stiffness allpasses = string_stiffness(coeffs);
 	// One run of the block, its taps stepping from from's to to's
-	const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from,
-	                      bool glide) {
+	const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from) {
 		return to.period >= kMinWideStringPeriod
-		           ? render_wide(input, add, allpasses, glide, out + offset, length, excitation.samples + offset, to,
-		                         from, setup.line, string, !combed)
-		           : render_string_narrow(out + offset, length, input ? excitation.samples + offset : nullptr, add, to,
-		                                  from, setup.line, string, !combed);
+		           ? render_string_wide(out + offset, length, excitation.samples + offset, to, from, setup.line, string,
+		                                excitation.written, !combed)
+		           : render_string_narrow(out + offset, length, excitation.samples + offset, to, from, setup.line,
+		                                  string, excitation.written, !combed);
 	};
 	if (glides == 0) {
 		// No glide: its taps at both ends, so they step by exactly 0
-		loudest = play(0, n, coeffs, coeffs, false);
+		loudest = play(0, n, coeffs, coeffs);
 	}
 	for (uint32_t r = 0; r < glides; r++) {
 		const StringRun& run = runs[r];
-		loudest = std::max(loudest, play(run.start, run.length, run.to, run.from, true));
+		loudest = std::max(loudest, play(run.start, run.length, run.to, run.from));
 	}
 	// Its samples, all clean, and everything else n further back
 	string.clean = std::min<uint32_t>(string.clean + static_cast<uint32_t>(n), kStringLength);
@@ -838,14 +787,14 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	}
 }
 
-/// Render a modal resonator's block, a bar, bell or drum, into @p out, adding to @p out if @p add.
+/// Render a modal resonator's block, a bar, bell or drum, added into @p out.
 ///
 /// A drum's modes are pulled sharp by how loud they ring. A bar's and a bell's never are, nor any driven by noise
-/// (pitch_drop()). The modes' coefficients come from the source's cache. The excitation goes in only if the exciter
-/// wrote it. The block's level says when the modes have gone quiet.
+/// (pitch_drop()). The modes' coefficients come from the source's cache. The block's level says when the modes have
+/// gone quiet.
 ///
 /// @param excitation The exciter's block. Its bandwidth sets the modes' input weights.
-[[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add,
+[[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup,
                                            const Excitation& excitation) {
 	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
@@ -853,49 +802,46 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	const float depth = pitch_drop(setup.resonator, setup.exciter);
 	const uint32_t at_rest = analog::ratio_increment(setup.increment, setup.ratio);
 	const uint32_t increment = stretched_increment(at_rest, depth, resonator);
-	float loudest = 0.f;
-	with_flags(excitation.written, add, [&]<bool kInput, bool kAdd>() {
-		const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
-		    state, setup.resonator, increment, params.colour, params.shape,
-		    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? excitation.bandwidth : 0.f);
-		loudest = render_modal<kInput, kAdd>(out, n, excitation.samples, coeffs, resonator.modal);
-		if (depth > 0.f) {
-			modal_stretch(coeffs, resonator, depth, at_rest);
-		}
-	});
+	const ModalCoeffs coeffs =
+	    cached_modal_coeffs(state, setup.resonator, increment, params.colour, params.shape,
+	                        strike_position(setup.exciter_params.shape), excitation.bandwidth, excitation.written);
+	const float loudest = render_modal(out, n, excitation.samples, coeffs, resonator.modal);
+	if (depth > 0.f) {
+		modal_stretch(coeffs, resonator, depth, at_rest);
+	}
 	measure(resonator, loudest, excitation.written, n);
 }
 
-/// Render a source's block into @p out, adding to @p out if @p add, and return whether it wrote anything.
+/// Render a source's block, added into @p out.
 ///
 /// A string with no delay line stays silent. Otherwise the exciter runs first, into the scratch block. A resonator
 /// with nothing coming in that has died away is skipped. Anything else goes through the source's resonator, or
-/// straight out with no resonator.
-bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch) {
+/// straight out with no resonator. A resonator's loop always takes a block in, so one whose exciter wrote nothing is
+/// passed zeros.
+void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& scratch) {
 	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
-		return false;
+		return;
 	}
 	const Excitation excitation = render_exciter_block(setup, n, scratch.excitation.data());
-	if (!excitation.written && setup.state->resonator.quiet) {
-		return false; // nothing coming in, nothing left ringing
+	if (!excitation.written) {
+		if (setup.resonator == Resonator::OFF || setup.state->resonator.quiet) {
+			return; // nothing coming in, nothing left ringing
+		}
+		std::fill_n(excitation.samples, (n + 7) & ~7, 0.f); // as far as the loops read
 	}
 	switch (setup.resonator) {
 	case Resonator::OFF:
-		if (!excitation.written) {
-			return false;
-		}
-		add ? write_excitation<true>(out, n, excitation.samples) : write_excitation<false>(out, n, excitation.samples);
-		return true;
+		write_excitation(out, n, excitation.samples);
+		break;
 	case Resonator::STRING:
-		render_string_source(out, n, setup, add, excitation);
-		return true;
+		render_string_source(out, n, setup, excitation);
+		break;
 	case Resonator::BAR:
 	case Resonator::BELL:
 	case Resonator::DRUM:
-		render_modal_source(out, n, setup, add, excitation);
-		return true;
+		render_modal_source(out, n, setup, excitation);
+		break;
 	}
-	return false;
 }
 
 } // namespace physical_part_internal
@@ -915,17 +861,15 @@ void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, O
 	using namespace physical_part_internal;
 	const auto n = static_cast<int32_t>(out.size());
 	int32_t* raw = raw_view(out).data();
-	bool add = output == Output::ADD; // the first source to write overwrites, unless the output's to be added to
+	// Every source adds to what's there, so the same loops serve both outputs
+	if (output != Output::ADD) {
+		std::fill_n(raw, n, 0);
+	}
 	for (const SourceSetup* setup : sources) {
 		if (setup == nullptr || setup->state == nullptr || setup->increment == 0) {
 			continue;
 		}
-		if (render_source(raw, n, *setup, add, scratch)) {
-			add = true;
-		}
-	}
-	if (!add) {
-		std::fill_n(raw, n, 0); // nothing sounding, and the output's to be overwritten
+		render_source(raw, n, *setup, scratch);
 	}
 }
 

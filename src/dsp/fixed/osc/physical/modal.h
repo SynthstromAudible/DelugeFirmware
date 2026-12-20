@@ -50,7 +50,7 @@ namespace deluge::dsp::fixed::physical {
 struct ModalCoeffs {
 	std::array<Argon<float>, 2> a1;
 	std::array<Argon<float>, 2> minus_a2;
-	std::array<Argon<float>, 2> b{Argon<float>{0.f}, Argon<float>{0.f}}; ///< Read only by the input specialization
+	std::array<Argon<float>, 2> b{Argon<float>{0.f}, Argon<float>{0.f}}; ///< The input's; 0 while they aren't struck
 };
 
 namespace modal_internal {
@@ -731,53 +731,56 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 /// @param bandwidth How many of the note's harmonics the excitation reaches. 0 if there's no excitation this block,
 ///   and then the weights go unused.
 ///
-/// It works out each half's recurrence by modal_recurrence(). With kInput it then works out the input coefficients from
+/// @param excited Whether the modes are struck this block. If not, the input coefficients b are left at 0, and
+///   @p position and @p bandwidth aren't read.
+///
+/// It works out each half's recurrence by modal_recurrence(). If excited it then works out the input coefficients from
 /// the recurrence's sin ω by modal_input_coeffs(), which weights the modes by the position and makes up their level.
 ///
 /// Works out the coefficients once per block, each block just continues with the decaying sine wave filters
-template <bool kInput>
-[[gnu::always_inline]] inline ModalCoeffs
-modal_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, const std::array<Argon<float>, 2>& factors,
-             uint32_t increment, float damping, float structure, float position, float bandwidth) {
+[[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios,
+                                                       const std::array<Argon<float>, 2>& factors, uint32_t increment,
+                                                       float damping, float structure, float position, float bandwidth,
+                                                       bool excited) {
 	using namespace modal_internal;
 	// A mode's half angle ω/2 per unit ratio, and its decay exponent per sample
 	const float half_angle = modal_half_angle(increment);
 	const float rate = decay_rate(damping);
 	ModalCoeffs coeffs;
-	[[maybe_unused]] std::array<Argon<float>, 2> sine;
+	std::array<Argon<float>, 2> sine;
 	for (size_t h = 0; h < 2; h++) {
 		const Recurrence recurrence = modal_recurrence(ratios[h], factors[h], half_angle, rate);
 		coeffs.a1[h] = recurrence.a1;
 		coeffs.minus_a2[h] = recurrence.minus_a2;
-		if constexpr (kInput) {
-			sine[h] = recurrence.sine; // for b, which only an input needs
-		}
+		sine[h] = recurrence.sine; // for b
 	}
-	if constexpr (kInput) {
+	if (excited) {
 		coeffs.b = modal_input_coeffs(family, ratios, sine, structure, position, bandwidth);
 	}
 	return coeffs;
 }
 
 /// The same, working out the ratios and their decay factors from the structure first
-template <bool kInput>
 [[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, uint32_t increment, float damping,
-                                                       float structure, float position, float bandwidth) {
+                                                       float structure, float position, float bandwidth, bool excited) {
 	const ModeBends bends = modal_internal::family_bends(family, structure);
 	const std::array<Argon<float>, 2> ratios = modal_internal::modal_ratios(family, bends);
-	return modal_coeffs<kInput>(family, ratios, modal_internal::modal_decays(family, bends, ratios), increment, damping,
-	                            structure, position, bandwidth);
+	return modal_coeffs(family, ratios, modal_internal::modal_decays(family, bends, ratios), increment, damping,
+	                    structure, position, bandwidth, excited);
 }
 
-/// The modes, @p n samples into @p out (Q31), with @p input (floats, gain applied, if kInput) striking them. Returns
-/// the loudest output sample, full scale 1.
+/// The modes, @p n samples added into @p out (Q31), with @p input (floats, gain applied) striking them. Returns the
+/// loudest output sample, full scale 1.
+///
+/// Every block plays through the one loop, so the modes cost the same struck or ringing. It always adds to @p out,
+/// which a caller with nothing there yet clears first. It always takes @p input in: with no excitation the caller
+/// passes zeros, and then @p coeffs' b can be anything finite.
 ///
 /// A sample at a time: each half's chain waits on its multiply-accumulate every sample, so the two halves interleave.
 /// (Two samples at a time from the two before, which halves the waits, measured slower: its extra coefficients don't
 /// fit in NEON's registers alongside the state, and come back from memory every loop)
-template <bool kInput, bool kAdd>
-[[gnu::noinline]] float render_modal(int32_t* out, int32_t n, const float* input, const ModalCoeffs& coeffs,
-                                     ModalState& state) {
+[[gnu::noinline]] inline float render_modal(int32_t* out, int32_t n, const float* input, const ModalCoeffs& coeffs,
+                                            ModalState& state) {
 	Argon<float> y1a = Argon<float>::Load(&state.modes[0]);
 	Argon<float> y1b = Argon<float>::Load(&state.modes[4]);
 	Argon<float> y2a = Argon<float>::Load(&state.previous[0]);
@@ -786,12 +789,8 @@ template <bool kInput, bool kAdd>
 	const Argon<float> a1b = coeffs.a1[1];
 	const Argon<float> ma2a = coeffs.minus_a2[0];
 	const Argon<float> ma2b = coeffs.minus_a2[1];
-	Argon<float> ba{0.f};
-	Argon<float> bb{0.f};
-	if constexpr (kInput) {
-		ba = coeffs.b[0];
-		bb = coeffs.b[1];
-	}
+	const Argon<float> ba = coeffs.b[0];
+	const Argon<float> bb = coeffs.b[1];
 
 	// One sample, @p x its input: the modes moved on, and the sample before's sum in a vector still to be added
 	// across. (The sample before's: added as the modes start their next sample, it's long since ready, where the one
@@ -800,12 +799,10 @@ template <bool kInput, bool kAdd>
 		Argon<float> ya = ma2a * y2a;
 		Argon<float> yb = ma2b * y2b;
 		const Argon<float> before = y1a + y1b;
-		if constexpr (kInput) {
-			// (Into a sum of their own, kept off the chain from the last sample; Multiply() by lane, where operator*
-			// would duplicate the lane into a vector first)
-			ya = ya + ba.Multiply(x);
-			yb = yb + bb.Multiply(x);
-		}
+		// (Into a sum of their own, kept off the chain from the last sample; Multiply() by lane, where operator*
+		// would duplicate the lane into a vector first)
+		ya = ya + ba.Multiply(x);
+		yb = yb + bb.Multiply(x);
 		ya = ya.MultiplyAdd(a1a, y1a);
 		yb = yb.MultiplyAdd(a1b, y1b);
 		y2a = y1a;
@@ -827,32 +824,23 @@ template <bool kInput, bool kAdd>
 	Argon<float> loudest{0.f};
 	const int32_t vectors = n >> 2;
 	for (int32_t v = 0; v < vectors; v++) {
-		Argon<float> x{0.f};
-		if constexpr (kInput) {
-			x = Argon<float>::Load(input + (4 * v));
-		}
+		Argon<float> x = Argon<float>::Load(input + (4 * v)); // (not const: GetLane() needs it so)
 		const Argon<float> s0 = step(x.GetLane<0>());
 		const Argon<float> s1 = step(x.GetLane<1>());
 		const Argon<float> s2 = step(x.GetLane<2>());
 		const Argon<float> s3 = step(x.GetLane<3>());
 		const Argon<float> sums = across(s0, s1, s2, s3);
-		Argon<int32_t> sample = sums.ConvertTo<int32_t, 31>(); // saturates
-		if constexpr (kAdd) {
-			sample = Argon<int32_t>::Load(out + (4 * v)).AddSaturate(sample);
-		}
-		sample.StoreTo(out + (4 * v));
+		const Argon<int32_t> sample = sums.ConvertTo<int32_t, 31>(); // saturates
+		Argon<int32_t>::Load(out + (4 * v)).AddSaturate(sample).StoreTo(out + (4 * v));
 		loudest = loudest.Max(sums.Absolute());
 	}
 	// The last few, one at a time: the modes must move on by exactly the block
 	for (int32_t i = 4 * vectors; i < n; i++) {
-		Argon<float> x{kInput ? input[i] : 0.f};
+		Argon<float> x{input[i]};
 		const Argon<float> s = step(x.GetLane<0>());
 		const Argon<float> total = across(s, s, s, s); // the sum in every lane
-		Argon<int32_t> sample = total.ConvertTo<int32_t, 31>();
-		if constexpr (kAdd) {
-			sample = Argon<int32_t>{out[i]}.AddSaturate(sample);
-		}
-		out[i] = sample.GetLane<0>();
+		const Argon<int32_t> sample = total.ConvertTo<int32_t, 31>();
+		out[i] = Argon<int32_t>{out[i]}.AddSaturate(sample).GetLane<0>();
 		loudest = loudest.Max(total.Absolute());
 	}
 	y1a.StoreTo(&state.modes[0]);

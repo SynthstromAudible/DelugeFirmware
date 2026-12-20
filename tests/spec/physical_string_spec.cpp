@@ -125,22 +125,32 @@ float stiff_shape(float stiffness) {
 	return stiffness / engine::kMaxStringStiffness;
 }
 
-/// A stiff string's loop, excited by @p input, through its one allpass or both (a low string's), as part.cpp picks.
-/// Its taps glide from @p from's, or stay put without one
+/// A string's eight-wide loop, excited by @p input, written over @p out: the loop itself adds, so @p out is cleared
+/// first, as far as the loop writes
+float wide_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
+                const engine::StringCoeffs& from, float* line, engine::StringState& state, bool cancels_dc = true) {
+	std::fill_n(out, (n + 7) & ~7, 0);
+	return engine::render_string_wide(out, n, input, to, from, line, state, true, cancels_dc);
+}
+
+/// The same through the four-wide loop
+float narrow_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
+                  const engine::StringCoeffs& from, float* line, engine::StringState& state, bool cancels_dc = true) {
+	std::fill_n(out, (n + 7) & ~7, 0);
+	return engine::render_string_narrow(out, n, input, to, from, line, state, true, cancels_dc);
+}
+
+/// A stiff string's loop, eight wide or four, excited by @p input and written over @p out. Its taps glide from
+/// @p from's, or stay put without one
 template <bool kWide>
 void render_stiff(int32_t* out, int n, const float* input, const engine::StringCoeffs& coeffs, float* line,
                   engine::StringState& state, bool cancels_dc = true, const engine::StringCoeffs* from = nullptr) {
 	const engine::StringCoeffs& was = from != nullptr ? *from : coeffs;
-	if constexpr (!kWide) {
-		engine::render_string_narrow(out, n, input, false, coeffs, was, line, state, cancels_dc);
-	}
-	else if (coeffs.allpass2 != 0.f) {
-		engine::render_string_wide<true, false, engine::Stiffness::TWO, true>(out, n, input, coeffs, was, line, state,
-		                                                                      cancels_dc);
+	if constexpr (kWide) {
+		wide_over(out, n, input, coeffs, was, line, state, cancels_dc);
 	}
 	else {
-		engine::render_string_wide<true, false, engine::Stiffness::ONE, true>(out, n, input, coeffs, was, line, state,
-		                                                                      cancels_dc);
+		narrow_over(out, n, input, coeffs, was, line, state, cancels_dc);
 	}
 }
 
@@ -280,40 +290,54 @@ describe physical_string(
 	        });
 
 	    it(
-	        "glides a string's taps to the same taps as it plays them steadily", _ {
-		        // A glide with nowhere to go is the steady loop, to the bit
-		        for (const bool wide : {false, true}) {
-			        engine::StringState steady_state{};
-			        engine::StringState glide_state{};
-			        std::vector<float> steady_line(engine::kStringStorage, 0.f);
-			        std::vector<float> glide_line(engine::kStringStorage, 0.f);
-			        const engine::StringCoeffs coeffs = engine::string_coeffs(37.3f, 0.7f, 0.4f);
-			        const engine::StringCoeffs same_taps = coeffs; // a glide from where it already is
+	        "plays a string that isn't stiff as its four taps alone", _ {
+		        // The loop always runs through two allpasses. With no stiffness each passes its samples on as they
+		        // came (string.h's loop_allpass()), so the line is the four taps' sum plus the input, to the bit, and
+		        // the allpasses keep nothing
+		        for (const float asked : {37.3f, 6.3f}) {
+			        const engine::StringCoeffs coeffs = engine::string_coeffs(asked, 0.7f, 0.4f);
+			        expect(coeffs.allpass).to_equal(0.f);
+			        expect(coeffs.allpass2).to_equal(0.f);
+			        engine::StringState state{};
+			        state.allpass = 0.25f; // left by a stiffer block: not to be heard
+			        state.allpass2 = -0.25f;
+			        std::vector<float> line(engine::kStringStorage, 0.f);
+			        std::vector<float> plain(engine::kStringLength, 0.f);
 			        alignas(16) std::array<float, engine::kMaxBlock> input{};
-			        alignas(16) std::array<int32_t, engine::kMaxBlock> steady{};
-			        alignas(16) std::array<int32_t, engine::kMaxBlock> glide{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> out{};
+			        const auto length = static_cast<int>(engine::kStringLength);
+			        const auto back = [&](int at, int by) { return plain[((at - by) % length + length) % length]; };
 			        bool same = true;
-			        for (int block = 0; block < 20; block++) {
+			        bool heard = false;
+			        for (int block = 0; block < 6; block++) {
 				        for (int i = 0; i < 128; i++) {
-					        input[i] = block < 2 ? std::sin(i * 0.37f) * 0.4f : 0.f;
+					        input[i] = block < 2 ? std::sin(static_cast<float>((block * 128) + i) * 0.37f) * 0.4f : 0.f;
 				        }
-				        float* s = steady_line.data() + engine::kStringFront;
-				        float* g = glide_line.data() + engine::kStringFront;
-				        if (wide) {
-					        engine::render_string_wide<true, false, engine::Stiffness::NONE, false>(
-					            steady.data(), 128, input.data(), coeffs, coeffs, s, steady_state, true);
-					        engine::render_string_wide<true, false, engine::Stiffness::NONE, true>(
-					            glide.data(), 128, input.data(), coeffs, same_taps, g, glide_state, true);
+				        float* ring = line.data() + engine::kStringFront;
+				        if (coeffs.period >= engine::kMinWideStringPeriod) {
+					        engine::render_string_wide(out.data(), 128, input.data(), coeffs, coeffs, ring, state, true,
+					                                   false);
 				        }
 				        else {
-					        engine::render_string_narrow(steady.data(), 128, input.data(), false, coeffs, coeffs, s,
-					                                     steady_state, true);
-					        engine::render_string_narrow(glide.data(), 128, input.data(), false, coeffs, same_taps, g,
-					                                     glide_state, true);
+					        engine::render_string_narrow(out.data(), 128, input.data(), coeffs, coeffs, ring, state,
+					                                     true, false);
 				        }
-				        same = same && steady == glide;
+				        const auto newest = static_cast<int>(coeffs.period) - 1;
+				        for (int i = 0; i < 128; i++) {
+					        const int at = (block * 128) + i;
+					        float near = 0.f + (back(at, newest) * coeffs.taps[0]);
+					        near = near + (back(at, newest + 1) * coeffs.taps[1]);
+					        float far = back(at, newest + 2) * coeffs.taps[2];
+					        far = far + (back(at, newest + 3) * coeffs.taps[3]);
+					        const float y = (near + far) + input[i];
+					        plain[at % length] = y;
+					        same = same && ring[at % length] == y;
+					        heard = heard || std::abs(y) > 0.01f;
+				        }
+				        same = same && state.allpass == 0.f && state.allpass2 == 0.f;
 			        }
 			        expect(same).to_be_true();
+			        expect(heard).to_be_true();
 		        }
 	        });
 
@@ -368,11 +392,10 @@ describe physical_string(
 			        for (int i = 0; i < n; i++) {
 				        input[i] = block < 2 ? std::sin(i * 0.37f) * 0.4f : 0.f;
 			        }
-			        engine::render_string_narrow(narrow.data(), n, input.data(), false, coeffs, coeffs,
-			                                     narrow_line.data() + engine::kStringFront, narrow_state, true);
-			        engine::render_string_wide<true, false, engine::Stiffness::NONE, false>(
-			            wide.data(), n, input.data(), coeffs, coeffs, wide_line.data() + engine::kStringFront,
-			            wide_state, true);
+			        narrow_over(narrow.data(), n, input.data(), coeffs, coeffs,
+			                    narrow_line.data() + engine::kStringFront, narrow_state);
+			        wide_over(wide.data(), n, input.data(), coeffs, coeffs, wide_line.data() + engine::kStringFront,
+			                  wide_state);
 			        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
 		        }
 		        expect(same).to_be_true();
@@ -516,10 +539,9 @@ describe physical_string(
 			        const engine::StringCoeffs from = engine::string_coeffs_on(
 			            static_cast<float>(to.period) + other, to.period, 0.7f, 0.4f, loop, to.allpass, to.allpass2);
 			        expect(std::equal(to.taps.begin(), to.taps.end(), from.taps.begin())).to_be_false();
-			        const engine::Stiffness kind = engine::string_stiffness(to);
-			        expect(kind).to_equal(stiffness == 0.f               ? engine::Stiffness::NONE
-			                              : loop > engine::kStiffestLoop ? engine::Stiffness::TWO
-			                                                             : engine::Stiffness::ONE);
+			        // No allpass, one, and both
+			        expect(to.allpass != 0.f).to_equal(stiffness != 0.f);
+			        expect(to.allpass2 != 0.f).to_equal(stiffness != 0.f && loop > engine::kStiffestLoop);
 			        for (const bool input_on : {false, true}) {
 				        for (const bool add : {false, true}) {
 					        for (const int n : {8, 16, 64, 128}) {
@@ -538,42 +560,22 @@ describe physical_string(
 						        bool heard = false;
 						        for (int block = 0; block < 24; block++) {
 							        for (int i = 0; i < n; i++) {
-								        input[i] = std::sin(static_cast<float>((block * n) + i) * 0.37f) * 0.2f;
-								        narrow[i] = wide[i] = (i * 7919) - (block * 104729);
+								        input[i] = input_on
+								                       ? std::sin(static_cast<float>((block * n) + i) * 0.37f) * 0.2f
+								                       : 0.f;
+								        // Something there already to add to, or nothing
+								        narrow[i] = wide[i] = add ? (i * 7919) - (block * 104729) : 0;
 							        }
 							        // Back and forth, so each block glides
 							        const engine::StringCoeffs& end = block % 2 == 0 ? to : from;
 							        const engine::StringCoeffs& start = block % 2 == 0 ? from : to;
 							        float* narrow_ring = narrow_line.data() + engine::kStringFront;
 							        float* wide_ring = wide_line.data() + engine::kStringFront;
-							        const float a = engine::render_string_narrow(
-							            narrow.data(), n, input_on ? input.data() : nullptr, add, end, start,
-							            narrow_ring, narrow_state, true);
-							        float b = 0.f;
-							        const auto wide_loop = [&]<bool kInput, bool kAdd>() {
-								        switch (kind) {
-								        case engine::Stiffness::NONE:
-									        b = engine::render_string_wide<kInput, kAdd, engine::Stiffness::NONE, true>(
-									            wide.data(), n, input.data(), end, start, wide_ring, wide_state, true);
-									        break;
-								        case engine::Stiffness::ONE:
-									        b = engine::render_string_wide<kInput, kAdd, engine::Stiffness::ONE, true>(
-									            wide.data(), n, input.data(), end, start, wide_ring, wide_state, true);
-									        break;
-								        case engine::Stiffness::TWO:
-									        b = engine::render_string_wide<kInput, kAdd, engine::Stiffness::TWO, true>(
-									            wide.data(), n, input.data(), end, start, wide_ring, wide_state, true);
-									        break;
-								        }
-							        };
-							        if (input_on) {
-								        add ? wide_loop.template operator()<true, true>()
-								            : wide_loop.template operator()<true, false>();
-							        }
-							        else {
-								        add ? wide_loop.template operator()<false, true>()
-								            : wide_loop.template operator()<false, false>();
-							        }
+							        const float a =
+							            engine::render_string_narrow(narrow.data(), n, input.data(), end, start,
+							                                         narrow_ring, narrow_state, input_on, true);
+							        const float b = engine::render_string_wide(wide.data(), n, input.data(), end, start,
+							                                                   wide_ring, wide_state, input_on, true);
 							        same =
 							            same && a == b && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
 							        same = same && narrow_state.write == wide_state.write
@@ -776,12 +778,10 @@ describe physical_string(
 				        for (int i = 0; i < n; i++) {
 					        input[i] = done + i < 64 ? std::sin((done + i) * 0.37f) * 0.4f : 0.f;
 				        }
-				        const float a =
-				            engine::render_string_narrow(narrow.data(), n, input.data(), false, coeffs, coeffs,
-				                                         narrow_line.data() + engine::kStringFront, narrow_state, true);
-				        const float b = engine::render_string_wide<true, false, engine::Stiffness::NONE, false>(
-				            wide.data(), n, input.data(), coeffs, coeffs, wide_line.data() + engine::kStringFront,
-				            wide_state, true);
+				        const float a = narrow_over(narrow.data(), n, input.data(), coeffs, coeffs,
+				                                    narrow_line.data() + engine::kStringFront, narrow_state);
+				        const float b = wide_over(wide.data(), n, input.data(), coeffs, coeffs,
+				                                  wide_line.data() + engine::kStringFront, wide_state);
 				        // (Not their peaks or lines: each overruns the block, to 4 or 8, and the next writes over
 				        // that)
 				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
