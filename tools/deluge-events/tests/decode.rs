@@ -1,5 +1,5 @@
 use deluge_events::elf::{build_elf, build_id_note};
-use deluge_events::{Args, run};
+use deluge_events::{Args, find_by_build_id, run};
 
 /// A heartbeat frame naming build id @p id: 1000 Hz, ticks 0, drops 0.
 fn heartbeat(id: [u8; 4]) -> Vec<u8> {
@@ -174,4 +174,47 @@ fn a_closed_output_ends_the_run() {
     let scratch = Scratch::new("closed");
     let mut err = Vec::new();
     assert_eq!(run(&scratch.args(), &stream()[..], Closed, &mut err), 0);
+}
+
+#[test]
+fn json_carries_each_events_display_line() {
+    let scratch = Scratch::new("json-display");
+    let args = Args {
+        json: true,
+        ..scratch.args()
+    };
+    let (out, _) = decoded(&args);
+    let site = out.lines().find(|l| l.contains(r#""kind":"log""#)).unwrap();
+    assert!(
+        site.ends_with(r#","display":"0.500000 INFO  [audio] n=5"}"#),
+        "{site}"
+    );
+    let text = out
+        .lines()
+        .find(|l| l.contains(r#""kind":"text""#))
+        .unwrap();
+    assert!(text.ends_with(r#","display":"ok"}"#), "{text}");
+}
+
+#[test]
+fn an_elf_named_by_its_build_id_is_found_and_a_misnamed_one_is_not() {
+    let scratch = Scratch::new("archive");
+    let elf = elf_file(&scratch.0);
+    let named = scratch.0.join("01020304.elf");
+    std::fs::rename(&elf, &named).unwrap();
+    assert_eq!(
+        find_by_build_id(std::slice::from_ref(&scratch.0), &[1, 2, 3, 4]),
+        Some(named.clone())
+    );
+    // A file named for another id is passed over for the scan's find.
+    let wrong = scratch.0.join("05060708.elf");
+    std::fs::rename(&named, &wrong).unwrap();
+    assert_eq!(
+        find_by_build_id(std::slice::from_ref(&scratch.0), &[5, 6, 7, 8]),
+        None
+    );
+    assert_eq!(
+        find_by_build_id(std::slice::from_ref(&scratch.0), &[1, 2, 3, 4]),
+        Some(wrong)
+    );
 }
