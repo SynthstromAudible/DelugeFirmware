@@ -28,27 +28,32 @@ can be edited with it off, and a sound in the mode can be switched to another mo
 
 ## Description
 
-Each voice is two pairs:
+Each voice has two exciters and two resonators. In the plainest routing, `PAIRS`, they make two pairs:
 
 - `OSCILLATOR 1`, the exciter, sets `MODULATOR 1`, the resonator, ringing
 - `OSCILLATOR 2` does the same for `MODULATOR 2`
 
+The two other routings, `CHAIN` and `PARALLEL`, wire them differently (see [Routing](#routing)).
+
 A new physical sound is a plucked string on the first pair and a struck bar on the second, with the second pair's
-volume at 0. Each oscillator's volume is how hard its exciter drives its resonator. The resonator rings on after the
-exciter stops, so an envelope that keeps the volume up keeps driving it, for a bowed or blown sound.
+volume at 0. Each oscillator's volume is how hard its exciter drives the resonators it feeds, and each modulator's level
+is how loud its resonator is heard. The resonator rings on after the exciter stops, so an envelope that keeps the volume
+up keeps driving it, for a bowed or blown sound.
 
 The menus are the same menus the complex mode uses, with these meanings:
 
-| Menu                             | In this mode                                              | Range         |
-| -------------------------------- | --------------------------------------------------------- | ------------- |
-| `OSCILLATOR 1 / 2 > TYPE`        | the exciter: `PLUCK`, `STRIKE` or `NOISE`                 |               |
-| `OSCILLATOR 1 / 2 > TIMBRE`      | how hard it plucks or strikes, or how dense the noise     | -25 to +25    |
-| `OSCILLATOR 1 / 2 > COLOUR`      | how bright a pluck or the noise is                        | -25 to +25    |
-| `OSCILLATOR 1 / 2 > POSITION`    | where along the resonator it plucks or strikes            | 0 to 50       |
-| `MODULATOR 1 / 2 > TYPE`         | the resonator: `OFF`, `STRING`, `BAR`, `BELL`, `DRUM`     |               |
-| `MODULATOR 1 / 2 > RATIO`        | the resonator's pitch as a multiple of the note's         | 0.01 to 32.00 |
-| `MODULATOR 1 / 2 > SHAPE`        | a string's stiffness, or the shape of a bar, bell or drum | 0 to 50       |
-| `OSC MIXER > MOD1 / MOD2 COLOUR` | the resonator's damping                                   | 0 to 50       |
+| Menu                            | In this mode                                                         | Range         |
+| ------------------------------- | -------------------------------------------------------------------- | ------------- |
+| `OSCILLATOR 1 / 2 > TYPE`       | the exciter: `PLUCK`, `STRIKE` or `NOISE`                            |               |
+| `OSCILLATOR 1 / 2 > TIMBRE`     | how hard it plucks or strikes, or how dense the noise                | -25 to +25    |
+| `OSCILLATOR 1 / 2 > COLOUR`     | how bright a pluck or the noise is                                   | -25 to +25    |
+| `OSCILLATOR 1 / 2 > POSITION`   | where along the resonator it plucks or strikes                       | 0 to 50       |
+| `MODULATOR 1 / 2 > TYPE`        | the resonator: `OFF`, `STRING`, `BAR`, `BELL`, `DRUM`                |               |
+| `MODULATOR 1 / 2 > RATIO`       | the resonator's pitch as a multiple of the note's                    | 0.01 to 32.00 |
+| `MODULATOR 1 / 2 > SHAPE`       | a string's stiffness, or the shape of a bar, bell or drum            | 0 to 50       |
+| `MODULATOR 1 / 2 > DAMPING`     | how quickly the resonator dies away, 0 rings longest                 | 0 to 50       |
+| `MODULATOR 2 > ROUTING`         | how the exciters feed the resonators: `PAIRS`, `CHAIN` or `PARALLEL` |               |
+| `OSC MIXER > MOD1 / MOD2 LEVEL` | how loud the resonator is heard                                      | 0 to 50       |
 
 (The patch cable destinations keep their names from the other modes for now)
 
@@ -58,6 +63,7 @@ The menus are the same menus the complex mode uses, with these meanings:
   pluck or noise, so they're brighter too. If a clip has no room for those patch cables (with Track Link, any clip
   sharing the sound), the mode still changes and the Deluge says why the cables weren't added.
 - `POSITION` starts at 0.
+- Each resonator's `DAMPING` starts at 0, so it rings as long as it can, and its `LEVEL` at 50, full.
 - The low-pass filter is set to `LOWPASS GATE` and the high-pass filter to `SVF BANDPASS`, as in the complex mode
   (see [Complex Synth Mode](/features/complex_synth#filter)).
 - Unison isn't available in this mode yet: its menus are hidden and a sound switched into it plays one voice per note.
@@ -93,13 +99,17 @@ the way a guitar played over the neck sounds different to one played near the br
 
 ## Resonators
 
-`OSC MIXER > MOD1 / MOD2 COLOUR` damps each resonator. At 0 it rings for a long time and the envelope and lowpass gate
-end the note; turned up, it dies away faster, down to a short thud at 50. `RATIO` tunes the resonator against the
-note: at 1.00 it rings at the note's pitch.
+`MODULATOR 1 / 2 > DAMPING` damps each resonator. At 0 it rings for a long time and the envelope and lowpass gate end
+the note; turned up, it dies away faster, down to a short thud at 50. `RATIO` tunes the resonator against the note: at
+1.00 it rings at the note's pitch.
+
+`OSC MIXER > MOD1 / MOD2 LEVEL` is how loud each resonator is heard, from silent at 0 to full at 50. It only sets the
+resonator's volume: the resonator rings the same, and in `CHAIN` the first resonator still sets the second ringing
+when its own level is 0.
 
 ### Off
 
-No resonator: the exciter is heard on its own.
+No resonator: the exciter is heard on its own. Its `DAMPING` and `LEVEL` menus are hidden.
 
 ### String
 
@@ -122,4 +132,45 @@ A bell. `SHAPE` moves from a minor-third church bell's beating, inharmonic peal 
 
 A drum head, its note over a low thud that dies away quickly. `SHAPE` moves from a plain drum head (0) to a timpani's
 more pitched tone (50). Hit hard, it starts sharp and drops back to pitch as it rings, more the harder it's driven, and
-even with `MOD1 / MOD2 COLOUR` at 0 it rings for only a few seconds, shorter than the other resonators.
+even with `DAMPING` at 0 it rings for only a few seconds, shorter than the other resonators.
+
+## Routing
+
+`MODULATOR 2 > ROUTING` (`ROUT` on 7SEG) chooses how the two exciters feed the two resonators. It's saved with the
+sound, and a new sound starts in `PAIRS`.
+
+### Pairs
+
+`PAIRS` (`PAIR`) feeds each resonator from its own exciter: exciter 1 into resonator 1, exciter 2 into resonator 2.
+The two pairs are two separate instruments played together, a plucked string and a struck bar, say. Each exciter's
+`POSITION` is where it plucks or strikes its own resonator.
+
+### Chain
+
+`CHAIN` (`CHAN`) makes one instrument from the two resonators: both exciters set resonator 1 ringing, and resonator 1
+sets resonator 2 ringing in turn, like a string on a guitar's body. Use it for a vibrating part heard through a
+body.
+
+- `MOD1 LEVEL` is how much of resonator 1 is heard directly and `MOD2 LEVEL` how much of the body. With `MOD1 LEVEL`
+  at 0 only the body is heard, still ringing for as long as resonator 1 does.
+- Both exciters pluck or strike resonator 1 at the first exciter's `POSITION`. The second exciter's `POSITION` menu
+  is hidden.
+- The body follows resonator 1, so it's loudest where their pitches meet: try `RATIO` and `SHAPE` on `MODULATOR 2` to
+  bring out or soften the body.
+- With resonator 1 `OFF`, the exciters go straight into resonator 2. With resonator 2 `OFF`, only resonator 1 is
+  heard. With both `OFF`, the exciters are heard on their own.
+
+### Parallel
+
+`PARALLEL` (`PARA`) feeds both exciters into both resonators, and both are heard. Use it to layer excitations, a
+strike with a bow (a `NOISE` exciter held up by an envelope), say, and play them into two bodies at once for a fuller
+sound. Each resonator is struck at its own exciter's `POSITION`, whichever exciter is playing it.
+
+A resonator set to `OFF` passes only its own exciter, as in `PAIRS`.
+
+### Twang with two exciters
+
+When a pluck or strike shares a resonator with a bow, the pluck's starting sharpness (see [String](#string) and
+[Drum](#drum)) settles back to pitch as the extra energy of the pluck dies away, and the steady bowed tone stays in
+tune. A bow on its own never bends the pitch.
+
