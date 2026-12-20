@@ -557,6 +557,14 @@ areas = ["tooling", "libraries"]
 run = ["python3", "-m", "unittest", "test_check_device_events"]
 
 [[harness]]
+name = "elf-build-id"
+template = "unittest"
+path = "tools"
+gates = "CI files each firmware ELF under the GNU build id its event stream's heartbeat names"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_elf_build_id"]
+
+[[harness]]
 name = "log-round-trip-selftest"
 template = "unittest"
 path = "tests/component/log-round-trip"
