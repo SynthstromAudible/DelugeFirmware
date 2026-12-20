@@ -316,17 +316,22 @@ float stiff_shape(float stiffness) {
 	return stiffness / engine::kMaxStringStiffness;
 }
 
-/// A stiff string's render_string(), excited by @p input, through its one allpass or both (a low string's), as
-/// part.cpp picks
-template <bool kWide, bool kGlide = false>
+/// A stiff string's loop, excited by @p input, through its one allpass or both (a low string's), as part.cpp picks.
+/// Its taps glide from @p from's, or stay put without one
+template <bool kWide>
 void render_stiff(int32_t* out, int n, const float* input, const engine::StringCoeffs& coeffs, float* line,
                   engine::ResonatorState& state, bool cancels_dc = true, const engine::StringCoeffs* from = nullptr) {
-	if (coeffs.allpass2 != 0.f) {
-		engine::render_string<true, false, kWide, kGlide, true, true>(out, n, input, coeffs, line, state, cancels_dc,
-		                                                              from);
+	const engine::StringCoeffs& was = from != nullptr ? *from : coeffs;
+	if constexpr (!kWide) {
+		engine::render_string_narrow(out, n, input, false, coeffs, was, line, state, cancels_dc);
+	}
+	else if (coeffs.allpass2 != 0.f) {
+		engine::render_string_wide<true, false, engine::Stiffness::TWO, true>(out, n, input, coeffs, was, line, state,
+		                                                                      cancels_dc);
 	}
 	else {
-		engine::render_string<true, false, kWide, kGlide, true>(out, n, input, coeffs, line, state, cancels_dc, from);
+		engine::render_string_wide<true, false, engine::Stiffness::ONE, true>(out, n, input, coeffs, was, line, state,
+		                                                                      cancels_dc);
 	}
 }
 
@@ -512,6 +517,7 @@ describe physical(
 			        std::vector<float> steady_line(engine::kStringStorage, 0.f);
 			        std::vector<float> glide_line(engine::kStringStorage, 0.f);
 			        const engine::StringCoeffs coeffs = engine::string_coeffs(37.3f, 0.7f, 0.4f);
+			        const engine::StringCoeffs same_taps = coeffs; // a glide from where it already is
 			        alignas(16) std::array<float, engine::kMaxBlock> input{};
 			        alignas(16) std::array<int32_t, engine::kMaxBlock> steady{};
 			        alignas(16) std::array<int32_t, engine::kMaxBlock> glide{};
@@ -523,16 +529,16 @@ describe physical(
 				        float* s = steady_line.data() + engine::kStringFront;
 				        float* g = glide_line.data() + engine::kStringFront;
 				        if (wide) {
-					        engine::render_string<true, false, true>(steady.data(), 128, input.data(), coeffs, s,
-					                                                 steady_state);
-					        engine::render_string<true, false, true, true>(glide.data(), 128, input.data(), coeffs, g,
-					                                                       glide_state, true, &coeffs);
+					        engine::render_string_wide<true, false, engine::Stiffness::NONE, false>(
+					            steady.data(), 128, input.data(), coeffs, coeffs, s, steady_state, true);
+					        engine::render_string_wide<true, false, engine::Stiffness::NONE, true>(
+					            glide.data(), 128, input.data(), coeffs, same_taps, g, glide_state, true);
 				        }
 				        else {
-					        engine::render_string<true, false, false>(steady.data(), 128, input.data(), coeffs, s,
-					                                                  steady_state);
-					        engine::render_string<true, false, false, true>(glide.data(), 128, input.data(), coeffs, g,
-					                                                        glide_state, true, &coeffs);
+					        engine::render_string_narrow(steady.data(), 128, input.data(), false, coeffs, coeffs, s,
+					                                     steady_state, true);
+					        engine::render_string_narrow(glide.data(), 128, input.data(), false, coeffs, same_taps, g,
+					                                     glide_state, true);
 				        }
 				        same = same && steady == glide;
 			        }
@@ -678,10 +684,11 @@ describe physical(
 			        for (int i = 0; i < n; i++) {
 				        input[i] = block < 2 ? std::sin(i * 0.37f) * 0.4f : 0.f;
 			        }
-			        engine::render_string<true, false, false>(narrow.data(), n, input.data(), coeffs,
-			                                                  narrow_line.data() + engine::kStringFront, narrow_state);
-			        engine::render_string<true, false, true>(wide.data(), n, input.data(), coeffs,
-			                                                 wide_line.data() + engine::kStringFront, wide_state);
+			        engine::render_string_narrow(narrow.data(), n, input.data(), false, coeffs, coeffs,
+			                                     narrow_line.data() + engine::kStringFront, narrow_state, true);
+			        engine::render_string_wide<true, false, engine::Stiffness::NONE, false>(
+			            wide.data(), n, input.data(), coeffs, coeffs, wide_line.data() + engine::kStringFront,
+			            wide_state, true);
 			        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
 		        }
 		        expect(same).to_be_true();
@@ -773,6 +780,7 @@ describe physical(
 		        // A long loop, and a short one, its taps at 17; and low strings', below C3, through both allpasses
 		        for (const float loop : {37.3f, 19.9f, 600.f, 1500.f}) {
 			        const engine::StringCoeffs coeffs = engine::string_coeffs(loop, 0.7f, 0.4f, 0.4f);
+			        const engine::StringCoeffs same_taps = coeffs; // a glide from where it already is
 			        expect(coeffs.allpass).to_be_less_than(0.f);
 			        if (loop > engine::kStiffestLoop) {
 				        expect(coeffs.allpass2).to_be_less_than(0.f);
@@ -800,8 +808,8 @@ describe physical(
 				                            narrow_line.data() + engine::kStringFront, narrow_state);
 				        render_stiff<true>(wide.data(), n, input.data(), coeffs,
 				                           wide_line.data() + engine::kStringFront, wide_state);
-				        render_stiff<true, true>(glide.data(), n, input.data(), coeffs,
-				                                 glide_line.data() + engine::kStringFront, glide_state, true, &coeffs);
+				        render_stiff<true>(glide.data(), n, input.data(), coeffs,
+				                           glide_line.data() + engine::kStringFront, glide_state, true, &same_taps);
 				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin())
 				               && std::equal(narrow.begin(), narrow.begin() + n, glide.begin());
 				        heard =
@@ -995,11 +1003,12 @@ describe physical(
 				        for (int i = 0; i < n; i++) {
 					        input[i] = done + i < 64 ? std::sin((done + i) * 0.37f) * 0.4f : 0.f;
 				        }
-				        const float a = engine::render_string<true, false, false>(
-				            narrow.data(), n, input.data(), coeffs, narrow_line.data() + engine::kStringFront,
-				            narrow_state);
-				        const float b = engine::render_string<true, false, true>(
-				            wide.data(), n, input.data(), coeffs, wide_line.data() + engine::kStringFront, wide_state);
+				        const float a =
+				            engine::render_string_narrow(narrow.data(), n, input.data(), false, coeffs, coeffs,
+				                                         narrow_line.data() + engine::kStringFront, narrow_state, true);
+				        const float b = engine::render_string_wide<true, false, engine::Stiffness::NONE, false>(
+				            wide.data(), n, input.data(), coeffs, coeffs, wide_line.data() + engine::kStringFront,
+				            wide_state, true);
 				        // (Not their peaks or lines: each overruns the block, to 4 or 8, and the next writes over
 				        // that)
 				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
@@ -1723,7 +1732,7 @@ describe physical(
 				        }
 				        engine::comb_excitation(block.data(), 37, kDelay, 0.70710678f, line, state);
 				        got.insert(got.end(), block.begin(), block.begin() + 37);
-				        state.write = engine::ring_wrap(state.write + 37); // as render_string moves it on
+				        state.write = engine::ring_wrap(state.write + 37); // as a string loop moves it on
 			        }
 			        return got;
 		        };

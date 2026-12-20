@@ -359,7 +359,7 @@ template <class F>
 	const bool feeding = excited || (resonator.comb_primed && resonator.cancel_left > 0.f);
 	const bool combed = delay != 0 && (feeding || resonator.comb_left > 0);
 	if (combed) {
-		const int32_t rounded = (n + 7) & ~7; // as far as render_string() reads
+		const int32_t rounded = (n + 7) & ~7; // as far as render_string_wide() reads
 		if (!excited) {
 			std::fill_n(excitation, rounded, 0.f);
 		}
@@ -571,7 +571,7 @@ constexpr uint32_t kResumBlocks = 32;
 /// The most whole periods a string's glide passes in a block: past that (a new note, a jump in pitch) it steps
 constexpr uint32_t kMaxGlideWholes = 4;
 
-/// Part of a string's block whose taps glide on one whole period (string.h's render_string())
+/// Part of a string's block whose taps glide on one whole period (string.h's render_string_wide())
 struct StringRun {
 	StringCoeffs from; ///< The taps as they were just before its first sample
 	StringCoeffs to;   ///< And for its last four
@@ -676,6 +676,38 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	return wholes + 1;
 }
 
+/// A string's eight-wide loop (string.h's render_string_wide()) for its options. A stiff loop always glides: with no
+/// glide it's passed its taps as both ends, and they step by exactly 0.
+///
+/// It calls each loop directly rather than through a table of pointers. Taking a loop's address stops the compiler
+/// specialising it for its call. The plain ringing loop measured 43 cycles a pass through a table, against 41 called
+/// directly.
+[[gnu::always_inline]] inline float render_wide(bool input, bool add, Stiffness stiffness, bool glide, int32_t* out,
+                                                int32_t n, const float* excitation, const StringCoeffs& to,
+                                                const StringCoeffs& from, float* line, ResonatorState& state,
+                                                bool cancels_dc) {
+	float level = 0.f;
+	with_flags(input, add, [&]<bool kInput, bool kAdd>() {
+		switch (stiffness) {
+		case Stiffness::NONE:
+			level = glide ? render_string_wide<kInput, kAdd, Stiffness::NONE, true>(out, n, excitation, to, from, line,
+			                                                                        state, cancels_dc)
+			              : render_string_wide<kInput, kAdd, Stiffness::NONE, false>(out, n, excitation, to, from, line,
+			                                                                         state, cancels_dc);
+			break;
+		case Stiffness::ONE:
+			level = render_string_wide<kInput, kAdd, Stiffness::ONE, true>(out, n, excitation, to, from, line, state,
+			                                                               cancels_dc);
+			break;
+		case Stiffness::TWO:
+			level = render_string_wide<kInput, kAdd, Stiffness::TWO, true>(out, n, excitation, to, from, line, state,
+			                                                               cancels_dc);
+			break;
+		}
+	});
+	return level;
+}
+
 /// A source into @p out, adding to it if @p add. Returns whether it wrote anything
 bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch) {
 	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
@@ -769,38 +801,27 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		}
 		// Its peak says when it's quiet
 		float loudest = 0.f;
-		const auto play = [&]<bool kInput, bool kAdd, bool kStiff, bool kStiff2>() {
-			if (glides == 0) {
-				loudest = coeffs.period >= kMinWideStringPeriod
-				              ? render_string<kInput, kAdd, true, false, kStiff, kStiff2>(
-				                    out, n, excitation, coeffs, setup.line, resonator, !combed)
-				              : render_string<kInput, kAdd, false, false, kStiff, kStiff2>(
-				                    out, n, excitation, coeffs, setup.line, resonator, !combed);
-				return;
-			}
-			for (uint32_t r = 0; r < glides; r++) {
-				const StringRun& run = runs[r];
-				int32_t* o = out + run.start;
-				const float* x = excitation + run.start;
-				const float level = run.to.period >= kMinWideStringPeriod
-				                        ? render_string<kInput, kAdd, true, true, kStiff, kStiff2>(
-				                              o, run.length, x, run.to, setup.line, resonator, !combed, &run.from)
-				                        : render_string<kInput, kAdd, false, true, kStiff, kStiff2>(
-				                              o, run.length, x, run.to, setup.line, resonator, !combed, &run.from);
-				loudest = std::max(loudest, level);
-			}
+		// Through one allpass, both, or none, as its coefficients have them (stiff_loop())
+		const Stiffness allpasses = coeffs.allpass2 != 0.f  ? Stiffness::TWO
+		                            : coeffs.allpass != 0.f ? Stiffness::ONE
+		                                                    : Stiffness::NONE;
+		// One run of the block, its taps stepping from from's to to's
+		const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from,
+		                      bool glide) {
+			return to.period >= kMinWideStringPeriod
+			           ? render_wide(input, add, allpasses, glide, out + offset, length, excitation + offset, to, from,
+			                         setup.line, resonator, !combed)
+			           : render_string_narrow(out + offset, length, input ? excitation + offset : nullptr, add, to,
+			                                  from, setup.line, resonator, !combed);
 		};
-		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
-			if (coeffs.allpass2 != 0.f) {
-				play.template operator()<kInput, kAdd, true, true>();
-			}
-			else if (coeffs.allpass != 0.f) {
-				play.template operator()<kInput, kAdd, true, false>();
-			}
-			else {
-				play.template operator()<kInput, kAdd, false, false>();
-			}
-		});
+		if (glides == 0) {
+			// No glide: its taps at both ends, so they step by exactly 0
+			loudest = play(0, n, coeffs, coeffs, false);
+		}
+		for (uint32_t r = 0; r < glides; r++) {
+			const StringRun& run = runs[r];
+			loudest = std::max(loudest, play(run.start, run.length, run.to, run.from, true));
+		}
 		// Its samples, all clean, and everything else n further back
 		resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
 		measure(resonator, loudest, input, n, coeffs.loop_samples);

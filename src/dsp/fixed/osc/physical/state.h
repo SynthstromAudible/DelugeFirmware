@@ -183,8 +183,8 @@ struct ResonatorState {
 	/// kResumBlocks when summed, so a fresh sum comes at least every kResumBlocks + 1 blocks (part.cpp's
 	/// resum_energy()).
 	uint32_t resum;
-	/// A stiff string's allpass's state (string.h's render_string()): its last input less a times its last output; 0
-	/// while it has none
+	/// A stiff string's allpass's state (string.h's render_string_wide()): its last input less a times its last output;
+	/// 0 while it has none
 	float allpass;
 	/// The same for its second allpass (stiff_loop(): a low string's), 0 while it has none
 	float allpass2;

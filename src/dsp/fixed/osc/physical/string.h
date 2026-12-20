@@ -51,7 +51,7 @@
 /// A stiff string's overtones run sharp of the harmonics, more the higher they go. A first order allpass in the loop
 /// (stiff_loop()) does that: its delay's longest at 0 Hz, falling towards 1 sample at Nyquist, so the higher a
 /// partial, the shorter its trip round and the sharper it is. The line's taps are moved in by the allpass's delay at
-/// the fundamental, so that stays in tune. Its recursion runs four samples at a time (render_string()).
+/// the fundamental, so that stays in tune. Its recursion runs four samples at a time (render_string_wide()).
 namespace deluge::dsp::fixed::physical {
 
 /// A string's settings for a block (string_coeffs()). Not over-aligned: it's returned by value, and ARM GCC can put a
@@ -399,7 +399,7 @@ template <bool kInput>
 	return -state.cancel * now * reciprocal_lane(static_cast<float>(n));
 }
 
-/// A first order allpass run four samples at a time, for render_string()'s stiff loop.
+/// A first order allpass run four samples at a time, for a stiff string's loop (render_string_wide()).
 ///
 /// One sample at a time it is y = a·u + q₋₁, then q = u − a·y. Unrolled over four samples, each output is a fixed mix
 /// of the four inputs, plus the q carried in from the four before.
@@ -455,185 +455,248 @@ struct FourAllpass {
 	}
 };
 
-/// Render @p n samples of a string into @p out (Q31), and return their loudest sample's size, full scale 1.
-///
-/// That size takes in the whole of any peak in the block. What's left of a pluck's or a strike's DC is some 40 dB
-/// below it, so the DC hardly counts.
-///
-/// @param input The excitation: floats, gain applied. Read only if kInput.
-/// @param line The string's delay line, kStringFront floats into its kStringStorage.
-/// @param cancels_dc Whether to take the excitation's area back out here (cancel_dc()). If false, the caller has
-///        already done it, into @p input, so the comb (comb_excitation()) can treat that like the rest of the input.
-/// @param from With kGlide, the taps as they were just before the block.
-///
-/// @p out and @p input need room for the block rounded up to 8.
-///
-/// kAdd: add to @p out instead of writing over it.
-///
-/// kWide: eight samples a loop, as two vectors whose chains of multiply-accumulates interleave. The A9's NEON unit
-/// issues in order, so one chain on its own leaves it waiting. Use it only when every tap of the second vector is far
-/// enough back not to need the first (kMinWideStringPeriod). Without kWide, four samples a loop.
-///
-/// kGlide: the taps move in a straight line from @p from's to @p coeffs', a step every four samples. @p coeffs' taps
-/// are those for the block's last four samples. So a moving period moves smoothly, not a block at a time. Both sets of
-/// taps must sit on the same whole period (string_coeffs_on()). Each step's taps are a mix of two filters whose gain is
-/// never above 1, so the mix's gain is never above 1 either.
-///
-/// kStiff: the taps' sum u goes through @p coeffs' allpass (stiff_loop()) before the input is added. The allpass is
-/// y = a·u + q₋₁, then q = u − a·y. Its q as of the block's last sample is kept in @p state. Without kStiff that q is
-/// left at 0, so an allpass that starts up starts from silence. kStiff2: through the second allpass too.
-template <bool kInput, bool kAdd, bool kWide, bool kGlide = false, bool kStiff = false, bool kStiff2 = false>
-[[gnu::noinline]] float render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
-                                      float* line, ResonatorState& state, bool cancels_dc = true,
-                                      const StringCoeffs* from = nullptr) {
-	constexpr uint32_t kStep = kWide ? 8 : 4;
-	// (not const: GetLane() needs it so)
-	Argon<float> taps = Argon<float>::Load(kGlide ? from->taps.data() : coeffs.taps.data());
-	// What the taps move by every four samples, so the four holding the block's last sample are coeffs' own
-	Argon<float> glide{0.f};
-	if constexpr (kGlide) {
-		const auto steps = static_cast<float>((n + 3) / 4);
-		glide = (Argon<float>::Load(coeffs.taps.data()) - taps) * neon::reciprocal<2>(Argon<float>{steps});
+enum class Stiffness : uint8_t { NONE, ONE, TWO }; ///< How many allpasses the loop runs through
+
+/// What a string's taps move by every four samples: from @p from's to @p to's over @p n samples, so the four holding
+/// the block's last sample are @p to's own. Exactly 0 when @p from is @p to
+[[gnu::always_inline]] inline Argon<float> string_glide(int32_t n, const StringCoeffs& to, const StringCoeffs& from) {
+	const auto steps = static_cast<float>((n + 3) / 4);
+	return (Argon<float>::Load(to.taps.data()) - Argon<float>::Load(from.taps.data()))
+	       * neon::reciprocal<2>(Argon<float>{steps});
+}
+
+/// Four samples @p y out to @p o in Q31, added to what's there if @p add, and taken into @p highest and @p lowest
+[[gnu::always_inline]] inline void emit_string(Argon<float> y, int32_t* o, bool add, Argon<float>& highest,
+                                               Argon<float>& lowest) {
+	Argon<int32_t> sample = y.ConvertTo<int32_t, 31>(); // saturates
+	if (add) {
+		sample = Argon<int32_t>::Load(o).AddSaturate(sample);
 	}
-	// The excitation's area coming back out (cancel_dc())
-	const Argon<float> dc{cancels_dc ? cancel_dc<kInput>(input, n, coeffs, state) : 0.f};
-	Argon<float> highest{-1e30f};
-	Argon<float> lowest{1e30f};
-	uint32_t write = state.write;
-	const uint32_t newest = coeffs.period - 1; // how far back lane 0's newest tap is (held: the stores could alias it)
+	sample.StoreTo(o);
+	highest = highest.Max(y);
+	lowest = lowest.Min(y);
+}
 
-	// The allpasses, the second only if kStiff2
-	FourAllpass allpass{coeffs.allpass, state.allpass};
-	FourAllpass allpass2{kStiff2 ? coeffs.allpass2 : 0.f, kStiff2 ? state.allpass2 : 0.f};
-
-	// Four samples from the taps at @p tap, plus @p x: the newest tap's product and the next in one sum, the other
-	// two in another, so no chain is longer than two
-	const auto four = [&](const float* tap, const float* x) __attribute__((always_inline)) {
-		Argon<float> near = dc.MultiplyAdd(Argon<float>::Load(tap), taps.GetLane<0>());
-		Argon<float> far = Argon<float>::Load(tap - 2).Multiply(taps.GetLane<2>());
-		near = near.MultiplyAdd(Argon<float>::Load(tap - 1), taps.GetLane<1>());
-		far = far.MultiplyAdd(Argon<float>::Load(tap - 3), taps.GetLane<3>());
-		if constexpr (kStiff) {
-			const Argon<float> u = near + far;
-			Argon<float> y = allpass.run(u, allpass.mix(u));
-			if constexpr (kStiff2) {
-				y = allpass2.run(y, allpass2.mix(y));
-			}
-			if constexpr (kInput) {
-				y = y + Argon<float>::Load(x);
-			}
-			return y;
-		}
-		else {
-			if constexpr (kInput) {
-				near = near + Argon<float>::Load(x);
-			}
-			return near + far;
-		}
-	};
-	const auto store = [&](Argon<float> y, uint32_t at) __attribute__((always_inline)) { store_ring(line, y, at); };
-	// Four samples out, and measured
-	const auto emit = [&](Argon<float> y, int32_t* o) __attribute__((always_inline)) {
-		Argon<int32_t> sample = y.ConvertTo<int32_t, 31>(); // saturates
-		if constexpr (kAdd) {
-			sample = Argon<int32_t>::Load(o).AddSaturate(sample);
-		}
-		sample.StoreTo(o);
-		highest = highest.Max(y);
-		lowest = lowest.Min(y);
-	};
-
-	const int32_t loops = static_cast<int32_t>((static_cast<uint32_t>(n) + kStep - 1) / kStep);
-	for (int32_t i = 0; i < loops; i++) {
-		// Lane 0's newest tap, a period less one back
-		const float* tap = line + ring_back(write, newest);
-		const float* x = input + (kStep * i);
-		int32_t* o = out + (kStep * i);
-		if constexpr (kWide) {
-			// The two vectors' taps, a step apart (just taps, without a glide)
-			Argon<float> first_taps = taps;
-			Argon<float> second_taps = taps;
-			if constexpr (kGlide) {
-				first_taps = taps + glide;
-				second_taps = first_taps + glide;
-				taps = second_taps;
-			}
-			// Both vectors' taps, a step of each in turn, so each multiply-accumulate has the other's to issue behind
-			Argon<float> near1 = dc.MultiplyAdd(Argon<float>::Load(tap), first_taps.GetLane<0>());
-			Argon<float> near2 = dc.MultiplyAdd(Argon<float>::Load(tap + 4), second_taps.GetLane<0>());
-			Argon<float> far1 = Argon<float>::Load(tap - 2).Multiply(first_taps.GetLane<2>());
-			Argon<float> far2 = Argon<float>::Load(tap + 2).Multiply(second_taps.GetLane<2>());
-			near1 = near1.MultiplyAdd(Argon<float>::Load(tap - 1), first_taps.GetLane<1>());
-			near2 = near2.MultiplyAdd(Argon<float>::Load(tap + 3), second_taps.GetLane<1>());
-			far1 = far1.MultiplyAdd(Argon<float>::Load(tap - 3), first_taps.GetLane<3>());
-			far2 = far2.MultiplyAdd(Argon<float>::Load(tap + 1), second_taps.GetLane<3>());
-			Argon<float> first;
-			Argon<float> second;
-			if constexpr (kStiff) {
-				// Both mixes first, then the carried state through the two in turn
-				const Argon<float> u1 = near1 + far1;
-				const Argon<float> u2 = near2 + far2;
-				const Argon<float> part1 = allpass.mix(u1);
-				const Argon<float> part2 = allpass.mix(u2);
-				first = allpass.run(u1, part1);
-				allpass.carry_first = allpass.carry;
-				second = allpass.run(u2, part2);
-				if constexpr (kStiff2) {
-					// The second's mix of the first's four is all that waits on it; then its own state
-					const Argon<float> mixed1 = allpass2.mix(first);
-					first = allpass2.run(first, mixed1);
-					allpass2.carry_first = allpass2.carry;
-					const Argon<float> mixed2 = allpass2.mix(second);
-					second = allpass2.run(second, mixed2);
-				}
-				if constexpr (kInput) {
-					first = first + Argon<float>::Load(x);
-					second = second + Argon<float>::Load(x + 4);
-				}
-			}
-			else {
-				if constexpr (kInput) {
-					near1 = near1 + Argon<float>::Load(x);
-					near2 = near2 + Argon<float>::Load(x + 4);
-				}
-				first = near1 + far1;
-				second = near2 + far2;
-			}
-			store(first, write);
-			store(second, ring_wrap(write + 4));
-			emit(first, o);
-			emit(second, o + 4);
-		}
-		else {
-			if constexpr (kGlide) {
-				taps = taps + glide;
-			}
-			const Argon<float> y = four(tap, x);
-			store(y, write);
-			emit(y, o);
-		}
-		write = ring_wrap(write + kStep);
-	}
+/// Move @p state on past a block of @p n samples, and keep the allpasses' state as of its last sample. A loop of
+/// @p stiffness NONE leaves both at 0, so an allpass that starts up starts from silence. @p wide says whether the block
+/// ran eight samples a loop
+[[gnu::always_inline]] inline void finish_string(ResonatorState& state, int32_t n, Stiffness stiffness, bool wide,
+                                                 const FourAllpass& allpass, const FourAllpass& allpass2) {
 	state.write = ring_wrap(state.write + static_cast<uint32_t>(n)); // n is at most kMaxBlock
-	if constexpr (kStiff) {
+	if (stiffness != Stiffness::NONE) {
 		// The last four or eight are worked out whole, on past the block's end (the next block writes over them in
 		// the line): the allpasses' state is as of the block's last sample, in whichever four that's in
 		if (n > 0) {
 			const auto last = static_cast<uint32_t>(n - 1);
-			state.allpass = allpass.at(last, kWide);
-			state.allpass2 = kStiff2 ? allpass2.at(last, kWide) : 0.f;
+			state.allpass = allpass.at(last, wide);
+			state.allpass2 = stiffness == Stiffness::TWO ? allpass2.at(last, wide) : 0.f;
 		}
 	}
 	else {
 		state.allpass = 0.f;
 		state.allpass2 = 0.f;
 	}
+}
 
+/// The size of the loudest sample between @p highest and @p lowest, full scale 1
+[[gnu::always_inline]] inline float string_loudest(Argon<float> highest, Argon<float> lowest) {
 	ArgonHalf<float> top = highest.GetLow().PairwiseMax(highest.GetHigh());
 	top = top.PairwiseMax(top);
 	ArgonHalf<float> bottom = lowest.GetLow().PairwiseMin(lowest.GetHigh());
 	bottom = bottom.PairwiseMin(bottom);
 	return std::max<float>(top.GetLane<0>(), -bottom.GetLane<0>());
+}
+
+/// Render @p n samples of a string into @p out (Q31), eight samples a loop, and return their loudest sample's size,
+/// full scale 1.
+///
+/// That size takes in the whole of any peak in the block. What's left of a pluck's or a strike's DC is some 40 dB
+/// below it, so the DC hardly counts.
+///
+/// A string plays through this for periods from kMinWideStringPeriod up, and through render_string_narrow() below
+/// that. The eight samples are two vectors whose chains of multiply-accumulates interleave. The A9's NEON unit issues
+/// in order, so one chain on its own leaves it waiting. Every tap of the second vector must be far enough back not to
+/// need the first, and kMinWideStringPeriod is where that starts.
+///
+/// @param input The excitation: floats, gain applied. Read only if kInput.
+/// @param to The block's coefficients. Its taps are those for the block's last four samples.
+/// @param from The taps as they were just before the block. Pass @p to itself for no glide.
+/// @param line The string's delay line, kStringFront floats into its kStringStorage.
+/// @param cancels_dc Whether to take the excitation's area back out here (cancel_dc()). If false, the caller has
+///        already done it, into @p input, so the comb (comb_excitation()) can treat that like the rest of the input.
+///
+/// @p out and @p input need room for the block rounded up to 8.
+///
+/// kAdd: add to @p out instead of writing over it.
+///
+/// kStiffness: how many of @p to's allpasses the loop runs through (stiff_loop()). The taps' sum u goes through the
+/// first before the input is added, and with Stiffness::TWO through the second after it. An allpass is y = a·u + q₋₁,
+/// then q = u − a·y. Its q as of the block's last sample is kept in @p state. With Stiffness::NONE both are left at 0,
+/// so an allpass that starts up starts from silence.
+///
+/// kGlide: the taps move in a straight line from @p from's to @p to's, a step every four samples. So a moving period
+/// moves smoothly, not a block at a time. Both sets of taps must sit on the same whole period (string_coeffs_on()).
+/// Each step's taps are a mix of two filters whose gain is never above 1, so the mix's gain is never above 1 either.
+/// When @p from is @p to, the step is exactly 0 and the taps stay as they are. Without kGlide, the taps are @p to's and
+/// @p from isn't read. Only the plain loop has that form, because the step costs a ringing plain loop a few cycles in
+/// 40. A stiff loop always glides: its allpasses cost far more than the step, so one version serves it for both.
+template <bool kInput, bool kAdd, Stiffness kStiffness, bool kGlide>
+requires(kGlide || kStiffness == Stiffness::NONE)
+[[gnu::noinline]] float render_string_wide(int32_t* out, int32_t n, const float* input, const StringCoeffs& to,
+                                           const StringCoeffs& from, float* line, ResonatorState& state,
+                                           bool cancels_dc) {
+	constexpr bool kStiff = kStiffness != Stiffness::NONE;
+	constexpr bool kStiff2 = kStiffness == Stiffness::TWO;
+	// (not const: GetLane() needs it so)
+	Argon<float> taps = Argon<float>::Load(kGlide ? from.taps.data() : to.taps.data());
+	Argon<float> glide{0.f};
+	if constexpr (kGlide) {
+		glide = string_glide(n, to, from);
+	}
+	// The excitation's area coming back out (cancel_dc())
+	const Argon<float> dc{cancels_dc ? cancel_dc<kInput>(input, n, to, state) : 0.f};
+	Argon<float> highest{-1e30f};
+	Argon<float> lowest{1e30f};
+	uint32_t write = state.write;
+	const uint32_t newest = to.period - 1; // how far back lane 0's newest tap is (held: the stores could alias it)
+
+	// The allpasses, the second only if kStiff2
+	FourAllpass allpass{to.allpass, state.allpass};
+	FourAllpass allpass2{kStiff2 ? to.allpass2 : 0.f, kStiff2 ? state.allpass2 : 0.f};
+
+	const int32_t loops = static_cast<int32_t>((static_cast<uint32_t>(n) + 7) / 8);
+	for (int32_t i = 0; i < loops; i++) {
+		// Lane 0's newest tap, a period less one back
+		const float* tap = line + ring_back(write, newest);
+		const float* x = input + (8 * i);
+		int32_t* o = out + (8 * i);
+		// The two vectors' taps, a step apart (just taps, without a glide)
+		Argon<float> first_taps = taps;
+		Argon<float> second_taps = taps;
+		if constexpr (kGlide) {
+			first_taps = taps + glide;
+			second_taps = first_taps + glide;
+			taps = second_taps;
+		}
+		// Both vectors' taps, a step of each in turn, so each multiply-accumulate has the other's to issue behind
+		Argon<float> near1 = dc.MultiplyAdd(Argon<float>::Load(tap), first_taps.GetLane<0>());
+		Argon<float> near2 = dc.MultiplyAdd(Argon<float>::Load(tap + 4), second_taps.GetLane<0>());
+		Argon<float> far1 = Argon<float>::Load(tap - 2).Multiply(first_taps.GetLane<2>());
+		Argon<float> far2 = Argon<float>::Load(tap + 2).Multiply(second_taps.GetLane<2>());
+		near1 = near1.MultiplyAdd(Argon<float>::Load(tap - 1), first_taps.GetLane<1>());
+		near2 = near2.MultiplyAdd(Argon<float>::Load(tap + 3), second_taps.GetLane<1>());
+		far1 = far1.MultiplyAdd(Argon<float>::Load(tap - 3), first_taps.GetLane<3>());
+		far2 = far2.MultiplyAdd(Argon<float>::Load(tap + 1), second_taps.GetLane<3>());
+		Argon<float> first;
+		Argon<float> second;
+		if constexpr (kStiff) {
+			// Both mixes first, then the carried state through the two in turn
+			const Argon<float> u1 = near1 + far1;
+			const Argon<float> u2 = near2 + far2;
+			const Argon<float> part1 = allpass.mix(u1);
+			const Argon<float> part2 = allpass.mix(u2);
+			first = allpass.run(u1, part1);
+			allpass.carry_first = allpass.carry;
+			second = allpass.run(u2, part2);
+			if constexpr (kStiff2) {
+				// The second's mix of the first's four is all that waits on it; then its own state
+				const Argon<float> mixed1 = allpass2.mix(first);
+				first = allpass2.run(first, mixed1);
+				allpass2.carry_first = allpass2.carry;
+				const Argon<float> mixed2 = allpass2.mix(second);
+				second = allpass2.run(second, mixed2);
+			}
+			if constexpr (kInput) {
+				first = first + Argon<float>::Load(x);
+				second = second + Argon<float>::Load(x + 4);
+			}
+		}
+		else {
+			if constexpr (kInput) {
+				near1 = near1 + Argon<float>::Load(x);
+				near2 = near2 + Argon<float>::Load(x + 4);
+			}
+			first = near1 + far1;
+			second = near2 + far2;
+		}
+		store_ring(line, first, write);
+		store_ring(line, second, ring_wrap(write + 4));
+		emit_string(first, o, kAdd, highest, lowest);
+		emit_string(second, o + 4, kAdd, highest, lowest);
+		write = ring_wrap(write + 8);
+	}
+	finish_string(state, n, kStiffness, true, allpass, allpass2);
+	return string_loudest(highest, lowest);
+}
+
+/// Render a string as render_string_wide() does, but four samples a loop, for periods under kMinWideStringPeriod.
+///
+/// Those are notes above 4.9 kHz. It's one function: what the wide loop has as template flags, this tests as it goes,
+/// which a period that short can afford.
+///
+/// @param input The excitation, or null for none.
+/// @param add Whether to add to @p out instead of writing over it.
+///
+/// The allpasses are those @p to has: an allpass of 0 is none (stiff_loop()). The taps always step, by exactly 0 when
+/// @p from is @p to. Each of those choices does the same sums in the same order as render_string_wide()'s flags do.
+[[gnu::noinline]] inline float render_string_narrow(int32_t* out, int32_t n, const float* input, bool add,
+                                                    const StringCoeffs& to, const StringCoeffs& from, float* line,
+                                                    ResonatorState& state, bool cancels_dc) {
+	const Stiffness stiffness = to.allpass2 != 0.f  ? Stiffness::TWO
+	                            : to.allpass != 0.f ? Stiffness::ONE
+	                                                : Stiffness::NONE;
+	const bool two = stiffness == Stiffness::TWO;
+	// (not const: GetLane() needs it so)
+	Argon<float> taps = Argon<float>::Load(from.taps.data());
+	const Argon<float> glide = string_glide(n, to, from);
+	// The excitation's area coming back out (cancel_dc())
+	float area = 0.f;
+	if (cancels_dc) {
+		area = input != nullptr ? cancel_dc<true>(input, n, to, state) : cancel_dc<false>(input, n, to, state);
+	}
+	const Argon<float> dc{area};
+	Argon<float> highest{-1e30f};
+	Argon<float> lowest{1e30f};
+	uint32_t write = state.write;
+	const uint32_t newest = to.period - 1; // how far back lane 0's newest tap is (held: the stores could alias it)
+
+	// The allpasses, the second only if there are two
+	FourAllpass allpass{to.allpass, state.allpass};
+	FourAllpass allpass2{two ? to.allpass2 : 0.f, two ? state.allpass2 : 0.f};
+
+	const int32_t loops = static_cast<int32_t>((static_cast<uint32_t>(n) + 3) / 4);
+	for (int32_t i = 0; i < loops; i++) {
+		// Lane 0's newest tap, a period less one back
+		const float* tap = line + ring_back(write, newest);
+		taps = taps + glide;
+		// The newest tap's product and the next in one sum, the other two in another, so no chain is longer than two
+		Argon<float> near = dc.MultiplyAdd(Argon<float>::Load(tap), taps.GetLane<0>());
+		Argon<float> far = Argon<float>::Load(tap - 2).Multiply(taps.GetLane<2>());
+		near = near.MultiplyAdd(Argon<float>::Load(tap - 1), taps.GetLane<1>());
+		far = far.MultiplyAdd(Argon<float>::Load(tap - 3), taps.GetLane<3>());
+		Argon<float> y;
+		if (stiffness != Stiffness::NONE) {
+			const Argon<float> u = near + far;
+			y = allpass.run(u, allpass.mix(u));
+			if (two) {
+				y = allpass2.run(y, allpass2.mix(y));
+			}
+			if (input != nullptr) {
+				y = y + Argon<float>::Load(input + (4 * i));
+			}
+		}
+		else {
+			if (input != nullptr) {
+				near = near + Argon<float>::Load(input + (4 * i));
+			}
+			y = near + far;
+		}
+		store_ring(line, y, write);
+		emit_string(y, out + (4 * i), add, highest, lowest);
+		write = ring_wrap(write + 4);
+	}
+	finish_string(state, n, stiffness, false, allpass, allpass2);
+	return string_loudest(highest, lowest);
 }
 
 } // namespace deluge::dsp::fixed::physical
