@@ -14,7 +14,8 @@ Each file is checked on its own: a source file with its library's compile flags 
 so their sources are not compile-database entries), a header as a C++ header with the same flags, which also
 holds every header to compiling standalone. Any finding, or any compiler error, fails the check.
 
-Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
+Needs build/compile_commands.json (`./dbt configure`; the tree regenerates what a changed CMakeLists.txt left stale
+before it is read) and the clang-tidy installed with the compiler it names, at the
 compiler's version and at least tidy_scope.TIDY_MIN_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
@@ -25,7 +26,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import subprocess
@@ -37,6 +37,7 @@ import check_layers
 from tidy_scope import (
     build_compiler,
     build_modules,
+    current_database,
     general_findings,
     in_scope,
     parse_findings,
@@ -106,19 +107,14 @@ def main() -> int:
     ]
     if not files:
         return 0
-    if not DATABASE.exists():
-        print(
-            "check_tidy: build/compile_commands.json is missing; run ./dbt configure",
-            file=sys.stderr,
-        )
+    database = current_database(DATABASE)
+    if isinstance(database, str):
+        print(f"check_tidy: {database}", file=sys.stderr)
         return 1
     problem = version_problem(tidy_binary(), build_compiler())
     if problem:
         print(f"check_tidy: {problem}", file=sys.stderr)
         return 1
-
-    with open(DATABASE) as f:
-        database = json.load(f)
     checked = []
     for path in files:
         ranges = None if options.all_lines else staged_lines(path)

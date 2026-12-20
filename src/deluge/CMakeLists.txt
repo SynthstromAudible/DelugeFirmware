@@ -32,10 +32,6 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
   list(APPEND deluge_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/bench/runner.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/cases.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/bench/delay_feedback_cases.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/bench/delay_cases.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/bench/filter_cases.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/bench/compressor_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/mod_fx_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/granular_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/stutter_cases.cpp
@@ -70,16 +66,8 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/chain_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/pmu_a9.cpp
   )
-  # The delay, the filters and the compressor ship from deluge_dsp_fixed, so their cases take that library's flags
-  # (dsp/CMakeLists.txt): ARM mode, -finline-functions at LLVM's default threshold (225, in place of the app's 5)
-  # and no LTO, each after the app's own and so in force.
   # The mod FX cases call effects::ModFx::render, which deluge_effects builds; mod_fx_cases.cpp keeps the app's flags.
   # The reverb cases call the engine's reverb; reverb_cases.cpp keeps the app's flags.
-  set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/bench/delay_feedback_cases.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/bench/delay_cases.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/bench/filter_cases.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/bench/compressor_cases.cpp
-    PROPERTIES COMPILE_OPTIONS "-fno-lto;-finline-functions;-mllvm=-inline-threshold=225;-marm")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -174,6 +162,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_widgets_grid
     deluge_ui_shell # surfaces, scene stack, input lowering, services, tick, flush
     deluge_base_notify # the model->UI notification channel
+    deluge_base_log # log sites (deluge.base.log)
 )
 # The UI layers above the app that its entry points and legacy views call into: linked, not compiled against (their
 # headers come through SHARED_INCLUDE), so the app's own compiles take nothing from them. The link closure
@@ -195,6 +184,32 @@ target_compile_options(deluge_app PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 if(_dsp_bench_on)
     message(STATUS "DSP benchmarks run at boot (DELUGE_DSP_BENCH)")
     target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH=1)
+    # The delay, the filters and the compressor ship from deluge_dsp_fixed, so their cases build as that library does
+    # (dsp/CMakeLists.txt): ARM mode, -finline-functions at LLVM's default threshold in place of the app's 5, and no
+    # LTO. They are a target of their own because a source cannot change mode alone: it imports std, and clang loads a
+    # module only into a compile for the module's own mode (cmake/deluge_library.cmake).
+    add_library(deluge_bench_dsp_fixed_cases STATIC
+      ${CMAKE_CURRENT_LIST_DIR}/bench/delay_feedback_cases.cpp
+      ${CMAKE_CURRENT_LIST_DIR}/bench/delay_cases.cpp
+      ${CMAKE_CURRENT_LIST_DIR}/bench/filter_cases.cpp
+      ${CMAKE_CURRENT_LIST_DIR}/bench/compressor_cases.cpp
+    )
+    # The app's language and flags, then the DSP library's; DELUGE_LIBRARY keeps the app's inline threshold off them.
+    set_target_properties(deluge_bench_dsp_fixed_cases PROPERTIES
+      CXX_STANDARD ${DELUGE_CXX_STANDARD}
+      CXX_STANDARD_REQUIRED ON
+      CXX_EXTENSIONS ON
+      DELUGE_LIBRARY TRUE
+    )
+    target_compile_options(deluge_bench_dsp_fixed_cases PRIVATE
+      ${DELUGE_COMMON_COMPILE_OPTIONS} -fno-lto -finline-functions -marm)
+    target_compile_definitions(deluge_bench_dsp_fixed_cases PRIVATE DELUGE_DSP_BENCH=1
+      $<$<CONFIG:DEBUG,RELWITHDEBINFO>:IN_HARDWARE_DEBUG=1> $<$<CONFIG:DEBUG,RELWITHDEBINFO>:ENABLE_TEXT_OUTPUT=1>)
+    # The app's include roots and the libraries the cases render, as the bench spec builds them
+    # (tests/unit/deluge/bench); linking deluge_app itself would make a cycle with an OBJECT library.
+    target_include_directories(deluge_bench_dsp_fixed_cases PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/..)
+    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon)
+    target_link_libraries(deluge_app PUBLIC deluge_bench_dsp_fixed_cases)
     if(DELUGE_DSP_BENCH_CASES STREQUAL "lanes")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_LANES=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "chain")

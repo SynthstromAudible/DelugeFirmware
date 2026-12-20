@@ -549,6 +549,22 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_events"]
 
 [[harness]]
+name = "device-events-contract"
+template = "unittest"
+path = "tools"
+gates = "every event the tools read is a site, or a Rust log message, with the fields the tools read"
+areas = ["tooling", "libraries"]
+run = ["python3", "-m", "unittest", "test_check_device_events"]
+
+[[harness]]
+name = "elf-build-id"
+template = "unittest"
+path = "tools"
+gates = "CI files each firmware ELF under the GNU build id its event stream's heartbeat names"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_elf_build_id"]
+
+[[harness]]
 name = "log-round-trip-selftest"
 template = "unittest"
 path = "tests/component/log-round-trip"
@@ -2879,6 +2895,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_jlink"]
 
 [[harness]]
+name = "sysex-events"
+template = "unittest"
+path = "tools"
+gates = "the MIDI debug cable's messages: event frames unpacked 8 to 7, and the enable and level commands' bytes"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_sysex_events"]
+
+[[harness]]
 name = "probe-load"
 template = "unittest"
 path = "tools"
@@ -3013,7 +3037,7 @@ run = ["python3", "-m", "unittest", "discover", "-p", "test_*.py"]
 # change.
 [area.platform]
 paths = ["src/platform/**", "include/libdeluge/**", "src/base/**", "tools/deluge-events/**", "src/deluge/memory/**", "src/deluge/runtime/**", "src/deluge/harness/**",
-         "src/deluge/deluge.*", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
+         "src/deluge/deluge.*", "src/deluge/boot_log.h", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
          "tests/unit/base/**", "tests/unit/harness/**", "tests/component/fuzz/**"]
 # Shared by the golden_vt_render gates: the host app harness, the scenario table and its helpers, the default card.
 # Each gate's own driver, card and check reach only it.

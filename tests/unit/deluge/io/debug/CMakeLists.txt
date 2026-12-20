@@ -1,3 +1,6 @@
-# Specs for the pad-grid crash pattern (src/deluge/io/debug), against a recording board. Its own driver, beside the
-# deluge::io one: the pattern is in deluge_spec.
-deluge_specs_driver(io_debug_specs TREES host LIBRARIES deluge_spec deluge_midi)
+# Specs for src/deluge/io/debug: the pad-grid crash pattern, against a recording board (the pattern is in deluge_spec),
+# and the event drain's sysex framing (event_packet.cpp, apart from the MIDI engine the drain's job sends through). Its
+# own driver, beside the deluge::io one.
+deluge_specs_driver(io_debug_specs TREES host
+  SOURCES ${DELUGE_REPO_ROOT}/src/deluge/io/debug/event_packet.cpp
+  LIBRARIES deluge_spec deluge_midi)

@@ -22,7 +22,6 @@
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
@@ -36,6 +35,7 @@
 #include "processing/metronome/metronome.h"
 #include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
+#include "storage/settings_log.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
@@ -43,6 +43,7 @@
 #include <modulation/patch/patch_cable.h>
 
 import std.compat;
+import deluge.base.log;
 
 import deluge.music.core;
 
@@ -483,17 +484,21 @@ void readSettings() {
 	deluge_flash_read(0, buffer.data(), kFilenameBufferSize);
 
 	settingsBeenRead = true;
+	using namespace deluge::log::literals;
+	using deluge::storage::settings_log;
 
 	FirmwareVersion::Type firmwareType{buffer[FIRMWARE_TYPE]};
 
 	// If no settings were previously saved, get out
 	if (firmwareType == FirmwareVersion::Type::Unknown) {
-		D_PRINTLN("flash settings: none saved, defaults");
+		settings_log::info("FLASH-SETTINGS saved={saved} type={type} major={major} minor={minor} patch={patch}"_f,
+		                   false, uint8_t{0}, uint8_t{0}, uint8_t{0}, uint8_t{0});
 		resetSettings();
 		return;
 	}
-	D_PRINTLN("flash settings: read, firmware type %d version %d.%d.%d", static_cast<int>(firmwareType),
-	          buffer[VERSION_MAJOR], buffer[VERSION_MINOR], buffer[VERSION_PATCH]);
+	settings_log::info("FLASH-SETTINGS saved={saved} type={type} major={major} minor={minor} patch={patch}"_f, true,
+	                   static_cast<uint8_t>(firmwareType), buffer[VERSION_MAJOR], buffer[VERSION_MINOR],
+	                   buffer[VERSION_PATCH]);
 
 	FirmwareVersion savedVersion = (firmwareType != FirmwareVersion::Type::Community)
 	                                   ? FirmwareVersion(firmwareType, {0, 0, 0})

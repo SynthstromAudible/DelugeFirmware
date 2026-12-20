@@ -55,6 +55,8 @@ builds only `golden-vt-render`.
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
 | log-round-trip | component | script | differential | gate | a fixture's log records render the same in host form and in device form (asm records, frames decoded by deluge-events), each at its call line | platform | pr | unit | ~1m |
 | deluge-events-link | unit | script | unit | gate | the capture links read a device that writes the event stream through its decoder, keeping the decoder across a reconnect | tooling | pr | tooling | ~1s |
+| device-events-contract | unit | script | unit | gate | every event the tools read is a site, or a Rust log message, with the fields the tools read | tooling, libraries | pr | tooling | ~1s |
+| elf-build-id | unit | script | unit | gate | CI files each firmware ELF under the GNU build id its event stream's heartbeat names | tooling | pr | tooling | ~1s |
 | log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |
 | corpus-guard | integration | script | property | gate | golden_vt_render refuses, with exit 2, a run that asks for the corpus fixture's card without declaring the song corpus | host-app | pr | unit | ~1s |
 | embassy-layout-invariance | integration | script | property | gate | the Embassy host's cordae MIXDOWN must not depend on any allocation address | all | nightly | unit | ~45s |
@@ -274,6 +276,7 @@ builds only `golden-vt-render`.
 | rig-lock | unit | script | unit | gate | one run at a time holds the rig, every tool that opens it is refused or waits, and a holder that dies lets go | tooling | pr | tooling | ~6s |
 | ui-flows-tool | unit | script | unit | gate | ui_flows plays a flow on the host app, delugemu or the rig through the same steps and compares two runs snapshot by snapshot | tooling | pr | tooling | ~1s |
 | deluge-jlink | unit | script | unit | gate | deluge_jlink loads through the app-loader's menu in one gdb session: trace-pin preflight, hold diagnosis, refusal codes, staged paints | tooling | pr | tooling | ~1s |
+| sysex-events | unit | script | unit | gate | the MIDI debug cable's messages: event frames unpacked 8 to 7, and the enable and level commands' bytes | tooling | pr | tooling | ~1s |
 | probe-load | unit | script | unit | gate | a probe load holds the loader before it writes, stages SRAM through the mirror, launches last and reads the loader's answer, also through deluge_run | tooling | pr | tooling | ~1s |
 | rig-flash | unit | script | unit | gate | the probe flash-writer backs up first, never over a backup, checks the trace pins, writes the request last, never writes stage-0, and resets via nRESET | tooling | pr | tooling | ~1s |
 | rig-settings | unit | script | unit | gate | the probe settings tool backs up the settings sector first, writes the request last, never writes flash itself and reads every write back | tooling | pr | tooling | ~1s |

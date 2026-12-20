@@ -17,9 +17,10 @@
 
 #include "memory/memory_report.h"
 #include "deluge_base_alloc.h"
-#include "io/debug/log.h"
 #include "memory/heaps.h"
+#include "memory/memory_log.h"
 import std.compat;
+import deluge.base.log;
 
 // NOLINTBEGIN — addresses are only meaningful via &symbol
 extern uint32_t program_stack_start;
@@ -60,15 +61,18 @@ void reportMemoryIfPainted() {
 	const HeapNumbers sram = numbers(sram_heap());
 	const HeapNumbers frunk = numbers(frunk_heap());
 	const HeapNumbers sdram = numbers(sdram_heap());
-	// Keys short enough that the line fits D_PRINTLN's 256 bytes: `_min` is the free bytes' low-water mark, `_hw` the
-	// stack's high-water mark, and a bare name the region's size.
-	D_PRINTLN(
-	    "MEM sram=%u sram_free=%u sram_min=%u frunk=%u frunk_free=%u frunk_min=%u sdram_free=%u sdram_min=%u "
-	    "stack=%u stack_hw=%u",
-	    (unsigned)sram.pool, (unsigned)sram.free, (unsigned)sram.minFree, (unsigned)frunk.pool, (unsigned)frunk.free,
-	    (unsigned)frunk.minFree, (unsigned)sdram.free, (unsigned)sdram.minFree,
-	    (unsigned)(reinterpret_cast<uintptr_t>(&program_stack_end) - reinterpret_cast<uintptr_t>(&program_stack_start)),
-	    (unsigned)stackHighWater(&program_stack_start, &program_stack_end));
+	// `_min` is the free bytes' low-water mark, `_hw` the stack's high-water mark, and a bare name the region's size.
+	using namespace deluge::log::literals;
+	memory_log::info("MEM sram={sram} sram_free={sram_free} sram_min={sram_min} frunk={frunk} frunk_free={frunk_free} "
+	                 "frunk_min={frunk_min} sdram_free={sdram_free} sdram_min={sdram_min} stack={stack} "
+	                 "stack_hw={stack_hw}"_f,
+	                 static_cast<uint32_t>(sram.pool), static_cast<uint32_t>(sram.free),
+	                 static_cast<uint32_t>(sram.minFree), static_cast<uint32_t>(frunk.pool),
+	                 static_cast<uint32_t>(frunk.free), static_cast<uint32_t>(frunk.minFree),
+	                 static_cast<uint32_t>(sdram.free), static_cast<uint32_t>(sdram.minFree),
+	                 static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&program_stack_end)
+	                                       - reinterpret_cast<uintptr_t>(&program_stack_start)),
+	                 stackHighWater(&program_stack_start, &program_stack_end));
 }
 
 } // namespace deluge::memory

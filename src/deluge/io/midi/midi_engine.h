@@ -128,6 +128,10 @@ public:
 	void send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len);
 	/// @brief Room in @p device's first route's port, in bytes of serial MIDI; 0 with no route.
 	[[nodiscard]] size_t send_buffer_space(const deluge::midi::Device& device) const;
+	/// @brief Whether a SysEx sent to @p device now would be taken: its first route may send, a computer is there for
+	///        the USB peripheral's port, and that route's sender is not still sending an earlier one. A sender drops a
+	///        SysEx it cannot take, so a caller whose message cannot be made again asks first.
+	[[nodiscard]] bool can_send_sysex(const deluge::midi::Device& device) const;
 	/// @brief Registered parameter @p number on @p channel set to @p value, as its five control changes.
 	void send_rpn(deluge::midi::Device& device, uint8_t channel, uint16_t number, uint8_t value);
 	/// @brief The MPE configuration messages for each of @p device's output zones that is on.

@@ -3,7 +3,9 @@
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
 """The device's event stream for the tools: the `deluge-events` decoder (tools/deluge-events), built on first use, and
-a socket-like link that turns an RTT event stream into the text lines the tools parse.
+a socket-like link that turns an RTT event stream into lines: the decoder's text, or with `json` its JSON events, one
+object per line. A tool finds an event by its name (`event_name`): a site's or a Rust log message's first word, the
+decoder's `event` key. Captures of events are JSONL (`read_events`, `write_events`).
 
 The decoder is $DELUGE_EVENTS when set; otherwise cargo builds it into build/cargo-harness (a no-op when fresh).
 """
@@ -11,6 +13,7 @@ The decoder is $DELUGE_EVENTS when set; otherwise cargo builds it into build/car
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import queue
 import subprocess
@@ -43,6 +46,85 @@ def binary() -> Path:
         check=True,
     )
     return TARGET_DIR / "release" / "deluge-events"
+
+
+def channel_hash(name: str) -> int:
+    """FNV-1a (32-bit) of a channel's name, as the device's channel records carry it."""
+    h = 0x811C9DC5
+    for b in name.encode():
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+# The runtime levels, by the code a level command carries.
+LEVELS = ("trace", "debug", "info", "warn", "error", "off")
+
+
+def level_line(name: str, level: str) -> bytes:
+    """The RTT down line that sets channel @p name to @p level on the device: `L <hash, hex> <level code>`."""
+    if level not in LEVELS:
+        raise ValueError(f"no level {level!r}: one of {', '.join(LEVELS)}")
+    return b"L %08x %d\n" % (channel_hash(name), LEVELS.index(level))
+
+
+def level_answer(event: dict) -> tuple[int, int] | None:
+    """The hash and the record count of a CHANNEL-LEVEL answer; None for any other event."""
+    if event_name(event) != "CHANNEL-LEVEL":
+        return None
+    words = dict(w.split("=", 1) for w in event.get("text", "").split()[1:] if "=" in w)
+    try:
+        return int(words["hash"], 16), int(words["records"])
+    except (KeyError, ValueError):
+        return None
+
+
+def event_name(event: dict) -> str | None:
+    """The name a tool finds @p event by: a site's or a Rust message's first word (the decoder's `event`), or
+    `panic` for a panic."""
+    if event.get("kind") == "panic":
+        return "panic"
+    return event.get("event")
+
+
+def read_events(path) -> list[dict]:
+    """The events a JSONL capture holds, one object per line; ValueError, naming the line, for any other line (a text
+    capture from an image without the event stream, a capture cut off mid-line)."""
+    events = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for number, line in enumerate(f, start=1):
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                event = None
+            if isinstance(event, dict):
+                events.append(event)
+                continue
+            raise ValueError(f"{path}, line {number}: not a JSON event")
+    return events
+
+
+def lost(events) -> list[str]:
+    """What the stream lost, one line per drop or resync: the device's ring was full, or the decoder skipped bytes it
+    could not frame. A capture that lost any can be missing any event."""
+    found = []
+    for event in events:
+        if event.get("kind") == "drop":
+            found.append(
+                f"the device dropped {event.get('count')} event(s) at {event.get('t')} s"
+            )
+        elif event.get("kind") == "resync":
+            found.append(
+                f"the decoder skipped {event.get('bytes')} unframed byte(s) at {event.get('t')} s"
+            )
+    return found
+
+
+def write_events(path, events) -> None:
+    """@p events as JSONL, one object per line."""
+    with open(path, "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(e, separators=(",", ":")) + "\n" for e in events)
 
 
 def streams_events(elf, nm: str = "llvm-nm") -> bool:
@@ -94,14 +176,18 @@ class StripBanner:
 
 
 class DecodingLink:
-    """A socket-like link whose recv gives the decoded text of the event stream the socket carries."""
+    """A socket-like link whose recv gives the decoded event stream the socket carries: text lines, or with `json`
+    one JSON event per line."""
 
-    def __init__(self, sock, elf, argv: list[str] | None = None, save=None):
+    def __init__(
+        self, sock, elf, argv: list[str] | None = None, save=None, json: bool = False
+    ):
         """@p save, a binary file, receives the stream as the decoder reads it: the channel's bytes, no banner."""
         self.sock = StripBanner(sock)
         self.save = save
+        self.json = json
         self.proc = subprocess.Popen(
-            argv or [str(binary()), "--elf", str(elf)],
+            argv or [str(binary()), "--elf", str(elf), *(["--json"] if json else [])],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
@@ -180,6 +266,10 @@ class DecodingLink:
         return getattr(self.sock, name)
 
 
-def open_link(sock, elf, nm: str = "llvm-nm", save=None):
-    """@p sock decoded when @p elf writes an event stream, else as it is; @p save as DecodingLink's."""
-    return DecodingLink(sock, elf, save=save) if streams_events(elf, nm) else sock
+def open_link(sock, elf, nm: str = "llvm-nm", save=None, json: bool = False):
+    """@p sock decoded when @p elf writes an event stream, else as it is; @p save and @p json as DecodingLink's."""
+    return (
+        DecodingLink(sock, elf, save=save, json=json)
+        if streams_events(elf, nm)
+        else sock
+    )

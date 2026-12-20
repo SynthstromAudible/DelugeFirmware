@@ -106,6 +106,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -2373,7 +2374,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::AudioSongFixture audio = deluge::ui::scenes::spec::make_audio_clip_song();
-		root_input::open();
+		setRootUILowLevel(&audioClipView); // the view an audio clip's menu opens over
 		currentUIMode = UI_MODE_AUDITIONING;
 		expect(entry::openMenuAtShortcut(audio.clip, 11, 5, false, false, false, false)).to_be_true();
 		for (int i = 0; i < 3; i++) {

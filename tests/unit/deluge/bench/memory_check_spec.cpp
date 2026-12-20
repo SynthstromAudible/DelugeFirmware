@@ -112,13 +112,14 @@ const char* find_char(const char* text, int c) {
 	return std::strchr(text, c);
 }
 
+/// Every value the self-check reported, as `<key>=<value>`.
 std::vector<std::string>& lines() {
 	static std::vector<std::string> out;
 	return out;
 }
 
-void collect(std::string_view line) {
-	lines().emplace_back(line);
+void collect(std::string_view key, uint32_t value) {
+	lines().push_back(std::string{key} + "=" + std::to_string(value));
 }
 
 } // namespace
@@ -169,12 +170,12 @@ describe memory_check(
 	    context(
 	        "the runtime self-check", _ {
 		        it(
-		            "prints no failures on the host's libraries", _ {
+		            "reports no failures on the host's libraries", _ {
 			            lines().clear();
 			            runtime_check(&collect);
 			            std::vector<std::string> failing;
 			            for (const std::string& line : lines()) {
-				            if (line.find("_failures=") != std::string::npos && !line.ends_with("=0x00000000")) {
+				            if (line.find("_failures=") != std::string::npos && !line.ends_with("=0")) {
 					            failing.push_back(line);
 				            }
 			            }

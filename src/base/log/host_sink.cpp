@@ -126,6 +126,16 @@ void register_channel(std::string_view name, std::atomic<std::uint8_t>& level) {
 	apply_rules(r, name, level);
 }
 
+void set_level_by_hash(std::uint32_t hash, std::uint8_t level) {
+	Registry& r = registry();
+	const std::scoped_lock lock{r.mutex};
+	for (const auto& [name, channel_level] : r.channels) {
+		if (site::channel_hash(name) == hash) {
+			channel_level->store(std::min<std::uint8_t>(level, DELUGE_EVENTS_OFF), std::memory_order_relaxed);
+		}
+	}
+}
+
 void set_level_from(std::string_view text) {
 	Registry& r = registry();
 	const std::scoped_lock lock{r.mutex};
@@ -222,6 +232,14 @@ extern "C" void deluge_trace_emit(const std::uint8_t* body, std::size_t length) 
 	} catch (...) { // NOLINT(bugprone-empty-catch): a record that cannot be kept or printed is dropped, as the device
 	                // drops a frame it has no room for.
 	}
+}
+
+extern "C" void deluge_trace_set_level(std::uint32_t hash, std::uint8_t level) noexcept {
+	deluge::log::set_level_by_hash(hash, level);
+}
+
+extern "C" std::size_t deluge_trace_drain(std::uint8_t* /*out*/, std::size_t /*capacity*/) noexcept {
+	return 0;
 }
 
 extern "C" std::uint64_t deluge_trace_now() noexcept {

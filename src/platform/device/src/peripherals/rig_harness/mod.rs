@@ -169,6 +169,10 @@ mod device {
                 resend();
                 true
             }
+            Command::Level { hash, level } => {
+                crate::trace::channels::apply(hash, level);
+                true
+            }
         }
     }
 

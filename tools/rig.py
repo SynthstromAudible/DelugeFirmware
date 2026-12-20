@@ -14,7 +14,7 @@ JLinkRemoteServerCLExe; tools/deluge_jlink.py and tools/stream_bench.py reach th
 restart  stops any running server, connects once with JLinkExe (which recovers a probe a previous
          session left wedged), and starts a fresh server detached from the ssh session.
 park     restarts, then boots the park image through tools/dsp_bench.py, which leaves the pads and
-         display dark; done only once the run records the device's parked line, and it retries a few
+         display dark; done only once the run records the device's BENCH-PARKED event, and it retries a few
          times until then.
 stop     stops the server, so the probe is free for a local session and the rig idles.
 status   says whether a run holds the rig's lock (tools/rig_lock.py), and which; needs nothing of it.
@@ -89,7 +89,7 @@ def stop(host: str) -> bool:
 
 
 def parked_in(out: str) -> bool:
-    """Whether the dsp_bench result written to `out` records the device's `bench: parked` line."""
+    """Whether the dsp_bench result written to `out` records the device's BENCH-PARKED event."""
     for result in Path(out).glob("*.json"):
         try:
             if json.loads(result.read_text())["meta"]["parked"]:
@@ -101,7 +101,20 @@ def parked_in(out: str) -> bool:
 
 def park(host: str, elf: Path, tries: int = 3) -> bool:
     """Boots the park image, which leaves the panel dark; retries a dropped connection or a run that
-    ended without the device's parked line."""
+    ended without the device's BENCH-PARKED event."""
+    # Imported here: the PTM trace tool imports this module from its own directory, where `deluge_trace` names its
+    # script, not the package deluge_jlink imports from.
+    import deluge_events
+    import deluge_jlink
+
+    # dsp_bench reads the parked event from the event stream; an image from before the stream parks unseen.
+    if not deluge_events.streams_events(elf, deluge_jlink.DEFAULT_NM):
+        print(
+            f"rig: {elf} writes no event stream, so its parking cannot be seen: replace it with any DSP-bench image "
+            "built since the stream (tools/bench_image.py --no-bench --define DELUGE_DSP_BENCH=ON)",
+            file=sys.stderr,
+        )
+        return False
     for attempt in range(tries):
         if not restart(host):
             time.sleep(10)

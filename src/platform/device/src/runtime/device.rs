@@ -166,13 +166,17 @@ pub fn start() -> ! {
     // live in uncached SRAM (.rtt_buffer / rza1-rt's link_rtt.x).
     #[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
     {
+        // Down 0 takes the host's level lines (`L <hash> <level>`). The two buffers total the rig harness image's
+        // 16,320 bytes, which the RTT region holds with one up and one down channel.
         let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 16384, name: "deluge-events", section: ".rtt_buffer" } }
+            up: { 0: { size: 16288, name: "deluge-events", section: ".rtt_buffer" } }
+            down: { 0: { size: 32, name: "Terminal", section: ".rtt_buffer" } }
             section_cb: ".rtt_buffer"
         };
         crate::trace::init(channels.up.0);
+        crate::trace::channels::set_input_channel(channels.down.0);
     }
-    // The rig harness also takes the host's script gestures, on down channel 0. Its up channel is
+    // The rig harness takes the host's script gestures and level lines on down channel 0. Its up channel is
     // 1 KB and a cache line smaller than the default's, so both channels fit the RTT region sized to
     // the default's one buffer (`linker/memory_rtt.x`).
     #[cfg(feature = "rig-harness")]
@@ -352,6 +356,9 @@ pub fn start() -> ! {
         // The event stream's heartbeat.
         #[cfg(feature = "rtt")]
         spawner.spawn(heartbeat_task().unwrap());
+        // The host's level lines on down 0 (the rig harness's input task reads them in its images).
+        #[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
+        spawner.spawn(crate::trace::channels::level_task().unwrap());
         // A bench image never starts the app (the bench always runs in one): this task blanks the
         // panel and the pads, then parks. It owns the panel, so `oled_render` is not spawned, and
         // no task that reaches the app is.
@@ -490,8 +497,8 @@ async fn bench_park() {
     oled::send_frame(&fb).await;
     oled_display_off().await;
 
-    // As text: the host tools match this line from its start.
-    crate::trace::text(b"bench: parked, pads/LEDs/OLED off\n");
+    // tools/dsp_bench.py waits for this event (by its first word) before the probe detaches.
+    log::info!(target: "bench", "BENCH-PARKED pads, LEDs and OLED off");
     core::future::pending::<()>().await
 }
 

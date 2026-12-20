@@ -60,11 +60,21 @@ fn level_code(level: log::Level) -> u8 {
     }
 }
 
+/// Whether a record at @p level is written: within the `log` crate's maximum and at or above the `rust` channel's
+/// runtime level @p rust.
+fn passes(level: log::Level, max: log::LevelFilter, rust: u8) -> bool {
+    level <= max && level_code(level) >= rust
+}
+
 struct Backend;
 
 impl log::Log for Backend {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
-        metadata.level() <= log::max_level()
+        passes(
+            metadata.level(),
+            log::max_level(),
+            super::channels::RUST_LEVEL.load(core::sync::atomic::Ordering::Relaxed),
+        )
     }
 
     fn log(&self, record: &log::Record) {
@@ -116,6 +126,15 @@ mod tests {
         want.extend_from_slice(&[0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 7]);
         want.extend_from_slice(b"hello 3");
         assert_eq!(&out[..n], &want[..]);
+    }
+
+    #[test]
+    fn the_rust_channel_s_level_gates_every_record() {
+        use log::{Level, LevelFilter};
+        assert!(!passes(Level::Info, LevelFilter::Trace, 3));
+        assert!(passes(Level::Warn, LevelFilter::Trace, 3));
+        assert!(!passes(Level::Error, LevelFilter::Trace, 5));
+        assert!(!passes(Level::Debug, LevelFilter::Info, 0));
     }
 
     #[test]

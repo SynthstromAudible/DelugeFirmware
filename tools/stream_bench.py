@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the streaming benchmark build, capture its STREAM-BENCH lines over RTT and tabulate them.
+"""Run the streaming benchmark build, capture its STREAM-BENCH events over RTT and tabulate them.
 
 Usage:
     tools/stream_bench.py [--elf build/RelWithDebInfo/deluge.elf] [--timeout 180]
@@ -10,9 +10,13 @@ The ELF is built with `./dbt configure -DDELUGE_STREAM_BENCH=ON` (and the songs 
 -DDELUGE_STREAM_BENCH_SONG_A=... / _B=..., paths as on the card). The image boots the app, loads the
 first song, and measures three phases: `idle` (loaded, stopped), `steady` (playing) and
 `load-while-playing` (the second song loaded while the first plays). src/deluge/bench/stream_bench.h
-documents the lines; this script runs deluge_jlink.py until `STREAM-BENCH-DONE`, failing on a panic,
-and reads the captured RTT lines from its --json result. --from-capture parses a saved capture (one
-RTT line per line) instead.
+documents the events (tools/device_events.py lists the fields read here); this script runs
+deluge_jlink.py until the STREAM-BENCH-DONE event, failing on a panic, and reads the events from its
+--json result. --from-capture parses a saved capture (JSONL, one event per line) instead.
+
+Lines the firmware still writes as text, or as Rust log messages, of the form `TAG key=value ...` with
+TAG in capitals and dashes (SD-PHASE, LOADER-OPEN, AUDIO-TIMING), are kept by tag with their numeric
+values, as are named events from elsewhere (LOAD-STAGE, LOAD-BEGIN).
 
 Each histogram is log2: bucket 0 holds 0, bucket i holds [2^(i-1), 2^i) of its unit. The table gives
 each metric's count, mean and max as the device measured them, and p50/p90/p99 as the upper edge of
@@ -20,15 +24,15 @@ the bucket the percentile falls in (or the max, if that is less), all in ms (fra
 44.1 kHz).
 
 Output, in --out: stream-<YYYY-MM-DD>-<git short sha>.md (the tables) and .json (the parsed records
-and the run's metadata), and the raw capture as .rtt, kept even for an incomplete run so it can be
-re-read with --from-capture. Re-running on the same sha overwrites. No tables are written for a run
+and the run's metadata), and the events as .events.jsonl, kept even for an incomplete run so they can
+be re-read with --from-capture. Re-running on the same sha overwrites. No tables are written for a run
 without `STREAM-BENCH-DONE`.
 
 Exit codes:
     0  success
     2  incomplete or malformed capture (nothing written)
     3  the probe script failed (its own exit code is in the message)
-    4  the run completed but reported failures (STREAM-BENCH-FAIL lines; the tables are written)
+    4  the run completed but reported failures (STREAM-BENCH-FAIL events; the tables are written)
 """
 
 import argparse
@@ -43,6 +47,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 TOOLS = REPO / "tools"
 sys.path.insert(0, str(TOOLS))
+import deluge_events
 import rig_lock
 
 EXIT_INCOMPLETE = 2
@@ -68,47 +73,9 @@ METRICS = (
 )
 TIERS = ("interaction", "storage", "audio")
 
-# Lines may carry the logger's own prefix (file:line), so each pattern searches rather than matches.
-PHASE_RE = re.compile(
-    r"STREAM-BENCH-PHASE phase=(?P<phase>\S+) ms=(?P<ms>\d+) underrun_wait=(?P<wait>\d+) "
-    r"underrun_unassign=(?P<unassign>\d+) depth_mean_x100=(?P<depth_mean>\d+) depth_max=(?P<depth_max>\d+)"
-)
-HIST_RE = re.compile(
-    r"STREAM-BENCH-HIST phase=(?P<phase>\S+) metric=(?P<metric>\S+) unit=(?P<unit>us|frames) "
-    r"n=(?P<n>\d+) mean=(?P<mean>\d+) max=(?P<max>\d+) b=(?P<buckets>[\d,]*)"
-)
-SCANS_RE = re.compile(
-    r"STREAM-BENCH-SCANS phase=(?P<phase>\S+) resident=(?P<resident>\d+/\d+) ptr=(?P<ptr>\d+/\d+) "
-    r"free=(?P<free>\d+/\d+) evict=(?P<evict>\d+/\d+)"
-)
 SCANS = ("resident", "ptr", "free", "evict")
-CARD_RE = re.compile(
-    r"STREAM-BENCH-CARD phase=(?P<phase>\S+) meta_sectors=(?P<meta_sectors>\d+) "
-    r"data_calls=(?P<data_calls>\d+) data_sectors=(?P<data_sectors>\d+)"
-)
-FS_RE = re.compile(
-    r"STREAM-BENCH-FS phase=(?P<phase>\S+) long_waits=(?P<waits>\d+,\d+,\d+) max_us=(?P<max>\d+,\d+,\d+)"
-)
-JOB_RE = re.compile(
-    r'STREAM-BENCH-JOB phase=(?P<phase>\S+) name="(?P<name>[^"]*)" max_us=(?P<max>\d+) runs=(?P<runs>\d+)'
-)
-LOADED_RE = re.compile(r"STREAM-BENCH-LOADED song=(?P<song>.*?) ok=(?P<ok>[01])")
-BEGIN_RE = re.compile(
-    r'STREAM-BENCH-BEGIN first="(?P<first>[^"]*)" second="(?P<second>[^"]*)"'
-)
-FAIL_RE = re.compile(r"STREAM-BENCH-FAIL (?P<what>.*)")
-DONE_RE = re.compile(r"STREAM-BENCH-DONE failures=(?P<failures>\d+)")
-ARMED_RE = re.compile(r"STREAM-BENCH-ARMED ms=(?P<ms>\d+)")
-LOADPHASE_RE = re.compile(
-    r"STREAM-BENCH-LOADPHASE phase=(?P<phase>\S+) steps=(?P<steps>\d+) step_ms=(?P<step_ms>\d+) "
-    r"span_ms=(?P<span_ms>\d+)"
-)
-# Any other per-phase line, `STREAM-BENCH-<TAG> phase=<p> key=value...`: its numeric values are kept by tag.
-TAGGED_RE = re.compile(
-    r"STREAM-BENCH-(?P<tag>[A-Z][A-Z0-9-]*) phase=(?P<phase>\S+) (?P<rest>.*)"
-)
-# A log line from elsewhere in the firmware, `TAG key=value ...` with TAG in capitals and dashes (SD-PHASE,
-# LOADER-OPEN): every occurrence's numeric values are kept by tag.
+# A text line (or Rust log message) from elsewhere in the firmware, `TAG key=value ...` with TAG in capitals and
+# dashes (SD-PHASE, LOADER-OPEN): every occurrence's numeric values are kept by tag.
 LOG_RE = re.compile(
     r"(?<![\w-])(?P<tag>[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+) (?P<rest>\w+=\S+(?: \w+=\S+)*)"
 )
@@ -146,7 +113,16 @@ def percentile(buckets: list[int], q: float) -> int | None:
     return bucket_upper(len(buckets) - 1)
 
 
-def parse_capture(lines: list[str]) -> dict:
+def numbers(fields: dict) -> dict:
+    """The numeric values of an event's fields; a text or flag is left out."""
+    return {
+        k: v
+        for k, v in fields.items()
+        if isinstance(v, int | float) and not isinstance(v, bool)
+    }
+
+
+def parse_capture(events: list[dict]) -> dict:
     """The run's records, keyed by phase, plus its songs, failures and whether it finished."""
     run: dict = {
         "phases": {},
@@ -163,78 +139,90 @@ def parse_capture(lines: list[str]) -> dict:
     def phase(name: str) -> dict:
         return run["phases"].setdefault(name, {"hist": {}, "jobs": []})
 
-    for line in lines:
-        is_loadphase = bool(LOADPHASE_RE.search(line))
-        if is_loadphase:
-            m = LOADPHASE_RE.search(line)
-            # A run of LOADPHASE lines is one load's phases.
+    def keep(tag: str, fields: dict) -> None:
+        # The load the values belong to: a song's LOADED event ends its load.
+        run.setdefault("load_logs", {}).setdefault(
+            str(len(run["loaded"]) + 1), {}
+        ).setdefault(tag, []).append(fields)
+        run["logs"].setdefault(tag, []).append(fields)
+
+    run["lost"] = deluge_events.lost(events)
+    for event in events:
+        name = deluge_events.event_name(event)
+        f = event.get("fields", {}) if event.get("kind") == "log" else {}
+        if event.get("kind") != "log":
+            # Only the bench's own events end a run of LOADPHASE events: a Rust record or a heartbeat between them is
+            # not a new load.
+            if event.get("kind") in ("text", "rust-log") and (
+                m := LOG_RE.search(event.get("text", ""))
+            ):
+                keep(m["tag"], numeric_fields(m["rest"]))
+            continue
+        if name == "STREAM-BENCH-LOADPHASE":
+            # A run of LOADPHASE events is one load's phases.
             if not previous_was_loadphase:
                 run["load_phases"].append({})
-            run["load_phases"][-1][m["phase"]] = {
-                k: int(m[k]) for k in ("steps", "step_ms", "span_ms")
+            run["load_phases"][-1][f["phase"]] = {
+                k: f[k] for k in ("steps", "step_ms", "span_ms")
             }
             previous_was_loadphase = True
             continue
         previous_was_loadphase = False
-        if m := PHASE_RE.search(line):
-            p = phase(m["phase"])
-            p.update(
-                ms=int(m["ms"]),
-                underrun_wait=int(m["wait"]),
-                underrun_unassign=int(m["unassign"]),
-                depth_mean=int(m["depth_mean"]) / 100.0,
-                depth_max=int(m["depth_max"]),
+        if name == "STREAM-BENCH-PHASE":
+            phase(f["phase"]).update(
+                ms=f["ms"],
+                underrun_wait=f["underrun_wait"],
+                underrun_unassign=f["underrun_unassign"],
+                depth_mean=f["depth_mean_x100"] / 100.0,
+                depth_max=f["depth_max"],
             )
-        elif m := HIST_RE.search(line):
-            buckets = [int(b) for b in m["buckets"].split(",") if b]
-            phase(m["phase"])["hist"][m["metric"]] = {
-                "unit": m["unit"],
-                "n": int(m["n"]),
-                "mean": int(m["mean"]),
-                "max": int(m["max"]),
-                "buckets": buckets,
+        elif name == "STREAM-BENCH-HIST":
+            phase(f["phase"])["hist"][f["metric"]] = {
+                "unit": f["unit"],
+                "n": f["n"],
+                "mean": f["mean"],
+                "max": f["max"],
+                "buckets": [],
             }
-        elif m := SCANS_RE.search(line):
-            phase(m["phase"])["scans"] = {
-                k: dict(zip(("calls", "slots"), map(int, m[k].split("/"))))
-                for k in SCANS
+        elif name == "STREAM-BENCH-BUCKET":
+            hist = phase(f["phase"])["hist"].get(f["metric"])
+            if hist is not None:
+                buckets = hist["buckets"]
+                buckets.extend([0] * (f["i"] + 1 - len(buckets)))
+                buckets[f["i"]] = f["count"]
+        elif name == "STREAM-BENCH-SCANS":
+            phase(f["phase"])["scans"] = {
+                k: {"calls": f[f"{k}_calls"], "slots": f[f"{k}_slots"]} for k in SCANS
             }
-        elif m := CARD_RE.search(line):
-            phase(m["phase"])["card"] = {
-                k: int(m[k]) for k in ("meta_sectors", "data_calls", "data_sectors")
+        elif name == "STREAM-BENCH-CARD":
+            phase(f["phase"])["card"] = {
+                k: f[k] for k in ("meta_sectors", "data_calls", "data_sectors")
             }
-        elif m := FS_RE.search(line):
-            waits = [int(v) for v in m["waits"].split(",")]
-            maxes = [int(v) for v in m["max"].split(",")]
-            phase(m["phase"])["fs"] = {
-                t: {"long_waits": w, "max_us": x}
-                for t, w, x in zip(TIERS, waits, maxes)
+        elif name == "STREAM-BENCH-FS":
+            phase(f["phase"])["fs"] = {
+                t: {"long_waits": f[f"long_waits_{t}"], "max_us": f[f"max_us_{t}"]}
+                for t in TIERS
             }
-        elif m := JOB_RE.search(line):
-            phase(m["phase"])["jobs"].append(
-                {"name": m["name"], "max_us": int(m["max"]), "runs": int(m["runs"])}
+        elif name == "STREAM-BENCH-JOB":
+            phase(f["phase"])["jobs"].append(
+                {"name": f["name"], "max_us": f["max_us"], "runs": f["runs"]}
             )
-        elif m := LOADED_RE.search(line):
-            run["loaded"].append({"song": m["song"], "ok": m["ok"] == "1"})
-        elif m := BEGIN_RE.search(line):
-            run["songs"] = [m["first"], m["second"]]
-        elif m := FAIL_RE.search(line):
-            run["failures"].append(m["what"].strip())
-        elif m := DONE_RE.search(line):
-            run["done"] = int(m["failures"])
-        elif m := ARMED_RE.search(line):
-            run["armed_ms"] = int(m["ms"])
-        elif m := TAGGED_RE.search(line):
-            phase(m["phase"]).setdefault("lines", {})[m["tag"]] = numeric_fields(
-                m["rest"]
-            )
-        elif "STREAM-BENCH-" not in line and (m := LOG_RE.search(line)):
-            fields = numeric_fields(m["rest"])
-            # The load the line belongs to: a song's LOADED line ends its load.
-            run.setdefault("load_logs", {}).setdefault(
-                str(len(run["loaded"]) + 1), {}
-            ).setdefault(m["tag"], []).append(fields)
-            run["logs"].setdefault(m["tag"], []).append(fields)
+        elif name == "STREAM-BENCH-LOADED":
+            run["loaded"].append({"song": f["song"], "ok": bool(f["ok"])})
+        elif name == "STREAM-BENCH-BEGIN":
+            run["songs"] = [f["first"], f["second"]]
+        elif name == "STREAM-BENCH-FAIL":
+            run["failures"].append(event["text"].removeprefix(name).strip())
+        elif name == "STREAM-BENCH-DONE":
+            run["done"] = f["failures"]
+        elif name == "STREAM-BENCH-ARMED":
+            run["armed_ms"] = f["ms"]
+        elif name and name.startswith("STREAM-BENCH-") and "phase" in f:
+            # Any other per-phase event: its numeric values are kept by tag.
+            tag = name.removeprefix("STREAM-BENCH-")
+            phase(f["phase"]).setdefault("lines", {})[tag] = numbers(f)
+        elif name and "-" in name and not name.startswith("STREAM-BENCH-") and f:
+            keep(name, numbers(f))
     return run
 
 
@@ -344,9 +332,9 @@ def render(run: dict) -> str:
 
 def problems(run: dict) -> list[str]:
     """Why the capture is incomplete, if it is."""
-    found = []
+    found = list(run.get("lost", []))
     if run["done"] is None:
-        found.append("no STREAM-BENCH-DONE line")
+        found.append("no STREAM-BENCH-DONE event")
     for name in PHASES:
         if (
             run["done"] is not None
@@ -375,16 +363,16 @@ def today() -> str:
     return datetime.datetime.now(tz=datetime.UTC).astimezone().date().isoformat()
 
 
-def run_probe(args: argparse.Namespace) -> tuple[int, list[str]]:
-    """Run deluge_jlink.py until the benchmark is done; return its exit code and the RTT lines."""
+def run_probe(args: argparse.Namespace) -> tuple[int, list[dict]]:
+    """Run deluge_jlink.py until the benchmark is done; return its exit code and the events."""
     cmd = [
         sys.executable,
         str(TOOLS / "deluge_jlink.py"),
         args.elf,
-        "--until",
+        "--until-event",
         "STREAM-BENCH-DONE",
-        "--fail-on",
-        "panicked at",
+        "--fail-on-event",
+        "panic",
         "--json",
         "--quiet",
         "--timeout",
@@ -394,17 +382,21 @@ def run_probe(args: argparse.Namespace) -> tuple[int, list[str]]:
         cmd += ["--select", args.select]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     try:
-        rtt = list(json.loads(proc.stdout).get("rtt", []))
+        events = list(json.loads(proc.stdout).get("events", []))
     except (json.JSONDecodeError, AttributeError):
-        print(f"stream_bench: no JSON result from: {shlex.join(cmd)}", file=sys.stderr)
+        print(
+            f"stream_bench: exit {proc.returncode} and no JSON result from: {shlex.join(cmd)}: "
+            f"{proc.stderr.strip()[-500:]}",
+            file=sys.stderr,
+        )
         return EXIT_PROBE, []
     if proc.returncode not in (0, 1, 2):
         print(
             f"stream_bench: probe failed ({proc.returncode}): {proc.stderr.strip()}",
             file=sys.stderr,
         )
-        return EXIT_PROBE, rtt
-    return proc.returncode, rtt
+        return EXIT_PROBE, events
+    return proc.returncode, events
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -419,7 +411,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--from-capture",
         metavar="FILE",
-        help="parse a saved capture instead of running",
+        help="parse a saved capture (JSONL events) instead of running",
     )
     ap.add_argument(
         "--select",
@@ -431,7 +423,11 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.from_capture:
-        rtt = Path(args.from_capture).read_text().splitlines()
+        try:
+            events = deluge_events.read_events(args.from_capture)
+        except (OSError, ValueError) as exc:
+            print(f"stream_bench: {exc}", file=sys.stderr)
+            return EXIT_INCOMPLETE
     else:
         try:
             with rig_lock.hold(
@@ -439,27 +435,31 @@ def main(argv: list[str] | None = None) -> int:
                 f"stream_bench {Path(args.elf).name}",
                 args.wait,
             ):
-                code, rtt = run_probe(args)
+                code, events = run_probe(args)
         except (rig_lock.RigBusy, rig_lock.RigLockError) as exc:
             print(f"stream_bench: {exc}", file=sys.stderr)
             return rig_lock.EXIT_BUSY
-        if code == EXIT_PROBE:
+        if code == EXIT_PROBE and not events:
             return code
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"stream-{today()}-{git_sha()}"
     if not args.from_capture:
-        stem.with_suffix(".rtt").write_text("\n".join(rtt) + "\n")
+        # Kept even from a failed probe run, for what the device said before it failed.
+        deluge_events.write_events(stem.with_suffix(".events.jsonl"), events)
+        if code == EXIT_PROBE:
+            return code
 
-    run = parse_capture(rtt)
+    run = parse_capture(events)
     found = problems(run)
     if found:
         print("stream_bench: incomplete run, no tables written:", file=sys.stderr)
         for p in found:
             print(f"  {p}", file=sys.stderr)
-        if rtt:
-            print(f"stream_bench: the device's last line: {rtt[-1]!r}", file=sys.stderr)
+        last = next((e["display"] for e in reversed(events) if e.get("display")), None)
+        if last is not None:
+            print(f"stream_bench: the device's last line: {last!r}", file=sys.stderr)
         return EXIT_INCOMPLETE
 
     table = render(run)

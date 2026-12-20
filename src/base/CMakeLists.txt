@@ -30,6 +30,7 @@ add_library(deluge_base_site STATIC)
 target_sources(deluge_base_site PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
     site.cppm
     site/assembly.cppm
+    site/channel_hash.cppm
     site/encode.cppm
     site/record.cppm
     site/text.cppm

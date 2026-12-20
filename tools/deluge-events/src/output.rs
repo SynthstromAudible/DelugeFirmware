@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
 use deluge_base_events::stream::{DeviceSite, Event};
-use deluge_base_events::{LEVEL_NAMES, json_string, render_json, render_text};
+use deluge_base_events::{LEVEL_NAMES, event_name, json_string, render_json, render_text};
 
 use crate::elf::Elf;
 
@@ -91,10 +91,10 @@ impl Context {
                         key_str(&mut o, "file", file);
                         let _ = write!(o, ",\"line\":{line}");
                     }
-                    // render_json's object, spliced in after our keys.
+                    // render_json's keys, spliced in after ours; the common tail closes the object.
                     let body = render_json(&s.site(), args);
-                    let _ = write!(o, ",{}", body.strip_prefix('{').unwrap_or(&body));
-                    return o;
+                    let keys = body.strip_prefix('{').unwrap_or(&body);
+                    let _ = write!(o, ",{}", keys.strip_suffix('}').unwrap_or(keys));
                 }
                 None => {
                     let _ = write!(o, ",\"kind\":\"log\",\"site\":{id}");
@@ -115,6 +115,9 @@ impl Context {
             } => {
                 o.push_str(",\"kind\":\"rust-log\"");
                 key_str(&mut o, "level", level_name(*level));
+                if let Some(name) = event_name(message) {
+                    key_str(&mut o, "event", name);
+                }
                 key_str(&mut o, "target", target);
                 if let Some(f) = self.rust_file(*file, *file_len) {
                     key_str(&mut o, "file", &f);
@@ -144,6 +147,10 @@ impl Context {
             Event::Resync { bytes, .. } => {
                 let _ = write!(o, ",\"kind\":\"resync\",\"bytes\":{bytes}");
             }
+        }
+        // The text-mode line, so a reader shows an event without rendering it again.
+        if let Some(line) = self.text(event, seconds, false) {
+            key_str(&mut o, "display", &line);
         }
         o.push('}');
         o
@@ -201,6 +208,22 @@ mod tests {
             message: "slow".into(),
         };
         assert_eq!(c.text(&rust, 0.0, false).unwrap(), "WARN  [sd] slow");
+        let parked = Event::RustLog {
+            ticks: 0,
+            level: 2,
+            target: "bench".into(),
+            file: 0,
+            file_len: 0,
+            line: 1,
+            message: "BENCH-PARKED pads off".into(),
+        };
+        assert!(
+            c.json(&parked, 0.0)
+                .contains(r#""level":"info","event":"BENCH-PARKED","target":"bench""#),
+            "{}",
+            c.json(&parked, 0.0)
+        );
+        assert!(!c.json(&rust, 0.0).contains("\"event\""));
         assert_eq!(
             c.text(
                 &Event::Panic {
@@ -233,7 +256,7 @@ mod tests {
         );
         assert_eq!(
             c.json(&e, 1.5),
-            "{\"t\":1.500000,\"kind\":\"log\",\"site\":16,\"file\":\"src/a.cpp\",\"line\":12,\"channel\":\"audio\",\"level\":\"info\",\"text\":\"n=5\",\"fields\":{\"n\":5}}"
+            "{\"t\":1.500000,\"kind\":\"log\",\"site\":16,\"file\":\"src/a.cpp\",\"line\":12,\"channel\":\"audio\",\"level\":\"info\",\"text\":\"n=5\",\"fields\":{\"n\":5},\"display\":\"1.500000 INFO  [audio] n=5 (src/a.cpp:12)\"}"
         );
     }
 

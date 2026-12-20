@@ -23,6 +23,10 @@ on:
         # Also lint the Rust BSP for the device. Advisory: a finding is reported, not failed on.
         default: false
         type: boolean
+    outputs:
+      elf-build-id:
+        description: The GNU build id of the firmware ELF, which the deluge-elf-<id> artifact holds as <id>.elf
+        value: ${{ jobs.build.outputs.elf-build-id }}
   workflow_dispatch:
     inputs:
       firmware-retention-days:
@@ -57,6 +61,8 @@ jobs:
     if: ${{ !inputs.skip }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    outputs:
+      elf-build-id: ${{ steps.elf.outputs.id }}
     steps:
       - name: Checkout branch
         if: inputs.branch != null
@@ -105,3 +111,23 @@ jobs:
           path: build/${{ inputs.build-type }}/*
           if-no-files-found: error
           retention-days: ${{ inputs.firmware-retention-days }}
+
+      # The event stream's decoder finds an image's ELF by the build id its heartbeat carries
+      # (tools/deluge-events: --elf-dir, $DELUGE_ELF_ARCHIVE): each build's ELF is kept under that name.
+      - name: Name the ELF by its build id
+        id: elf
+        env:
+          BUILD_TYPE: ${{ inputs.build-type }}
+        run: |
+          id=$(python3 tools/elf_build_id.py "build/$BUILD_TYPE/deluge.elf")
+          mkdir -p "$RUNNER_TEMP/elf-archive"
+          cp "build/$BUILD_TYPE/deluge.elf" "$RUNNER_TEMP/elf-archive/$id.elf"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the ELF by its build id
+        uses: actions/upload-artifact@v7
+        with:
+          name: deluge-elf-${{ steps.elf.outputs.id }}
+          path: ${{ runner.temp }}/elf-archive/${{ steps.elf.outputs.id }}.elf
+          if-no-files-found: error
+          retention-days: 90

@@ -51,7 +51,7 @@ void deluge_app_init(const DelugeBoard* board) DELUGE_NOEXCEPT;
 ///
 /// A bench image never starts the app. When this returns true, the BSP skips `deluge_app_init`, turns off every pad,
 /// button LED and gold-knob indicator and the OLED, whose state outlives a CPU reset, logs
-/// `bench: parked, pads/LEDs/OLED off`, and parks.
+/// `BENCH-PARKED pads, LEDs and OLED off` (a Rust log record), and parks.
 /// @return true if it ran the benchmarks, false in a build without `DELUGE_DSP_BENCH`
 /// [task]
 bool deluge_app_bench(void) DELUGE_NOEXCEPT;

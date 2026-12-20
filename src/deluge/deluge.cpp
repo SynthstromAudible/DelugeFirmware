@@ -18,6 +18,7 @@
 #include "deluge.h"
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
+#include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
@@ -39,6 +40,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "io/debug/event_drain.h"
 #include "io/debug/log.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
@@ -64,6 +66,7 @@
 #include "storage/save/save_job.h"
 #include "ui/scenes/bind/ports/root_views.h"
 import std.compat;
+import deluge.base.log;
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -472,6 +475,8 @@ void registerJobs() {
 	// Runs only when the BSP has queued pad or button events, and drains them all.
 	appLoop.add("buttons and pads", &readButtonsAndPadsOnce, kNever, DELUGE_WAKE_INPUT);
 	appLoop.add("pending UI", &doAnyPendingUIRendering, us(0.02), 0);
+	// The MIDI debug cable's read of the event ring, when a host has turned it on; nothing to do otherwise.
+	appLoop.add("event drain", [] { deluge::debug::drainEvents(); }, us(0.02), 0);
 	// Logs heap and stack occupancy on a run whose debugger painted the stack (tools/device_check.py); a plain run
 	// pays one compare.
 	appLoop.add("memory report", &deluge::memory::reportMemoryIfPainted, us(2.0), 0);
@@ -745,7 +750,10 @@ static void deluge_boot(const DelugeBoard* board) {
 	// The guest's panels take the card's menu highlighting; its writers push it again on every change.
 	deluge::gui::ui::pushShellHighlighting();
 
-	D_PRINTLN("going into main loop");
+	{
+		using namespace deluge::log::literals;
+		deluge::boot_log::info("BOOT-MAIN-LOOP"_f);
+	}
 	deluge_board_unlock_data_cache();
 	// (The SD-routine reentrancy flag is scheduler-owned and starts clear; no reset needed here.)
 }

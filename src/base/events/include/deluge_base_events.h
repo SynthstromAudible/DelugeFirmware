@@ -58,6 +58,14 @@ enum {
 	DELUGE_EVENTS_OFF = 5,
 };
 
+/// A channel's loaded record in `.deluge.channels` (device builds): the FNV-1a hash of its name, and the address of
+/// its runtime level (one byte, a DELUGE_EVENTS_* level). Setting a level by hash sets every record with that hash, so
+/// a C++ channel and a Rust channel of one name move together.
+typedef struct DelugeEventsChannel {
+	uint32_t hash;
+	void* level;
+} DelugeEventsChannel;
+
 /// One call site's record in host form: what a frame's argument bytes mean.
 typedef struct DelugeEventsSite {
 	uint8_t kind;             ///< A DELUGE_EVENTS_KIND_* value.

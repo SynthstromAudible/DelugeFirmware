@@ -22,13 +22,18 @@
 
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
 #include "project/backed_params.h"
 #include "project/baseline_names.h"
 #include "project/baselines.h"
+#include "project/controller_mapping.h"
 #include "project/document.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_codec.h"
 #include "project/song_codec.h"
+#include "project/timeline_limits.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -369,9 +374,34 @@ void as_saved(DocParamManager& set) {
 	}
 }
 
+/// Whether @p key's set in @p song is an audio track's clipless set holding every param at its start: what a read of
+/// none makes for a track with no instances, and what a save leaves out.
+bool audio_track_at_starts(const SongDocument& song, const BackedParamKey& key, const DocParamManager& set) {
+	if (key.owner.kind != OwnerId::Kind::INSTRUMENT || key.clip_id) {
+		return false;
+	}
+	const auto output = std::ranges::find(song.output_order, key.owner.id, &SongDocument::OutputEntry::id);
+	if (output == song.output_order.end() || output->element != "audioTrack") {
+		return false;
+	}
+	static const CodecPlugins plugins = test::test_plugins();
+	static const DocParamManager starts =
+	    new_store(ParamRead{.naming = plugin::naming_for(plugins.namings, plugin::kGlobalEffectable),
+		                    .arp = std::nullopt,
+		                    .up_to = kMaxSequenceLength,
+		                    .plugins = &plugins});
+	return set == starts;
+}
+
 /// @p song as a save keeps it (as_saved of each set): what the firmware's own save of a file it did not write leaves
-/// out, which no write of the document can keep.
+/// out, which no write of the document can keep. The document keeps no arranger instances, so an audio track whose
+/// clips are all instances reads back as one with nothing to play, with a clipless set at its starts; a save leaves
+/// that set out, so it counts as none.
 SongDocument as_saved(SongDocument song) {
+	auto& sets = song.backed_params.by_owner;
+	for (auto entry = sets.begin(); entry != sets.end();) {
+		entry = audio_track_at_starts(song, entry->first, entry->second) ? sets.erase(entry) : std::next(entry);
+	}
 	for (auto& [key, set] : song.backed_params.by_owner) {
 		as_saved(set);
 	}

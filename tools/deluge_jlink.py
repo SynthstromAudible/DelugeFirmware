@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """deluge_jlink.py -- load, run, and capture RTT from the Deluge via SEGGER J-Link.
 
-The capture link for scripts and CI: it stops on --until / --fail-on patterns and reports a JSON result. An image
-that writes the device's event stream (its ELF has the build-id note) is read through tools/deluge-events, which
-decodes the binary frames back to the text lines the patterns and the parsers read; --save-stream keeps the raw
-bytes too. deluge_run.py only loads and launches.
+The capture link for scripts and CI: it stops on --until / --fail-on patterns, or on --until-event /
+--fail-on-event names, and reports a JSON result. An image that writes the device's event stream (its ELF has the
+build-id note) is read through tools/deluge-events as JSON events: the result keeps every event (`events`, and
+--save-events writes them as JSONL) and each one's text line (`rtt`), which the patterns match. An event's name is a
+site's or a Rust log message's first word, or `panic` for a panic. --save-stream keeps the raw bytes too.
+deluge_run.py only loads and launches.
 
 The load goes through the app-loader's menu (tools/probe_load.py). The probe asks the next boot to hold,
 resets the board, waits for the loader's answer, writes the ELF's segments through the uncached mirror (SRAM
@@ -26,9 +28,9 @@ Two traps this deliberately avoids, both learned the hard way:
     over the MEM-AP; that address is outside the ranges J-Link scans by default.
 
 Exit codes:
-    0  --until matched, or the run completed within the timeout with no --until given
-    1  --fail-on matched
-    2  timed out before any --until matched
+    0  --until or --until-event matched, or the run completed within the timeout with neither given
+    1  --fail-on or --fail-on-event matched
+    2  timed out before any --until or --until-event matched
     3  probe/load/attach error
     4  usage error
 and, its own:
@@ -38,6 +40,7 @@ and, its own:
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import re
@@ -126,13 +129,17 @@ class Result:
     elf: str = ""
     chip: str = ""
     flashed: bool = False
-    exit: str = ""  # pattern | fail | timeout | probe-error | completed
+    exit: str = ""  # pattern | event | fail | timeout | probe-error | completed
     rtt_address: str | None = None
     matched: str | None = None
     matched_line: str | None = None
     elapsed: float = 0.0
     returncode: int | None = None
     rtt: list[str] = field(default_factory=list)
+    # The decoder's JSON events, when the image writes the event stream.
+    events: list[dict] = field(default_factory=list)
+    # Each --level channel and the records its CHANNEL-LEVEL answer set; None when no answer came.
+    levels: dict[str, int | None] = field(default_factory=dict)
     probe_log: list[str] = field(default_factory=list)
     error: str | None = None
 
@@ -241,6 +248,24 @@ def require_free_rtt_port(port: int) -> None:
     )
 
 
+def parse_level(text: str) -> tuple[str, str]:
+    """A --level argument, `NAME=LEVEL`."""
+    name, _, level = text.partition("=")
+    if not name or level not in deluge_events.LEVELS:
+        raise argparse.ArgumentTypeError(
+            f"{text!r}: NAME=LEVEL, LEVEL one of {', '.join(deluge_events.LEVELS)}"
+        )
+    return name, level
+
+
+# What a capture says when the device starts draining its ring to the MIDI debug cable: the cable then takes frames
+# the probe would have read.
+DRAIN_WARNING = "deluge_jlink: the MIDI debug cable is draining the event ring: this capture misses what the cable takes"
+
+# Seconds between level lines: RTT down 0 holds about two, and the device reads it every 50 ms.
+LEVEL_SPACING_S = 0.2
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="Load, run and capture RTT from the Deluge via J-Link."
@@ -265,6 +290,20 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="RE",
         help="stop with exit 1 as soon as an RTT line matches (repeatable)",
+    )
+    ap.add_argument(
+        "--until-event",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="stop with exit 0 at the first event of this name (repeatable)",
+    )
+    ap.add_argument(
+        "--fail-on-event",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="stop with exit 1 at the first event of this name; `panic` names a panic (repeatable)",
     )
     ap.add_argument(
         "--max-lines",
@@ -309,6 +348,22 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="also write the event stream, as the decoder reads it, to this file (tools/deluge-events decodes it)",
+    )
+    ap.add_argument(
+        "--level",
+        action="append",
+        default=[],
+        type=parse_level,
+        metavar="NAME=LEVEL",
+        help="set a log channel's runtime level once the stream runs (repeatable; levels "
+        + ", ".join(deluge_events.LEVELS)
+        + "); the result's `levels` says how many records each set",
+    )
+    ap.add_argument(
+        "--save-events",
+        default=None,
+        metavar="PATH",
+        help="also write the decoded events to this file as JSONL (tools/deluge_events.py read_events)",
     )
     ap.add_argument(
         "--paint",
@@ -577,7 +632,8 @@ def run(args: argparse.Namespace) -> int:
             print(f"deluge_jlink: {exit_kind} -- {error}", file=sys.stderr)
         else:
             print(
-                f"deluge_jlink: {exit_kind} in {res.elapsed}s, {len(res.rtt)} RTT line(s)",
+                f"deluge_jlink: {exit_kind} in {res.elapsed}s, {len(res.rtt)} RTT line(s), "
+                f"{len(res.events)} event(s)",
                 file=sys.stderr,
             )
         return code
@@ -599,6 +655,17 @@ def run(args: argparse.Namespace) -> int:
     fails = [re.compile(p) for p in args.fail_on]
     outcome: tuple[int, str] | None = None
 
+    def match_event(name: str, line: str | None) -> tuple[int, str] | None:
+        """The run's end when an event named @p name stops it: a failure first."""
+        for names, end in (
+            (args.fail_on_event, (1, "fail")),
+            (args.until_event, (0, "event")),
+        ):
+            if name in names:
+                res.matched, res.matched_line = name, line
+                return end
+        return None
+
     def connect():
         return socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
 
@@ -606,14 +673,40 @@ def run(args: argparse.Namespace) -> int:
     rtt = None
     try:
         save = open(args.save_stream, "wb") if args.save_stream else None  # noqa: SIM115 - closed below
-        # An image that writes the event stream is read through its decoder, as the text lines it parses.
-        rtt = deluge_events.open_link(connect(), args.elf, DEFAULT_NM, save=save)
+        # An image that writes the event stream is read through its decoder, as JSON events.
+        rtt = deluge_events.open_link(
+            connect(), args.elf, DEFAULT_NM, save=save, json=True
+        )
+        decoding = isinstance(rtt, deluge_events.DecodingLink)
         if save and not isinstance(rtt, deluge_events.DecodingLink):
             res.probe_log.append(
                 "deluge_jlink: --save-stream: the image writes text, not an event stream"
             )
+        if not decoding and (
+            args.until_event or args.fail_on_event or args.save_events
+        ):
+            res.probe_log.append(
+                "deluge_jlink: the image writes text, not an event stream: --until-event, --fail-on-event and "
+                "--save-events see no events"
+            )
+        # A character split across two reads is decoded whole.
+        utf8 = codecs.getincrementaldecoder("utf-8")("replace")
         buf = ""
+        # Level lines go one at a time once the stream runs (its first line), so down 0 never overfills.
+        pending_levels = list(args.level)
+        by_hash = {deluge_events.channel_hash(n): n for n, _ in args.level}
+        res.levels = {n: None for n, _ in args.level}
+        stream_running = False
+        level_sent_at = 0.0
         while time.time() < deadline and len(res.rtt) < args.max_lines:
+            if (
+                pending_levels
+                and stream_running
+                and time.time() - level_sent_at >= LEVEL_SPACING_S
+            ):
+                name_, level_ = pending_levels.pop(0)
+                rtt.sendall(deluge_events.level_line(name_, level_))
+                level_sent_at = time.time()
             try:
                 chunk = rtt.recv(4096)
             except TimeoutError:
@@ -622,7 +715,6 @@ def run(args: argparse.Namespace) -> int:
                 # The server drops the connection until the control block is discoverable. Reconnect
                 # instead of treating it as end-of-stream, or a slow boot looks like a dead target. A
                 # decoding link keeps its decoder, and with it the stream's state, across the reconnect.
-                decoding = isinstance(rtt, deluge_events.DecodingLink)
                 if not decoding:
                     rtt.close()
                 time.sleep(0.5)
@@ -637,18 +729,47 @@ def run(args: argparse.Namespace) -> int:
                 else:
                     rtt = sock
                 continue
-            buf += chunk.decode("utf-8", "replace")
+            buf += utf8.decode(chunk)
             while "\n" in buf:
                 line, buf = buf.split("\n", 1)
                 line = line.rstrip("\r")
                 if not line:
                     continue
-                if RTT_NOISE.match(line):
+                stream_running = True
+                name = None
+                if decoding:
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        event = None
+                    if not isinstance(event, dict):
+                        # The decoder writes one object per line; anything else is kept as a text event.
+                        event = {"kind": "text", "text": line, "display": line}
+                    res.events.append(event)
+                    name = deluge_events.event_name(event)
+                    line = event.get("display")
+                    answer = deluge_events.level_answer(event)
+                    if answer and answer[0] in by_hash:
+                        res.levels[by_hash[answer[0]]] = answer[1]
+                    if name == "EVENTS-DRAIN" and event.get("fields", {}).get("on"):
+                        res.probe_log.append(DRAIN_WARNING)
+                elif RTT_NOISE.match(line):
                     res.probe_log.append(line)
                     continue
-                res.rtt.append(line)
-                if not args.quiet:
-                    print(line, file=sys.stderr, flush=True)
+                else:
+                    # A text image's lines are text events, as the decoder gives the stream's text.
+                    res.events.append({"kind": "text", "text": line, "display": line})
+                if line is not None:
+                    res.rtt.append(line)
+                    if not args.quiet:
+                        print(line, file=sys.stderr, flush=True)
+                if name:
+                    outcome = match_event(name, line)
+                    if outcome:
+                        break
+                if line is None:
+                    # A heartbeat, drop or resync: no text for the patterns.
+                    continue
                 for pat in fails:
                     if pat.search(line):
                         res.matched, res.matched_line = pat.pattern, line
@@ -672,11 +793,13 @@ def run(args: argparse.Namespace) -> int:
             rtt.close()
         if save:
             save.close()
+        if args.save_events:
+            deluge_events.write_events(args.save_events, res.events)
         target.close()
 
     if outcome:
         return finish(outcome[0], outcome[1], res.error)
-    if args.until:
+    if args.until or args.until_event:
         return finish(2, "timeout")
     return finish(0, "completed")
 

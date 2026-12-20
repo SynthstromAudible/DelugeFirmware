@@ -11,6 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+# A Rust log record's frame as the device writes it: length, site and time, then the message, with no newline.
+PARKED_FRAME = b"\x2a\x01\x80\x01\x01BENCH-PARKED pads, LEDs and OLED off"
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import capture
@@ -275,7 +278,7 @@ class RunTests(unittest.TestCase):
 
     def test_pins_are_set_after_the_first_line_and_cleared_at_the_end(self):
         link = FakeLink()
-        self.run_capture(link, [b"hello\n", b"bench: parked\n"])
+        self.run_capture(link, [b"hello\n", PARKED_FRAME])
         self.assertEqual(len(self.pins_set(link)), 1)
         self.assertLess(
             link.ops.index(("rtt_start", 0x0C100000)),
@@ -304,7 +307,7 @@ class RunTests(unittest.TestCase):
 
     def test_an_until_line_first_never_sets_the_pins_and_is_not_a_capture(self):
         link = FakeLink()
-        self.run_capture(link, [b"bench: parked\n"])
+        self.run_capture(link, [PARKED_FRAME])
         self.assertEqual(self.pins_set(link), [])
         self.assertEqual(self.finished[0][:2], (3, "no-trace"))
         self.assertIn("before the trace started", self.finished[0][2])
