@@ -12,9 +12,11 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "project/device_settings.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/follow.h"
@@ -23,6 +25,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/arrangement.h"
+#include "ui/views/grid/playhead.h"
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/columns.h"
@@ -32,6 +35,7 @@ import std.compat;
 
 import deluge.base.bits;
 import deluge.music.note_length;
+import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::scenes::arranger {
@@ -394,14 +398,26 @@ void ArrangerScene::follow_frame() {
 	}
 }
 
-std::array<widgets::grid::TickSquare, kRows> ArrangerScene::frame_ticks() {
+void ArrangerScene::follow_vu_meter() {
 	// The knobs' mode buttons show and hide the VU meter outside the scene's input: its sidebar is drawn again then.
 	if (const bool vu = rows_port() != nullptr && rows_port()->vu_meter(); vu != vu_shown_) {
 		vu_shown_ = vu;
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}
-	follow_frame();
-	return present_ticks();
+}
+
+void ArrangerScene::frame_ticks(bool follow) {
+	if (follow) {
+		follow_frame();
+	}
+	const std::array<widgets::grid::TickSquare, kRows> ticks = present_ticks();
+	const auto same = [](const widgets::grid::TickSquare& a, const widgets::grid::TickSquare& b) {
+		return a.col == b.col && a.colour == b.colour;
+	};
+	if (!std::ranges::equal(ticks, shown_ticks_, same)) {
+		shown_ticks_ = ticks;
+		base::notify::raise(base::notify::Dirty::GridMain); // the squares drawn where they now are
+	}
 }
 
 void ArrangerScene::playback_ended(bool shown) {
@@ -450,6 +466,24 @@ void ArrangerScene::advance_blink(uint32_t now_ms) {
 }
 
 void ArrangerScene::render_grid(widgets::grid::GridFrame& frame) {
+	render_pads(frame);
+	const project::FlashCursor cursor = flash_cursor();
+	// The squares the pad driver paints over the rendered image: last.
+	gfx::Color muted{};
+	if (const bind::ArrangementRows* const r = rows_port(); r != nullptr) {
+		const bind::PadColour c = r->muted_tick_colour();
+		muted = gfx::Color{.r = c.r, .g = c.g, .b = c.b};
+	}
+	views::grid::playhead(frame,
+	                      {.per_row = shown_ticks_,
+	                       .paint = cursor == project::FlashCursor::SLOW,
+	                       .muted = muted,
+	                       .flash = cursor != project::FlashCursor::OFF,
+	                       .fast = cursor == project::FlashCursor::FAST},
+	                      flashed_ticks_);
+}
+
+void ArrangerScene::render_pads(widgets::grid::GridFrame& frame) {
 	const views::grid::Arrangement d = present_grid();
 	constexpr gfx::grid::Rect kMain{0, 0, kMainColumns, kRows};
 	// The sidebar always, the main pads once: under a slide's step, or settled as what the next slide starts from.

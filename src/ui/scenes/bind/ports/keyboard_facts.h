@@ -7,6 +7,7 @@
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 
 import std.compat;
 
@@ -31,14 +32,6 @@ struct KeyboardClip {
 	    music::western::Spelling::Sharps; ///< how note names are spelled in the song's key
 	bool on_automation = false;           ///< the clip's own view is its automation view (where KEYBOARD goes back to)
 	bool operator==(const KeyboardClip&) const = default;
-};
-
-/// @brief A pad's colour as the clip draws a note.
-struct PadColour {
-	uint8_t r = 0;
-	uint8_t g = 0;
-	uint8_t b = 0;
-	bool operator==(const PadColour&) const = default;
 };
 
 /// @brief Where the recording playhead is on the pads' top row.

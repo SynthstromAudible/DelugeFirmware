@@ -293,10 +293,10 @@ inline std::optional<uint8_t> encoder_index_of(const BoardProfile& profile,
 inline std::optional<deluge::base::notify::Dirty> dirty_by_name(std::string_view name) {
 	using deluge::base::notify::Dirty;
 	static constexpr const char* kNames[] = {
-	    "GridMain",    "GridSidebar",    "Oled",        "ClipContent",        "NoteRows",
-	    "SampleReady", "PlaybackState",  "SongSwapped", "OutputChanged",      "ParamAutomation",
-	    "ModTarget",   "SelectedDrum",   "MidiLearn",   "StemExportFinished", "RowColours",
-	    "FillMode",    "ClipNavigation", "ClipArming",  "ViewLeds",           "PlayedAutomation",
+	    "GridMain",      "GridSidebar",        "Oled",          "ClipContent",     "NoteRows",       "SampleReady",
+	    "PlaybackState", "SongSwapped",        "OutputChanged", "ParamAutomation", "ModTarget",      "SelectedDrum",
+	    "MidiLearn",     "StemExportFinished", "RowColours",    "FillMode",        "ClipNavigation", "ClipArming",
+	    "ViewLeds",      "PlayedAutomation",   "TickSquares",
 	};
 	static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Dirty::Count));
 	for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); i++) {

@@ -252,6 +252,11 @@ void AutomationScene::flash_root(widgets::grid::GridFrame& frame) {
 }
 
 void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
+	render_pads(frame);
+	draw_playhead(frame);
+}
+
+void AutomationScene::render_pads(widgets::grid::GridFrame& frame) {
 	refresh();
 	blink_selected_row(frame);
 	flash_root(frame);

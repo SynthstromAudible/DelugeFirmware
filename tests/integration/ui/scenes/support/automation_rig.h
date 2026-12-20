@@ -486,6 +486,9 @@ public:
 			track_screen(deluge::project::TrackId track) const override {
 				return inner->track_screen(track);
 			}
+			[[nodiscard]] std::array<deluge::ui::scenes::bind::ArrangementTick, 8> ticks() const override {
+				return inner->ticks();
+			}
 			[[nodiscard]] bool vu_meter_on() const override { return inner->vu_meter_on(); }
 			[[nodiscard]] bool row_audition_held() const override { return inner->row_audition_held(); }
 		};

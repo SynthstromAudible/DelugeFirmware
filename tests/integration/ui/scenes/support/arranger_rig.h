@@ -33,6 +33,7 @@
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/arranger/arranger_state.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -48,6 +49,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/automation_root.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/encoder_input.h"
@@ -308,6 +310,22 @@ inline void settle_loads() {
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
 			out += std::format("{}{}/{}", y == 0 ? "" : " ", grid.ticks[y].col,
 			                   static_cast<int32_t>(grid.ticks[y].colour));
+		}
+		return out;
+	}
+	if (arrangerIs(getRootUI())) {
+		// The arranger draws its playhead in its own frame: its squares are the ones its last frame chose.
+		const auto& ticks = deluge::ui::scenes::arranger::arranger_scene().shown_ticks();
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			out += std::format("{}{}/{}", y == 0 ? "" : " ", ticks[y].col, static_cast<int32_t>(ticks[y].colour));
+		}
+		return out;
+	}
+	if (automation_is(getRootUI())) {
+		// So does the automation view, the arranger's squares under its arrangement context.
+		const auto ticks = deluge::ui::scenes::automation::automation_scene().shown_ticks();
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			out += std::format("{}{}/{}", y == 0 ? "" : " ", ticks[y].col, static_cast<int32_t>(ticks[y].colour));
 		}
 		return out;
 	}

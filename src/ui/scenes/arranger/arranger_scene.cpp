@@ -84,9 +84,16 @@ const bind::ArrangementTrack* ArrangerScene::track_facts(project::TrackId track)
 	return it != tracks.end() ? &*it : nullptr;
 }
 
-void ArrangerScene::on_model_changed(const base::notify::DirtySet& /*dirty*/) {
+void ArrangerScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	tracks_now_.reset();
 	reconcile_tracks();
+	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
+	// playback stops, as `PlaybackHandler::endPlayback` clears them.
+	if (dirty.has(base::notify::Dirty::TickSquares)
+	    || (dirty.has(base::notify::Dirty::PlaybackState)
+	        && (rows_port() == nullptr || !rows_port()->play_position()))) {
+		shown_ticks_ = {};
+	}
 }
 
 bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {

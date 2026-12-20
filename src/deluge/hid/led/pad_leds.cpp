@@ -16,6 +16,7 @@
  */
 
 #include "hid/led/pad_leds.h"
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/panic.h"
 #include "board_config.h"
@@ -159,6 +160,7 @@ bool shouldNotRenderDuringTimerRoutine() {
 }
 
 void clearTickSquares(bool shouldSend) {
+	deluge::base::notify::raise(deluge::base::notify::Dirty::TickSquares);
 
 	uint32_t colsToSend = 0;
 

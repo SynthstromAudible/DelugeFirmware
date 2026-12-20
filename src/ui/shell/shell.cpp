@@ -45,13 +45,14 @@ constexpr int32_t kGreyoutAmountFull = 6500000;
 
 /// @brief Does \p f name a surface the shell can invalidate on its own?
 ///
-/// `Oled` names the OLED surfaces; the four grid facts name the grid. Deliberately a *denylist*:
+/// `Oled` names the OLED surfaces; the grid facts (`TickSquares` among them: the playhead is drawn over the main pads)
+/// name the grid. Deliberately a *denylist*:
 /// a fact added to `notify::Dirty` later is untargeted until someone says otherwise, which
 /// over-invalidates. An allowlist of the untargeted facts would instead leave a new fact
 /// repainting nothing at all -- the one failure mode a dirty flag must not have.
 bool names_a_surface(Dirty f) {
 	return f == Dirty::Oled || f == Dirty::GridMain || f == Dirty::GridSidebar || f == Dirty::ClipContent
-	       || f == Dirty::NoteRows;
+	       || f == Dirty::NoteRows || f == Dirty::TickSquares;
 }
 
 /// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
@@ -769,7 +770,7 @@ void Shell::apply_dirty(const base::notify::DirtySet& dirty, std::optional<uint3
 		}
 	}
 	if (dirty.has(Dirty::GridMain) || dirty.has(Dirty::GridSidebar) || dirty.has(Dirty::ClipContent)
-	    || dirty.has(Dirty::NoteRows) || untargeted) {
+	    || dirty.has(Dirty::NoteRows) || dirty.has(Dirty::TickSquares) || untargeted) {
 		request(surfaces_.grid().gate);
 	}
 }

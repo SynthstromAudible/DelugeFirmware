@@ -23,6 +23,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/menu/context.h"
@@ -508,11 +509,19 @@ void AutomationScene::on_exit() {
 
 void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	using base::notify::Dirty;
+	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
+	// playback stops, as `PlaybackHandler::endPlayback` clears them.
+	if (dirty.has(Dirty::TickSquares)
+	    || (dirty.has(Dirty::PlaybackState) && ports_ != nullptr && ports_->transport != nullptr
+	        && !ports_->transport->playing())) {
+		shown_ticks_ = {};
+	}
 	// `main` draws its screen afresh on most changes (`renderUIsForOled` → `displayAutomation(true)`, which a held pad
 	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
 	// was through a write, through the redraws a write asks for, and through the knobs' notice of it.
 	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar, Dirty::Oled,
-	                                Dirty::ParamAutomation, Dirty::ModTarget,   Dirty::PlayedAutomation};
+	                                Dirty::ParamAutomation, Dirty::ModTarget,   Dirty::PlayedAutomation,
+	                                Dirty::TickSquares};
 	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
@@ -596,10 +605,6 @@ void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	                     ? *next_frame_ms_ + shell::kGraphicsRoutineMs
 	                     : now_ms + shell::kGraphicsRoutineMs;
 	follow_tick();
-}
-
-bool AutomationScene::frame_driven() const {
-	return context_.caps().timeline == Timeline::Arrangement;
 }
 
 void AutomationScene::navigation_restored() {

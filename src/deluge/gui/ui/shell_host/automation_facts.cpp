@@ -58,10 +58,12 @@
 #include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
@@ -840,6 +842,20 @@ public:
 			channel = static_cast<int32_t>(static_cast<AudioOutput*>(output)->mode);
 		}
 		return {.type_text = getOutputTypeName(output->type, channel), .name = output_display_name(*output)};
+	}
+
+	[[nodiscard]] std::array<bind::ArrangementTick, 8> ticks() const override {
+		std::array<bind::ArrangementTick, 8> out{};
+		if (currentSong == nullptr) {
+			return out;
+		}
+		const auto& squares = deluge::ui::scenes::arranger::arranger_scene().shown_ticks();
+		for (size_t y = 0; y < out.size(); ++y) {
+			out[y] = {.col = squares[y].col,
+			          .muted = squares[y].colour == deluge::ui::widgets::grid::TickColour::Muted,
+			          .recording = squares[y].colour == deluge::ui::widgets::grid::TickColour::Red};
+		}
+		return out;
 	}
 
 	[[nodiscard]] std::optional<project::TrackId> arranger_held_track() const override { return arrangerHeldTrack(); }

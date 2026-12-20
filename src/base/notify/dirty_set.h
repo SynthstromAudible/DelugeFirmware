@@ -27,6 +27,8 @@ enum class Dirty : uint8_t {
 	                    ///< blink starting over; nothing is redrawn
 	PlayedAutomation,   ///< played automation moved a param of the knobs' or the sound menu's owner
 	                    ///< (`project::take_param_automation`); nothing is redrawn for the fact itself
+	TickSquares,        ///< the pad driver's tick squares were cleared: a root's playhead shows none until its next
+	                    ///< frame chooses them again
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);

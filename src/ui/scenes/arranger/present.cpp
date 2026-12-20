@@ -8,11 +8,13 @@
 #include "ui/scenes/arranger/arranger_state.h"
 
 #include "base/divide.h"
+#include "project/device_settings.h"
 #include "project/song.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/shell/profile.h"
@@ -200,7 +202,7 @@ void ArrangerScene::render_under_performance(widgets::grid::GridFrame& frame) {
 std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() const {
 	std::array<widgets::grid::TickSquare, kRows> ticks{};
 	const bind::ArrangementRows* const r = rows_port();
-	if (r == nullptr) {
+	if (r == nullptr || flash_cursor() == project::FlashCursor::OFF) {
 		return ticks;
 	}
 	// Read afresh, the status alone: the root view's graphics routine asks between the shell's ticks, every frame.
@@ -234,6 +236,11 @@ std::array<widgets::grid::TickSquare, kRows> ArrangerScene::present_ticks() cons
 		}
 	}
 	return ticks;
+}
+
+project::FlashCursor ArrangerScene::flash_cursor() const {
+	return bind::read_device<project::FlashCursor>(ports_ != nullptr ? ports_->device : nullptr,
+	                                               project::device_path::kPlayCursor);
 }
 
 bool ArrangerScene::whole_screen_rendered() {

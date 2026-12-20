@@ -1167,6 +1167,15 @@ RULES = [
         ADAPTER_UI_STACK_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",
     ),
+    (
+        # The arranger's and the automation view's playheads are their scenes' frames: no root sends tick squares to
+        # the pad driver.
+        "gui-gaps-tick-squares",
+        ("src/deluge/gui/**",),
+        "symbol",
+        r"\b(send_tick_squares|setTickSquares|audio_clip_cursor|instrument_clip_cursor)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.
 # A "symbol" row skips `#include` lines (`count_file`); a "symbol-or-include" row counts them too, for a row whose

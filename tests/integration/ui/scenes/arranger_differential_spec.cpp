@@ -150,6 +150,9 @@ struct Fix {
 	std::optional<Swap> rows_swapped{};
 	/// One pad that shows another colour, legacy's colour checked first.
 	std::optional<PadChange> pad_changed{};
+	/// Under a root that draws its own playhead (not the arranger's, not an instrument clip's), the tick squares the
+	/// arranger left in legacy's pad driver are gone: the pads they lit are left out, and the model's squares are none.
+	bool ticks_gone = false;
 };
 
 /// @brief A case, the song it plays on and the completeness-ledger row it pins; pending on the scene side until that
@@ -815,6 +818,30 @@ std::vector<LedgerCase> cases() {
 	track_step("qa9_track_made_below", {{4, 6, "undo=1 last=16", "undo=2 last=33"},
 	                                    {6, 8, "undo=2 last=16", "undo=3 last=16"},
 	                                    {8, 10, "undo=3 last=16", "undo=4 last=16"}});
+	// QA13: legacy's arranger sent its squares to the pad driver, which kept them under the next root until a view
+	// sent its own; the scene draws its playhead in its own frame, so under the session, the keyboard, an audio clip
+	// and the automation view they are gone (`main`'s views send their own every frame).
+	for (const std::string_view name :
+	     {"session_with_clip_held", "session_with_white_held", "session_with_white_held_grid", "switch_to_arrangement",
+	      "enter_audio", "enter_keyboard", "enter_automation", "enter_audio_rows_scrolled", "session_and_back",
+	      "session_clip_held_to_arranger", "keyboard_performance_and_back"}) {
+		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+		if (c == out.end()) {
+			ar::fixture_failure(std::format("no case {} to fix", name));
+		}
+		c->fixes.push_back(
+		    Fix{.q = "QA13", .playing = true, .from = 0, .to = c->c.steps.size() + 1, .ticks_gone = true});
+	}
+	// The explode's frame shows the shell's last grid, the arranger's squares drawn in it, where legacy's pad driver
+	// had already taken them off as the transition began.
+	{
+		const auto c = std::ranges::find(out, std::string_view{"resize_left_of_held"},
+		                                 [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+		if (c == out.end()) {
+			ar::fixture_failure("no case resize_left_of_held to fix");
+		}
+		c->fixes.push_back(Fix{.q = "rig frame", .playing = true, .from = 6, .to = 7, .pads_from = 5});
+	}
 	track_step("qa9_track_deleted_below", {{2, 4, none, made},
 	                                       {4, 7, "undo=1 last=16", "undo=2 last=16"},
 	                                       {7, 10, none, "undo=3 last=33"},
@@ -1215,6 +1242,41 @@ bool swap_ticks(std::string& model, Swap swap) {
 /// @brief @p lc's frozen frames for the @p playing run as the scene must show them: legacy's, with each fixed quirk's
 ///        change.
 /// @return The frames, or the first change that no longer finds legacy's text.
+/// @brief @p frame with the arranger's squares left in legacy's pad driver taken out, under a root other than the
+///        arranger and an instrument clip (`Fix::ticks_gone`).
+/// @return Whether the frame's model holds its squares.
+bool ticks_gone(diff::Frame& frame) {
+	const size_t root = frame.model.find("root=");
+	if (root == std::string::npos) {
+		return false;
+	}
+	const char letter = frame.model[root + 5];
+	if (letter == 'a' || letter == 'i') {
+		return true; // the root's own squares
+	}
+	const size_t at = frame.model.find("ticks=");
+	if (at == std::string::npos) {
+		return false;
+	}
+	size_t from = at + 6;
+	std::string none;
+	for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		const size_t slash = frame.model.find('/', from);
+		if (slash == std::string::npos) {
+			return false;
+		}
+		const int32_t col = std::stoi(frame.model.substr(from, slash - from));
+		if (col >= 0 && col < 16) { // a main column: 255 is none
+			frame.pads_left_out.set(y * diff::Mask::kColumns + static_cast<size_t>(col));
+		}
+		const size_t end = frame.model.find_first_of(" |", slash);
+		from = end == std::string::npos ? frame.model.size() : end + 1;
+		none += y == 0 ? "255/0" : " 255/0";
+	}
+	frame.model.replace(at + 6, from - (at + 6) - 1, none);
+	return true;
+}
+
 std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc, bool playing,
                                                            std::vector<diff::Frame> frames) {
 	for (const Fix& f : lc.fixes) {
@@ -1250,6 +1312,9 @@ std::expected<std::vector<diff::Frame>, std::string> fixed(const LedgerCase& lc,
 					                                   f.pad_changed->x, f.pad_changed->y));
 				}
 				pad = f.pad_changed->now;
+			}
+			if (f.ticks_gone && !ticks_gone(frames[i])) {
+				return std::unexpected(std::format("{}: frame {} lacks its ticks", f.q, i));
 			}
 			if (f.places_swapped && !swap_places(frames[i].model, *f.places_swapped)) {
 				return std::unexpected(std::format("{}: frame {} lacks places {} and {}", f.q, i, f.places_swapped->a,

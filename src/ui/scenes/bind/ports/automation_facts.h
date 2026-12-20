@@ -199,6 +199,14 @@ struct TrackScreen {
 	bool operator==(const TrackScreen&) const = default;
 };
 
+/// @brief One row's tick square in the arrangement: where the play cursor is and how the row shows it.
+struct ArrangementTick {
+	uint8_t col = 255;      ///< the column, 255 for none
+	bool muted = false;     ///< the row's track is muted: the square takes the muted colour
+	bool recording = false; ///< the row's track records into the arrangement: the square is red
+	bool operator==(const ArrangementTick&) const = default;
+};
+
 /// @brief The automation view's arrangement context beyond the arrangement's rows.
 class AutomationArrangement {
 public:
@@ -209,6 +217,9 @@ public:
 	virtual void arrangement_frame() = 0;
 	/// @brief What the screen shows of @p track while its row is auditioned.
 	[[nodiscard]] virtual TrackScreen track_screen(project::TrackId track) const = 0;
+	/// @brief The tick squares the arranger's last frame chose, one per row top-down: `main`'s automation view showed
+	///        the arranger's under this context.
+	[[nodiscard]] virtual std::array<ArrangementTick, 8> ticks() const = 0;
 	/// @brief The track the arranger holds by its sidebar's audition pad under this context (a press the view handed
 	///        it, a new track's row): the screen shows its names while it is held.
 	[[nodiscard]] virtual std::optional<project::TrackId> arranger_held_track() const { return std::nullopt; }

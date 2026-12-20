@@ -32,7 +32,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
-#include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/output_blink.h"
@@ -59,6 +58,7 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
@@ -130,28 +130,14 @@ void arranger_focus_regained() {
 	pads_into_fade_store();
 }
 
-/// @brief The scene's tick squares sent beside the frame, after the follow's step when @p follow: only while the pad
-///        driver flashes the cursor, the follow stepping only then.
-void send_tick_squares(bool follow) {
-	if (PadLEDs::flashCursor == FLASH_CURSOR_OFF) {
-		return;
-	}
-	const auto ticks = follow ? arranger_scene().frame_ticks() : arranger_scene().present_ticks();
-	std::array<uint8_t, kDisplayHeight> squares{};
-	std::array<uint8_t, kDisplayHeight> colours{};
-	for (size_t y = 0; y < squares.size(); ++y) {
-		squares[y] = ticks[y].col;
-		colours[y] = std::to_underlying(ticks[y].colour);
-	}
-	PadLEDs::setTickSquares(squares.data(), colours.data());
-}
-
-/// @brief The root view's graphics routine: the compressor's LEDs, the VU meter, the tick squares, and the
-///        screen drawn again for the tempo it shows. The tempo rule is `main`'s session screen's
+/// @brief The root view's graphics routine: the compressor's LEDs, the VU meter, the follow's step and the frame's
+///        tick squares, and the screen drawn again for the tempo it shows. The tempo rule is `main`'s session screen's
 ///        (`SessionView::displayPotentialTempoChange`): only while the view is the current UI, not under an instance
 ///        held alone (X held over it does not count) nor a permanent popup, and once the tempo has moved by more than
 ///        half a beat a minute from the one shown. A whole-screen render of the song's screen shows the tempo as it
-///        stands, which the comparison starts from again. The follow steps only when @p follow.
+///        stands, which the comparison starts from again.
+/// @param follow Step the follow before the tick squares are chosen: both only while the pad driver flashes the
+///               cursor.
 void graphics_routine_following(bool follow) {
 	auto& scene = arranger_scene();
 	if (scene.take_song_screen_rendered()) {
@@ -165,7 +151,10 @@ void graphics_routine_following(bool follow) {
 	}
 	deluge::gui::shell_host::updateCompressorLeds();
 	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
-	send_tick_squares(follow);
+	scene.follow_vu_meter();
+	if (scene.flash_cursor() != deluge::project::FlashCursor::OFF) {
+		scene.frame_ticks(follow);
+	}
 	if (!arrangerIs(getCurrentUI()) || scene.holding_instance_alone()
 	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
 		return;
