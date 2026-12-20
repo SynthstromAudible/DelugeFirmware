@@ -35,14 +35,19 @@ enum class Exciter : uint8_t {
 	NOISE,  ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
 };
 
+/// The noise threshold that lets every sample through: no gate
+inline constexpr uint32_t kNoGate = 0xFFFFFFFFu;
+
 /// An exciter's settings for a block, worked out from its params (exciter_coeffs())
 struct ExciterCoeffs {
 	Exciter type;
-	uint32_t length;    ///< A strike's or pluck's length in samples
-	float step;         ///< 1 / length: how far through it each sample goes
-	uint32_t threshold; ///< Noise: a sample is let through when its random number's magnitude, Q31, is this or more
-	float pole;         ///< The colour lowpass's pole (0 lets everything through)
-	float level;        ///< The type's own level, so they come out about as loud as each other
+	uint32_t length; ///< A strike's or pluck's length in samples
+	float step;      ///< 1 / length: how far through it each sample goes
+	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more.
+	/// kNoGate lets all through.
+	uint32_t threshold;
+	float pole;  ///< The colour lowpass's pole (0 lets everything through)
+	float level; ///< The type's own level, so they come out about as loud as each other
 	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe): how much of
 	/// a comb's dip near 0 Hz it meets (part.cpp's comb_makeup())
 	float bandwidth = 0.f;
@@ -233,7 +238,7 @@ inline constexpr float kExciterCeiling = 1.f;
 		break;
 	}
 	case Exciter::NOISE:
-		if (coeffs.threshold == 0xFFFFFFFFu) {
+		if (coeffs.threshold == kNoGate) {
 			filtered(n, lowpass(coeffs.pole, gain), state, out,
 			         [](Argon<uint32_t>& random, int32_t)
 			             __attribute__((always_inline)) { return bipolar(next(random)); });

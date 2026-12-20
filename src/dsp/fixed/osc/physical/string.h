@@ -81,10 +81,7 @@ inline constexpr float kStringStretchLevel = 0.006f;
 
 /// Clamp @p period, in samples, to the loops a string can play: kMinStringPeriod to kMaxStringPeriod.
 [[gnu::always_inline]] inline float legal_string_period(float period) {
-	return Argon<float>{period}
-	    .Max(Argon<float>{static_cast<float>(kMinStringPeriod)})
-	    .Min(Argon<float>{static_cast<float>(kMaxStringPeriod)})
-	    .GetLane<0>();
+	return clamp_lane(period, static_cast<float>(kMinStringPeriod), static_cast<float>(kMaxStringPeriod));
 }
 
 /// Store four samples @p y into a string's ring at @p at, and into the guard copies past the ring's ends.
@@ -163,10 +160,9 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
                                                             float loop, float allpass, float allpass2 = 0.f) {
 	const float f = period - static_cast<float>(whole);
 	// c·ω0² a period, (fs / period) periods a second, at most 3 a second: c at most 3·period³ / ((2π)²·fs)
-	const float c =
-	    Argon<float>{0.25f * (1.f - Argon<float>{tone}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>())}
-	        .Min(Argon<float>{1.7232e-6f * loop * loop * loop})
-	        .GetLane<0>();
+	const float c = Argon<float>{0.25f * (1.f - clamp_lane(tone, 0.f, 1.f))}
+	                    .Min(Argon<float>{1.7232e-6f * loop * loop * loop})
+	                    .GetLane<0>();
 
 	// Lagrange's taps for a delay of d = 1 + f past the first, plus 2c of those whose moments are (0, 0, 1, 0) about it
 	const float d = 1.f + f;
@@ -178,7 +174,7 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 
 	// The taps' response at the fundamental, ω = 2π / period: |Σ shape_k·e^(−jkω)|. cos ω and sin ω from
 	// sin(ω/2) = sin(π / period) (π/period at most π/5: its Taylor series to x^5), then the angle doubled and tripled
-	const float x = neon::reciprocal<2>(Argon<float>{loop}).GetLane<0>() * 3.14159265f;
+	const float x = reciprocal_lane(loop) * 3.14159265f;
 	const float x2 = x * x;
 	const float half = x * (1.f - ((x2 * (1.f / 6.f)) * (1.f - (x2 * 0.05f))));
 	const float cos1 = 1.f - (2.f * half * half);
@@ -209,7 +205,7 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 /// atan(@p t), to about 1e-5
 [[gnu::always_inline]] inline float string_atan(float t) {
 	const bool big = std::abs(t) > 1.f;
-	const float x = big ? neon::reciprocal<2>(Argon<float>{t}).GetLane<0>() : t;
+	const float x = big ? reciprocal_lane(t) : t;
 	const float x2 = x * x;
 	// A minimax polynomial in x² (Horner's rule), times x
 	float poly = -0.0117212f;
@@ -284,17 +280,15 @@ struct StiffLoop {
 	constexpr float kStiffestTangent =
 	    kStiffestX * (1.f + ((kStiffestX * kStiffestX) * ((1.f / 3.f) + ((kStiffestX * kStiffestX) * (2.f / 15.f)))));
 	// tan(π / loop) from sin(π / loop) (π / loop at most π/5: its Taylor series to x^7)
-	const float x = neon::reciprocal<2>(Argon<float>{loop}).GetLane<0>() * 3.14159265f;
+	const float x = reciprocal_lane(loop) * 3.14159265f;
 	const float x2 = x * x;
 	const float half = x * (1.f - ((x2 * (1.f / 6.f)) * (1.f - ((x2 * 0.05f) * (1.f - (x2 * (1.f / 42.f)))))));
 	const float tangent = half * neon::reciprocal_sqrt<2>(Argon<float>{1.f - (half * half)}).GetLane<0>();
 	const float most = loop - static_cast<float>(kMinStringPeriod);
 	// The coefficient for a delay of K at 0 Hz
-	const auto coefficient = [](float k) {
-		return (1.f - k) * neon::reciprocal<2>(Argon<float>{1.f + k}).GetLane<0>();
-	};
+	const auto coefficient = [](float k) { return (1.f - k) * reciprocal_lane(1.f + k); };
 	// K with no limit: what one allpass alone would need
-	const float whole_k = stiffness * neon::reciprocal<2>(Argon<float>{tangent}).GetLane<0>();
+	const float whole_k = stiffness * reciprocal_lane(tangent);
 	// K, as for kStiffestLoop below its pitch
 	const float k =
 	    Argon<float>{stiffness
@@ -343,15 +337,22 @@ struct StiffLoop {
 ///
 /// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
 /// (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its history goes. The line can
-/// hold an old note's samples there. It runs only while there's an excitation, so a ringing string costs nothing more
+/// hold an old note's samples there. The comb runs only while there's an excitation, so a ringing string costs nothing
+/// more
 inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, ResonatorState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
 	const uint32_t history = state.write + kCombOffset;
 	if (!state.comb_primed) {
-		for (uint32_t i = 0; i < kCombMaxDelay; i += 4) {
-			store_ring(line, Argon<float>{0.f}, ring_wrap(history - kCombMaxDelay + i));
+		const uint32_t first = ring_wrap(history - kCombMaxDelay);
+		const uint32_t to_end = static_cast<uint32_t>(kStringLength) - first;
+		std::fill_n(line + first, std::min(kCombMaxDelay, to_end), 0.f);
+		if (kCombMaxDelay > to_end) {
+			std::fill_n(line, kCombMaxDelay - to_end, 0.f);
 		}
+		// The copies past the ends, from the ring as it is now, as clear_unwritten() refreshes them
+		std::copy_n(line + kStringLength - kStringFront, kStringFront, line - kStringFront);
+		std::copy_n(line, kStringBack, line + kStringLength);
 		state.comb_primed = true;
 	}
 	const Argon<float> scale_vector{scale};
@@ -383,12 +384,12 @@ template <bool kInput>
 		}
 		// What's still to come out of the last, with this block's, all over the next period
 		const float outstanding = (state.cancel * state.cancel_left) + area;
-		state.cancel = outstanding * neon::reciprocal<2>(Argon<float>{coeffs.loop_samples}).GetLane<0>();
+		state.cancel = outstanding * reciprocal_lane(coeffs.loop_samples);
 		state.cancel_left = coeffs.loop_samples;
 	}
 	const float now = Argon<float>{state.cancel_left}.Min(Argon<float>{static_cast<float>(n)}).GetLane<0>();
 	state.cancel_left -= now;
-	return -state.cancel * now * neon::reciprocal<2>(Argon<float>{static_cast<float>(n)}).GetLane<0>();
+	return -state.cancel * now * reciprocal_lane(static_cast<float>(n));
 }
 
 /// A first order allpass run four samples at a time, for render_string()'s stiff loop.

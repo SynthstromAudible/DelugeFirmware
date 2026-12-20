@@ -28,6 +28,16 @@ namespace deluge::dsp::fixed::physical {
 	return result.GetLane<0>();
 }
 
+/// @p x held to @p low .. @p high, by NEON's max then min, so it doesn't wait on a VFP compare as std::clamp would
+[[gnu::always_inline]] inline float clamp_lane(float x, float low, float high) {
+	return Argon<float>{x}.Max(Argon<float>{low}).Min(Argon<float>{high}).GetLane<0>();
+}
+
+/// 1 / @p x, by NEON's estimate and two Newton steps, so it doesn't hold the A9 up as a VFP divide would
+[[gnu::always_inline]] inline float reciprocal_lane(float x) {
+	return neon::reciprocal<2>(Argon<float>{x}).GetLane<0>();
+}
+
 /// A resonator's damping (its colour: 0 to 1 across its menu, a square law, as a level's) as log2(1000) / (T60 in
 /// samples). Undamped it rings for 8 s, fully damped for 0.5 s: an octave shorter every 50 / 4 of the menu
 [[gnu::always_inline]] inline float decay_rate(float damping) {

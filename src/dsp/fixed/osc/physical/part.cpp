@@ -70,9 +70,7 @@ constexpr float kHoldDropPerPeriod = 0.3f;
                                            float period = 0.f) {
 	float hold = decay_for_samples(samples);
 	if (period > 0.f) {
-		const float per_period = 1.f
-		                         - (kHoldDropPerPeriod * static_cast<float>(samples)
-		                            * neon::reciprocal<2>(Argon<float>{period}).GetLane<0>());
+		const float per_period = 1.f - (kHoldDropPerPeriod * static_cast<float>(samples) * reciprocal_lane(period));
 		hold = std::max(hold, per_period);
 	}
 	resonator.level = std::max(loudest, resonator.level * hold);
@@ -121,9 +119,9 @@ constexpr float kHoldDropPerPeriod = 0.3f;
 /// An exciter's settings from its params. Timbre is how hard (strike, pluck) or how dense (noise); colour how bright,
 /// as a lowpass at 1 to 64 times the note's frequency
 ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t increment) {
-	const float timbre = std::clamp(params.timbre, -1.f, 1.f);
+	const float timbre = clamp_lane(params.timbre, -1.f, 1.f);
 	const float hard = (timbre + 1.f) * 0.5f; // 0 to 1
-	ExciterCoeffs coeffs{.type = type, .length = 0, .step = 0.f, .threshold = 0xFFFFFFFFu, .pole = 0.f, .level = 1.f};
+	ExciterCoeffs coeffs{.type = type, .length = 0, .step = 0.f, .threshold = kNoGate, .pole = 0.f, .level = 1.f};
 	if (type == Exciter::STRIKE) {
 		const float period = period_of(increment);
 		// 400 samples (9 ms, a felt mallet) down to 2 (a click), never longer than the note's period
@@ -132,7 +130,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		    Argon<float>{exp2_lane(octaves + 1.f)}.Min(Argon<float>{period}).Max(Argon<float>{2.f}).GetLane<0>();
 		coeffs.length = static_cast<uint32_t>(length);
 		coeffs.step = 1.f / length;
-		coeffs.bandwidth = 2.f * period * neon::reciprocal<2>(Argon<float>{length}).GetLane<0>();
+		coeffs.bandwidth = 2.f * period * reciprocal_lane(length);
 		// Taller the shorter it is, as √(28 / length) (at most 2), so it's about as loud at either end.
 		coeffs.level =
 		    (neon::reciprocal_sqrt<1>(Argon<float>{length}) * 5.29150262f).Min(Argon<float>{2.f}).GetLane<0>();
@@ -140,7 +138,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	}
 
 	// The lowpass's pole for a cutoff of 2^(3 + 3·colour) harmonics of the note: e^(−2π·fc/fs)
-	const float colour = std::clamp(params.colour, -1.f, 1.f);
+	const float colour = clamp_lane(params.colour, -1.f, 1.f);
 	const float harmonics = exp2_lane(3.f + (3.f * colour));
 	const float cutoff = harmonics * static_cast<float>(increment) * (1.f / 4294967296.f); // over the sample rate
 	coeffs.pole = exp2_lane(std::min(cutoff, 1.f) * (-6.28318531f * 1.44269504f));
@@ -154,14 +152,14 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		break;
 	case Exciter::PLUCK: {
 		// Two of the note's periods down to a quarter of one
-		const float length = std::clamp(exp2_lane(1.f - (3.f * hard)) * period_of(increment), 4.f, 16384.f);
+		const float length = clamp_lane(exp2_lane(1.f - (3.f * hard)) * period_of(increment), 4.f, 16384.f);
 		coeffs.length = static_cast<uint32_t>(length);
 		coeffs.step = 1.f / length;
 		coeffs.level = makeup.GetLane<0>();
 		break;
 	}
 	case Exciter::NOISE:
-		// From timbre 0 up, all of it (threshold 0xFFFFFFFF: no gate): below that, thinned to 1 in 2^12 at the bottom
+		// From timbre 0 up, all of it (threshold kNoGate): below that, thinned to 1 in 2^12 at the bottom
 		// by letting through only samples within 2^(12·timbre) of ±1
 		if (timbre < 0.f) {
 			coeffs.threshold = static_cast<uint32_t>(2147483647.f * (1.f - exp2_lane(12.f * timbre)));
@@ -175,24 +173,24 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 
 /// A source's string coefficients (string_coeffs()), recomputed only when their inputs change.
 ///
-/// The cache key is the period after legal_string_period(), the damping clamped to 1e-12 to 1, the tone clamped to 0
-/// to 1, and the stiffness. string_coeffs() runs again whenever any of these differs from the last call. If the
-/// source's cache last held modal coefficients, it's reset first, so the first call always recomputes. The entry kept
-/// is also where a glide starts from (plan_glide()).
+/// The cache key is the period after legal_string_period(), the damping clamped to 1e-12 to 1, the tone as passed,
+/// and the stiffness. The tone needs no clamp: the one caller keeps it within 0 to kUndampedStringTone.
+/// string_coeffs() runs again whenever any of these differs from the last call. If the source's cache last held modal
+/// coefficients, it's reset first, so the first call always recomputes. The entry kept is also where a glide starts
+/// from (plan_glide()).
 [[gnu::always_inline]] inline StringCoeffs cached_string_coeffs(SourceState& source, float period, float damping,
                                                                 float tone, float stiffness) {
 	CoefficientCache& cache = source.coefficients;
 	const float effectivePeriod = legal_string_period(period);
-	const float effectiveDamping = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f}).GetLane<0>();
-	const float effectiveTone = Argon<float>{tone}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
+	const float effectiveDamping = clamp_lane(damping, 1e-12f, 1.f);
 	if (cache.kind != CoefficientCache::Kind::STRING) {
 		cache.payload.string = {};
 		cache.kind = CoefficientCache::Kind::STRING;
 	}
 	CoefficientCache::String& saved = cache.payload.string;
-	if (saved.period_input != effectivePeriod || saved.damping != effectiveDamping || saved.tone != effectiveTone
+	if (saved.period_input != effectivePeriod || saved.damping != effectiveDamping || saved.tone != tone
 	    || saved.stiffness != stiffness) {
-		const StringCoeffs computed = string_coeffs(effectivePeriod, effectiveDamping, effectiveTone, stiffness);
+		const StringCoeffs computed = string_coeffs(effectivePeriod, effectiveDamping, tone, stiffness);
 		for (size_t i = 0; i < 4; i++) {
 			saved.taps[i] = computed.taps[i];
 		}
@@ -203,7 +201,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		saved.allpass2 = computed.allpass2;
 		saved.period_input = effectivePeriod;
 		saved.damping = effectiveDamping;
-		saved.tone = effectiveTone;
+		saved.tone = tone;
 		saved.stiffness = stiffness;
 #if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
 		++cache_stats.stringRecomputes;
@@ -440,10 +438,9 @@ template <class F>
 	pairs = pairs.PairwiseAdd(pairs);
 	// The fundamental's ω as it was tuned (sin ω near enough ω, for any fundamental that rings)
 	const float omega = static_cast<float>(at_rest) * (6.28318531f / 4294967296.f) * (1.f + resonator.stretch);
-	const float energy = pairs.GetLane<0>() * neon::reciprocal<2>(Argon<float>{omega * omega}).GetLane<0>();
+	const float energy = pairs.GetLane<0>() * reciprocal_lane(omega * omega);
 	// depth · 2E / (E + kStretchEnergy): depth at kStretchEnergy, twice it at most
-	resonator.stretch =
-	    2.f * depth * energy * neon::reciprocal<2>(Argon<float>{energy + modal_internal::kStretchEnergy}).GetLane<0>();
+	resonator.stretch = 2.f * depth * energy * reciprocal_lane(energy + modal_internal::kStretchEnergy);
 }
 
 /// How far sharp a string starts when struck or plucked by @p exciter (string.h's kStringPitchDrop): none for noise,
@@ -541,9 +538,8 @@ constexpr uint32_t kResumBlocks = 32;
 	const float q2 = resonator.allpass2;
 	const float a = coeffs.allpass;
 	const float b = coeffs.allpass2;
-	return resonator.window_squares + (fraction * edge * edge)
-	       + (q * q * neon::reciprocal<2>(Argon<float>{1.f - (a * a)}).GetLane<0>())
-	       + (q2 * q2 * neon::reciprocal<2>(Argon<float>{1.f - (b * b)}).GetLane<0>());
+	return resonator.window_squares + (fraction * edge * edge) + (q * q * reciprocal_lane(1.f - (a * a)))
+	       + (q2 * q2 * reciprocal_lane(1.f - (b * b)));
 }
 
 /// Set a string's stretch for its next block, from the energy its loop holds.
@@ -564,10 +560,9 @@ constexpr uint32_t kResumBlocks = 32;
 /// Limit: this goes by the string's displacement, not its slope, which is what a real string's stretch goes by. So a
 /// bright pluck goes no sharper than a dull one as loud.
 [[gnu::always_inline]] inline void string_stretch(ResonatorState& resonator, float energy, float period, float depth) {
-	const float mean_square = energy * neon::reciprocal<2>(Argon<float>{period}).GetLane<0>();
+	const float mean_square = energy * reciprocal_lane(period);
 	constexpr float kEnergy = kStringStretchLevel * kStringStretchLevel;
-	resonator.stretch =
-	    2.f * depth * mean_square * neon::reciprocal<2>(Argon<float>{mean_square + kEnergy}).GetLane<0>();
+	resonator.stretch = 2.f * depth * mean_square * reciprocal_lane(mean_square + kEnergy);
 }
 
 /// The most whole periods a string's glide passes in a block: past that (a new note, a jump in pitch) it steps
@@ -642,7 +637,7 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	starts[0] = 0;
 	starts[wholes + 1] = n;
 	if (wholes > 0) {
-		const float per_sample = static_cast<float>(n) * neon::reciprocal<2>(Argon<float>{p1 - p0}).GetLane<0>();
+		const float per_sample = static_cast<float>(n) * reciprocal_lane(p1 - p0);
 		const int32_t latest = ((n - 1) & ~7) - static_cast<int32_t>(8 * wholes);
 		for (uint32_t j = 1; j <= wholes; j++) {
 			points[j] = static_cast<float>(up ? first + j - 1 : last + 1 - j);
@@ -738,11 +733,8 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		}
 		// Darker as it's damped: its tone falls from kUndampedStringTone to 0 in a straight line across the damping's
 		// menu (a square law, so the damping's square root), and its shape's its stiffness
-		const float tone =
-		    kUndampedStringTone
-		    * (1.f - std::sqrt(Argon<float>{params.colour}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>()));
-		const float stiffness =
-		    kMaxStringStiffness * Argon<float>{params.shape}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
+		const float tone = kUndampedStringTone * (1.f - std::sqrt(clamp_lane(params.colour, 0.f, 1.f)));
+		const float stiffness = kMaxStringStiffness * clamp_lane(params.shape, 0.f, 1.f);
 		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
 		std::array<StringRun, kMaxGlideWholes + 1> runs;
 		const CoefficientCache::String& now = state.coefficients.payload.string;
