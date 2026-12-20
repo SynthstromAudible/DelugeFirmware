@@ -90,7 +90,8 @@ pub fn parse_line(line: &str) -> Option<(u32, u8)> {
 }
 
 /// Sets the level and says so in a CHANNEL-LEVEL event, which a host waits for to know its command arrived. The
-/// event is itself on the `rust` channel, so a host that silences `rust` gets no answer.
+/// event is an info record on the `rust` channel, so with `rust` above info (this command's own level included) the
+/// answer is not sent.
 pub fn apply(hash: u32, level: u8) {
     let records = set(hash, level);
     log::info!(target: "deluge::log", "CHANNEL-LEVEL hash={hash:08x} level={level} records={records}");
@@ -104,7 +105,8 @@ mod input {
     use critical_section::Mutex;
     use embassy_time::{Duration, Timer};
 
-    /// The longest level line: `L`, a space, eight hex digits, a space, a digit.
+    /// The longest line kept: `L`, a space, eight hex digits, a space, a digit, as the host tools write it. A longer
+    /// line is dropped whole.
     const MAX_LINE: usize = 16;
 
     static DOWN: Mutex<RefCell<Option<rtt_target::DownChannel>>> = Mutex::new(RefCell::new(None));

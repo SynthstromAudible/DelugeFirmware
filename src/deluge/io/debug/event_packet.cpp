@@ -38,19 +38,20 @@ std::size_t drainPacket(std::span<std::uint8_t> out, std::span<const std::uint8_
 	return at + 1;
 }
 
-std::size_t framesFitting(std::size_t room, std::size_t cap) {
-	// n frame bytes take n + ceil(n / 7) packed, plus the header and the terminator: 7/8 of what is left is a safe
-	// bound, and a shift keeps it off the integer divider.
-	const std::size_t framing = kHeader.size() + 1 + 1;
-	return room <= framing ? 0 : std::min(((room - framing) * 7) >> 3U, cap);
-}
-
 std::uint32_t hashFrom7Bit(std::span<const std::uint8_t, 5> bytes) {
 	std::uint32_t h = 0;
 	for (std::size_t i = 0; i < bytes.size(); ++i) {
 		h |= static_cast<std::uint32_t>(bytes[i] & 0x7FU) << (7 * i);
 	}
 	return h;
+}
+
+std::optional<std::pair<std::uint32_t, std::uint8_t>> levelCommand(std::span<const std::uint8_t> data) {
+	constexpr std::uint8_t kLevel = 0x04;
+	if (data.size() < 8 || data[1] != kLevel) {
+		return std::nullopt;
+	}
+	return std::pair{hashFrom7Bit(data.subspan<2, 5>()), data[7]};
 }
 
 } // namespace deluge::debug

@@ -48,8 +48,8 @@ channel, `rust`. To set a level over RTT, give `deluge_jlink.py` `--level storag
 trace, debug, info, warn, error and off), or type `L <hash> <level>` on the J-Link RTT telnet port, with the level as
 a digit from 0 (trace) to 5 (off). The rig harness reads the same lines among its gestures, and
 `DeviceSession.set_level` sends one. The device answers with `CHANNEL-LEVEL hash=… level=… records=N`, N being the
-number of records it set. A missing answer is unconfirmed, not failed: the answer is on the `rust` channel, so with
-`rust` at warn or above there is none. A runtime level cannot bring back a call below the channel's compile-time
+number of records it set. A missing answer is unconfirmed, not failed: the answer is an info record on the `rust`
+channel, so with `rust` at warn or above, the command that sets it included, there is none. A runtime level cannot bring back a call below the channel's compile-time
 floor: that call is not in the image.
 
 **The MIDI debug cable.** Without a probe, the event ring reaches the host over MIDI. `./dbt sysex-logging --elf

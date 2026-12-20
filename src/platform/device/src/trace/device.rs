@@ -121,7 +121,8 @@ unsafe extern "C" {
 }
 
 /// Moves the whole frames in the ring into @p out and frees their room; the bytes moved. 0 when the ring is empty,
-/// held (a panic report inside it), or not set up. A probe reading the ring at the same time loses what this takes.
+/// held (a panic report inside it), or not set up. A probe moves the same read offset, so the two readers must not
+/// overlap: either may skip or repeat the other's frames, and a frame boundary is no longer certain.
 pub fn drain(out: &mut [u8]) -> usize {
     with_ring(|ring| {
         if ring.channel.is_none() {
@@ -130,16 +131,24 @@ pub fn drain(out: &mut [u8]) -> usize {
         // SAFETY: the ring's channel exists, so rtt_init! has set up the control block, and up 0 is that channel.
         // Interrupts are masked inside `with_ring`, so no frame is half-written while the offsets are read.
         let up0 = unsafe { &(*core::ptr::addr_of!(SEGGER_RTT)).up0 };
+        // The buffer and its size are plain fields rtt-target set at init: read them from memory, not as constants.
+        // SAFETY: both are aligned fields of the live control block.
+        let (buffer, size) = unsafe {
+            (
+                core::ptr::addr_of!(up0.buffer).read_volatile(),
+                core::ptr::addr_of!(up0.size).read_volatile(),
+            )
+        };
         let (write, read) = (
             up0.write.load(Ordering::Acquire),
             up0.read.load(Ordering::Acquire),
         );
-        if up0.buffer.is_null() || write >= up0.size || read >= up0.size {
+        if buffer.is_null() || write >= size || read >= size {
             // Not this ring's offsets: a probe or a bug moved them.
             return 0;
         }
         // SAFETY: the buffer is up 0's `size` bytes in the RTT region, which nothing frees.
-        let bytes = unsafe { core::slice::from_raw_parts(up0.buffer, up0.size) };
+        let bytes = unsafe { core::slice::from_raw_parts(buffer, size) };
         let (n, read) = super::drain::take(bytes, write, read, out);
         up0.read.store(read, Ordering::Release);
         n

@@ -13,15 +13,22 @@ namespace deluge::debug {
 /// @return its length, or 0 when it does not fit @p out.
 std::size_t drainPacket(std::span<std::uint8_t> out, std::span<const std::uint8_t> frames);
 
-/// @brief The most frame bytes whose message fits @p room bytes of a port's send buffer, at most @p cap.
-std::size_t framesFitting(std::size_t room, std::size_t cap);
+/// @brief The longest message drainPacket makes from @p frames bytes: the header, a high-bits byte per group of seven,
+///        the bytes, the terminator. Compile-time only, so its division never reaches the device.
+consteval std::size_t drainPacketMax(std::size_t frames) {
+	return 7 + ((frames + 6) / 7) + frames + 1;
+}
 
 /// @brief The hash a level command carries in five 7-bit bytes, low bits first.
 std::uint32_t hashFrom7Bit(std::span<const std::uint8_t, 5> bytes);
 
-/// @brief The app-loop job: while the MIDI debug cable is on, send the event ring's frames down it, as many as its
-///        send buffer has room for, and only when its SysEx sender will take them. What it leaves stays in the ring for
-///        the next run.
+/// @brief A level command, as the debug namespace's handler gets it (`[03][04][hash: five 7-bit bytes][level]`): the
+///        channel hash and the level; nothing for a short message or another subcommand.
+std::optional<std::pair<std::uint32_t, std::uint8_t>> levelCommand(std::span<const std::uint8_t> data);
+
+/// @brief The app-loop job: while the MIDI debug cable is on and its SysEx sender is idle, send the event ring's frames
+///        down it, one message at a time. The sender holds the whole message and sends it as the port drains; what the
+///        drain leaves stays in the ring for the next run.
 void drainEvents();
 
 } // namespace deluge::debug

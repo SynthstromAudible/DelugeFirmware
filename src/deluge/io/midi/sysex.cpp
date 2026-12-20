@@ -83,8 +83,9 @@ void Debug::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t le
 
 	case 4:
 		// A channel's runtime level: [04][the name's hash, five 7-bit bytes, low first][level].
-		if (len >= 8) {
-			deluge_trace_set_level(deluge::debug::hashFrom7Bit(std::span<const uint8_t, 5>{data + 2, 5}), data[7]);
+		if (const auto command =
+		        deluge::debug::levelCommand(std::span<const uint8_t>{data, static_cast<size_t>(len)})) {
+			deluge_trace_set_level(command->first, command->second);
 		}
 		break;
 

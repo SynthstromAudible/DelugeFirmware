@@ -11,8 +11,10 @@ import std;
 namespace deluge::debug {
 namespace {
 
-/// The most frame bytes one message carries: 512 pack to 586, inside `sysex_fmt_buffer` with its framing.
+/// The most frame bytes one message carries.
 constexpr std::size_t kFramesMax = 512;
+static_assert(drainPacketMax(kFramesMax) <= sizeof(MidiEngine::sysex_fmt_buffer),
+              "a drain's message must fit the SysEx buffer, or its frames, already out of the ring, are lost");
 
 } // namespace
 
@@ -21,12 +23,8 @@ void drainEvents() {
 	if (Debug::midiDebugCable == nullptr || !midiEngine.can_send_sysex(*Debug::midiDebugCable)) {
 		return;
 	}
-	const std::size_t fits = framesFitting(midiEngine.send_buffer_space(*Debug::midiDebugCable), kFramesMax);
-	if (fits == 0) {
-		return;
-	}
-	std::array<std::uint8_t, kFramesMax> frames{};
-	const std::size_t n = deluge_trace_drain(frames.data(), fits);
+	std::array<std::uint8_t, kFramesMax> frames; // NOLINT(cppcoreguidelines-pro-type-member-init): drain writes it
+	const std::size_t n = deluge_trace_drain(frames.data(), frames.size());
 	if (n == 0) {
 		return;
 	}

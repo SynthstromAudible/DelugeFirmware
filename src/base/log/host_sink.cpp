@@ -127,18 +127,11 @@ void register_channel(std::string_view name, std::atomic<std::uint8_t>& level) {
 }
 
 void set_level_by_hash(std::uint32_t hash, std::uint8_t level) {
-	const auto fnv1a = [](std::string_view name) {
-		std::uint32_t h = 0x811c9dc5U;
-		for (const char c : name) {
-			h = (h ^ static_cast<std::uint8_t>(c)) * 0x01000193U;
-		}
-		return h;
-	};
 	Registry& r = registry();
 	const std::scoped_lock lock{r.mutex};
 	for (const auto& [name, channel_level] : r.channels) {
-		if (fnv1a(name) == hash) {
-			channel_level->store(std::min<std::uint8_t>(level, 5), std::memory_order_relaxed);
+		if (site::channel_hash(name) == hash) {
+			channel_level->store(std::min<std::uint8_t>(level, DELUGE_EVENTS_OFF), std::memory_order_relaxed);
 		}
 	}
 }

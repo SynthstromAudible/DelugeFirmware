@@ -1,23 +1,34 @@
 //! The MIDI debug cable's read of the event ring: whole frames from the read offset to the write offset, so a reader
 //! that sends them on never splits one. The ring's writer writes a frame whole or not at all, so the read offset
-//! always sits at a frame's start while this is the only reader.
+//! always sits at a frame's start while this is the only reader. It runs with interrupts masked, so it wraps offsets
+//! by compare and subtract: the A9 has no integer divider.
 
 /// Copies the whole frames between @p read and @p write in @p ring that fit in @p out; the bytes copied and the new
 /// read offset. A length that runs past @p write ends the drain there.
 pub fn take(ring: &[u8], write: usize, mut read: usize, out: &mut [u8]) -> (usize, usize) {
     let size = ring.len();
-    let used = |read: usize| (write + size - read) % size;
+    let used = |read: usize| {
+        if write >= read {
+            write - read
+        } else {
+            write + size - read
+        }
+    };
     let mut n = 0;
     while used(read) > 0 {
         let whole = 1 + ring[read] as usize;
         if whole > used(read) || n + whole > out.len() {
             break;
         }
-        for (i, slot) in out[n..n + whole].iter_mut().enumerate() {
-            *slot = ring[(read + i) % size];
-        }
+        // At most two runs: to the ring's end, then from its start.
+        let first = whole.min(size - read);
+        out[n..n + first].copy_from_slice(&ring[read..read + first]);
+        out[n + first..n + whole].copy_from_slice(&ring[..whole - first]);
         n += whole;
-        read = (read + whole) % size;
+        read += whole;
+        if read >= size {
+            read -= size;
+        }
     }
     (n, read)
 }

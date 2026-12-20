@@ -39,6 +39,7 @@ class SysexEventsTest(unittest.TestCase):
         self.assertIsNone(sysex_events.frames_of([0x90, 60, 100]))
 
     def test_a_level_message_carries_the_hash_in_five_7_bit_bytes(self):
+        # The device's spec (event_drain_spec.cpp) reads these same bytes back to rust's hash and level 3.
         self.assertEqual(
             sysex_events.level_message("rust", "warn"),
             [

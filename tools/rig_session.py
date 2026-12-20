@@ -444,8 +444,8 @@ class DeviceSession:
 
     def set_level(self, channel: str, level: str, timeout: float = 2.0) -> int | None:
         """Sets log channel `channel`'s runtime level on the device (deluge_events.LEVELS) and waits for its
-        CHANNEL-LEVEL answer: the number of records it set, or None when no answer came (a silenced `rust` channel
-        sends none)."""
+        CHANNEL-LEVEL answer: the number of records it set, or None when no answer came (the answer is an info record
+        on the `rust` channel: with `rust` above info there is none)."""
         want = deluge_events.channel_hash(channel)
         seen = len(self.events)
         self.link.sendall(deluge_events.level_line(channel, level))
