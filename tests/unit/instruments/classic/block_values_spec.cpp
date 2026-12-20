@@ -1,4 +1,3 @@
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "effects/filter_slots.h"
 #include "effects/words.h"
@@ -10,6 +9,7 @@
 #include <limits>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::instruments::classic;
 using deluge::effects::HpfMode;

@@ -17,16 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/detail/raw_ops.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief HighPassLadder: the transistor-ladder high-pass as a processor kernel.
@@ -232,12 +229,9 @@ struct HighPassLadder {
 		else {
 			// The saturator is placed at shift 2 although it saturates at drive 1 (shift 1): this placement is
 			// part of the output contract, so switching ANTIALIASED in interpolates its first sample from a position
-			// twice as far from the centre (short of saturation). The centre's add wraps the position. Raw: the asm
-			// saturate holds the loop's schedule; the builtin a typed saturate compiles to is sunk out of the loop,
-			// and the A9 ran the rescheduled loop 5–22% slower (filter_hp_*).
-			AntialiasedTanh::place(s.saturator,
-			                       static_cast<uint32_t>(dsp::detail::lshift_and_saturate<kPlaceShift>(a.raw()))
-			                           + kTanhCentre);
+			// twice as far from the centre (short of saturation). The centre's add wraps the position, a word.
+			AntialiasedTanh::place(s.saturator, static_cast<uint32_t>(scale_shl_clamp_then_shift<kPlaceShift>(a).raw())
+			                                        + kTanhCentre);
 			if constexpr (kSaturation == Saturation::TANH) {
 				a = tanh<kTanhDrive>(a);
 			}

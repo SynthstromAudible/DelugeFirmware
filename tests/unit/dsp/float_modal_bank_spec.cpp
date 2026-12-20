@@ -19,14 +19,7 @@
 // with the decay its Q implies; the gains split it between the channels and ramp across a block; and the three
 // placements (Mono, Poly with lanes as voices, Bank with lanes as modes) agree with Mono bit for bit.
 
-#include "dsp/core/bank.h"
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/linked.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/physical/modal_bank.h"
 
@@ -47,6 +40,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 
@@ -112,15 +107,15 @@ template <std::size_t M>
 	return s;
 }
 
-struct Stereo {
+struct StereoOut {
 	std::vector<f32> left;
 	std::vector<f32> right;
 };
 
 /// @p blocks blocks of @p block samples of @p in through @p mono.
 template <class K>
-Stereo render(Mono<K>& mono, const std::vector<f32>& in, std::size_t block) {
-	Stereo out{std::vector<f32>(in.size()), std::vector<f32>(in.size())};
+StereoOut render(Mono<K>& mono, const std::vector<f32>& in, std::size_t block) {
+	StereoOut out{std::vector<f32>(in.size()), std::vector<f32>(in.size())};
 	for (std::size_t i = 0; i < in.size(); i += block) {
 		const std::size_t n = std::min(block, in.size() - i);
 		mono.render_block(fp::Signal{in}.subspan(i, n), fp::Buffer{out.left}.subspan(i, n),
@@ -189,13 +184,13 @@ void expect_bank_equals_monos_summed(auto& self, std::size_t block) {
 	}
 	const auto in = noise(block * 3, 77);
 	std::vector<f32> left(in.size()), right(in.size());
-	std::array<Stereo, 4> ref{};
+	std::array<StereoOut, 4> ref{};
 	for (std::size_t b = 0; b < 3; ++b) {
 		bank.render_block(fp::Signal{in}.subspan(b * block, block), fp::Buffer{left}.subspan(b * block, block),
 		                  fp::Buffer{right}.subspan(b * block, block));
 	}
 	for (std::size_t l = 0; l < 4; ++l) {
-		ref[l] = block == 0 ? Stereo{} : render(mono[l], in, block);
+		ref[l] = block == 0 ? StereoOut{} : render(mono[l], in, block);
 	}
 	for (std::size_t i = 0; i < in.size(); ++i) {
 		f32 wl = ref[0].left[i];
@@ -218,7 +213,7 @@ describe float_modal_bank_spec_body("fp::ModalBank", ${
 		Mono<fp::ModalBank<4>> bank{one_mode<4>(0.01f, 100.f, 1.f, 1.f)};
 		std::vector<f32> in(8192, 0.f);
 		in[0] = 1.f;
-		const Stereo out = render(bank, in, 128);
+		const StereoOut out = render(bank, in, 128);
 		// Rising zero crossings between samples 1000 and 8000.
 		std::size_t first = 0;
 		std::size_t last = 0;
@@ -240,7 +235,7 @@ describe float_modal_bank_spec_body("fp::ModalBank", ${
 		Mono<fp::ModalBank<4>> bank{one_mode<4>(kF, kQ, 1.f, 1.f)};
 		std::vector<f32> in(16384, 0.f);
 		in[0] = 1.f;
-		const Stereo out = render(bank, in, 128);
+		const StereoOut out = render(bank, in, 128);
 		const auto tau = static_cast<std::size_t>(kQ / (std::numbers::pi_v<f32> * kF));
 		const f32 ratio = peak(out.left, 1000, 1200) / peak(out.left, 1000 + tau, 1200 + tau);
 		expect(std::fabs(ratio - std::numbers::e_v<f32>) / std::numbers::e_v<f32>).to_be_less_than(0.05f);
@@ -249,7 +244,7 @@ describe float_modal_bank_spec_body("fp::ModalBank", ${
 		fp::FlushToZero ftz;
 		const auto in = noise(1024, 3);
 		Mono<fp::ModalBank<4>> left_only{one_mode<4>(0.02f, 20.f, 1.f, 0.f)};
-		const Stereo a = render(left_only, in, 128);
+		const StereoOut a = render(left_only, in, 128);
 		// By value: under the device's no-signed-zeros flag a silent channel may be −0.
 		for (const f32 x : a.right) {
 			expect(x).to_equal(0.f);
@@ -264,8 +259,8 @@ describe float_modal_bank_spec_body("fp::ModalBank", ${
 		mode1.modes[0].gain_left = 0.f;
 		Mono<fp::ModalBank<4>> both{spread};
 		Mono<fp::ModalBank<4>> second{mode1};
-		const Stereo s = render(both, in, 128);
-		const Stereo m1 = render(second, in, 128);
+		const StereoOut s = render(both, in, 128);
+		const StereoOut m1 = render(second, in, 128);
 		for (std::size_t i = 0; i < in.size(); ++i) {
 			expect(s.left[i]).to_equal(a.left[i]);
 			expect(s.right[i]).to_equal(m1.right[i]);
@@ -415,7 +410,7 @@ describe float_modal_bank_spec_body("fp::ModalBank", ${
 		}
 		Mono<fp::ModalBank<4>> bank{s};
 		const auto in = noise(1024, 11);
-		const Stereo out = render(bank, in, 128);
+		const StereoOut out = render(bank, in, 128);
 		for (std::size_t i = 0; i < in.size(); ++i) {
 			expect(std::isfinite(out.left[i])).to_be_true();
 			expect(std::isfinite(out.right[i])).to_be_true();
@@ -470,7 +465,7 @@ describe float_modal_bank_spec_body("fp::ModalBank", ${
 		const auto settings = seeded<64>(31, 64);
 		Mono<fp::ModalBank<64>> mono{settings};
 		const auto in = noise(128 * 4, 32);
-		const Stereo out = render(mono, in, 128);
+		const StereoOut out = render(mono, in, 128);
 		expect(digest(out.left)).to_equal(records::kModalBankLeft);
 		expect(digest(out.right)).to_equal(records::kModalBankRight);
 		Poly<fp::ModalBank<64>, 4> poly;

@@ -17,13 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/stereo_of.h"
 #include "dsp/core/vectorize.h"
 #include "dsp/float/filter/svf.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::ModalBank<M>: M resonant modes per copy, each a band-pass SVF with its own left and right gain, in float,
@@ -174,8 +173,8 @@ struct ModalBank {
 	/// @brief One sample over V: every mode below the bound ticks, its gains move one step, and its band-pass adds
 	/// into left and right, mode by mode.
 	template <class V>
-	[[nodiscard]] [[gnu::always_inline]] static StereoOf<V> step(const CoefficientsT<V>& /*c*/, const BlockT<V>& b,
-	                                                             StateT<V>& s, std::type_identity_t<V> x) {
+	[[nodiscard]] [[gnu::always_inline]] static StereoPair<V> step(const CoefficientsT<V>& /*c*/, const BlockT<V>& b,
+	                                                               StateT<V>& s, std::type_identity_t<V> x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		V left{0.f};
 		V right{0.f};
@@ -187,7 +186,7 @@ struct ModalBank {
 			left = mul_add(left, s.gain_left[i], bp);
 			right = mul_add(right, s.gain_right[i], bp);
 		}
-		return {.left = left, .right = right};
+		return {.l = left, .r = right};
 	}
 
 private:

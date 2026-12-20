@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/stereo_sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief LevelDetector: a block-rate, smoothed log level per channel.

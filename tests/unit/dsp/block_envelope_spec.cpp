@@ -19,10 +19,6 @@
 // four lanes at once against four scalars, stages ending inside a block, retriggers, live changes, rest, and the
 // same levels on host and ARM.
 
-#include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/envelope/block_envelope.h"
 #include "dsp/float/envelope/envelope.h"
 #include "synth/matrix_float/envelope.h"
@@ -39,6 +35,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 namespace mf = deluge::synth::matrix_float;

@@ -23,7 +23,6 @@
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/master_chain.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
@@ -170,6 +169,7 @@
 #include <stdint.h>
 
 import std;
+import deluge.dsp.core;
 
 extern "C" {}
 

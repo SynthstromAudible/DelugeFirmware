@@ -11,8 +11,11 @@ include(${CMAKE_CURRENT_LIST_DIR}/library_warnings.cmake)
 # functions inlined). DELUGE_LIBRARY marks the target so that the app's threshold leaves it alone.
 #
 # A library builds in the app's Thumb mode; ARM marks DSP code, which builds in ARM mode when compiling for an ARM
-# target (the device and the ARM unit tree), not the host simulator. A library that imports a module must share the
-# module's mode: clang loads a module only into a compile for the module's own target, and ARM and Thumb are two.
+# target (the device and the ARM unit tree), not the host simulator. A library of either mode imports any module: clang
+# loads a module only into a compile for the module's own target, so CMake compiles a module library's interfaces again
+# for each importer whose compile options differ (a synthesized target, BMIs only), and the module's objects, built once
+# in its own library's mode, are linked once. The importer links the module library directly for CMake to synthesize
+# it (cmake/deluge_std_module.cmake, _deluge_link_reached_modules).
 function(deluge_library_target target)
   cmake_parse_arguments(PARSE_ARGV 1 arg "ARM" "" "")
   # 32-bit ARM only: "arm" (the device and unit-arm toolchains) or "armv7l" and the like; arm64 hosts have no -marm.

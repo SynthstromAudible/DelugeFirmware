@@ -16,10 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"
-
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief The band-limited saw wavetable set the float table oscillator reads.

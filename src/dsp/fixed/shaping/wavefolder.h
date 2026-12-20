@@ -16,10 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief Wavefolder: the voice's pre-filter wavefolder, as a processor kernel.

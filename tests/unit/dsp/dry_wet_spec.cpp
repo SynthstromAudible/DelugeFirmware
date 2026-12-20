@@ -22,12 +22,8 @@
 // which returns wet as the compressor's skip does, is pinned to differ from the blend there. Then Mono<DryWetBlend>
 // against the blend, or the wet sample at full wet, across a configure that moves it into and out of FULL_WET.
 
-#include "dsp/core/buffer_view.h"
 #include "dsp/fixed/mix/dry_wet.h"
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
 #include "dsp/fixed/noise/noise.h"
 #include "raw_words.h"
 
@@ -41,6 +37,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

@@ -25,10 +25,6 @@
 
 #include "compressor_workload_records.h"
 #include "compressor_workloads.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "raw_frame.h"
 #include "raw_words.h"
@@ -51,6 +47,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using deluge::dsp::Mono;
 using deluge::dsp::Q;
@@ -60,10 +58,10 @@ using deluge::dsp::fixed::Compressor;
 using deluge::dsp::fixed::CompressorKnobs;
 using deluge::dsp::test::RawFrame;
 
-static_assert(deluge::dsp::detail::plain_value<Compressor::Coefficients>);
-static_assert(deluge::dsp::detail::plain_value<Compressor::State>);
+static_assert(deluge::dsp::plain_value<Compressor::Coefficients>);
+static_assert(deluge::dsp::plain_value<Compressor::State>);
 static_assert(std::same_as<deluge::dsp::loop_state_t<Compressor>, Compressor::Loop>);
-static_assert(deluge::dsp::detail::plain_value<Compressor::Block>);
+static_assert(deluge::dsp::plain_value<Compressor::Block>);
 static_assert(deluge::dsp::processor_kernel<Compressor>);
 static_assert(deluge::dsp::moded_kernel<Compressor>);
 

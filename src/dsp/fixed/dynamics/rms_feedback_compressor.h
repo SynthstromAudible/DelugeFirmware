@@ -17,14 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h" // CompressorKnobs and their mappings
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::dsp::fixed {
 

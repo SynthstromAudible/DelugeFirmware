@@ -18,8 +18,6 @@
 // fp::HalfbandDecimator: unity at DC, flat to 0.2 of its input rate, −74 dB from 0.3, equal to a convolution in
 // double, and each lane equal to the scalar run.
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/filter/halfband.h"
 
 #include <array>
@@ -33,6 +31,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 

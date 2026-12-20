@@ -114,7 +114,8 @@ name = "base"
 root = "src/base"
 prefix = "base/"
 may_include = ["board_config.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/trace.h"]
-system = ["stdbool.h", "stddef.h", "stdint.h", "string.h"]
+# arm_acle.h: the fixed-point operations' DSP-extension intrinsics.
+system = ["arm_acle.h", "stdbool.h", "stddef.h", "stdint.h", "string.h"]
 
 [[library]]
 name = "plugin-types"
@@ -132,18 +133,15 @@ may_include = [
     "base/",
     "plugin/types/",
     "board_config.h",
-    # Argon, which one header names in quotes
-    "argon.hpp",
 ]
 system = [
-    "argon.hpp",
-    "argon/vectorize/first_n.hpp",
-    "argon/vectorize/for_each.hpp",
     "arm_acle.h",
     "arm_neon.h",
     "math.h",
     "xmmintrin.h",
 ]
+# Argon, which the kernels import as the named module `argon`.
+modules = ["argon"]
 
 [[library]]
 name = "plugin"
@@ -207,6 +205,8 @@ may_include = [
     "base/panic.h",
     # the engine's rate, which the chain's tail converts the compressor's release with
     "base/sample_rate.h",
+    # the fixed-point types the effects' states and blocks hold
+    "base/fixed_point.cppm",
     "dsp/",
 ]
 # The slot chain hosts its effects across CLAP's ABI.
@@ -238,7 +238,7 @@ may_include = [
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
     # the fixed-point types its state holds, and the filter slots' modes its block facts name
-    "dsp/core/fixed_point.h",
+    "base/fixed_point.cppm",
     "dsp/fixed/filter/filter_modes.h",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",

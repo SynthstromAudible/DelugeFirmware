@@ -22,11 +22,6 @@
 // "blocks that are not a lane multiple" cases here, whose values were recorded from the legacy
 // function (which rounds the block up to whole vectors).
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "raw_words.h"
 #include <array>
@@ -38,6 +33,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 namespace reference {
 // A raw-Argon reference of Amplitude (q31 spelt int32_t): the typed VCA must match it bit for bit.
@@ -51,9 +49,9 @@ public:
 	      amplitude_increment_{amplitude_increment << 1} {}
 
 	Argon<int32_t> render(Argon<int32_t> raw, Argon<int32_t> mix) {
-		int32x4_t scaled = vqdmulhq_s32(amplitude_, raw);
+		int32x4_t scaled = neon::multiply_double_saturate_high(amplitude_, raw);
 		amplitude_ = amplitude_ + amplitude_increment_;
-		return Argon<int32_t>{vaddq_s32(scaled, mix)};
+		return Argon<int32_t>{neon::add(scaled, mix)};
 	}
 };
 } // namespace reference
@@ -150,18 +148,18 @@ describe amplitude_vca("deluge::dsp::fixed Amplitude (VCA mixer)", ${
 	context("amplitude scaling", _ {
 		it("passes the mix through unchanged at zero amplitude", _ {
 			int32x4_t out = applyOnce(0, 0, 0x40000000, 0x12345678);
-			expect(vgetq_lane_s32(out, 0)).to_equal(0x12345678);
-			expect(vgetq_lane_s32(out, 3)).to_equal(0x12345678);
+			expect(neon::get_lane<0>(out)).to_equal(0x12345678);
+			expect(neon::get_lane<3>(out)).to_equal(0x12345678);
 		});
 		it("produces a positive, attenuated output for a positive input", _ {
 			// createAmplitudeVector halves the amplitude, so full scale maps below the input.
-			int32_t out0 = vgetq_lane_s32(applyOnce(kOneQ31, 0, 0x40000000, 0), 0);
+			int32_t out0 = neon::get_lane<0>(applyOnce(kOneQ31, 0, 0x40000000, 0));
 			expect(out0).to_be_greater_than(0);
 			expect(out0).to_be_less_than(0x40000000);
 		});
 		it("scales monotonically with amplitude", _ {
-			int32_t quarter = vgetq_lane_s32(applyOnce(kOneQ31 / 4, 0, kOneQ31, 0), 0);
-			int32_t full = vgetq_lane_s32(applyOnce(kOneQ31, 0, kOneQ31, 0), 0);
+			int32_t quarter = neon::get_lane<0>(applyOnce(kOneQ31 / 4, 0, kOneQ31, 0));
+			int32_t full = neon::get_lane<0>(applyOnce(kOneQ31, 0, kOneQ31, 0));
 			expect(full).to_be_greater_than(quarter);
 		});
 	});
@@ -172,17 +170,17 @@ describe amplitude_vca("deluge::dsp::fixed Amplitude (VCA mixer)", ${
 			constexpr int32_t mix = 0x0ABCDEF0;
 			int32x4_t with_mix = applyOnce(kOneQ31, 0, 0x40000000, mix);
 			int32x4_t no_mix = applyOnce(kOneQ31, 0, 0x40000000, 0);
-			expect(vgetq_lane_s32(with_mix, 0) - vgetq_lane_s32(no_mix, 0)).to_equal(mix);
-			expect(vgetq_lane_s32(with_mix, 2) - vgetq_lane_s32(no_mix, 2)).to_equal(mix);
+			expect(neon::get_lane<0>(with_mix) - neon::get_lane<0>(no_mix)).to_equal(mix);
+			expect(neon::get_lane<2>(with_mix) - neon::get_lane<2>(no_mix)).to_equal(mix);
 		});
 	});
 
 	context("the per-lane amplitude ramp", _ {
 		it("rises across the four lanes with a positive increment", _ {
 			int32x4_t out = applyOnce(0, 0x08000000, kOneQ31, 0);
-			expect(vgetq_lane_s32(out, 0)).to_be_less_than(vgetq_lane_s32(out, 1));
-			expect(vgetq_lane_s32(out, 1)).to_be_less_than(vgetq_lane_s32(out, 2));
-			expect(vgetq_lane_s32(out, 2)).to_be_less_than(vgetq_lane_s32(out, 3));
+			expect(neon::get_lane<0>(out)).to_be_less_than(neon::get_lane<1>(out));
+			expect(neon::get_lane<1>(out)).to_be_less_than(neon::get_lane<2>(out));
+			expect(neon::get_lane<2>(out)).to_be_less_than(neon::get_lane<3>(out));
 		});
 	});
 

@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::AllpassHalfbandDecimator: 2× to 1× through a two-path polyphase allpass half-band.

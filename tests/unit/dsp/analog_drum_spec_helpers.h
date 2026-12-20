@@ -17,14 +17,13 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
+import deluge.dsp.core;
 
 /// @file
 /// @brief What the analog drum kernels' specs share: an output digest, the conversions to MI's 16-bit units (one

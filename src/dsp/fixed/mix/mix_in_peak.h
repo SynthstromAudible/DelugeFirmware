@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief A return rendered on its own, added into the mix, with the largest magnitude it held: how the engine runs the

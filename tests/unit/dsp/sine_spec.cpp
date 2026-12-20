@@ -24,13 +24,14 @@
 // these assertions an exact regression guard — notably for the argon-gather index
 // scaling that the FM/pulse OOB bugs came from.
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/osc/sine.h"
 #include <array>
 #include <cstdint>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import argon;
 
 namespace {
 using deluge::dsp::fixed::sine;
@@ -65,7 +66,7 @@ std::uint64_t sweep_hash() {
 // Evaluate one phase by broadcasting it across the vector and reading lane 0.
 int32_t sineAt(uint32_t phase) {
 	int32x4_t out = sine(Argon<uint32_t>{phase});
-	return vgetq_lane_s32(out, 0);
+	return neon::get_lane<0>(out);
 }
 } // namespace
 
@@ -99,18 +100,18 @@ describe sine_kernel("deluge::dsp::fixed sine", ${
 			// The lane-wise gather regression guard: a wrong index/stride here (the
 			// argon-bump OOB class) would skew or alias these.
 			const uint32_t phases[4] = {0u, kQuarter, kHalf, kThreeQuarter};
-			int32x4_t out = sine(Argon<uint32_t>{vld1q_u32(phases)});
-			expect(vgetq_lane_s32(out, 0)).to_equal(0);
-			expect(vgetq_lane_s32(out, 1)).to_equal(kPeak);
-			expect(vgetq_lane_s32(out, 2)).to_equal(0);
-			expect(vgetq_lane_s32(out, 3)).to_equal(-kPeak);
+			int32x4_t out = sine(Argon<uint32_t>{neon::load1<uint32x4_t>(phases)});
+			expect(neon::get_lane<0>(out)).to_equal(0);
+			expect(neon::get_lane<1>(out)).to_equal(kPeak);
+			expect(neon::get_lane<2>(out)).to_equal(0);
+			expect(neon::get_lane<3>(out)).to_equal(-kPeak);
 		});
 		it("broadcasts a single phase to four identical lanes", _ {
 			int32x4_t out = sine(Argon<uint32_t>{kEighth});
-			int32_t lane0 = vgetq_lane_s32(out, 0);
-			expect(vgetq_lane_s32(out, 1)).to_equal(lane0);
-			expect(vgetq_lane_s32(out, 2)).to_equal(lane0);
-			expect(vgetq_lane_s32(out, 3)).to_equal(lane0);
+			int32_t lane0 = neon::get_lane<0>(out);
+			expect(neon::get_lane<1>(out)).to_equal(lane0);
+			expect(neon::get_lane<2>(out)).to_equal(lane0);
+			expect(neon::get_lane<3>(out)).to_equal(lane0);
 		});
 	});
 

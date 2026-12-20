@@ -22,15 +22,8 @@
 // cutoff and resonance range, the saturator switches at the reference's resonances, and every switch between bypass,
 // tanh and the antialiased tanh carries the state.
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/mode.h"
 #include "dsp/fixed/filter/high_pass_ladder.h"
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
@@ -49,6 +42,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using deluge::dsp::Q;
 using deluge::dsp::typed_view;

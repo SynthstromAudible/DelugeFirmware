@@ -16,8 +16,7 @@
  */
 
 #pragma once
-
-#include "dsp/core/fixed_point.h"
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

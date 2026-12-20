@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief Delay lines over V (f32 or Pack<f32, N>) in owner-held memory: integer, linear and Hermite reads, writes, and

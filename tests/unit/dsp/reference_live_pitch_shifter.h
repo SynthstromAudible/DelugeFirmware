@@ -25,8 +25,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/interpolation/sinc_interpolation.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
@@ -42,6 +40,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <utility>
+import deluge.dsp.core;
 
 // The legacy arithmetic, verbatim.
 // NOLINTBEGIN

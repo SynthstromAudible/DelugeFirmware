@@ -16,10 +16,6 @@
  */
 
 #include "synth/engines/fm_engine.h"
-#include "dsp/core/divide.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/phasor.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine.h" // deluge::dsp::fixed::sine / sine_fm_operator
 #include "dsp/fixed/vca/pan.h"
@@ -37,6 +33,8 @@
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge;
 
@@ -497,9 +495,8 @@ FMEngine::Pass FMEngine::begin(const EngineBlock& block) const {
 		levels.amplitudes_last_time = pass.source_amplitudes;
 	}
 	for (int32_t s = 0; s < kNumSources; s++) {
-		// Raw: the increment is an integer division of the levels' difference
-		pass.source_amplitude_increments[s] = Q<31>::from_raw(dsp::divide_by_small(
-		    static_cast<int32_t>(pass.source_amplitudes[s].raw() - levels.amplitudes_last_time[s].raw()), num_samples));
+		pass.source_amplitude_increments[s] =
+		    dsp::ramp_step(levels.amplitudes_last_time[s], pass.source_amplitudes[s], num_samples);
 	}
 
 	// Whether each modulator sounds this block
@@ -507,9 +504,7 @@ FMEngine::Pass FMEngine::begin(const EngineBlock& block) const {
 		const Q<31> last = modulator_amplitude_last_time_[m];
 		pass.modulators_active[m] = (c.modulator_volume[m] != Q<31>{} || last != Q<31>{});
 		if (pass.modulators_active[m]) {
-			// Raw: the increment is an integer division of the levels' difference
-			pass.modulator_amplitude_increments[m] = Q<31>::from_raw(
-			    dsp::divide_by_small(static_cast<int32_t>(c.modulator_volume[m].raw() - last.raw()), num_samples));
+			pass.modulator_amplitude_increments[m] = dsp::ramp_step(last, c.modulator_volume[m], num_samples);
 		}
 	}
 

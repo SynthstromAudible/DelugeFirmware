@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/control.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dx7/lfo.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/patch.h"
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 class DxPatch {
 public:

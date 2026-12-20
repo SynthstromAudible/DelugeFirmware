@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "synth/types/loop_type.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::synth {
 

@@ -24,7 +24,6 @@
 
 #pragma once
 
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "effects/state.h"
 #include "raw_frame.h"
@@ -37,6 +36,7 @@
 #include <ostream>
 #include <span>
 #include <vector>
+import deluge.dsp.core;
 
 namespace stutter_workloads {
 

@@ -77,15 +77,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/lookup.h"
 #include "dsp/fixed/dx7/tables.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief One DX7 operator: a sine at a phase, scaled by a gain ramped across the block, in either engine.

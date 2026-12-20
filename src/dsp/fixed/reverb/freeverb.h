@@ -21,15 +21,12 @@
 
 #pragma once
 
-#include "dsp/core/chain.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/shift_tracker.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief Freeverb: eight combs and four allpasses per channel, as one block-staged kernel of stereo frames.
@@ -103,7 +100,7 @@ struct Freeverb {
 	static constexpr std::size_t kMemoryWords = kLayout.words;
 
 	/// @brief The send's DC blocker: a one-pole high-pass at shift 11, y += (x − y) >> 11 and x − y out.
-	using DcBlocker = Pinned<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>;
+	using DcBlocker = WithMode<ShiftTracker<11>, ShiftTracker<11>::Mode::REMOVE>;
 
 	/// @brief What the owner sets: the knobs, each 0 to 1.
 	struct Settings {

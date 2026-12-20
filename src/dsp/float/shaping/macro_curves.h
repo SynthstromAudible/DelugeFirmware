@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "dsp/core/sample.h"
-
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
 
 /// @file
 /// @brief MI's waveshaper and wavefolder curves, regenerated from their formulas once, off the audio tier.

@@ -42,7 +42,6 @@
 namespace reverb_workloads {
 
 using deluge::dsp::test::RawFrame;
-using q31 = int32_t;
 
 /// @brief A model as a song file saves it.
 enum class Model : uint8_t { FREEVERB, MUTABLE, DIGITAL };
@@ -73,17 +72,17 @@ inline constexpr Knobs kMidpointB{0.3f, 0.7f, 0.8f, 0.1f, 0.9f};
 enum class Send : uint8_t { TONE, NOISE, FULL_SCALE, DC, SILENCE };
 
 /// @brief The return levels renderReverb computes with no duck: (0x20000000 >> 15) * (0x20000000 >> 14).
-inline constexpr q31 kCentred = 1 << 29;
+inline constexpr int32_t kCentred = 1 << 29;
 
 /// @brief The DC send's constant offset.
-inline constexpr q31 kDcOffset = 0x30000000;
+inline constexpr int32_t kDcOffset = 0x30000000;
 
 /// @brief One block: its length, its send, its pan levels, and a model change or knobs applied before it.
 struct Step {
 	uint16_t frames;
 	Send send;
-	q31 pan_l = kCentred;
-	q31 pan_r = kCentred;
+	int32_t pan_l = kCentred;
+	int32_t pan_r = kCentred;
 	std::optional<Model> model{};
 	std::optional<Knobs> knobs{};
 };
@@ -125,20 +124,20 @@ struct Workload {
 };
 
 /// @return A triangle at @p phase, ±2^30.
-[[nodiscard]] inline q31 triangle(uint32_t phase) {
+[[nodiscard]] inline int32_t triangle(uint32_t phase) {
 	const uint32_t folded = (phase & 0x80000000U) != 0 ? ~phase : phase;
-	return static_cast<q31>(folded) - 0x40000000;
+	return static_cast<int32_t>(folded) - 0x40000000;
 }
 
 /// @return Full scale for frame @p frame of a full-scale run: INT32_MAX for 512 frames, then INT32_MIN for 512.
-[[nodiscard]] inline q31 full_scale(std::size_t frame) {
+[[nodiscard]] inline int32_t full_scale(std::size_t frame) {
 	return (frame / 512) % 2 == 0 ? INT32_MAX : INT32_MIN;
 }
 
 /// @return @p n words of block @p block's send, whose first frame is the workload's @p first_frame: the tones run on
 /// from frame to frame across blocks, the noise is seeded per block.
-[[nodiscard]] inline std::vector<q31> send(std::size_t n, Send kind, std::size_t block, std::size_t first_frame) {
-	std::vector<q31> v(n);
+[[nodiscard]] inline std::vector<int32_t> send(std::size_t n, Send kind, std::size_t block, std::size_t first_frame) {
+	std::vector<int32_t> v(n);
 	switch (kind) {
 	case Send::TONE:
 		// Two triangles near 220 Hz and 1 kHz, each ±2^28.
@@ -149,9 +148,9 @@ struct Workload {
 		break;
 	case Send::NOISE: {
 		uint32_t x = (0xc2b2ae35U * static_cast<uint32_t>(block + 1)) + 7U;
-		for (q31& word : v) {
+		for (int32_t& word : v) {
 			x = (x * 1664525U) + 1013904223U;
-			word = static_cast<q31>(x) >> 2;
+			word = static_cast<int32_t>(x) >> 2;
 		}
 		break;
 	}
@@ -176,7 +175,7 @@ struct Workload {
 	std::vector<RawFrame> v(n);
 	if (kind == Send::FULL_SCALE) {
 		for (std::size_t i = 0; i < n; ++i) {
-			const q31 extreme = full_scale(first_frame + i);
+			const int32_t extreme = full_scale(first_frame + i);
 			v[i] = {extreme, extreme};
 		}
 		return v;
@@ -186,7 +185,7 @@ struct Workload {
 	for (RawFrame& frame : v) {
 		l = (l * 1664525U) + 1013904223U;
 		r = (r * 22695477U) + 1U;
-		frame = {static_cast<q31>(l) >> 2, static_cast<q31>(r) >> 2};
+		frame = {static_cast<int32_t>(l) >> 2, static_cast<int32_t>(r) >> 2};
 	}
 	return v;
 }
@@ -354,8 +353,8 @@ inline std::ostream& operator<<(std::ostream& out, const WorkloadRecord& r) {
 
 /// @brief A reverb a workload can drive: a model change, the knobs, one block in place, and its state's digest.
 template <class R>
-concept ReverbRunner = requires(R r, const R cr, Model m, const Knobs& k, std::span<q31> send, std::span<RawFrame> out,
-                                q31 pan, Digest& d) {
+concept ReverbRunner = requires(R r, const R cr, Model m, const Knobs& k, std::span<int32_t> send,
+                                std::span<RawFrame> out, int32_t pan, Digest& d) {
 	r.set_model(m);
 	r.set_knobs(k);
 	r.render(send, out, pan, pan);
@@ -408,7 +407,7 @@ void play(const Workload& w, R& runner, Each&& each) {
 	std::size_t frame = 0;
 	for (std::size_t b = 0; b < w.blocks; ++b) {
 		const Step step = w.step(b);
-		std::vector<q31> send_block = send(step.frames, step.send, b, frame);
+		std::vector<int32_t> send_block = send(step.frames, step.send, b, frame);
 		std::vector<RawFrame> out = dry(step.frames, step.send, b, frame);
 		frame += step.frames;
 		if (step.model) {
@@ -417,20 +416,20 @@ void play(const Workload& w, R& runner, Each&& each) {
 		if (step.knobs) {
 			runner.set_knobs(*step.knobs);
 		}
-		runner.render(std::span<q31>{send_block}, std::span<RawFrame>{out}, step.pan_l, step.pan_r);
-		each(b, std::span<const q31>{send_block}, std::span<const RawFrame>{out});
+		runner.render(std::span<int32_t>{send_block}, std::span<RawFrame>{out}, step.pan_l, step.pan_r);
+		each(b, std::span<const int32_t>{send_block}, std::span<const RawFrame>{out});
 	}
 }
 
 /// @brief Folds one block's send into @p d; an empty send counts as @p frames words of 0.
-inline void add_send(Digest& d, std::span<const q31> block, std::size_t frames) {
+inline void add_send(Digest& d, std::span<const int32_t> block, std::size_t frames) {
 	if (block.empty()) {
 		for (std::size_t i = 0; i < frames; ++i) {
-			d.add(q31{0});
+			d.add(int32_t{0});
 		}
 		return;
 	}
-	for (const q31 word : block) {
+	for (const int32_t word : block) {
 		d.add(word);
 	}
 }
@@ -441,7 +440,7 @@ template <ReverbRunner R>
 	R runner{};
 	Digest outputs;
 	Digest sends;
-	play(w, runner, [&](std::size_t, std::span<const q31> send_block, std::span<const RawFrame> out) {
+	play(w, runner, [&](std::size_t, std::span<const int32_t> send_block, std::span<const RawFrame> out) {
 		for (const RawFrame s : out) {
 			outputs.add(s.l);
 			outputs.add(s.r);
@@ -460,7 +459,7 @@ template <ReverbRunner R>
 	std::size_t frame = 0;
 	for (std::size_t b = 0; b < w.blocks; ++b) {
 		const Step step = w.step(b);
-		const std::vector<q31> send_block = send(step.frames, step.send, b, frame);
+		const std::vector<int32_t> send_block = send(step.frames, step.send, b, frame);
 		frame += step.frames;
 		add_send(sends, send_block, step.frames);
 	}

@@ -16,10 +16,10 @@
  */
 
 #include "synth/matrix/param_functions.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "modulation/params/param.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace params = deluge::modulation::params;
 namespace curves = deluge::dsp::fixed;

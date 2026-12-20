@@ -4,7 +4,7 @@
 #     and the test directories under tests/unit that name this tree, the fixed-point and VFP specs among them. The NEON
 #     conversion kernels must match their scalar references bit for bit, every fixed-point operation (and its portable
 #     twin) must match the A9 instruction it stands for, and every fixed-point operation must compile, at the shipping
-#     image's ARM and Thumb-2 codegen flags, to the instruction it names (tests/unit/dsp/core);
+#     image's ARM and Thumb-2 codegen flags, to the instruction it names (tests/unit/base/fixed_point);
 #     model_equality_synthetic reads the synthetic songs and the model records on ARM as on the host
 
 cmake_minimum_required(VERSION 3.24)

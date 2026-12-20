@@ -33,12 +33,10 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/fixed/tables/expo_decay_curve.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief ExpoDecay: a one-shot exponential decay from 1 to 0 in a set time, as a generator kernel.

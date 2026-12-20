@@ -36,10 +36,8 @@
 
 #include "dsp/fixed/dx7/envelope.h"
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/wrapping.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed::dx7 {
 

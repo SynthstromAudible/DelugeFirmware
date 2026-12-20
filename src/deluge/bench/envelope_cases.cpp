@@ -3,11 +3,11 @@
 /// @brief The synth envelope's bench cases.
 
 #include "bench/cases.h"
-#include "dsp/core/fixed_point.h"
 #include "memory/heaps.h"
 #include "synth/modulation/envelope.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::bench {
 

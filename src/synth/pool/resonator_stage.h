@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/bowed_string.h"
 #include "dsp/float/physical/exciters.h"
@@ -30,6 +28,8 @@
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part lanes-as-time

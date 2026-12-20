@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @brief A drum's two expression inputs for one dimension, its channel level's and its finger level's (each Q7, the
 /// top byte of a 16-bit expression value), combined into the Q15 the note row records: their sum lifted to Q15 and

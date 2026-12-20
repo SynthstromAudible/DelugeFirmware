@@ -24,10 +24,6 @@
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/svf.h"
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
@@ -43,6 +39,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief duck_gain: a sidechain's duck as the squared level its owner's volume takes.

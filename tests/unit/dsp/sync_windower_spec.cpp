@@ -20,8 +20,6 @@
 // payoff of making it an object): bit-exact equivalence with the legacy renderOscSync on real waves
 // is the golden harness's job; here we pin the structural invariants. Dual-arch (x86 SIMDe + ARM).
 
-#include "dsp/core/buffer_view.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/sync/resetter.h"
 #include "dsp/fixed/sync/sync_windower.h"
 #include "sync_reference.h"
@@ -37,6 +35,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 namespace {
 using deluge::dsp::UQ;

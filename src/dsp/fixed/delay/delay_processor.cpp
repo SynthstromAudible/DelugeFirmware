@@ -16,10 +16,10 @@
  */
 
 #include "dsp/fixed/delay/delay_processor.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_kernel.h"
 #include "dsp/fixed/delay/delay_tape.h"
 import std.compat;
+import deluge.dsp.core;
 
 namespace deluge::dsp::fixed {
 

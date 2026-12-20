@@ -21,7 +21,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
-#include "dsp/core/fixed_point.h"
 #include "dsp/float/dynamics/level_detector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
@@ -55,6 +54,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.dsp.core;
 
 static_assert(std::atomic<int32_t>::is_always_lock_free,
               "recorder hand-off relies on a lock-free atomic index on this target");

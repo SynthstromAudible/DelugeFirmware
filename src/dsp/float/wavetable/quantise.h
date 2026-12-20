@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/sample.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The wavetable build's per-sample loops in NEON: a band's peak magnitude, and its quantisation to int16.

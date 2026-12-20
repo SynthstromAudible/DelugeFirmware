@@ -16,11 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/poly_kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/blep_oscillator.h"
@@ -28,6 +23,9 @@
 #include "synth/pool/stage.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
+import deluge.dsp.drivers;
 
 /// @file
 /// @brief The float voice slice's voice as pool stages: a BLEP oscillator, an SVF and an envelope amplifier, each an
@@ -327,11 +325,11 @@ struct AmpStage {
 		while (i < n) {
 			const std::size_t m = run_length(shared, coefficients, state, n - i);
 			prepare_run(shared, coefficients, state, m);
-			StateT<V> looped = dsp::detail::looped(state);
+			StateT<V> looped = dsp::looped_state(state);
 			for (const std::size_t end = i + m; i < end; ++i) {
 				io[i] = Stepper::step<V>(coefficients, block, b, looped, io[i]);
 			}
-			dsp::detail::copy_stepped(state, looped);
+			dsp::copy_stepped(state, looped);
 		}
 	}
 };

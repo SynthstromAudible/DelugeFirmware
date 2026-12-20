@@ -19,10 +19,7 @@
 // the largest magnitude it held. Pinned on hand-computed frames, the extremes (INT32_MIN's magnitude is 2^31), an odd
 // length, and against adding in place frame by frame over full-scale noise.
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/mix/mix_in_peak.h"
-
-#include "dsp/core/stereo_sample.h"
 
 #include <array>
 #include <cstddef>
@@ -34,6 +31,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;

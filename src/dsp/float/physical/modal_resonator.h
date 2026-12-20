@@ -17,16 +17,14 @@
 
 #pragma once
 
-#include "dsp/core/pack.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/types.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/physical/modal_bank.h"
 
 import std.compat;
 #include <cassert>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::ModalResonator: one 64-mode resonator as four lanes of ModalBank<16>, its block rendered modes outer and

@@ -27,10 +27,8 @@
 #include <strings.h>
 
 import std.compat;
+import deluge.dsp.core;
 
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 class InstrumentClip;
 class ParamManagerForTimeline;

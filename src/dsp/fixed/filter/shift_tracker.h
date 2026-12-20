@@ -17,12 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/fixed_point_lanes.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief ShiftTracker: a one-pole low-pass whose coefficient is a fixed right shift, as a processor kernel.

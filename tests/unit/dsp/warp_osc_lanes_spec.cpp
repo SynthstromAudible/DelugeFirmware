@@ -19,9 +19,7 @@
 // ulps of the exact double-precision code they replaced (kept here as the reference), the band and integer fields
 // equal.
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-#include "dsp/core/supersaw_tuning.h"
+#include "dsp/fixed/osc/supersaw_tuning.h"
 #include "dsp/float/math/sine.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -44,6 +42,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

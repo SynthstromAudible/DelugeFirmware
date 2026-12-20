@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief A sidechain hit's strength: two hits before one block combined, and a hit waiting for the next block.

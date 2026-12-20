@@ -218,14 +218,20 @@ def flags_for(
 
 def borrowed_flags(entry: dict, c: bool) -> list[str]:
     """@p entry's arguments for a file other than its own, or one whose map is not built yet: its map left behind,
-    every module its configuration built, one of each name, its own target's first (built_modules)."""
+    every module its configuration built, one of each name, its own target's first and then those built in its
+    instruction set (built_modules)."""
     flags = compile_flags(entry, keep_module_map=False)
     configuration = configuration_of(entry)
     if not c and configuration is not None:
         named = {module_name(f) for f in flags if f.startswith("-fmodule-file=")}
         flags += [
             f
-            for f in built_modules(entry["directory"], configuration, target_dir(entry))
+            for f in built_modules(
+                entry["directory"],
+                configuration,
+                target_dir(entry),
+                instruction_set(arguments(entry)),
+            )
             if module_name(f) not in named
         ]
     return flags
@@ -404,19 +410,57 @@ def target_dir(entry: dict) -> str | None:
     return str(Path(entry["directory"]) / match.group(1)) if match else None
 
 
+def instruction_set(args: list[str]) -> str | None:
+    """The instruction set @p args compile for, "arm" or "thumb" (the last of -marm and -mthumb, as the compiler takes
+    it), or None where they name neither."""
+    found = None
+    for arg in args:
+        if arg in ("-marm", "-mthumb"):
+            found = arg[2:]
+    return found
+
+
+@functools.cache
+def map_instruction_sets(directory: str) -> dict[Path, str | None]:
+    """The instruction set each module map named in @p directory's compile database is written for, by the map's
+    path: the set its entry compiles for (instruction_set). Empty where the tree has no database."""
+    database = Path(directory) / "compile_commands.json"
+    if not database.exists():
+        return {}
+    sets: dict[Path, str | None] = {}
+    for entry in json.loads(database.read_text()):
+        args = arguments(entry)
+        for arg in args:
+            if is_module_map(arg):
+                sets[Path(entry["directory"], arg[1:])] = instruction_set(args)
+    return sets
+
+
 @functools.cache
 def built_modules(
-    directory: str, configuration: str, first: str | None = None
+    directory: str,
+    configuration: str,
+    first: str | None = None,
+    instructions: str | None = None,
 ) -> list[str]:
     """Every module built under @p directory for @p configuration, one of each name, as the `-fmodule-file=NAME=PATH`
     arguments of the module maps there: a file that borrows an entry may import any of them. The maps under @p first
-    (the entry's target's) name theirs first, then the rest in path order. A build tree nested in @p directory (a
-    directory holding its own CMakeCache.txt) lends none: its maps name paths from its own top."""
+    (the entry's target's) name theirs first; then, where @p instructions names the entry's instruction set, the maps
+    its database compiles in that set, those it names no set for (a synthesized BMI's own), and last those in the other
+    set (a target built in ARM mode on the Thumb device gets its own synthesized BMI of each module it imports, which a
+    Thumb compile refuses to load); each in path order. A build tree nested in @p directory (a directory holding its
+    own CMakeCache.txt) lends none: its maps name paths from its own top."""
     found: dict[str, str] = {}
     top = Path(directory)
     maps = sorted(top.rglob("*.modmap"))
-    if first is not None:
-        maps.sort(key=lambda m: Path(first) not in m.parents)
+    sets = map_instruction_sets(directory) if instructions is not None else {}
+
+    def rank(modmap: Path) -> int:
+        if modmap not in sets:
+            return 1
+        return 0 if sets[modmap] == instructions else 2
+
+    maps.sort(key=lambda m: (first is None or Path(first) not in m.parents, rank(m)))
     for modmap in maps:
         if configuration not in modmap.parts:
             continue

@@ -7,11 +7,11 @@
 withholds from a marked one.
 
 Gate float-autovec-selftest:
-    the check takes a multi-config tree's Release C and C++ units only; it drops a unit's output, dependency files
-    and -flto=thin and asks for the vectorizer's analysis remarks; it counts each site of either float refusal ("unsafe
-    FP support", or a reduction it may not reorder) once and no other remark; and, with clang for armv7a, a plain
-    float loop and a float sum each draw the refusal while a loop marked vectorize(enable) or
-    vectorize(disable) interleave(disable) draws none
+    the check takes a multi-config tree's Release C and C++ units only and builds the BMIs their module maps name; it
+    drops a unit's output, dependency files and -flto=thin and asks for the vectorizer's analysis remarks; it counts
+    each site of either float refusal ("unsafe FP support", or a reduction it may not reorder) once and no other
+    remark; and, with clang for armv7a, a plain float loop and a float sum each draw the refusal while a loop marked
+    vectorize(enable) or vectorize(disable) interleave(disable) draws none
 """
 
 from __future__ import annotations
@@ -128,6 +128,30 @@ class Prerequisites(unittest.TestCase):
             }
         ]
         self.assertEqual(check.prerequisites(units), [])
+
+    def test_every_module_a_map_names_is_built_once_the_maps_exist(self):
+        with tempfile.TemporaryDirectory() as tree:
+            commands = Path(tree, "compile_commands.json")
+            Path(tree, "a").mkdir()
+            Path(tree, "a/x.cpp.obj.modmap").write_text(
+                '-fmodule-file="std=s/@std@synth_1.dir/Release/1.bmi"\n'
+                '-fmodule-file="m:p=m/m@synth_2.dir/Release/2.bmi"\n'
+            )
+            Path(tree, "a/y.cpp.obj.modmap").write_text(
+                '-fmodule-file="std=s/@std@synth_1.dir/Release/1.bmi"\n'
+            )
+            original = check.COMMANDS
+            check.COMMANDS = commands
+            try:
+                modules = check.imported_modules(
+                    ["a/x.cpp.obj.modmap", "a/y.cpp.obj.modmap", "m/m.cppm.obj"]
+                )
+            finally:
+                check.COMMANDS = original
+        self.assertEqual(
+            modules,
+            ["m/m@synth_2.dir/Release/2.bmi", "s/@std@synth_1.dir/Release/1.bmi"],
+        )
 
 
 class Remarks(unittest.TestCase):

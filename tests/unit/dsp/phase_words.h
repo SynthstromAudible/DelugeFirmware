@@ -18,9 +18,8 @@
 
 // The oscillator specs' phase and increment words, as the oscillators take them.
 
-#include "dsp/core/fixed_point.h"
-
 #include <cstdint>
+import deluge.dsp.core;
 
 /// A phase or increment word as the oscillators take it.
 [[nodiscard]] constexpr deluge::dsp::UQ<32> uq(uint32_t word) {

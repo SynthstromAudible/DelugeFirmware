@@ -20,10 +20,8 @@
 // the ring following the type, a pass-through without a ring, and recovery from a failed allocation.
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/mod_fx.h"
 
-#include "dsp/core/stereo_sample.h"
 #include "mod_fx_workloads.h"
 #include "raw_frame.h"
 #include "reference_mod_fx.h"
@@ -37,6 +35,7 @@
 #include <vector>
 
 #include <cppspec.hpp>
+import deluge.dsp.core;
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

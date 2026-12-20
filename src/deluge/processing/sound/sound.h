@@ -19,7 +19,6 @@
 
 #include "base/function_ref.h"
 #include "board_layout.hpp"
-#include "dsp/core/fixed_point.h"
 #include "effects/state.h"
 #include "modulation/knob_target.h"
 #include "processing/players/param_reads.h"
@@ -63,11 +62,9 @@
 #include "util/containers.h"
 import std.compat;
 #include <cstddef>
+import deluge.dsp.core;
 
 struct CableGroup;
-namespace deluge::dsp {
-struct StereoSample;
-} // namespace deluge::dsp
 using StereoSample = deluge::dsp::StereoSample;
 namespace deluge::bridge {
 struct LaneTarget;

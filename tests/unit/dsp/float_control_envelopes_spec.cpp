@@ -19,9 +19,6 @@
 // does and honours its trigger's sample offset; the grain envelope draws two values per grain start, fires grains at
 // MI's density, and reproduces its stream from a seed; NaN settings clamp; digests pin both.
 
-#include "dsp/core/control.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/envelope/decay.h"
 #include "dsp/float/envelope/grain_envelope.h"
 
@@ -39,6 +36,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

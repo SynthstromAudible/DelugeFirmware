@@ -20,9 +20,7 @@
 // depth; a block rendered in chunks equals it whole; under CPU pressure it renders at 1x with its warps; a parked
 // lane is silent; noise is the part's own.
 
-#include "dsp/core/flush_to_zero.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
+#include "dsp/float/flush_to_zero.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/warp/warp_osc.h"
@@ -44,6 +42,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

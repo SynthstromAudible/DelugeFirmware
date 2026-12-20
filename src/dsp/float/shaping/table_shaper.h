@@ -17,13 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/shaping/macro_curves.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::TableShaper: MI's waveshaper, a morph across five curves, in float, written once over its value type.

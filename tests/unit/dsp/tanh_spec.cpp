@@ -50,7 +50,7 @@ constexpr uint64_t kDigestBasis = 14695981039346656037ull;
 /// The entries of kTanhSmallTable, digested.
 constexpr uint64_t kSmallTableDigest = 0x8ad143bb5a38ecffull;
 /// Every output of tanh<D> for D 0 to 29 and then of tanh(x, d) for d 0 to 29 on the reference inputs, digested.
-constexpr uint64_t kOutputDigest = 0x429beac262f256c0ull;
+constexpr uint64_t kOutputDigest = 0xb398bf15d03f1bc1ull;
 
 /// @p h, a 64-bit FNV-1a, extended by the 32-bit word @p w.
 uint64_t digest(uint64_t h, int32_t w) {
@@ -119,10 +119,10 @@ void run_fixed_at(std::integer_sequence<uint32_t, Drives...> /*drives*/, const s
 }
 
 /// tanh(x, drive) and its reference on every input, appended to @p plain and @p reference: the runtime form passes
-/// drive 0 unsaturated, and saturates at 32 − drive bits for drives 1 to 20 and at 12 bits past them.
+/// drive 0 unsaturated, and saturates at 32 − drive bits for every other drive.
 void run_runtime(uint32_t drive, const std::vector<int32_t>& inputs, std::vector<int32_t>& plain,
                  std::vector<int32_t>& reference) {
-	const int bits = drive == 0 ? 32 : (drive <= 20 ? 32 - static_cast<int>(drive) : 12);
+	const int bits = 32 - static_cast<int>(drive);
 	for (const int32_t x : inputs) {
 		plain.push_back(raw_shaping::tanh(x, drive));
 		reference.push_back(reference_lookup(reference_position(x, bits, drive), drive));
@@ -211,10 +211,9 @@ describe tanh_spec_body("tanh", ${
 		}
 		expect(h).to_equal(kOutputDigest);
 	});
-	it("saturates a runtime drive past 2^19 at 12 bits", _ {
-		constexpr std::array<int32_t, 7> expected{0, -1, 0, -1, -1, 0, -1};
-		for (std::size_t i = 0; i < kInputs.size(); i++) {
-			expect(raw_shaping::tanh(kInputs[i], 23)).to_equal(expected[i]);
+	it("saturates a runtime drive past 2^20 as the compile-time drive does", _ {
+		for (const int32_t x : kInputs) {
+			expect(raw_shaping::tanh(x, 23)).to_equal(raw_shaping::tanh<23>(x));
 		}
 	});
 });

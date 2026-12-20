@@ -21,7 +21,6 @@
 #include "clip.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -76,6 +75,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.dsp.core;
 
 using deluge::ui::gfx::Color;
 

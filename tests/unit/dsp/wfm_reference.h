@@ -21,7 +21,6 @@
 // each send's timing taken from the grid's rule directly (a lower source's current sample, a higher one's previous, a
 // self send the average of its last two), not from the stage's schedule. The stage must match it bit for bit.
 
-#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/warp/warp_osc.h"
 #include "dsp/float/wavetable/read.h"
@@ -34,6 +33,7 @@
 #include <cstdint>
 #include <span>
 #include <vector>
+import deluge.dsp.core;
 
 namespace wfm_test {
 

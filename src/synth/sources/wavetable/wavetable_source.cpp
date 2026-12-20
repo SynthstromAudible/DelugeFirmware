@@ -15,17 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/wavetable/wavetable_source.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/mono.h"
-#include "dsp/core/phasor.h"
-#include "dsp/core/ramp.h"
 #include "dsp/fixed/sync/sync_windower.h"
 #include "dsp/fixed/vca/amplitude.h"
+#include "dsp/fixed/vca/ramp.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "dsp/fixed/wavetable/wavetable_sync_oscillator.h"
 #include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h" // multiply_pulse_rewrite
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace deluge::synth {
 

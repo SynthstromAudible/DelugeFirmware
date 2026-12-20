@@ -16,8 +16,6 @@
  */
 
 #include "instruments/float/rows/warp_row.h"
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/tone_codec.h"
@@ -41,6 +39,8 @@
 #include "synth/pool/warp_voice.h"
 
 import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.vector;
 
 namespace deluge::instruments::fp {
 

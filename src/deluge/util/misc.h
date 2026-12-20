@@ -2,21 +2,6 @@
 import std.compat;
 
 namespace util {
-/// @brief Calls `f.template operator()<i>()` for i = Start, Start + Inc, ... while i < End, unrolled at compile
-/// time. Always inlined, so an unrolled per-lane loop costs no calls in the app's translation units, which inline only
-/// the cheapest calls.
-/// @tparam Start First index.
-/// @tparam End Exclusive upper bound.
-/// @tparam Inc Step between indices.
-/// @param f Callable with a templated `operator()<i>()`.
-template <auto Start, auto End, auto Inc, class F>
-[[gnu::always_inline]] constexpr void constexpr_for(F&& f) {
-	if constexpr (Start < End) {
-		f.template operator()<Start>();
-		constexpr_for<Start + Inc, End, Inc>(f);
-	}
-}
-
 template <class Enum>
 concept enumeration = std::is_enum_v<Enum>;
 

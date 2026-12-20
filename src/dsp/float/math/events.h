@@ -18,6 +18,7 @@
 #pragma once
 
 import std;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief Per-lane conditions and event times for kernels whose events (a wrap, an edge, a reset) are evaluated with

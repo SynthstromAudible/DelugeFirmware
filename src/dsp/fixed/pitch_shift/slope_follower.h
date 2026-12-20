@@ -16,12 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/pitch_shift/limits.h" // kDifferenceLPFPoles
 #include "dsp/fixed/shaping/tanh.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief The live input's slope follower and the percussiveness read from it: the pitch shifter's onset measure.

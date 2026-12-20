@@ -18,12 +18,11 @@
 
 // The shaping curves on raw Q31 words, for the references, which stay raw: each converts at entry and exit.
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh.h"
 
 #include <cstdint>
+import deluge.dsp.core;
 
 namespace raw_shaping {
 

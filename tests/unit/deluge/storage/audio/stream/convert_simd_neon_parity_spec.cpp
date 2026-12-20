@@ -6,8 +6,8 @@
 // <arm_neon.h> backend (no SIMDe, no compat shim -- see tests/trees/arm/CMakeLists.txt). Two groups:
 //
 //  - FLOAT (the decision gate): Argon<float>::ConvertTo<int32_t,31>() (vcvtq_n_s32_f32) vs the scalar
-//    q31_from_float() from dsp/core/detail/raw_ops.h. Under this arm-linux cross build __arm__ is defined, so
-//    q31_from_float() itself compiles to the VFP `vcvt.s32.f32 #31` instruction (see detail/raw_ops.h) --
+//    q31_from_float() from bench/raw_ops.h. Under this arm-linux cross build __arm__ is defined, so
+//    q31_from_float() itself compiles to the VFP `vcvt.s32.f32 #31` instruction (see bench/raw_ops.h) --
 //    i.e. this is a real-hardware NEON-vs-VFP comparison, executed via qemu's instruction-accurate
 //    emulation of both instruction families, not a software model.
 //
@@ -19,8 +19,6 @@
 // Every group sweeps hand-picked edge cases plus a deterministic pseudo-random walk and asserts zero
 // mismatches, mirroring fixed_point_isa_spec.cpp's style.
 
-#include <argon.hpp>
-#include <argon/helpers/size.hpp>
 #include <bit>
 #include <cppspec.hpp>
 #include <cstdint>
@@ -30,6 +28,7 @@
 
 #include "unit/dsp/raw_words.h"
 #include "util/audio_format_helpers.h" // swapEndianness32, swapEndianness2x16
+import argon;
 
 namespace {
 

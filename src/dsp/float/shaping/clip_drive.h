@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/param_ramp.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief fp::ClipDrive: the layered drum's DRIVE stage, a dry/wet mix with a hard clip at ±2.016.

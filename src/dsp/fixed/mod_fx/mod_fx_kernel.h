@@ -17,15 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/bandlimited/waves.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine_table.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief ModFx: chorus, dimension, flanger, warble and the phaser as one moded kernel of stereo frames.

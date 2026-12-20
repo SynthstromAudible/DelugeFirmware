@@ -22,15 +22,10 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
 
-#include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
 
@@ -44,6 +39,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 namespace {
 namespace pw = pitch_shift_workloads;

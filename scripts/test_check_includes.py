@@ -1049,14 +1049,17 @@ class Ordering(unittest.TestCase):
     GRAPH: ClassVar[dict[str, set[str]]] = {
         "tests/support/spec_main.h": {"tests/unit/a_spec.cpp"},
         "tests/support/body.h": {"tests/unit/a_spec.cpp"},
-        "src/dsp/core/mono.h": {"tests/support/body.h", "tests/unit/a_spec.cpp"},
+        "src/dsp/fixed/delay/delay_kernel.h": {
+            "tests/support/body.h",
+            "tests/unit/a_spec.cpp",
+        },
         "tests/support/plain.h": {"tests/unit/a_spec.cpp"},
     }
     TEXTS: ClassVar[dict[str, str]] = {
         "tests/support/spec_main.h": '#include "cppspec.hpp"\n',
-        "tests/support/body.h": '#include "dsp/core/mono.h"\n\n#include "cppspec.hpp"\n',
+        "tests/support/body.h": '#include "dsp/fixed/delay/delay_kernel.h"\n\n#include "cppspec.hpp"\n',
         "tests/support/plain.h": "",
-        "src/dsp/core/mono.h": "",
+        "src/dsp/fixed/delay/delay_kernel.h": "",
     }
     LAST = ("cppspec.hpp",)
 
@@ -1071,10 +1074,10 @@ class Ordering(unittest.TestCase):
         self.assertEqual(last.bodies, {"tests/support/body.h"})
 
     def test_an_include_after_the_last_ones_is_a_finding(self):
-        text = '#include "support/spec_main.h"\n#include "dsp/core/mono.h"\n#include <vector>\n'
+        text = '#include "support/spec_main.h"\n#include "dsp/fixed/delay/delay_kernel.h"\n#include <vector>\n'
         found = self.order().findings("tests/unit/a_spec.cpp", text)
         self.assertEqual(len(found), 1)
-        self.assertIn('"dsp/core/mono.h"', found[0])
+        self.assertIn('"dsp/fixed/delay/delay_kernel.h"', found[0])
         self.assertIn('"support/spec_main.h"', found[0])
 
     def test_a_body_after_cppspec_is_a_finding(self):
@@ -1087,7 +1090,7 @@ class Ordering(unittest.TestCase):
 
     def test_the_tiers_in_order_are_clean(self):
         text = (
-            '#include "dsp/core/mono.h"\n#include <vector>\n\n#include "support/body.h"\n\n'
+            '#include "dsp/fixed/delay/delay_kernel.h"\n#include <vector>\n\n#include "support/body.h"\n\n'
             '#include "cppspec.hpp"\n#include "support/spec_main.h"\n'
         )
         self.assertEqual(self.order().findings("tests/unit/a_spec.cpp", text), [])
@@ -1096,7 +1099,7 @@ class Ordering(unittest.TestCase):
         text = (
             "// header\n"
             '#include "support/spec_main.h"\n'
-            '#include "dsp/core/mono.h"\n'
+            '#include "dsp/fixed/delay/delay_kernel.h"\n'
             "#include <cppspec.hpp>\n"
             '#include "support/body.h"\n'
             "#include <vector>\n"
@@ -1106,7 +1109,7 @@ class Ordering(unittest.TestCase):
         self.assertEqual(
             self.order().place("tests/unit/a_spec.cpp", text),
             "// header\n"
-            '#include "dsp/core/mono.h"\n'
+            '#include "dsp/fixed/delay/delay_kernel.h"\n'
             "#include <vector>\n"
             "\n"
             '#include "support/body.h"\n'

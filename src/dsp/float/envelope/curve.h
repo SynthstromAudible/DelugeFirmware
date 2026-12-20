@@ -16,11 +16,10 @@
  */
 #pragma once
 
-#include "dsp/core/pack.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
+import deluge.dsp.core;
 
 /// @file
 /// @brief main's envelope curve in float: a falling curve of k octaves, normalised to run from 1 to 0 whatever its

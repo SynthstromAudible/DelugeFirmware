@@ -37,7 +37,7 @@
 ///  - every function holding a plain signed sum that can overflow at full scale is marked
 ///    @ref DELUGE_REFERENCE_LEGACY_ARITHMETIC: `Comb::process`, `Allpass::process`, `ProcessOne`, Freeverb's `process`
 ///    (the DC loop) and both plates' `process` (the q31 mix);
-///  - `util/functions.h` is not included: the copies use only `dsp/core/detail/raw_ops.h`'s multiplies, so the
+///  - `util/functions.h` is not included: the copies use only `bench/raw_ops.h`'s multiplies, so the
 ///    header builds without the libdeluge include path;
 ///  - names the app qualifies with `dsp::` (`OnePole`, `Interpolate`, `toQ31Saturating`) are qualified with
 ///    `reverb_ref::`, and `util::map` with `::util::`, so each resolves to the same function from this namespace;
@@ -49,7 +49,6 @@
 
 #pragma once
 
-#include "argon.hpp"
 #include "definitions_cxx.hpp"
 #include "raw_frame.h"
 #include "raw_words.h"
@@ -70,6 +69,7 @@
 #include <span>
 #include <type_traits>
 #include <variant>
+import argon;
 
 #ifndef DELUGE_REFERENCE_LEGACY_ARITHMETIC
 /// @brief Marks a reference function whose legacy signed sums may overflow at full scale: UBSan's overflow check is

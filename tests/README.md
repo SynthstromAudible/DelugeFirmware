@@ -240,7 +240,7 @@ builds only `golden-vt-render`.
 | std-module-selftest | unit | script | unit | gate | the scripts behind import std: the module sources, the std prelude and the import gate | tooling | pr | tooling | ~1s |
 | spec-comparisons-selftest | unit | script | unit | gate | the spec-comparison check finds a comparison judged by a truth matcher and nothing else, and refuses only the sites a commit adds | tooling | pr | tooling | ~1s |
 | raw-neon-selftest | unit | script | unit | gate | the raw-NEON ratchet counts arm_neon.h includes, NEON intrinsics, NEON vector types and NEON-register asm outside comments, not the ACLE SIMD32 types | tooling | pr | tooling | ~1s |
-| raw-neon | unit | script | unit | gate | raw NEON outside Argon, fixed_point_neon.h and the host's arm_neon.h shim only shrinks | all | pr | tooling | ~2s |
+| raw-neon | unit | script | unit | gate | raw NEON outside Argon, vector/fixed_point.cppm and the host's arm_neon.h shim only shrinks | all | pr | tooling | ~2s |
 | fixed-point-raw-selftest | unit | script | unit | gate | the fixed-point raw-arithmetic ratchet counts raw helper calls, DSP inline asm, seam views and typed-boundary crossings apart, outside comments | tooling | pr | tooling | ~1s |
 | fixed-point-raw | unit | script | unit | gate | raw fixed-point arithmetic, raw seam views and typed-boundary crossings outside the core fixed-point headers only shrink | all | pr | tooling | ~2s |
 | kit-row-writes | unit | script | unit | gate | only the kit-row reconciler writes the drum pool of a kit on a track | model, render-data | pr | tooling | ~2s |

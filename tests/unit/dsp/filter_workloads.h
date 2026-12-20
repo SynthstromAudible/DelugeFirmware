@@ -37,7 +37,6 @@
 
 #pragma once
 
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/noise/congruential_step.h"
 #include "reference_filters.h"
@@ -56,6 +55,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+import deluge.dsp.core;
 
 namespace filter_workloads {
 

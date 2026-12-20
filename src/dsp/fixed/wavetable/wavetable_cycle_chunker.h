@@ -16,16 +16,13 @@
  */
 #pragma once
 
-#include "dsp/core/detail/raw_ops.h"
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/phasor.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/interpolation/limits.h"               // kInterpolationMaxNumSamples(Magnitude)
 #include "dsp/fixed/interpolation/sinc_interpolation.h"   // windowed_sinc_apply, SincWindow
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h" // kWindowedSincKernel
 #include "dsp/fixed/wavetable/wave_table_data.h"
-#include <argon.hpp>
 import std.compat;
+import deluge.dsp.core;
+import argon;
 
 namespace deluge::dsp::fixed {
 
@@ -81,6 +78,13 @@ constexpr int32_t kSincRowBlendShift =
 	offset_bytes &= 0b111100000;
 	return reinterpret_cast<const int16_t*>(reinterpret_cast<uintptr_t>(kernel) + offset_bytes);
 }
+/// @brief A wave index or its increment, an integer count, scaled by the table's multiplier, a fraction: the rounded
+/// high word of their product (`smmulr`).
+[[gnu::always_inline, nodiscard]] inline int32_t scaled_index(int32_t multiplier, int32_t index) {
+	// Raw: two words whose product's high word is the scaled index
+	return mul_r(Q<31>::from_raw(multiplier), Q<31>::from_raw(index)).raw();
+}
+
 } // namespace wavetable_detail
 
 /// @brief One renderable chunk of a wavetable — knows how to render itself.
@@ -161,9 +165,9 @@ public:
 	    : table_{&table}, phase_increment_{phase_increment}, next_output_{output.data()},
 	      samples_remaining_{static_cast<int32_t>(output.size())},
 	      // Raw: the wave index and its increment, integer counts, scaled by the table's multiplier, a fraction
-	      wave_index_scaled_{dsp::detail::multiply_32x32_rshift32_rounded(table.wave_index_multiplier(), wave_index)},
+	      wave_index_scaled_{wavetable_detail::scaled_index(table.wave_index_multiplier(), wave_index)},
 	      wave_index_increment_scaled_{
-	          dsp::detail::multiply_32x32_rshift32_rounded(table.wave_index_multiplier(), wave_index_increment)},
+	          wavetable_detail::scaled_index(table.wave_index_multiplier(), wave_index_increment)},
 	      blend_shift_{32 + table.num_cycle_transitions_magnitude() - kWaveIndexScaledInputBits},
 	      blend_increment_{wave_index_increment_scaled_ << blend_shift_},
 	      band_index_{table.select_band(phase_increment)}, band_{&table.band(band_index_)} {}

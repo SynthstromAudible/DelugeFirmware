@@ -27,15 +27,10 @@
 // adds wrapping as the hardware's do; the reversed signs are pinned to reach the wrap, in many outputs of a long
 // stream, where the even and odd taps' sums together leave Q31.
 
-#include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "raw_words.h"
 
 #include "bench/reference_impulse_response.h"
-#include "dsp/core/concepts.h"
-#include "dsp/core/kernel.h"
-#include "dsp/core/stereo.h"
 #include "dsp/fixed/noise/noise.h"
 
 #include <algorithm>
@@ -50,6 +45,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.core;
+import deluge.dsp.drivers;
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;
@@ -62,7 +59,7 @@ static_assert(processor_kernel<AnalogImpulseResponse>);
 static_assert(!moded_kernel<AnalogImpulseResponse>);
 static_assert(!std::is_polymorphic_v<AnalogImpulseResponse>);
 static_assert(processor<Stereo<AnalogImpulseResponse>>);
-static_assert(detail::plain_value<AnalogImpulseResponse::State>);
+static_assert(plain_value<AnalogImpulseResponse::State>);
 static_assert(std::tuple_size_v<decltype(AnalogImpulseResponse::State::history)> == 50);
 static_assert(AnalogImpulseResponse::kHistory == 25);
 static_assert(std::size(AnalogImpulseResponse::kResponse) == 26);
