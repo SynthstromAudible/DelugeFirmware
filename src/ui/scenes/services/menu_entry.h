@@ -60,4 +60,62 @@ using ShortcutOverview = std::array<std::array<gfx::Color, 16>, 8>;
 ///                            the clip's affect-entire picks the table, as main's items ask `editingKitAffectEntire()`.
 [[nodiscard]] ShortcutOverview shortcut_overview(const menu::MenuContext& ctx, bool kit_global_fx_latch);
 
+/// @brief The node an open names (the host's `MenuNode`, value for value).
+enum class OpenNode : uint8_t {
+	ContextRoot,      ///< whatever root the context resolved
+	Osc0FileSelector, ///< source 0's file selector
+	Osc0Recorder,     ///< source 0's recorder
+	Dx,               ///< the DX7 menu
+	DxParam,          ///< the DX7 parameter page
+};
+
+/// @brief The note family's root, if the open names one (the host's `NoteMode`, value for value).
+enum class NoteOpen : uint8_t {
+	None,                 ///< the root the context resolved
+	NoteEditor,           ///< named, as `enterNoteEditor` names `noteEditorRootMenu`
+	NoteRowEditor,        ///< named, as `enterNoteRowEditor` names its root
+	NoteEditorFromUiMode, ///< inferred by `setup(clip)` under `UI_MODE_NOTES_PRESSED`, with no item named
+};
+
+/// @brief An open's request.
+struct OpenRequest {
+	OpenNode node = OpenNode::ContextRoot;
+	NoteOpen note = NoteOpen::None;
+	bool has_clip = false; ///< the open edits a clip (`setup(clip, ...)`'s clip is not null)
+};
+
+/// @brief What an open does before the menu shows.
+struct OpenPlan {
+	bool refused = false; ///< `setup()`'s refusals, ahead of every side effect: nothing opens
+	menu::MenuContext::Root root = menu::MenuContext::Root::Sound; ///< the root the menu opens on
+	bool wipe_undo = false;                                        ///< `setup()` given no item wipes the undo log
+	bool clear_kit_affect_entire = false; ///< a named note root clears the kit's affect-entire after the open
+};
+
+/// @brief The menu entry's state and its open decisions: the kit global-FX latch (`menuKitGlobalFx`) and what an open
+///        does before the menu shows (`openMenu`'s refusal, note root, undo wipe and affect-entire clear).
+///
+/// The latch says whether the menu edits a kit's own effects. Main's items ask `editingKitAffectEntire()`, which
+/// `setupKitGlobalFXMenu` sets: an open site's own write, a press offered to the shortcuts with the editor closed, and
+/// the menu's reentry under SHIFT each write it, and it outlives the opens.
+class MenuEntry {
+public:
+	[[nodiscard]] bool kit_global_fx() const { return latch_; }
+	void set_kit_global_fx(bool latched) { latch_ = latched; }
+	void clear_kit_global_fx() { latch_ = false; }
+	/// @brief An open site's own write: ORs @p on in, and stays should the open refuse.
+	void latch_kit_global_fx(bool on) { latch_ = latch_ || on; }
+	/// @brief A press offered to the shortcuts with the editor closed: the latch is the clip's affect-entire now.
+	void rewrite_on_press(bool kit_affect_entire_now) { latch_ = kit_affect_entire_now; }
+	/// @brief The menu reopened under SHIFT with the kit's affect-entire on and no audition: the latch goes on.
+	void latch_on_reentry(bool kit_affect_entire_now, bool shift, bool auditioning) {
+		latch_ = latch_ || (kit_affect_entire_now && shift && !auditioning);
+	}
+	/// @brief What opening @p req over the resolved @p ctx does.
+	[[nodiscard]] static OpenPlan plan_open(const menu::MenuContext& ctx, OpenRequest req);
+
+private:
+	bool latch_ = false;
+};
+
 } // namespace deluge::ui::scenes::services

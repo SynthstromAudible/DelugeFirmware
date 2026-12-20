@@ -124,8 +124,42 @@ bool resolveNodeId(MenuNode node, uint16_t& out) {
 	return false;
 }
 
-/// @brief `menuKitGlobalFx`'s latch.
-bool kitGlobalFxLatch = false;
+/// @brief The menu entry the menu scene owns: the kit global-FX latch and the open plan.
+services::MenuEntry& entry() {
+	return deluge::ui::scenes::menu_scene().entry();
+}
+
+/// @brief The host's node as the service's, value for value.
+services::OpenNode openNodeOf(MenuNode node) {
+	switch (node) {
+	case MenuNode::ContextRoot:
+		return services::OpenNode::ContextRoot;
+	case MenuNode::Osc0FileSelector:
+		return services::OpenNode::Osc0FileSelector;
+	case MenuNode::Osc0Recorder:
+		return services::OpenNode::Osc0Recorder;
+	case MenuNode::Dx:
+		return services::OpenNode::Dx;
+	case MenuNode::DxParam:
+		return services::OpenNode::DxParam;
+	}
+	return services::OpenNode::ContextRoot;
+}
+
+/// @brief The host's note mode as the service's, value for value.
+services::NoteOpen noteOpenOf(NoteMode mode) {
+	switch (mode) {
+	case NoteMode::None:
+		return services::NoteOpen::None;
+	case NoteMode::NoteEditor:
+		return services::NoteOpen::NoteEditor;
+	case NoteMode::NoteRowEditor:
+		return services::NoteOpen::NoteRowEditor;
+	case NoteMode::NoteEditorFromUiMode:
+		return services::NoteOpen::NoteEditorFromUiMode;
+	}
+	return services::NoteOpen::None;
+}
 
 /// @brief `menu::context_for` plus the two facts about the root UI that `src/ui/scenes` may not read.
 menu::MenuContext resolveContext(Clip* clip, int32_t sourceIndex, bool performanceView, bool sessionOrArrangerRoot,
@@ -225,7 +259,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 /// @brief `MenuScene::KitGlobalShortcutFn`: while the latch is set, the kit's own effects resolved now, as legacy's
 ///        `setup()` resolves them from `setupKitGlobalFXMenu`; `nullopt` while it is clear.
 std::optional<menu::MenuContext> kitGlobalShortcutContext(const menu::MenuContext& open) {
-	if (!kitGlobalFxLatch || currentSong == nullptr) {
+	if (!entry().kit_global_fx() || currentSong == nullptr) {
 		return std::nullopt;
 	}
 	const bool clipMinder = rootUIIsClipMinderScreen();
@@ -241,21 +275,20 @@ std::optional<menu::MenuContext> kitGlobalShortcutContext(const menu::MenuContex
 } // namespace
 
 bool menuKitGlobalFx() {
-	return kitGlobalFxLatch;
+	return entry().kit_global_fx();
 }
 
 void clearMenuKitGlobalFx() {
-	kitGlobalFxLatch = false;
+	entry().clear_kit_global_fx();
 }
 
 void setMenuKitGlobalFx(bool latched) {
-	kitGlobalFxLatch = latched;
+	entry().set_kit_global_fx(latched);
 }
 
 void latchMenuKitGlobalFxOnReentry() {
-	kitGlobalFxLatch = kitGlobalFxLatch
-	                   || (currentSong != nullptr && kitAffectEntireNow(getCurrentClip())
-	                       && Buttons::isShiftButtonPressed() && !isUIModeActive(UI_MODE_AUDITIONING));
+	entry().latch_on_reentry(currentSong != nullptr && kitAffectEntireNow(getCurrentClip()),
+	                         Buttons::isShiftButtonPressed(), isUIModeActive(UI_MODE_AUDITIONING));
 }
 
 void wireShellKitGlobalShortcuts() {
@@ -269,7 +302,7 @@ bool openMenu(Clip* clip, int32_t sourceIndex, bool performanceView, bool sessio
 	// The site's own write comes before its `setup()`, and stays should `setup()` refuse. `setup()` then edits what
 	// the latch says, which a pad pressed with affect-entire on may have left set after the button went off: the
 	// kit's own effects under the root the clip's affect-entire picks.
-	kitGlobalFxLatch = kitGlobalFxLatch || kitGlobalFx;
+	entry().latch_kit_global_fx(kitGlobalFx);
 	if (currentSong == nullptr) {
 		return false;
 	}
@@ -279,77 +312,42 @@ bool openMenu(Clip* clip, int32_t sourceIndex, bool performanceView, bool sessio
 		return false;
 	}
 
-	menu::MenuContext ctx =
-	    resolveContext(clip, sourceIndex, performanceView, sessionOrArrangerRoot, sessionViewRoot, kitGlobalFxLatch);
-	// `MenuContext::resolved` is where `setup()`'s two outright refusals live -- a kit whose selected `SoundDrum` has
-	// no note row (`SoundEditor::setup` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`) and a kit with neither
-	// affect-entire nor a selected drum (the same function). Both are `return false` in legacy, and both happen
-	// *before* the undo-log wipe below, which is why this test is above it and not beside the open.
-	if (!ctx.resolved) {
+	menu::MenuContext ctx = resolveContext(clip, sourceIndex, performanceView, sessionOrArrangerRoot, sessionViewRoot,
+	                                       entry().kit_global_fx());
+	// The plan reads `ctx.affect_entire` as the clip stood before the clear below, exactly as legacy's own
+	// `soundEditor.setup` call runs before its `if (clip->affectEntire)` clear. Its undo wipe is `SoundEditor::setup`'s
+	// one side effect that is neither UI nor context, picked up here: without it a user could undo past a menu edit
+	// where main stops them. Neither the remembered range nor the first range's allocation is done here: the source
+	// keeps the range (`SourceResources::defaultRangeI`), and the allocation belongs to whoever opens a range-dependent
+	// item, `MenuScene::on_enter`, which takes the node id through `SceneId::arg`.
+	const services::OpenPlan plan =
+	    entry().plan_open(ctx, {.node = openNodeOf(node), .note = noteOpenOf(noteMode), .has_clip = clip != nullptr});
+	if (plan.refused) {
 		return false;
 	}
-
-	// `enterNoteEditor`/`enterNoteRowEditor` pass an explicit item to `soundEditor.setup`
-	// rather than letting it infer one from `currentUIMode` -- `NoteMode` is this call's equivalent,
-	// applied only after `context_for` has resolved everything else (`ctx.affect_entire` above still
-	// reads the clip as it stood before the clear below, exactly as legacy's own
-	// `soundEditor.setup` call runs before its `if (clip->affectEntire)` clear).
-	if (noteMode != NoteMode::None) {
-		ctx.root = noteMode == NoteMode::NoteRowEditor ? menu::MenuContext::Root::NoteRowEditor
-		                                               : menu::MenuContext::Root::NoteEditor;
-	}
-
+	ctx.root = plan.root;
 	const menu::Node* root = rootNodeFor(ctx);
 	if (root == nullptr) {
 		return false;
 	}
-
-	// **`SoundEditor::setup`'s one side effect that is neither UI nor context, picked up here.** `SoundEditor::setup`
-	// in `origin/main:src/deluge/gui/ui/sound_editor.cpp` wipes the undo history on every menu open, in exactly the
-	// `item == nullptr && clip != nullptr` arm this condition spells. `ui/scenes/menu/context.cpp`'s header lists it
-	// among the `setup()` behaviour that is neither UI nor context and that whoever opens a menu must pick up -- this
-	// is that call site. Without it a user could undo past a menu edit where legacy stops them.
-	//
-	// Remembering the previously selected range across sessions (`SoundEditor::setup` in
-	// `origin/main:src/deluge/gui/ui/sound_editor.cpp`) is not done here either: the source keeps it
-	// (`SourceResources::defaultRangeI`), which the picker reads.
-	//
-	// **Nor is the first range's allocation.**
-	// `SourceResources::getOrCreateFirstRange()`'s allocation inside the legacy permission check
-	// (`SoundEditor::checkPermissionToBeginSessionForRangeSpecificParam`) belongs to whoever *opens* a range-dependent
-	// item, and this function does not: it hands the node id to `MenuScene::on_enter` through `SceneId::arg`, which is
-	// where the open happens and where it belongs. Site 8 -- the only site here that names a leaf -- is the one this
-	// shows up on: without the allocation the ported file selector's browser refuses to open on a synth whose source
-	// has no ranges yet.
-	//
-	// **A named note root must not wipe either.** `InstrumentClipView::enterNoteEditor` and
-	// `InstrumentClipView::enterNoteRowEditor` call `soundEditor.setup(clip, &noteEditorRootMenu)` /
-	// `soundEditor.setup(clip, &noteRowEditorRootMenu)` -- an explicit item -- so legacy's `item == nullptr` arm above
-	// never runs for either, and the undo log survives. The automation view's notes-pressed SELECT is the other shape:
-	// `setup(clip)` with no item, which wipes and then infers the note editor from `UI_MODE_NOTES_PRESSED`
-	// (`NoteMode::NoteEditorFromUiMode`). Only the two named roots clear a kit's `affectEntire` after the open, as
-	// their callers do.
-	const bool namedNoteRoot = noteMode == NoteMode::NoteEditor || noteMode == NoteMode::NoteRowEditor;
-	if (node == MenuNode::ContextRoot && clip != nullptr && !namedNoteRoot) {
+	if (plan.wipe_undo) {
 		actionLogger.deleteAllLogs();
 	}
-
-	if (namedNoteRoot) {
+	if (plan.clear_kit_affect_entire) {
 		clearKitAffectEntireForNoteMode(ctx, clip);
 	}
-
 	return openGuest(*root, ctx, arg, nullptr);
 }
 
 bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, bool sessionOrArrangerRoot,
                         bool sessionViewRoot, bool kitGlobalFx) {
-	kitGlobalFxLatch = kitGlobalFxLatch || kitGlobalFx;
+	entry().latch_kit_global_fx(kitGlobalFx);
 	if (currentSong == nullptr) {
 		return false;
 	}
 	// `potentialShortcutPadAction`'s `thingIndex = x & 1`: an odd column addresses source 1.
 	const menu::MenuContext ctx =
-	    resolveContext(clip, x & 1, performanceView, sessionOrArrangerRoot, sessionViewRoot, kitGlobalFxLatch);
+	    resolveContext(clip, x & 1, performanceView, sessionOrArrangerRoot, sessionViewRoot, entry().kit_global_fx());
 	if (!ctx.resolved) {
 		return false;
 	}
@@ -386,7 +384,7 @@ void clipShortcutsOverviewColours(Color colours[kDisplayHeight][kDisplayWidth]) 
 	const menu::MenuContext ctx =
 	    resolveContext(getCurrentClip(), 0, /*performanceView=*/false,
 		               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, editKitAffectEntire());
-	const services::ShortcutOverview overview = services::shortcut_overview(ctx, kitGlobalFxLatch);
+	const services::ShortcutOverview overview = services::shortcut_overview(ctx, entry().kit_global_fx());
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
 			colours[y][x] = overview[y][x];
@@ -435,7 +433,7 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 	// With the guest open the press reads the latch as the last close and the presses since left it: a Settings menu
 	// over a kit's keyboard screen edits the kit's own effects only when a pad was played since then.
 	const menu::MenuContext ctx = resolveContext(open.clip, facts.x & 1, open.performance_root, !open.clip_minder,
-	                                             open.session_root, kitGlobalFxLatch);
+	                                             open.session_root, entry().kit_global_fx());
 	facts.editing_nothing = !ctx.resolved && !ctx.is_drum;
 	if (facts.editing_nothing) {
 		return;
@@ -460,7 +458,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	// Legacy's first statement, ahead of every exit below: with the editor closed, any press it is asked about -- a
 	// release, a sidebar pad, a note played on the keyboard screen, a clip view's edit pad -- rewrites the latch.
 	if (!isUIOpen(&shellHostUI)) {
-		kitGlobalFxLatch = currentSong != nullptr && kitAffectEntireNow(getCurrentClip());
+		entry().rewrite_on_press(currentSong != nullptr && kitAffectEntireNow(getCurrentClip()));
 	}
 	const bool shift = Buttons::isShiftButtonPressed();
 	services::ShortcutPressFacts facts{.on = on,
@@ -525,15 +523,21 @@ bool openNoteRowEditorMenu(Clip* clip, bool onPlayDirection) {
 		return false;
 	}
 	menu::MenuContext ctx = resolveContext(clip, 0, false, false, false, false);
-	if (!ctx.resolved) {
+	// The open editor re-rooted, or play direction: the note-row editor named, which wipes nothing.
+	const services::OpenPlan plan = entry().plan_open(ctx, {.node = services::OpenNode::ContextRoot,
+	                                                        .note = services::NoteOpen::NoteRowEditor,
+	                                                        .has_clip = clip != nullptr});
+	if (plan.refused) {
 		return false;
 	}
-	ctx.root = menu::MenuContext::Root::NoteRowEditor;
+	ctx.root = plan.root;
 	const menu::Node* root = rootNodeFor(ctx);
 	if (root == nullptr) {
 		return false;
 	}
-	clearKitAffectEntireForNoteMode(ctx, clip);
+	if (plan.clear_kit_affect_entire) {
+		clearKitAffectEntireForNoteMode(ctx, clip);
+	}
 	// `noteRowEditorRootMenu.focusChild(&sequenceDirectionMenu)`, then `setup()`: on the open editor, or opening it.
 	return openGuest(*root, ctx, 0, nullptr, &menu::nodes::sequence_direction);
 }

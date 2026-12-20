@@ -49,6 +49,28 @@ ShortcutPress shortcut_press(const ShortcutPressFacts& f) {
 	return ShortcutPress::OpenAtShortcut;
 }
 
+OpenPlan MenuEntry::plan_open(const menu::MenuContext& ctx, OpenRequest req) {
+	// `MenuContext::resolved` holds `setup()`'s two outright refusals: a kit whose selected sound drum has no note row,
+	// and a kit with neither affect-entire nor a selected drum. Both come before the undo-log wipe.
+	OpenPlan plan{.refused = !ctx.resolved, .root = ctx.root};
+	if (plan.refused) {
+		return plan;
+	}
+	if (req.note == NoteOpen::NoteEditor || req.note == NoteOpen::NoteEditorFromUiMode) {
+		plan.root = menu::MenuContext::Root::NoteEditor;
+	}
+	else if (req.note == NoteOpen::NoteRowEditor) {
+		plan.root = menu::MenuContext::Root::NoteRowEditor;
+	}
+	// `SoundEditor::setup` wipes the undo log only when given no item and a clip, which a named note root is not; the
+	// note editor inferred from the UI mode is `setup(clip)` with no item, so it wipes.
+	const bool named_note_root = req.note == NoteOpen::NoteEditor || req.note == NoteOpen::NoteRowEditor;
+	plan.wipe_undo = req.node == OpenNode::ContextRoot && req.has_clip && !named_note_root;
+	// Only the two named roots' callers clear a kit's affect-entire after the open.
+	plan.clear_kit_affect_entire = named_note_root && ctx.affect_entire;
+	return plan;
+}
+
 ShortcutOverview shortcut_overview(const menu::MenuContext& ctx, bool kit_global_fx_latch) {
 	ShortcutOverview out{};
 	if (!ctx.resolved && !ctx.is_drum) {
