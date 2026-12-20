@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/envelope/vactrol.h"
@@ -28,6 +27,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a

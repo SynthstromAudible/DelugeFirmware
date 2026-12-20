@@ -18,7 +18,6 @@
 // The float SVF's coefficients over lanes: their accuracy against double over the filter's range, four lanes as four
 // scalars, and the same bits on the host and the A9.
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/filter/svf.h"
 
 #include <algorithm>
@@ -32,6 +31,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 

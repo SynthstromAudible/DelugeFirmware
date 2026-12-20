@@ -19,7 +19,6 @@
 // fp::exp2m1, curve_falling and curve_position: main's normalised envelope curve in float against its formula at every
 // eighth of an octave, its ends, its inverse, and the exponential a lane of a Pack and a float compute alike.
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/envelope/curve.h"
 
 #include <algorithm>
@@ -33,6 +32,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 

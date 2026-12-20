@@ -5,7 +5,7 @@ follows. `src/dsp/` is the L0 DSP library: freestanding,
 header-first C++23 that may include only `base/`, `plugin/types/`, Argon, the
 standard library and its own headers, plus the root `board_config.h`
 (`scripts/layers.toml`'s `dsp` library). Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
-`arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/core/fixed_point_neon.h`,
+`arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/vector/fixed_point.cppm`,
 and an operation Argon lacks is added to Argon. The constants it once took from
 `definitions_cxx.hpp` are its own: the sample format in `fixed/sample_format.h`,
 the interpolator's widest kernel in `fixed/interpolation/limits.h` and the pitch
@@ -51,7 +51,7 @@ using StereoSample = StereoPair<Q<31>>;                // one interleaved frame
   `fixed::TableOscillator`, ...).
 - `deluge.dsp.core` reaches no Argon, so code that names only block types (the
   effects library, for one) needs no Argon on its include path. The SIMD stereo
-  form, `StereoVector` (`StereoPair<QVec<31>>`), lives in `core/stereo_vector.h`.
+  form, `StereoVector` (`StereoPair<QVec<31>>`), lives in `vector/stereo.cppm`.
 
 ## Layer 2: concepts and dispatch (`core/`)
 
@@ -1364,11 +1364,11 @@ These rules bind every kernel that runs across lanes, and every component rewrit
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
 
-- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`core/pack_f32.h`), which is fused where the
+- **Fusion is explicit.** A multiply-add is written `mul_add(a, b, c)` (`vector/pack_f32.cppm`), which is fused where the
   target has a fused float multiply-add (`kFusedMulAdd`: AArch64, ARMv7 with VFPv4, an x86 host built with `-mfma`) and
   unfused on the Cortex-A9. The `f32` overload follows the same constant, so `Mono` and every lane fuse together. A
   step, a `prepare` and a `coefficients` function open with `#pragma clang fp contract(off) reassociate(off)
-  reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations: `core/pack_f32.h` builds the pack on Argon's
+  reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations: `vector/pack_f32.cppm` builds the pack on Argon's
   vectors, whose float operator bodies open with the same pragma (`ARGON_STRICT_FLOAT`). Clang fixes an operation's float semantics where its body is compiled, so the compiler
   neither fuses, reorders nor takes a reciprocal on its own, whatever flags the including translation unit has (a
   `-funsafe-math-optimizations` build's among them). Their `_unsafe_math` spec twins hold every lane to `Mono`
@@ -1604,7 +1604,7 @@ linearly interpolated, and has no mode. Under `Poly` each lane reads its own ban
 per sample are `gather(table, index)`: the index pack is built from `trunc_nonnegative(position)` (the whole part of a
 non-negative value below 2^23, a NEON convert), and the gather loads one `f32` per lane. A lane's `offset`, the band's
 first sample in the set, is a coefficient field. The scalar `gather` and `trunc_nonnegative` overloads in
-`core/pack_f32.h` make the same reads for `Mono`.
+`vector/pack_f32.cppm` make the same reads for `Mono`.
 
 **The band set** (`float/osc/saw_bands.h`) is 11 bands of 2048 samples plus a repeated first sample, so an
 interpolation at the top of the cycle reads inside the band. Band b holds harmonics 1 … 2^(10 − b): band 0 is the
@@ -1838,8 +1838,8 @@ order with masks (`float/math/events.h`: `both`, `either`, `event_time`), so the
 each is corrected by a polyBLEP placed at its time (`float/math/blep.h`, `osc/reset_blep.h`).
 
 **Division and roots.** `Pack<f32, N>` has no division: per-sample reciprocals use `reciprocal` and reciprocal square
-roots `rsqrt` (`core/pack_f32.h`), NEON's estimate refined by two Newton steps, with exact scalar emulations of
-VRECPE/VRECPS and VRSQRTE/VRSQRTS (`core/recip_estimate.h`, held to the instructions by
+roots `rsqrt` (`vector/pack_f32.cppm`), NEON's estimate refined by two Newton steps, with exact scalar emulations of
+VRECPE/VRECPS and VRSQRTE/VRSQRTS (`vector/recip_estimate.cppm`, held to the instructions by
 `tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp`), so a host and every lane take the device's value.
 Sines are `sine_unit` (`float/math/sine.h`), an odd degree-9 polynomial on a quarter period, within 2e-6.
 
@@ -2596,7 +2596,7 @@ gates:
   verbs.
 - Are constants and bit-exactness quirks named?
 - Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`deluge.base.fixed_point`, and their
-  `QVec` forms in `core/fixed_point_neon.h`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on raw words, because
+  `QVec` forms in `vector/fixed_point.cppm`), or `wrapping_add` / `wrapping_sub` (`deluge.dsp.core:wrapping`) on raw words, because
   signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling back from Q30, a
   feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
 - Are there callback sinks, raw-pointer heads, out-parameters, or globals? (Noise
@@ -2632,7 +2632,7 @@ gates:
 - Is a `std::array` read on a per-step path? Its accessors inline only if the
   app's inliner judges them cheap enough. An Argon load that
   returns a `std::array` of vectors (an interleaved stereo load) goes through
-  `detail::to_stereo` (`core/stereo_vector.h`), a `__builtin_bit_cast`, as
+  `detail::to_stereo` (`vector/stereo.cppm`), a `__builtin_bit_cast`, as
   `Mono` does; any other such result is bit-cast the same way. A
   kernel's own arrays (taps, a history, a window) are `std::array`s, read by
   subscript or through a pointer taken once per step.

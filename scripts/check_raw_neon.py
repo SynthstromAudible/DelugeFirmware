@@ -15,7 +15,7 @@ Counts per C/C++ file under src/, comments excluded:
 - a GCC NEON builtin call (__builtin_neon_...) and a GNU or Clang vector type (vector_size, neon_vector_type).
 NEON mnemonics in an asm string with no "w" operand are not counted: such asm cannot take a vector operand, and the
 house's NEON assembly lives in .s files.
-src/dsp/core/fixed_point_neon.h (whose operations call Argon's neon:: wrappers on the NEON vector types it spells)
+src/dsp/vector/fixed_point.cppm (whose operations call Argon's neon:: wrappers on the NEON vector types it spells)
 and the host's arm_neon.h shim (src/platform/host/compat/arm_neon.h, which maps the header to SIMDe) are exempt;
 neon_fm_kernel.s is assembly and is not scanned.
 
@@ -30,8 +30,8 @@ Usage:
 
 Gate raw-neon:
     raw NEON (arm_neon.h includes, NEON intrinsics and builtins, NEON and GNU vector types and NEON-register inline
-    asm) outside Argon, fixed_point_neon.h and the host's arm_neon.h shim only shrinks: no file's count differs from
-    scripts/raw_neon_allowlist.txt (a lower count fails until the list is rewritten), and no new file has any
+    asm) outside Argon, vector/fixed_point.cppm and the host's arm_neon.h shim only shrinks: no file's count differs
+    from scripts/raw_neon_allowlist.txt (a lower count fails until the list is rewritten), and no new file has any
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ SCOPE = ("src",)
 SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".cppm", ".h", ".hh", ".hpp", ".inc"}
 EXEMPT = frozenset(
     {
-        "src/dsp/core/fixed_point_neon.h",
+        "src/dsp/vector/fixed_point.cppm",
         "src/platform/host/compat/arm_neon.h",
     }
 )
@@ -76,7 +76,7 @@ W_CONSTRAINT = re.compile(r'"[=+&]*w"')
 
 HEADER = """\
 # Raw NEON per file (scripts/check_raw_neon.py): arm_neon.h includes, NEON intrinsics, NEON vector types and
-# NEON-register inline asm, outside Argon, src/dsp/core/fixed_point_neon.h and the host's arm_neon.h shim.
+# NEON-register inline asm, outside Argon, src/dsp/vector/fixed_point.cppm and the host's arm_neon.h shim.
 #
 # Every count may only SHRINK: a count above its entry, raw NEON in a file not on the list, or an entry with headroom
 # left fails the check. After moving a file onto Argon, rewrite with

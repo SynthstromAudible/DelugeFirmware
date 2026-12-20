@@ -16,14 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/stereo_vector.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <vector>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief Test kernels for the loop-state trait: one arithmetic written twice, once stepping the whole State and

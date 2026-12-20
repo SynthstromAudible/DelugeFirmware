@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/param_ramp.h"
@@ -31,6 +30,7 @@
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief ShaperStage: a voice's shaper slot as a pool stage, one of the Macro shaping kernels or none.

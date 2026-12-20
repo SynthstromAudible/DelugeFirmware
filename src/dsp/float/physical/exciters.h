@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief Exciters for the resonators (a noise burst, a mallet, particles and an open-loop bow), each four samples a

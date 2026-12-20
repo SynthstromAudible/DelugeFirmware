@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
 import std.compat;
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.vector;
 
 namespace deluge::dsp::fixed::sample_read {
 

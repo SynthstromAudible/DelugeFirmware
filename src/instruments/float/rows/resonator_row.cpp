@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "instruments/float/rows/resonator_row.h"
-#include "dsp/core/pack_f32.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
@@ -38,6 +37,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 namespace deluge::instruments::fp {
 

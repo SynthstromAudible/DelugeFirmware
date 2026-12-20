@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "sine.h"
-#include "dsp/core/fixed_point_neon.h"
 import std.compat;
+import deluge.dsp.vector;
 
 namespace {
 /// A full-circle phase is a q32 value: 2^32 represents one cycle.

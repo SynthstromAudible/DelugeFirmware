@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/vca/pan.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief SendAndVolume: the reverb send, and the post-FX and post-reverb volumes with pan ramped across a block, as a

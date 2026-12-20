@@ -20,7 +20,6 @@
 // not written, stretches its partials with dispersion, and every Poly lane equals its Mono bit for bit.
 
 #include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/float/delay/delay_line.h"
@@ -46,6 +45,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 using fp::delay::Layout;

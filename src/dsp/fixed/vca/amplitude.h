@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/vca/ramp.h"
 import std.compat;
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.vector;
 
 namespace deluge::dsp::fixed {
 

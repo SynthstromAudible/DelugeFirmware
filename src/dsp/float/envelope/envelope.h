@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/curve.h"
@@ -26,6 +25,7 @@
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::Envelope: an envelope of timed segments along main's curves, written once over its value type so

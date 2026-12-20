@@ -19,7 +19,6 @@
 // four groups are the sum of each alone; the longest decay stays bounded; a zeroed state is at rest.
 
 #include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/physical/modal_bank.h"
 #include "dsp/float/physical/modal_resonator.h"
@@ -37,6 +36,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 

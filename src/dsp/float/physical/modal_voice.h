@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/sine.h"
 #include "dsp/float/physical/modal_resonator.h"
@@ -25,6 +24,7 @@
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::ModalVoice: one voice's 16 modes, each a rotating complex one-pole (the coupled form) four to a vector,

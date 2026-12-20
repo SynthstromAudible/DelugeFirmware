@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -32,6 +31,7 @@
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief The warp engine's voice source as a pool stage: two warped oscillators, noise and ratio sines, mixed at the

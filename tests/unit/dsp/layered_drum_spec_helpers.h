@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
 #include "dsp/float/flush_to_zero.h"
 
@@ -39,6 +38,7 @@
 
 #include "cppspec.hpp"
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief What the layered-drum slice's kernel specs share beyond the Macro helpers: noise and impulses, and the lanes

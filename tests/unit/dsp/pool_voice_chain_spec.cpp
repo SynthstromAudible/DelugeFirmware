@@ -21,7 +21,6 @@
 
 #include "dsp/core/chain.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
@@ -47,6 +46,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

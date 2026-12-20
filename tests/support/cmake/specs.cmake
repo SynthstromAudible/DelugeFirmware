@@ -178,9 +178,9 @@ function(deluge_specs_driver name)
     target_compile_definitions(${name} PRIVATE ${arg_DEFINITIONS})
   endif()
   deluge_golden_root(${name})
-  # The base and DSP-core modules: the spec printers and the fixed-point and sample types every layer's headers name
-  # import them.
-  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_modules deluge_dsp_core ${arg_LIBRARIES})
+  # The base and DSP modules (deluge_dsp_vector brings deluge_dsp_core): the spec printers and the fixed-point and
+  # sample types every layer's headers name import them.
+  target_link_libraries(${name} PRIVATE deluge_spec_main c++spec deluge_base_modules deluge_dsp_vector ${arg_LIBRARIES})
   # The precompiled header holds CppSpec's macro-free DSL and matcher headers. cppspec.hpp stays out: its `context`, `$`
   # and `_` macros must come after the project headers (spec_main.h), and with #pragma once the later include of
   # cppspec.hpp adds just the macros. Only the specs get it: SOURCES (the code under test and mocks) never include

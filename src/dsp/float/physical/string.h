@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/detail.h"
@@ -26,6 +25,7 @@
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::String: a Karplus-Strong string with dispersion, over delay lines its owner holds, in float, written once

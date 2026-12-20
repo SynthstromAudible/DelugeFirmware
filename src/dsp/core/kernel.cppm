@@ -49,9 +49,9 @@
 /// exact signature is checked by taking its address, which costs nothing per mode.
 ///
 /// **Step types.** What the framework knows of a kernel's step type, without naming a vector type: the primary
-/// @ref detail::step_traits says a step is not a vector; fixed_point_neon.h and stereo_vector.h, which define the
-/// vector types, specialise it for the kernels that step them. A kernel whose step type is a vector includes the header
-/// defining that vector, so its specialisation is always visible where the kernel is.
+/// @ref detail::step_traits says a step is not a vector; deluge.dsp.vector, which defines the vector types,
+/// specialises it for the kernels that step them. A kernel whose step type is a vector imports that module, so its
+/// specialisation is always visible where the kernel is.
 export module deluge.dsp.core:kernel;
 
 import std.compat;

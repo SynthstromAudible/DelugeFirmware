@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::Ladder: a zero-delay-feedback four-pole ladder in float, its response a mix of its taps, written once

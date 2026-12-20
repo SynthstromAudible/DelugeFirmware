@@ -16,14 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/poly_kernel.h"
-#include "dsp/core/stereo_vector.h"
-#include "dsp/core/vector_step.h"
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief Mono<K>: a kernel as a mono component, and the only loop a kernel runs in.

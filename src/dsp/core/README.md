@@ -4,7 +4,7 @@ The DSP library's shared layer: what both backends (`fixed/`, the q31 kernels, a
 written in and run by.
 
 The vocabulary and the kernel framework are the module `deluge.dsp.core` (`../core.cppm`, its partitions here); the
-drivers and the vector machinery are headers here that import it.
+drivers are headers here that import it and `deluge.dsp.vector`.
 
 - **Vocabulary.** The fixed-point formats (`deluge.base.fixed_point`, declared in `deluge::dsp` by `:fixed_point`:
   `Q<F>`, `UQ<F>` and their typed operations, each naming its overflow and rounding), the block spans (`:blocks`:
@@ -18,13 +18,14 @@ drivers and the vector machinery are headers here that import it.
   interleaved streams sharing one set of coefficients), `Control` (block-rate control signals), `Chain` (a kernel made
   of kernels, stepped in one pass), and the float lanes' `Poly` and `Bank` (N copies of a kernel, one per NEON lane,
   each with its own settings).
-- **Vectors and lanes.** The NEON forms of the fixed-point types (`fixed_point_neon.h`), the vector steps, and the
-  float packs the lane-wise drivers step (`pack_f32.h`).
+- **Vectors and lanes** are a module of their own, `deluge.dsp.vector` (`src/dsp/vector/`): the NEON forms of the
+  fixed-point types, the stereo vectors, the vector steps, and the float packs the lane-wise drivers step.
 
 ## Rules
 
-- Depends on the C++ standard library, `base`, and Argon/SIMDe (only through the vector headers and the drivers: `deluge.dsp.core` reaches none). Nothing
-  here includes the app (`src/deluge`) or a backend.
+- Depends on the C++ standard library and `base`. The drivers here also import `deluge.dsp.vector` and `argon` (NEON
+  on the device, SIMDe on a host); `deluge.dsp.core` reaches neither. Nothing here includes the app (`src/deluge`) or a
+  backend.
 - Fixed-point arithmetic goes through the typed operations, which map one to one onto Cortex-A9 instructions and have
   portable twins; the specs in `tests/unit/base/fixed_point` check both. A fixed-point parameter documents its Q-format.
 - No integer division on the device: divide through the FPU or by shifts (`base/divide.h`).

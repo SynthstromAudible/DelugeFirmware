@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/stereo_vector.h"
 #include "raw_words.h"
 
 #include "loop_state_kernels.h"
@@ -31,6 +29,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 

@@ -37,7 +37,6 @@
 #include "dsp/core/bank.h"
 #include "dsp/core/chain.h"
 #include "dsp/core/control.h"
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
@@ -91,6 +90,7 @@
 import std.compat;
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.vector;
 
 namespace deluge::bench {
 

@@ -18,13 +18,12 @@
 #include <type_traits>
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <tuple>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 // Kernels that ask to be prepared again within a block, for the specs of the wrappers that split it.
 

@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
 #include "dsp/fixed/osc/table_oscillator.h"
 import std;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 namespace deluge::dsp::fixed {
 

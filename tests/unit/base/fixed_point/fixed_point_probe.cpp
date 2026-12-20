@@ -18,10 +18,11 @@
 // the shipping image's codegen flags, once as ARM and once as Thumb-2 (the app's TUs are Thumb; the DSP library's are
 // ARM).
 
-#include "dsp/core/fixed_point_neon.h"
 #include <cstddef>
 #include <cstdint>
 import deluge.dsp.core;
+import deluge.dsp.vector;
+import argon;
 
 using namespace deluge::dsp;
 

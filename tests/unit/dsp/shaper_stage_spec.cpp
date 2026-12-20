@@ -19,7 +19,6 @@
 // at amount 1, every bank width as its lanes alone, and bounded on loud inputs and wild amounts.
 
 #include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/shaping/bit_crush.h"
@@ -47,6 +46,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

@@ -18,7 +18,6 @@
 // The float mod matrix's LFOs: each shape, free and synced rates, the beat lock, the random shapes' draws, and the
 // warbler's smooth curve; a digest pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
-#include "dsp/core/pack_f32.h"
 #include "synth/matrix_float/lfo.h"
 
 #include <array>
@@ -30,6 +29,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 namespace {
 

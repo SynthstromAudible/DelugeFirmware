@@ -21,7 +21,6 @@
 
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/flush_to_zero.h"
 #include "dsp/float/math/detail.h"
@@ -47,6 +46,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 using namespace deluge::dsp;
 

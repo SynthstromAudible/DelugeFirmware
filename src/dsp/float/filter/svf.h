@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/detail.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::Svf: the topology-preserving state-variable filter (Simper/Cytomic), in float, written once over its

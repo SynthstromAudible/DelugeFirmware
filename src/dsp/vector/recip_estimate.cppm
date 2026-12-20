@@ -14,10 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-
-#pragma once
-
-import std.compat;
+module;
 
 /// @file
 /// @brief recip_estimate and recip_step, rsqrt_estimate and rsqrt_step: ARM's VRECPE.F32, VRECPS.F32, VRSQRTE.F32 and
@@ -28,10 +25,13 @@ import std.compat;
 /// standard FPSCR value NEON always uses: round to nearest, flush-to-zero, default NaN. The arithmetic is integer, and
 /// recip_step's one product is formed exactly in double, so neither depends on the host's float modes or the including
 /// file's float flags. tests/unit/dsp/arm/recip_estimate_neon_parity_spec.cpp holds them to the instructions.
-namespace deluge::dsp {
+export module deluge.dsp.vector:recip_estimate;
 
-namespace detail {
-inline constexpr uint32_t kDefaultNaN = 0x7fc00000U; ///< ARM's default NaN.
+import std.compat;
+import deluge.dsp.core;
+
+namespace deluge::dsp::detail {
+export inline constexpr uint32_t kDefaultNaN = 0x7fc00000U; ///< ARM's default NaN.
 inline constexpr uint32_t kSignBit = 0x80000000U;
 inline constexpr uint32_t kExponentMask = 0x7f800000U;
 inline constexpr uint32_t kMantissaMask = 0x007fffffU;
@@ -46,7 +46,9 @@ inline constexpr uint32_t kMantissaMask = 0x007fffffU;
 [[nodiscard]] constexpr bool is_flushed_zero_bits(uint32_t x) {
 	return (x & kExponentMask) == 0;
 }
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief ARM's reciprocal estimate of @p x (VRECPE.F32): 1/x to about 8 bits.
 /// @details The estimate reads the sign, the exponent and the top 8 mantissa bits m: with q = 256 + m (the operand

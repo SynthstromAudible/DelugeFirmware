@@ -191,7 +191,7 @@ add_library(deluge_spec STATIC
 # umbrella staticlib above, because audio_file_format.cpp's header parse is its Rust decoder (deluge-sdk's
 # deluge-audio-format, reached through include/libdeluge/audio_format.h). deluge_music: util/string.h and the
 # project headers import the module deluge.music.
-target_link_libraries(deluge_spec PUBLIC eyalroz_printf deluge_dsp_core deluge_midi deluge_serialization deluge_ui_widgets_oled
+target_link_libraries(deluge_spec PUBLIC eyalroz_printf deluge_dsp_vector deluge_midi deluge_serialization deluge_ui_widgets_oled
   deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid deluge_ui_shell deluge_base_notify
   deluge_rust_rs deluge_music)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks

@@ -35,7 +35,6 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 
@@ -43,6 +42,7 @@
 import std.compat;
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief The modern operator four samples at a time, by the device's polynomial sine, in Argon.

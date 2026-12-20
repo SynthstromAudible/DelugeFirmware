@@ -138,7 +138,7 @@ two-lane comparison, which clang's SLP vectorizer pairs into `vcgt.s32`. NEON ke
 
 ## Vectors
 
-`src/dsp/core/fixed_point_neon.h` holds N lanes of one format in one NEON register, with Argon as the
+`src/dsp/vector/fixed_point.cppm` holds N lanes of one format in one NEON register, with Argon as the
 storage: `FixedVec<Lane, N>`. As with the scalars, a vector has no arithmetic operators, and each operation has the name
 of the scalar operation with the same per-lane meaning:
 
@@ -344,7 +344,7 @@ source change, so an empty result is not the gate. Each changed function is clas
   supersaw's Argon passes over raw words, the only views outside the specs. The specs view their raw references' buffers
   with it.
 - **`scripts/check_fixed_point_raw.py`** counts three things per file outside the core headers that define them
-  (`base/fixed_point.cppm`, `fixed_point_neon.h`, `dsp/core/buffer_view.cppm`, `high_word_asm.h` and `bench/raw_ops.h`):
+  (`base/fixed_point.cppm`, `vector/fixed_point.cppm`, `dsp/core/buffer_view.cppm`, `high_word_asm.h` and `bench/raw_ops.h`):
   - raw sites, meaning raw helper calls and DSP-instruction asm;
   - seam views, meaning `typed_view` and `raw_view` calls;
   - boundary crossings, meaning `from_raw`, `.raw()`, `->raw()` and `reinterpret_bits`.

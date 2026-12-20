@@ -14,17 +14,19 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "dsp/core/fixed_point_neon.h" // QVec
-import std.compat;
-import deluge.dsp.core;
-import argon;
+module;
 
 /// @file
 /// @brief The SIMD form of stereo frames, kept apart from deluge.dsp.core so that code naming only the block types
 /// needs no Argon.
-namespace deluge::dsp {
+export module deluge.dsp.vector:stereo;
+
+import std.compat;
+import argon;
+import deluge.dsp.core;
+import :fixed_point;
+
+export namespace deluge::dsp {
 
 /// @brief A vector's worth of stereo frames, one Q31 vector per channel.
 /// @details The SIMD stereo form of a @ref StereoSample component: its `render` takes and returns a
@@ -32,7 +34,9 @@ namespace deluge::dsp {
 /// re-interleaving on store. Lane `i` of each channel belongs to the same frame.
 using StereoVector = StereoPair<QVec<31>>;
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 
 // The casts below view frames as their raw words, which Argon's interleaved loads and stores take: the layout is
 // asserted beside StereoSample (deluge.dsp.core:stereo_pair), and the app's interleaved buffers are int32 storage to
@@ -41,14 +45,14 @@ namespace detail {
 /// @brief The interleaved raw words of a block of stereo frames (left, right, left, ...).
 /// @param frames The block.
 /// @return A pointer to its first sample.
-[[nodiscard, gnu::always_inline]] inline const std::int32_t* interleaved(std::span<const StereoSample> frames) {
+export [[nodiscard, gnu::always_inline]] inline const std::int32_t* interleaved(std::span<const StereoSample> frames) {
 	return reinterpret_cast<const std::int32_t*>(frames.data());
 }
 
 /// @brief The interleaved raw words of a writable block of stereo frames (left, right, left, ...).
 /// @param frames The block.
 /// @return A pointer to its first sample.
-[[nodiscard, gnu::always_inline]] inline std::int32_t* interleaved(std::span<StereoSample> frames) {
+export [[nodiscard, gnu::always_inline]] inline std::int32_t* interleaved(std::span<StereoSample> frames) {
 	return reinterpret_cast<std::int32_t*>(frames.data());
 }
 
@@ -58,7 +62,8 @@ namespace detail {
 /// whatever the inliner decides; this runs once per step.
 /// @param channels The left and right vectors, in that order.
 /// @return The same two vectors as a StereoVector.
-[[nodiscard, gnu::always_inline]] inline StereoVector to_stereo(const std::array<Argon<std::int32_t>, 2>& channels) {
+export [[nodiscard, gnu::always_inline]] inline StereoVector
+to_stereo(const std::array<Argon<std::int32_t>, 2>& channels) {
 	static_assert(sizeof(StereoVector) == sizeof(channels));
 	return __builtin_bit_cast(StereoVector, channels);
 }
@@ -75,6 +80,4 @@ struct step_traits<K> {
 	static constexpr bool kVector = true; ///< K steps a vector that Mono's vector loops take.
 };
 
-} // namespace detail
-
-} // namespace deluge::dsp
+} // namespace deluge::dsp::detail

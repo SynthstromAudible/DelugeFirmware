@@ -8,7 +8,6 @@
 // The matrix core's four-lane forms against its scalar functions, lane for lane: operand corners and random operands,
 // and every param the four-lane curves compute, with corner and random presets, on the host and on ARM.
 
-#include "dsp/core/fixed_point_neon.h"
 #include "modulation/params/param.h"
 #include "param_regions.h"
 #include "raw_words.h"
@@ -25,6 +24,7 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import deluge.dsp.vector;
 
 using namespace deluge::synth;
 using namespace deluge::synth::matrix;

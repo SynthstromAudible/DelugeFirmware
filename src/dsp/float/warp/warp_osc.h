@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/fixed/osc/supersaw_tuning.h"
 #include "dsp/float/filter/allpass_halfband.h"
@@ -36,6 +35,7 @@
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::warp::Osc: one oscillator with two warp slots, rendered stage-major at 1× or 2×.

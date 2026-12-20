@@ -7,8 +7,8 @@
 Gate raw-neon-selftest:
     the raw-NEON ratchet counts arm_neon.h and arm_neon_shim.h includes, NEON intrinsic calls, NEON vector types (not
     the 32-bit ACLE SIMD32 types), inline asm with a NEON register operand, GCC NEON builtin calls and GNU/Clang vector
-    types, outside comments; exempts fixed_point_neon.h and the host's arm_neon.h shim; fails on raw NEON in an unlisted file, a grown count, or an
-    entry with headroom left; and refuses to rewrite a count upward
+    types, outside comments; exempts vector/fixed_point.cppm and the host's arm_neon.h shim; fails on raw NEON in an
+    unlisted file, a grown count, or an entry with headroom left; and refuses to rewrite a count upward
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ class CountTest(unittest.TestCase):
 
 
 class ScanTest(unittest.TestCase):
-    def test_exempts_fixed_point_neon(self):
+    def test_exempts_the_listed_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for rel in EXEMPT:

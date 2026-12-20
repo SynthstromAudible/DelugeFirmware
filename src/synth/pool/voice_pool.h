@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
@@ -24,6 +23,7 @@
 import std.compat;
 #include <cassert>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.

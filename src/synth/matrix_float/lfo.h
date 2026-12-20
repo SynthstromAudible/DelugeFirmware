@@ -19,11 +19,11 @@
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief The float mod matrix's LFOs: each its own kind by its settings (scope, trigger, sync, shape, start phase),

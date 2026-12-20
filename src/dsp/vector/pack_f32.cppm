@@ -14,16 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+module;
 
-#pragma once
-
-#include "dsp/core/recip_estimate.h"
-
-import std.compat;
 #include <cassert>
-
-import deluge.dsp.core;
-import argon;
 
 /// @file
 /// @brief Pack<f32, 2> and Pack<f32, 4> on a NEON d or q register, as Argon's vectors, and mul_add, fused where the
@@ -45,9 +38,14 @@ import argon;
 /// A lane of a pack's result is then bit for bit the scalar result under flush-to-zero (fp::FlushToZero), which ARMv7
 /// NEON always applies. The scalar overloads here (mul_add, abs, sum) complete the set so that a kernel step written
 /// over V compiles for f32. The pragmas are clang's: a compiler without them would contract by default.
-namespace deluge::dsp {
+export module deluge.dsp.vector:pack_f32;
 
-namespace detail {
+import std.compat;
+import argon;
+import deluge.dsp.core;
+import :recip_estimate;
+
+namespace deluge::dsp::detail {
 /// Whether the target has a fused float multiply-add instruction.
 [[nodiscard]] consteval bool has_fused_mul_add() {
 #if defined(__ARM_FEATURE_FMA) || defined(__FMA__)
@@ -56,7 +54,9 @@ namespace detail {
 	return false;
 #endif
 }
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief Whether this target has a fused float multiply-add, which @ref mul_add then uses: AArch64, ARMv7 with VFPv4,
 /// x86 with FMA. False on the Cortex-A9.
@@ -162,7 +162,9 @@ inline constexpr bool kFusedMulAdd = detail::has_fused_mul_add();
 	return x;
 }
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 /// The Argon vector of N lanes of @p T: a q register's Argon<T> for 4 32-bit lanes, a d register's ArgonHalf<T> for 2.
 template <class T, std::size_t N>
 struct ArgonOf;
@@ -178,12 +180,14 @@ struct ArgonOf<T, 2> {
 template <std::size_t N>
 using ArgonF32 = ArgonOf<float, N>::type;
 /// N u32 lanes as Argon's vector: a mask's lanes, and U32Pack's.
-template <std::size_t N>
+export template <std::size_t N>
 using ArgonU32 = ArgonOf<uint32_t, N>::type;
 /// N i32 lanes as Argon's vector.
 template <std::size_t N>
 using ArgonI32 = ArgonOf<int32_t, N>::type;
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief The per-lane result of a comparison of two Pack<f32, N>, which @ref select reads.
 template <std::size_t N>

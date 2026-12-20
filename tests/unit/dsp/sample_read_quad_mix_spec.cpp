@@ -20,7 +20,6 @@
 
 #include "dsp/fixed/sample_read/quad_mix.h"
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
@@ -34,6 +33,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 namespace {
 using deluge::dsp::add_wrap;

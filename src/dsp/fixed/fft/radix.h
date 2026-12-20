@@ -46,12 +46,12 @@
 
 #pragma once
 
-#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/fft/complex.h"
 
 import std.compat;
 import deluge.dsp.core;
 import argon;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief The int32 FFT's radix kernels, stage loop and real splits. The values are Q31 sample words, unscaled, and

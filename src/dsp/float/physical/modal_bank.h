@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/vectorize.h"
 #include "dsp/float/filter/svf.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief fp::ModalBank<M>: M resonant modes per copy, each a band-pass SVF with its own left and right gain, in float,

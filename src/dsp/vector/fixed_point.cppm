@@ -14,12 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import argon;
+module;
 
 /// @file
 /// @brief NEON vectors of the fixed_point.h formats, and the named operations on them.
@@ -30,10 +25,13 @@ import argon;
 /// (tests/unit/dsp/core checks them). Kernels keep `Argon` at their interfaces and convert with from_raw()
 /// and raw(); helpers private to one family of kernels, such as the windowed sinc's SincWindow, may pass the vectors
 /// between themselves. load() and store() move lanes between a vector and an array of its lane type.
+export module deluge.dsp.vector:fixed_point;
 
-namespace deluge::dsp {
+import std.compat;
+import argon;
+import deluge.dsp.core;
 
-namespace detail {
+namespace deluge::dsp::detail {
 
 /// The Argon register that holds N lanes of Lane; only the pairs below have one.
 template <class Lane, std::size_t N>
@@ -95,7 +93,9 @@ inline constexpr bool kIsQ16 = false;
 template <int F>
 inline constexpr bool kIsQ16<Q16<F>> = true;
 
-} // namespace detail
+} // namespace deluge::dsp::detail
+
+export namespace deluge::dsp {
 
 /// @brief N lanes of @p Lane, a fixed_point.h type, in one NEON register.
 /// @tparam Lane each lane's type: Q<F>, UQ<F> or Q16x2<F> with N = 4; Q16<F> with N = 8 (a full register) or 4 (half).
@@ -461,9 +461,11 @@ requires(F >= 0 && F <= 32)
 	}
 }
 
-namespace detail {
+} // namespace deluge::dsp
+
+namespace deluge::dsp::detail {
 /// @brief K steps a vector of consecutive 32-bit samples: `QVec<F>` over Q<F>.
-template <typename K>
+export template <typename K>
 concept vector_step_kernel =
     q_sample<typename K::value_type> && std::same_as<typename K::step_type, QVec<K::value_type::kFractionalBits>>;
 
@@ -473,6 +475,4 @@ requires vector_step_kernel<K>
 struct step_traits<K> {
 	static constexpr bool kVector = true; ///< K steps a vector that Mono's vector loops take.
 };
-} // namespace detail
-
-} // namespace deluge::dsp
+} // namespace deluge::dsp::detail

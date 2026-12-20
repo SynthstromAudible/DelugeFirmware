@@ -19,7 +19,6 @@
 
 #include "dsp/core/bank.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/physical/fir_string.h"
@@ -29,6 +28,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.vector;
 
 /// @file
 /// @brief The physical list's cases: fp::ModalBank in its three placements and its per-block voicing, fp::String in
