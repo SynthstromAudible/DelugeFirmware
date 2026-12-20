@@ -382,6 +382,12 @@ class DeviceSession:
                 deluge_jlink.DEFAULT_NM,
                 json=True,
             )
+            if not isinstance(link, deluge_events.DecodingLink):
+                link.close()
+                raise ConnectionError(
+                    f"rig harness: {elf} writes no event stream (no build-id note), so its BOOT-MAIN-LOOP cannot "
+                    "be waited for"
+                )
             session = cls(
                 link,
                 attach_timeout=boot_s,

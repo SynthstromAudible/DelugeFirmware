@@ -89,7 +89,6 @@ fn json_value(out: &mut String, value: &Value) {
     }
 }
 
-/// The event as one JSON object: channel, level, rendered text and every argument by name (or index).
 /// The event a format (or a Rust `log` message) names: its first word, when that is capitals, digits and dashes and
 /// at least two characters long. Tools find events by it, as site ids change with every build.
 pub fn event_name(text: &str) -> Option<&str> {
@@ -102,6 +101,7 @@ pub fn event_name(text: &str) -> Option<&str> {
     .then_some(word)
 }
 
+/// The event as one JSON object: channel, level, rendered text and every argument by name (or index).
 pub fn render_json(site: &Site, bytes: &[u8]) -> String {
     let mut out = String::from("{\"channel\":");
     json_string(&mut out, site.channel);

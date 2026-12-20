@@ -258,12 +258,16 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--large", required=True)
     o.add_argument("--phase", default="steady")
     args = ap.parse_args(argv)
-    if args.command == "report":
-        report(args.captures)
-        return 0
-    fixed, per_frame = overhead(
-        read(args.small)[args.phase], read(args.large)[args.phase]
-    )
+    try:
+        if args.command == "report":
+            report(args.captures)
+            return 0
+        fixed, per_frame = overhead(
+            read(args.small)[args.phase], read(args.large)[args.phase]
+        )
+    except (OSError, ValueError) as exc:
+        print(f"audio_timing: {exc}", file=sys.stderr)
+        return 2
     print(
         f"phase {args.phase}: {fixed:.0f} µs per render + {per_frame:.2f} µs per frame"
     )

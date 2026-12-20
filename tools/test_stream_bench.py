@@ -118,6 +118,14 @@ class ParseTests(unittest.TestCase):
             "no idle phase", stream_bench.problems(stream_bench.parse_capture(events))
         )
 
+    def test_a_run_that_lost_events_is_incomplete(self) -> None:
+        events = full_run()
+        events.insert(3, {"t": 2.0, "kind": "drop", "count": 4})
+        self.assertIn(
+            "the device dropped 4 event(s) at 2.0 s",
+            stream_bench.problems(stream_bench.parse_capture(events)),
+        )
+
     def test_a_failed_stage_needs_no_phases(self) -> None:
         events = [
             sb("STREAM-BENCH-FAIL the first song's load never finished", level="error"),
@@ -184,6 +192,18 @@ class GenericLineTests(unittest.TestCase):
             run["load_phases"][0]["begin"], {"steps": 1, "step_ms": 650, "span_ms": 650}
         )
         self.assertEqual(run["load_phases"][1]["stage"]["span_ms"], 120)
+        # A Rust record or a heartbeat between one load's phases does not start another load.
+        heartbeat = {
+            "t": 1.0,
+            "kind": "heartbeat",
+            "build_id": "ab",
+            "tick_hz": 1,
+            "drops": 0,
+        }
+        split = extra[:2] + [heartbeat, rust_event("noise")] + extra[2:]
+        run = stream_bench.parse_capture(events[:-1] + split + events[-1:])
+        self.assertEqual(len(run["load_phases"]), 2)
+        self.assertEqual(sorted(run["load_phases"][0]), ["begin", "stage"])
         self.assertEqual(run["armed_ms"], 4046)
         self.assertEqual([l["data_us"] for l in run["logs"]["SD-PHASE"]], [4390, 4410])
         self.assertEqual(run["logs"]["LOADER-OPEN"], [{"ms": 70, "card_reads": 39}])
@@ -241,6 +261,16 @@ class MainTests(unittest.TestCase):
             [*full_run()[:-1], fail, sb("STREAM-BENCH-DONE", failures=1)]
         )
         self.assertEqual(code, stream_bench.EXIT_FAILED)
+
+    def test_a_capture_that_is_no_event_stream_exits_2(self) -> None:
+        tmp = Path(tempfile.mkdtemp())
+        capture = tmp / "old.txt"
+        capture.write_text("STREAM-BENCH-DONE failures=0\n")
+        code = stream_bench.main(
+            ["--from-capture", str(capture), "--out", str(tmp / "out")]
+        )
+        self.assertEqual(code, stream_bench.EXIT_INCOMPLETE)
+        self.assertFalse((tmp / "out").exists())
 
     def test_an_incomplete_run_exits_2(self) -> None:
         code, out = self.run_capture(full_run()[:-1])

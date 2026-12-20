@@ -57,9 +57,38 @@ def event_name(event: dict) -> str | None:
 
 
 def read_events(path) -> list[dict]:
-    """The events a JSONL capture holds, one object per line."""
-    with open(path, encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
+    """The events a JSONL capture holds, one object per line; ValueError, naming the line, for any other line (a text
+    capture from an image without the event stream, a capture cut off mid-line)."""
+    events = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for number, line in enumerate(f, start=1):
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                event = None
+            if isinstance(event, dict):
+                events.append(event)
+                continue
+            raise ValueError(f"{path}, line {number}: not a JSON event")
+    return events
+
+
+def lost(events) -> list[str]:
+    """What the stream lost, one line per drop or resync: the device's ring was full, or the decoder skipped bytes it
+    could not frame. A capture that lost any can be missing any event."""
+    found = []
+    for event in events:
+        if event.get("kind") == "drop":
+            found.append(
+                f"the device dropped {event.get('count')} event(s) at {event.get('t')} s"
+            )
+        elif event.get("kind") == "resync":
+            found.append(
+                f"the decoder skipped {event.get('bytes')} unframed byte(s) at {event.get('t')} s"
+            )
+    return found
 
 
 def write_events(path, events) -> None:

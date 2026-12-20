@@ -269,8 +269,8 @@ class FakeSocket:
 
 
 class FakeDecodingLink(deluge_events.DecodingLink):
-    """A DecodingLink without the decoder, in JSON mode: JSON lines pass through, and any other line comes back
-    upper-cased as a text event. It saves the bytes raw and records reattaches."""
+    """A DecodingLink without the decoder, in JSON mode: JSON lines (an object or an array) pass through, and any other
+    line comes back upper-cased as a text event. It saves the bytes raw and records reattaches."""
 
     def __init__(self, sock, elf, save, json=True):
         self.sock, self.elf, self.save, self.json, self.reattached, self.closed = (
@@ -286,7 +286,7 @@ class FakeDecodingLink(deluge_events.DecodingLink):
         raw = self.sock.recv(n)
         if self.save:
             self.save.write(raw)
-        if raw.startswith(b"{"):
+        if raw[:1] in (b"{", b"["):
             return raw
         lines = raw.decode().upper().splitlines()
         return "".join(
@@ -303,13 +303,16 @@ class FakeDecodingLink(deluge_events.DecodingLink):
 
 
 class RunDecodesTests(unittest.TestCase):
-    def run_with(self, sockets, *extra):
+    def run_with(self, sockets, *extra, decoding=True):
+        """deluge_jlink.run over `sockets`; with `decoding` False the image writes text, read as it comes."""
         target = SimpleNamespace(
             rtt_port=1, deadline=time.time() + 10, close=lambda: None
         )
         made = []
 
         def open_link(sock, elf, nm, save=None, json=False):
+            if not decoding:
+                return sock
             made.append(FakeDecodingLink(sock, elf, save, json))
             return made[-1]
 
@@ -437,6 +440,29 @@ class RunDecodesTests(unittest.TestCase):
             [self.events(other)], "--until-event", "BENCH-DONE"
         )
         self.assertEqual((code, res["exit"]), (2, "timeout"))
+
+    def test_a_line_that_is_json_but_no_object_is_a_text_event(self):
+        _, res, _ = self.run_with([FakeSocket([b"[1, 2]\n"])])
+        self.assertEqual(
+            res["events"], [{"kind": "text", "text": "[1, 2]", "display": "[1, 2]"}]
+        )
+
+    def test_a_text_image_s_lines_are_text_events_and_a_split_character_comes_whole(
+        self,
+    ):
+        code, res, _ = self.run_with(
+            [FakeSocket([b"caf\xc3", b"\xa9\n"])],
+            "--until-event",
+            "BENCH-DONE",
+            decoding=False,
+        )
+        self.assertEqual(
+            res["events"], [{"kind": "text", "text": "café", "display": "café"}]
+        )
+        self.assertEqual((code, res["exit"]), (2, "timeout"))
+        self.assertTrue(
+            any("see no events" in line for line in res["probe_log"]), res["probe_log"]
+        )
 
     def test_the_events_are_saved_as_jsonl(self):
         mem = {"t": 1.0, "kind": "log", "event": "MEM", "display": "MEM"}

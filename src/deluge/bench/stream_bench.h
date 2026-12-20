@@ -36,7 +36,8 @@ import std.compat;
 ///   - `STREAM-BENCH-HIST {phase} {metric} {unit} {n} {mean} {max}`, then a `STREAM-BENCH-BUCKET {phase} {metric} {i}
 ///     {count}` for each bucket that counted anything: a log2 histogram (bucket 0 holds 0, bucket i holds
 ///     [2^(i-1), 2^i)) for each of `queue_wait` and `fill` (DelugeResourceStats) and `wake`, `fs_wait`, `read`,
-///     `finish`, `gap`, `pop` and `begin` (DelugeFillTrace), in `us` or `frames`;
+///     `read_meta`, `read_data`, `finish`, `gap`, `pop`, `begin`, `interaction_fs_wait` and `interaction_fs_hold`
+///     (DelugeFillTrace), in `us` or `frames`;
 ///   - `STREAM-BENCH-SCANS {phase}` with `{resident,ptr,free,evict}_{calls,slots}`: the resource manager's chunk-table
 ///     lookups and the slots they visited;
 ///   - `STREAM-BENCH-FS {phase}` with `long_waits_<tier>` and `max_us_<tier>`: filesystem waits of 2 ms or more by
@@ -47,9 +48,9 @@ import std.compat;
 /// Along the way: `STREAM-BENCH-BEGIN {first} {second}`, `STREAM-BENCH-LOADED {song} {ok}` for each completed load (a
 /// failure unless the song loaded is the one asked for: a browser that cannot find the file loads the nearest one),
 /// `STREAM-BENCH-LOADPHASE {phase} {steps} {step_ms} {span_ms}` for each load phase a load stepped through, and
-/// `STREAM-BENCH-ARMED {ms}` when the second load arms its swap. Then `STREAM-BENCH-DONE {failures}`; a stage that
-/// cannot finish reports `STREAM-BENCH-FAIL` first, at the error level. tools/stream_bench.py boots the image and
-/// collects the events.
+/// `STREAM-BENCH-ARMED {ms}` when the second load arms its swap. Then `STREAM-BENCH-DONE {failures}`. Each failure (a
+/// stage that cannot finish, the wrong song loaded) is a `STREAM-BENCH-FAIL` event at the error level, before DONE.
+/// tools/stream_bench.py boots the image and collects the events.
 
 namespace deluge::bench {
 

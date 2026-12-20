@@ -6,15 +6,20 @@ Gate bench-tooling:
     phase lines, the arm time, load phases, log lines), summarises each image's runs as mean, deviation and range,
     leaves incomplete runs out, and marks two images' ranges apart or overlapping; bench_image points the SDK override
     at another checkout and refuses an override with nothing to redirect; audio_timing reads AUDIO-TIMING records per
-    stream-bench phase and fits the per-render overhead from two fixed window sizes
+    stream-bench phase and fits the per-render overhead from two fixed window sizes; rig refuses a park image whose parking
+    it cannot see
 """
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import bench_image
+import deluge_events
 import rig
 import stream_bench
 import stream_bench_matrix
@@ -126,6 +131,18 @@ class RigTests(unittest.TestCase):
     def test_the_probe_is_selected_by_the_host_without_its_user(self) -> None:
         self.assertEqual(rig.probe_address("pi@probe-host"), "probe-host")
         self.assertEqual(rig.probe_address("probe-host"), "probe-host")
+
+    def test_a_park_image_without_the_event_stream_is_refused_before_the_rig(
+        self,
+    ) -> None:
+        with (
+            mock.patch.object(deluge_events, "streams_events", return_value=False),
+            mock.patch.object(rig, "restart") as restart,
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            self.assertFalse(rig.park("pi@probe-host", Path("old-park.elf")))
+        restart.assert_not_called()
+        self.assertIn("writes no event stream", err.getvalue())
 
 
 class BenchImageTests(unittest.TestCase):

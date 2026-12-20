@@ -112,6 +112,7 @@ class Capture(NamedTuple):
     errors: list[str]
     info: dict[str, str]
     parked: bool
+    lost: list[str]
 
 
 def record(event: dict) -> Record:
@@ -161,7 +162,9 @@ def parse_capture(events: list[dict]) -> Capture:
                     done_count = int(device_events.fields(event, name)["cases"])
             except (KeyError, TypeError, ValueError) as e:
                 errors.append(f"event {number}: malformed {name}: {e}")
-    return Capture(records, done_count, errors, info, parked)
+    return Capture(
+        records, done_count, errors, info, parked, deluge_events.lost(events)
+    )
 
 
 def last_line(events: list[dict]) -> str | None:
@@ -200,7 +203,7 @@ def render_table(records: list[Record]) -> str:
 
 def problems(cap: Capture) -> list[str]:
     """Why the capture is not a complete run; empty when it is."""
-    found = list(cap.errors)
+    found = list(cap.errors) + cap.lost
     if cap.done_count is None:
         found.append("no BENCH-DONE event: the run did not finish")
     elif cap.done_count != len(cap.records):
@@ -305,7 +308,11 @@ def run_probe(args: argparse.Namespace) -> tuple[int, list[dict]]:
     except (json.JSONDecodeError, AttributeError):
         events = []
         if proc.returncode in (0, 1, 2):
-            print("dsp_bench: the probe script printed no JSON result", file=sys.stderr)
+            print(
+                f"dsp_bench: the probe script exited {proc.returncode} with no JSON result: "
+                f"{proc.stderr.strip()[-500:]}",
+                file=sys.stderr,
+            )
             return EXIT_PROBE, events
     if proc.returncode not in (0, 1, 2):
         print(
@@ -341,7 +348,11 @@ def main(argv: list[str] | None = None) -> int:
 
     out = Path(args.out)
     if args.from_capture:
-        events = deluge_events.read_events(args.from_capture)
+        try:
+            events = deluge_events.read_events(args.from_capture)
+        except (OSError, ValueError) as exc:
+            print(f"dsp_bench: {exc}", file=sys.stderr)
+            return EXIT_INCOMPLETE
         probe = "capture"
     else:
         try:
@@ -354,13 +365,15 @@ def main(argv: list[str] | None = None) -> int:
         except (rig_lock.RigBusy, rig_lock.RigLockError) as exc:
             print(f"dsp_bench: {exc}", file=sys.stderr)
             return rig_lock.EXIT_BUSY
+        probe = "jlink"
+        # Kept even from a failed probe run, for what the device said before it failed.
+        if events or code in (0, 1, 2):
+            out.mkdir(parents=True, exist_ok=True)
+            saved = out / f"{today()}-{git_sha()}.events.jsonl"
+            deluge_events.write_events(saved, events)
+            print(f"dsp_bench: the events are in {saved}", file=sys.stderr)
         if code not in (0, 1, 2):
             return code
-        probe = "jlink"
-        out.mkdir(parents=True, exist_ok=True)
-        saved = out / f"{today()}-{git_sha()}.events.jsonl"
-        deluge_events.write_events(saved, events)
-        print(f"dsp_bench: the events are in {saved}", file=sys.stderr)
 
     cap = parse_capture(events)
     found = problems(cap)

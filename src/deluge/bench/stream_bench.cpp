@@ -53,7 +53,7 @@ using runtime::appLoop;
 /// The stream bench's events, which tools/stream_bench.py and tools/audio_timing.py read (tools/device_events.py).
 using sb_log = deluge::log::Channel<"stream_bench", deluge::log::Level::Info>;
 
-/// @p v as a 32-bit field: every count and time the bench reports fits one, as the text lines it replaced did.
+/// @p v as a 32-bit field: every count and time the bench reports fits 32 bits.
 constexpr uint32_t u32(auto v) {
 	return static_cast<uint32_t>(v);
 }

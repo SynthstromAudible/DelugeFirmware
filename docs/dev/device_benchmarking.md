@@ -253,13 +253,17 @@ For a profile, the PTM trace:
 
 ```sh
 tools/deluge_trace/deluge_trace.py run --elf IMAGE.elf --text --profile \
-    --until 'STREAM-BENCH-LOADSTEP phase=begin' --focus 'LoadSongUI::'
+    --until 'TRACE-STOP' --focus 'LoadSongUI::'
 tools/deluge_trace/deluge_trace.py profile RUN_DIR --elf IMAGE.elf --focus REGEX
 ```
 
+with a temporary `D_PRINTLN("TRACE-STOP")` where the trace should end. The capture reads the stream undecoded on the
+Pi, so `--until` and `--fail-on` match the text a text record, a Rust log record or a panic carries; a site carries
+only its arguments, so no pattern matches one (the bench's own events among them).
+
 It stops the rig's JLinkRemoteServer for the capture, which opens the probe on the Pi and reads no RTT while the
 server runs, and starts it again afterwards.
-It traces until the RTT line matches and keeps the newest part of the trace, then reports self and
+It traces until the RTT text matches and keeps the newest part of the trace, then reports self and
 inclusive cycles per function and, under `--focus`, the time by direct callee. Self times are exact
 for what the trace saw. Call stacks are rebuilt from the trace's calls and returns, so they need a
 trace that keeps sync: while audio plays, its tight loops overflow the trace port, and the report

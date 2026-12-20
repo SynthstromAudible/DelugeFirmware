@@ -75,8 +75,7 @@ TIERS = ("interaction", "storage", "audio")
 
 SCANS = ("resident", "ptr", "free", "evict")
 # A text line (or Rust log message) from elsewhere in the firmware, `TAG key=value ...` with TAG in capitals and
-# dashes (SD-PHASE, LOADER-OPEN): every occurrence's numeric values are kept by tag. These become sites with named
-# fields as the firmware's text logging does (the logging program's L3 and L5b).
+# dashes (SD-PHASE, LOADER-OPEN): every occurrence's numeric values are kept by tag.
 LOG_RE = re.compile(
     r"(?<![\w-])(?P<tag>[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+) (?P<rest>\w+=\S+(?: \w+=\S+)*)"
 )
@@ -147,9 +146,18 @@ def parse_capture(events: list[dict]) -> dict:
         ).setdefault(tag, []).append(fields)
         run["logs"].setdefault(tag, []).append(fields)
 
+    run["lost"] = deluge_events.lost(events)
     for event in events:
         name = deluge_events.event_name(event)
         f = event.get("fields", {}) if event.get("kind") == "log" else {}
+        if event.get("kind") != "log":
+            # Only the bench's own events end a run of LOADPHASE events: a Rust record or a heartbeat between them is
+            # not a new load.
+            if event.get("kind") in ("text", "rust-log") and (
+                m := LOG_RE.search(event.get("text", ""))
+            ):
+                keep(m["tag"], numeric_fields(m["rest"]))
+            continue
         if name == "STREAM-BENCH-LOADPHASE":
             # A run of LOADPHASE events is one load's phases.
             if not previous_was_loadphase:
@@ -215,10 +223,6 @@ def parse_capture(events: list[dict]) -> dict:
             phase(f["phase"]).setdefault("lines", {})[tag] = numbers(f)
         elif name and "-" in name and not name.startswith("STREAM-BENCH-") and f:
             keep(name, numbers(f))
-        elif event.get("kind") in ("text", "rust-log") and (
-            m := LOG_RE.search(event.get("text", ""))
-        ):
-            keep(m["tag"], numeric_fields(m["rest"]))
     return run
 
 
@@ -328,7 +332,7 @@ def render(run: dict) -> str:
 
 def problems(run: dict) -> list[str]:
     """Why the capture is incomplete, if it is."""
-    found = []
+    found = list(run.get("lost", []))
     if run["done"] is None:
         found.append("no STREAM-BENCH-DONE event")
     for name in PHASES:
@@ -380,7 +384,11 @@ def run_probe(args: argparse.Namespace) -> tuple[int, list[dict]]:
     try:
         events = list(json.loads(proc.stdout).get("events", []))
     except (json.JSONDecodeError, AttributeError):
-        print(f"stream_bench: no JSON result from: {shlex.join(cmd)}", file=sys.stderr)
+        print(
+            f"stream_bench: exit {proc.returncode} and no JSON result from: {shlex.join(cmd)}: "
+            f"{proc.stderr.strip()[-500:]}",
+            file=sys.stderr,
+        )
         return EXIT_PROBE, []
     if proc.returncode not in (0, 1, 2):
         print(
@@ -415,7 +423,11 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.from_capture:
-        events = deluge_events.read_events(args.from_capture)
+        try:
+            events = deluge_events.read_events(args.from_capture)
+        except (OSError, ValueError) as exc:
+            print(f"stream_bench: {exc}", file=sys.stderr)
+            return EXIT_INCOMPLETE
     else:
         try:
             with rig_lock.hold(
@@ -427,14 +439,17 @@ def main(argv: list[str] | None = None) -> int:
         except (rig_lock.RigBusy, rig_lock.RigLockError) as exc:
             print(f"stream_bench: {exc}", file=sys.stderr)
             return rig_lock.EXIT_BUSY
-        if code == EXIT_PROBE:
+        if code == EXIT_PROBE and not events:
             return code
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"stream-{today()}-{git_sha()}"
     if not args.from_capture:
+        # Kept even from a failed probe run, for what the device said before it failed.
         deluge_events.write_events(stem.with_suffix(".events.jsonl"), events)
+        if code == EXIT_PROBE:
+            return code
 
     run = parse_capture(events)
     found = problems(run)

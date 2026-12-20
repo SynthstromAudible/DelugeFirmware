@@ -102,6 +102,19 @@ def parked_in(out: str) -> bool:
 def park(host: str, elf: Path, tries: int = 3) -> bool:
     """Boots the park image, which leaves the panel dark; retries a dropped connection or a run that
     ended without the device's parked line."""
+    # Imported here: the PTM trace tool imports this module from its own directory, where `deluge_trace` names its
+    # script, not the package deluge_jlink imports from.
+    import deluge_events
+    import deluge_jlink
+
+    # dsp_bench reads the parked event from the event stream; an image from before the stream parks unseen.
+    if not deluge_events.streams_events(elf, deluge_jlink.DEFAULT_NM):
+        print(
+            f"rig: {elf} writes no event stream, so its parking cannot be seen: replace it with any DSP-bench image "
+            "built since the stream (tools/bench_image.py --no-bench --define DELUGE_DSP_BENCH=ON)",
+            file=sys.stderr,
+        )
+        return False
     for attempt in range(tries):
         if not restart(host):
             time.sleep(10)

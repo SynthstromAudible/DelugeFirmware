@@ -2386,7 +2386,7 @@ contains no bench code beyond the hook, which returns false, and a host never ca
 A bench image ends parked and dark; it never starts the app. When the hook
 returns true, the BSP skips `deluge_app_init()`, waits for the PIC handshake,
 turns off every pad, sidebar pad, button LED and gold-knob ring, clears the OLED
-and sends it DISPLAY OFF, prints `bench: parked, pads/LEDs/OLED off`, and parks.
+and sends it DISPLAY OFF, logs `BENCH-PARKED pads, LEDs and OLED off`, and parks.
 The PIC and the OLED controller keep their state across a CPU reset, so without
 this they would show whatever the previous boot left for as long as the device
 stays powered.
@@ -2523,21 +2523,22 @@ call into the component's `render_block` (`advance` for the duck), and, for
 every block, as the voice and the sidechain do. That glue costs about the same in every block, so it adds roughly
 constant / n to `cps` and inflates the small-n rows most.
 
-**The lines.** Each measurement is one RTT line:
+**The events.** Each measurement is one `BENCH` event (a log site on the `bench`
+channel; `tools/device_events.py` lists the fields the tools read):
 
 ```
-BENCH case=<name> n=<block> [lanes=<N>] k=<blocks> cycles=<u32> cps=<x.xx> l1d_refill=<u32> inst=<u32> dc_stall=<u32> issue_empty=<u32> neon=<u32>
+BENCH case={case} n={n} [lanes={lanes}] k={k} cycles={cycles} l1d_refill={l1d_refill} inst={inst} dc_stall={dc_stall} issue_empty={issue_empty} neon={neon}
 ```
 
-ending with `BENCH-DONE cases=<count>`, which counts every `BENCH` line before it
-(the calibration lines included). `BENCH-INFO <key>=<value>` lines before the
+ending with `BENCH-DONE cases={cases}`, which counts every `BENCH` event before it
+(the calibration's included). `BENCH-INFO key={key} value={value}` events before the
 cases are metadata and are not counted. The fields:
 
 | Field | Meaning |
 | --- | --- |
 | `cycles` | CPU cycles over the K timed blocks (PMCCNTR, undivided, 32 bits) |
-| `lanes` | the case's lane count N, printed only when N > 1, so a mono line has no `lanes=` |
-| `cps` | cycles per channel-sample, cycles / (K * n * N), two decimals, rounded half up |
+| `case` | the case's name, at most 48 bytes |
+| `lanes` | the case's lane count N, present only when N > 1, so a mono case's event has no `lanes` |
 | `l1d_refill` | L1 data cache refills (event 0x03) |
 | `inst` | instructions through the renaming stage (0x68; includes a few renamed down a mispredicted path) |
 | `dc_stall` | cycles stalled on a data cache dependency (0x61) |
@@ -2546,7 +2547,8 @@ cases are metadata and are not counted. The fields:
 
 The events are the Cortex-A9 PMU's (Cortex-A9 TRM, DDI 0388I, Tables 11.5 and
 11.6), one counter each, so they count together without multiplexing. The table
-`dsp_bench.py` writes shows `cps` as printed and the event counts per channel-sample,
+`dsp_bench.py` writes shows `cps`, cycles per channel-sample (cycles / (K * n * N), two
+decimals, rounded half up, computed on the host), and the event counts per channel-sample,
 with `n` shown as `<n>x<N>` for a case of N lanes.
 
 **Sanity.** `calibration_loop` runs a loop of known length, so its `inst` lies in

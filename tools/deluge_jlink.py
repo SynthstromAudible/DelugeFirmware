@@ -40,6 +40,7 @@ and, its own:
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import re
@@ -651,6 +652,15 @@ def run(args: argparse.Namespace) -> int:
             res.probe_log.append(
                 "deluge_jlink: --save-stream: the image writes text, not an event stream"
             )
+        if not decoding and (
+            args.until_event or args.fail_on_event or args.save_events
+        ):
+            res.probe_log.append(
+                "deluge_jlink: the image writes text, not an event stream: --until-event, --fail-on-event and "
+                "--save-events see no events"
+            )
+        # A character split across two reads is decoded whole.
+        utf8 = codecs.getincrementaldecoder("utf-8")("replace")
         buf = ""
         while time.time() < deadline and len(res.rtt) < args.max_lines:
             try:
@@ -675,7 +685,7 @@ def run(args: argparse.Namespace) -> int:
                 else:
                     rtt = sock
                 continue
-            buf += chunk.decode("utf-8", "replace")
+            buf += utf8.decode(chunk)
             while "\n" in buf:
                 line, buf = buf.split("\n", 1)
                 line = line.rstrip("\r")
@@ -686,6 +696,8 @@ def run(args: argparse.Namespace) -> int:
                     try:
                         event = json.loads(line)
                     except ValueError:
+                        event = None
+                    if not isinstance(event, dict):
                         # The decoder writes one object per line; anything else is kept as a text event.
                         event = {"kind": "text", "text": line, "display": line}
                     res.events.append(event)
@@ -694,6 +706,9 @@ def run(args: argparse.Namespace) -> int:
                 elif RTT_NOISE.match(line):
                     res.probe_log.append(line)
                     continue
+                else:
+                    # A text image's lines are text events, as the decoder gives the stream's text.
+                    res.events.append({"kind": "text", "text": line, "display": line})
                 if line is not None:
                     res.rtt.append(line)
                     if not args.quiet:

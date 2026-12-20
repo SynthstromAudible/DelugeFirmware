@@ -216,6 +216,28 @@ class EventsTest(unittest.TestCase):
             deluge_events.write_events(path, events)
             self.assertEqual(deluge_events.read_events(path), events)
 
+    def test_a_capture_line_that_is_no_json_event_is_refused_by_its_number(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "old.txt"
+            path.write_text('{"kind": "text", "text": "x"}\nBENCH case=a n=1\n')
+            with self.assertRaisesRegex(ValueError, "line 2: not a JSON event"):
+                deluge_events.read_events(path)
+
+    def test_drops_and_resyncs_are_what_the_stream_lost(self):
+        events = [
+            {"t": 1.5, "kind": "drop", "count": 3},
+            {"t": 2.0, "kind": "log", "event": "MEM"},
+            {"t": 2.5, "kind": "resync", "bytes": 7},
+        ]
+        self.assertEqual(
+            deluge_events.lost(events),
+            [
+                "the device dropped 3 event(s) at 1.5 s",
+                "the decoder skipped 7 unframed byte(s) at 2.5 s",
+            ],
+        )
+        self.assertEqual(deluge_events.lost(events[1:2]), [])
+
     def test_a_json_link_runs_the_decoder_with_json(self):
         with (
             mock.patch.object(deluge_events.subprocess, "Popen") as popen,

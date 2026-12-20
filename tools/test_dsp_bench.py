@@ -379,6 +379,23 @@ class CaptureCliTests(unittest.TestCase):
         self.assertTrue(md.read_text().startswith(HEADER))
         self.assertEqual(len(list(self.out.iterdir())), 2)
 
+    def test_a_capture_that_is_no_event_stream_exits_2(self):
+        old = self.out.parent / "old.txt"
+        old.write_text("BENCH case=gain n=16 k=1 cycles=1\n")
+        code, _, err = run_main("--from-capture", str(old), "--out", str(self.out))
+        self.assertEqual(code, 2)
+        self.assertIn("line 1: not a JSON event", err)
+        self.assertFalse(self.out.exists())
+
+    def test_a_capture_that_lost_events_exits_2(self):
+        capture = self.out.parent / "lost.events.jsonl"
+        lost = events(COMPLETE)
+        lost.insert(2, {"t": 1.0, "kind": "drop", "count": 1})
+        deluge_events.write_events(capture, lost)
+        code, _, err = run_main("--from-capture", str(capture), "--out", str(self.out))
+        self.assertEqual(code, 2)
+        self.assertIn("the device dropped 1 event(s)", err)
+
     def test_truncated_exits_2_and_writes_nothing(self):
         code, _, err = run_main(
             "--from-capture", str(TRUNCATED), "--out", str(self.out)
@@ -516,6 +533,27 @@ class RunPathTests(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("no probe", err)
         self.assertFalse(self.out.exists())
+
+    def test_a_failed_probe_s_events_are_kept(self):
+        with mock.patch.object(
+            dsp_bench.subprocess,
+            "run",
+            return_value=self.completed(events(TRUNCATED), 5),
+        ):
+            code, _, _ = run_main("--out", str(self.out))
+        self.assertEqual(code, 3)
+        saved = self.out / "2026-10-08-abc1234.events.jsonl"
+        self.assertEqual(deluge_events.read_events(saved), events(TRUNCATED))
+
+    def test_no_json_result_names_the_exit_code(self):
+        proc = subprocess.CompletedProcess(
+            args=[], returncode=2, stdout="", stderr="gdb went away"
+        )
+        with mock.patch.object(dsp_bench.subprocess, "run", return_value=proc):
+            code, _, err = run_main("--out", str(self.out))
+        self.assertEqual(code, 3)
+        self.assertIn("exited 2", err)
+        self.assertIn("gdb went away", err)
 
     def test_probe_usage_error_exits_3_not_the_sanity_code(self):
         proc = subprocess.CompletedProcess(
