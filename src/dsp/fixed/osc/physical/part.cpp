@@ -274,13 +274,10 @@ template <bool kInput>
 			    || saved.bandwidth != effective_bandwidth) {
 				const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
 				                                         Argon<float>::Load(&saved.ratios[4])};
-				// The recurrence's sin ω, worked out again from the cached ratios.
+				// The recurrence's sin ω is worked out again from the cached ratios.
 				// It isn't cached, which keeps the cache small.
-				const float half_angle = modal_internal::modal_half_angle(increment);
-				const std::array<Argon<float>, 2> sine{modal_internal::modal_sine(ratios[0], half_angle),
-				                                       modal_internal::modal_sine(ratios[1], half_angle)};
 				std::array<Argon<float>, 2> weights = modal_internal::modal_input_coeffs(
-				    family, ratios, sine, effective_structure, effective_position, effective_bandwidth);
+				    family, ratios, increment, effective_structure, effective_position, effective_bandwidth);
 				for (size_t h = 0; h < 2; h++) {
 					weights[h].StoreTo(&saved.b[4 * h]);
 				}

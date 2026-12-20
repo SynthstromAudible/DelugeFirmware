@@ -410,11 +410,13 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 	return b;
 }
 
-/// The modes' input coefficients for @p family at @p structure, @p increment being the fundamental's phase increment.
-/// It works out the ratios and sin ω first.
-[[gnu::always_inline]] inline std::array<Argon<float>, 2>
-modal_input_coeffs(Resonator family, uint32_t increment, float structure, float position, float bandwidth) {
-	const std::array<Argon<float>, 2> ratios = modal_ratios(family, structure);
+/// The modes' input coefficients for @p family at @p structure, its modes at @p ratios (modal_ratios() there) and
+/// @p increment being the fundamental's phase increment. It works out sin ω first, by modal_sine(), for when the
+/// weights are redone without the recurrence.
+[[gnu::always_inline]] inline std::array<Argon<float>, 2> modal_input_coeffs(Resonator family,
+                                                                             const std::array<Argon<float>, 2>& ratios,
+                                                                             uint32_t increment, float structure,
+                                                                             float position, float bandwidth) {
 	const float half_angle = modal_half_angle(increment);
 	return modal_input_coeffs(family, ratios, {modal_sine(ratios[0], half_angle), modal_sine(ratios[1], half_angle)},
 	                          structure, position, bandwidth);

@@ -330,11 +330,12 @@ describe physical_modal(
 	        "works out the same mode weights when only they're redone as when everything is", _ {
 		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
 		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
+			        const std::array<Argon<float>, 2> ratios = engine::modal_internal::modal_ratios(family, 0.5f);
 			        for (const float position : {0.f, 0.2f, 0.5f}) {
 				        const engine::ModalCoeffs all =
-				            engine::modal_coeffs<true>(family, increment, 0.5f, 0.5f, position, 4.f);
+				            engine::modal_coeffs<true>(family, ratios, increment, 0.5f, 0.5f, position, 4.f);
 				        const std::array<Argon<float>, 2> weights =
-				            engine::modal_internal::modal_input_coeffs(family, increment, 0.5f, position, 4.f);
+				            engine::modal_internal::modal_input_coeffs(family, ratios, increment, 0.5f, position, 4.f);
 				        for (size_t h = 0; h < 2; h++) {
 					        std::array<float, 4> expected{};
 					        std::array<float, 4> got{};
