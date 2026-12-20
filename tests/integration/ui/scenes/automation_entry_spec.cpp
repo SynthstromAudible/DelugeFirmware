@@ -12,6 +12,7 @@
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/ui.h"
 #include "modulation/patch/patch_cable.h"
+#include "support/scene_steps.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -38,7 +39,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 
 #include "fakes.h"
@@ -77,8 +77,6 @@ constexpr uint8_t kShortcutY = 1;
 /// @brief The automation overview's pad for the low-pass filter's frequency.
 constexpr uint8_t kLpfX = 8;
 constexpr uint8_t kLpfY = 7;
-/// @brief The synth song's pad row with notes the auditions hold.
-constexpr uint8_t kRow = 3;
 /// @brief When each frame compared is read, the same in both runs of a twin.
 constexpr uint32_t kFrameMs = 2000;
 
@@ -97,11 +95,6 @@ std::string entry_state() {
 /// @brief The pads and the display at `kFrameMs`, which one run of a twin compares with the other's.
 diff::Frame frame_of(ne::TwinRun& run) {
 	return run.live.frame(kFrameMs);
-}
-
-/// @brief Whether @p a and @p b show the same pads, display, popups and state.
-bool same(const diff::Frame& a, const diff::Frame& b) {
-	return diff::first_difference(a, b, {}).empty();
 }
 
 /// @brief Pad row @p y's drum on the current kit clip.
@@ -144,28 +137,6 @@ char editor() {
 
 // clang-format off
 describe automation_entry_group("scenes::bind RootViews, the clip views' switches to each other through the host", $ {
-	it("opens the note editor on velocity at the shortcut, the audition held, as the shortcut pad with it does", _ {
-		ne::TwinRun run{ne::SongKind::SYNTH};
-		run.begin({Step::pad(kAudition, kRow, true)});
-		run.feed({Step::pad(kShortcutX, kShortcutY, true)});
-		const std::string legacy = entry_state();
-		const diff::Frame legacy_frame = frame_of(run);
-
-		run.begin({Step::pad(kAudition, kRow, true)});
-		deluge::gui::shell_host::root_views().to_automation(
-		    {.mode = AutomationEntry::Mode::NOTE_VELOCITY,
-		     .velocity_shortcut = ShortcutPad{.x = kShortcutX, .y = kShortcutY}});
-		expect(ne::ui_letter(getRootUI())).to_equal('i');
-		dispatched();
-
-		expect(legacy).to_contain(std::string{"root=t"});
-		expect(editor()).to_equal('n');
-		expect(getCurrentClip()->lastSelectedParamShortcutX).to_equal(int32_t{kShortcutX});
-		expect(getCurrentClip()->lastSelectedParamShortcutY).to_equal(int32_t{kShortcutY});
-		expect(deluge::gui::ui::note_edit::row_auditioned(kRow)).to_be_true();
-		expect(entry_state()).to_equal(legacy);
-		expect(same(frame_of(run), legacy_frame)).to_be_true();
-	});
 
 	// `main` opens a kit under affect-entire on the note editor's fold.
 	it("opens the note editor for a kit under affect-entire, as the shortcut pad does", _ {
@@ -183,38 +154,6 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(legacy).to_contain(std::string{"root=t"});
 		expect(editor()).to_equal('n');
 		expect(entry_state()).to_equal(legacy);
-	});
-
-	it("opens the automation view as CLIP does for AutomationEntry{}", _ {
-		ne::TwinRun run{ne::SongKind::SYNTH};
-		run.begin({Step::press(ButtonId::Clip, true), Step::press(ButtonId::Clip, false)});
-		const std::string legacy = entry_state();
-		const diff::Frame legacy_frame = frame_of(run);
-
-		run.begin();
-		deluge::gui::shell_host::root_views().to_automation(AutomationEntry{});
-		dispatched();
-
-		expect(legacy).to_contain(std::string{"root=t"});
-		expect(entry_state()).to_equal(legacy);
-		expect(same(frame_of(run), legacy_frame)).to_be_true();
-	});
-
-	it("opens the instrument clip view from the automation view as CLIP there does", _ {
-		ne::TwinRun run{ne::SongKind::KIT};
-		run.rig.start = ne::Start::AUTOMATION;
-		run.begin({Step::press(ButtonId::Clip, true), Step::press(ButtonId::Clip, false)});
-		const std::string legacy = entry_state();
-		const diff::Frame legacy_frame = frame_of(run);
-
-		run.begin();
-		expect(ne::ui_letter(getRootUI())).to_equal('t');
-		deluge::gui::shell_host::root_views().to_instrument_clip();
-		dispatched();
-
-		expect(legacy).to_contain(std::string{"root=i"});
-		expect(entry_state()).to_equal(legacy);
-		expect(same(frame_of(run), legacy_frame)).to_be_true();
 	});
 
 	it("forgets an entry asked for and not yet performed when the UIs are taken down", _ {

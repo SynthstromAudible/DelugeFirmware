@@ -23,7 +23,7 @@
 #include <array>
 #include <string>
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 #include "upstream_5459/main_editor.h"
 
 #include "cppspec.hpp"
@@ -61,7 +61,7 @@ describe upstream_5459_save_reopen("scenes/automation #5459's row for automation
 		run.feed(Steps{}.tap(ButtonId::Clip));
 		run.settle(1000);
 		const bool opened_overview = automation_is(getRootUI()) && on_overview();
-		run.feed(deluge::ui::test::automation_ledger::editor(K::SYNTH));
+		run.feed(deluge::ui::test::automation_steps::editor(K::SYNTH));
 		run.feed(Steps{}.down(0, 1).down(15, 6).up(15, 6).up(0, 1));
 		run.feed(Steps{}.pad(4, 7));
 		run.settle();

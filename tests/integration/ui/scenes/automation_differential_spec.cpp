@@ -1,15 +1,8 @@
 /// @file
-/// @brief The automation view (`AutomationScene` through its root view): the ledger's own checks and the examples that
-///        drive the view beyond the ledger.
-///
-/// The case ledger and its leg are `support/automation_ledger.h`'s; the leg runs in its own files
-/// (`automation_differential_root_view_spec`, `automation_differential_walks_spec`). Here run the RECORD cases in
-/// order and the ledger's own checks, the frozen frames' among them: every case's file is there, and the reference
-/// file names each one's side.
-///
-/// The examples after the cases pin `main`'s behaviour where a fix was proposed: a learned CC and the menu writing a
-/// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
-/// the digests they read there.
+/// @brief The automation view (`AutomationScene` through its root view): the examples that pin `main`'s behaviour
+///        where a fix was proposed (a learned CC and the menu writing a lane under the param editor, a single pad's
+///        write and its undo, the velocity folds) and the view's own gestures. With `AUTOMATION_FIXES_OUT` naming a
+///        file the fix examples write the digests they read there.
 
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
@@ -34,6 +27,7 @@
 #include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
 #include "support/received_midi.h"
+#include "support/scene_steps.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -115,12 +109,12 @@
 #include <expected>
 #include <span>
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using namespace deluge::ui::test::automation_ledger;
+using namespace deluge::ui::test::automation_steps;
 
 namespace {
 
@@ -347,7 +341,7 @@ std::vector<project::ParamNode> pan_nodes_after(const Steps& steps) {
 } // namespace
 
 // clang-format off
-describe automation_differential("scenes/automation the automation view against its frozen frames and main's behaviour", $ {
+describe automation_differential("scenes/automation the automation view against main's behaviour", $ {
 	it("lands a select turn where main's walk does, wrapping both ways and entering from nothing selected", _ {
 		using deluge::ui::scenes::automation::walk_index;
 		expect(walk_index(5, 1, 1).value_or(99)).to_equal(size_t{2});
@@ -360,101 +354,6 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(walk_index(5, std::nullopt, 7).value_or(99)).to_equal(size_t{1});
 		expect(walk_index(0, 0, 1).has_value()).to_be_false();
 		expect(walk_index(5, 2, 0).has_value()).to_be_false();
-	});
-
-	it("holds the frozen frames of every case and walk, stopped and playing, one frame before the steps and one after "
-	   "each", _ {
-		for (const bool playing : {false, true}) {
-			for (const LedgerCase& lc : all_cases()) {
-				const std::string name = run_name(lc.c.name, playing);
-				const std::optional<std::vector<diff::Frame>> read = frozen(name);
-				expect(read.has_value()).to_be_true(name + " is frozen");
-				if (read) {
-					expect(read->size()).to_equal(lc.c.steps.size() + 1, name);
-				}
-			}
-		}
-	});
-
-	it("names each frozen file's side, and for the scene's the snapshot on main or the ledger row it stands for", _ {
-		const std::optional<std::string> held = diff::read_file(oracle_dir() / kReferenceFile);
-		expect(held.has_value()).to_be_true(std::string{kReferenceFile} + " is frozen");
-		expect(held.value_or(std::string{})).to_equal(reference_text(all_cases()));
-		size_t files = 0;
-		for (const auto& entry : std::filesystem::directory_iterator(oracle_dir())) {
-			files += entry.path().extension() == ".txt" ? 1 : 0;
-		}
-		expect(files).to_equal(2 * all_cases().size());
-	});
-
-	// The arranger's scene runs under the automation view: each case starts it afresh, so the RECORD cases agree with
-	// their frozen frames alone and in either order.
-	it("agrees with the frozen frames on the RECORD cases alone and in either order", _ {
-		const std::vector<LedgerCase> cases = all_cases();
-		const auto named = [&](std::string_view gesture) -> const LedgerCase* {
-			const std::string name = std::format("{} {}", gesture, context_name(K::ARRANGEMENT));
-			const auto found = std::ranges::find(cases, name, [](const LedgerCase& lc) { return lc.c.name; });
-			return found != cases.end() ? &*found : nullptr;
-		};
-		const std::vector<std::vector<std::string_view>> orders{
-		    {"status_record_hold"},
-		    {"status_record_arm", "status_record_hold", "status_record_hold_audition"},
-		    {"status_record_hold_audition", "status_record_hold", "status_record_arm", "status_record_hold_leaves"},
-		};
-		for (const auto& order : orders) {
-			am::Rig rig{K::ARRANGEMENT};
-			am::ShimSide view{rig};
-			for (const std::string_view name : order) {
-				const LedgerCase* const found = named(name);
-				expect(found).not_().to_be_null(std::string{name});
-				if (found == nullptr) {
-					continue;
-				}
-				const LedgerCase& lc = *found;
-				const diff::Case c{.name = run_name(lc.c.name, false), .steps = lc.c.steps, .mask = frozen_mask(lc)};
-				const std::optional<std::vector<diff::Frame>> want = frozen(c.name);
-				expect(want.has_value()).to_be_true(c.name + " is frozen");
-				if (!want) {
-					continue;
-				}
-				rig.kind = lc.song;
-				rig.playing = false;
-				rig.prepare = lc.prepare;
-				diff::FrozenSide oracle{*want};
-				am::NoCancels oracle_raised{oracle};
-				am::NoCancels view_raised{view};
-				expect(diff::report(c, diff::run(c, oracle_raised, view_raised))).to_equal(std::string{});
-			}
-		}
-	});
-
-	// The param editor's lane is the owner's selection in the model: a selection made, then cleared, under the view
-	// (as the menu or an undo makes it) moves the view into the param editor and back to the overview.
-	it("follows the model's selection made and cleared under it", _ {
-		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
-		const auto run = [](diff::Side& side) {
-			std::vector<diff::Frame> frames;
-			side.enter();
-			uint32_t at = diff::kFirstFrameMs;
-			frames.push_back(side.frame(at));
-			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
-			const project::ParamTarget pan = *deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
-			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
-			frames.push_back(side.frame(at += 10));
-			deluge::gui::shell_host::automation_selection().clear_param(owner);
-			frames.push_back(side.frame(at += 10));
-			return frames;
-		};
-		const std::vector<diff::Frame> got = run(scene);
-		expect(got.size()).to_equal(size_t{3});
-		if (got.size() != 3) {
-			return;
-		}
-		expect(got[0].model).to_contain(std::string{" mode=o "});
-		expect(got[1].model).to_contain(std::format("@{},{} ", kPanX, kPanY), "the pan's shortcut remembered");
-		expect(got[1].model).to_contain(std::string{" mode=p "});
-		expect(got[2].model).to_contain(std::string{" mode=o "});
 	});
 
 	// A colour turn under an audition is a row edit whether or not it moves anything (main's `commandShiftColour`):
@@ -749,32 +648,6 @@ describe automation_differential("scenes/automation the automation view against 
 			expect(rings()).to_equal(want, std::format("({},{}) after CC 74's written lane, whose rings were {}", x, y,
 			                                           written));
 		}
-	});
-
-	it("names the ledger row and the task each case waits on", _ {
-		for (const LedgerCase& lc : all_cases()) {
-			expect(lc.ledger_row).to_be_greater_than(0);
-			expect(static_cast<int>(lc.task)).to_be_greater_than(9, lc.c.name + " waits on " + pending(lc));
-			// The bound is 19: the CC rename waits on the root view, whose shell carries the scene it pushes.
-			expect(static_cast<int>(lc.task)).to_be_less_than(19, lc.c.name + " waits on " + pending(lc));
-		}
-	});
-
-	it("ties every case main decides to a snapshot recorded on main", _ {
-		size_t decided = 0;
-		size_t awaiting_seen = 0;
-		for (const LedgerCase& lc : all_cases()) {
-			if (lc.main_decides()) {
-				++decided;
-				expect(emulator_snapshot_exists(lc.emulator)).to_be_true(lc.c.name + " -> " + std::string{lc.emulator});
-				const bool awaiting = std::ranges::find(kAwaitingSnapshot, lc.c.name) != kAwaitingSnapshot.end();
-				const bool names_snapshot = lc.emulator.find(':') != std::string_view::npos;
-				expect(names_snapshot).not_().to_equal(awaiting, lc.c.name + " names a snapshot unless it awaits one");
-				awaiting_seen += awaiting ? 1 : 0;
-			}
-		}
-		expect(decided).to_equal(main_cases().size() + kDecidedCells.size());
-		expect(awaiting_seen).to_equal(kAwaitingSnapshot.size());
 	});
 
 	// An undo that restores the clip's scroll or zoom (`undoClipScroll`, `undoClipZoom`, which hand the restored

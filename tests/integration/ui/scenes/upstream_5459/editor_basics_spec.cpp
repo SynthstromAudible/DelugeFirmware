@@ -27,7 +27,7 @@
 #include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/automation_facts.h"
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 #include "upstream_5459/main_editor.h"
 
 #include "cppspec.hpp"
@@ -40,7 +40,7 @@ namespace {
 /// @brief The synth's editor on the low-pass filter, as `main`'s `ParamEditor` opens it.
 void on_lpf(RootRun& run, K k = K::SYNTH, int32_t length = 192) {
 	main_clip(length);
-	run.feed(deluge::ui::test::automation_ledger::editor(k));
+	run.feed(deluge::ui::test::automation_steps::editor(k));
 	run.settle();
 }
 
@@ -476,7 +476,7 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 	it("TheArrangementsEditorEditsTheSongsParameters", _ {
 		RootRun run{K::ARRANGEMENT};
 		main_arrangement(24);
-		run.feed(deluge::ui::test::automation_ledger::editor(K::ARRANGEMENT));
+		run.feed(deluge::ui::test::automation_steps::editor(K::ARRANGEMENT));
 		run.settle();
 		run.feed(Steps{}.down(2, 5));
 		const std::string held = misrendered(run, {2});
@@ -493,7 +493,7 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 	it("ShiftingTheSongsAutomationWrapsRoundTheArrangement", _ {
 		RootRun run{K::ARRANGEMENT, false, arrangement_of_192};
 		main_arrangement();
-		run.feed(deluge::ui::test::automation_ledger::editor(K::ARRANGEMENT));
+		run.feed(deluge::ui::test::automation_steps::editor(K::ARRANGEMENT));
 		run.settle();
 		Steps pads;
 		for (uint8_t x = 0; x < 16; ++x) {

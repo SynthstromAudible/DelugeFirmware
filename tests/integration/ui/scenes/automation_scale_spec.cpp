@@ -37,12 +37,12 @@
 
 import deluge.music.core;
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using namespace deluge::ui::test::automation_ledger;
+using namespace deluge::ui::test::automation_steps;
 
 namespace {
 
