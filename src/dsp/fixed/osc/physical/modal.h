@@ -486,8 +486,7 @@ inline constexpr std::array<float, 3> kPitchDrop{0.f, 0.f, 0.2f};
 inline constexpr float kStretchEnergy = 5.48e-5f;
 
 /// The modes' input level. A mode takes in a pulse's area where a string takes its height, so struck by the same
-/// pulse the modes come out far louder: this brings them down to about the string's level. (Not kInput: the input
-/// templates' flag is named that, and would hide it)
+/// pulse the modes come out far louder: this brings them down to about the string's level
 inline constexpr float kInputLevel = 1.f / 32.f;
 
 /// sin and cos of @p x, 0 to π/2, by their Taylor series to x^9 / x^8 (relative error a few 1e-6 at π/2, far less
