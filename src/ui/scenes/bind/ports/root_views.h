@@ -90,7 +90,8 @@ public:
 	/// @brief Open the current clip's own menu (SELECT without shift), as `openMenu`'s site 5 does; the host tells the
 	///        scene when it has opened, which drops the scene's marker.
 	virtual void open_clip_menu() = 0;
-	/// @brief The SHIFT shortcut overview over the current clip (`renderClipShortcutsOverview`): each main pad the
+	/// @brief The SHIFT shortcut overview over the current clip (main's `SoundEditor::renderMainShortcutsOnly`,
+	/// `services::shortcut_overview`): each main pad the
 	///        colour of the menu shortcut it opens here, black where it opens nothing.
 	/// @param pads Filled, every pad.
 	virtual void clip_shortcut_overview(OverviewPads& pads) = 0;

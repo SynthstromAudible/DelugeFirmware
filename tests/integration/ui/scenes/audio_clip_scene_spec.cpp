@@ -608,7 +608,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().greyout_mask().cols).to_equal(0xFFFFFFFFu);
 		expect(audio_clip_scene().greyout_mask().rows).to_equal(0u);
 		expect(audio_clip_scene().greyout_changes_instantly()).to_be_true();
-		// The pads are the host's overview for this clip (`renderClipShortcutsOverview`'s colours), greyed.
+		// The pads are the host's overview for this clip (`clipShortcutsOverviewColours`), greyed.
 		Color colours[kDisplayHeight][kDisplayWidth]{};
 		deluge::gui::ui::clipShortcutsOverviewColours(colours);
 		int32_t lit = 0;

@@ -139,6 +139,8 @@ add_library(deluge_ui_scenes STATIC
     services/load_save_presenter.cpp
     services/edit_presenter.cpp
     services/output_type_leds.cpp
+    # The menu entry's pure decisions: a shortcut pad's press and the SHIFT overview. See `services/menu_entry.h`.
+    services/menu_entry.cpp
     # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
     session/session_scene.cpp
     session/present.cpp

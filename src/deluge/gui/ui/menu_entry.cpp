@@ -35,14 +35,12 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
-#include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
-#include "project/device_settings.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -52,9 +50,9 @@
 #include "ui/scenes/menu/nodes/dx_tables.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/scenes/menu/shortcut_overlay.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/menu_entry.h"
 #include "ui/shell/scene.h"
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
@@ -97,6 +95,7 @@ namespace deluge::gui::ui {
 namespace {
 
 namespace menu = deluge::ui::scenes::menu;
+namespace services = deluge::ui::scenes::services;
 
 /// @brief Resolve @p node to the stable node id `SceneId::arg` carries, or 0 for the context root.
 ///
@@ -387,37 +386,75 @@ void clipShortcutsOverviewColours(Color colours[kDisplayHeight][kDisplayWidth]) 
 	const menu::MenuContext ctx =
 	    resolveContext(getCurrentClip(), 0, /*performanceView=*/false,
 		               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, editKitAffectEntire());
-	const bool editingNothing = !ctx.resolved && !ctx.is_drum;
-	const bool askRelevance = ctx.root == menu::MenuContext::Root::Sound || ctx.root == menu::MenuContext::Root::Drum
-	                          || ctx.root == menu::MenuContext::Root::KitGlobalFx;
-	// The clip's affect-entire picks the table and what is asked; whether the menu edits the kit's own effects is the
-	// latch, as legacy's items ask `editingKitAffectEntire()` (`setupKitGlobalFXMenu`) and not the clip.
-	menu::MenuContext asked = ctx;
-	asked.is_kit_global_fx = ctx.is_kit && kitGlobalFxLatch;
-	const deluge::project::ShortcutsVersion version = menu::shortcuts_version(asked);
+	const services::ShortcutOverview overview = services::shortcut_overview(ctx, kitGlobalFxLatch);
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			colours[y][x] = editingNothing ? deluge::ui::gfx::colors::black
-			                               : menu::shortcut_colour(asked, version, static_cast<uint8_t>(x),
-			                                                       static_cast<uint8_t>(y), askRelevance);
+			colours[y][x] = overview[y][x];
 		}
 	}
 }
 
-void renderClipShortcutsOverview(Color image[][kDisplayWidth + kSideBarWidth],
-                                 uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
-	// Grey-out before the overlay, cancelling any fade in either direction.
-	PadLEDs::doGreyoutInstantly();
-	PadLEDs::sendOutSidebarColoursSoon();
-	Color colours[kDisplayHeight][kDisplayWidth]{};
-	clipShortcutsOverviewColours(colours);
-	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		for (int32_t x = 0; x < kDisplayWidth; x++) {
-			image[y][x] = colours[y][x];
-			occupancyMask[y][x] = 64;
-		}
+namespace {
+
+/// @brief The host's gate as the service's, value for value.
+services::ShortcutGate shortcutGateOf(ShortcutPadGate gate) {
+	switch (gate) {
+	case ShortcutPadGate::Forward:
+		return services::ShortcutGate::Forward;
+	case ShortcutPadGate::Swallow:
+		return services::ShortcutGate::Swallow;
+	case ShortcutPadGate::Shift:
+		return services::ShortcutGate::Shift;
+	case ShortcutPadGate::Audition:
+		return services::ShortcutGate::Audition;
 	}
+	return services::ShortcutGate::Forward;
 }
+
+/// @brief Where a shortcut press opens the menu: the clip it edits (none off a clip minder, where main reads the song
+///        view's table and `setup()` edits the song) and the root it opens from.
+struct ShortcutOpen {
+	Clip* clip = nullptr;
+	bool clip_minder = false;
+	bool performance_root = false;
+	bool session_root = false;
+};
+
+/// @brief The facts past the gate, for a press the gate takes: the clip, the context and the pad's shortcut.
+/// @param open Filled with where the press opens the menu.
+void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& open) {
+	Clip* const clip = getCurrentClip();
+	facts.has_clip = clip != nullptr;
+	if (clip == nullptr) {
+		return;
+	}
+	open.clip_minder = rootUIIsClipMinderScreen();
+	open.clip = open.clip_minder ? clip : nullptr;
+	open.performance_root = getRootUI() == &performanceView;
+	open.session_root = getRootUI() == &sessionView;
+	// With the guest open the press reads the latch as the last close and the presses since left it: a Settings menu
+	// over a kit's keyboard screen edits the kit's own effects only when a pad was played since then.
+	const menu::MenuContext ctx = resolveContext(open.clip, facts.x & 1, open.performance_root, !open.clip_minder,
+	                                             open.session_root, kitGlobalFxLatch);
+	facts.editing_nothing = !ctx.resolved && !ctx.is_drum;
+	if (facts.editing_nothing) {
+		return;
+	}
+	facts.coming_soon = menu::shortcut_coming_soon(ctx.root, facts.x, facts.y);
+	const menu::Node* const padNode =
+	    menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, facts.x, facts.y);
+	facts.has_pad_node = padNode != nullptr;
+	facts.menu_over_automation = getCurrentUI() == &shellHostUI && automation_is(getRootUI());
+	facts.pad_is_automation_item = padNode != nullptr && menu::is_automation_item(*padNode);
+	facts.pad_is_sequence_direction = padNode == &menu::nodes::sequence_direction;
+	facts.instrument_clip = clip->type == ClipType::INSTRUMENT;
+	facts.horizontal_menus =
+	    runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On;
+	facts.instrument_clip_root = instrumentClipIs(getRootUI());
+	facts.auditioned_rows = deluge::gui::ui::note_edit::auditioned_count();
+}
+
+} // namespace
 
 ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	// Legacy's first statement, ahead of every exit below: with the editor closed, any press it is asked about -- a
@@ -425,65 +462,38 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	if (!isUIOpen(&shellHostUI)) {
 		kitGlobalFxLatch = currentSong != nullptr && kitAffectEntireNow(getCurrentClip());
 	}
-	// A release, a sidebar pad, and with SHIFT the automation view's interpolation and pad-selection pads: not
-	// shortcuts, so the view keeps them (legacy's `ignoreAction` and its first return).
 	const bool shift = Buttons::isShiftButtonPressed();
-	if (!on || x >= kDisplayWidth || (shift && rootKeepsShortcutPad(x, y))) {
+	services::ShortcutPressFacts facts{.on = on,
+	                                   .x = static_cast<uint8_t>(std::min(x, int32_t{kDisplayWidth})),
+	                                   .y = static_cast<uint8_t>(y),
+	                                   .shift = shift};
+	const bool mainPadPress = on && x < kDisplayWidth;
+	facts.root_keeps_pad = mainPadPress && shift && rootKeepsShortcutPad(x, y);
+	ShortcutOpen open{};
+	if (mainPadPress && !facts.root_keeps_pad) {
+		facts.gate = shortcutGateOf(shortcutPadGate(shift));
+		if (facts.gate == services::ShortcutGate::Shift || facts.gate == services::ShortcutGate::Audition) {
+			shortcutFactsPastGate(facts, open);
+		}
+	}
+	switch (services::shortcut_press(facts)) {
+	case services::ShortcutPress::NotTaken:
 		return ActionResult::NOT_DEALT_WITH;
-	}
-	switch (shortcutPadGate(shift)) {
-	case ShortcutPadGate::Forward:
-		return ActionResult::NOT_DEALT_WITH;
-	case ShortcutPadGate::Swallow:
-		return ActionResult::DEALT_WITH; // outside the two shortcut modes: taken, and nothing happens
-	case ShortcutPadGate::Shift:
-	case ShortcutPadGate::Audition:
-		break;
-	}
-	Clip* const clip = getCurrentClip();
-	if (clip == nullptr) {
+	case services::ShortcutPress::Swallowed:
 		return ActionResult::DEALT_WITH;
-	}
-	// Off a clip minder legacy reads the song view's table (`get_basic_shortcut_action`'s first arm) and `setup()`
-	// edits the song, which is what a context naming no clip resolves, as the performance view's SELECT already opens
-	// it.
-	const bool clipMinder = rootUIIsClipMinderScreen();
-	Clip* const editClip = clipMinder ? clip : nullptr;
-	const bool performanceRoot = getRootUI() == &performanceView;
-	const bool sessionRoot = getRootUI() == &sessionView;
-	// With the guest open the press reads the latch as the last close and the presses since left it: a Settings menu
-	// over a kit's keyboard screen edits the kit's own effects only when a pad was played since then.
-	const menu::MenuContext ctx =
-	    resolveContext(editClip, x & 1, performanceRoot, !clipMinder, sessionRoot, kitGlobalFxLatch);
-	// `editingNothing()`: a kit with neither affect-entire nor a selected row has no table, so no item.
-	if (!ctx.resolved && !ctx.is_drum) {
-		return ActionResult::DEALT_WITH;
-	}
-	const auto px = static_cast<uint8_t>(x);
-	const auto py = static_cast<uint8_t>(y);
-	if (menu::shortcut_coming_soon(ctx.root, px, py)) {
+	case services::ShortcutPress::ComingSoon:
 		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED, 0, false);
 		return ActionResult::DEALT_WITH;
-	}
-	const menu::Node* const padNode = menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, px, py);
-	// With the menu current over the automation view, only a parameter's shortcut is taken; any other pad is swallowed
-	// before the sequence-direction arm and before `setup()`.
-	if (padNode != nullptr && getCurrentUI() == &shellHostUI && automation_is(getRootUI())
-	    && !menu::is_automation_item(*padNode)) {
-		return ActionResult::DEALT_WITH;
-	}
-	// `[audition pad] + [sequence direction pad]`: the note-row editor on PLAY DIRECTION (the same shortcut as row 13
-	// of the table above).
-	// `main`'s `getNumNoteRowsAuditioning()` counts the clip view's audition pads: none under another root.
-	if (clip->type == ClipType::INSTRUMENT && padNode == &menu::nodes::sequence_direction
-	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On
-	    && instrumentClipIs(getRootUI()) && deluge::gui::ui::note_edit::auditioned_count() == 1) {
+	case services::ShortcutPress::NoteRowEditorOnPlayDirection:
 		(void)instrumentClipOpenNoteRowEditor(/*play_direction=*/true);
 		return ActionResult::DEALT_WITH;
+	case services::ShortcutPress::OpenAtShortcut:
+		// Opens, re-roots the open guest, or says its refusal; a kit row with no note row is refused silently, as
+		// `setup()` refuses it.
+		(void)openMenuAtShortcut(open.clip, x, y, open.performance_root, !open.clip_minder, open.session_root,
+		                         /*kitGlobalFx=*/false);
+		return ActionResult::DEALT_WITH;
 	}
-	// Opens, re-roots the open guest, or says its refusal; a kit row with no note row is refused silently, as
-	// `setup()` refuses it.
-	(void)openMenuAtShortcut(editClip, x, y, performanceRoot, !clipMinder, sessionRoot, /*kitGlobalFx=*/false);
 	return ActionResult::DEALT_WITH;
 }
 

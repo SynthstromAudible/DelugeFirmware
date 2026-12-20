@@ -154,7 +154,8 @@ gfx::Color AudioClipScene::present_colour() const {
 }
 
 deluge::ui::views::grid::PadImage AudioClipScene::present_overview() const {
-	// `renderClipShortcutsOverview`'s pads: each main pad the colour of the menu shortcut it opens.
+	// Main's `SoundEditor::renderMainShortcutsOnly` pads (`services::shortcut_overview`): each main pad the colour of
+	// the menu shortcut it opens.
 	static_assert(deluge::ui::scenes::bind::kOverviewRows == deluge::ui::gfx::grid::kDelugeGrid.rows
 	                  && deluge::ui::scenes::bind::kOverviewColumns == deluge::ui::gfx::grid::kDelugeGrid.main_cols,
 	              "the overview covers the main pads, pad for pad");
