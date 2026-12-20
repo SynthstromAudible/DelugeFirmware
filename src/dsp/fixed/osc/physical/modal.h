@@ -184,7 +184,7 @@ inline constexpr std::array<Family, 3> kFamilies{
 
 /// Whether every family's modes are in order, low to high, at structure 0 and at 1. Each moves evenly in pitch
 /// between, so in order at both ends they're in order all the way: none passes another. (Every mode decaying at every
-/// structure is physical_spec's to check)
+/// structure is physical_modal_spec's to check)
 consteval bool modes_stay_in_order() {
 	for (const auto& family : kFamilies) {
 		for (size_t m = 1; m < kNumModes; m++) {
