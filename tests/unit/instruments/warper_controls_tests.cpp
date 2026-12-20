@@ -273,6 +273,22 @@ TEST(PhysicalRoutingTests, SwitchingIntoThePhysicalModeLeavesTheResonatorsUndamp
 	}
 }
 
+// A sound switched into the physical mode starts in Pairs, whatever routing it had when it last left it
+TEST(PhysicalRoutingTests, SwitchingIntoThePhysicalModeStartsInPairs) {
+	Instruments world;
+	routedSynth(world, AnalogWarpType::STRING, AnalogWarpType::BAR, PhysicalRouting::CHAIN);
+	world.synth->setSynthMode(SynthMode::VIRTUAL_ANALOG, world.song);
+	world.synth->setSynthMode(SynthMode::PHYSICAL, world.song);
+	CHECK_TRUE(world.synth->physicalRouting == PhysicalRouting::PAIRS);
+	// The user's edit, which also adds the mode's cables, the same
+	world.synth->physicalRouting = PhysicalRouting::PARALLEL;
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	CHECK(world.synth->changeSynthMode(SynthMode::VIRTUAL_ANALOG, world.song, synthStack(world, memory))
+	      == Error::NONE);
+	CHECK(world.synth->changeSynthMode(SynthMode::PHYSICAL, world.song, synthStack(world, memory)) == Error::NONE);
+	CHECK_TRUE(world.synth->physicalRouting == PhysicalRouting::PAIRS);
+}
+
 // In Parallel, a resonator whose exciter is silent (its osc's volume at 0) still sounds, fed by the other exciter: its
 // source gets the note's pitch, though it stays inactive, its exciter no part of the note
 TEST(PhysicalRoutingTests, AResonatorOnlySourceGetsItsPitchAndStaysInactive) {

@@ -3599,6 +3599,8 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			sources[1].setOscType(OscType::SINE); // strike
 			analogWarpTypes = {AnalogWarpType::STRING, AnalogWarpType::BAR};
 			analogWarpRatios.fill(100); // 1.00
+			// Each exciter into its own resonator. A saved sound reads its routing without coming through here
+			physicalRouting = PhysicalRouting::PAIRS;
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			// No unison yet: a physical voice's parts cost far more than a subtractive one's (the voices are killed)
