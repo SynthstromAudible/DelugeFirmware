@@ -283,15 +283,38 @@ describe va_glue(
 		        };
 		        for (const Row r :
 		             {Row{T::OFF, false, false, false, false, false}, Row{T::FM, true, true, true, false, true},
-		              Row{T::RING, true, true, true, false, true}, Row{T::SYNC, true, false, false, false, true}}) {
+		              Row{T::RING, true, true, true, false, true}, Row{T::SYNC, true, false, false, false, true},
+		              Row{T::STRING, true, true, true, false, false}, Row{T::BAR, true, true, true, false, false},
+		              Row{T::BELL, true, true, true, false, false}, Row{T::DRUM, true, true, true, false, false}}) {
 			        expect(warpUses(r.type, RATIO)).to_equal(r.ratio);
 			        expect(warpUses(r.type, LEVEL)).to_equal(r.level);
 			        expect(warpUses(r.type, FEEDBACK)).to_equal(r.feedback);
 			        expect(warpUses(r.type, TIMBRE)).to_equal(r.timbre);
 			        expect(warpUses(r.type, PHASE)).to_equal(r.phase);
-			        // The virtual analog mode asks the type
-			        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, r.type, LEVEL)).to_equal(r.level);
+			        // Each warper mode asks the type, for its own types
+			        const bool physical = r.type == T::OFF || static_cast<int32_t>(r.type) >= kNumAnalogWarpTypes;
+			        const SynthMode mode = physical ? SynthMode::PHYSICAL : SynthMode::VIRTUAL_ANALOG;
+			        expect(modulatorControlApplies(mode, r.type, LEVEL)).to_equal(r.level);
+			        expect(modulatorControlApplies(mode, r.type, PHASE)).to_equal(r.phase);
 		        }
+	        });
+
+	    it(
+	        "treats the other mode's warp types as off", _ {
+		        for (const WarperControl c : {WarperControl::RATIO, WarperControl::LEVEL, WarperControl::FEEDBACK,
+		                                      WarperControl::TIMBRE, WarperControl::PHASE}) {
+			        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, AnalogWarpType::STRING, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, AnalogWarpType::DRUM, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::FM, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::SYNC, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::RING, c)).to_be_false();
+		        }
+		        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, AnalogWarpType::SYNC, WarperControl::LEVEL))
+		            .to_be_false();
+		        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::BELL, WarperControl::FEEDBACK))
+		            .to_be_true();
+		        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::STRING, WarperControl::RATIO))
+		            .to_be_true();
 	        });
 
 	    it(
@@ -302,13 +325,36 @@ describe va_glue(
 		            paired_source_setup::sourceEndpoints(values.rows(), block());
 		        for (int32_t source = 0; source < 2; source++) {
 			        const Unit osc = oscillator(values, source, source == 0);
-			        const Unit mod = warper(values, source, kRatios[source]);
+			        const WarperUnit mod = warper(values, source, kRatios[source]);
 			        expect(ulps(endpoints.oscillators[source].timbre, osc.timbre)).to_be_less_than(1.1);
 			        expect(ulps(endpoints.oscillators[source].colour, osc.colour)).to_be_less_than(1.1);
 			        expect(ulps(endpoints.oscillators[source].shape, osc.shape)).to_be_less_than(1.1);
-			        expect(ulps(endpoints.warpers[source].timbre, mod.ratio)).to_be_less_than(1.1);
+			        expect(ulps(endpoints.ratios[source], mod.ratio)).to_be_less_than(1.1);
+			        // A resonator's timbre is its modulator's pulse width, exactly as the virtual analog warper's
+			        expect(endpoints.warpers[source].timbre).to_equal(mod.timbre);
 			        expect(ulps(endpoints.warpers[source].colour, mod.colour)).to_be_less_than(1.1);
 			        expect(ulps(endpoints.warpers[source].shape, mod.shape)).to_be_less_than(1.1);
+		        }
+	        });
+
+	    it(
+	        "gives a resonator the end of the virtual analog warper's ramps: the block's own values", _ {
+		        std::mt19937 random{23};
+		        const Values before = random_values(random);
+		        const Values now = random_values(random);
+		        const PairedSourceBlock shared = block();
+		        PairedSourceControls last;
+		        std::array<OscillatorSetup, 2> oscillators;
+		        std::array<WarperSetup, 2> warpers;
+		        paired_source_setup::rampParams(before.rows(), shared, last, true, oscillators, warpers);
+		        paired_source_setup::rampParams(now.rows(), shared, last, false, oscillators, warpers);
+		        const paired_source_setup::PairedSourceEndpoints endpoints =
+		            paired_source_setup::sourceEndpoints(now.rows(), shared);
+		        for (int32_t m = 0; m < 2; m++) {
+			        expect(endpoints.ratios[m]).to_equal(warpers[m].ratio.end);
+			        expect(endpoints.warpers[m].timbre).to_equal(warpers[m].params.timbre.end);
+			        expect(endpoints.warpers[m].colour).to_equal(warpers[m].params.colour.end);
+			        expect(endpoints.warpers[m].shape).to_equal(warpers[m].params.shape.end);
 		        }
 	        });
 

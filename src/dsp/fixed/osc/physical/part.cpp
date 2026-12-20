@@ -740,7 +740,7 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	// Pulled sharp by how loud it is (string_stretch())
 	const float depth = string_pitch_drop(setup.exciter);
 	const uint32_t increment =
-	    stretched_increment(analog::ratio_increment(setup.increment, params.timbre), depth, resonator);
+	    stretched_increment(analog::ratio_increment(setup.increment, setup.ratio), depth, resonator);
 	// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
 	const auto clear = static_cast<float>(kCombClearPeriod - 1 + string.comb.since);
 	const float period = Argon<float>{period_of(increment)}.Min(Argon<float>{clear}).GetLane<0>();
@@ -833,7 +833,7 @@ Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* exci
 	ResonatorState& resonator = state.resonator;
 	const SourceParams& params = setup.resonator_params;
 	const float depth = pitch_drop(setup.resonator, setup.exciter);
-	const uint32_t at_rest = analog::ratio_increment(setup.increment, params.timbre);
+	const uint32_t at_rest = analog::ratio_increment(setup.increment, setup.ratio);
 	const uint32_t increment = stretched_increment(at_rest, depth, resonator);
 	float loudest = 0.f;
 	with_flags(excitation.written, add, [&]<bool kInput, bool kAdd>() {

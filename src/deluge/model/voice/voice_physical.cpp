@@ -21,14 +21,14 @@
 /// menus take the same names: each source is an exciter, on the oscillator type pad, driving a resonator, on the
 /// modulator's warp type.
 ///
-/// | Unit          | timbre                        | colour                         | shape                       |
-/// |---------------|-------------------------------|--------------------------------|-----------------------------|
-/// | Exciter s     | Osc s PW: how hard (strike,   | Osc s wave index: how bright   | Osc s feedback (Position):  |
-/// |               | pluck) or how dense (noise)   | (pluck, noise), ±              | where it strikes, 0 off     |
-/// | Resonator m   | Mod m ratio: its pitch as a   | Mod m level: its damping: it   | Mod m feedback: a string's  |
-/// |               | ratio of the note's           | rings 8 s at 0, 0.5 s at 50    | stiffness (0 harmonic), the |
-/// |               |                               | (decay_rate()); a string's     | modes' structure            |
-/// |               |                               | darker as it's damped          |                             |
+/// | Unit          | timbre (or a resonator's ratio) | colour                         | shape                       |
+/// |---------------|---------------------------------|--------------------------------|-----------------------------|
+/// | Exciter s     | Osc s PW: how hard (strike,     | Osc s wave index: how bright   | Osc s feedback (Position):  |
+/// |               | pluck) or how dense (noise)     | (pluck, noise), ±              | where it strikes, 0 off     |
+/// | Resonator m   | ratio: Mod m ratio, its pitch   | Mod m level: its damping: it   | Mod m feedback: a string's  |
+/// |               | as a ratio of the note's;       | rings 8 s at 0, 0.5 s at 50    | stiffness (0 harmonic), the |
+/// |               | timbre: Mod m PW (±, unread)    | (decay_rate()); a string's     | modes' structure            |
+/// |               |                                 | darker as it's damped          |                             |
 ///
 /// - Osc s's type picks its exciter (exciterFor()): pluck for SAW, strike for SINE, noise for SQUARE.
 /// - Mod m's warp type picks its resonator: off (the exciter heard as it is), string, bar, bell or drum. Resonator 1
@@ -120,7 +120,8 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 	const ParamRows rows{.oscillators = &paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH],
 	                     .shapes = &paramFinalValues[params::LOCAL_MODULATOR_0_FEEDBACK],
 	                     .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
-	                     .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME]};
+	                     .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME],
+	                     .warperTimbres = &paramFinalValues[params::LOCAL_MODULATOR_0_PHASE_WIDTH]};
 	const PairedSourceEndpoints endpoints = sourceEndpoints(rows, block);
 	const auto gains = sourceGainRamps(amplitudes, amplitudesAtEnd);
 	std::array<SourceSetup, kNumSources> setups;
@@ -132,6 +133,7 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 		    .resonator = static_cast<Resonator>(block.warpTypes[0][s]),
 		    .increment = 0,
 		    .exciter_params = {exciter.timbre, exciter.colour, exciter.shape},
+		    .ratio = endpoints.ratios[s],
 		    .resonator_params = {resonator.timbre, resonator.colour, resonator.shape},
 		    .gain = gains[s],
 		    .state = nullptr,

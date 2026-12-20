@@ -64,7 +64,8 @@ struct Voice {
 		    .resonator = resonator,
 		    .increment = increment_of(hz),
 		    .exciter_params = {.timbre = timbre, .colour = colour, .shape = 0.f},
-		    .resonator_params = {.timbre = 1.f, .colour = damping, .shape = shape},
+		    .ratio = 1.f,
+		    .resonator_params = {.timbre = 0.f, .colour = damping, .shape = shape},
 		    .gain = {0x1p30f, 0x1p30f}, // half scale
 		    .state = &state,
 		    .line = line.data() + engine::kStringFront,

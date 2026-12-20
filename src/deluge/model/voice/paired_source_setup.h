@@ -73,6 +73,7 @@ struct ParamValues {
 	Argon<float> oscillators;
 	Argon<float> shapes;
 	Argon<float> warpers;
+	ArgonHalf<float> timbres;
 };
 
 /// One unit's timbre, colour and shape, as they are now
@@ -86,6 +87,9 @@ struct PairedSourceParams {
 /// resonators
 struct PairedSourceEndpoints {
 	std::array<PairedSourceParams, 2> oscillators;
+	/// Each warper's ratio: its pitch as a ratio of its oscillator's, as analog::WarperSetup::ratio
+	std::array<float, 2> ratios;
+	/// Each warper's timbre (its modulator's pulse width), colour and shape, as analog::WarperSetup::params
 	std::array<PairedSourceParams, 2> warpers;
 };
 
@@ -101,12 +105,14 @@ struct PairedSourceEndpoints {
 	const Argon<float> shapes =
 	    (Argon<int32_t>::Load(values.shapes).ConvertTo<float>() * Argon<float>::Load(block.shapeScales.data()))
 	        .Min(Argon<float>{1.f});
-	// A warper's timbre is its ratio times its pitch's patching (a factor, 2^24 for none), and its colour its level
-	// (warperLevelScale() in the virtual analog mode). Both are in the block's scales
+	// A warper's ratio is its ratio setting times its pitch's patching (a factor, 2^24 for none), and its colour its
+	// level (warperLevelScale() in the virtual analog mode). Both are in the block's scales
 	const Argon<int32_t> warperValues{ArgonHalf<int32_t>::Load(values.warperPitches),
 	                                  ArgonHalf<int32_t>::Load(values.warperLevels)};
 	const Argon<float> warpers = warperValues.ConvertTo<float>() * Argon<float>::Load(block.warperScales.data());
-	return {.oscillators = oscillators, .shapes = shapes, .warpers = warpers};
+	// A warper's own timbre is its modulator's pulse width, a hybrid param as an oscillator's pulse width is: −1 to 1
+	const ArgonHalf<float> timbres = ArgonHalf<int32_t>::Load(values.warperTimbres).ConvertTo<float, 30>();
+	return {.oscillators = oscillators, .shapes = shapes, .warpers = warpers, .timbres = timbres};
 }
 
 /// Physical sources only use the current parameters, not their ramps across the block.
@@ -118,8 +124,9 @@ struct PairedSourceEndpoints {
 	                         converted.shapes.GetLane<2>()};
 	result.oscillators[1] = {converted.oscillators.GetLane<1>(), converted.oscillators.GetLane<3>(),
 	                         converted.shapes.GetLane<3>()};
-	result.warpers[0] = {converted.warpers.GetLane<0>(), converted.warpers.GetLane<2>(), converted.shapes.GetLane<0>()};
-	result.warpers[1] = {converted.warpers.GetLane<1>(), converted.warpers.GetLane<3>(), converted.shapes.GetLane<1>()};
+	result.ratios = {converted.warpers.GetLane<0>(), converted.warpers.GetLane<1>()};
+	result.warpers[0] = {converted.timbres.GetLane<0>(), converted.warpers.GetLane<2>(), converted.shapes.GetLane<0>()};
+	result.warpers[1] = {converted.timbres.GetLane<1>(), converted.warpers.GetLane<3>(), converted.shapes.GetLane<1>()};
 	return result;
 }
 
@@ -163,7 +170,7 @@ struct PairedSourceEndpoints {
 	// A warper's own timbre is its modulator's pulse width, as an oscillator's is its own pulse width: a hybrid param,
 	// so −1 to 1 across its bipolar menu (modulator::PulseWidth). Two to a half vector: (warper 1's start, warper 2's,
 	// warper 1's end, warper 2's) zipped with its halves swapped round
-	const ArgonHalf<float> timbresNow = ArgonHalf<int32_t>::Load(values.warperTimbres).ConvertTo<float, 30>();
+	const ArgonHalf<float> timbresNow = current.timbres;
 	const ArgonHalf<float> timbresFrom = first ? timbresNow : ArgonHalf<float>::Load(last.timbres.data());
 	timbresNow.StoreTo(last.timbres.data());
 	const Argon<float> timbres{timbresFrom, timbresNow};

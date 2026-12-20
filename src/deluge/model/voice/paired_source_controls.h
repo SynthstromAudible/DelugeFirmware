@@ -44,19 +44,20 @@ inline constexpr int32_t kNumAnalogWarpTypes = 4;
 inline constexpr std::array kPhysicalWarpTypes{AnalogWarpType::OFF, AnalogWarpType::STRING, AnalogWarpType::BAR,
                                                AnalogWarpType::BELL, AnalogWarpType::DRUM};
 
-/// A modulator's controls, as a virtual analog warper's: what its menus, its shortcut pads and its cables are for
+/// A modulator's controls, as a warper's: what its menus, its shortcut pads and its cables are for
 enum class WarperControl : uint8_t {
-	RATIO,    ///< Its transpose (its ratio, in the virtual analog mode)
+	RATIO,    ///< Its transpose (its ratio, in the virtual analog and physical modes)
 	LEVEL,    ///< Its level: a warper's colour
 	FEEDBACK, ///< Its feedback: a warper's shape
 	TIMBRE,   ///< Its pulse width: a warper's own timbre, which no warp reads yet
 	PHASE,    ///< Its retrigger phase: where a warper's own wave starts
 };
 
-/// Whether a warper of type @p type reads @p control, as the engine has it: FM and ring read a sine's ratio, depth and
-/// feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
-/// that starts where its retrigger phase says. A new warp type fails the build here (-Werror=switch) until its row is
-/// filled in
+/// Whether a warper of type @p type reads @p control, as the engines have it: FM and ring read a sine's ratio, depth
+/// and feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
+/// that starts where its retrigger phase says. A resonator reads its ratio, its damping and its stiffness or structure
+/// (physical/part.h). A resonator has no wave of its own, so it has no retrigger phase. A new warp type fails the build
+/// here (-Werror=switch) until its row is filled in
 constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 	using enum WarperControl;
 	switch (type) {
@@ -67,21 +68,30 @@ constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 		return control != TIMBRE;
 	case AnalogWarpType::SYNC:
 		return control == RATIO || control == PHASE;
+	case AnalogWarpType::STRING:
+	case AnalogWarpType::BAR:
+	case AnalogWarpType::BELL:
+	case AnalogWarpType::DRUM:
+		return control == RATIO || control == LEVEL || control == FEEDBACK;
 	}
 	return false;
 }
 
 /// Whether modulator control @p control applies to a sound of mode @p mode whose modulator is of type @p type: what its
 /// menu item and shortcut pad show for, and what a cable may go to. In the FM mode every control but the timbre,
-/// whatever the type; in the virtual analog mode what the type reads
+/// whatever the type. In the virtual analog and physical modes what the type reads. The other mode's types count as
+/// OFF, as the type menu shows them
 constexpr bool modulatorControlApplies(SynthMode mode, AnalogWarpType type, WarperControl control) {
 	if (!synth_mode::hasModulators(mode)) {
 		return false;
 	}
-	if (!synth_mode::usesAnalogOscillators(mode)) {
+	if (!synth_mode::hasPairedSources(mode)) {
 		return control != WarperControl::TIMBRE;
 	}
-	return warpUses(type, control);
+	const bool ownType = synth_mode::usesPhysicalModels(mode)
+	                         ? std::ranges::find(kPhysicalWarpTypes, type) != kPhysicalWarpTypes.end()
+	                         : static_cast<int32_t>(type) < kNumAnalogWarpTypes;
+	return ownType && warpUses(type, control);
 }
 
 constexpr char const* warpTypeToString(AnalogWarpType type) {
