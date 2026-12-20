@@ -194,12 +194,13 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 	});
 
 	it("marks it through the context's controls sink", _ {
+		// The sinks outlive the guard: its pop runs the menu's exit, which ends the writes' run
+		deluge::ui::scenes::bind::test::RecordingWrites writes;
+		deluge::ui::scenes::bind::test::RecordingControlsSink recording;
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		deluge::ui::scenes::bind::test::RecordingWrites writes;
-		deluge::ui::scenes::bind::test::RecordingControlsSink recording;
 		menu::MenuContext ctx = spec::menu_context_at(fx, menu::MenuContext::Root::Sound);
 		ctx.ports.writes = &writes;
 		ctx.ports.controls_sink = &recording;
@@ -214,11 +215,11 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 	});
 
 	it("marks nothing where the context has no controls sink", _ {
+		deluge::ui::scenes::bind::test::RecordingWrites writes; // outlives the guard, whose pop ends its run
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		deluge::ui::scenes::bind::test::RecordingWrites writes;
 		menu::MenuContext ctx = spec::menu_context_at(fx, menu::MenuContext::Root::Sound);
 		ctx.ports.writes = &writes;
 		ctx.ports.controls_sink = nullptr;
