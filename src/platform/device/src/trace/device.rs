@@ -2,7 +2,7 @@
 //! another context's.
 
 use core::cell::UnsafeCell;
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use super::writer::{Writer, heartbeat_body};
 
@@ -88,6 +88,63 @@ pub fn ready() {
 /// frame.
 pub fn emit(body: &[u8]) {
     let _ = with_ring(|ring| write(ring, clock, body));
+}
+
+/// An RTT channel's descriptor, as SEGGER documents it and rtt-target lays it out; rtt-target keeps an up channel's
+/// buffer and offsets private, so the drain reads them here.
+#[repr(C)]
+struct RttChannel {
+    name: *const u8,
+    buffer: *mut u8,
+    size: usize,
+    write: AtomicUsize,
+    read: AtomicUsize,
+    flags: AtomicUsize,
+}
+
+/// The RTT control block's head: up channel 0 follows the two counts.
+#[repr(C)]
+struct RttHeader {
+    id: [u8; 16],
+    max_up: usize,
+    max_down: usize,
+    up0: RttChannel,
+}
+
+// SEGGER's layout on a 32-bit target: the 16-byte id and two counts, then the channels at 24 bytes each.
+const _: () = assert!(core::mem::offset_of!(RttHeader, up0) == 24);
+const _: () = assert!(core::mem::size_of::<RttChannel>() == 24);
+
+unsafe extern "C" {
+    #[link_name = "_SEGGER_RTT"]
+    static SEGGER_RTT: RttHeader;
+}
+
+/// Moves the whole frames in the ring into @p out and frees their room; the bytes moved. 0 when the ring is empty,
+/// held (a panic report inside it), or not set up. A probe reading the ring at the same time loses what this takes.
+pub fn drain(out: &mut [u8]) -> usize {
+    with_ring(|ring| {
+        if ring.channel.is_none() {
+            return 0;
+        }
+        // SAFETY: the ring's channel exists, so rtt_init! has set up the control block, and up 0 is that channel.
+        // Interrupts are masked inside `with_ring`, so no frame is half-written while the offsets are read.
+        let up0 = unsafe { &(*core::ptr::addr_of!(SEGGER_RTT)).up0 };
+        let (write, read) = (
+            up0.write.load(Ordering::Acquire),
+            up0.read.load(Ordering::Acquire),
+        );
+        if up0.buffer.is_null() || write >= up0.size || read >= up0.size {
+            // Not this ring's offsets: a probe or a bug moved them.
+            return 0;
+        }
+        // SAFETY: the buffer is up 0's `size` bytes in the RTT region, which nothing frees.
+        let bytes = unsafe { core::slice::from_raw_parts(up0.buffer, up0.size) };
+        let (n, read) = super::drain::take(bytes, write, read, out);
+        up0.read.store(read, Ordering::Release);
+        n
+    })
+    .unwrap_or(0)
 }
 
 /// The stream's 64-bit tick count, at embassy-time's TICK_HZ.

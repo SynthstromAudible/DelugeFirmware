@@ -42,6 +42,11 @@ uint64_t deluge_trace_now(void) DELUGE_NOEXCEPT;
 /// answers with a CHANNEL-LEVEL event naming how many records it set.
 void deluge_trace_set_level(uint32_t hash, uint8_t level) DELUGE_NOEXCEPT;
 
+/// [task] Move whole frames from the event ring into @p out (at most @p capacity bytes) and free their room: the
+/// reader the MIDI debug cable uses in place of a probe. A probe reading at the same time loses what this takes.
+/// @return the bytes written to @p out; 0 when the ring is empty, and in host builds.
+size_t deluge_trace_drain(uint8_t* out, size_t capacity) DELUGE_NOEXCEPT;
+
 #ifdef __cplusplus
 }
 #endif

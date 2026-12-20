@@ -245,6 +245,10 @@ extern "C" void deluge_trace_set_level(std::uint32_t hash, std::uint8_t level) n
 	deluge::log::set_level_by_hash(hash, level);
 }
 
+extern "C" std::size_t deluge_trace_drain(std::uint8_t* /*out*/, std::size_t /*capacity*/) noexcept {
+	return 0;
+}
+
 extern "C" std::uint64_t deluge_trace_now() noexcept {
 	const auto since_epoch = std::chrono::steady_clock::now().time_since_epoch();
 	return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(since_epoch).count());

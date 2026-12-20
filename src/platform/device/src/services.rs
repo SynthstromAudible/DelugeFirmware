@@ -238,6 +238,17 @@ pub extern "C" fn deluge_trace_set_level(hash: u32, level: u8) {
     crate::trace::channels::apply(hash, level);
 }
 
+/// Moves whole frames from the event ring into @p out, at most @p capacity bytes; the bytes moved. `[task]`
+#[cfg(target_os = "none")]
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_trace_drain(out: *mut u8, capacity: usize) -> usize {
+    if out.is_null() {
+        return 0;
+    }
+    // SAFETY: the caller hands @p capacity writable bytes at @p out.
+    crate::trace::drain(unsafe { core::slice::from_raw_parts_mut(out, capacity) })
+}
+
 /// The CPU cycles spent on the caller's work: [`deluge_cycle_count`] less the USB interrupt's time; 0
 /// on the host. `[task]` `[audio]`
 #[unsafe(no_mangle)]
@@ -454,4 +465,9 @@ abi_pin!(
 );
 // The host builds' event stream is the C++ log sink's.
 #[cfg(target_os = "none")]
-abi_pin!(deluge_trace_emit, deluge_trace_now, deluge_trace_set_level);
+abi_pin!(
+    deluge_trace_emit,
+    deluge_trace_now,
+    deluge_trace_set_level,
+    deluge_trace_drain
+);

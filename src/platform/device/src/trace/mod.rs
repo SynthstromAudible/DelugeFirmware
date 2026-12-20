@@ -2,6 +2,7 @@
 //! reach it through `deluge_trace_emit`; text, Rust `log` calls and panics through the reserved sites here.
 
 pub mod channels;
+pub mod drain;
 pub mod log_backend;
 pub mod truncate;
 pub mod writer;
@@ -9,11 +10,17 @@ pub mod writer;
 #[cfg(all(target_os = "none", feature = "rtt"))]
 mod device;
 #[cfg(all(target_os = "none", feature = "rtt"))]
-pub use device::{emit, heartbeat, init, now, ready};
+pub use device::{drain, emit, heartbeat, init, now, ready};
 
 /// Without a ring (host builds, or a device build without `rtt`), frames go nowhere.
 #[cfg(not(all(target_os = "none", feature = "rtt")))]
 pub fn emit(_body: &[u8]) {}
+
+/// Without a ring there is nothing to drain.
+#[cfg(not(all(target_os = "none", feature = "rtt")))]
+pub fn drain(_out: &mut [u8]) -> usize {
+    0
+}
 
 /// The stream's clock; 0 without a ring.
 #[cfg(not(all(target_os = "none", feature = "rtt")))]
