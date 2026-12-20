@@ -407,6 +407,32 @@ std::pair<bool, double> reused_line_unheard(float shape, double top, int block, 
 	return {reused.render(length, block, 0x1p30f, false, grow) == heard, peak(heard)};
 }
 
+/// Render @p voice in blocks of 64 at @p gain until its stretch has been at least a cent and then reads 0, for at
+/// most 4 s. Whether it got there
+bool settle(Voice& voice, float gain) {
+	bool stretched = false;
+	for (int done = 0; done < static_cast<int>(kSampleRate * 4.); done += 64) {
+		voice.render(64, 64, gain);
+		const float stretch = voice.state.resonator.stretch;
+		stretched = stretched || stretch >= engine::kStretchFloor;
+		if (stretched && stretch == 0.f) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Render @p voice in up to @p blocks blocks of 64 at @p gain. Whether its stretch reached a cent
+bool stretches_within(Voice& voice, float gain, int blocks) {
+	for (int b = 0; b < blocks; b++) {
+		voice.render(64, 64, gain);
+		if (voice.state.resonator.stretch >= engine::kStretchFloor) {
+			return true;
+		}
+	}
+	return false;
+}
+
 } // namespace
 
 describe physical(
@@ -863,6 +889,44 @@ describe physical(
 				        }
 			        }
 		        }
+	        });
+
+	    it(
+	        "stops following a string's energy once its stretch has settled under a cent", _ {
+		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
+		        expect(settle(voice, kTypicalGain)).to_be_true();
+		        // From then on it stays at its pitch, and nothing's summed or recomputed for it
+		        engine::testing::resetCoefficientCacheStats();
+		        bool settled = true;
+		        for (int b = 0; b < 200; b++) {
+			        voice.render(64, 64, kTypicalGain);
+			        settled = settled && voice.state.resonator.stretch == 0.f && voice.state.resonator.window == 0;
+		        }
+		        expect(settled).to_be_true();
+		        expect(engine::testing::coefficientCacheStats().stringRecomputes).to_equal(0u);
+	        });
+
+	    it(
+	        "follows it again when the string is struck again", _ {
+		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
+		        settle(voice, kTypicalGain);
+		        voice.state.retrigger();
+		        expect(stretches_within(voice, kTypicalGain, 10)).to_be_true();
+	        });
+
+	    it(
+	        "follows a quiet string only while it's being plucked, and a hard one after it", _ {
+		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
+		        // Too quiet to be pulled a cent sharp: once the pluck's over, its energy isn't followed
+		        for (int b = 0; b < 1000 && voice.state.exciter.position != engine::ExciterState::kOver; b++) {
+			        voice.render(64, 64, kQuietGain);
+		        }
+		        expect(voice.state.exciter.position).to_equal(engine::ExciterState::kOver);
+		        voice.render(64, 64, kQuietGain);
+		        expect(voice.state.resonator.window).to_equal(0u);
+		        // Plucked again, harder: it's followed from the pluck
+		        voice.state.retrigger();
+		        expect(stretches_within(voice, kTypicalGain, 10)).to_be_true();
 	        });
 
 	    it(

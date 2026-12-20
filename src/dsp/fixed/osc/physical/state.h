@@ -168,13 +168,16 @@ struct ResonatorState {
 	uint32_t clean;
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
 	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
-	/// (part.cpp's string_stretch())
+	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
+	/// and stays 0 until it's struck again (part.cpp's render_source()).
 	float stretch;
 	/// A string's energy, which pulls it tight (part.cpp's string_stretch()): the sum of the squares of the samples in
-	/// its line's last window. Kept up to date as blocks come and go, and now and then summed afresh (resum).
+	/// its line's last window. Kept up to date as blocks come and go while its energy is followed, and now and then
+	/// summed afresh (resum). Not kept once the string has settled.
 	float window_squares;
 	/// How many samples back from write the window runs: the taps' whole period as of the last block. 0 means not
-	/// yet summed, so the next block sums it afresh.
+	/// summed, because it's new or its energy wasn't followed last block, so the next block it's followed sums it
+	/// afresh.
 	uint32_t window;
 	/// Blocks left to move the window on before it is summed afresh, so rounding never builds up. Set to
 	/// kResumBlocks when summed, so a fresh sum comes at least every kResumBlocks + 1 blocks (part.cpp's

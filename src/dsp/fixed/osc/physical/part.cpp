@@ -393,14 +393,14 @@ template <class F>
 }
 
 /// A resonator's @p increment, pulled sharp by its stretch: a modal head's from modal_stretch(), a string's from
-/// string_stretch(), each as its last block ended. Anything under a cent sharp is left at pitch, so the coefficients
-/// stay cached once it's settled
+/// string_stretch(), each as its last block ended. Anything under kStretchFloor, a cent sharp, is left at pitch, so
+/// the coefficients stay cached once it's settled
 [[gnu::always_inline]] inline uint32_t stretched_increment(uint32_t increment, float depth,
                                                            const ResonatorState& resonator) {
 	if (depth <= 0.f) {
 		return increment;
 	}
-	if (resonator.stretch < 0.000578f) { // a cent
+	if (resonator.stretch < kStretchFloor) {
 		return increment;
 	}
 	const float stretched = static_cast<float>(increment) * (1.f + resonator.stretch);
@@ -475,7 +475,8 @@ template <class F>
 constexpr uint32_t kResumBlocks = 32;
 
 /// Whether a string's energy's to be summed afresh for this block of @p n samples, its window to be @p window samples,
-/// rather than moved on: now and then, or when there's no window yet, or either window's no longer than the block
+/// rather than moved on: now and then, or when there's no window (none yet, or it wasn't followed last block), or
+/// either window's no longer than the block
 [[gnu::always_inline]] inline bool resum_energy(const ResonatorState& resonator, int32_t n, uint32_t window) {
 	const auto samples = static_cast<uint32_t>(n);
 	return resonator.window == 0 || resonator.resum == 0 || window <= samples || resonator.window <= samples;
@@ -484,7 +485,8 @@ constexpr uint32_t kResumBlocks = 32;
 /// A string's energy before its block of @p n samples, to go from @p start in its @p line, is played: the samples
 /// leaving its window (ResonatorState::window_squares) taken out, as it moves on to the block's end and to @p window
 /// samples (its taps' whole period). Before, as the block's samples will write over some of them: they're at most
-/// kMaxStringPeriod back from start, inside the ring. If it's to be summed afresh instead (resum_energy()), nothing
+/// kMaxStringPeriod back from start, inside the ring. If it's to be summed afresh instead (resum_energy()), nothing.
+/// Called only for the blocks in which the string's energy is followed (render_source()'s following).
 [[gnu::always_inline]] inline void string_energy_before(ResonatorState& resonator, const float* line, uint32_t start,
                                                         int32_t n, uint32_t window) {
 	if (resum_energy(resonator, n, window)) {
@@ -506,7 +508,8 @@ constexpr uint32_t kResumBlocks = 32;
 /// Update a string's energy after its block, and return the energy its loop holds.
 ///
 /// The block's new samples are added to the window's sum. When resum_energy() says so, the whole window is summed
-/// afresh instead.
+/// afresh instead. Called only for the blocks in which the string's energy is followed (render_source()'s following),
+/// so the first block it's followed again sums it afresh.
 ///
 /// @param start Where the block's first sample went in @p line.
 /// @param window The window's new length: the taps' whole period.
@@ -755,7 +758,13 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		}
 		clear_unwritten(setup.line, resonator, reach);
 		const uint32_t start = resonator.write; // where this block's samples go in the line
-		if (depth > 0.f) {
+		// Its energy is followed while something comes in or its stretch is at least kStretchFloor. This is safe
+		// because with nothing coming in the loop's gain is at most 1 at every frequency, so its energy only falls.
+		// Once the stretch is under kStretchFloor, it stays there until the string is struck again. Not following
+		// sets the stretch and the window to 0, so the string stays settled without any more state. A change of pitch
+		// can lift the measured stretch back over the floor by a fraction of a cent, and that is now left at pitch.
+		const bool following = depth > 0.f && (input || resonator.stretch >= kStretchFloor);
+		if (following) {
 			string_energy_before(resonator, setup.line, start, n, coeffs.period);
 		}
 		// Its peak says when it's quiet
@@ -795,14 +804,15 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		// Its samples, all clean, and everything else n further back
 		resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
 		measure(resonator, loudest, input, n, coeffs.loop_samples);
-		if (depth > 0.f) {
+		if (following) {
 			const float energy = string_energy_after(resonator, setup.line, start, n, coeffs.period,
 			                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);
 			string_stretch(resonator, energy, coeffs.loop_samples, depth);
 		}
 		else {
+			// At its pitch, and its window summed afresh when it's next followed
 			resonator.stretch = 0.f;
-			resonator.window = 0; // summed afresh if it's needed again
+			resonator.window = 0;
 		}
 		return true;
 	}

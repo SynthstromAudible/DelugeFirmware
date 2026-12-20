@@ -22,6 +22,10 @@
 
 namespace deluge::dsp::fixed::physical {
 
+/// The least stretch that moves a resonator's pitch: a cent sharp. Anything under it is left at pitch
+/// (part.cpp's stretched_increment()).
+inline constexpr float kStretchFloor = 0.000578f;
+
 /// 2^x for one value, in NEON so it doesn't wait on the VFP's flags
 [[gnu::always_inline]] inline float exp2_lane(float x) {
 	Argon<float> result = fast_exp2(Argon<float>{x});
