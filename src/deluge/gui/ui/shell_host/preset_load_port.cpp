@@ -16,7 +16,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/led/pad_leds.h"
-#include "model/action/action_logger.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "util/functions.h"
@@ -104,7 +103,6 @@ public:
 			PadLEDs::skipGreyoutFade();
 		}
 		presetLoadSession.begin(); // backs the clip's preset slot up: no navigation stores it
-		actionLogger.deleteAllLogs();
 	}
 
 	[[nodiscard]] deluge::ui::scenes::bind::PresetOpening opening(PresetType type) const override {

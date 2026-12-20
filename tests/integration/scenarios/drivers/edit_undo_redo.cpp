@@ -90,6 +90,7 @@
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
+#include "model/edits/track_edits.h"
 #include "model/fx/chain_params.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/song_stutter.h"
@@ -10277,7 +10278,7 @@ void newShapesTarget(Song* song) {
 			continue;
 		}
 		auto* cv = static_cast<Instrument*>(output);
-		Instrument* made = song->changeOutputType(cv, OutputType::CV);
+		Instrument* made = song->changeOutputType(cv, OutputType::CV, deluge::edits::kTrackStep);
 		if (made == nullptr) {
 			std::fprintf(io.out, "# no-cv-instrument\n");
 			break;

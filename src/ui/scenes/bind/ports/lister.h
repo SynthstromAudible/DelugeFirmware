@@ -60,6 +60,9 @@ struct ListingSpec {
 	bool interpret_note_names = false;                        ///< whether names sort note names in pitch order
 	NameObserver* observer = nullptr;                         ///< shown every file the read passes, or null
 	SongInstruments song_instruments = SongInstruments::NONE; ///< the song's instruments listed beside the files
+	/// Non-zero: the song instrument on this track is listed though an undo step holds it (a preset run's first
+	/// device, which a step back in the run wakes on the run's track)
+	uint32_t wake_track = 0;
 };
 
 /// @brief A listing's result: the name a caller cannot read back from the catalogue, and its error.

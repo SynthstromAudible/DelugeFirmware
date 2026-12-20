@@ -6,8 +6,8 @@ import std.compat;
 #include "base/notify/outcome.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -16,6 +16,7 @@ import std.compat;
 #include "model/session/output_swaps.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
+#include "project/topology/ids.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_follow_ups.h"
 #include "storage/load/preset_load_queries.h"
@@ -111,7 +112,6 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 	case PresetConsumer::ArrangerNavigate:
 	case PresetConsumer::SessionNavigate:
 		// Song::navigateThroughPresetsForInstrument()'s prologue.
-		actionLogger.deleteAllLogs();
 		currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E063", "H063");
 		*walk = {.walk = AcquireWalk::Navigate,
 		         .outputType = request.oldInstrument->type,
@@ -216,10 +216,14 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		                                                                &acquired);
 		break;
 	case PresetConsumer::SessionChangeType:
-		deluge::model::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired);
+		deluge::model::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired,
+		                                                          request.opening.value_or(deluge::edits::kTrackStep));
 		break;
 	case PresetConsumer::SessionNavigate:
-		deluge::model::session_model::complete_navigate(request.offset, request.oldInstrument, &acquired);
+		deluge::model::session_model::complete_navigate(
+		    request.offset, request.oldInstrument, &acquired,
+		    request.opening.value_or(
+		        deluge::edits::preset_step_on(deluge::project::TrackId{request.oldInstrument->id().value_or(0)})));
 		break;
 	case PresetConsumer::SessionNewTrack:
 		deluge::model::session_model::complete_new_track(request.outputType, request.clipIndex, &acquired);

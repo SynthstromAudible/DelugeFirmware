@@ -57,6 +57,8 @@ enum class MergeKey : uint8_t {
 	SETTING_RUN, ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
 	             ///< run).
 	TrackOrder,  ///< A run of one held track's moves through the song's order: one step (scoped by the track).
+	PresetRun,   ///< A run of preset steps on one track: one step (scoped by the track the run started from).
+	PresetVisit, ///< A preset browser's visit: one step (scoped by the visit).
 };
 
 /// @brief A run a plain Edit's writes belong to: a step joins the newest one only while it holds the same run.
@@ -99,6 +101,12 @@ public:
 	/// @return Whether apply() frees what another record of its step may need (a route's slot): a step reverts such
 	/// records before its others.
 	[[nodiscard]] virtual bool frees_slots() const noexcept { return false; }
+	/// @return Whether apply() reads what its step's version pairs put back (a track listed again): a step reverts such
+	/// records after its others, undo and redo alike.
+	[[nodiscard]] virtual bool follows_versions() const noexcept { return false; }
+	/// @return Whether apply() puts back what its step's other records read (a replace's tracks, lead_newest_pairs): a
+	/// step reverts it before its others, undo and redo alike.
+	[[nodiscard]] virtual bool leads_step() const noexcept { return false; }
 
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
@@ -161,6 +169,14 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// @param step The open undo step to record into, or null when none is open (the edit is then not undoable).
 /// @return The edit's error, with nothing changed; or Error::NONE.
 [[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, Action* step);
+
+/// @brief apply(Context&, ReversibleEdit&, Action*) for a versioned @p edit of the run @p run: the pairs it records
+///        hold the run, so a later edit of the run joins @p step (holds_run).
+[[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, Action* step, const RunKey& run);
+
+/// @brief The pairs @p step recorded last (the newest record, when it is record pairs) revert before the step's other
+///        records, undo and redo alike: they put back the tracks those records read (edits::replace_track's).
+void lead_newest_pairs(Action& step);
 
 /// @return The inverse in @p step that edits keyed @p key and scoped @p scope merge into (a run's oldest), or null.
 [[nodiscard]] ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope);

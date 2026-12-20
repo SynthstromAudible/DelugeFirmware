@@ -16,7 +16,9 @@
  */
 
 #include "model/clip/clip_writes.h"
+#include "base/notify/dirty_set.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_reconciler.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
 
@@ -25,6 +27,7 @@
 #include "model/song/song.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/track_table.h"
+#include "project/arrangement.h"
 #include "project/containers.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -153,7 +156,8 @@ void remove(::Song& song, ClipId clip) {
 	unlist(topology, clip);
 	topology.clips.erase(clip);
 	song.live.clip_stage.removed.push_back(clip);
-	std::erase(song.live.clip_stage.moved, clip); // kept unlisted where it stands: a move not yet made is dropped
+	// kept unlisted where it stands: a move not yet made is dropped
+	std::erase_if(song.live.clip_stage.moved, [&](const ClipMove& move) { return move.clip == clip; });
 	written(song, true);
 }
 
@@ -166,7 +170,7 @@ void move_session(::Song& song, ClipId clip, int32_t index) {
 	written(song, true);
 }
 
-void set_track(::Song& song, ClipId clip, TrackId track) {
+void set_track(::Song& song, ClipId clip, TrackId track, bool keep_rows_with_midi_input) {
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	const auto entry = topology.clips.find(clip);
@@ -174,8 +178,12 @@ void set_track(::Song& song, ClipId clip, TrackId track) {
 		return;
 	}
 	entry->second.track = track;
-	if (!std::ranges::contains(song.live.clip_stage.moved, clip)) {
-		song.live.clip_stage.moved.push_back(clip);
+	std::vector<ClipMove>& moved = song.live.clip_stage.moved;
+	if (const auto at = std::ranges::find(moved, clip, &ClipMove::clip); at != moved.end()) {
+		at->keep_rows_with_midi_input = keep_rows_with_midi_input;
+	}
+	else {
+		moved.push_back({.clip = clip, .keep_rows_with_midi_input = keep_rows_with_midi_input});
 	}
 	written(song, false); // notes the topology change; not a list write, so the stage's list work stays idle
 }
@@ -196,6 +204,56 @@ void to_session(::Song& song, ClipId clip, int32_t index) {
 	unlist(topology, clip);
 	place(topology, topology.session_clips, clip, track.value_or(TrackId{0}), index);
 	written(song, true);
+}
+
+std::optional<ClipLaunch> launch_of(::Song& song, project::ClipId id) {
+	::Clip* const clip = song.clipForId(std::to_underlying(id));
+	if (clip == nullptr) {
+		return std::nullopt;
+	}
+	uint8_t macros = 0;
+	const auto& slots = song.project.arrangement.session_macros;
+	for (std::size_t i = 0; i < slots.size(); ++i) {
+		if (slots[i].kind == project::SessionMacroKind::CLIP_LAUNCH && slots[i].clip_id == clip->id()) {
+			macros |= static_cast<uint8_t>(1U << i);
+		}
+	}
+	return ClipLaunch{.active_if_no_solo = clip->activeIfNoSolo,
+	                  .soloing = clip->soloingInSessionMode,
+	                  .arm = clip->armState,
+	                  .last_processed_pos = clip->lastProcessedPos,
+	                  .launch_macros = macros,
+	                  .current = song.getCurrentClip() == clip,
+	                  .sync_scaling = song.getSyncScalingClip() == clip};
+}
+
+bool give_launch(::Song& song, project::ClipId id, const ClipLaunch& launch) {
+	::Clip* const clip = song.clipForId(std::to_underlying(id));
+	if (clip == nullptr) {
+		return false;
+	}
+	auto& slots = song.project.arrangement.session_macros;
+	for (std::size_t i = 0; i < slots.size(); ++i) {
+		if ((launch.launch_macros & (1U << i)) != 0) {
+			slots[i].kind = project::SessionMacroKind::CLIP_LAUNCH;
+			slots[i].clip_id = std::to_underlying(id);
+		}
+	}
+	clip->activeIfNoSolo = launch.active_if_no_solo;
+	clip->lastProcessedPos = launch.last_processed_pos;
+	clip->setArmState(launch.arm);
+	if (launch.soloing && !clip->soloingInSessionMode) {
+		clip->soloingInSessionMode = true;
+		song.anyClipsSoloing = true;
+	}
+	if (launch.current && song.runtimeView.currentClip != clip) {
+		song.runtimeView.currentClip = clip;
+		base::notify::raise(base::notify::Dirty::CurrentClip); // a clip view open on the clip it left follows
+	}
+	if (launch.sync_scaling) {
+		song.setSyncScalingClipRaw(clip);
+	}
+	return true;
 }
 
 } // namespace deluge::model::clip_writes

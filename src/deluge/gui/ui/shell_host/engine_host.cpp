@@ -271,16 +271,18 @@ void installPresetFollowUps() {
 	set_follow_up(PresetConsumer::ViewNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
 		(void)instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
 	});
-	set_follow_up(PresetConsumer::KeyboardNewInstrument,
-	              [](const PresetRequest& request, const AcquireResult& acquired) {
-		              // ViewNewInstrument's tail, plus the layout refresh the keyboard needs, only when the instrument
-		              // was made. The refresh writes the current clip's layout, so it runs only while request.clip is
-		              // still the current one: a clip changed since the dispatch must not take it.
-		              if (instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired)
-		                  && getCurrentInstrumentClip() == request.clip) {
-			              keyboardLayoutRefresh();
-		              }
-	              });
+	set_follow_up(
+	    PresetConsumer::KeyboardNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
+		    // ViewNewInstrument's tail, plus the layout refresh the keyboard needs, only when the instrument
+		    // was made. The refresh writes the current clip's layout, so it runs only while request.clip is
+		    // still the current one: a clip changed since the dispatch must not take it.
+		    // A kit swap hands the current clip to a copy: the clip made is the one to compare.
+		    if (InstrumentClip* const made =
+			        instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
+			    made != nullptr && getCurrentInstrumentClip() == made) {
+			    keyboardLayoutRefresh();
+		    }
+	    });
 }
 
 } // namespace

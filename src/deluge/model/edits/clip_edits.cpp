@@ -224,7 +224,10 @@ std::expected<Inverse, Error> SetClipTrack::apply(Context& ctx) {
 	}
 	// An inverse never meets a recording clip: a recording's start records a step above the move's (or breaks the
 	// history), and starting one clears the redo list
-	if (clip->type != ClipType::AUDIO || to->device.kind != project::DeviceKind::CLIP_PLAYER
+	const bool audio = clip->type == ClipType::AUDIO;
+	const bool kit = to->device.kind == project::DeviceKind::KIT
+	                 || (clip->output != nullptr && clip->output->type == OutputType::KIT);
+	if (audio != (to->device.kind == project::DeviceKind::CLIP_PLAYER) || kit
 	    || clip->getCurrentlyRecordingLinearly()) {
 		return std::unexpected(Error::UNSPECIFIED);
 	}

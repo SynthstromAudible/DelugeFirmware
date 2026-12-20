@@ -275,10 +275,16 @@ void instrumentClipNavigationRestored() {
 	root().navigationRestored();
 }
 
-bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
-                                         const deluge::storage::AcquireResult& acquired) {
-	if (!g_minder.createNewInstrument(clip, newOutputType, is_dx, acquired)) {
-		return false;
+bool instrumentClipFollowCurrentClip() {
+	return root().followCurrentClip();
+}
+
+InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, OutputType newOutputType, bool is_dx,
+                                                    const deluge::storage::AcquireResult& acquired) {
+	// A kit on either side swaps the clip for a copy in its place: the drum creator opens on the copy
+	InstrumentClip* const clip = g_minder.createNewInstrument(asked, newOutputType, is_dx, acquired);
+	if (clip == nullptr) {
+		return nullptr;
 	}
 	redraw_scene();
 	if (newOutputType == OutputType::KIT && clip->getNumNoteRows() > 0) {
@@ -290,7 +296,7 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 			}
 		}
 	}
-	return true;
+	return clip;
 }
 
 bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,

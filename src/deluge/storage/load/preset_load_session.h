@@ -12,7 +12,9 @@
 #include "base/error.h"
 
 #include "definitions_cxx.hpp"
+#include "model/edits/track_edits.h"
 #include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "storage/browse/walks/preset_navigation.h"
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
@@ -49,9 +51,12 @@ public:
 	/// @brief Bind a visit for loading a synth into the kit row @p row of @p kit, played by @p clip; @p drum is the
 	///        row's sound, or null for a row without one. The visit keeps the row's address.
 	void bindSynthToKitRow(Instrument* kit, InstrumentClip* clip, SoundDrum* drum, const NoteRow& row);
-	/// @brief The visit begins: remember what it started from, and back up the clip's preset slot, which no load
-	///        stores between steps. A visit is always bound to an instrument first.
+	/// @brief The visit begins: remember what it started from, take the next visit serial, which keys the one undo step
+	///        its replaces record into, and back up the clip's preset slot, which no load stores between steps. A visit
+	///        is always bound to an instrument first.
 	void begin();
+	/// @return The visit's serial: its replaces' undo step holds the run `preset_visit_step(visit())`.
+	[[nodiscard]] uint32_t visit() const noexcept { return visit_; }
 	/// @brief Bind the browser's listing hooks.
 	void setHooks(const PresetLoadHooks& hooks) { hooks_ = hooks; }
 
@@ -73,9 +78,11 @@ public:
 	/// @return Whether it changed: the browser then closes.
 	bool changeToCv(bool clip_screen);
 
-	/// @brief Put back the instrument the visit started from, if the visit changed it: from the song, from
-	///        hibernation, a MIDI or CV one re-made on its channel, or read off the card. A clip the visit moved off
-	///        an instrument it shared goes back onto it, though a later load replaced the whole instrument after.
+	/// @brief Put back the instrument the visit started from, if the visit changed it: by undoing the visit's step
+	///        while it is the newest (its redo dropped; a refused undo leaves the visit standing as its step), else
+	///        from the song, from hibernation, a MIDI or CV one re-made on its channel, or read off the card. A clip
+	///        the visit moved off an instrument it shared goes back onto it, though a later load replaced the whole
+	///        instrument after.
 	void revert();
 
 	[[nodiscard]] Error currentError() const { return currentError_; }
@@ -94,6 +101,14 @@ public:
 	void swapRevert(const RevertTarget& target, Instrument* initialInstrument);
 
 private:
+	/// @return Where the visit's clip is listed: its list (arrangement-only or not) and place, or nothing with no clip.
+	[[nodiscard]] std::optional<deluge::edits::ClipPlace> clipPlace() const;
+	/// @brief Follow the visit's clip to the clip now at @p place, when a kit replace or its undo swapped it for
+	///        another (the copy, or the original back) in that place.
+	void followClip(const std::optional<deluge::edits::ClipPlace>& place);
+	/// @brief Undo the visit's step if it is the newest, and drop its redo.
+	/// @return Whether it did: the track is back as the visit found it.
+	bool undoVisit();
 	/// @return The next variation of @p oldName no listed entry has: `NAME 2`, or one past its number.
 	[[nodiscard]] std::string unusedVariation(const std::string& oldName) const;
 
@@ -112,6 +127,8 @@ private:
 	std::string initialDirPath_;
 	bool changedInstrumentForClip_{};
 	bool replacedWholeInstrument_{};
+	uint32_t visit_{};                                ///< The visit's serial (begin()).
+	std::optional<deluge::project::TrackId> track_{}; ///< The track the visit started on, while it had one.
 };
 
 extern PresetLoadSession presetLoadSession;

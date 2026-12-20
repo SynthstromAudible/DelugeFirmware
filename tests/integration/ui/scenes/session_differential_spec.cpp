@@ -482,6 +482,10 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
 	 .legacy = "b3 b6* ",
 	 .scene = "b3 b6* b9 ",
 	 .lingers = true},
+    // A type change of a track with clips is an undo step (TRACK_EDIT) where legacy cleared the history (P5-5
+    // 2b-ii-b): the Back that follows undoes the change (the synth back from CV), and the histories part for good.
+    {.run = "walk 7 eight (stopped)", .step = 55, .field = "oled", .lasts = true},
+    {.run = "walk 7 eight (playing)", .step = 55, .field = "oled", .lasts = true},
 });
 
 /// @brief @p frames without the LEDs (the model's `leds=` part), which only the root view's shell compares.
@@ -736,7 +740,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				return; // reported by the example before
 			}
 			diff::FrozenSide legacy{without_undo(without_leds(*frames))};
-			expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+			expect(diff::report_named(c, diff::run_named(c, legacy, scene, kNamed))).to_equal(std::string{});
 		};
 		for (const bool playing : {false, true}) {
 			g_playing = playing;

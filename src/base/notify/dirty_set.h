@@ -31,6 +31,8 @@ enum class Dirty : uint8_t {
 	                    ///< frame chooses them again
 	CountIn,            ///< the count-in's beats left changed (`PlaybackHandler::count_in_visual`): its popup follows;
 	                    ///< no surface is redrawn for the fact itself
+	CurrentClip,        ///< the current clip was handed to another (a kit swap's copy, or its undo's original): a clip
+	                    ///< view open on the one it left opens on it
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);

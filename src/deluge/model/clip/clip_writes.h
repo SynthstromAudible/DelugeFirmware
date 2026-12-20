@@ -23,6 +23,7 @@ import std.compat;
 
 class Clip;
 class Song;
+enum class ArmState; // definitions_cxx.hpp
 
 namespace deluge::model {
 
@@ -30,6 +31,18 @@ namespace deluge::model {
 enum class ClipList : uint8_t {
 	SESSION,          ///< The session list: clips the grid shows and launches.
 	ARRANGEMENT_ONLY, ///< Clips only arrangement instances play.
+};
+
+/// @brief What a clip plays as in the session and the views: handed from a clip to the one taking its place.
+struct ClipLaunch {
+	bool active_if_no_solo{false};
+	bool soloing{false};
+	ArmState arm{}; ///< Armed to launch, stop or solo at the bar (ArmState::OFF, its first, by default).
+	int32_t last_processed_pos{0};
+	uint8_t launch_macros{0}; ///< The session macro slots that launch it, a bit each.
+	bool current{false};      ///< The clip the clip views show.
+	bool sync_scaling{false}; ///< The clip the song's tempo scales to.
+	bool operator==(const ClipLaunch&) const = default;
 };
 
 } // namespace deluge::model
@@ -90,7 +103,8 @@ void move_session(::Song& song, project::ClipId clip, int32_t index);
 /// @param song  The song.
 /// @param clip  A clip of either list.
 /// @param track Its new track.
-void set_track(::Song& song, project::ClipId clip, project::TrackId track);
+/// @param keep_rows_with_midi_input For an instrument clip: its rows with a learned MIDI input stay its rows.
+void set_track(::Song& song, project::ClipId clip, project::TrackId track, bool keep_rows_with_midi_input = true);
 
 /// @brief [interaction] An Edit's write: session clip @p clip moves to @p index (clamped) in the arrangement-only list
 ///        (a deleted session clip that arrangement instances still play).
@@ -104,5 +118,13 @@ void to_arrangement_only(::Song& song, project::ClipId clip, int32_t index = 0);
 /// @param clip An arrangement-only clip's id.
 /// @param index Its place in the session list.
 void to_session(::Song& song, project::ClipId clip, int32_t index);
+
+/// @return Listed clip @p clip's launch state in @p song, or nullopt when it is not listed.
+[[nodiscard]] std::optional<ClipLaunch> launch_of(::Song& song, project::ClipId clip);
+
+/// @brief [interaction] An Edit's write: listed clip @p clip takes @p launch (a replaced clip's): plays, solos and arms
+///        as it did, from its place, launched by its macros, shown and scaled to where it was.
+/// @return False, with nothing changed, when @p clip is not listed.
+bool give_launch(::Song& song, project::ClipId clip, const ClipLaunch& launch);
 
 } // namespace deluge::model::clip_writes

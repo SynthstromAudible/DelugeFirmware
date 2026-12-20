@@ -67,6 +67,9 @@ public:
 	[[nodiscard]] const std::optional<RunKey>& run() const noexcept { return run_; }
 	/// @brief Names the run its pairs are of.
 	void set_run(RunKey run) noexcept { run_ = run; }
+	/// @brief Its pairs revert before the step's other records (lead_newest_pairs).
+	void set_leads() noexcept { leads_ = true; }
+	[[nodiscard]] bool leads_step() const noexcept override { return leads_; }
 
 private:
 	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
@@ -84,7 +87,8 @@ private:
 	project::model_vector<project::KitRowId> held_;        ///< The kit rows it holds.
 	project::model_vector<project::TrackId> held_outputs_; ///< The tracks whose outputs it holds.
 	std::optional<RunKey> run_;                            ///< The run its pairs are of, or none.
-	std::size_t pair_bytes_{0};                            ///< What its pairs hold (count()).
+	bool leads_{false};         ///< Whether its pairs revert before the step's other records.
+	std::size_t pair_bytes_{0}; ///< What its pairs hold (count()).
 };
 
 } // namespace deluge::edits

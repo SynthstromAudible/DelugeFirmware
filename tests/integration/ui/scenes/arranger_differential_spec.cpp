@@ -805,8 +805,8 @@ std::vector<LedgerCase> cases() {
 	fix("qa9_track_deleted_below", {kit_moved(false, 7, 10, "last=2/384/0", "last=1/384/0"),
 	                                kit_moved(true, 7, 10, "last=2/384/0", "last=1/384/0")});
 	// A new track, a track delete and a held track's moves are undo steps of their own (TRACK_EDIT, 33) where legacy's
-	// history had none or was cleared: legacy's count after them is short by the steps it never kept. A convert still
-	// clears it. P5-5 2b.
+	// history had none or was cleared: legacy's count after them is short by the steps it never kept. A convert to
+	// audio is one too (P5-5 2b-ii-b). P5-5 2b.
 	const auto track_step = [&](std::string_view name,
 	                            std::vector<std::tuple<size_t, size_t, std::string, std::string>> spans) {
 		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
@@ -827,7 +827,9 @@ std::vector<LedgerCase> cases() {
 	track_step("new_track_below", {{2, 0, none, made}});
 	track_step("new_track_let_go", {{2, 0, none, made}});
 	track_step("new_track_let_go_other_row", {{3, 0, none, made}});
-	track_step("new_track_convert_delete", {{1, 2, none, made}, {4, 0, none, made}});
+	track_step("new_track_convert_delete",
+	           {{1, 2, none, made}, {2, 4, none, "undo=2 last=33"}, {4, 0, none, "undo=3 last=33"}});
+	track_step("convert_cv_to_audio", {{2, 0, none, made}});
 	track_step("qa9_track_made_below", {{4, 6, "undo=1 last=16", "undo=2 last=33"},
 	                                    {6, 8, "undo=2 last=16", "undo=3 last=16"},
 	                                    {8, 10, "undo=3 last=16", "undo=4 last=16"}});
@@ -852,6 +854,43 @@ std::vector<LedgerCase> cases() {
 	                                       {12, 0, "undo=2 last=16", "undo=5 last=16"}});
 	track_step("move_track", {{4, 0, none, made}}); // the two turns up refused: the track is already last
 	track_step("move_track_fast_turn", {{2, 0, none, made}});
+	// A type change and a preset step are undo steps (TRACK_EDIT, 33) where legacy cleared the history; a replace with
+	// a kit on either side swaps the kit track's clips for copies, so its instance plays the copy (c9, the song's next
+	// clip id). P5-5 2b-ii-b.
+	const auto copied = [&](std::string_view name, size_t from) {
+		const auto c = std::ranges::find(out, name, [](const LedgerCase& lc) { return std::string_view{lc.c.name}; });
+		if (c == out.end()) {
+			ar::fixture_failure(std::format("no case {} to fix", name));
+		}
+		for (const bool playing : {false, true}) {
+			c->fixes.push_back(Fix{.q = "P5-5 2b",
+			                       .playing = playing,
+			                       .from = from,
+			                       .to = c->c.steps.size() + 1,
+			                       .was = "i4@0+384c3s",
+			                       .now = "i4@0+384c9s"});
+		}
+	};
+	for (const auto& [name, from, kit] :
+	     std::initializer_list<std::tuple<std::string_view, size_t, bool>>{{"type_midi_cv", 2, true},
+	                                                                       {"type_synth_on_kit", 3, true},
+	                                                                       {"type_kit_on_cv", 3, false},
+	                                                                       {"type_synth_let_go", 4, true},
+	                                                                       {"type_let_go_other_row", 5, false},
+	                                                                       {"preset_step_kit", 2, true},
+	                                                                       {"preset_step_synth", 2, false},
+	                                                                       {"preset_step_let_go", 3, false},
+	                                                                       {"preset_step_midi", 2, false}}) {
+		if (name == "type_midi_cv") {
+			track_step(name, {{from, 4, none, made}, {4, 0, none, "undo=2 last=33"}}); // MIDI, then CV: two steps
+		}
+		else {
+			track_step(name, {{from, 0, none, made}});
+		}
+		if (kit) {
+			copied(name, from);
+		}
+	}
 	return out;
 }
 
@@ -970,31 +1009,13 @@ std::vector<LedgerCase> walks() {
 	out[8].fixes = {{.q = "rig frame", .from = 163, .to = 164, .oled_from = 164},
 	                {.q = "rig frame", .playing = true, .from = 163, .to = 164, .oled_from = 164}};
 	out[8].until = 164;
-	// Seed 8: a two-detent vertical turn with the MIDI track's audition held moves it two places, past the kit last
-	// touched at the second place and the synth, and scrolls the rows two: the MIDI track stays on the held row, the
-	// synth on the row above. The last touched track is the kit still, now at the third place. SELECT -1, three steps
-	// on, steps the held MIDI track's channel and shows it, and SELECT +1 at step 196 steps it back, where legacy's
-	// asks the synth on the held row for a preset this run never lands, its screen unchanged: no frozen frame holds
-	// the channel's screen, so frames 194-196 leave the screen out.
-	const auto fast_turn = [](bool playing) {
-		return std::vector<Fix>{{.q = "QA9",
-		                         .playing = playing,
-		                         .from = 190,
-		                         .to = 209,
-		                         .was = "last=1/4224/255",
-		                         .now = "last=2/4224/255"},
-		                        {.q = "QA10",
-		                         .playing = playing,
-		                         .from = 190,
-		                         .to = 209,
-		                         .places_swapped = Swap{0, 1},
-		                         .rows_swapped = Swap{3, 4}},
-		                        {.q = "QA10", .playing = playing, .from = 194, .to = 197, .oled_left_out = true}};
-	};
-	out[7].fixes = fast_turn(false);
-	std::ranges::copy(fast_turn(true), std::back_inserter(out[7].fixes));
-	// Seeds 8 and 11: a held track's moves are an undo step (TRACK_EDIT, 33) where legacy cleared the history; seed
-	// 11's ten older steps stay beneath it, so its later counts are eleven above legacy's. P5-5 2b.
+	// Seed 8: SELECT on the held synth at 187 steps its preset, an undo step (TRACK_EDIT, 33) where legacy cleared the
+	// history, the walk's 23 older steps beneath it; UNDO at 188 undoes it, where legacy's empty history did nothing.
+	// The song differs from there, so the walk is compared up to the undo (P5-5 2b-ii-b). Its fast turn's frames
+	// (QA9, QA10) are past it; move_track_fast_turn holds that gesture.
+	out[7].until = 187;
+	// Seed 11: a held track's moves are an undo step (TRACK_EDIT, 33) where legacy cleared the history; its ten older
+	// steps stay beneath it, so its later counts are eleven above legacy's. P5-5 2b.
 	const auto moved = [](LedgerCase& lc, size_t from, size_t to, std::string was, std::string now) {
 		for (const bool playing : {false, true}) {
 			const size_t end = to != 0 ? to : lc.c.steps.size() + 1; // 0: to the last frame
@@ -1003,7 +1024,7 @@ std::vector<LedgerCase> walks() {
 		}
 	};
 	const std::string cleared = "undo=0 last=-";
-	moved(out[7], 190, 194, cleared, "undo=1 last=33"); // to SELECT's channel step on the held MIDI track, which clears
+	moved(out[7], 187, 188, cleared, "undo=24 last=33");
 	moved(out[10], 141, 166, cleared, "undo=11 last=33");
 	moved(out[10], 166, 172, "undo=1 last=17", "undo=12 last=17");
 	moved(out[10], 172, 180, "undo=2 last=8", "undo=13 last=8");

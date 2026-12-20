@@ -103,14 +103,19 @@ void instrumentClipOpenNow();
 void instrumentClipSwapInBackground();
 /// @brief The clip's scroll and zoom changed under the view (an undo): the scene slides to them.
 void instrumentClipNavigationRestored();
+/// @brief The clip view opens on the current clip when it is open on another (InstrumentClipRootView's
+///        followCurrentClip).
+/// @return Whether it opened again.
+bool instrumentClipFollowCurrentClip();
 /// @}
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)
 /// @{
 /// @brief A new instrument made for @p clip (`completeNewInstrument`): a kit's first row opens the drum creator.
-/// @return Whether the instrument was made.
-bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
-                                         const deluge::storage::AcquireResult& acquired);
+/// @return The clip now in @p clip's place, on the new instrument (a copy, when a kit swapped it); null when no
+///         instrument was made.
+InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
+                                                    const deluge::storage::AcquireResult& acquired);
 /// @brief @p clip's output changed to @p newOutputType (`completeChangeOutputType`), the clip LEDs and rows after it.
 /// @return Whether the change was made.
 bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,

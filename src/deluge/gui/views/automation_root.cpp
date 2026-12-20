@@ -480,6 +480,10 @@ void automation_navigation_restored() {
 	automationView.navigationRestored();
 }
 
+bool automation_follow_current_clip() {
+	return automationView.followCurrentClip();
+}
+
 void automation_follow_selection() {
 	scene().follow_selection();
 }

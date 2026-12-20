@@ -75,6 +75,8 @@ pass. Besides draining `DirtySet` and `NoticeQueue`, every pass it also:
   playback-state edge (guarded exactly as the legacy call site was: only when the root UI is on
   screen, or the sound editor's note/note-row editor is open), because those overrides mutate
   state beyond a redraw and a bare `Dirty::PlaybackState` can't reproduce that;
+- for `Dirty::CurrentClip` (a kit swap, or its undo, handed the current clip to another), opens the clip view, the
+  automation view or the keyboard open on the clip it left on the current clip, and redraws it whole;
 - points the knobs at the arranger's held track again (`arrangerRefreshHeldRowModTarget()`) when
   `Dirty::OutputChanged` is set and the arranger is the root UI;
 - for `Dirty::ClipContent`, folds the fact into both main and sidebar rows (the audio clip view's scene takes the fact

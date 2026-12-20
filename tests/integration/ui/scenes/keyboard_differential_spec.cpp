@@ -258,6 +258,14 @@ constexpr std::array kRootHostOnly{std::string_view{"song_exit"}, std::string_vi
 ///        which every hosted root shares (the shortcut specs'), and legacy's `cancel` there took down no popup.
 constexpr std::array kSceneShellOnly{std::string_view{"shift_pad"}};
 
+/// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // A type change, a preset step and a new instrument are undo steps (TRACK_EDIT, 33) where legacy cleared the
+    // history (P5-5 2b-ii-b): the history holds the steps before it and the change from there on.
+    {.run = "instrument_buttons", .step = 1, .field = "model", .legacy = "undo=0", .scene = "undo=1", .steps_added = 1},
+    {.run = "instrument_buttons", .step = 3, .field = "model", .legacy = "undo=0", .scene = "undo=2", .steps_added = 1},
+});
+
 } // namespace
 
 // clang-format off
@@ -284,7 +292,7 @@ describe keyboard_differential("scenes/keyboard KeyboardScene against KeyboardSc
 			}
 			g_song = lc.song;
 			diff::FrozenSide legacy{*frames};
-			expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
+			expect(diff::report_named(lc.c, diff::run_named(lc.c, legacy, scene, kNamed))).to_equal(std::string{});
 		}
 		g_rig = nullptr;
 	});
@@ -300,7 +308,7 @@ describe keyboard_differential("scenes/keyboard KeyboardScene against KeyboardSc
 			}
 			g_song = lc.song;
 			diff::FrozenSide legacy{*frames};
-			expect(diff::report(lc.c, diff::run(lc.c, legacy, shim))).to_equal(std::string{});
+			expect(diff::report_named(lc.c, diff::run_named(lc.c, legacy, shim, kNamed))).to_equal(std::string{});
 		}
 		g_rig = nullptr;
 	});

@@ -20,8 +20,10 @@
 #include "base/panic.h"
 #include "libdeluge/system.h"
 #include "model/output.h"
+#include "model/project_bridge/param_build.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
+#include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -119,17 +121,35 @@ void reconcile_tracks(::Song& song) {
 			}
 		}
 		std::vector<Output*> woken; // from the parked chain, not handed in: set up again as a hibernated one is
+		std::vector<Output*> arriving;
 		for (Output* output : wanted) {
 			if (!std::ranges::contains(listed, output)) {
 				if (song.live.parked.is_parked(*output)) {
 					woken.push_back(output);
 				}
+				arriving.push_back(output);
 				(void)song.live.parked.unpark(song, *output);
 			}
 		}
 		relink(song, wanted);
 		for (Output* output : woken) {
+			// Its lanes may all be keyed by clips that are away (a replace's undone copies): it plays the first of them
+			bridge::show_parked_lanes(song, output);
 			song.setupWokenOutput(*output);
+		}
+		// An audio track whose record records from an arriving track records from it now: the record was projected
+		// while that track was off the list (a convert to audio and its undo, which a recording track follows), and
+		// the track it recorded from before may be leaving, which would clear it
+		for (Output* output : wanted) {
+			if (output->type != OutputType::AUDIO || output->doc() == nullptr || std::ranges::contains(woken, output)) {
+				continue;
+			}
+			const std::optional<uint32_t> source = output->doc()->audio->recording_from_output_id;
+			const Output* const runtime = output->getOutputRecordingFrom();
+			if (source && (runtime == nullptr || runtime->id() != source)
+			    && std::ranges::any_of(arriving, [&](const Output* in) { return in->id() == source; })) {
+				static_cast<AudioOutput*>(output)->takeUpSource(song);
+			}
 		}
 		song.anyOutputsSoloingInArrangement =
 		    std::ranges::any_of(wanted, [](const Output* output) { return output->soloingInArrangementMode; });

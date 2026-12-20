@@ -62,6 +62,7 @@ struct PendingNoteOn;
 enum class VerticalNudgeType { ROW, OCTAVE };
 
 namespace deluge::edits {
+struct StepOpening;
 class AddNoteRow;
 class RemoveNoteRow;
 } // namespace deluge::edits
@@ -295,8 +296,11 @@ public:
 	///        beginChangeOutputType() and applyChangeOutputType(); this returns nullptr for one.
 	/// @param modelStack   This clip's model stack.
 	/// @param newOutputType The Instrument type to change to.
+	/// @param opening The step the swap records into (a browser visit's); null for a track step of its own
+	///                (edits::kTrackStep).
 	/// @return The new Instrument, or nullptr when @p newOutputType is unchanged or is a Synth or Kit.
-	Instrument* changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType);
+	Instrument* changeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
+	                             const deluge::edits::StepOpening* opening = nullptr);
 	/// @brief A Synth or Kit change-type's card-free prologue: which preset to walk for, from where.
 	/// @param modelStack   This clip's model stack.
 	/// @param newOutputType The Synth or Kit type to change to.
@@ -311,17 +315,21 @@ public:
 	/// @return The new Instrument, or nullptr when the acquisition failed (its error shown).
 	Instrument* applyChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
 	                                  const deluge::storage::AcquireResult& acquired);
-	/// @brief The swap every change-type ends with: the whole Instrument, or just this clip's.
+	/// @brief The swap every change-type ends with, one undo step: the whole Instrument replaced
+	///        (edits::replace_track), or this clip moved to @p newInstrument's track (edits::move_clip_to_output). With
+	///        a kit on either side the clip is swapped for a copy in its place: what follows is the copy's, and a
+	///        holder of this clip follows it by place (edits::place_of).
 	/// @param modelStack   This clip's model stack.
 	/// @param newOutputType The Instrument type being switched to.
 	/// @param newInstrument The Instrument to switch to.
 	/// @param instrumentAlreadyInSong Whether @p newInstrument is already in the song's output list.
 	/// @param canReplaceWholeInstrument Whether the old Instrument may be replaced outright rather than just this
 	///        clip's Instrument pointer changed.
-	/// @return The new Instrument.
+	/// @param opening The step the swap records into.
+	/// @return The new Instrument; nullptr when the swap failed (its error shown).
 	Instrument* finishChangeOutputType(ModelStackWithTimelineCounter* modelStack, OutputType newOutputType,
 	                                   Instrument* newInstrument, bool instrumentAlreadyInSong,
-	                                   bool canReplaceWholeInstrument);
+	                                   bool canReplaceWholeInstrument, const deluge::edits::StepOpening& opening);
 	Error transferVoicesToOriginalClipFromThisClone(ModelStackWithTimelineCounter* modelStackOriginal,
 	                                                ModelStackWithTimelineCounter* modelStackClone) override;
 	void getSuggestedParamManager(Clip* newClip, ParamManagerForTimeline** suggestedParamManager,
