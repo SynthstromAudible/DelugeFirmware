@@ -58,13 +58,7 @@ using namespace paired_source_setup;
 
 /// The exciter an osc type plays as (the osc type menu only offers these three in this mode)
 constexpr Exciter exciterFor(OscType type) {
-	static_assert(static_cast<uint8_t>(deluge::model::voice::PhysicalExciterKind::PLUCK)
-	              == static_cast<uint8_t>(Exciter::PLUCK));
-	static_assert(static_cast<uint8_t>(deluge::model::voice::PhysicalExciterKind::STRIKE)
-	              == static_cast<uint8_t>(Exciter::STRIKE));
-	static_assert(static_cast<uint8_t>(deluge::model::voice::PhysicalExciterKind::NOISE)
-	              == static_cast<uint8_t>(Exciter::NOISE));
-	return static_cast<Exciter>(deluge::model::voice::physicalExciterFor(type));
+	return deluge::model::voice::physicalExciterFor(type);
 }
 
 /// The resonator a warp type plays as: the virtual analog mode's are off here

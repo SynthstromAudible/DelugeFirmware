@@ -99,6 +99,13 @@ static_assert(kCombMaxDelay % 4 == 0);                                  // clear
 /// Modes in a modal resonator: two vectors of four
 inline constexpr size_t kNumModes = 8;
 
+/// The oscillator type pad
+enum class Exciter : uint8_t {
+	PLUCK,  ///< A burst of noise, a fraction of the note's period to a few periods long
+	STRIKE, ///< One smooth pulse: a mallet
+	NOISE,  ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
+};
+
 /// The warper type pad
 enum class Resonator : uint8_t {
 	OFF,    ///< The exciter heard as it is

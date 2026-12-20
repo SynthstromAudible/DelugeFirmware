@@ -327,13 +327,13 @@ describe va_glue(
 
 	    it(
 	        "maps physical oscillator choices and aliases through the shared table", _ {
-		        using deluge::model::voice::PhysicalExciterKind;
+		        using deluge::dsp::fixed::physical::Exciter;
 		        using deluge::model::voice::physicalExciterFor;
-		        expect(physicalExciterFor(OscType::SAW) == PhysicalExciterKind::PLUCK).to_be_true();
-		        expect(physicalExciterFor(OscType::SINE) == PhysicalExciterKind::STRIKE).to_be_true();
-		        expect(physicalExciterFor(OscType::SQUARE) == PhysicalExciterKind::NOISE).to_be_true();
-		        expect(physicalExciterFor(OscType::ANALOG_SQUARE) == PhysicalExciterKind::NOISE).to_be_true();
-		        expect(physicalExciterFor(OscType::SAMPLE) == PhysicalExciterKind::PLUCK).to_be_true();
+		        expect(physicalExciterFor(OscType::SAW) == Exciter::PLUCK).to_be_true();
+		        expect(physicalExciterFor(OscType::SINE) == Exciter::STRIKE).to_be_true();
+		        expect(physicalExciterFor(OscType::SQUARE) == Exciter::NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::ANALOG_SQUARE) == Exciter::NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::SAMPLE) == Exciter::PLUCK).to_be_true();
 	        });
 
 	    it(

@@ -28,13 +28,6 @@
 /// and the resonator runs its loop with no input. Only noise goes on for the whole note.
 namespace deluge::dsp::fixed::physical {
 
-/// The oscillator type pad
-enum class Exciter : uint8_t {
-	PLUCK,  ///< A burst of noise, a fraction of the note's period to a few periods long
-	STRIKE, ///< One smooth pulse: a mallet
-	NOISE,  ///< Noise for as long as it's let through, thinned out to dust at the bottom of its timbre
-};
-
 /// The noise threshold that lets every sample through: no gate
 inline constexpr uint32_t kNoGate = 0xFFFFFFFFu;
 
