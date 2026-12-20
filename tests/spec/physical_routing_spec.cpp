@@ -73,19 +73,23 @@ float shape_for(float position) {
 /// The block the twang and bow specs render in
 constexpr int kTwangBlock = 128;
 
-/// Resonator 1's stretch as each block of @p seconds of a part under @p routing ends, in blocks of kTwangBlock, the
-/// coefficient cache's counts started afresh as block @p count_from begins
-std::vector<float> stretches(Routing routing, Voice* a, Voice* b, double seconds, int count_from = -1) {
-	std::vector<float> out;
+/// Resonator 1's stretch as each block of @p seconds of a part under @p routing ends, in blocks of kTwangBlock
+struct Twang {
+	std::vector<float> stretch;
+	size_t over; ///< The first block that ended with resonator 1's exciter's strike or pluck over
+};
+
+Twang twang_of(Routing routing, Voice* a, Voice* b, double seconds) {
+	Twang twang{.stretch = {}, .over = 0};
 	render_two_with(
-	    routing, a, b, static_cast<int>(seconds * kSampleRate), kTwangBlock,
-	    [&](int done) {
-		    if (done == count_from * kTwangBlock) {
-			    engine::testing::reset_coefficient_cache_stats();
+	    routing, a, b, static_cast<int>(seconds * kSampleRate), kTwangBlock, [](int) {},
+	    [&](const engine::Scratch&, int) {
+		    twang.stretch.push_back(a->state.resonator.stretch);
+		    if (twang.over == 0 && a->state.exciter.position == engine::ExciterState::kOver) {
+			    twang.over = twang.stretch.size() - 1;
 		    }
-	    },
-	    [&](const engine::Scratch&, int) { out.push_back(a->state.resonator.stretch); });
-	return out;
+	    });
+	return twang;
 }
 
 /// The block in which @p seconds falls
@@ -93,16 +97,31 @@ size_t block_at(double seconds) {
 	return static_cast<size_t>(seconds * kSampleRate) / kTwangBlock;
 }
 
-/// A bow: noise into nothing of its own (resonator 2 off), so it feeds resonator 1 in Parallel and also comes out as
-/// it is. A noise bow's energy wanders by tens of percent from block to block, and the bow's floor follows it down at
-/// once and up slowly, so what's above the floor wanders with it. So it's quiet and bright, its energy spread over the
-/// most harmonics to wander least: at the default osc volume, the energy over its floor wobbles a plucked string's
-/// pitch by up to some 15 cents and a struck drum's by semitones
+/// The first block from which @p stretch stays under kStretchFloor, or its size if it never does
+size_t settles_at(const std::vector<float>& stretch) {
+	size_t at = stretch.size();
+	while (at > 0 && stretch[at - 1] < engine::kStretchFloor) {
+		at--;
+	}
+	return at;
+}
+
+/// The most @p stretch rises from one block to the next from block @p from on
+float worst_rise(const std::vector<float>& stretch, size_t from) {
+	float rise = 0.f;
+	for (size_t k = from + 1; k < stretch.size(); k++) {
+		rise = std::max(rise, stretch[k] - stretch[k - 1]);
+	}
+	return rise;
+}
+
+/// A bow, noise at the default osc volume, into nothing of its own (resonator 2 off), so it feeds resonator 1 in
+/// Parallel and also comes out as it is
 Voice bow() {
-	Voice b{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, 1.f, 1.f};
+	Voice b{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, 1.f, 0.f};
 	b.state = engine::SourceState::starting(9);
 	b.state.retrigger();
-	b.setup.gain = {kQuietGain, kQuietGain};
+	b.setup.gain = {kTypicalGain, kTypicalGain};
 	return b;
 }
 
@@ -301,7 +320,8 @@ describe physical_routing(
 		        // pluck is scaled against the comb's held scale, so it comes out alike. Each pluck is the whole less
 		        // the noise on its own: the noise comes in every block either way, so the string takes out the pluck's
 		        // area alike (string.h's cancel_dc()). Resonator 2 is off, so the pluck also comes out as it is. Both
-		        // quiet, so the pluck's twang over the noise stays under a cent and the string stays linear
+		        // quiet: the pluck's twang starts from the whole energy as it comes in, the noise's included, so louder
+		        // the bright and dull noise would twang it apart. Quiet, it stays under a cent and the string linear
 		        constexpr int kBlock = 128;
 		        constexpr int kSamples = 22050;
 		        const auto play = [&](bool pluck, bool dull) {
@@ -562,21 +582,25 @@ describe physical_routing(
 context(
     "physical_twang: twang and pitch drop with a bow", _ {
 	    it(
-	        "twangs a plucked string with a bow on it, then settles to the bow's pitch", _ {
-		        // Plucked hard at half scale (Voice's gain), an undamped string's twang lasts seconds on its own
-		        Voice a{Exciter::PLUCK, Resonator::STRING, 220., 0.f, 0.f, 1.f};
-		        Voice b = bow();
-		        const size_t settled = block_at(1.5);
-		        // The cache counted from the first block played at the stretch set as the settled span starts
-		        const std::vector<float> stretch =
-		            stretches(Routing::PARALLEL, &a, &b, 2., static_cast<int>(settled) + 1);
-		        expect(stretch[block_at(0.1)]).to_be_greater_than(engine::kStretchFloor);
-		        float worst = 0.f;
-		        for (size_t k = settled; k < stretch.size(); k++) {
-			        worst = std::max(worst, stretch[k]);
+	        "twangs over a bow, then only falls", _ {
+		        // A pluck into a string and a strike into a drum, each at the default osc volume, with the bow. From
+		        // the strike's end on its stretch never rises, however the bow's energy wanders, and it settles
+		        for (const Resonator family : {Resonator::STRING, Resonator::DRUM}) {
+			        for (const float damping : {0.f, 0.3f}) {
+				        Voice a{family == Resonator::STRING ? Exciter::PLUCK : Exciter::STRIKE,
+				                family,
+				                220.,
+				                damping,
+				                0.5f,
+				                1.f};
+				        a.setup.gain = {kTypicalGain, kTypicalGain};
+				        Voice b = bow();
+				        const Twang twang = twang_of(Routing::PARALLEL, &a, &b, 3.);
+				        expect(twang.stretch[twang.over]).to_be_greater_than(engine::kStretchFloor);
+				        expect(worst_rise(twang.stretch, twang.over)).to_equal(0.f);
+				        expect(settles_at(twang.stretch)).to_be_less_than(twang.stretch.size());
+			        }
 		        }
-		        expect(worst).to_be_less_than(engine::kStretchFloor);
-		        expect(engine::testing::coefficient_cache_stats().string_recomputes).to_equal(0u);
 	        });
 
 	    it(
@@ -584,9 +608,8 @@ context(
 		        Voice a{Exciter::PLUCK, Resonator::STRING, 220., 0.f, 0.f, 1.f};
 		        a.setup.exciter_on = false;
 		        Voice b = bow();
-		        const std::vector<float> stretch = stretches(Routing::PARALLEL, &a, &b, 2.);
 		        float worst = 0.f;
-		        for (const float s : stretch) {
+		        for (const float s : twang_of(Routing::PARALLEL, &a, &b, 2.).stretch) {
 			        worst = std::max(worst, s);
 		        }
 		        expect(peak(render_two(Routing::PARALLEL, &a, &b, 4410))).to_be_greater_than(1e-3);
@@ -600,25 +623,21 @@ context(
 		        Voice b{Exciter::STRIKE, Resonator::OFF, 220., 0.f, 0.f};
 		        b.setup.exciter_on = false;
 		        Voice alone{a};
-		        const std::vector<float> parallel = stretches(Routing::PARALLEL, &a, &b, 2.);
-		        const std::vector<float> pairs = stretches(Routing::PAIRS, &alone, nullptr, 2.);
+		        const std::vector<float> parallel = twang_of(Routing::PARALLEL, &a, &b, 2.).stretch;
+		        const std::vector<float> pairs = twang_of(Routing::PAIRS, &alone, nullptr, 2.).stretch;
 		        expect(pairs[block_at(0.05)]).to_be_greater_than(engine::kStretchFloor);
 		        expect(parallel == pairs).to_be_true();
 	        });
 
 	    it(
-	        "settles a struck drum over a bow", _ {
-		        // Undamped, so it rings on well past 1.5 s
+	        "never rises once a loud strike's over a bow", _ {
+		        // An undamped drum struck at half scale (Voice's gain), its stretch near twice its depth, where a
+		        // block's energy measured at one stretch and the next's at another could feed back
 		        Voice a{Exciter::STRIKE, Resonator::DRUM, 220., 0.f, 0.5f, 1.f};
-		        a.setup.gain = {kTypicalGain, kTypicalGain};
 		        Voice b = bow();
-		        const std::vector<float> stretch = stretches(Routing::PARALLEL, &a, &b, 2.);
-		        expect(stretch[block_at(0.05)]).to_be_greater_than(engine::kStretchFloor);
-		        float worst = 0.f;
-		        for (size_t k = block_at(1.5); k < stretch.size(); k++) {
-			        worst = std::max(worst, stretch[k]);
-		        }
-		        expect(worst).to_be_less_than(engine::kStretchFloor);
+		        const Twang twang = twang_of(Routing::PARALLEL, &a, &b, 3.);
+		        expect(twang.stretch[twang.over]).to_be_greater_than(0.3f);
+		        expect(worst_rise(twang.stretch, twang.over)).to_equal(0.f);
 	        });
     });
 

@@ -202,11 +202,11 @@ struct ResonatorState {
 	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
 	/// and stays 0 until it's struck again (part.cpp's render_string_source()).
 	float stretch;
-	/// The energy a bow holds the resonator at, in its stretch's energy units (part.cpp's string_stretch(),
-	/// modal_stretch()): only what's above it stretches the resonator while a bow feeds it. It follows the energy down
-	/// at once and up slowly (part.cpp's above_bow_floor()), so a strike's twang over a bow dies away. 0 while no bow
-	/// feeds it, and as it starts; a note on leaves it, as the bow rings on
-	float bow_floor;
+	/// A bowed resonator's twang energy, in its stretch's energy units (part.cpp's bowed_twang()): which stretches it
+	/// while a bow feeds it, in place of its energy. Its energy as of the last block a strike or pluck came in, falling
+	/// from there at the resonator's slowest natural rate, and never above its energy. Kept as its energy while no bow
+	/// feeds it. 0 as it starts; a note on leaves it
+	float twang_energy;
 	/// The output level its last block ended at (part.h's SourceSetup::level), which the next block steps on from.
 	/// Below 0 before its first block, which starts at its own
 	float output_level;
