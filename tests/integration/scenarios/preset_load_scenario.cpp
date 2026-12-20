@@ -1481,6 +1481,9 @@ int32_t g_changeRunBefore = 0;
 int32_t g_changeRequestsBefore = 0;
 /// The clip AQ-NEW's new-track gesture makes, which AQ-CHANGE, AQ-NAVIGATE, AQ-SUPERSEDE and AQ-CLONE act on.
 Clip* g_aqClip = nullptr;
+/// g_aqClip's place in the session list before the gesture: a replace with a kit on either side swaps a track's clips
+/// for copies, each in its original's place (P5-5 2b-ii-b), so the clip the legs follow is the copy found there.
+int32_t g_aqClipPlace = -1;
 /// What AQ-SLOT-STALL's clip held before the gesture.
 Output* g_slotStallOutputBefore = nullptr;
 /// The session's clips, the clip's instrument name, the acquisition runs, supersessions, give-ups and orphaned param
@@ -1878,6 +1881,7 @@ bool actAcquire() {
 	g_aqSupersessionsBefore = deluge::storage::load::instrumentLoad.supersessions();
 	g_aqGiveUpsBefore = deluge::storage::load::instrumentLoad.giveUps();
 	g_aqNameBefore = (g_aqClip != nullptr && g_aqClip->output != nullptr) ? g_aqClip->output->name : "";
+	g_aqClipPlace = g_aqClip != nullptr ? currentSong->live.clips.session_clips.getIndexForClip(g_aqClip) : -1;
 	if (g_leg == Leg::AqChange) {
 		g_changeRunBefore = deluge::storage::load::instrumentLoad.confirmsRun();
 		g_changeRequestsBefore = deluge::storage::directoryRequests();
@@ -2206,6 +2210,10 @@ bool synthBoundTo(Output* output, const char* sample) {
 void checkAcquireAct() {
 	const std::vector<Clip*> added = clipsAdded();
 	const int32_t runs = deluge::storage::load::PresetAcquirer::acquisitionsRun() - g_aqRunsBefore;
+	if (g_aqClip != nullptr && currentSong->clipForId(g_aqClip->id()) == nullptr && g_aqClipPlace >= 0
+	    && static_cast<size_t>(g_aqClipPlace) < currentSong->live.clips.session_clips.size()) {
+		g_aqClip = currentSong->live.clips.session_clips[g_aqClipPlace]; // the copy in the swapped clip's place
+	}
 	Output* output = (g_aqClip != nullptr) ? g_aqClip->output : nullptr;
 	const std::string name = (output != nullptr) ? output->name : "";
 	if (g_leg == Leg::AqChange) {

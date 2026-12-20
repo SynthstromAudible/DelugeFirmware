@@ -242,13 +242,35 @@ std::expected<Inverse, Error> ClipLaunchHandOver::apply(Context& ctx) {
 	return make_inverse<ClipLaunchHandOver>(to_, from_, launch_, false);
 }
 
+namespace {
+
+/// A run of preset steps: the track it started on, which keys its step, and the track it is on now.
+struct PresetRun {
+	project::TrackId origin;
+	project::TrackId current;
+};
+
+std::optional<PresetRun> preset_run; ///< The latest run, which a step on its current track continues.
+
+} // namespace
+
+StepOpening preset_step_on(project::TrackId track) {
+	return preset_run_step(preset_run && preset_run->current == track ? preset_run->origin : track);
+}
+
+void preset_run_landed(const StepOpening& opening, project::TrackId now) {
+	if (opening.run && opening.run->key == MergeKey::PresetRun) {
+		preset_run = PresetRun{.origin = project::TrackId{static_cast<uint32_t>(opening.run->scope)}, .current = now};
+	}
+}
+
 Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening, Action** step) {
 	const bool kit = old.type == OutputType::KIT || now.type == OutputType::KIT;
 	const Action* const newest = actionLogger.firstAction[BEFORE];
 	const bool in_run = opening.run && newest != nullptr && holds_run(*newest, *opening.run);
-	const project::TrackId replacing = park_new_output(ctx.song, now);
-	ReplaceTrack edit{project::TrackId{old.id().value_or(0)}, replacing};
+	const project::TrackId leaving{old.id().value_or(0)};
 	if (!kit || in_run) {
+		ReplaceTrack edit{leaving, park_new_output(ctx.song, now)};
 		Action* opened = nullptr;
 		const Error error = apply(ctx, edit, opening, &opened);
 		if (opened != nullptr) {
@@ -261,6 +283,10 @@ Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpen
 	}
 	Action* swap_step = nullptr;
 	Error error = swap_clips(ctx, old, opening, swap_step);
+	// Handed in only once the swap is done, failed or not: each of its edits ends in a reconcile, which parks a
+	// handed-in output, and parking puts its sounds to sleep (their samples let go); an edit with no step to record
+	// into would then let go of the output itself
+	ReplaceTrack edit{leaving, park_new_output(ctx.song, now)};
 	if (error == Error::NONE) {
 		error = opening.run ? apply(ctx, edit, swap_step, *opening.run) : apply(ctx, edit, swap_step);
 	}

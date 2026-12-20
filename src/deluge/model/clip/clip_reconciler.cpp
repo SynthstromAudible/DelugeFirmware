@@ -284,6 +284,9 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error); // on its new track with no params of its own, as the move left it
 		}
+		if (song.live.parked.has(*left)) {
+			continue; // a pooled output plays no clip (an undone run's later track, its clips moved back)
+		}
 		left->pickAnActiveClipIfPossible(stack, true);
 		// An undo moves the clip back while its instance is still on the row it leaves, so the pick can take the clip
 		// that is no longer the output's: it takes a session clip of its own instead, or none

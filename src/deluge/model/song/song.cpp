@@ -164,6 +164,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/string.h"
 
 #include <cstring>
@@ -5116,14 +5117,13 @@ bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequi
 	}
 }
 
-Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset) {
+Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset,
+                                                  const deluge::edits::StepOpening& opening) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // a preset step: the records take what it reads
 	if (output->type == OutputType::AUDIO) {
 		return output;
 	}
-
-	actionLogger.deleteAllLogs();
 
 	Instrument* oldInstrument = (Instrument*)output;
 
@@ -5214,11 +5214,12 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 
 		// Because these are just MIDI / CV instruments and we're changing them for all Clips, we can just change
 		// the existing Instrument object!
+		// The re-channel is the gesture's step (a preset run's, which its turns join)
 		deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channel",
-		                               deluge::serialization::Value::make_integer(newChannel));
+		                               deluge::serialization::Value::make_integer(newChannel), opening);
 		if (outputType == OutputType::MIDI_OUT) {
 			deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channelSuffix",
-			                               deluge::serialization::Value::make_integer(newChannelSuffix));
+			                               deluge::serialization::Value::make_integer(newChannelSuffix), opening);
 		}
 	}
 
@@ -5234,7 +5235,8 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 	return oldInstrument;
 }
 
-Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired) {
+Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+                                          const deluge::edits::StepOpening& opening) {
 	// Every turn that stays where it is leaves through here: `main`'s `removeWorkingAnimationAndGetOut`
 	// (`origin/main:src/deluge/model/song/song.cpp`'s `Song::navigateThroughPresetsForInstrument`).
 	const auto removeWorkingAnimationAndGetOut = [oldInstrument]() -> Output* {
@@ -5260,10 +5262,14 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 		removeInstrumentFromHibernationList(newInstrument);
 	}
 
-	replaceInstrument(oldInstrument, newInstrument);
+	deluge::edits::Context ctx{*this, project};
+	const Error replaced = deluge::edits::replace_track(ctx, *oldInstrument, *newInstrument, opening);
 	deluge::base::notify::notice_clear_working();
-
-	instrumentSwapped(newInstrument);
+	if (replaced != Error::NONE) {
+		deluge::outcome::failed(replaced, deluge::outcome::Where::OutputSwap);
+		return oldInstrument;
+	}
+	deluge::edits::preset_run_landed(opening, deluge::project::TrackId{newInstrument->id().value_or(0)});
 
 	ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E064", "H064");
 
@@ -5331,7 +5337,8 @@ tryAgain:
 	newInstrument->pickAnActiveClipIfPossible(modelStack);
 }
 
-Instrument* Song::changeOutputType(Instrument* oldInstrument, OutputType newOutputType) {
+Instrument* Song::changeOutputType(Instrument* oldInstrument, OutputType newOutputType,
+                                   const deluge::edits::StepOpening& opening) {
 
 	int16_t newSlot = 0;
 	int8_t newSubSlot = -1;
@@ -5382,14 +5389,22 @@ gotAnInstrument:
 		return nullptr;
 	}
 
-	replaceInstrument(oldInstrument, newInstrument);
-
-	instrumentSwapped(newInstrument);
-
-	return newInstrument;
+	return replaceForTypeChange(*oldInstrument, *newInstrument, opening);
 }
 
-Instrument* Song::applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired) {
+Instrument* Song::replaceForTypeChange(Instrument& oldInstrument, Instrument& newInstrument,
+                                       const deluge::edits::StepOpening& opening) {
+	deluge::edits::Context ctx{*this, project};
+	if (const Error error = deluge::edits::replace_track(ctx, oldInstrument, newInstrument, opening);
+	    error != Error::NONE) {
+		deluge::outcome::failed(error, deluge::outcome::Where::OutputSwap);
+		return nullptr;
+	}
+	return &newInstrument;
+}
+
+Instrument* Song::applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+                                        const deluge::edits::StepOpening& opening) {
 	if (acquired.error != Error::NONE) {
 		deluge::base::notify::notice(acquired.error);
 		return nullptr;
@@ -5399,11 +5414,7 @@ Instrument* Song::applyChangeOutputType(Instrument* oldInstrument, const deluge:
 		removeInstrumentFromHibernationList(newInstrument);
 	}
 
-	replaceInstrument(oldInstrument, newInstrument);
-
-	instrumentSwapped(newInstrument);
-
-	return newInstrument;
+	return replaceForTypeChange(*oldInstrument, *newInstrument, opening);
 }
 
 void Song::setupClipIndexesForSaving() {

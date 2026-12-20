@@ -206,14 +206,19 @@ constexpr int kDone = -1;
 
 // clang-format off
 describe arranger_track_edits("scenes/arranger TrackEdits' track members over the running app", $ {
-	it("refuses a kit with a note becoming a synth, as the arranger does, and changes an empty synth to MIDI", _ {
+	it("refuses a kit with a note becoming a synth, as the arranger does, and changes an empty synth to MIDI as an undo "
+	   "step, the older step kept", _ {
 		FourTracks song;
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		expect(with_an_undo_step(song)).to_equal(1);
 		expect(refusal_of(tracks.change_track_type(song.track(2), TrackKind::SYNTH)))
 		    .to_equal(static_cast<int>(EditRefusal::NotEmpty));
 		expect(song.order()).to_equal(std::string{kFour});
 		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kSynthToMidi});
+		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT, ActionType::CLIP_INSTANCE_EDIT});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(song.order()).to_equal(std::string{kFour});
 	});
 
 	it("refuses an audio track's type change, and a type change to audio", _ {

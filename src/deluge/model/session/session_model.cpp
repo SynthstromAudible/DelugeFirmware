@@ -585,9 +585,10 @@ void complete_new_track(OutputType type, int32_t index, const storage::AcquireRe
 	}
 }
 
-void complete_change_output_type(OutputType type, Instrument* old, const storage::AcquireResult* acquired) {
-	Instrument* const instrument = acquired != nullptr ? currentSong->applyChangeOutputType(old, *acquired)
-	                                                   : currentSong->changeOutputType(old, type);
+void complete_change_output_type(OutputType type, Instrument* old, const storage::AcquireResult* acquired,
+                                 const edits::StepOpening& opening) {
+	Instrument* const instrument = acquired != nullptr ? currentSong->applyChangeOutputType(old, *acquired, opening)
+	                                                   : currentSong->changeOutputType(old, type, opening);
 	if (instrument != nullptr) {
 		// The held clip has the new instrument now: its type blinks, and the knobs go on it.
 		const uint32_t held = id_of(instrument->getActiveClip());
@@ -598,11 +599,12 @@ void complete_change_output_type(OutputType type, Instrument* old, const storage
 	redraw_landed();
 }
 
-void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired, const ::Clip* held) {
+void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired,
+                       const edits::StepOpening& opening, const ::Clip* held) {
 	const project::Channel before = deluge::model::output_swaps::channel_of(*old);
-	Output* const output = acquired != nullptr
-	                           ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old), *acquired)
-	                           : currentSong->navigateThroughPresetsForInstrument(old, offset);
+	Output* const output = acquired != nullptr ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old),
+	                                                                                      *acquired, opening)
+	                                           : currentSong->navigateThroughPresetsForInstrument(old, offset, opening);
 	// A MIDI or CV track that moved channel blinks its type, and the screen names its new channel.
 	if (acquired == nullptr && output == old && deluge::model::output_swaps::channel_of(*old) != before) {
 		outcome::raise(OutcomeKind::OutputTypeBlink,

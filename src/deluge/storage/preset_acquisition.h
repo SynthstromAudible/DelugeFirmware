@@ -19,6 +19,7 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "model/edits/reversible_edit.h"
 #include <cstddef>
 import std.compat;
 
@@ -187,6 +188,9 @@ struct PresetRequest {
 	///        `sourceClip->output` for exactly that reason, so a clip deleted mid-flight takes its
 	///        Instrument out of the Song's output list with it and the completion is skipped.
 	Clip* sourceClip{};
+	/// @brief A whole-track replace's undo step (a type change's, a preset run's), which the completion records into;
+	///        none for a consumer that opens no step.
+	std::optional<deluge::edits::StepOpening> opening{};
 };
 
 // The place rides in the padding after the two flags: the flags and the place share the one word after `offset`, as

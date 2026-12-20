@@ -6,6 +6,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -130,7 +131,7 @@ bool PresetLoadSession::canChangeType(OutputType type) const {
 bool PresetLoadSession::changeToCv(bool clip_screen) {
 	Instrument* newInstrument = nullptr;
 	if (clip_ == nullptr) {
-		newInstrument = currentSong->changeOutputType(instrumentToReplace_, OutputType::CV);
+		newInstrument = currentSong->changeOutputType(instrumentToReplace_, OutputType::CV, deluge::edits::kTrackStep);
 	}
 	else {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

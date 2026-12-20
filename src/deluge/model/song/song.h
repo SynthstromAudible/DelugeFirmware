@@ -49,6 +49,9 @@ class MidiCommand;
 namespace deluge::storage {
 struct AcquireResult;
 }
+namespace deluge::edits {
+struct StepOpening;
+}
 class Clip;
 class AudioClip;
 class Instrument;
@@ -494,18 +497,27 @@ public:
 	bool shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement = nullptr);
 	/// @brief Navigate a MIDI or CV output through its channels. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyNavigateThroughPresets(); this returns @p output unchanged for one.
-	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset);
+	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset,
+	                                            const deluge::edits::StepOpening& opening);
 	/// @brief Swap in the Synth or Kit a navigate acquired for @p oldInstrument.
 	/// @return The new Instrument, or @p oldInstrument when the acquisition found nothing (its error shown) or landed
 	///         on an Instrument already in the song.
-	Output* applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired);
+	Output* applyNavigateThroughPresets(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+	                                    const deluge::edits::StepOpening& opening);
 	void instrumentSwapped(Instrument* newInstrument);
 	/// @brief Change @p oldInstrument to a MIDI or CV Instrument. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyChangeOutputType(); this returns nullptr for one.
-	Instrument* changeOutputType(Instrument* oldInstrument, OutputType newOutputType);
+	Instrument* changeOutputType(Instrument* oldInstrument, OutputType newOutputType,
+	                             const deluge::edits::StepOpening& opening);
 	/// @brief Swap in the Synth or Kit a change-type acquired for @p oldInstrument.
 	/// @return The new Instrument, or nullptr when the acquisition failed (its error shown).
-	Instrument* applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired);
+	Instrument* applyChangeOutputType(Instrument* oldInstrument, const deluge::storage::AcquireResult& acquired,
+	                                  const deluge::edits::StepOpening& opening);
+	/// @brief Replaces @p oldInstrument by @p newInstrument for a type change, in the step @p opening opens or joins
+	///        (edits::replace_track).
+	/// @return @p newInstrument, or nullptr when the replace was refused (its error shown).
+	Instrument* replaceForTypeChange(Instrument& oldInstrument, Instrument& newInstrument,
+	                                 const deluge::edits::StepOpening& opening);
 	AudioOutput* getFirstAudioOutput();
 	/// @brief A new audio output named after the song's highest AUDIOn, listed in @p replaceOutput's place, or first;
 	///        unlisted when @p list is false (a new track's, which a CreateTrack lists).

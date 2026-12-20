@@ -163,7 +163,7 @@ public:
 		}
 		// MIDI and CV read no card, so they change at once; a synth or kit acquires its preset first.
 		if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-			deluge::model::session_model::complete_change_output_type(type, instrument, nullptr);
+			deluge::model::session_model::complete_change_output_type(type, instrument, nullptr, edits::kTrackStep);
 			return {};
 		}
 		storage::PresetRequest request{
@@ -171,6 +171,7 @@ public:
 		    .outputType = type,
 		    .availability = Availability::INSTRUMENT_UNUSED,
 		    .oldInstrument = instrument,
+		    .opening = edits::kTrackStep,
 		};
 		// A dropped gesture leaves the clip on its instrument; the next press dispatches again.
 		(void)presetAcquirer.dispatch(request);
@@ -204,9 +205,10 @@ public:
 			return {};
 		}
 		Output* old = clip->output;
+		const edits::StepOpening opening = edits::preset_step_on(project::TrackId{old->id().value_or(0)});
 		// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 		if (old->type == OutputType::MIDI_OUT || old->type == OutputType::CV) {
-			deluge::model::session_model::complete_navigate(offset, old, nullptr, sessionClipForLayout());
+			deluge::model::session_model::complete_navigate(offset, old, nullptr, opening, sessionClipForLayout());
 			return {};
 		}
 		storage::PresetRequest request{
@@ -216,6 +218,7 @@ public:
 		    .offset = offset,
 		    .doBlink = true,
 		    .oldInstrument = static_cast<Instrument*>(old),
+		    .opening = opening,
 		};
 		// A dropped gesture leaves the track on its preset; the next turn dispatches again.
 		(void)presetAcquirer.dispatch(request);
@@ -333,12 +336,11 @@ std::expected<void, EditRefusal> change_track_type(project::TrackId track, proje
 	if (output->type == type) {
 		return {};
 	}
-	actionLogger.deleteAllLogs(); // a track's type change can't be undone
 	end_track_audition(track);
 	auto* const old = static_cast<Instrument*>(output);
-	// MIDI and CV read no card, so they change at once; a synth or kit acquires its preset first.
+	// MIDI and CV read no card, so they change at once; a synth or kit acquires its preset first. Either is one step.
 	if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-		track_replaced(currentSong->changeOutputType(old, type));
+		track_replaced(currentSong->changeOutputType(old, type, edits::kTrackStep));
 		return {};
 	}
 	const storage::PresetRequest request{
@@ -346,6 +348,7 @@ std::expected<void, EditRefusal> change_track_type(project::TrackId track, proje
 	    .outputType = type,
 	    .availability = Availability::INSTRUMENT_UNUSED,
 	    .oldInstrument = old,
+	    .opening = edits::kTrackStep,
 	};
 	// A dropped gesture leaves the track on its instrument, its audition ended as a release ends it.
 	(void)presetAcquirer.dispatch(request);
@@ -353,7 +356,8 @@ std::expected<void, EditRefusal> change_track_type(project::TrackId track, proje
 }
 
 void complete_track_type(const storage::PresetRequest& request, const storage::AcquireResult& acquired) {
-	track_replaced(currentSong->applyChangeOutputType(request.oldInstrument, acquired));
+	track_replaced(currentSong->applyChangeOutputType(request.oldInstrument, acquired,
+	                                                  request.opening.value_or(edits::kTrackStep)));
 }
 
 std::expected<void, EditRefusal> open_track_preset_browser(project::TrackId track, project::TrackKind kind) {
@@ -382,10 +386,12 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 		return;
 	}
 	end_track_audition(track);
+	// One step for a run of turns on the track, the replaces' new tracks included
+	const edits::StepOpening opening = edits::preset_step_on(track);
 	// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
 		const project::Channel before = deluge::model::output_swaps::channel_of(*output);
-		::Output* const now = currentSong->navigateThroughPresetsForInstrument(output, offset);
+		::Output* const now = currentSong->navigateThroughPresetsForInstrument(output, offset, opening);
 		if (now == output && deluge::model::output_swaps::channel_of(*output) != before) {
 			deluge::outcome::raise(
 			    deluge::outcome::OutcomeKind::OutputTypeBlink,
@@ -401,13 +407,16 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 	    .offset = offset,
 	    .doBlink = true,
 	    .oldInstrument = static_cast<Instrument*>(output),
+	    .opening = opening,
 	};
 	// A dropped gesture leaves the track on its preset; the next turn dispatches again.
 	(void)presetAcquirer.dispatch(request);
 }
 
 void complete_track_preset(const storage::PresetRequest& request, const storage::AcquireResult& acquired) {
-	track_replaced(currentSong->applyNavigateThroughPresets(request.oldInstrument, acquired));
+	track_replaced(currentSong->applyNavigateThroughPresets(
+	    request.oldInstrument, acquired,
+	    request.opening.value_or(edits::preset_step_on(project::TrackId{request.oldInstrument->id().value_or(0)}))));
 }
 
 std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) {

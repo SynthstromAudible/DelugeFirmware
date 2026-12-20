@@ -184,6 +184,13 @@ private:
 	                   .run = RunKey{.key = MergeKey::PresetRun, .scope = std::to_underlying(origin)}};
 }
 
+/// @return The step a preset step on @p track opens or joins: the run's from the track it started on while the run is
+///         on @p track (preset_run_landed), else a run from @p track.
+[[nodiscard]] StepOpening preset_step_on(project::TrackId track);
+
+/// @brief The run @p opening is of (preset_step_on's) is on @p now: a replace gave its track a new id.
+void preset_run_landed(const StepOpening& opening, project::TrackId now);
+
 /// @return The step a preset browser's visit @p visit opens, or joins while it holds the visit's run.
 [[nodiscard]] constexpr StepOpening preset_visit_step(uint32_t visit) {
 	return StepOpening{.type = kTrackStep.type,

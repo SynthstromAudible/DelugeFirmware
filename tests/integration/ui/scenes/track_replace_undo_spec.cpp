@@ -3,6 +3,7 @@
 ///        its new instrument record to record, and every output, parked ones too, follows its record.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/midi/learned_midi.h"
@@ -14,9 +15,11 @@
 #include "model/edits/instance_edits.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/record_projection.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -24,7 +27,9 @@
 #include "model/project_bridge/param_held.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/capture_stores.h"
@@ -37,7 +42,10 @@
 #include "project/version_capture.h"
 #include "storage/storage_manager.h"
 
+#include "project/track_kind.h"
+#include "support/arranger_rig.h"
 #include "support/param_store_digest.h"
+#include "support/preset_card.h"
 #include "support/song_fixture.h"
 #include "support/track_digests.h"
 
@@ -53,8 +61,10 @@
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
+namespace ar = deluge::ui::test::arranger;
 using deluge::project::ClipId;
 using deluge::project::TrackId;
+using deluge::project::TrackKind;
 
 namespace {
 
@@ -473,6 +483,78 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(without_clip(song_digest(*f.song, kit_id), copy_id)).to_equal(before);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
+	});
+
+	it("an arranger type change synth to kit is one step, and undo gives the synth back", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const std::string before = ar::model_digest();
+		const int32_t steps = undo_steps();
+		(void)deluge::gui::shell_host::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
+		ar::settle_loads();
+		expect(currentSong->getOutputFromIndex(0)->type).to_equal(OutputType::KIT);
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(ar::model_digest()).to_equal(before);
+	});
+
+	it("a kit type change with no step to record into lists the kit and frees each output once", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		nullifyUIs(); // no root view: no step opens
+		(void)deluge::gui::shell_host::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
+		ar::settle_loads();
+		actionLogger.deleteAllLogs();
+		AudioEngine::awaitRetired();
+		expect(currentSong->getOutputFromIndex(0)->type).to_equal(OutputType::KIT);
+	});
+
+	it("three preset steps on one track are one step", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const std::string name = currentSong->getOutputFromIndex(0)->name;
+		const int32_t steps = undo_steps();
+		for (int32_t i = 0; i < 3; ++i) {
+			deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), 1);
+			ar::settle_loads();
+		}
+		const std::string last = currentSong->getOutputFromIndex(0)->name;
+		expect(last).not_().to_equal(name);
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(currentSong->getOutputFromIndex(0)->name).to_equal(name);
+		expect(redo()).to_be_true();
+		expect(currentSong->getOutputFromIndex(0)->name).to_equal(last);
+	});
+
+	it("a preset completion after another gesture opened a step records its own", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		ar::Rig rig{ar::SongKind::BOOT};
+		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		const int32_t steps = undo_steps();
+		deluge::gui::shell_host::track_edits().step_track_preset(ar::track(0), 1);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::AddInstance add{ar::track(0), {.clip = std::nullopt, .pos = 0, .length = 96}};
+		expect(deluge::edits::apply(ctx, add, deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
+		ar::settle_loads();
+		expect(undo_steps()).to_equal(steps + 2);
+	});
+
+	it("a MIDI track's channel steps are one step", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const auto channel = [] { return static_cast<const NonAudioInstrument*>(currentSong->getOutputFromIndex(2))->getChannel(); };
+		const int32_t start = channel();
+		const int32_t steps = undo_steps();
+		for (int32_t i = 0; i < 3; ++i) {
+			deluge::gui::shell_host::track_edits().step_track_preset(ar::track(2), 1);
+		}
+		expect(channel()).not_().to_equal(start);
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(channel()).to_equal(start);
 	});
 });
 // clang-format on
