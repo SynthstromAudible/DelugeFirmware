@@ -192,9 +192,12 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		    .to_equal(true);
 	});
 
-	it("opens DONE from the drain when the export finishes with no window up", _ {
+	it("opens DONE from the drain once the global controls ask, when the export finishes with no window up", _ {
 		Over over;
 		deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
+		// The global controls take the fact on the shell's tick and ask for DONE, which the next drain opens.
+		drain_notifications();
+		(void)shellHostUI.timerCallback();
 		drain_notifications();
 		expect(showing(cm::DescriptorId::DoneStemExport)).to_be_true();
 	});
@@ -204,6 +207,9 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		expect(openSongMenu(SongMenu::CancelStemExport)).to_be_true();
 		expect(showing(cm::DescriptorId::CancelStemExport)).to_be_true();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
+		// The global controls take the fact on the shell's tick and ask for DONE, which the next drain opens.
+		drain_notifications();
+		(void)shellHostUI.timerCallback();
 		drain_notifications();
 		expect(showing(cm::DescriptorId::DoneStemExport)).to_be_true();
 		expect(context_menus()).to_equal(std::size_t{1});

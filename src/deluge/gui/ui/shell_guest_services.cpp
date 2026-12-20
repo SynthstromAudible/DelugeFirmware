@@ -241,6 +241,10 @@ void requestPlayAlert() {
 	sharedGlobalControls().request_play_alert();
 }
 
+bool takeDoneStemExport() {
+	return sharedGlobalControls().take_done_stem_export();
+}
+
 void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
                            deluge::ui::scenes::services::GlobalControls* controls,
                            deluge::ui::scenes::services::MidiLearn* learn) {

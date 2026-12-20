@@ -17,6 +17,7 @@
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/playback_edges.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/session_main.h"
@@ -94,6 +95,11 @@ void ArrangerScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	        && (rows_port() == nullptr || !rows_port()->play_position()))) {
 		shown_ticks_ = {};
 	}
+	// `ArrangerView::playbackEnded`, whether or not the view is the current UI.
+	if (dirty.has(base::notify::Dirty::PlaybackState) && ports_ != nullptr && ports_->transport != nullptr
+	    && edges_.observe(ports_->transport->playing()) == services::PlaybackEdge::Ended) {
+		playback_ended(ports_->ui == nullptr || ports_->ui->root_current());
+	}
 }
 
 bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
@@ -110,6 +116,10 @@ bool ArrangerScene::on_enter(const shell::SceneId& /*id*/) {
 	}
 	name_scroll_ = {};
 	info_scroll_ = {};
+	// An edge while the view was away was not this view's: the next one counts from here.
+	if (ports_ != nullptr && ports_->transport != nullptr) {
+		(void)edges_.observe(ports_->transport->playing());
+	}
 	return true;
 }
 

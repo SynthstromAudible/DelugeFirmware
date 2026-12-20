@@ -1318,6 +1318,16 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		}
 	});
 
+	it("asks for stem export's DONE menu once when the export finishes", _ {
+		GcRig rig;
+		deluge::base::notify::DirtySet done;
+		done.raise(deluge::base::notify::Dirty::StemExportFinished);
+		rig.gc.on_model_changed(done);
+		rig.gc.tick(100, 0);
+		expect(rig.gc.take_done_stem_export()).to_be_true();
+		expect(rig.gc.take_done_stem_export()).to_be_false();
+	});
+
 	it("blinks PLAY for a voice cull unless its alert already runs", _ {
 		GcRig rig;
 		rig.gc.request_play_alert();

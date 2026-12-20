@@ -23,6 +23,7 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/clip_launch.h"
+#include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -427,6 +428,7 @@ private:
 	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
 	/// The tick squares the last frame chose (`frame_ticks`).
 	std::array<widgets::grid::TickSquare, kRows> shown_ticks_{};
+	services::PlaybackEdges edges_; ///< playback's start and stop, as `on_model_changed` last saw them
 	/// The flash latch: each row's square at the last flash.
 	std::array<uint8_t, kRows> flashed_ticks_ = [] {
 		std::array<uint8_t, kRows> a{};

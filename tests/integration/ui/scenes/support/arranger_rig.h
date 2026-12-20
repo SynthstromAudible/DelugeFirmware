@@ -766,9 +766,9 @@ public:
 		return out;
 	}
 
-	/// @brief The app loop's drain, as it runs after input and before each frame: the playback start and stop hooks it
-	///        dispatches to the root, the redraws the model's changes ask for, the count-in, and the notices shown on
-	///        legacy's display (the popup capture records each once).
+	/// @brief The app loop's drain, as it runs after input and before each frame: the redraws the model's changes ask
+	///        for, the count-in's mode, and the notices shown on legacy's display (the popup capture records each
+	///        once). Playback's start and stop reach the scenes through the shell's own fan-out, in `frame()`'s tick.
 	static void drain() { drain_notifications(); }
 
 	/// @brief The arranger (@p arranger) opened again as the root when a step has left it: every UI over it taken down,

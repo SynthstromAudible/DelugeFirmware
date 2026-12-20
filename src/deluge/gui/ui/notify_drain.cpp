@@ -21,7 +21,6 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
-#include "util/note_editor_open.h"
 import std.compat;
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	using namespace deluge::base::notify;
@@ -54,42 +53,17 @@ void drain_notifications() {
 	using namespace deluge::base::notify;
 	// A clear the song menu asked for, outside any tick, before anything below reads the song it replaces.
 	deluge::gui::shell_host::runPendingSongActions();
+	// Stem export's DONE window, which the global controls asked for on the tick that saw the export end; in place of
+	// the cancel window if that is up.
+	if (deluge::gui::ui::takeDoneStemExport()) {
+		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::DoneStemExport);
+	}
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
 	apply_drained_facts(d);
 	if (d.any()) {
-		// The stem export ended: its DONE window, in place of the cancel window if that is up.
-		if (d.has(Dirty::StemExportFinished)) {
-			(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::DoneStemExport);
-		}
 		const LegacyRedraw r = legacy_redraw_for(d);
 		RootUI* root = getRootUI();
 
-		// Re-dispatches the legacy `RootUI::notifyPlaybackBegun()`/`playbackEnded()` hooks, before any
-		// redraw below runs: those overrides mutate state beyond redrawing (the arranger's ends a held
-		// track's audition and its follow; the clip views re-run reassessAllAuditionStatus()), so
-		// raise(Dirty::PlaybackState) alone can't reproduce them.
-		if (d.has(Dirty::PlaybackState)) {
-			// Every playback start/stop raises PlaybackState unconditionally (playback_handler.cpp
-			// setupPlayback()/endPlayback()), so this edge detector always sees the transition; the
-			// on-screen guard is applied only here, on the re-dispatch below.
-			static bool was_playing = false;
-			const bool playing = playbackHandler.playbackState != 0;
-			if (playing != was_playing) {
-				if (playing) {
-					// Only re-dispatch when the root UI is on screen, with the exception of the
-					// note / note-row editor, so note edits stay audible.
-					const bool in_note_editor =
-					    deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen();
-					if (root && (getCurrentUI() == root || in_note_editor)) {
-						root->notifyPlaybackBegun();
-					}
-				}
-				else if (currentSong && root) { // same on-screen guard as playback start
-					root->playbackEnded();
-				}
-				was_playing = playing;
-			}
-		}
 		// The held track's row may now play another clip: the knobs follow it. Dirty::OutputChanged carries no
 		// output identity, so the held row's own track is read again.
 		if (d.has(Dirty::OutputChanged) && arrangerIs(root)) {

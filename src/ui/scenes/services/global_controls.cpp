@@ -744,6 +744,9 @@ void GlobalControls::on_model_changed(const deluge::base::notify::DirtySet& dirt
 	if (dirty.has(deluge::base::notify::Dirty::CountIn)) {
 		count_in_changed_ = true;
 	}
+	if (dirty.has(deluge::base::notify::Dirty::StemExportFinished)) {
+		done_stem_export_ = true;
+	}
 }
 
 void GlobalControls::show_count_in() {

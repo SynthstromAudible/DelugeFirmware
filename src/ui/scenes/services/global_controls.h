@@ -340,6 +340,9 @@ public:
 	/// @brief PLAY's alert, asked for outside a tick (the engine culled a voice): started on the next tick's clock,
 	///        unless PLAY's alert already runs.
 	void request_play_alert() { play_alert_requested_ = true; }
+	/// @brief A one-slot outbox the host drains after the tick: stem export finished, and its DONE menu is to open.
+	/// @return Whether it was asked for since the last call.
+	[[nodiscard]] bool take_done_stem_export() { return std::exchange(done_stem_export_, false); }
 	/// @brief SESSION's alert blink: an audition of an instrument whose clip is not the one playing. See `kAlertMs`.
 	/// @param now_ms The clock the alert starts at.
 	void alert_session(uint32_t now_ms) { session_alert_until_ms_ = now_ms + kAlertMs; }
@@ -584,6 +587,7 @@ private:
 	///        cancel the popup once it reaches zero.
 	void show_count_in();
 	bool play_alert_requested_ = false; ///< `request_play_alert` came: the next tick starts PLAY's alert
+	bool done_stem_export_ = false;     ///< `Dirty::StemExportFinished` came; `take_done_stem_export` answers it
 	bool count_in_changed_ = false;     ///< `Dirty::CountIn` came: the next tick looks at the count-in
 	int32_t shown_count_in_ = 0;        ///< the count-in digit last shown; 0 for none
 	/// SESSION's, likewise (`alert_session`).

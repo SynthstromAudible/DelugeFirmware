@@ -1186,6 +1186,13 @@ RULES = [
         "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (
+        "gui-gaps-drain-alerts",
+        ("src/deluge/gui/ui/notify_drain.cpp",),
+        "symbol",
+        r"\b(notifyPlaybackBegun|playbackEnded|indicateAlertOnLed|notice_popup|StemExportFinished)\b",
+        "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
         # The arranger's and the automation view's playheads are their scenes' frames: no root sends tick squares to
         # the pad driver.
         "gui-gaps-tick-squares",
