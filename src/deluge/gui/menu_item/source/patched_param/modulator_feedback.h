@@ -39,7 +39,8 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return synth_mode::hasModulators(sound->synthMode);
+		// In the warper modes, only while the modulator's warp reads it
+		return modulatorControlApplies(sound->synthMode, sound->analogWarpTypes[source_id_], WarperControl::FEEDBACK);
 	}
 
 private:

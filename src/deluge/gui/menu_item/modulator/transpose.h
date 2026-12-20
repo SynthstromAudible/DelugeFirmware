@@ -91,7 +91,8 @@ public:
 				if (thisDrum->type == DrumType::SOUND) {
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 
-					// Note: we need to apply the same filtering as stated in the isRelevant() function
+					// Every drum with modulators, whether or not its warp reads its ratio now (isRelevant()): it's
+					// there for when its type does
 					if (synth_mode::hasModulators(soundDrum->synthMode)) {
 						char modelStackMemoryForSoundDrum[MODEL_STACK_MAX_SIZE];
 						ModelStackWithSoundFlags* modelStackForSoundDrum =
@@ -115,7 +116,8 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return synth_mode::hasModulators(sound->synthMode);
+		// In the warper modes, only while the modulator's warp reads it
+		return modulatorControlApplies(sound->synthMode, sound->analogWarpTypes[source_id_], WarperControl::RATIO);
 	}
 
 protected:

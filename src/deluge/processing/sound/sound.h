@@ -322,6 +322,9 @@ public:
 	void recalculatePatchingToParam(uint8_t p, ParamManagerForTimeline* paramManager);
 	void doneReadingFromFile();
 	virtual void setupPatchingForAllParamManagers(Song* song) {}
+	/// Sets modulator @p modulator's warp type, then sets the patching up again for @p song: which of its controls a
+	/// cable acts on depends on the type (maySourcePatchToParam())
+	void setAnalogWarpType(int32_t modulator, AnalogWarpType type, Song* song);
 	void compensateVolumeForResonance(ModelStackWithThreeMainThings* modelStack);
 	// void channelAftertouchReceivedFromInputMIDIChannel(int32_t newValue);
 	ModelStackWithAutoParam* getParamFromModEncoder(int32_t whichModEncoder, ModelStackWithThreeMainThings* modelStack,
@@ -405,6 +408,9 @@ public:
 	bool sustainPedalDown{false};
 
 private:
+	/// A cable to modulator @p modulator's control @p control: only to what the modulator does, and waiting for its
+	/// level (and feedback, for its feedback) where they make it do nothing at their bottom
+	PatchCableAcceptance modulatorCableAcceptance(int32_t modulator, WarperControl control, ParamManager* paramManager);
 	uint32_t getGlobalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::params::Global param);
 	void recalculateFineTuner();
 	void recalculateModulatorTransposer(uint8_t m, ModelStackWithSoundFlags* modelStack);

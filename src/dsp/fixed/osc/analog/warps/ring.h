@@ -29,7 +29,7 @@ namespace deluge::dsp::fixed::analog {
 
 /// Ring modulation: a sine at a ratio of its oscillator's pitch, multiplying its oscillator's output.
 ///
-/// - Timbre is the ratio, as FM's: 1 is the oscillator's pitch, 2 an octave up, 1.5 a fifth.
+/// - Its ratio (WarperSetup::ratio) is its pitch, as FM's: 1 is the oscillator's pitch, 2 an octave up, 1.5 a fifth.
 /// - Colour is the depth, ramped across the block: the oscillator times g · (1 − d + d · sine), with d = |colour| (to
 ///   1). At 0 the oscillator's left as it is; at 1 it's a full ring modulator, every partial of the oscillator split
 ///   into a sum and a difference tone either side of it, the sine's pitch apart, and the oscillator itself gone;
@@ -51,8 +51,8 @@ struct RingWarp {
 
 	/// The warper's increment: a ratio of its oscillator's own (@p pitch), so the ratio holds whatever the oscillator's
 	/// transpose
-	static uint32_t increment(uint32_t pitch, const BlockParams& params) {
-		return ratio_increment(pitch, params.timbre.start);
+	static uint32_t increment(uint32_t pitch, const BlockParams::Ramp& ratio) {
+		return ratio_increment(pitch, ratio.start);
 	}
 
 	/// What the oscillator and the sine are each multiplied by at depth @p depth, lanewise: g · (1 − d) and g · d (see

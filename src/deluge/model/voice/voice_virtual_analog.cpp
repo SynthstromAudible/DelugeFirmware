@@ -19,14 +19,15 @@
 /// @brief SynthMode::VIRTUAL_ANALOG's voice glue: the engine (src/dsp/fixed/osc/analog) driven from the FM mode's
 /// params. In this mode those params' menus take the engine's names (menu_item/analog_sound.h).
 ///
-/// | Unit       | timbre                      | colour                    | shape                    |
-/// |------------|-----------------------------|---------------------------|--------------------------|
-/// | Osc s      | Osc s PW ("Timbre", ±)      | Osc s wave index          | Osc s feedback ("Shape") |
-/// |            |                             | ("Colour": ± for the      |                          |
-/// |            |                             | square, 0 to 50 for the   |                          |
-/// |            |                             | sine)                     |                          |
-/// | Warper m   | Mod m ratio ("Ratio") times | Mod m level ("Colour")    | Mod m feedback ("Shape") |
-/// |            | its pitch                   |                           |                          |
+/// | Unit       | timbre (or a warper's ratio) | colour                    | shape                    |
+/// |------------|------------------------------|---------------------------|--------------------------|
+/// | Osc s      | Osc s PW ("Timbre", ±)       | Osc s wave index          | Osc s feedback ("Shape") |
+/// |            |                              | ("Colour": ± for the      |                          |
+/// |            |                              | square, 0 to 50 for the   |                          |
+/// |            |                              | sine)                     |                          |
+/// | Warper m   | ratio: Mod m ratio ("Ratio") | Mod m level ("Colour")    | Mod m feedback ("Shape") |
+/// |            | times its pitch; timbre: Mod |                           |                          |
+/// |            | m PW ("Timbre", ±, unread)   |                           |                          |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
 /// - Two controls each: the saw timbre and shape (its bend), the square timbre (its width) and colour (its body), the
@@ -102,6 +103,7 @@ static_assert(params::LOCAL_MODULATOR_1_FEEDBACK == params::LOCAL_MODULATOR_0_FE
               && params::LOCAL_CARRIER_1_FEEDBACK == params::LOCAL_MODULATOR_0_FEEDBACK + 3);
 static_assert(params::LOCAL_MODULATOR_1_PITCH_ADJUST == params::LOCAL_MODULATOR_0_PITCH_ADJUST + 1);
 static_assert(params::LOCAL_MODULATOR_1_VOLUME == params::LOCAL_MODULATOR_0_VOLUME + 1);
+static_assert(params::LOCAL_MODULATOR_1_PHASE_WIDTH == params::LOCAL_MODULATOR_0_PHASE_WIDTH + 1);
 static_assert(kNumSources == 2 && kNumModulators == 2);
 
 /// One part's working memory, shared by every part of every voice: they render one after another
@@ -151,7 +153,8 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 	rampParams({.oscillators = &paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH],
 	            .shapes = &paramFinalValues[params::LOCAL_MODULATOR_0_FEEDBACK],
 	            .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
-	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME]},
+	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME],
+	            .warperTimbres = &paramFinalValues[params::LOCAL_MODULATOR_0_PHASE_WIDTH]},
 	           block, virtualAnalogLastTime, firstRender, setups, warpers);
 	rampGains(amplitudes, amplitudesAtEnd, setups);
 	for (int32_t i = 0; i < 2; i++) {

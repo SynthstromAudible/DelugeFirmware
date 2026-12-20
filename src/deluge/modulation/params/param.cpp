@@ -140,6 +140,8 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_OSC_B_PHASE_WIDTH]        = "Osc2 PW",
 	    [LOCAL_OSC_A_WAVE_INDEX]         = "Osc1 wave",
 	    [LOCAL_OSC_B_WAVE_INDEX]         = "Osc2 wave",
+	    [LOCAL_MODULATOR_0_PHASE_WIDTH]  = "Mod1 PW",
+	    [LOCAL_MODULATOR_1_PHASE_WIDTH]  = "Mod2 PW",
 	    [LOCAL_PAN]                      = "Pan",
 	    [LOCAL_LPF_FREQ]                 = "LPf freq",
 	    [LOCAL_PITCH_ADJUST]             = "Pitch",
@@ -298,6 +300,8 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_OSC_B_PHASE_WIDTH] = STRING_FOR_PARAM_LOCAL_OSC_B_PHASE_WIDTH,
 	    [LOCAL_OSC_A_WAVE_INDEX] = STRING_FOR_PARAM_LOCAL_OSC_A_WAVE_INDEX,
 	    [LOCAL_OSC_B_WAVE_INDEX] = STRING_FOR_PARAM_LOCAL_OSC_B_WAVE_INDEX,
+	    [LOCAL_MODULATOR_0_PHASE_WIDTH] = STRING_FOR_PARAM_LOCAL_MODULATOR_0_PHASE_WIDTH,
+	    [LOCAL_MODULATOR_1_PHASE_WIDTH] = STRING_FOR_PARAM_LOCAL_MODULATOR_1_PHASE_WIDTH,
 	    [LOCAL_PAN] = STRING_FOR_PARAM_LOCAL_PAN,
 	    [LOCAL_LPF_FREQ] = STRING_FOR_PARAM_LOCAL_LPF_FREQ,
 	    [LOCAL_PITCH_ADJUST] = STRING_FOR_PARAM_LOCAL_PITCH_ADJUST,
@@ -731,6 +735,12 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 		case LOCAL_OSC_B_WAVE_INDEX:
 			return "oscBWavetablePosition";
 
+		case LOCAL_MODULATOR_0_PHASE_WIDTH:
+			return "modulator1PulseWidth";
+
+		case LOCAL_MODULATOR_1_PHASE_WIDTH:
+			return "modulator2PulseWidth";
+
 		case LOCAL_LPF_RESONANCE:
 			return "lpfResonance";
 
@@ -855,6 +865,41 @@ constexpr ParamType fileStringToParamConst(Kind kind, char const* name, bool all
 
 	return util::to_underlying(GLOBAL_NONE);
 }
+
+namespace {
+/// Whether a selection of kind @p kind names a patched param: itself, or a route to it
+constexpr bool selectsPatchedParam(Kind kind, int32_t id) {
+	return (kind == Kind::PATCHED || kind == Kind::PATCH_CABLE) && id != static_cast<int32_t>(kNoParamID);
+}
+} // namespace
+
+char const* selectionNameForFile(Kind kind, int32_t id) {
+	if (!selectsPatchedParam(kind, id)) {
+		return nullptr;
+	}
+	const ParamType param = id & 0xFF;
+	return param < kNumParams ? paramNameForFile(Kind::PATCHED, param) : nullptr;
+}
+
+int32_t selectionFromFile(Kind kind, int32_t id, char const* name) {
+	if (!selectsPatchedParam(kind, id)) {
+		return id;
+	}
+	ParamType param = id & 0xFF;
+	if (name != nullptr) {
+		const ParamType named = fileStringToParam(Kind::PATCHED, name, true);
+		if (named >= kNumParams) {
+			return id; // a name this firmware doesn't know: leave the number as it was
+		}
+		param = named;
+	}
+	// Saved before the modulators' pulse widths: everything from where they went in was 2 lower
+	else if (param >= LOCAL_MODULATOR_0_PHASE_WIDTH && param + 2 < kNumParams) {
+		param += 2;
+	}
+	return static_cast<int32_t>((static_cast<uint32_t>(id) & 0xFFFFFF00u) | param);
+}
+
 ParamType fileStringToParam(Kind kind, char const* name, bool allowPatched) {
 	return fileStringToParamConst(kind, name, allowPatched);
 }

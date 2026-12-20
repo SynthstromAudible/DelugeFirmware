@@ -96,6 +96,8 @@ enum Local : ParamType {
 	LOCAL_OSC_B_PHASE_WIDTH,
 	LOCAL_OSC_A_WAVE_INDEX,
 	LOCAL_OSC_B_WAVE_INDEX,
+	LOCAL_MODULATOR_0_PHASE_WIDTH, ///< A warper's width: no warp reads it yet (warpUses())
+	LOCAL_MODULATOR_1_PHASE_WIDTH,
 	LOCAL_PAN,
 
 	// Local exp params begin
@@ -302,6 +304,16 @@ char const* paramNameForFile(Kind kind, ParamType param, bool forMidiFollowFile 
 ///
 /// As with paramNameForFile, the returned ParamType is offset by UNPATCHED_START for unpatched params.
 ParamType fileStringToParam(Kind kind, char const* name, bool allowPatched);
+
+/// The file name to save beside an automation selection (a clip's lastSelectedParamID) of kind @p kind and id @p id:
+/// its patched param's, for a patched param or a route (whose descriptor's low byte is its param), else null. Saved by
+/// name as well as number so that a param inserted later doesn't move it (selectionFromFile())
+char const* selectionNameForFile(Kind kind, int32_t id);
+
+/// An automation selection of kind @p kind read from a file as @p id, numbered as now. @p name is the name saved
+/// beside it (selectionNameForFile()), null if the file has none: one saved before the modulators' pulse widths went
+/// in just before LOCAL_PAN, which numbered every patched param from there on 2 lower
+int32_t selectionFromFile(Kind kind, int32_t id, char const* name);
 
 /// The name a song keys parameter p of a collection of this kind by, with unpatched params offset by UNPATCHED_START.
 /// It's paramNameForFile(), which also names the song's tempo, and "none" for a parameter the collection doesn't use.

@@ -65,6 +65,7 @@ struct ParamRows {
 	const int32_t* shapes;        ///< Modulator 1's feedback, modulator 2's, carrier 1's, carrier 2's
 	const int32_t* warperPitches; ///< Modulator 1's pitch adjust, modulator 2's
 	const int32_t* warperLevels;  ///< Modulator 1's volume, modulator 2's
+	const int32_t* warperTimbres; ///< Modulator 1's pulse width, modulator 2's
 };
 
 /// @p pairs, two ramps as (start, end, start, end), into @p first and @p second
@@ -109,14 +110,24 @@ struct ParamRows {
 	storeRamps(shapeRamps[0], warpers[0].params.shape, warpers[1].params.shape);
 	storeRamps(shapeRamps[1], oscillators[0].params.shape, oscillators[1].params.shape);
 
-	// A warper's timbre is its ratio times its pitch's patching (a factor, 2^24 for none), and its colour its level
-	// (warperLevelScale()). Both are in the block's scales
+	// A warper's ratio is its ratio setting times its pitch's patching (a factor, 2^24 for none), and its colour its
+	// level (warperLevelScale()). Both are in the block's scales
 	const Argon<int32_t> warperValues{ArgonHalf<int32_t>::Load(values.warperPitches),
 	                                  ArgonHalf<int32_t>::Load(values.warperLevels)};
 	const Argon<float> warpersNow = warperValues.ConvertTo<float>() * Argon<float>::Load(block.warperScales.data());
 	const auto warperRamps = ramps(last.warpers, warpersNow);
-	storeRamps(warperRamps[0], warpers[0].params.timbre, warpers[1].params.timbre);
+	storeRamps(warperRamps[0], warpers[0].ratio, warpers[1].ratio);
 	storeRamps(warperRamps[1], warpers[0].params.colour, warpers[1].params.colour);
+
+	// A warper's own timbre is its modulator's pulse width, as an oscillator's is its own pulse width: a hybrid param,
+	// so −1 to 1 across its bipolar menu (modulator::PulseWidth). Two to a half vector: (warper 1's start, warper 2's,
+	// warper 1's end, warper 2's) zipped with its halves swapped round
+	const ArgonHalf<float> timbresNow = ArgonHalf<int32_t>::Load(values.warperTimbres).ConvertTo<float, 30>();
+	const ArgonHalf<float> timbresFrom = first ? timbresNow : ArgonHalf<float>::Load(last.timbres.data());
+	timbresNow.StoreTo(last.timbres.data());
+	const Argon<float> timbres{timbresFrom, timbresNow};
+	const Argon<float> timbreEnds{timbresNow, timbresFrom};
+	storeRamps(timbres.ZipWith(timbreEnds)[0], warpers[0].params.timbre, warpers[1].params.timbre);
 }
 
 /// Both oscillators' gains for a block into @p oscillators, ramped from the sources' amplitudes at its start (@p from)

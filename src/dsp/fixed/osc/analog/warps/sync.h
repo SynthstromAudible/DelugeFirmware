@@ -186,15 +186,16 @@ private:
 /// would have played at (so the oscillator's own transpose still sets the pitch heard), and the oscillator plays at
 /// the warper's ratio of that (oscillator_increment()): sweep the ratio (the modulator's pitch, or a cable to it) for
 /// the classic sync sweep.
-/// - Timbre is that ratio, the slave's pitch over the master's: above 1 for the usual sync sound.
+/// - Its ratio (WarperSetup::ratio) is that ratio, the slave's pitch over the master's: above 1 for the usual sync
+///   sound.
 /// - Colour and shape aren't used yet.
 struct SyncWarp {
 	/// The warper's increment: the master plays at its oscillator's own pitch (@p pitch)
-	static uint32_t increment(uint32_t pitch, const BlockParams& /*params*/) { return pitch; }
+	static uint32_t increment(uint32_t pitch, const BlockParams::Ramp& /*ratio*/) { return pitch; }
 
 	/// And its oscillator, the slave, at the ratio of that
-	static uint32_t oscillator_increment(uint32_t pitch, const BlockParams& params) {
-		return ratio_increment(pitch, params.timbre.start);
+	static uint32_t oscillator_increment(uint32_t pitch, const BlockParams::Ramp& ratio) {
+		return ratio_increment(pitch, ratio.start);
 	}
 };
 
