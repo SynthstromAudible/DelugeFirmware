@@ -4,7 +4,7 @@ use std::fmt::Write;
 
 use crate::args::{Value, decode_args};
 use crate::format::{Hint, Piece, parse};
-use crate::{LEVEL_NAMES, Site};
+use crate::{KIND_CONTRACT, LEVEL_NAMES, Site};
 
 fn write_value(out: &mut String, value: &Value, hint: Hint) {
     let _ = match (value, hint) {
@@ -113,7 +113,13 @@ pub fn render_json(site: &Site, bytes: &[u8]) -> String {
             .copied()
             .unwrap_or("?"),
     );
-    if let Some(name) = event_name(site.format) {
+    // A violation is the CONTRACT event whatever its message; the message's E-code stays in its text.
+    let event = if site.kind == KIND_CONTRACT {
+        Some("CONTRACT")
+    } else {
+        event_name(site.format)
+    };
+    if let Some(name) = event {
         out.push_str(",\"event\":");
         json_string(&mut out, name);
     }

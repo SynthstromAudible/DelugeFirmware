@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
 use deluge_base_events::stream::{DeviceSite, Event};
-use deluge_base_events::{LEVEL_NAMES, event_name, json_string, render_json, render_text};
+use deluge_base_events::{
+    KIND_CONTRACT, LEVEL_NAMES, event_name, json_string, render_json, render_text,
+};
 
 use crate::elf::Elf;
 
@@ -48,12 +50,16 @@ impl Context {
             Event::Panic { message, .. } => format!("PANIC: {message}"),
             Event::Log { id, args, .. } => match self.sites.get(id) {
                 Some(s) => {
-                    let mut line = format!(
-                        "{seconds:.6} {:<5} [{}] {}",
-                        level_upper(s.level),
-                        s.channel,
-                        render_text(&s.site(), args)
-                    );
+                    let mut line = if s.kind == KIND_CONTRACT {
+                        format!("{seconds:.6} CONTRACT {}", render_text(&s.site(), args))
+                    } else {
+                        format!(
+                            "{seconds:.6} {:<5} [{}] {}",
+                            level_upper(s.level),
+                            s.channel,
+                            render_text(&s.site(), args)
+                        )
+                    };
                     if let Some((file, l)) = self.locations.get(&s.at) {
                         let _ = write!(line, " ({file}:{l})");
                     }
@@ -86,7 +92,12 @@ impl Context {
         match event {
             Event::Log { id, args, .. } => match self.sites.get(id) {
                 Some(s) => {
-                    let _ = write!(o, ",\"kind\":\"log\",\"site\":{id}");
+                    let kind = if s.kind == KIND_CONTRACT {
+                        "contract"
+                    } else {
+                        "log"
+                    };
+                    let _ = write!(o, ",\"kind\":\"{kind}\",\"site\":{id}");
                     if let Some((file, line)) = self.locations.get(&s.at) {
                         key_str(&mut o, "file", file);
                         let _ = write!(o, ",\"line\":{line}");

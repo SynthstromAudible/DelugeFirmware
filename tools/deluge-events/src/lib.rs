@@ -32,6 +32,10 @@ pub struct Args {
     /// List the ELF's log channels, one `<hash> <name>` line each (the hash a level command names it by), and exit.
     #[arg(long)]
     pub channels: bool,
+    /// Print one site's record, `<id> <kind> <channel> <level> <file>:<line> <format>` (`-` for an unknown location),
+    /// and exit: the site id a halt screen shows, in hex with `0x` or decimal.
+    #[arg(long)]
+    pub site: Option<String>,
     /// The capture to read; standard input when absent or `-`.
     pub input: Option<PathBuf>,
 }
@@ -82,6 +86,7 @@ pub fn channels(ctx: &Context) -> Vec<(u32, String)> {
     let mut names: std::collections::BTreeSet<String> = ctx
         .sites
         .values()
+        .filter(|s| s.kind == deluge_base_events::KIND_LOG)
         .map(|s| s.site().channel.to_string())
         .collect();
     names.insert("rust".into());
@@ -106,6 +111,36 @@ pub fn channels(ctx: &Context) -> Vec<(u32, String)> {
     found
 }
 
+/// A site id as a halt screen or a person writes it: hex with `0x`, or decimal.
+fn parse_id(text: &str) -> Option<u64> {
+    match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        Some(hex) => u64::from_str_radix(hex, 16).ok(),
+        None => text.parse().ok(),
+    }
+}
+
+/// Site @p id's record as one line: `<id> <kind> <channel> <level> <file>:<line> <format>`.
+fn site_line(ctx: &Context, id: u64) -> Option<String> {
+    let s = ctx.sites.get(&id)?;
+    let kind = if s.kind == deluge_base_events::KIND_CONTRACT {
+        "contract"
+    } else {
+        "log"
+    };
+    let level = deluge_base_events::LEVEL_NAMES
+        .get(usize::from(s.level))
+        .copied()
+        .unwrap_or("?");
+    let location = ctx
+        .locations
+        .get(&s.at)
+        .map_or_else(|| "-".to_string(), |(file, line)| format!("{file}:{line}"));
+    Some(format!(
+        "{id:#x} {kind} {} {level} {location} {}",
+        s.channel, s.format
+    ))
+}
+
 /// Decodes @p input to @p out until it ends; diagnostics to @p err. The exit status.
 pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl Write) -> i32 {
     let mut ctx = match &args.elf {
@@ -126,6 +161,22 @@ pub fn run(args: &Args, mut input: impl Read, mut out: impl Write, mut err: impl
         for (hash, name) in channels(c) {
             let _ = writeln!(out, "{hash:08x} {name}");
         }
+        return 0;
+    }
+    if let Some(text) = &args.site {
+        let (Some(c), Some(path)) = (&ctx, &args.elf) else {
+            let _ = writeln!(err, "deluge-events: --site needs --elf");
+            return 2;
+        };
+        let Some(id) = parse_id(text) else {
+            let _ = writeln!(err, "deluge-events: {text} is not a site id");
+            return 2;
+        };
+        let Some(line) = site_line(c, id) else {
+            let _ = writeln!(err, "deluge-events: no site {id:#x} in {}", path.display());
+            return 2;
+        };
+        let _ = writeln!(out, "{line}");
         return 0;
     }
     let mut dirs = args.elf_dirs.clone();

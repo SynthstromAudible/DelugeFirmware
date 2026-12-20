@@ -14,19 +14,27 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Event:
-    """An event: its name, the fields every site of it carries, those some sites carry, and whether it is a Rust
-    message (whose text has no named fields)."""
+    """An event: its name, the fields every site of it carries, those some sites carry, whether it is a Rust
+    message (whose text has no named fields), and whether the decoder names it from what a frame is rather than from a
+    format's first word (a contract violation, whatever its message)."""
 
     name: str
     required: frozenset[str]
     optional: frozenset[str] = frozenset()
     rust: bool = False
+    decoder: bool = False
 
 
 def _event(
-    name: str, required: str = "", optional: str = "", rust: bool = False
+    name: str,
+    required: str = "",
+    optional: str = "",
+    rust: bool = False,
+    decoder: bool = False,
 ) -> Event:
-    return Event(name, frozenset(required.split()), frozenset(optional.split()), rust)
+    return Event(
+        name, frozenset(required.split()), frozenset(optional.split()), rust, decoder
+    )
 
 
 DECLARED: tuple[Event, ...] = (
@@ -107,6 +115,9 @@ DECLARED: tuple[Event, ...] = (
     _event("CHANNEL-LEVEL", rust=True),
     _event("EVENTS-DRAIN", required="on"),
     _event("USB-AUDIO-TIMING", rust=True),
+    # A contract violation (deluge.base.contract), whatever its message: the device halts after it. Read by
+    # tools/deluge_jlink.py's --fail-on-event and the rig checks.
+    _event("CONTRACT", decoder=True),
 )
 
 EVENTS: dict[str, Event] = {e.name: e for e in DECLARED}

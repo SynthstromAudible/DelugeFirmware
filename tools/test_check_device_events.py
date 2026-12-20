@@ -52,6 +52,10 @@ class Contract(unittest.TestCase):
         cpp = {"m.cpp": 'x::info("MEM sram={sram}"_f, 1);'}
         self.assertEqual(c.problems(EVENTS, cpp, RUST), [])
 
+    def test_an_event_the_decoder_names_needs_no_site(self):
+        events = {"CONTRACT": Event("CONTRACT", frozenset(), decoder=True)}
+        self.assertEqual(c.problems(events, {}, {}), [])
+
     def test_a_missing_event_or_field_is_named(self):
         cpp = {"m.cpp": 'x::info("MEM free={free}"_f, 2);'}
         found = c.problems(EVENTS, cpp, {"d.rs": '"BENCH-PARKEDX"'})
