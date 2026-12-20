@@ -150,9 +150,9 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 	zero_ring(line, first, count);
 }
 
-/// sin(π / @p loop) for a legal loop, by its Taylor series to x^7. π / loop is at most π/5, so the error is under a
-/// float's last bit. It's a polynomial after NEON's reciprocal, so it doesn't hold the A9 up as a divide and std::sin
-/// would
+/// sin(π / @p loop) for a legal loop, by its Taylor series to x^7. π / loop is at most π/5, so the series' error is
+/// under a float's last bit. It's a polynomial after NEON's reciprocal, so it doesn't hold the A9 up as a divide and
+/// std::sin would
 [[gnu::always_inline]] inline float sin_pi_over(float loop) {
 	const float x = reciprocal_lane(loop) * 3.14159265f;
 	const float x2 = x * x;
@@ -195,7 +195,8 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 	// sin(ω/2) = sin(π / loop) (sin_pi_over()), then the angle's doubled and tripled
 	const float s = sin_pi_over(loop);
 	const float cos1 = 1.f - (2.f * s * s);
-	const float sin1 = 2.f * s * (1.f - (0.5f * s * s) - (0.125f * s * s * s * s)); // 2s·√(1 − s²)
+	// 2s·√(1 − s²), the root by its series to s⁴
+	const float sin1 = 2.f * s * (1.f - (0.5f * s * s) - (0.125f * s * s * s * s));
 	const float cos2 = (2.f * cos1 * cos1) - 1.f;
 	const float sin2 = 2.f * sin1 * cos1;
 	const Argon<float> real = shape * Argon<float>{1.f, cos1, cos2, (cos1 * cos2) - (sin1 * sin2)};

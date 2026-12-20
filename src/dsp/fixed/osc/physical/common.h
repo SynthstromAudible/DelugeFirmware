@@ -42,10 +42,11 @@ inline constexpr float kStretchFloor = 0.000578f;
 	return neon::reciprocal<2>(Argon<float>{x}).GetLane<0>();
 }
 
-/// The longest T60's decay rate, undamped: log2(1000) over 8 s in samples (decay_rate())
+/// The longest T60's decay rate, undamped: log2(1000) over 8 s in samples. It is decay_rate()'s rate at no damping,
+/// near enough: they differ by the 1e-12 floor's 1e-6 of a menu step
 inline constexpr float kLongestDecayRate = 9.96578428f / (8.f * 44100.f);
 
-/// The menu's 0 to 1 that a square-law @p level came from: its square root, @p level held to 1e-12 .. 1 first. It's
+/// The menu's 0 to 1 that a square-law @p level came from: its square root. @p level is held to 1e-12 .. 1 first. It's
 /// NEON's estimate and a Newton step, so it doesn't hold the A9 up as std::sqrt would
 [[gnu::always_inline]] inline float menu_of(float level) {
 	const Argon<float> held = Argon<float>{level}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});

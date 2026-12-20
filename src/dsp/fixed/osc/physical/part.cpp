@@ -696,21 +696,27 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	return level;
 }
 
-/// Render a source's exciter for a block of @p n samples into @p excitation, and return whether it wrote one.
+/// An exciter's block, as its resonator takes it
+struct Excitation {
+	float* samples; ///< The part's scratch block
+	bool written;   ///< Whether the exciter wrote into it this block
+	/// How many of the note's harmonics the exciter reaches. Set whenever the exciter ran this block, written or not,
+	/// and 0 when it didn't run
+	float bandwidth;
+};
+
+/// Render a source's exciter for a block of @p n samples into @p excitation, and return the block.
 ///
 /// The exciter runs only while the source's gain isn't 0 and, for a strike or a pluck, until it's over. Its gain is the
 /// source's, averaged over the block. A written excitation is saturated if kSaturateExciters, and zeroed past @p n to
 /// the next multiple of 8, as far as the loops read.
-///
-/// @param bandwidth Set to the exciter's bandwidth when it runs, and to 0 when it doesn't.
-bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation, float& bandwidth) {
+Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation) {
 	SourceState& state = *setup.state;
-	bool excited = false;
-	bandwidth = 0.f; // the exciter's, if there is one this block
+	Excitation block{.samples = excitation, .written = false, .bandwidth = 0.f};
 	const bool over = setup.exciter != Exciter::NOISE && state.exciter.position == ExciterState::kOver;
 	if (!setup.gain.is_zero() && !over) {
 		const ExciterCoeffs coeffs = exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment);
-		bandwidth = coeffs.bandwidth;
+		block.bandwidth = coeffs.bandwidth;
 		constexpr float kQ31 = 1.f / 2147483648.f;
 		float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
 		// The modes take in a strike's area where a string takes its height, and the area grows with the strike's
@@ -719,18 +725,18 @@ bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation
 		if (setup.exciter == Exciter::STRIKE && setup.resonator != Resonator::STRING) {
 			gain *= 28.f * coeffs.step;
 		}
-		excited = render_exciter(coeffs, gain, n, state.exciter, excitation);
+		block.written = render_exciter(coeffs, gain, n, state.exciter, excitation);
 		if constexpr (kSaturateExciters) {
-			if (excited) {
+			if (block.written) {
 				saturate(excitation, n, kExciterCeiling * gain);
 			}
 		}
-		if (excited && (n & 7) != 0) {
+		if (block.written && (n & 7) != 0) {
 			const int32_t rounded = (n + 7) & ~7;
 			std::fill(excitation + n, excitation + rounded, 0.f);
 		}
 	}
-	return excited;
+	return block;
 }
 
 /// Render a string resonator's block into @p out, driven by @p excitation, adding to @p out if @p add.
@@ -739,11 +745,9 @@ bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation
 /// is combed for where it's struck along the string. The block's level says when the string has gone quiet. While its
 /// energy is followed, that energy sets its stretch for the next block.
 ///
-/// @param excited Whether the exciter wrote @p excitation this block.
-/// @param bandwidth The exciter's bandwidth, for the comb's make-up.
-/// @param excitation The scratch block. The comb writes into it, so it's not const.
-[[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, bool excited,
-                                            float bandwidth, float* excitation) {
+/// @param excitation The exciter's block. Its bandwidth sets the comb's make-up. The comb writes into its samples.
+[[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add,
+                                            const Excitation& excitation) {
 	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
 	const SourceParams& params = setup.resonator_params;
@@ -773,8 +777,9 @@ bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation
 	// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
 	// long before it's due
 	const float position = strike_position(setup.exciter_params.shape);
-	const bool combed = prepare_string_comb(excitation, n, coeffs, bandwidth, position, excited, setup.line, resonator);
-	const bool input = excited || combed;
+	const bool combed = prepare_string_comb(excitation.samples, n, coeffs, excitation.bandwidth, position,
+	                                        excitation.written, setup.line, resonator);
+	const bool input = excitation.written || combed;
 	// A line handed on from an old note: none of its samples within the taps' reach (state.h's clean), as far as
 	// any glide's run's whole reaches
 	uint32_t reach = coeffs.period + 3;
@@ -801,10 +806,10 @@ bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation
 	const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from,
 	                      bool glide) {
 		return to.period >= kMinWideStringPeriod
-		           ? render_wide(input, add, allpasses, glide, out + offset, length, excitation + offset, to, from,
-		                         setup.line, resonator, !combed)
-		           : render_string_narrow(out + offset, length, input ? excitation + offset : nullptr, add, to, from,
-		                                  setup.line, resonator, !combed);
+		           ? render_wide(input, add, allpasses, glide, out + offset, length, excitation.samples + offset, to,
+		                         from, setup.line, resonator, !combed)
+		           : render_string_narrow(out + offset, length, input ? excitation.samples + offset : nullptr, add, to,
+		                                  from, setup.line, resonator, !combed);
 	};
 	if (glides == 0) {
 		// No glide: its taps at both ends, so they step by exactly 0
@@ -831,12 +836,12 @@ bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation
 
 /// Render a modal resonator's block, a bar, bell or drum, into @p out, adding to @p out if @p add.
 ///
-/// The modes are pulled sharp by how hard they're struck, and their coefficients come from the source's cache. The
-/// excitation goes in only if @p excited. The block's level says when the modes have gone quiet.
+/// The modes are pulled sharp by how loud they ring, and their coefficients come from the source's cache. The
+/// excitation goes in only if the exciter wrote it. The block's level says when the modes have gone quiet.
 ///
-/// @param bandwidth The exciter's bandwidth, for the modes' input weights.
-[[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, bool excited,
-                                           float bandwidth, const float* excitation) {
+/// @param excitation The exciter's block. Its bandwidth sets the modes' input weights.
+[[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add,
+                                           const Excitation& excitation) {
 	SourceState& state = *setup.state;
 	ResonatorState& resonator = state.resonator;
 	const SourceParams& params = setup.resonator_params;
@@ -844,16 +849,16 @@ bool render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation
 	const uint32_t at_rest = analog::ratio_increment(setup.increment, params.timbre);
 	const uint32_t increment = stretched_increment(at_rest, depth, resonator);
 	float loudest = 0.f;
-	with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
+	with_flags(excitation.written, add, [&]<bool kInput, bool kAdd>() {
 		const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
 		    state, setup.resonator, increment, params.colour, params.shape,
-		    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? bandwidth : 0.f);
-		loudest = render_modal<kInput, kAdd>(out, n, excitation, coeffs, resonator);
+		    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? excitation.bandwidth : 0.f);
+		loudest = render_modal<kInput, kAdd>(out, n, excitation.samples, coeffs, resonator);
 		if (depth > 0.f) {
 			modal_stretch(coeffs, resonator, depth, at_rest);
 		}
 	});
-	measure(resonator, loudest, excited, n);
+	measure(resonator, loudest, excitation.written, n);
 }
 
 /// Render a source's block into @p out, adding to @p out if @p add, and return whether it wrote anything.
@@ -865,26 +870,24 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
 		return false;
 	}
-	float* excitation = scratch.excitation.data();
-	float bandwidth = 0.f;
-	const bool excited = render_exciter_block(setup, n, excitation, bandwidth);
-	if (!excited && setup.state->resonator.quiet) {
+	const Excitation excitation = render_exciter_block(setup, n, scratch.excitation.data());
+	if (!excitation.written && setup.state->resonator.quiet) {
 		return false; // nothing coming in, nothing left ringing
 	}
 	switch (setup.resonator) {
 	case Resonator::OFF:
-		if (!excited) {
+		if (!excitation.written) {
 			return false;
 		}
-		add ? write_excitation<true>(out, n, excitation) : write_excitation<false>(out, n, excitation);
+		add ? write_excitation<true>(out, n, excitation.samples) : write_excitation<false>(out, n, excitation.samples);
 		return true;
 	case Resonator::STRING:
-		render_string_source(out, n, setup, add, excited, bandwidth, excitation);
+		render_string_source(out, n, setup, add, excitation);
 		return true;
 	case Resonator::BAR:
 	case Resonator::BELL:
 	case Resonator::DRUM:
-		render_modal_source(out, n, setup, add, excited, bandwidth, excitation);
+		render_modal_source(out, n, setup, add, excitation);
 		return true;
 	}
 	return false;
