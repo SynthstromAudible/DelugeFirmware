@@ -225,8 +225,10 @@ struct StringCoeffs {
 };
 static_assert(alignof(StringCoeffs) <= 8);
 
-/// How a resonator's modes are bent from their base ratios, one amount per transform (modal.h's bend_*). Plain floats,
-/// so the voice state stays independent of the DSP vector headers; each default is its transform's identity.
+/// How a resonator's modes are bent from their base ratios, and how fast each decays. power, stiffness, stretch,
+/// loading and warp are the amounts modal.h's mode transforms take, bend_power() to bend_warp(). slope, radiation and
+/// decay set the modes' decay factors, in modal_decays(). Plain floats, so the voice state stays independent of the DSP
+/// vector headers; each default is the amount that changes nothing.
 struct ModeBends {
 	float power = 1.f;     ///< r^p
 	float stiffness = 0.f; ///< r·√((1 + B·r²)/(1 + B))
@@ -267,10 +269,10 @@ struct CoefficientCache {
 		uint8_t family;
 		bool recurrence_valid;
 		bool weights_valid;
-		/// The modes' ratios (modal.h's modal_ratios()) under the bends at structure (family_bends()), kept while
-		/// family and structure stay as they are: the pitch, which redoes the rest, moves far more often
+		/// The modes' ratios, modal.h's modal_ratios() under family_bends() at structure, kept while family and
+		/// structure stay as they are: the pitch, which redoes the rest, moves far more often
 		alignas(16) float ratios[kNumModes];
-		/// Their decay factors (modal_decays()), kept with them for the same reason
+		/// Their decay factors, from modal_decays(), kept with them for the same reason
 		alignas(16) float factors[kNumModes];
 		alignas(16) float a1[kNumModes];
 		alignas(16) float minus_a2[kNumModes];

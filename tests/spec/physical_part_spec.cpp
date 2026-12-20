@@ -303,6 +303,7 @@ describe physical_part(
 			        expect(peak(voice.render(1024))).to_be_greater_than(0.01);
 		        }
 	        });
+
 	    it(
 	        "keys the modes' ratios on the held structure, and the decay slope follows them through the cache", _ {
 		        engine::testing::reset_coefficient_cache_stats();

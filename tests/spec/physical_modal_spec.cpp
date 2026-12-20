@@ -347,6 +347,7 @@ describe physical_modal(
 		        }
 		        expect(sane).to_be_true();
 	        });
+
 	    it(
 	        "keeps the bell's hum, prime and nominal where they are, and takes its tierce to a major third", _ {
 		        const auto cents = [](float got, double want) {

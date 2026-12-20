@@ -34,7 +34,7 @@ uintptr_t alignUp(void* allocation, uintptr_t alignment) {
 
 PhysicalPool& physicalPartPool() {
 	using Part = PhysicalVoiceMemory::Part;
-	// The allocator rounds a request and its 8-byte header up to a power of two (MemoryRegion::padSize()): past 1016
+	// The allocator rounds a request and its 8-byte header up to a power of two, in MemoryRegion::padSize(): past 1016
 	// bytes every part would take a 2 KB block, doubling the pool
 	static_assert(sizeof(Part) + alignof(Part) - 1 + 8 <= 1024, "a physical part no longer fits a 1 KB pool block");
 	static PhysicalPool pool{sizeof(Part) + alignof(Part) - 1};

@@ -34,12 +34,13 @@
 /// modes' sum, four samples' sums at once from their vectors.
 ///
 /// Each family (Resonator's BAR, BELL, DRUM) has one set of base modes, and the structure param bends all of them at
-/// once through the mode transforms (bend_power() and the rest: a bar undercut, a bell retuned from minor to major, a
-/// drum's head stretched to a timpani's). A family's bends at structure 0 and at 1 are blended, so every shape between
+/// once through the mode transforms, bend_power() and the rest: a bar undercut, a bell retuned from minor to major, a
+/// drum's head stretched to a timpani's. A family's bends at structure 0 and at 1 are blended, so every shape between
 /// the ends is the same object a little further along, and each transform keeps the modes in order: no mode wanders off
 /// on its own or passes another. The weights blend from structure 0's to 1's. How fast each mode decays is set by bends
-/// too: the slope (higher modes die away faster), radiation (a drum's thud and (0,2), which push air, die sooner than
-/// the note) and decay (the whole family rings shorter or longer at the same colour).
+/// too: the slope, by which higher modes die away faster; the radiation, by which a drum's thud and its (0,2) mode,
+/// which push air, die sooner than the note; and the decay, by which the whole family rings shorter or longer at the
+/// same colour.
 namespace deluge::dsp::fixed::physical {
 
 /// A modal resonator's coefficients for a block (modal_coeffs()): a1, −a2 and b for each mode.
@@ -78,11 +79,12 @@ consteval float log2_of(double x) {
 	return static_cast<float>(octave + (2. * sum / 0.69314718055994530942));
 }
 
-/// A modal family: its base modes' ratios to the fundamental, low to high, how much each mode radiates, and the bends
-/// that take them from structure 0 to 1 (family_bends() blends the two sets; modal_ratios() and modal_decays() run the
-/// base modes through the result). Then the weights at structure 0 and at 1, blended between. The bends' slope is the
-/// decay slope at each end (how much faster a mode decays per unit of its ratio above the fundamental: steep, and the
-/// upper modes are a short clang at the strike)
+/// A modal family: its base modes, and the bends and weights that shape them from structure 0 to 1.
+///
+/// The base modes are ratios to the fundamental, low to high. at_zero and at_one are the bends at structure 0 and at 1:
+/// family_bends() blends the two, and modal_ratios() and modal_decays() run the base modes through the blend. Each
+/// end's slope is how much faster a mode decays per unit of its ratio above the fundamental. A steep slope makes the
+/// upper modes a short clang at the strike. The weights at structure 0 and at 1 are blended the same way.
 struct Family {
 	Modes ratios;
 	Modes radiation; ///< how much of the bends' radiation each mode takes (the membrane's m = 0 modes 1, the rest 0)
@@ -122,7 +124,8 @@ consteval double exp_of(double x) {
 	return sum;
 }
 
-/// The Bessel function J_m(x) at compile time, from its power series; 30 terms is down to 1e-30 for x < 9
+/// The Bessel function J_m(x) at compile time, from the first 30 terms of its power series. For x < 9 the last of them
+/// is under 1e-24, and stopping there is out by less than the first term left off, under 3e-26
 consteval double bessel_j(int32_t m, double x) {
 	const double h = x / 2.;
 	double term = 1.;
@@ -205,9 +208,9 @@ inline constexpr int32_t kMembraneRings[] = {1, 1, 1, 1, 2, 1, 2, 1};
 /// apart, so the note beats (at 8, about 0.5 Hz on a 110 Hz note, 1 Hz on 220) instead of ringing as a pure tone
 inline constexpr double kHeadSplitCents = 8.;
 
-/// A circular membrane's modes: (m, k) = (0,1), (1,1), (1,1) split, (2,1), (0,2), (3,1), (1,2), (4,1), each its Bessel
-/// zero j(m,k) over j(1,1), the mode a drum's tuned to (so (0,1), the thud, is under the note), the second of the
-/// pair kHeadSplitCents sharp
+/// A circular membrane's modes, each its Bessel zero j(m,k) over j(1,1). The (m, k) are kMembraneOrders' and
+/// kMembraneRings': (0,1), (1,1) twice, (2,1), (0,2), (3,1), (1,2) and (4,1). (1,1) is the mode a drum is tuned to, so
+/// (0,1), the thud, sits under the note. The second (1,1) is kHeadSplitCents sharp of the first.
 consteval Modes membrane_modes() {
 	Modes modes{};
 	const double note = bessel_zero(1, 1);
@@ -231,7 +234,8 @@ consteval Modes membrane_radiation() {
 	return modes;
 }
 
-/// A free bar's modes undercut into a marimba's they're raised to a power
+/// A free bar's modes, and the power that makes them a marimba bar's. The power tunes the second mode to 4, which puts
+/// the third at 10.04, kFreeBar[2] raised to it: the 1 : 4 : 10 a marimba bar is tuned to
 inline constexpr Modes kFreeBar = free_bar_modes();
 inline constexpr float kMarimbaPower = 2.f / log2_of(kFreeBar[1]);
 
@@ -249,11 +253,14 @@ inline constexpr float kBellWarp = 0.32f;
 inline constexpr Modes kMembrane = membrane_modes();
 inline constexpr Modes kMembraneRadiation = membrane_radiation();
 
-/// How far the drum shape stretches the membrane's modes about its (1,1) mode. At 1.5 they land near a harmonic
-/// series
+/// How far the drum shape stretches the membrane's modes about its (1,1) mode, by bend_stretch(). At 1.5 the (m,1)
+/// modes land near 1, 1.5, 2 and 2.5 and the thud near 0.5: a harmonic series on half the note. (0,2) and (1,2) land
+/// between, near 1.66 and 2.25
 inline constexpr float kTimpaniStretch = 1.5f;
 
-/// The drum's radiation dampening. Adds damping to the radiating modes.
+/// How much faster the drum's radiating modes decay. A mode's decay factor is how many times as fast as the note it
+/// decays, and modal_decays() adds this to the factor of each mode that radiates, the thud and (0,2). With it the thud,
+/// which by the slope alone would ring longer than the note, decays about 2.4 times as fast, before kDrumDecay
 inline constexpr float kDrumRadiation = 2.f;
 
 /// How many times as fast the whole drum decays (to tune by ear): at 2.5 its longest setting (colour 0) falls 60 dB in
@@ -275,9 +282,9 @@ inline constexpr std::array<Family, 3> kFamilies{
                 }
             },
         },
-        // A minor-third church bell to a major-third one, by an octave warp. The church bell's partials are set by
-        // ear, off whole-number ratios so it doesn't sound like an organ. The major bell's character is its third,
-        // louder, and its longer ring (the shallower slope)
+        // A minor-third church bell to a major-third one, by an octave warp. Apart from the hum, prime and nominal,
+        // on 0.5, 1 and 2, the church bell's partials are set by ear off whole-number ratios, so it doesn't sound like
+        // an organ. The major bell's character is its third, louder, and its longer ring (the shallower slope)
         {
             .ratios = kChurchBell,
             .at_zero{.slope = 1.2f},
@@ -289,7 +296,9 @@ inline constexpr std::array<Family, 3> kFamilies{
                 }
             },
         },
-        // An ideal membrane (with a detuned double at the root to simulate sag etc) that gets stretched to a timpani
+        // An ideal membrane to a timpani, by a stretch about the note. The membrane's note, its (1,1) mode, is a
+        // pair split by kHeadSplitCents. The membrane's m = 0 modes radiate, so they die sooner, and kDrumDecay
+        // shortens the whole drum's ring
         {
             .ratios = kMembrane,
             .radiation = kMembraneRadiation,
@@ -332,12 +341,12 @@ static_assert(modes_stay_in_order(), "a family's base modes out of order");
 
 // Mode transforms. Each maps a mode's frequency ratio r (the fundamental is 1) to a new one, keeps 1 at 1, and is
 // increasing in r over its range below, so any chain of them keeps modes in order. The amounts are assumed already in
-// range (clamp_bends()); at a transform's identity amount it returns r to within the fast log/exp's error, and the
-// caller skips it there when it needs r exactly.
+// range, as clamp_bends() holds them; at a transform's identity amount it returns r to within the fast log/exp's error,
+// and the caller skips it there when it needs r exactly.
 
-/// r^@p p: every mode's octave distance from the fundamental scaled by p. Stands for a change to the structure's
-/// dispersion as a whole (a membrane's modes crowd together below 1, spread above it). Increasing as x -> x^p is, for
-/// p > 0.
+/// r^@p p: every mode's distance from the fundamental in octaves scaled by p. A power under 1 draws all the modes
+/// towards the fundamental and one over 1 spreads them all, on both sides of it. Stands for a change to the
+/// structure's dispersion as a whole. Increasing as x -> x^p is, for p > 0.
 [[gnu::always_inline]] inline Argon<float> bend_power(Argon<float> r, float p) {
 	return fast_exp2(fast_log2(r) * Argon<float>{p});
 }
@@ -433,9 +442,9 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 }
 
 /// @p family's mode ratios under @p bends: its base ratios through each transform in turn, power, stiffness, stretch,
-/// loading and warp, each skipped at its identity amount (so no bends leaves the base ratios exactly as they are).
-/// Worked out only when the bends change (part.cpp's cached_modal_coeffs() keeps them), as the pitch moves on every
-/// block
+/// loading and warp, each skipped at its identity amount, so no bends leaves the base ratios exactly as they are.
+/// part.cpp's cached_modal_coeffs() works them out again only when the family or the structure changes, as the pitch
+/// moves on every block
 [[gnu::noinline]] inline std::array<Argon<float>, 2> modal_ratios(Resonator family, const ModeBends& bends) {
 	const Family& modes = family_of(family);
 	const ModeBends held = clamp_bends(bends);
@@ -467,10 +476,12 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 /// (part.cpp's stretched_increment()). Starting values, to be tuned by ear
 inline constexpr std::array<float, 3> kPitchDrop{0.f, 0.f, 0.2f};
 
-/// The head's energy (part.cpp's modal_stretch(): its modes' amplitude² times their ratio² to the note, full scale 1)
-/// at which it's stretched kPitchDrop. The default drum strike (timbre 0, the default osc volume, undamped) leaves a
-/// little under it as the strike ends, 4.2e-5 at structure 0 to 4.8e-5 at 1, so it starts 0.87 to 0.94 of kPitchDrop
-/// sharp. Twice this energy stretches it a third further, and however much more, never past twice kPitchDrop
+/// The head's energy at which it's stretched kPitchDrop. part.cpp's modal_stretch() takes the energy as the modes'
+/// amplitude² times their ratio² to the note, full scale 1, and stretches the head 2E / (E + this) of kPitchDrop. The
+/// default drum strike, at timbre 0, the default osc volume and undamped, was measured leaving a little under this as
+/// the strike ends: 4.2e-5 at structure 0 to 4.8e-5 at 1, which no spec checks. So it starts 0.87 to 0.93 of
+/// kPitchDrop sharp. Twice this energy stretches it a third further, and however much more, never past twice
+/// kPitchDrop
 inline constexpr float kStretchEnergy = 5.48e-5f;
 
 /// The modes' input level. A mode takes in a pulse's area where a string takes its height, so struck by the same
@@ -497,8 +508,9 @@ inline constexpr float kInputLevel = 1.f / 32.f;
 
 /// The lowest ratio and decay factor a mode is given. Free combinations of bends can put a mode far under the
 /// fundamental, which would put its frequency at or below zero, and a factor could still come out near zero and leave
-/// it ringing for ever. The ratio floor keeps such a mode's frequency positive (modal_angle(), so the recurrence and
-/// the input sine agree), the factor floor keeps it decaying (modal_decays())
+/// it ringing for ever. The ratio floor keeps such a mode's frequency positive: modal_angle() applies it, for the
+/// recurrence and the input sine alike, and modal_decays() before the slope's log. The factor floor keeps the mode
+/// decaying, in modal_decays()
 inline constexpr float kMinRatio = 0.01f;
 inline constexpr float kMinDecayFactor = 0.05f;
 
@@ -519,7 +531,7 @@ struct ModeAngle {
 
 /// Work out sin and cos of four modes' half angles, and which of the modes are heard.
 ///
-/// @param ratios The four modes' ratios to the fundamental, each held to at least kMinRatio.
+/// @param ratios The four modes' ratios to the fundamental. Each is held to at least kMinRatio here.
 /// @param half_angle The fundamental's half angle, ω/2 per sample.
 ///
 /// The half angle given to sin_cos() is held to π/2, Nyquist.
@@ -534,11 +546,13 @@ struct ModeAngle {
 	return {.sine = sine, .cosine = cosine, .heard = half < Argon<float>{0.45f * 3.14159265f}};
 }
 
-/// How much faster than the fundamental a mode at ratio r decays, under the decay @p slope: 1 + slope·(r − 1) at and
-/// above the fundamental, r^slope below it, where the straight line would cross zero and a mode would grow. Both
-/// pieces are 1 at r = 1, so they join there, and below the fundamental it stays positive and under 1: by the slope
-/// alone a low mode (a bell's hum) rings longer than the note. (A drum's thud dies sooner all the same: it radiates,
-/// modal_decays()). Expects r above 0 (the ratio floor)
+/// How many times as fast as the fundamental a mode at ratio r decays, under the decay @p slope.
+///
+/// At and above the fundamental it's 1 + slope·(r − 1). Below the fundamental it's r^slope, where the straight line
+/// would cross zero and a mode would grow. Both pieces are 1 at r = 1, so they join there. Below the fundamental the
+/// factor is positive and at most 1, exactly 1 at slope 0. So by the slope alone a low mode, such as a bell's hum,
+/// rings at least as long as the note. A drum's thud dies sooner all the same, because it radiates: see modal_decays().
+/// Expects r above 0, as the ratio floor kMinRatio keeps it.
 [[gnu::always_inline]] inline Argon<float> slope_factor(Argon<float> ratios, float slope) {
 	const Argon<float> above = Argon<float>{1.f}.MultiplyAdd(ratios - Argon<float>{1.f}, slope);
 	const Argon<float> below = fast_exp2(fast_log2(ratios) * Argon<float>{slope});
@@ -573,12 +587,12 @@ struct Recurrence {
 /// Work out four modes' recurrence coefficients, and silence the modes too high to play.
 ///
 /// @param ratios The four modes' ratios to the fundamental.
-/// @param factors How many times as fast each mode decays as the fundamental (modal_decays()).
+/// @param factors How many times as fast each mode decays as the fundamental, from modal_decays().
 /// @param half_angle The fundamental's half angle, ω/2 per sample.
 /// @param rate The fundamental's decay exponent per sample (decay_rate()).
 ///
-/// Each mode's r is 2^(−rate·factor). cos ω and sin ω come from sin and cos of ω/2, which keeps a low mode in tune
-/// (sin_cos()).
+/// Each mode's r is 2^(−rate·factor). cos ω and sin ω come from sin and cos of ω/2, which keeps a low mode in tune:
+/// see sin_cos().
 ///
 /// A mode that modal_angle() marks as not heard is silenced: its a1, −a2 and sin ω are 0.
 [[gnu::always_inline]] inline Recurrence modal_recurrence(Argon<float> ratios, Argon<float> factors, float half_angle,
@@ -700,11 +714,17 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 }
 } // namespace modal_internal
 
-/// A modal resonator's coefficients: its @p family (BAR, BELL or DRUM), its fundamental's phase @p increment (UQ32 per
-/// sample), @p damping (0 to 1, as decay_rate()), @p structure (0 to 1: it only blends the weights; the modes' bends
-/// arrive as @p ratios, modal_ratios() under them, and their decays as @p factors, modal_decays()) and where it's
-/// struck, @p position (0 to 0.5 of the way along it; 0 leaves the weights as they are), by an excitation reaching
-/// @p bandwidth of the note's harmonics (0 if there's none this block: the weights go unused).
+/// A modal resonator's coefficients for a block.
+///
+/// @param family The family: BAR, BELL or DRUM.
+/// @param ratios The modes' ratios to the fundamental, modal_ratios() under the bends at the structure.
+/// @param factors The modes' decay factors, modal_decays() under the same bends.
+/// @param increment The fundamental's phase increment, UQ32 per sample.
+/// @param damping 0 to 1, as decay_rate() takes it.
+/// @param structure 0 to 1. Here it only blends the weights: the bends arrive in @p ratios and @p factors.
+/// @param position Where it's struck, 0 to 0.5 of the way along it. 0 leaves the weights as they are.
+/// @param bandwidth How many of the note's harmonics the excitation reaches. 0 if there's no excitation this block,
+///   and then the weights go unused.
 ///
 /// It works out each half's recurrence by modal_recurrence(). With kInput it then works out the input coefficients from
 /// the recurrence's sin ω by modal_input_coeffs(), which weights the modes by the position and makes up their level.

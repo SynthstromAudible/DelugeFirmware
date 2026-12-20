@@ -209,10 +209,10 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 /// A source's modal coefficients (modal_coeffs()), recomputing only the parts whose inputs change.
 ///
 /// The cache holds three parts, each with its own key:
-/// - The mode ratios (modal_ratios()) and their decay factors (modal_decays()), keyed on the family and the structure
-///   held to 0 to 1. Everything that reads the structure holds it to that range (family_bends() for the bends,
-///   structure_blend() for the weights), so a structure moving outside it changes nothing and recomputes nothing. The
-///   pitch moves far more often than these.
+/// - The mode ratios and their decay factors, from modal_ratios() and modal_decays(), keyed on the family and the
+///   structure held to 0 to 1. Everything that reads the structure holds it to that range, family_bends() for the
+///   bends and structure_blend() for the weights, so a structure moving outside it changes nothing and recomputes
+///   nothing. The pitch moves far more often than these.
 /// - The recurrence, a1 and −a2, keyed on the family, @p increment, the damping (clamped to 1e-12 to 1) and the held
 ///   structure.
 /// - The input weights b, only with kInput. Keyed on the position and bandwidth, each held to at least 0, and
