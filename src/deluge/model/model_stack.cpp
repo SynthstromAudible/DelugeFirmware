@@ -20,6 +20,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "modulation/params/param_set.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound.h"
@@ -228,9 +229,34 @@ void copyModelStack(void* newMemory, void const* oldMemory, int32_t size) {
 	memcpy(newMemory, oldMemory, size);
 }
 
+namespace {
+// Whether the parameter manager has a main collection (not its expression parameters) of the kind at the index. Not
+// every output has every kind: a CV clip's manager has only expression parameters, and an audio clip's or a kit's no
+// patched ones, where the manager's own accessors freeze (E410 to E412) or give another collection.
+bool hasMainCollection(ParamManager* paramManager, int32_t index, Kind kind, Kind otherKind = Kind::NONE) {
+	if (paramManager == nullptr || index >= paramManager->getExpressionParamSetOffset()) {
+		return false;
+	}
+	ParamCollection* collection = paramManager->summaries[index].paramCollection;
+	if (collection == nullptr) {
+		return false;
+	}
+	Kind found = collection->getParamKind();
+	return found == kind || (otherKind != Kind::NONE && found == otherKind);
+}
+
+// Whether the parameter manager has a set of the kind at the index, with a parameter at the id. An id outside the set,
+// e.g. a route's, which is negative, would otherwise show as a parameter the clip hasn't yet, its value read at the id:
+// a set has every parameter it can.
+bool hasParamInSet(ParamManager* paramManager, int32_t index, int32_t paramId, Kind kind, Kind otherKind = Kind::NONE) {
+	return hasMainCollection(paramManager, index, kind, otherKind) && paramId >= 0
+	       && paramId < static_cast<ParamSet*>(paramManager->summaries[index].paramCollection)->getNumParams();
+}
+} // namespace
+
 ModelStackWithAutoParam* ModelStackWithThreeMainThings::getUnpatchedAutoParamFromId(int32_t newParamId) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
+	if (hasParamInSet(paramManager, 0, newParamId, Kind::UNPATCHED_SOUND, Kind::UNPATCHED_GLOBAL)) {
 		ParamCollectionSummary* summary = paramManager->getUnpatchedParamSetSummary();
 
 		ModelStackWithParamId* modelStackWithParamId =
@@ -243,7 +269,7 @@ ModelStackWithAutoParam* ModelStackWithThreeMainThings::getUnpatchedAutoParamFro
 
 ModelStackWithAutoParam* ModelStackWithThreeMainThings::getPatchedAutoParamFromId(int32_t newParamId) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
+	if (hasParamInSet(paramManager, 1, newParamId, Kind::PATCHED)) {
 		ParamCollectionSummary* summary = paramManager->getPatchedParamSetSummary();
 
 		ModelStackWithParamId* modelStackWithParamId =
@@ -257,7 +283,7 @@ ModelStackWithAutoParam* ModelStackWithThreeMainThings::getPatchedAutoParamFromI
 ModelStackWithAutoParam* ModelStackWithThreeMainThings::getPatchCableAutoParamFromId(int32_t newParamId,
                                                                                      bool allowCreation) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
+	if (hasMainCollection(paramManager, 2, Kind::PATCH_CABLE)) {
 		ParamCollectionSummary* summary = paramManager->getPatchCableSetSummary();
 
 		ModelStackWithParamId* modelStackWithParamId =

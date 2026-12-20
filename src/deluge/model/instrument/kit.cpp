@@ -2038,6 +2038,12 @@ ModelStackWithAutoParam* Kit::getModelStackWithParam(ModelStackWithTimelineCount
 /// for a kit with affect entire on, we are automating information at the kit level
 ModelStackWithAutoParam* Kit::getModelStackWithParamForKit(ModelStackWithTimelineCounter* modelStack, Clip* clip,
                                                            int32_t paramID, params::Kind paramKind, bool useMenuStack) {
+	// Only the kit's own parameters. A drum's, still selected as Affect Entire is turned on, has an id meaning nothing
+	// here: a route's is a negative index, outside them.
+	if (paramKind != params::Kind::UNPATCHED_GLOBAL) {
+		return nullptr;
+	}
+
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = nullptr;
