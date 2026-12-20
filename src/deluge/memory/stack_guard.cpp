@@ -19,7 +19,10 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "io/debug/log.h"
+#include "memory/memory_log.h"
 import std.compat;
+import deluge.base.log;
+import deluge.base.site;
 
 // NOLINTBEGIN — addresses are only meaningful via &symbol
 extern uint32_t program_stack_start;
@@ -71,8 +74,10 @@ void checkStack(char const* caller) {
 	if (distance < closestDistance) {
 		closestDistance = distance;
 
-		D_PRINTLN("%d bytes in stack %d free bytes in stack at %s",
-		          (int32_t)((uintptr_t)&program_stack_end - (uintptr_t)&a), distance, caller);
+		using namespace deluge::log::literals;
+		deluge::memory::memory_log::debug("STACK used={used} free={free} at={at}"_f,
+		                                  static_cast<int32_t>((uintptr_t)&program_stack_end - (uintptr_t)&a), distance,
+		                                  deluge::site::capped<32>(caller));
 	}
 #endif
 }

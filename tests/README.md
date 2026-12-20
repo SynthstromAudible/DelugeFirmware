@@ -55,6 +55,8 @@ builds only `golden-vt-render`.
 | dsp-diff | component | script | differential | gate | the ARM/NEON DSP fast paths must be byte-identical to the portable host fallback | dsp | nightly | unit | ~5m |
 | log-round-trip | component | script | differential | gate | a fixture's log records render the same in host form and in device form (asm records, frames decoded by deluge-events), each at its call line | platform | pr | unit | ~1m |
 | deluge-events-link | unit | script | unit | gate | the capture links read a device that writes the event stream through its decoder, keeping the decoder across a reconnect | tooling | pr | tooling | ~1s |
+| device-events-contract | unit | script | unit | gate | every event the tools read is a site, or a Rust log message, with the fields the tools read | tooling, libraries | pr | tooling | ~1s |
+| elf-build-id | unit | script | unit | gate | CI files each firmware ELF under the GNU build id its event stream's heartbeat names | tooling | pr | tooling | ~1s |
 | log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |
 | corpus-guard | integration | script | property | gate | golden_vt_render refuses, with exit 2, a run that asks for the corpus fixture's card without declaring the song corpus | host-app | pr | unit | ~1s |
 | embassy-layout-invariance | integration | script | property | gate | the Embassy host's cordae MIXDOWN must not depend on any allocation address | all | nightly | unit | ~45s |

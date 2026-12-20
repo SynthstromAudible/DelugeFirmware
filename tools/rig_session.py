@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import os
 import re
 import shlex
@@ -70,19 +71,22 @@ class DeviceSession:
         link,
         led_names: dict[int, str] | None = None,
         attach_timeout: float = 10.0,
-        ready_log: str | None = None,
+        ready_event: str | None = None,
         reconnect=None,
     ):
-        """Attaches over `link` (a socket-like recv/sendall). With `ready_log`, waits first for a log line
-        containing it, so the session starts once the app runs: the harness says ready as the executor
+        """Attaches over `link` (a socket-like recv/sendall). With `ready_event`, waits first for the event of that
+        name, so the session starts once the app runs: the harness says ready as the executor
         starts, before the app's start-up holds that executor for seconds. `reconnect` returns a new link
         when the old one closes before the session attached (the J-Link server drops RTT clients until it
-        finds the control block); after attaching, a closed link is an error."""
+        finds the control block); after attaching, a closed link is an error. A link that decodes the event stream with
+        `json` gives a JSON object a line: a text event's text is read as a text link's line is (the `@` wire among
+        them), and every other event is kept in `events`, its display line in `log`."""
         self.link = link
         self._reconnect = reconnect
         self.led_names = led_names if led_names is not None else default_led_names()
         self.q = _NoMonitor()
         self.log: list[str] = []
+        self.events: list[dict] = []
         self.scrolls_us: list[int] = []
         self._buf = b""
         self._seq: int | None = None
@@ -106,8 +110,10 @@ class DeviceSession:
         self._awaiting_ready = False
         self._last_gap: int | None = None
         deadline = time.monotonic() + attach_timeout
-        if ready_log is not None:
-            while not any(ready_log in line for line in self.log):
+        if ready_event is not None:
+            while not any(
+                deluge_events.event_name(e) == ready_event for e in self.events
+            ):
                 self._read_once(deadline, silence=False)
         # Ask for the whole panel; the ready line after it starts the session's clock.
         self._send("S")
@@ -147,6 +153,18 @@ class DeviceSession:
         *lines, self._buf = self._buf.split(b"\n")
         for raw in lines:
             line = raw.decode("utf-8", "replace").rstrip("\r")
+            if line.startswith("{"):
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    event = None
+                if isinstance(event, dict):
+                    if event.get("kind") != "text":
+                        self.events.append(event)
+                        if event.get("display"):
+                            self.log.append(event["display"])
+                        continue
+                    line = event.get("text", "")
             if line.startswith("@"):
                 try:
                     self._apply(line.split())
@@ -356,15 +374,24 @@ class DeviceSession:
             return sock
 
         try:
-            # The image writes the event stream: its decoder gives back the text lines (the `@` wire among them), and a
-            # reconnect keeps the decoder.
+            # The image writes the event stream: its decoder gives back the events as JSON (the `@` wire among them as
+            # text), and a reconnect keeps the decoder.
             link = deluge_events.open_link(
-                target.connect_rtt(time.time() + boot_s), elf, deluge_jlink.DEFAULT_NM
+                target.connect_rtt(time.time() + boot_s),
+                elf,
+                deluge_jlink.DEFAULT_NM,
+                json=True,
             )
+            if not isinstance(link, deluge_events.DecodingLink):
+                link.close()
+                raise ConnectionError(
+                    f"rig harness: {elf} writes no event stream (no build-id note), so its BOOT-MAIN-LOOP cannot "
+                    "be waited for"
+                )
             session = cls(
                 link,
                 attach_timeout=boot_s,
-                ready_log="going into main loop",
+                ready_event="BOOT-MAIN-LOOP",
                 reconnect=reconnect,
             )
         except BaseException:
@@ -417,6 +444,11 @@ class DeviceSession:
 
     def assert_no_aborts(self) -> None:
         """Raises AssertionError if the firmware logged a panic or a freeze, as delugemu's check does."""
+        for event in self.events:
+            if deluge_events.event_name(event) == "panic":
+                raise AssertionError(
+                    f"rig harness: the firmware panicked: {event.get('text', '')}"
+                )
         for line in self.log:
             if "panicked at" in line or "FREEZE" in line:
                 raise AssertionError(f"rig harness: the firmware failed: {line}")

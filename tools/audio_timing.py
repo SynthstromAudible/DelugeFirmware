@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reads the audio-timing probe's AUDIO-TIMING and USB-AUDIO-TIMING lines from stream-bench captures.
+"""Reads the audio-timing probe's AUDIO-TIMING and USB-AUDIO-TIMING records from stream-bench captures.
 
 `report CAPTURE...` prints, per stream-bench phase, the DSP load, the worst render, the closest the
 queue came to running dry, overruns, the render task's worst wake lateness and the drive's overruns,
@@ -12,23 +12,22 @@ services to be late), how often the DMA to the host ran dry and the fewest and m
 whose renders are of two sizes (the drive renders 128 frames, so one of them comes from an image whose
 drive renders another size).
 
-A line belongs to the stream-bench phase whose STREAM-BENCH-PHASE line follows it;
-lines before STREAM-BENCH-LOADED are the boot's and are left out.
+A capture is the JSONL events tools/stream_bench.py saves (`stream-*.events.jsonl`). The probe's records are
+Rust log messages, `AUDIO-TIMING key=value ...`. A record belongs to the stream-bench phase whose
+STREAM-BENCH-PHASE event follows it; records before STREAM-BENCH-LOADED are the boot's and are left out.
 """
 
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deluge_events
+
 SAMPLE_RATE = 44_100
-TIMING = re.compile(r"(?<!USB-)AUDIO-TIMING (.*)$")
-USB_TIMING = re.compile(r"USB-AUDIO-TIMING (.*)$")
-PHASE = re.compile(r"STREAM-BENCH-PHASE phase=(\S+)")
-LOADED = re.compile(r"STREAM-BENCH-LOADED ")
 
 
 @dataclass
@@ -135,29 +134,22 @@ def fields(text: str) -> dict[str, str]:
     return dict(word.split("=", 1) for word in text.split() if "=" in word)
 
 
-def parse(lines) -> dict[str, Phase]:
+def parse(events) -> dict[str, Phase]:
     phases: dict[str, Phase] = {}
     pending: list[dict[str, str]] = []
     pending_usb: list[dict[str, str]] = []
     loaded = False
-    for line in lines:
-        if LOADED.search(line):
+    for event in events:
+        name = deluge_events.event_name(event)
+        if name == "STREAM-BENCH-LOADED":
             loaded = True
             pending, pending_usb = [], []
-            continue
-        m = USB_TIMING.search(line)
-        if m:
+        elif name in ("AUDIO-TIMING", "USB-AUDIO-TIMING"):
             if loaded:
-                pending_usb.append(fields(m.group(1)))
-            continue
-        m = TIMING.search(line)
-        if m:
-            if loaded:
-                pending.append(fields(m.group(1)))
-            continue
-        m = PHASE.search(line)
-        if m and loaded:
-            phase = phases.setdefault(m.group(1), Phase())
+                record = fields(event["text"].removeprefix(name))
+                (pending if name == "AUDIO-TIMING" else pending_usb).append(record)
+        elif name == "STREAM-BENCH-PHASE" and loaded:
+            phase = phases.setdefault(event["fields"]["phase"], Phase())
             for f in pending:
                 phase.add(f)
             for f in pending_usb:
@@ -175,7 +167,7 @@ def overhead(small: Phase, large: Phase) -> tuple[float, float]:
 
 
 def read(path: str) -> dict[str, Phase]:
-    return parse(Path(path).read_text(errors="replace").splitlines())
+    return parse(deluge_events.read_events(path))
 
 
 def cell(v: int | None) -> str:
@@ -266,12 +258,16 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--large", required=True)
     o.add_argument("--phase", default="steady")
     args = ap.parse_args(argv)
-    if args.command == "report":
-        report(args.captures)
-        return 0
-    fixed, per_frame = overhead(
-        read(args.small)[args.phase], read(args.large)[args.phase]
-    )
+    try:
+        if args.command == "report":
+            report(args.captures)
+            return 0
+        fixed, per_frame = overhead(
+            read(args.small)[args.phase], read(args.large)[args.phase]
+        )
+    except (OSError, ValueError) as exc:
+        print(f"audio_timing: {exc}", file=sys.stderr)
+        return 2
     print(
         f"phase {args.phase}: {fixed:.0f} µs per render + {per_frame:.2f} µs per frame"
     )

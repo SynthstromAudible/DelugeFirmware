@@ -20,10 +20,27 @@ silent for 30 seconds, lets go. Tools from a checkout without the lock neither t
 **What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
 `.deluge.sites` section describes, Rust `log` records, text, heartbeats and panics. `tools/deluge-events` decodes it
 against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
-(`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it, so `--until`, `--fail-on` and the
-parsers see the text lines they always did. `deluge_jlink.py --save-stream FILE` keeps the stream for decoding later.
-An image without the build-id note, built before the stream, is read as plain text. `deluge_run.py` (probe-rs) only
-loads and launches: it reads no RTT.
+(`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it. `deluge_jlink.py --save-stream
+FILE` keeps the stream for decoding later. An image without the build-id note, built before the stream, is read as
+plain text. `deluge_run.py` (probe-rs) only loads and launches: it reads no RTT.
+
+**Events, not lines.** The DSP bench's, the stream bench's and the boot's reports are events: a site whose format
+starts with the event's name (`STREAM-BENCH-PHASE phase={phase} ms={ms} ...`), or a Rust `log` message that does
+(`BENCH-PARKED`, `AUDIO-TIMING`). The decoder's `--json` names each event (`"event"`, the format's first word,
+`[A-Z][A-Z0-9-]*`) and gives its arguments as `"fields"`, so a tool reads an event by its name and its fields by
+theirs, never by matching text. Captures are saved as `.events.jsonl`, one event per line. `tools/device_events.py`
+lists the events the tools read and the fields each reads, and the `device-events-contract` gate holds the sources to
+that list: to add or rename a field, change the site, `device_events.py` and the tool together.
+
+For a capture by hand, `deluge_jlink.py`'s `--until-event NAME` stops at the first event of that name,
+`--fail-on-event NAME` fails on one (`panic` names a panic), and `--save-events FILE` writes the events as JSONL;
+`--until` and `--fail-on` still match the display lines.
+
+**Archived ELFs.** The decoder needs the ELF the device runs, found by the build id in the stream's heartbeats. CI
+uploads each firmware build's ELF as the artifact `deluge-elf-<build id>`, and a release carries it as the asset
+`<build id>.elf`. Fetch one into a directory (`gh run download --repo <repo> --name deluge-elf-<build id> --dir DIR`,
+or the release asset) and give `tools/deluge-events` the directory with `--elf-dir DIR` or `$DELUGE_ELF_ARCHIVE`: it
+looks for `<build id>.elf` there before scanning the directory's ELFs.
 
 **Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
 can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
@@ -35,10 +52,11 @@ halt the core.
 
 ## Does it boot? `tools/device_check.py`
 
-`tools/device_check.py [ELF]` boots an image once and reports, as JSON with exit code 0/1: the times of
-"going into main loop" and the first OLED frame, boot errors, SDRAM ready (`sdram_ready`), the settings reads,
-and memory. It paints the program stack before the core starts; the image's memory-report job sees the paint
-and logs `MEM` lines with each heap's free bytes, their low-water mark, and the stack's high-water mark. It
+`tools/device_check.py [ELF]` boots an image once and reports, as JSON with exit code 0/1: the times of the
+`BOOT-MAIN-LOOP` and `BOOT-FIRST-FRAME` events, boot errors (panics, freezes, error-level events), SDRAM ready
+(`sdram_ready`), the settings reads (`FLASH-SETTINGS`, `CARD-SETTINGS`), and memory. It paints the program stack
+before the core starts; the image's memory-report job sees the paint and logs `MEM` events with each heap's free
+bytes, their low-water mark, and the stack's high-water mark. It
 parks the panel and stops the server afterwards unless `--no-park`.
 
 ## Installing a loader or an app: `tools/rig_flash.py`
@@ -177,7 +195,8 @@ script runs on the real Deluge with nobody at it:
 The protocol: the device writes numbered `@` lines as text events in the stream on RTT up channel 0, between its
 log events (the OLED, pad columns, LEDs, gold rings, flashes and PIC settings as the app sent them;
 `peripherals/rig_harness/wire.rs`), and reads command lines from down channel 0 (`input.rs`). The session reads the
-stream through its decoder, so the `@` lines arrive as text. `tools/rig_session.py`'s `DeviceSession` turns that
+stream through its decoder as JSON, so the `@` lines arrive as text events among the others, and it starts once the
+app's `BOOT-MAIN-LOOP` event arrives. `tools/rig_session.py`'s `DeviceSession` turns that
 into the session `tools/ui_flows/backends/emu.py` drives, with its clock counted from when it attached. A gap in the
 numbering, a refused command or a silent device stops the run. What it cannot show as delugemu does: pads the
 PIC moves itself during a scroll animation. A run of the 18 `flows/` scripts takes about 12 minutes; a script
@@ -196,7 +215,7 @@ the bench option are restored. The songs the bench plays are CMake cache values
 (`--define DELUGE_STREAM_BENCH_SONG_A=SONGS/...`), paths as on the card.
 
 The bench (`src/deluge/bench/stream_bench.cpp`) loads song A, idles, plays it, then loads song B while
-it plays, and prints `STREAM-BENCH-*` lines per phase over RTT.
+it plays, and reports `STREAM-BENCH-*` events per phase (`src/deluge/bench/stream_bench.h` lists them).
 
 ## 2. Run them, several times, interleaved
 
@@ -206,8 +225,8 @@ tools/stream_bench_matrix.py run --name readahead --rounds 3 \
     --image after=.superpowers/stream-bench-after.elf
 ```
 
-One run of each image per round, in turn, so drift on the rig hits both alike. Each run's capture
-and tables land in `.superpowers/estate/bench/matrix-<date>-<sha>-<name>/<label>-<round>/`, and the
+One run of each image per round, in turn, so drift on the rig hits both alike. Each run's events
+(`stream-*.events.jsonl`) and tables land in `.superpowers/estate/bench/matrix-<date>-<sha>-<name>/<label>-<round>/`, and the
 rig is parked at the end. One run is not evidence: differences under a few percent are inside the
 run-to-run spread.
 
@@ -219,28 +238,32 @@ tools/stream_bench_matrix.py summarise DIR --compare before after --match 'armed
 
 Per image, each metric's mean ± standard deviation [min–max]; with `--compare`, the difference and
 whether the two images' ranges are **apart** or overlap. Metrics come from the phase histograms, the
-underruns, every `STREAM-BENCH-<TAG> phase=<p> key=value` line, the load phases and the arm time,
-and any firmware log line of the form `TAG key=value ...` (so a temporary `log::info!` or
-`D_PRINTLN` with that shape is summarised with no parser change).
+underruns, every `STREAM-BENCH-<TAG>` event with a `phase` field, the load phases and the arm time,
+any other named event's numeric fields, and any Rust log message or text line of the form `TAG key=value ...` (so a
+temporary site, `log::info!` or `D_PRINTLN` with that shape is summarised with no parser change).
 
-`tools/stream_bench.py --from-capture FILE --out DIR` re-reads a saved capture.
+`tools/stream_bench.py --from-capture FILE --out DIR` re-reads a saved capture (its `.events.jsonl`).
 
 ## 4. Find where the time goes
 
-The bench's own lines time what they name; add a temporary `TAG key=value` line where you need a
+The bench's own events time what they name; add a temporary site, `"TAG key={key}"_f`, where you need a
 finer split, and compare images as above.
 
 For a profile, the PTM trace:
 
 ```sh
 tools/deluge_trace/deluge_trace.py run --elf IMAGE.elf --text --profile \
-    --until 'STREAM-BENCH-LOADSTEP phase=begin' --focus 'LoadSongUI::'
+    --until 'TRACE-STOP' --focus 'LoadSongUI::'
 tools/deluge_trace/deluge_trace.py profile RUN_DIR --elf IMAGE.elf --focus REGEX
 ```
 
+with a temporary `D_PRINTLN("TRACE-STOP")` where the trace should end. The capture reads the stream undecoded on the
+Pi, so `--until` and `--fail-on` match the text a text record, a Rust log record or a panic carries; a site carries
+only its arguments, so no pattern matches one (the bench's own events among them).
+
 It stops the rig's JLinkRemoteServer for the capture, which opens the probe on the Pi and reads no RTT while the
 server runs, and starts it again afterwards.
-It traces until the RTT line matches and keeps the newest part of the trace, then reports self and
+It traces until the RTT text matches and keeps the newest part of the trace, then reports self and
 inclusive cycles per function and, under `--focus`, the time by direct callee. Self times are exact
 for what the trace saw. Call stacks are rebuilt from the trace's calls and returns, so they need a
 trace that keeps sync: while audio plays, its tight loops overflow the trace port, and the report
@@ -251,20 +274,21 @@ function instead.
 What the trace, the PMU and the L2 cache's counters can each see, how they connect on the chip, and how to combine
 them for a cache question: [debug_and_trace.md](debug_and_trace.md).
 
-Main's own A/B bench lives in a shared clone of `main` (see the memory notes); its lines use the same
-format, so its captures summarise alongside ours.
+Main's own A/B bench lives in a shared clone of `main` (see the memory notes). An image built there before the
+event stream writes text lines, which this checkout's tools do not parse: read its captures with that clone's own
+`tools/stream_bench.py`.
 
 ## Audio timing
 
 The device BSP's `audio-timing` feature reports, every two seconds of audio, what the renders cost against the queue
-they had: an `AUDIO-TIMING` line with the renders, frames and time, the longest render, the fewest frames queued for
+they had: an `AUDIO-TIMING` record (a Rust log message) with the renders, frames and time, the longest render, the fewest frames queued for
 the codec when a render began (`min_queued`), the fewest left when one finished (`min_slack`), overruns (a render
 that finished after the codec had played everything queued), the render task's worst wake lateness (how much
 longer than one block after its previous wake it woke, `max_wake_late_us`: how long the audio tier was held off) and
 the drive's own overrun count (`drive_overruns`: blocks the codec reached unwritten, a stall that lapped the ring
 included). The drive renders fixed 128-frame blocks, three queued.
 
-A `USB-AUDIO-TIMING` line follows it, with what the USB audio streams did: the packets and frames queued for the host
+A `USB-AUDIO-TIMING` record follows it, with what the USB audio streams did: the packets and frames queued for the host
 (`in_packets`, `in_frames`), how often the DMA to the host ran dry and was started again (`in_stops`), the fewest and
 most packets queued when one was added (`in_ahead_min`, `in_ahead_max`), the frames that came from the host
 (`out_frames`), and `interrupt_us`, the USB interrupt's whole time (control requests and MIDI; the voices' measured
@@ -295,19 +319,21 @@ Build the feature into a stream-bench image:
 
 Run it with `stream_bench_matrix.py` as above, then read the captures:
 
-    tools/audio_timing.py report DIR/*/stream-*.rtt
+    tools/audio_timing.py report DIR/*/stream-*.events.jsonl
 
 `tools/audio_timing.py overhead --small A --large B --phase steady` fits the per-render fixed cost and the cost per
 frame from captures at two render sizes. The drive renders one size, so it needs captures from images whose drive
 renders another.
 
-The stream bench's `STREAM-BENCH-RENDER` line also counts the voices the CPU cull took (`culled_voices`) and the
+The stream bench's `STREAM-BENCH-RENDER` event also counts the voices the CPU cull took (`culled_voices`) and the
 highest direness reached (`direness_max`) per phase.
 
 ## 5. The DSP bench's case lists
 
-A DSP bench image times one case list (`DELUGE_DSP_BENCH_CASES`), because the RTT output holds about 70 lines
-a run. Build it with `tools/bench_image.py --out IMAGE.elf --define DELUGE_DSP_BENCH=ON --define
+A DSP bench image times one case list (`DELUGE_DSP_BENCH_CASES`). A whole list fits one capture: the probe drains
+the stream's RTT buffer as the bench runs, and the `sample_lanes` list's 468 results came back in one run with nothing
+dropped. A run that does lose events reports the drop, and `dsp_bench.py` refuses a capture whose `BENCH-DONE` count
+differs from the results it holds. Build it with `tools/bench_image.py --out IMAGE.elf --define DELUGE_DSP_BENCH=ON --define
 DELUGE_DSP_BENCH_CASES=<list>`, run it with `tools/dsp_bench.py --elf IMAGE.elf --select IP=<host> --out DIR`, and
 afterwards `./dbt configure -DDELUGE_DSP_BENCH=OFF -DDELUGE_STREAM_BENCH=OFF`, since the image build leaves the bench
 option cached.
@@ -394,8 +420,8 @@ for 8 parts), per shaper kind at 1, 2, 3, 4, 5 and 8 parts, with the shaper forc
 (`sweep_cache`: one word read and written per line, twice the 128 KB L2), so its state starts out of both caches, as a
 render after other sounds does. `sl_cold_sweep` times the sweep alone, and a cold case's own cost is its raw cycles less
 the sweep's. `sl_kernel_<clip|parabolic|fold>_<mono|lanes|poly>` time one kernel per placement, as the TimeLanes spike
-did. At 155 cases the list is far over one capture, so it runs in batches of one kind and temperature at a time
-(`DELUGE_DSP_BENCH_ONLY=sl_warm_fold_` is 13 cases with the calibration, 39 lines; a cold batch is
+did. The 155 cases run whole in one capture, or in batches of one kind and temperature at a time
+(`DELUGE_DSP_BENCH_ONLY=sl_warm_fold_` is 13 cases with the calibration; a cold batch is
 `DELUGE_DSP_BENCH_ONLY=sl_cold_` with the other kinds' `sl_cold_<kind>_` in `DELUGE_DSP_BENCH_SKIP`, so
 `sl_cold_sweep` comes along). `tools/sample_lanes_breakover.py batches` prints each batch's build and run commands (one --out per
 batch); `table` and `choice` read the runs and print the table and the cheaper layout per kind and width, which
@@ -430,8 +456,8 @@ one image and 1,779 in another. `_lib_` cases call the routines the image links.
 firmware's own (`src/platform/mem`: the Arm optimized-routines memcpy and memset and a NEON memmove), under either
 runtime set and under every name the compilers call (`__aeabi_mem*` included). strcmp comes from the C library.
 
-`DELUGE_RUNTIME_CHECK=ON` prints what the libraries compute (`rtcheck_` keys among the capture's `BENCH-INFO` lines, its
-`meta.info`):
+`DELUGE_RUNTIME_CHECK=ON` reports what the libraries compute (`rtcheck_` keys among the capture's `BENCH-INFO` events,
+its `meta.info`):
 - rounding (`llround`, `lround`, `lroundf`) and text-to-integer conversion (`strtol`, `strtoll`, `atoi`) over fixed
   inputs;
 - float and double `to_chars`/`from_chars` over fixed inputs;
@@ -442,8 +468,7 @@ runtime set and under every name the compilers call (`__aeabi_mem*` included). s
 Each sweep and check prints a `_failures` count, which must be 0. `tools/runtime_check_compare.py A.json B.json` compares two
 images' captures (one per runtime set). It fails on any `_failures` above 0, on any value that differs, and on any
 group only one image prints. It passes differences in the C standard's unspecified out-of-range results. The check
-prints about 35 lines, so its image times one case (`DELUGE_DSP_BENCH_ONLY=strcmp_lib_8`) to stay within the
-capture's 70 lines.
+reports about 35 values; its image times one case (`DELUGE_DSP_BENCH_ONLY=strcmp_lib_8`) so the run is the check.
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
 image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it

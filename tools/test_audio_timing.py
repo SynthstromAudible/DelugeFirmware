@@ -4,6 +4,7 @@
 import unittest
 
 import audio_timing
+from testdata.device_events_fixtures import rust_event, sb
 
 
 def timing(
@@ -19,20 +20,22 @@ def timing(
 ):
     # `drive=None` is a line from an image before the fixed-block drive, which has no drive_overruns.
     drive_field = "" if drive is None else f"drive_overruns={drive} "
-    return (
-        f"12.0: INFO  [deluge_bsp_rust::audio::device::probe] AUDIO-TIMING renders={renders} frames={frames} "
+    return rust_event(
+        f"AUDIO-TIMING renders={renders} frames={frames} "
         f"us={us} f2={frames * frames // max(renders, 1)} fus=0 max_us={max_us} max_us_frames=128 "
         f"min_queued={min_queued} min_slack={min_slack} overruns={overruns} max_wake_late_us={late} "
-        f"{drive_field}us_hist=0,0,0,0,0,0,0,0,0,0,{renders},0,0,0 frames_hist=0,0,0,0,0,0,0,0,{renders}"
+        f"{drive_field}us_hist=0,0,0,0,0,0,0,0,0,0,{renders},0,0,0 frames_hist=0,0,0,0,0,0,0,0,{renders}",
+        t=12.0,
+        target="deluge_platform_device::audio::device::probe",
     )
 
 
 def capture():
     return [
         timing(10, 1280, 900, min_queued=100),  # boot, before the song loads
-        "13.0: stream_bench.cpp:1: STREAM-BENCH-LOADED song=Cordae ok=1",
+        sb("STREAM-BENCH-LOADED", t=13.0, song="Cordae", ok=True),
         timing(700, 88200, 200000),
-        "18.0: stream_bench.cpp:1: STREAM-BENCH-PHASE phase=idle ms=5005 underrun_wait=0",
+        sb("STREAM-BENCH-PHASE", t=18.0, phase="idle", ms=5005, underrun_wait=0),
         timing(690, 88320, 700000, max_us=2200, min_queued=880, min_slack=800, late=35),
         timing(
             690,
@@ -45,7 +48,7 @@ def capture():
             late=60,
             drive=2,
         ),
-        "48.0: stream_bench.cpp:1: STREAM-BENCH-PHASE phase=steady ms=30000 underrun_wait=0",
+        sb("STREAM-BENCH-PHASE", t=48.0, phase="steady", ms=30000, underrun_wait=0),
     ]
 
 
@@ -81,7 +84,8 @@ def usb(in_, out, interrupt_us=None):
         f"{name}_packets={p} {name}_frames={f} {name}_late={late} {name}_missed={missed} {name}_max_gap_us={gap}"
         for name, (p, f, late, missed, gap) in (("in", in_), ("out", out))
     )
-    return f"12.0: INFO  [deluge_platform_device::audio::device::probe] USB-AUDIO-TIMING {streams}{'' if interrupt_us is None else f' interrupt_us={interrupt_us}'}"
+    irq = "" if interrupt_us is None else f" interrupt_us={interrupt_us}"
+    return rust_event(f"USB-AUDIO-TIMING {streams}{irq}", t=12.0, target="probe")
 
 
 def dma_usb(in_, out_frames, interrupt_us=None):
@@ -90,7 +94,12 @@ def dma_usb(in_, out_frames, interrupt_us=None):
         "" if ahead is None else f" in_ahead_min={ahead[0]} in_ahead_max={ahead[1]}"
     )
     irq = "" if interrupt_us is None else f" interrupt_us={interrupt_us}"
-    return f"12.0: INFO  [probe] USB-AUDIO-TIMING in_packets={packets} in_frames={frames} in_stops={stops}{range_} out_frames={out_frames}{irq}"
+    return rust_event(
+        f"USB-AUDIO-TIMING in_packets={packets} in_frames={frames} in_stops={stops}{range_} "
+        f"out_frames={out_frames}{irq}",
+        t=12.0,
+        target="probe",
+    )
 
 
 def usb_capture():

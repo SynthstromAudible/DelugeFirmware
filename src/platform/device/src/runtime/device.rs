@@ -490,8 +490,8 @@ async fn bench_park() {
     oled::send_frame(&fb).await;
     oled_display_off().await;
 
-    // As text: the host tools match this line from its start.
-    crate::trace::text(b"bench: parked, pads/LEDs/OLED off\n");
+    // tools/dsp_bench.py waits for this event (by its first word) before the probe detaches.
+    log::info!(target: "bench", "BENCH-PARKED pads, LEDs and OLED off");
     core::future::pending::<()>().await
 }
 

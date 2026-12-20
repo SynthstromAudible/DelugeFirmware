@@ -49,18 +49,26 @@ pub fn load(path: &Path) -> Result<Context, String> {
 
 /// The ELF among @p dirs' files whose build id is @p id.
 pub fn find_by_build_id(dirs: &[PathBuf], id: &[u8]) -> Option<PathBuf> {
+    let has_id = |p: &PathBuf| {
+        std::fs::read(p)
+            .ok()
+            .and_then(|d| Elf::parse(d).ok())
+            .and_then(|e| e.build_id())
+            .as_deref()
+            == Some(id)
+    };
+    // An archive files each ELF as `<build id>.elf` (CI's elf-archive), found without reading the rest.
+    let named = format!("{}.elf", hex(id));
     dirs.iter()
-        .filter_map(|d| std::fs::read_dir(d).ok())
-        .flatten()
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .find(|p| {
-            std::fs::read(p)
-                .ok()
-                .and_then(|d| Elf::parse(d).ok())
-                .and_then(|e| e.build_id())
-                .as_deref()
-                == Some(id)
+        .map(|d| d.join(&named))
+        .find(&has_id)
+        .or_else(|| {
+            dirs.iter()
+                .filter_map(|d| std::fs::read_dir(d).ok())
+                .flatten()
+                .filter_map(Result::ok)
+                .map(|e| e.path())
+                .find(&has_id)
         })
 }
 

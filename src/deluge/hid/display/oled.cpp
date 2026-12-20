@@ -19,6 +19,7 @@
 #include "base/error.h"
 #include "base/panic.h"
 #include "board_config.h"
+#include "boot_log.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/error_messages.h"
@@ -37,6 +38,7 @@
 #include "storage/flash_storage.h"
 #include "util/etl_string.h"
 import std.compat;
+import deluge.base.log;
 #include <etl/string.h>
 #include <string.h>
 
@@ -423,7 +425,8 @@ void OLED::sendMainImage() {
 	static bool firstFrameSent = false;
 	if (!firstFrameSent) {
 		firstFrameSent = true;
-		D_PRINTLN("first OLED frame sent");
+		using namespace deluge::log::literals;
+		deluge::boot_log::info("BOOT-FIRST-FRAME"_f);
 	}
 	deluge_display_blit_oled(oledCurrentImage[0], OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
 	HIDSysex::sendDisplayIfChanged();

@@ -45,6 +45,18 @@ describe log_core("deluge.base.log", ${
 		    R"({"channel":"spec_storage","level":"warn","text":"kick.wav moved by -3","fields":{"name":"kick.wav","delta":-3}})");
 	});
 
+	it("names an event in its JSON by its format's first word", _ {
+		const log::Capture logs;
+		spec_storage::info("SPEC-EVENT n={n}"_f, std::uint32_t{3});
+		expect(logs.records().size()).to_equal(1U);
+		if (logs.records().empty()) {
+			return;
+		}
+		expect(logs.records().front().json())
+		    .to_equal(R"({"channel":"spec_storage","level":"info","event":"SPEC-EVENT","text":"SPEC-EVENT n=3",)"
+		              R"("fields":{"n":3}})");
+	});
+
 	it("drops a call below the channel's runtime level", _ {
 		const log::Capture logs;
 		spec_quiet::info("not shown"_f);
