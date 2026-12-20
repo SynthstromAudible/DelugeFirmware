@@ -15,6 +15,7 @@ add_executable(InstrumentTests
   oled_popup_tests.cpp
   song_files.cpp
   song_round_trip_tests.cpp
+  warper_controls_tests.cpp
   odd_meter_grid_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(InstrumentTests PRIVATE FirmwareHost)

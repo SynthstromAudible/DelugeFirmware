@@ -46,13 +46,13 @@ public:
 					auto* soundDrum = static_cast<SoundDrum*>(drum);
 					// The same filtering as isRelevant()
 					if (synth_mode::usesAnalogOscillators(soundDrum->synthMode)) {
-						soundDrum->analogWarpTypes[modulator_] = type;
+						soundDrum->setAnalogWarpType(modulator_, type, currentSong);
 					}
 				}
 			}
 		}
 		else {
-			soundEditor.currentSound->analogWarpTypes[modulator_] = type;
+			soundEditor.currentSound->setAnalogWarpType(modulator_, type, currentSong);
 		}
 	}
 

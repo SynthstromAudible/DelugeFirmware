@@ -187,7 +187,7 @@ private:
 /// the warper's ratio of that (oscillator_increment()): sweep the ratio (the modulator's pitch, or a cable to it) for
 /// the classic sync sweep.
 /// - Its ratio (WarperSetup::ratio) is that ratio, the slave's pitch over the master's: above 1 for the usual sync
-/// sound.
+///   sound.
 /// - Colour and shape aren't used yet.
 struct SyncWarp {
 	/// The warper's increment: the master plays at its oscillator's own pitch (@p pitch)

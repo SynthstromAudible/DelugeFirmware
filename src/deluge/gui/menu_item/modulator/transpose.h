@@ -91,7 +91,8 @@ public:
 				if (thisDrum->type == DrumType::SOUND) {
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 
-					// Note: we need to apply the same filtering as stated in the isRelevant() function
+					// Every drum with modulators, whether or not its warp reads its ratio now (isRelevant()): it's
+					// there for when its type does
 					if (synth_mode::hasModulators(soundDrum->synthMode)) {
 						char modelStackMemoryForSoundDrum[MODEL_STACK_MAX_SIZE];
 						ModelStackWithSoundFlags* modelStackForSoundDrum =

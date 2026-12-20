@@ -1435,6 +1435,29 @@ void Sound::ensureKnobReferencesCorrectVolume(Knob& knob) {
 	}
 }
 
+void Sound::setAnalogWarpType(int32_t modulator, AnalogWarpType type, Song* song) {
+	analogWarpTypes[modulator] = type;
+	setupPatchingForAllParamManagers(song);
+}
+
+PatchCableAcceptance Sound::modulatorCableAcceptance(int32_t modulator, WarperControl control,
+                                                     ParamManager* paramManager) {
+	// Only to what the modulator does: in the complex mode what its warp reads, as its menus show
+	if (!modulatorControlApplies(synthMode, analogWarpTypes[modulator], control)) {
+		return PatchCableAcceptance::DISALLOWED;
+	}
+	// A modulator at the bottom of its level does nothing (an FM mode modulator, and a complex warper that reads its
+	// level), and one at the bottom of its feedback has no feedback to move, so a cable waits for them. Sync doesn't
+	// read its level: a cable to its ratio acts at any level
+	const bool levelMatters =
+	    !synth_mode::usesAnalogOscillators(synthMode) || warpUses(analogWarpTypes[modulator], WarperControl::LEVEL);
+	const bool levelUp =
+	    !levelMatters || paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME + modulator, paramManager);
+	const bool feedbackUp = control != WarperControl::FEEDBACK
+	                        || paramEverAboveMinimum(params::LOCAL_MODULATOR_0_FEEDBACK + modulator, paramManager);
+	return (levelUp && feedbackUp) ? PatchCableAcceptance::ALLOWED : PatchCableAcceptance::EDITABLE;
+}
+
 // p=255 means we're just querying the source to see if it can be patched to anything
 PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, ParamManager* paramManager) {
 
@@ -1537,46 +1560,17 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		break;
 
 	case params::LOCAL_MODULATOR_0_VOLUME:
+	case params::LOCAL_MODULATOR_1_VOLUME:
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_VOLUME, WarperControl::LEVEL, paramManager);
 	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
-		                                                                               : PatchCableAcceptance::EDITABLE;
-
+	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_PITCH_ADJUST, WarperControl::RATIO, paramManager);
+	case params::LOCAL_MODULATOR_0_FEEDBACK:
+	case params::LOCAL_MODULATOR_1_FEEDBACK:
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_FEEDBACK, WarperControl::FEEDBACK, paramManager);
 	case params::LOCAL_MODULATOR_0_PHASE_WIDTH:
 	case params::LOCAL_MODULATOR_1_PHASE_WIDTH:
-		// Only to a warper whose warp reads it as its timbre (none yet)
-		return modulatorControlApplies(synthMode, analogWarpTypes[p - params::LOCAL_MODULATOR_0_PHASE_WIDTH],
-		                               WarperControl::TIMBRE)
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::DISALLOWED;
-
-	case params::LOCAL_MODULATOR_0_FEEDBACK:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME, paramManager)
-		        && paramEverAboveMinimum(params::LOCAL_MODULATOR_0_FEEDBACK, paramManager))
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
-
-	case params::LOCAL_MODULATOR_1_VOLUME:
-	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_1_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
-		                                                                               : PatchCableAcceptance::EDITABLE;
-
-	case params::LOCAL_MODULATOR_1_FEEDBACK:
-		if (!synth_mode::hasModulators(synthMode)) {
-			return PatchCableAcceptance::DISALLOWED;
-		}
-		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_1_VOLUME, paramManager)
-		        && paramEverAboveMinimum(params::LOCAL_MODULATOR_1_FEEDBACK, paramManager))
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+		return modulatorCableAcceptance(p - params::LOCAL_MODULATOR_0_PHASE_WIDTH, WarperControl::TIMBRE, paramManager);
 
 	case params::GLOBAL_LFO_FREQ_1:
 		return (lfoConfig[LFO1_ID].syncLevel == SYNC_LEVEL_NONE) ? PatchCableAcceptance::ALLOWED

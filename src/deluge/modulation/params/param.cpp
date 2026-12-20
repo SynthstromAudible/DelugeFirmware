@@ -865,6 +865,41 @@ constexpr ParamType fileStringToParamConst(Kind kind, char const* name, bool all
 
 	return util::to_underlying(GLOBAL_NONE);
 }
+
+namespace {
+/// Whether a selection of kind @p kind names a patched param: itself, or a route to it
+constexpr bool selectsPatchedParam(Kind kind, int32_t id) {
+	return (kind == Kind::PATCHED || kind == Kind::PATCH_CABLE) && id != static_cast<int32_t>(kNoParamID);
+}
+} // namespace
+
+char const* selectionNameForFile(Kind kind, int32_t id) {
+	if (!selectsPatchedParam(kind, id)) {
+		return nullptr;
+	}
+	const ParamType param = id & 0xFF;
+	return param < kNumParams ? paramNameForFile(Kind::PATCHED, param) : nullptr;
+}
+
+int32_t selectionFromFile(Kind kind, int32_t id, char const* name) {
+	if (!selectsPatchedParam(kind, id)) {
+		return id;
+	}
+	ParamType param = id & 0xFF;
+	if (name != nullptr) {
+		const ParamType named = fileStringToParam(Kind::PATCHED, name, true);
+		if (named >= kNumParams) {
+			return id; // a name this firmware doesn't know: leave the number as it was
+		}
+		param = named;
+	}
+	// Saved before the modulators' pulse widths: everything from where they went in was 2 lower
+	else if (param >= LOCAL_MODULATOR_0_PHASE_WIDTH && param + 2 < kNumParams) {
+		param += 2;
+	}
+	return static_cast<int32_t>((static_cast<uint32_t>(id) & 0xFFFFFF00u) | param);
+}
+
 ParamType fileStringToParam(Kind kind, char const* name, bool allowPatched) {
 	return fileStringToParamConst(kind, name, allowPatched);
 }

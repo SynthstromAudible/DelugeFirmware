@@ -29,8 +29,7 @@ namespace deluge::dsp::fixed::analog {
 /// FM: a sine at a ratio of its oscillator's pitch, phase modulating its oscillator.
 ///
 /// - Its ratio (WarperSetup::ratio) is its pitch (1 is the oscillator's pitch, 2 an octave up, 1.5 a fifth...): the
-/// modulator's ratio
-///   setting times its pitch adjust (voice_virtual_analog.cpp).
+///   modulator's ratio setting times its pitch adjust (voice_virtual_analog.cpp).
 /// - Colour is the depth, ramped across the block: |colour| · kMaxDepth cycles of phase swing at full scale (and on
 ///   past it, to kMaxCycles, as the FM mode's levels go).
 /// - Shape is the sine's own feedback, β = |shape| (FeedbackSineCore): from the plain sine at 0 toward a saw at 1.
