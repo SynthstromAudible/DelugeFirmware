@@ -18,10 +18,10 @@
 #include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
-#include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 
@@ -434,8 +434,8 @@ public:
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)getRootUI()->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 		(void)getRootUI()->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};
@@ -575,8 +575,8 @@ public:
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}

@@ -17,8 +17,6 @@
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
 #include "support/arranger_rig.h"
-#include "support/differential/differential.h"
-#include "support/differential/frozen.h"
 #include "support/performance_rig.h"
 #include "support/preset_card.h"
 #include "support/scene_steps.h"
@@ -152,7 +150,7 @@ describe performance_session_sidebar("scenes/performance the session's sidebar u
 		auto frames = [&](perf::Rig::SessionSong song, const Steps& steps) {
 			rig.session_song = song;
 			perf::SceneSide side{reseed_song, rig.popups};
-			return diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side);
+			return diff::record(steps.s, side);
 		};
 		const perf::Rig::SessionSong stopped{};
 		const perf::Rig::SessionSong playing{.playing = true};
@@ -207,11 +205,11 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		};
 		{
 			perf::SceneSide side{reseed_song, rig.popups};
-			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+			check(diff::record(steps.s, side));
 		}
 		{
 			perf::ShimSide side{reseed_song, rig.popups};
-			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+			check(diff::record(steps.s, side));
 		}
 		rig.arranged = false;
 		g_rig = nullptr;
@@ -231,11 +229,11 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		};
 		{
 			perf::SceneSide side{reseed_song, rig.popups};
-			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+			check(diff::record(steps.s, side));
 		}
 		{
 			perf::ShimSide side{reseed_song, rig.popups};
-			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+			check(diff::record(steps.s, side));
 		}
 		rig.arranged = false;
 		g_rig = nullptr;
@@ -271,7 +269,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		// A turn repaints the whole frame: the meter is in it.
 		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
 		const diff::Frame f = side.frame(ms);
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
 			for (size_t x = 16; x < 18; ++x) {
 				const Color c = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), meter[y][x]);
 				expect(main_pads_of(f, x, y)).to_equal(std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b));

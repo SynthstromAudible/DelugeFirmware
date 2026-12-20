@@ -1193,13 +1193,10 @@ RULES = [
         "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (
-        # The tests' side, less the oracles that transcribe the legacy functions by name.
+        # The tests' side, less the specs that cite the legacy functions by name.
         "gui-gaps-transitions",
         (
             "tests/**",
-            "tests/unit/ui/gfx/tween_oracle.h",
-            "tests/unit/ui/gfx/tween_spec.cpp",
-            "tests/unit/ui/gfx/clip_transition_spec.cpp",
             "tests/unit/ui/gfx/contract_spec.cpp",
             "tests/unit/ui/widgets/row_collapse_spec.cpp",
             "tests/unit/ui/widgets/waveform_grid_spec.cpp",

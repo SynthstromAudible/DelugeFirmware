@@ -14,8 +14,8 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
@@ -244,8 +244,8 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	uint32_t stale_main = 0;
 	uint32_t stale_side = 0;
 	if (before) {
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				if (now.pads[y][x] == before->pads[y][x]) {
 					continue;
 				}

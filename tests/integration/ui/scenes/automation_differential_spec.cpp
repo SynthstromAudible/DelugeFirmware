@@ -21,8 +21,6 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "support/automation_rig.h"
-#include "support/differential/differential.h"
-#include "support/differential/frozen.h"
 #include "support/knob_indicators.h"
 #include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
@@ -941,7 +939,7 @@ describe automation_differential("scenes/automation the automation view against 
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			const diff::Frame f = scene.frame(++at);
 			std::string column;
-			for (size_t row = 0; row < diff::Mask::kRows; ++row) {
+			for (size_t row = 0; row < diff::kPadRows; ++row) {
 				column += f.pads[row][kMute] == diff::Frame::Rgb{} ? '.' : '#';
 			}
 			return column;
@@ -1020,10 +1018,9 @@ describe automation_differential("scenes/automation the automation view against 
 	it("leaves the arrangement's sidebar alone under the VU meter, as main does", _ {
 		am::Rig rig{K::ARRANGEMENT};
 		am::ShimSide scene{rig};
-		const diff::Case c{.name = "sidebar_under_vu_meter arrangement",
-		                   .steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s};
+		const std::vector<diff::Step> steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s;
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
-		const std::vector<diff::Frame> frames = diff::record(c, scene);
+		const std::vector<diff::Frame> frames = diff::record(steps, scene);
 		const bool muted_any = std::ranges::any_of(deluge::gui::shell_host::arrangement_rows().tracks(),
 		                                           [](const bind::ArrangementTrack& t) { return t.muted; });
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);

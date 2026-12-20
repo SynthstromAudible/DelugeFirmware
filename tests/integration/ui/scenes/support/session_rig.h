@@ -16,11 +16,11 @@
 #include "gui/views/arranger_root.h"
 #include "hid/display/display.h"
 #include "libdeluge/control_surface.h"
-#include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 
@@ -509,8 +509,8 @@ public:
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
@@ -741,8 +741,8 @@ public:
 		(void)root.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 		(void)root.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};

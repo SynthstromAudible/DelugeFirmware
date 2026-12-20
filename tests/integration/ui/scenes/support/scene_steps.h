@@ -103,10 +103,6 @@ struct Step {
 	[[nodiscard]] bool operator==(const Step&) const = default;
 };
 
-/// @brief A gesture: the steps one deliberate action takes (a tap is a press and a release; a chord holds one button
-///        while it does the rest).
-using Gesture = std::vector<Step>;
-
 /// @brief What the surfaces and the model show after one step.
 struct Frame {
 	/// @brief One pad's colour, as the device would light it.
@@ -120,9 +116,6 @@ struct Frame {
 	std::array<std::array<Rgb, kPadColumns>, kPadRows> pads{}; ///< [y][x], sidebar included
 	std::string model;                                         ///< the side's model digest, as text
 	std::string popups;                                        ///< the popups the step raised or cancelled, one a line
-	/// Pads a fixed oracle frame cannot speak for, left out of the comparison: what legacy lit there hid what lies
-	/// under it.
-	std::bitset<kPadColumns * kPadRows> pads_left_out{};
 };
 
 /// @brief The side of a run: a legacy view, or the scene that ports it.
@@ -163,5 +156,37 @@ public:
 /// @brief The time of the frame before the first step: a side may use the time before it to settle (a scene's
 ///        waveform reads), and steps follow it a millisecond apart, too close for any blink to change phase.
 inline constexpr uint32_t kFirstFrameMs = 1000;
+
+/// @brief A frame's pads as text: one row a line, top row first, each pad `rrggbb`.
+/// @param f The frame.
+/// @return The text.
+[[nodiscard]] inline std::string describe_pads(const Frame& f) {
+	std::string out;
+	for (size_t row = 0; row < kPadRows; ++row) {
+		for (const Frame::Rgb& c : f.pads[kPadRows - 1 - row]) {
+			out += std::format("{:02x}{:02x}{:02x} ", c.r, c.g, c.b);
+		}
+		out += '\n';
+	}
+	return out;
+}
+
+/// @brief Every frame @p side shows for @p steps: the one before the first step, then one after each.
+/// @param steps The input sequence. @param side The side to play it into.
+/// @return The frames, one more than the steps.
+[[nodiscard]] inline std::vector<Frame> record(std::span<const Step> steps, Side& side) {
+	std::vector<Frame> frames;
+	frames.reserve(steps.size() + 1);
+	side.enter();
+	uint32_t at = kFirstFrameMs;
+	frames.push_back(side.frame(at));
+	for (const Step& step : steps) {
+		at += 1;
+		side.feed(step, at);
+		at += step.wait_ms; // a held pad's wait passes before its frame
+		frames.push_back(side.frame(at));
+	}
+	return frames;
+}
 
 } // namespace deluge::ui::test::differential

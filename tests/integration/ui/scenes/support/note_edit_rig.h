@@ -25,9 +25,9 @@
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "support/differential/differential.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
@@ -882,8 +882,8 @@ public:
 			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		}
 		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};

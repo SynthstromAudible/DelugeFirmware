@@ -5,7 +5,6 @@
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
-#include "support/differential/differential.h"
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
 #include "support/popup_capture.h"
@@ -229,7 +228,7 @@ describe session_differential("scenes/session SessionScene on its shell and thro
 		// The pad's row is the eight-clip song's last clip, its audio clip.
 		expect(stopped.model).to_contain(" 7aA----/0/0 ");
 		expect(toggled.model).to_contain(" 7a-----/0/0 ");
-		expect(diff::describe_pads(toggled, {})).not_().to_equal(diff::describe_pads(stopped, {}));
+		expect(diff::describe_pads(toggled)).not_().to_equal(diff::describe_pads(stopped));
 
 		g_playing = true;
 		side.enter();
