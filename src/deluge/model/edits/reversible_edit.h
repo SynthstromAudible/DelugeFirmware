@@ -57,6 +57,8 @@ enum class MergeKey : uint8_t {
 	SETTING_RUN, ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
 	             ///< run).
 	TrackOrder,  ///< A run of one held track's moves through the song's order: one step (scoped by the track).
+	PresetRun,   ///< A run of preset steps on one track: one step (scoped by the track the run started from).
+	PresetVisit, ///< A preset browser's visit: one step (scoped by the visit).
 };
 
 /// @brief A run a plain Edit's writes belong to: a step joins the newest one only while it holds the same run.
@@ -99,6 +101,9 @@ public:
 	/// @return Whether apply() frees what another record of its step may need (a route's slot): a step reverts such
 	/// records before its others.
 	[[nodiscard]] virtual bool frees_slots() const noexcept { return false; }
+	/// @return Whether apply() reads what its step's version pairs put back (a track listed again): a step reverts such
+	/// records after its others, undo and redo alike.
+	[[nodiscard]] virtual bool follows_versions() const noexcept { return false; }
 
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;

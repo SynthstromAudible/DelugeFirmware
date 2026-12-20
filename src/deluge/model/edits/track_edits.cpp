@@ -18,14 +18,19 @@
 #include "model/edits/track_edits.h"
 
 #include "base/error.h"
+#include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
+#include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "model/song/track_reconciler.h"
+#include "model/song/track_replace.h"
 #include "model/topology/track_table.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -87,6 +92,60 @@ std::expected<Inverse, Error> MoveTrack::apply(Context& ctx) {
 	topology.move_track(track_, static_cast<std::size_t>(place));
 	model::reconcile_tracks(ctx.song);
 	return Inverse{};
+}
+
+std::expected<Inverse, Error> ReplaceTrack::apply(Context& ctx) {
+	::Output* const old = ctx.song.outputForId(std::to_underlying(old_track_));
+	::Output* const now = ctx.song.live.parked.find(new_track_);
+	if (old == nullptr || now == nullptr || old->type == OutputType::AUDIO || now->type == OutputType::AUDIO) {
+		return std::unexpected(Error::BUG);
+	}
+	std::vector<project::ClipId> clips;
+	for (const ClipArray* list : {&ctx.song.live.clips.session_clips, &ctx.song.live.clips.arrangement_only_clips}) {
+		for (const ::Clip* clip : *list) {
+			if (clip->output == old) {
+				clips.push_back(project::ClipId{clip->id()});
+			}
+		}
+	}
+	auto& replacing = static_cast<::Instrument&>(*now);
+	model::replace_track_records(ctx.song, static_cast<::Instrument&>(*old), replacing, keep_rows_with_midi_input_);
+	ctx.song.instrumentSwapped(&replacing);
+	if (clips.empty()) {
+		return Inverse{};
+	}
+	return make_inverse<SetClipsTrack>(std::move(clips), old_track_, keep_rows_with_midi_input_);
+}
+
+std::expected<Inverse, Error> SetClipsTrack::apply(Context& ctx) {
+	std::vector<project::ClipId> moving;
+	std::optional<project::TrackId> from;
+	for (const project::ClipId clip : clips_) {
+		if (const std::optional<project::TrackId> track = ctx.model.topology.track_of(clip)) {
+			from = from.value_or(*track);
+			moving.push_back(clip);
+		}
+	}
+	if (!from) {
+		return Inverse{};
+	}
+	{
+		model::RecordOperation operation{ctx.song}; // the clips stage moves them at its end
+		for (const project::ClipId clip : moving) {
+			model::clip_writes::set_track(ctx.song, clip, track_, keep_rows_with_midi_input_);
+		}
+	}
+	if (::Output* target = ctx.song.outputForId(std::to_underlying(track_));
+	    target != nullptr && target->type != OutputType::AUDIO) {
+		ctx.song.instrumentSwapped(static_cast<::Instrument*>(target));
+	}
+	return make_inverse<SetClipsTrack>(std::move(moving), *from, keep_rows_with_midi_input_);
+}
+
+Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening, Action** step) {
+	const project::TrackId replacing = park_new_output(ctx.song, now);
+	ReplaceTrack edit{project::TrackId{old.id().value_or(0)}, replacing};
+	return apply(ctx, edit, opening, step);
 }
 
 project::TrackId park_new_output(::Song& song, ::Output& output) {

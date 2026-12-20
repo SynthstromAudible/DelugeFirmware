@@ -17,6 +17,7 @@
 
 #include "model/clip/clip_writes.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_reconciler.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
 
@@ -153,7 +154,8 @@ void remove(::Song& song, ClipId clip) {
 	unlist(topology, clip);
 	topology.clips.erase(clip);
 	song.live.clip_stage.removed.push_back(clip);
-	std::erase(song.live.clip_stage.moved, clip); // kept unlisted where it stands: a move not yet made is dropped
+	// kept unlisted where it stands: a move not yet made is dropped
+	std::erase_if(song.live.clip_stage.moved, [&](const ClipMove& move) { return move.clip == clip; });
 	written(song, true);
 }
 
@@ -166,7 +168,7 @@ void move_session(::Song& song, ClipId clip, int32_t index) {
 	written(song, true);
 }
 
-void set_track(::Song& song, ClipId clip, TrackId track) {
+void set_track(::Song& song, ClipId clip, TrackId track, bool keep_rows_with_midi_input) {
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	const auto entry = topology.clips.find(clip);
@@ -174,8 +176,12 @@ void set_track(::Song& song, ClipId clip, TrackId track) {
 		return;
 	}
 	entry->second.track = track;
-	if (!std::ranges::contains(song.live.clip_stage.moved, clip)) {
-		song.live.clip_stage.moved.push_back(clip);
+	std::vector<ClipMove>& moved = song.live.clip_stage.moved;
+	if (const auto at = std::ranges::find(moved, clip, &ClipMove::clip); at != moved.end()) {
+		at->keep_rows_with_midi_input = keep_rows_with_midi_input;
+	}
+	else {
+		moved.push_back({.clip = clip, .keep_rows_with_midi_input = keep_rows_with_midi_input});
 	}
 	written(song, false); // notes the topology change; not a list write, so the stage's list work stays idle
 }

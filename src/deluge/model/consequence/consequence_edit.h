@@ -37,6 +37,8 @@ public:
 	}
 	/// @return The held inverse's ReversibleEdit::frees_slots.
 	[[nodiscard]] bool reverts_first() const noexcept override { return inverse_ && inverse_->frees_slots(); }
+	/// @return The held inverse's ReversibleEdit::follows_versions.
+	[[nodiscard]] bool reverts_last() const noexcept override { return inverse_ && inverse_->follows_versions(); }
 
 	/// @return Its own bytes and the held inverse's.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {

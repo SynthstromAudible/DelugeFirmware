@@ -90,7 +90,8 @@ void move_session(::Song& song, project::ClipId clip, int32_t index);
 /// @param song  The song.
 /// @param clip  A clip of either list.
 /// @param track Its new track.
-void set_track(::Song& song, project::ClipId clip, project::TrackId track);
+/// @param keep_rows_with_midi_input For an instrument clip: its rows with a learned MIDI input stay its rows.
+void set_track(::Song& song, project::ClipId clip, project::TrackId track, bool keep_rows_with_midi_input = true);
 
 /// @brief [interaction] An Edit's write: session clip @p clip moves to @p index (clamped) in the arrangement-only list
 ///        (a deleted session clip that arrangement instances still play).

@@ -219,7 +219,13 @@ public:
 	                                        bool searchNonHibernating = true);
 	AudioOutput* getAudioOutputFromName(std::string_view name);
 	void setupPatchingForAllParamManagers();
-	void replaceInstrument(Instrument* oldInstrument, Instrument* newInstrument, bool keepNoteRowsWithMIDIInput = true);
+	/// What a replace does with the instrument it replaced.
+	enum class ReplacedOutput : uint8_t {
+		DeletedOrHibernated, ///< deleted, or kept for the browser to wake when edited (a replace no step holds)
+		HandedIn, ///< handed in to the pool, for the step that replaced it to hold (model::replace_track_records)
+	};
+	void replaceInstrument(Instrument* oldInstrument, Instrument* newInstrument, bool keepNoteRowsWithMIDIInput = true,
+	                       ReplacedOutput replaced = ReplacedOutput::DeletedOrHibernated);
 	/// Move @p output one place along the output list: towards the end if @p direction >= 0, else towards the start.
 	/// The caller has checked there is an output to swap with. (The arranger's output drag.)
 	void moveOutput(Output* output, int32_t direction);

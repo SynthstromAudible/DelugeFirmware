@@ -145,6 +145,7 @@
 #include "project/sequence_direction.h"
 #include "project/song_codec.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "storage/audio/audio_load_context.h"
@@ -3895,15 +3896,22 @@ void Song::followReplacement(Output& old, Output& replacement, int32_t place) {
 	if (old.id() && old.id() != replacement.id()) {
 		topology.remove_track(deluge::project::TrackId{*old.id()});
 	}
-	if (topology.track(id) != nullptr) {
-		topology.move_track(id, static_cast<std::size_t>(place)); // made by the instances' swap
+	if (const deluge::project::Track* made = topology.track(id); made != nullptr) {
+		// Made by the instances' swap, with no device yet: it takes the replacement's, in the step that replaces
+		if (deluge::project::Device device = deluge::bridge::track_of(replacement).device; made->device != device) {
+			if (auto written = topology.write_track(id)) {
+				(*written)->device = std::move(device);
+			}
+		}
+		topology.move_track(id, static_cast<std::size_t>(place));
 	}
 	else {
 		(void)topology.add_track(deluge::bridge::track_of(replacement), static_cast<std::size_t>(place));
 	}
 }
 
-void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput) {
+void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput,
+                             ReplacedOutput replaced) {
 	// The list held as this splices it: the records follow below, before the list's reconcile when the hold ends
 	deluge::model::TrackListHold hold{*this};
 	const deluge::project::DefaultWriteScope record_scope{
@@ -4059,8 +4067,13 @@ traverseClips:
 	oldOutput->seedDocOutputIdentity(); // the name and knob mode are the instrument's: its record follows them
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
-	// Properly do away with the oldInstrument
-	deleteOrAddToHibernationListOutput(oldOutput);
+	// Properly do away with the oldInstrument: a step holding the replace keeps it in the pool
+	if (replaced == ReplacedOutput::HandedIn && !readingFromFile_) {
+		live.parked.hand_in(*oldOutput);
+	}
+	else {
+		deleteOrAddToHibernationListOutput(oldOutput);
+	}
 
 	// Put the newInstrument into the master list, and its track in the records in the old one's place
 	hold.put_in(*newOutput, place);

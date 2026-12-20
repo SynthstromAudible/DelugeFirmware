@@ -25,6 +25,14 @@ class Song;
 
 namespace deluge::model {
 
+/// @brief A clip an Edit moved to another track, and how it goes.
+struct ClipMove {
+	project::ClipId clip;
+	/// An instrument clip's rows with a learned MIDI input stay rows of its clip (InstrumentClip::changeInstrument).
+	bool keep_rows_with_midi_input{true};
+	bool operator==(const ClipMove&) const = default;
+};
+
 /// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, the clips those
 ///        writes added as clones or removed, and the clips Edits moved to another track. Writes that record a change
 ///        the runtime already made (a load, a take) leave it alone, so the stage never acts on a list a gesture is part
@@ -37,7 +45,7 @@ struct ClipStagePending {
 	/// The clips Edits took out of the model: the only runtime clips the stage stops and keeps unlisted.
 	std::vector<project::ClipId> removed;
 	/// The clips Edits moved to another track: the stage moves each runtime clip its records' track no longer matches.
-	std::vector<project::ClipId> moved;
+	std::vector<ClipMove> moved;
 };
 
 /// @brief [interaction] The clips stage is to make @p clip, which the model holds and the runtime lacks, as a clone of

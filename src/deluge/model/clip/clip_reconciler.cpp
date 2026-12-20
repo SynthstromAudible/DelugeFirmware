@@ -27,6 +27,8 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -239,23 +241,44 @@ void match_lists(::Song& song, ClipStagePending& pending) {
 
 /// Moves each of @p moved whose runtime output is not its records' track onto that track's output: its params go with
 /// it, and the output it left picks another active clip.
-void move_clips(::Song& song, const std::vector<ClipId>& moved) {
-	for (const ClipId id : moved) {
+void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
+	std::vector<std::pair<Output*, InstrumentClip*>> favoured; // the first clip moved onto each output
+	for (const ClipMove& move : moved) {
+		const ClipId id = move.clip;
 		::Clip* clip = song.clipForId(std::to_underlying(id));
 		const std::optional<project::TrackId> track = song.project.topology.track_of(id);
 		Output* target = track ? song.outputForId(std::to_underlying(*track)) : nullptr;
 		Output* left = clip != nullptr ? clip->output : nullptr;
-		if (left == nullptr || target == nullptr || left == target || clip->type != ClipType::AUDIO) {
+		if (left == nullptr || target == nullptr || left == target
+		    || (clip->type == ClipType::AUDIO) != (target->type == OutputType::AUDIO)) {
+			continue;
+		}
+		if (clip->type != ClipType::AUDIO && (left->type == OutputType::KIT || target->type == OutputType::KIT)) {
+			// A kit's rows are its drums: a clip moves to or from a kit only as a copy (edits::replace_track's swap)
+			FREEZE_WITH_ERROR("E490");
 			continue;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, &song);
+		auto* const on_clip = stack->addTimelineCounter(clip);
 		Error error = Error::NONE;
-		{
+		if (clip->type == ClipType::AUDIO) {
 			// The whole move, its param clone included: between the detach and setOutput the clip has no output, and
 			// the render reads the clip's output and its voice sample
 			AudioExcludedSection section;
-			error = static_cast<AudioClip*>(clip)->changeOutput(stack->addTimelineCounter(clip), target);
+			error = static_cast<AudioClip*>(clip)->changeOutput(on_clip, target);
+		}
+		else {
+			// Its params backed up on the instrument it leaves, and found or cloned on the target: from the clip moved
+			// onto the target before it when the target has none backed up
+			auto* const instrument_clip = static_cast<InstrumentClip*>(clip);
+			const auto at = std::ranges::find(favoured, target, &std::pair<Output*, InstrumentClip*>::first);
+			error = instrument_clip->changeInstrument(
+			    on_clip, static_cast<Instrument*>(target), nullptr, InstrumentRemoval::NONE,
+			    at != favoured.end() ? at->second : nullptr, move.keep_rows_with_midi_input, true);
+			if (at == favoured.end()) {
+				favoured.emplace_back(target, instrument_clip);
+			}
 		}
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error); // on its new track with no params of its own, as the move left it
@@ -276,7 +299,7 @@ void move_clips(::Song& song, const std::vector<ClipId>& moved) {
 
 void reconcile_clips(::Song& song) {
 	ClipStagePending& pending = song.live.clip_stage;
-	const std::vector<ClipId> moved = std::exchange(pending.moved, {});
+	const std::vector<ClipMove> moved = std::exchange(pending.moved, {});
 	if (pending.lists_written) {
 		pending.lists_written = false;
 		match_lists(song, pending);

@@ -69,6 +69,11 @@ public:
 	                                  deluge::project::Baselines& /*into*/) const {}
 	/// @return Whether revert() frees what another record of the step may need, so it goes before the step's others.
 	[[nodiscard]] virtual bool reverts_first() const noexcept { return false; }
+	/// @return Whether revert() reads what the step's version pairs put back (a track listed again), so it goes after
+	///         the step's others, undo and redo alike.
+	[[nodiscard]] virtual bool reverts_last() const noexcept { return false; }
+	/// @return The pass Action::revert takes this record in: 0 first, 1 with the step's others, 2 last.
+	[[nodiscard]] uint8_t revert_pass() const noexcept { return reverts_first() ? 0 : reverts_last() ? 2 : 1; }
 	/// @return The bytes this record holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 	/// @brief The file this consequence's revert() will bind, if it binds one.
@@ -80,8 +85,8 @@ public:
 	[[nodiscard]] virtual const std::string* filePathNeededForRevert() const { return nullptr; }
 	Consequence* next{};
 	uint8_t type;
-	/// Whether Action::revert takes this record in its first pass: read for every record before any goes back.
-	bool reverts_in_first_pass{};
+	/// The pass Action::revert takes this record in (revert_pass()): read for every record before any goes back.
+	uint8_t reverts_in_pass{1};
 };
 
 /// @brief Frees an undo record made by make_consequence(): destroys it and returns its SDRAM.

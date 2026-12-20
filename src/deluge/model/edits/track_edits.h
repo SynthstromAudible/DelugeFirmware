@@ -26,6 +26,8 @@
 
 import std.compat;
 
+class Action;
+class Instrument;
 class Output;
 class Song;
 
@@ -95,6 +97,74 @@ private:
 	project::TrackId track_;
 	int8_t direction_;
 };
+
+/// @brief Puts the instrument the song's pool holds under one track id on another instrument's track
+///        (model::replace_track_records). Its undo is the versions of the records it wrote, and an inverse moving the
+///        clips back (their track records are not versioned).
+class ReplaceTrack final : public ReversibleEdit {
+public:
+	/// @param old_track The track whose instrument is replaced: a listed instrument, not a kit.
+	/// @param new_track The replacing instrument's id: one the song's pool holds (park_new_output), not a kit.
+	/// @param keep_rows_with_midi_input The clips' rows with a learned MIDI input stay rows of their clips.
+	ReplaceTrack(project::TrackId old_track, project::TrackId new_track, bool keep_rows_with_midi_input = true)
+	    : old_track_{old_track}, new_track_{new_track}, keep_rows_with_midi_input_{keep_rows_with_midi_input} {}
+
+	/// @return A SetClipsTrack moving the clips back beside the versions; Error::BUG, with nothing changed, when either
+	///         instrument is missing or audio.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::TrackId old_track_;
+	project::TrackId new_track_;
+	bool keep_rows_with_midi_input_;
+};
+
+/// @brief Moves clips onto a track's output, their track records naming it (the clips stage moves them). The inverse a
+///        ReplaceTrack keeps beside its versions: it reverts after them, once the track it names is listed again.
+class SetClipsTrack final : public ReversibleEdit {
+public:
+	SetClipsTrack(std::vector<project::ClipId> clips, project::TrackId track, bool keep_rows_with_midi_input)
+	    : clips_{std::move(clips)}, track_{track}, keep_rows_with_midi_input_{keep_rows_with_midi_input} {}
+
+	/// @return A SetClipsTrack back to the track the first clip was on; a clip the records no longer hold is left out.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool follows_versions() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + (clips_.capacity() * sizeof(project::ClipId));
+	}
+
+private:
+	std::vector<project::ClipId> clips_;
+	project::TrackId track_;
+	bool keep_rows_with_midi_input_;
+};
+
+/// @brief [interaction] Replaces @p old's instrument by @p now (made, or woken from the pool) as one step: @p now
+///        parked for the step (park_new_output), then a ReplaceTrack.
+/// @return The edit's result.
+[[nodiscard]] Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpening opening,
+                                  Action** step = nullptr);
+
+/// @return The step a preset step on a track opens, or joins while it holds the run from @p origin, the track the run
+///         started from (a replace gives the track a new id).
+[[nodiscard]] constexpr StepOpening preset_run_step(project::TrackId origin) {
+	return StepOpening{.type = kTrackStep.type,
+	                   .addition = ActionAddition::ALLOWED,
+	                   .break_history_without_step = true,
+	                   .join_same_scope_only = true,
+	                   .run = RunKey{.key = MergeKey::PresetRun, .scope = std::to_underlying(origin)}};
+}
+
+/// @return The step a preset browser's visit @p visit opens, or joins while it holds the visit's run.
+[[nodiscard]] constexpr StepOpening preset_visit_step(uint32_t visit) {
+	return StepOpening{.type = kTrackStep.type,
+	                   .addition = ActionAddition::ALLOWED,
+	                   .break_history_without_step = true,
+	                   .join_same_scope_only = true,
+	                   .run = RunKey{.key = MergeKey::PresetVisit, .scope = visit}};
+}
 
 /// @return The run of @p track's moves while it is held: one step, which its release closes.
 [[nodiscard]] constexpr RunKey track_order_run(project::TrackId track) {
