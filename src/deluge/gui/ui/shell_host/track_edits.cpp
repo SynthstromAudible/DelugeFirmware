@@ -183,7 +183,6 @@ public:
 		if (clip == nullptr || clip->type != ClipType::INSTRUMENT) {
 			return;
 		}
-		actionLogger.deleteAllLogs();
 		(void)ui::openPresetLoadBrowser(output_type_of(kind), *static_cast<Instrument*>(clip->output), nullptr);
 	}
 
@@ -369,7 +368,6 @@ std::expected<void, EditRefusal> open_track_preset_browser(project::TrackId trac
 	if (const std::optional<EditRefusal> refused = type_change_refused(*output, type)) {
 		return std::unexpected{*refused};
 	}
-	actionLogger.deleteAllLogs();
 	deluge::gui::ui::set_ui_mode(UI_MODE_NONE);
 	end_track_audition(track);
 	(void)ui::openPresetLoadBrowser(type, *static_cast<Instrument*>(output), nullptr);

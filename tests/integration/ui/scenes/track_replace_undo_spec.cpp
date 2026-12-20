@@ -3,9 +3,12 @@
 ///        its new instrument record to record, and every output, parked ones too, follows its record.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/lister.h"
+#include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "io/midi/learned_midi.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -40,7 +43,10 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/version_capture.h"
+#include "storage/load/instrument_load.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/preset_load.h"
 
 #include "project/track_kind.h"
 #include "support/arranger_rig.h"
@@ -49,6 +55,8 @@
 #include "support/song_fixture.h"
 #include "support/track_digests.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -183,6 +191,112 @@ bool undo() {
 
 bool redo() {
 	return actionLogger.revert(AFTER, false, false);
+}
+
+/// @return The redo steps the history holds.
+int32_t redo_steps() {
+	int32_t steps = 0;
+	for (const Action* step = actionLogger.firstAction[AFTER]; step != nullptr; step = step->nextAction) {
+		++steps;
+	}
+	return steps;
+}
+
+namespace bind = deluge::ui::scenes::bind;
+
+/// @brief Runs the instrument load's job until nothing is in flight.
+void run_out() {
+	for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+		deluge::storage::load::instrumentLoad.routine();
+	}
+}
+
+/// @brief A visit to the preset load browser over a synth track on SYNTHS/SYNT000, with a state of its own and one
+///        older undo step: the track's own visit from the arranger, or its clip's from the clip's view.
+struct Visit {
+	spec::SongFixture song = spec::make_synth_song();
+	Song* const saved = currentSong;
+	inline static bind::FolderListing listing; ///< SYNTHS, as the browser holds it
+	bind::PresetLoad& port = deluge::gui::shell_host::preset_load();
+	TrackId track{};
+
+	explicit Visit(bool from_clip) {
+		spec::write_load_presets();
+		song.instrument->name = "SYNT000";
+		song.instrument->dirPath = "SYNTHS";
+		song.instrument->mightExistOnCard = true;
+		spec::activate(song);
+		spec::make_current(song.song);
+		with_active_clip(song);
+		give_track_state(*song.instrument);
+		track = TrackId{song.instrument->id().value_or(0)};
+		if (from_clip) {
+			setRootUILowLevel(&instrumentClipRootView());
+		}
+		else {
+			setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		}
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::AddInstance add{track, {.clip = std::nullopt, .pos = 0, .length = 96}};
+		(void)deluge::edits::apply(ctx, add,
+		                           deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+		                                                      .addition = ActionAddition::NOT_ALLOWED});
+		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, song.instrument,
+		                                                     from_clip ? song.clip : nullptr);
+	}
+	~Visit() {
+		run_out();
+		port.show_listing(nullptr);
+		nullifyUIs();
+		spec::make_current(saved);
+	}
+	Visit(const Visit&) = delete;
+	Visit& operator=(const Visit&) = delete;
+
+	/// @brief The visit opens on SYNTHS.
+	void open() {
+		port.begin();
+		bind::Lister& lister = deluge::gui::shell_host::lister();
+		lister.request(bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::SYNTH});
+		listing = lister.poll() == bind::ListerPoll::Landed ? lister.take() : bind::FolderListing{};
+		port.show_listing(&listing);
+	}
+
+	/// @return The target of the listed entry @p name (without its extension).
+	[[nodiscard]] static bind::LoadTarget at(std::string_view name) {
+		bind::LoadTarget target{.name = std::string{name}, .dir = "SYNTHS"};
+		for (std::size_t i = 0; i < listing.size(); ++i) {
+			const bind::ListingEntry e = *listing.at(i);
+			if (e.name == name || e.name == std::string{name} + ".XML") {
+				target.entry = bind::LoadEntry{.name = std::string{e.name},
+				                               .folder = e.folder,
+				                               .maybe_on_card = e.maybe_on_card,
+				                               .instrument = e.instrument};
+			}
+		}
+		return target;
+	}
+
+	/// @brief The scroll lands on @p name, and its load settles.
+	void land(std::string_view name) {
+		(void)port.scroll_load(at(name));
+		run_out();
+		(void)port.take_outcome();
+	}
+
+	/// @return The output on the visit's track (its first listed output).
+	[[nodiscard]] Output* on_track() const { return currentSong->live.media.first_output; }
+};
+
+/// @return Whether the pool holds, for a step, an output named @p name.
+bool held_named(std::string_view name) {
+	for (const Output* output : currentSong->live.parked.parked()) {
+		if (output->name == name && currentSong->live.parked.held(*output)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /// @return A MIDI instrument for a replace, on channel @p channel.
@@ -540,6 +654,85 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(deluge::edits::apply(ctx, add, deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
 		ar::settle_loads();
 		expect(undo_steps()).to_equal(steps + 2);
+	});
+
+	it("a visit that lands three presets and commits is one step; its undo gives the track's own instrument", _ {
+		Visit visit{false};
+		const std::string before = song_digest(*currentSong, std::to_underlying(visit.track));
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.land("SYNT001");
+		visit.land("SYNT002");
+		visit.port.commit(Visit::at("BASS"));
+		run_out();
+		expect(visit.on_track()->name).to_equal(std::string{"BASS"});
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(visit.on_track()).to_equal(static_cast<Output*>(visit.song.instrument));
+		expect(song_digest(*currentSong, std::to_underlying(visit.track))).to_equal(before);
+	});
+
+	it("a visit cancelled after three presets leaves the history as it was and no redo", _ {
+		Visit visit{false};
+		const std::string before = song_digest(*currentSong, std::to_underlying(visit.track));
+		const int32_t steps = undo_steps();
+		visit.open();
+		for (const std::string_view name : {"SYNT001", "SYNT002", "BASS"}) {
+			visit.land(name);
+		}
+		expect(visit.on_track()->name).to_equal(std::string{"BASS"});
+		visit.port.revert(Visit::at("BASS"));
+		run_out();
+		expect(undo_steps()).to_equal(steps);
+		expect(redo_steps()).to_equal(0);
+		expect(visit.on_track()).to_equal(static_cast<Output*>(visit.song.instrument));
+		expect(song_digest(*currentSong, std::to_underlying(visit.track))).to_equal(before);
+		for (const std::string_view name : {"SYNT001", "SYNT002", "BASS"}) {
+			expect(held_named(name)).to_be_false();
+		}
+	});
+
+	it("a visit that lands nothing records nothing", _ {
+		Visit visit{false};
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.port.revert(Visit::at("SYNT000"));
+		run_out();
+		expect(undo_steps()).to_equal(steps);
+		expect(visit.on_track()).to_equal(static_cast<Output*>(visit.song.instrument));
+	});
+
+	it("a preset an older step holds is not woken by a visit, and that step's undo brings it back", _ {
+		Visit visit{false};
+		Instrument* const held = visit.song.instrument;
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		Instrument* const now = fresh_synth();
+		expect(deluge::edits::replace_track(ctx, *held, *now, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(currentSong->live.parked.held(*held)).to_be_true();
+		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, now, nullptr);
+		visit.open();
+		visit.land("SYNT000");
+		expect(visit.on_track()->name).to_equal(std::string{"SYNT000"});
+		expect(visit.on_track()).not_().to_equal(static_cast<Output*>(held));
+		expect(currentSong->live.parked.held(*held)).to_be_true();
+		visit.port.commit(Visit::at("SYNT000"));
+		run_out();
+		expect(undo()).to_be_true(); // the visit
+		expect(undo()).to_be_true(); // the replace
+		expect(visit.on_track()).to_equal(static_cast<Output*>(held));
+	});
+
+	it("a clip's visit from its view that commits after two presets is one step", _ {
+		Visit visit{true};
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.land("SYNT001");
+		visit.port.commit(Visit::at("SYNT002"));
+		run_out();
+		expect(visit.song.clip->output->name).to_equal(std::string{"SYNT002"});
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(undo()).to_be_true();
+		expect(visit.song.clip->output).to_equal(static_cast<Output*>(visit.song.instrument));
 	});
 
 	it("a MIDI track's channel steps are one step", _ {

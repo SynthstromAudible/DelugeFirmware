@@ -15,6 +15,8 @@
 #include "board_layout.hpp"
 #include "gui/l10n/language.h"
 #include "libdeluge/control_surface.h"
+#include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
 #include "model/project_bridge/param_held.h"
 #include "project/lane_write_scope.h"
 #include "support/board_buttons.h"
@@ -142,6 +144,7 @@ struct SongScope {
 	SoundDrum* drum = nullptr;
 	NoteRow* row = nullptr;
 	int32_t row_index = 0;
+	int32_t clip_place = -1; ///< The fixture clip's place in the session list
 
 	explicit SongScope(const CaseSpec& spec) {
 		switch (spec.plays) {
@@ -219,8 +222,18 @@ struct SongScope {
 			note_row->notes[0].setVelocity(64);
 		}
 		fx::make_current(song.song);
+		clip_place = song.song->live.clips.session_clips.getIndexForClip(song.clip);
 	}
 	~SongScope() { fx::make_current(saved); }
+
+	/// @return The browsed clip: the fixture's, or the copy a kit replace swapped it for, in its place (P5-5 2b-ii-b).
+	[[nodiscard]] const Clip* clip() const {
+		const ClipArray& list = currentSong->live.clips.session_clips;
+		if (currentSong->clipForId(song.clip->id()) != nullptr || clip_place < 0 || clip_place >= std::ssize(list)) {
+			return song.clip;
+		}
+		return list[clip_place];
+	}
 	SongScope(const SongScope&) = delete;
 	SongScope& operator=(const SongScope&) = delete;
 };
@@ -277,7 +290,7 @@ std::string song_digest(const SongScope& s) {
 			row = "none";
 		}
 	}
-	return std::format("clip={} outputs=[{}] hibernating=[{}] row={}", output_name(s.song.clip->output), outputs,
+	return std::format("clip={} outputs=[{}] hibernating=[{}] row={}", output_name(s.clip()->output), outputs,
 	                   hibernating, row);
 }
 

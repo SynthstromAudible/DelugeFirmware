@@ -3,8 +3,12 @@
 #include "base/notify/outcome.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
 #include "model/instrument/instrument.h"
@@ -25,6 +29,7 @@
 #include "modulation/params/param_manager.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
@@ -83,6 +88,9 @@ void PresetLoadSession::begin() {
 	}
 	changedInstrumentForClip_ = false;
 	replacedWholeInstrument_ = false;
+	static uint32_t serial = 0;
+	visit_ = ++serial;
+	track_ = instrumentToReplace_->id().transform([](uint32_t id) { return deluge::project::TrackId{id}; });
 	if (clip_ != nullptr) {
 		clip_->backupPresetSlot();
 	}
@@ -131,7 +139,8 @@ bool PresetLoadSession::canChangeType(OutputType type) const {
 bool PresetLoadSession::changeToCv(bool clip_screen) {
 	Instrument* newInstrument = nullptr;
 	if (clip_ == nullptr) {
-		newInstrument = currentSong->changeOutputType(instrumentToReplace_, OutputType::CV, deluge::edits::kTrackStep);
+		newInstrument = currentSong->changeOutputType(instrumentToReplace_, OutputType::CV,
+		                                              deluge::edits::preset_visit_step(visit_));
 	}
 	else {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -154,6 +163,10 @@ bool PresetLoadSession::changeToCv(bool clip_screen) {
 
 void PresetLoadSession::revert() {
 	if (!changedInstrumentForClip_ && !replacedWholeInstrument_) {
+		return;
+	}
+	// A visit that also moved the clip alone off a shared instrument moves it back below, after the undo
+	if (undoVisit() && !changedInstrumentForClip_) {
 		return;
 	}
 	// A visit that moved the clip off an instrument it shared moves it back, whatever it replaced after: the first
@@ -244,6 +257,49 @@ void PresetLoadSession::revert() {
 	            .replaceWhole = replaceWhole,
 	            .needToAdd = needToAddInstrumentToSong},
 	           initialInstrument);
+}
+
+std::optional<std::pair<bool, int32_t>> PresetLoadSession::clipPlace() const {
+	if (clip_ == nullptr) {
+		return std::nullopt;
+	}
+	for (const bool arranged : {false, true}) {
+		const ClipArray& list =
+		    arranged ? currentSong->live.clips.arrangement_only_clips : currentSong->live.clips.session_clips;
+		if (const int32_t index = list.getIndexForClip(clip_); index >= 0) {
+			return std::pair{arranged, index};
+		}
+	}
+	return std::nullopt;
+}
+
+void PresetLoadSession::followClip(std::optional<std::pair<bool, int32_t>> place) {
+	if (!place || clip_ == nullptr || currentSong->clipForId(clip_->id()) != nullptr) {
+		return; // no clip, or still listed: nothing was swapped
+	}
+	const ClipArray& list =
+	    place->first ? currentSong->live.clips.arrangement_only_clips : currentSong->live.clips.session_clips;
+	if (place->second < std::ssize(list) && list[place->second]->type == ClipType::INSTRUMENT) {
+		clip_ = static_cast<InstrumentClip*>(list[place->second]);
+	}
+}
+
+bool PresetLoadSession::undoVisit() {
+	const Action* const newest = actionLogger.firstAction[BEFORE];
+	const deluge::edits::RunKey run{.key = deluge::edits::MergeKey::PresetVisit, .scope = visit_};
+	if (newest == nullptr || !deluge::edits::holds_run(*newest, run) || !track_) {
+		return false; // nothing landed in the step, or it was refused: the instrument is put back as it was found
+	}
+	const std::optional<std::pair<bool, int32_t>> place = clipPlace();
+	(void)actionLogger.revert(BEFORE, false, false);
+	actionLogger.deleteLog(AFTER); // a cancelled visit leaves nothing to redo
+	followClip(place);             // a kit replace's undo lists the original clip again in its copy's place
+	replacedWholeInstrument_ = false;
+	Output* const back = clip_ != nullptr ? clip_->output : currentSong->outputForId(std::to_underlying(*track_));
+	if (back != nullptr && back->type != OutputType::AUDIO) {
+		instrumentToReplace_ = static_cast<Instrument*>(back);
+	}
+	return true;
 }
 
 void PresetLoadSession::swapRevert(const RevertTarget& target, Instrument* initialInstrument) {
@@ -387,16 +443,23 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 		currentSong->removeInstrumentFromHibernationList(newInstrument);
 	}
 
+	if (decision.shouldReplaceWhole) {
+		// The instrument has not been added to the song, and this adds it: one undo step for the visit's replaces
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const std::optional<std::pair<bool, int32_t>> place = clipPlace();
+		if (const Error error = deluge::edits::replace_track(ctx, *instrumentToReplace_, *newInstrument,
+		                                                     deluge::edits::preset_visit_step(visit_));
+		    error != Error::NONE) {
+			return error; // the pool has the new instrument
+		}
+		followClip(place); // a kit on either side swapped the clip for a copy in its place
+		replacedWholeInstrument_ = true;
+	}
+	// Its timeline counter is the clip: the copy, when the replace swapped it
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack =
 	    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip_);
-
-	if (decision.shouldReplaceWhole) {
-		// The instrument has not been added to the song, and this adds it.
-		currentSong->replaceInstrument(instrumentToReplace_, newInstrument);
-		replacedWholeInstrument_ = true;
-	}
-	else {
+	if (!decision.shouldReplaceWhole) {
 		// An instrument not in use in the song yet takes the default velocity over. The clip is not playing in the
 		// arranger here (it has no instance there).
 		newInstrument->setDefaultVelocity(instrumentToReplace_->defaultVelocity);
@@ -415,7 +478,6 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 	}
 
 	if (clip_ != nullptr) {
-		// The model stack's timeline counter is the clip.
 		deluge::model::output_swaps::instrument_changed(modelStack, newInstrument);
 		deluge::outcome::follow_up(FollowUp::PadsIfClipRoot);
 	}
