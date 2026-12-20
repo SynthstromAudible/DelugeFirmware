@@ -2,6 +2,7 @@
 // the rows record, which a reorder of the rows reorders.
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/state_access.h"
 #include "io/midi/mapping_index_stale.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -10,26 +11,34 @@
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/setting_edit.h"
 #include "model/instrument/drum_pool.h"
 #include "model/instrument/kit.h"
+#include "model/project_bridge/param_held.h"
+#include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
+#include "modulation/params/param_manager.h"
+#include "processing/sound/sound_drum.h"
 #include "project/doc_drum.h"
 #include "project/drum_type.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
 
 #include "support/printers/kit_rows_printer.h"
 #include "support/printers/optional_printer.h"
+#include "support/printers/sound_record_printer.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -174,6 +183,32 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		void* memory = dynamic_cast<void*>(loose);
 		loose->~Kit(); // it frees its drums
 		deluge::memory::dealloc(memory);
+	});
+
+	it("keeps the zone a sample load gave a sound drum read before it joined the kit", _ {
+		// A synth preset loaded into a kit row: read and its sample loaded with no song holding it, then added
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		auto* drum = spec::detail::place<SoundDrum>();
+		ParamManagerForTimeline params;
+		params.setupWithPatching();
+		Sound::initParams(&params);
+		drum->setupAsSample(&params);
+		deluge::bridge::hold_params(drum, f.clip, &params, true);
+		auto* range = static_cast<MultisampleRange*>(drum->getOrCreateFirstRange(0));
+		range->sampleHolder.filePath = "SAMPLES/ROW.WAV";
+		deluge::edits::recordRanges(*drum, 0); // as the preset's read leaves it: its end unset
+		range->sampleHolder.endPos = 1000;     // the load's end, the sample's length, on the range alone
+		kit->addDrum(drum, f.song);
+		const std::vector<deluge::synth::SourceRange> held = deluge::bridge::rangesOf(drum->sourceResources[0]);
+		expect(held.size()).to_equal(std::size_t{1});
+		if (held.empty()) {
+			return;
+		}
+		expect(held[0].zone.end).to_equal(uint64_t{1000});
+		expect(held[0].file_path).to_equal(std::string{"SAMPLES/ROW.WAV"});
+		expect(deluge::instruments::classic::source_ranges(drum->state(), deluge::instruments::classic::SourceId::A))
+		    .to_equal(held);
 	});
 
 	it("marks the MIDI mapping index stale when the rows are reordered", _ {

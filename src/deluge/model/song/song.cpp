@@ -1479,6 +1479,12 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		// A drum read from a file is adopted before its element is read, and adopts what that read settles then.
 		deluge::bridge::adoptSoundState(
 		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, *this);
+		// What a load made of its ranges before the song held it (a synth preset read into a kit row: an end clamped to
+		// its sample's length, a file found in another folder) is what it plays, and its record takes that before the
+		// drum plays the record back below, which would build the ranges again without the files they hold.
+		for (int32_t s = 0; s < kNumSources; s++) {
+			sound->recordHeldRanges(s);
+		}
 		auto controls = deluge::bridge::controlsOf(*sound);
 		drum->writeDoc()->controls.write() = std::move(controls); // its knobs are its record's from now on
 	}
