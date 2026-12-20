@@ -49,7 +49,10 @@ struct SourceParams {
 /// resonator's, whichever exciters feed it
 enum class Routing : uint8_t {
 	PAIRS, ///< Each exciter into its own resonator
-	CHAIN, ///< Resonator 1 sounding through resonator 2. Rendered as PARALLEL: the feed between them isn't built
+	/// Resonator 1 sounding through resonator 2: both exciters into resonator 1, as Parallel feeds it, and its own
+	/// samples, before its level, into resonator 2, struck nowhere along it. Each is heard at its level. With one
+	/// resonator OFF only the other is heard, fed as Parallel feeds it; with both OFF, the exciters as they are
+	CHAIN,
 	/// Both exciters into both resonators, each at its own scale for each resonator. An OFF resonator passes only its
 	/// own exciter out, as in Pairs
 	PARALLEL,
@@ -91,7 +94,8 @@ struct SourceSetup {
 static_assert(kMaxBlock % 8 == 0);
 
 /// The part's working memory for a block: the caller keeps one, in fast RAM, for every part. Each exciter is rendered
-/// into the block of its number; the third is where a resonator's input is summed when it can't be summed in place
+/// into the block of its number; the third is where a resonator's input is summed when it can't be summed in place.
+/// In Chain, the second then carries resonator 1's output on to resonator 2
 struct Scratch {
 	alignas(16) std::array<std::array<float, kMaxBlock>, 3> blocks;
 };

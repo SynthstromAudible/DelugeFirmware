@@ -105,6 +105,28 @@ inline void zero_ring(float* line, uint32_t first, uint32_t count) {
 	std::copy_n(line, kStringBack, line + kStringLength);
 }
 
+/// Copy @p count samples of a string's ring from ring index @p first, times @p scale, to @p to.
+///
+/// @param first Where the stretch starts, below kStringLength.
+/// @param count At most kStringLength. The stretch can run past the ring's end. The rest of it comes from the ring's
+///        start.
+inline void copy_from_ring(const float* line, uint32_t first, uint32_t count, float scale, float* to) {
+	const Argon<float> scale_vector{scale};
+	while (count > 0) {
+		const uint32_t run = std::min(count, static_cast<uint32_t>(kStringLength) - first);
+		uint32_t i = 0;
+		for (; i + 4 <= run; i += 4) {
+			(Argon<float>::Load(line + first + i) * scale_vector).StoreTo(to + i);
+		}
+		for (; i < run; i++) {
+			to[i] = (Argon<float>{line[first + i]} * scale_vector).GetLane<0>();
+		}
+		to += run;
+		count -= run;
+		first = 0;
+	}
+}
+
 /// Zero the part of a reused line that this block's taps could read but the string hasn't written.
 ///
 /// A line can be handed on from an old note without being cleared, so its ring may hold that note's samples.

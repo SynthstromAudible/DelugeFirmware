@@ -650,13 +650,35 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	return wholes + 1;
 }
 
+/// What resonator 1's own samples, before its level, are scaled by into resonator 2 (Routing::CHAIN). No more than a
+/// fixed scale: two resonances in series multiply where their peaks meet, and the feed is never made up or limited.
+///
+/// A default string (a pluck, timbre and colour 0, at the default osc volume) at 220 Hz into an undamped body at
+/// ratio 1 and structure 0.5 is to ring the body no louder than the body's own default strike (physical_routing_spec's
+/// "bounds the feed"). Fed at 1, the bar and bell peak 1.2 and 1.4 s in, the drum 0.3 s, at:
+/// - a bar 0.0697, struck 0.00897: 0.129 of it;
+/// - a bell 0.0781, struck 0.00986: 0.126;
+/// - a drum 0.0272, struck 0.0130: 0.479.
+///
+/// The largest power of two under all three is 1/8, halved for margin. That leaves the bar and bell 6 dB under their
+/// strikes and the drum 18. At structure 0 and 1 the least is a bar at 1, 0.092, still over 1/16
+constexpr float kChainFeed = 0x1p-4f;
+
+/// Zero @p block past its @p n samples to the next multiple of 8, as far as the loops read
+[[gnu::always_inline]] inline void pad_block(float* block, int32_t n) {
+	if ((n & 7) != 0) {
+		std::fill(block + n, block + ((n + 7) & ~7), 0.f);
+	}
+}
+
 /// An exciter's block, as its resonator takes it
 struct Excitation {
 	/// The part's scratch block. A resonator is passed zeros in it when nothing feeding it wrote (render_resonator())
 	float* samples;
 	bool written; ///< Whether the exciter wrote into it this block
-	/// How many of the note's harmonics the exciter reaches. Set whenever the exciter ran this block, written or not,
-	/// and 0 when it didn't run
+	/// How many of the note's harmonics the exciter reaches (exciter_coeffs()). An exciter's own block has it whenever
+	/// the exciter ran this block, written or not, and 0 when it didn't. A resonator's input (ResonatorDrive::input)
+	/// has its home exciter's, from its settings even while it's silent, whenever anything feeding it wrote
 	float bandwidth;
 };
 
@@ -694,9 +716,8 @@ Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& c
 			saturate(excitation, n, kExciterCeiling * gain);
 		}
 	}
-	if (block.written && (n & 7) != 0) {
-		const int32_t rounded = (n + 7) & ~7;
-		std::fill(excitation + n, excitation + rounded, 0.f);
+	if (block.written) {
+		pad_block(excitation, n);
 	}
 	return block;
 }
@@ -732,7 +753,9 @@ struct ResonatorDrive {
 	float position;
 	float depth; ///< How far sharp it's pulled at its stretch level (pitch_drop(), string_pitch_drop())
 	bool bowed;  ///< A noise exciter feeds it
-	float* feed; ///< Where the resonator's output goes on to another, or null
+	/// Where the resonator's own samples, before its level, go on to another, times kChainFeed, or null. Zeroed past
+	/// the block to the next multiple of 8, as far as the loops read
+	float* feed;
 };
 
 /// A source's resonator driven by its own exciter alone, @p excitation (Routing::PAIRS)
@@ -813,7 +836,8 @@ template <class CrossScale>
 /// level to this one's (common.h's OutputLevel).
 ///
 /// @param drive What drives it. Its input's bandwidth sets the comb's make-up. The other exciter, if it feeds it, is
-/// summed in once the comb's known (string_cross_scale()). The comb writes into the input's samples.
+/// summed in once the comb's known (string_cross_scale()). The comb writes into the input's samples. Its feed, if
+/// any, is copied from the line once the block's played.
 [[gnu::noinline]] void render_string_source(int32_t* out, int32_t n, const SourceSetup& setup,
                                             const ResonatorDrive& drive) {
 	SourceState& state = *setup.state;
@@ -891,6 +915,11 @@ template <class CrossScale>
 		const StringRun& run = runs[r];
 		loudest = std::max(loudest, play(run.start, run.length, run.to, run.from));
 	}
+	if (drive.feed != nullptr) {
+		// What it played, before its level, is what it wrote into its line
+		copy_from_ring(setup.line, start, static_cast<uint32_t>(n), kChainFeed, drive.feed);
+		pad_block(drive.feed, n);
+	}
 	resonator.output_level = setup.level;
 	// Its samples, all clean, and everything else n further back
 	string.clean = std::min<uint32_t>(string.clean + static_cast<uint32_t>(n), kStringLength);
@@ -914,7 +943,7 @@ template <class CrossScale>
 /// gone quiet. Its output steps from the last block's output level to this one's (common.h's OutputLevel).
 ///
 /// @param drive What drives it. Its input's bandwidth sets the modes' input weights. The other exciter, if it feeds it,
-/// is summed in once they're known (modal_cross_scale()).
+/// is summed in once they're known (modal_cross_scale()). Its feed, if any, is stored as the modes play.
 [[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup,
                                            const ResonatorDrive& drive) {
 	SourceState& state = *setup.state;
@@ -931,7 +960,11 @@ template <class CrossScale>
 		sum_feeders(drive, n,
 		            [&] { return modal_cross_scale(drive, setup.resonator, state.coefficients.payload.modal); });
 	}
-	const float loudest = render_modal(out, n, level, excitation.samples, coeffs, resonator.modal);
+	const float loudest =
+	    render_modal(out, n, level, excitation.samples, coeffs, resonator.modal, drive.feed, kChainFeed);
+	if (drive.feed != nullptr) {
+		pad_block(drive.feed, n);
+	}
 	if (depth > 0.f) {
 		modal_stretch(coeffs, resonator, depth, at_rest);
 	}
@@ -991,50 +1024,105 @@ void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& s
 	render_resonator(out, n, setup, home_drive(setup, excitation));
 }
 
-/// Render a part's block with both exciters feeding both resonators (Routing::PARALLEL), added into @p out.
+/// Whether a source's resonator can sound what's fed to it: anything but a string with no delay line
+[[gnu::always_inline]] inline bool sounds(const SourceSetup* setup) {
+	return setup != nullptr && (setup->resonator != Resonator::STRING || setup->line != nullptr);
+}
+
+/// Render a part's block with its exciters feeding both resonators (Routing::PARALLEL, Routing::CHAIN), added into
+/// @p out.
 ///
-/// Each exciter is rendered once, for its own resonator, into the scratch block of its number. Resonator m's input is
-/// exciter m's samples plus the other's, scaled by the other's strike scaling and make-up for it (CrossFeed). The
-/// home exciter's bandwidth, from its settings even while it's silent, sets the resonator's own make-up whenever
-/// anything comes in, so it holds as either exciter ends. An OFF resonator takes in only its own exciter and passes it
-/// out as it is, as in Pairs, so with both OFF each exciter is heard once. Resonator 1's input goes in the third block
-/// when it's summed, or when a string would write into exciter 1's, which resonator 2 reads after it; resonator 2's is
-/// summed in place.
-void render_parallel(const std::array<const SourceSetup*, 2>& sources, int32_t* out, int32_t n, Scratch& scratch) {
+/// Each exciter is rendered once, for its own resonator, into the scratch block of its number. It runs only while a
+/// resonator it feeds can sound it (sounds()), else, as in Pairs, it waits. Resonator m's input is exciter m's samples
+/// plus the other's, scaled by the other's strike scaling and make-up for it (CrossFeed). The home exciter's
+/// bandwidth, from its settings even while it's silent, sets the resonator's own make-up whenever anything comes in,
+/// so it holds as either exciter ends. An OFF resonator takes in only its own exciter and passes it out as it is, as
+/// in Pairs, so with both OFF each exciter is heard once.
+///
+/// In Chain with both resonators on, resonator 2 takes in no exciter: its input is resonator 1's own samples, before
+/// its level, times kChainFeed (ResonatorDrive::feed), whenever resonator 1 ran this block. It's struck nowhere along
+/// it, and isn't pulled sharp. With one resonator OFF, only the other is heard, fed as in Parallel.
+///
+/// Resonator 1's input goes in the third block when resonator 2 reads exciter 1's block after it, and resonator 1's
+/// is summed or is a string, which writes into its input; else it's summed in place. Resonator 2's is summed in place.
+/// Chain's feed goes in the second block: exciter 2's samples are summed into resonator 1's input before it's written.
+void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing routing, int32_t* out, int32_t n,
+                   Scratch& scratch) {
 	std::array<const SourceSetup*, 2> setups{};
-	std::array<ExciterCoeffs, 2> coeffs{};
-	std::array<Excitation, 2> excitations{};
+	std::array<bool, 2> on{};
 	for (size_t s = 0; s < 2; s++) {
 		const SourceSetup* setup = sources[s];
 		if (setup == nullptr || setup->state == nullptr || setup->increment == 0) {
 			continue;
 		}
 		setups[s] = setup;
-		coeffs[s] = exciter_coeffs(setup->exciter, setup->exciter_params, setup->increment);
-		float* block = scratch.blocks[s].data();
-		excitations[s] = exciter_runs(*setup) ? render_exciter_block(*setup, coeffs[s], n, block)
-		                                      : Excitation{.samples = block, .written = false, .bandwidth = 0.f};
+		on[s] = setup->resonator != Resonator::OFF;
 	}
+	const bool chain = routing == Routing::CHAIN;
+	const bool chained = chain && on[0] && on[1];
+	// Which resonators are heard: all there are, but in Chain with only one on, that one alone
+	std::array<bool, 2> heard{setups[0] != nullptr, setups[1] != nullptr};
+	if (chain && on[0] != on[1]) {
+		heard[on[0] ? 1 : 0] = false;
+	}
+	// Which resonators take in their own exciter, and which the other's too (an OFF resonator takes only its own)
+	const std::array<bool, 2> takes{heard[0], heard[1] && !chained};
+	const std::array<bool, 2> crosses{takes[0] && on[0], takes[1] && on[1]};
+
+	std::array<ExciterCoeffs, 2> coeffs{};
+	std::array<Excitation, 2> excitations{};
+	for (size_t s = 0; s < 2; s++) {
+		if (setups[s] == nullptr) {
+			continue;
+		}
+		const SourceSetup& setup = *setups[s];
+		const size_t other = 1 - s;
+		coeffs[s] = exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment);
+		float* block = scratch.blocks[s].data();
+		const bool heard_somewhere = (takes[s] && sounds(setups[s])) || (crosses[other] && sounds(setups[other]));
+		excitations[s] = heard_somewhere && exciter_runs(setup)
+		                     ? render_exciter_block(setup, coeffs[s], n, block)
+		                     : Excitation{.samples = block, .written = false, .bandwidth = 0.f};
+	}
+	float* feed = scratch.blocks[1].data();
+	bool fed = false; // resonator 1 ran this block, so resonator 2 has its feed
 	for (size_t m = 0; m < 2; m++) {
-		if (setups[m] == nullptr) {
+		if (!heard[m]) {
 			continue;
 		}
 		const SourceSetup& setup = *setups[m];
 		const size_t other = 1 - m;
-		const bool crossing =
-		    setup.resonator != Resonator::OFF && setups[other] != nullptr && excitations[other].written;
-		ResonatorDrive drive = home_drive(setup, excitations[m]);
-		if (crossing) {
-			drive.cross = {.samples = excitations[other].samples,
-			               .strike = cross_strike(coeffs[other], setups[other]->resonator, setup.resonator),
-			               .bandwidth = coeffs[other].bandwidth};
+		ResonatorDrive drive{};
+		if (chained && m == 1) {
+			drive = {.input = {.samples = feed, .written = fed, .bandwidth = 0.f},
+			         .home = fed ? feed : nullptr,
+			         .cross = {.samples = nullptr, .strike = 1.f, .bandwidth = 0.f},
+			         .position = 0.f,
+			         .depth = 0.f,
+			         .bowed = false,
+			         .feed = nullptr};
 		}
-		drive.input.written = excitations[m].written || crossing;
-		drive.input.bandwidth = drive.input.written ? coeffs[m].bandwidth : 0.f;
-		if (m == 0 && (crossing || setup.resonator == Resonator::STRING)) {
-			drive.input.samples = scratch.blocks[2].data();
+		else {
+			const bool crossing = crosses[m] && excitations[other].written;
+			drive = home_drive(setup, excitations[m]);
+			if (crossing) {
+				drive.cross = {.samples = excitations[other].samples,
+				               .strike = cross_strike(coeffs[other], setups[other]->resonator, setup.resonator),
+				               .bandwidth = coeffs[other].bandwidth};
+			}
+			drive.input.written = excitations[m].written || crossing;
+			drive.input.bandwidth = drive.input.written ? coeffs[m].bandwidth : 0.f;
+			const bool read_after = m == 0 && crosses[1] && excitations[0].written;
+			if (read_after && (crossing || setup.resonator == Resonator::STRING)) {
+				drive.input.samples = scratch.blocks[2].data();
+			}
+			if (chained) {
+				drive.feed = feed;
+			}
 		}
-		render_resonator(out, n, setup, drive);
+		if (render_resonator(out, n, setup, drive) && m == 0) {
+			fed = true;
+		}
 	}
 }
 
@@ -1069,7 +1157,7 @@ void render_part(const std::array<const SourceSetup*, 2>& sources, Routing routi
 		}
 	}
 	else {
-		render_parallel(sources, raw, n, scratch);
+		render_routed(sources, routing, raw, n, scratch);
 	}
 }
 
