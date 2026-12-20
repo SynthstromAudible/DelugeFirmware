@@ -174,10 +174,11 @@ public:
 	/// Written only through writeSynthMode() (by setSynthMode() and reading), which counts the physical ones
 	SynthMode synthMode = SynthMode::SUBTRACTIVE;
 	bool modulator1ToModulator0 = false;
-	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
+	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does. SynthMode::PHYSICAL: each modulator's resonator
 	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
-	/// SynthMode::VIRTUAL_ANALOG: each modulator's pitch as a ratio of its target's, in hundredths (warpRatio()). 0
-	/// until it's set (older saves): then it's the modulator's transpose as a ratio
+	/// SynthMode::VIRTUAL_ANALOG and SynthMode::PHYSICAL: each modulator's pitch as a ratio of its target's, in
+	/// hundredths (warpRatio()). A physical resonator's target is the note. 0 until it's set (older saves): then it's
+	/// the modulator's transpose as a ratio
 	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
 	/// SynthMode::VIRTUAL_ANALOG and PHYSICAL: the paired-source controls shared by voices this block
 	PairedSourceBlock pairedSourceBlock{};

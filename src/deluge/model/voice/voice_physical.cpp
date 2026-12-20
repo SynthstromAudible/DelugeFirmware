@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief SynthMode::PHYSICAL's voice glue: the physical engine (src/dsp/fixed/osc/physical) driven from the same
-/// params as the complex mode's (voice_virtual_analog.cpp), converted by paired_source_setup, so its
+/// params as the virtual analog mode's (voice_virtual_analog.cpp), converted by paired_source_setup, so its
 /// menus take the same names: each source is an exciter, on the oscillator type pad, driving a resonator, on the
 /// modulator's warp type.
 ///
@@ -26,12 +26,12 @@
 /// | Exciter s     | Osc s PW: how hard (strike,   | Osc s wave index: how bright   | Osc s feedback (Position):  |
 /// |               | pluck) or how dense (noise)   | (pluck, noise), ±              | where it strikes, 0 off     |
 /// | Resonator m   | Mod m ratio: its pitch as a   | Mod m level: its damping: it   | Mod m feedback: a string's  |
-/// |               | ratio of the note's           | rings 20 s at 0, 40 ms at 50;  | stiffness (0 harmonic), the |
-/// |               |                               | a string's darker as it's      | modes' structure            |
-/// |               |                               | damped                         |                             |
+/// |               | ratio of the note's           | rings 8 s at 0, 0.5 s at 50    | stiffness (0 harmonic), the |
+/// |               |                               | (decay_rate()); a string's     | modes' structure            |
+/// |               |                               | darker as it's damped          |                             |
 ///
 /// - Osc s's type picks its exciter (exciterFor()): pluck for SAW, strike for SINE, noise for SQUARE.
-/// - Mod s's warp type picks its resonator: off (the exciter heard as it is), string, bar, bell or drum. Resonator 1
+/// - Mod m's warp type picks its resonator: off (the exciter heard as it is), string, bar, bell or drum. Resonator 1
 ///   is on exciter 1 and resonator 2 on exciter 2, always.
 /// - Mod m's level damps its resonator, so a new sound's (level 0) rings: the envelope and lowpass gate end it.
 /// - Osc s's volume is how hard its exciter drives its resonator: a resonator rings on after it's gone to 0, so an
@@ -67,7 +67,7 @@ constexpr Exciter exciterFor(OscType type) {
 	return static_cast<Exciter>(deluge::model::voice::physicalExciterFor(type));
 }
 
-/// The resonator a warp type plays as: the complex mode's are off here
+/// The resonator a warp type plays as: the virtual analog mode's are off here
 Resonator resonatorFor(AnalogWarpType type) {
 	switch (type) {
 	case AnalogWarpType::STRING:

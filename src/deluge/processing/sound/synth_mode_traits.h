@@ -232,7 +232,7 @@ constexpr bool usesAnalogOscillators(SynthMode mode) {
 }
 
 /// Each source is a pair: a unit of the engine's own (an oscillator, an exciter) and a warper on it (a warp, a
-/// resonator), and the FM mode's params are their timbre, colour and shape (the complex engine's mapping,
+/// resonator), and the FM mode's params are their timbre, colour and shape (the virtual analog engine's mapping,
 /// voice_virtual_analog.cpp). So a modulator has a warp type and a ratio, saved with it; the oscillator and modulator
 /// menus take the pair's names; and the engine ramps those params itself.
 constexpr bool hasWarpers(SynthMode mode) {
@@ -270,7 +270,7 @@ constexpr SynthMode F = SynthMode::FM;
 constexpr SynthMode R = SynthMode::RINGMOD;
 constexpr SynthMode V = SynthMode::VIRTUAL_ANALOG;
 constexpr SynthMode P = SynthMode::PHYSICAL;
-// The physical mode answers every predicate the complex mode's way but its engine's own
+// The physical mode answers every predicate the virtual analog mode's way but its engine's own
 constexpr bool samePairs =
     hasModulators(P) == hasModulators(V) && allowsModulatorRouting(P) == allowsModulatorRouting(V)
     && hasCarrierFeedback(P) == hasCarrierFeedback(V) && oscTypeApplies(P) == oscTypeApplies(V)

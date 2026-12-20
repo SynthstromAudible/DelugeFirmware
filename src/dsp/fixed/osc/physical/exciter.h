@@ -241,7 +241,7 @@ inline constexpr float kExciterCeiling = 1.f;
 		}
 		{
 			// Dust: only the samples within the threshold's distance of ±1 let through, so the clicks are full size
-			// (an LCG's top bits, which this reads, are its best)
+			// (the generator's top bits, which this reads, are its best)
 			const Argon<int32_t> threshold{static_cast<int32_t>(coeffs.threshold)};
 			filtered(n, lowpass(coeffs.pole, gain), state, out,
 			         [threshold](Argon<uint32_t>& random, int32_t) __attribute__((always_inline)) {

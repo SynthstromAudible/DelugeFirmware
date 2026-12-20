@@ -91,7 +91,7 @@ inline constexpr size_t kNumModes = 8;
 /// The warper type pad
 enum class Resonator : uint8_t {
 	OFF,    ///< The exciter heard as it is
-	STRING, ///< A comb filter (string.h)
+	STRING, ///< A delay-line loop (string.h)
 	BAR,    ///< Eight modes (modal.h): a free bar's to a marimba's
 	BELL,   ///< Eight modes: a minor-third church bell's to a major-third one's
 	DRUM,   ///< Eight modes: an ideal membrane's to a timpani's

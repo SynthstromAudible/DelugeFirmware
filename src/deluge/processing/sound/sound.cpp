@@ -3434,8 +3434,8 @@ bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSo
 }
 
 Error Sound::setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack) {
-	// Position off: struck at the end, the plainest sound, and the cheapest (no comb). It's the complex mode's shape
-	// and FM's carrier feedback too, which a sound switched in from there would otherwise bring along
+	// Position off: struck at the end, the plainest sound, and the cheapest (no comb). It's the virtual analog mode's
+	// shape and FM's carrier feedback too, which a sound switched in from there would otherwise bring along
 	for (const int32_t p : {params::LOCAL_CARRIER_0_FEEDBACK, params::LOCAL_CARRIER_1_FEEDBACK}) {
 		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
 		if (modelStackWithParam->autoParam != nullptr) {
@@ -3564,7 +3564,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			break;
 		case SynthMode::PHYSICAL:
 			// A plucked string, and a struck bar on the second source (silent until its volume comes up), through a
-			// lowpass gate, as the complex mode
+			// lowpass gate, as the virtual analog mode
 			sources[0].setOscType(OscType::SAW);  // pluck
 			sources[1].setOscType(OscType::SINE); // strike
 			analogWarpTypes = {AnalogWarpType::STRING, AnalogWarpType::BAR};

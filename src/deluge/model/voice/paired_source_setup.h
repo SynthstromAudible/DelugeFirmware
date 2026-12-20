@@ -68,18 +68,22 @@ struct ParamRows {
 	const int32_t* warperTimbres; ///< Modulator 1's pulse width, modulator 2's
 };
 
+/// A voice's ParamRows converted to floats and scaled (convertParamRows()), each vector in its row's order
 struct ParamValues {
 	Argon<float> oscillators;
 	Argon<float> shapes;
 	Argon<float> warpers;
 };
 
+/// One unit's timbre, colour and shape, as they are now
 struct PairedSourceParams {
 	float timbre;
 	float colour;
 	float shape;
 };
 
+/// Each source's oscillator and warper params as they are now (sourceEndpoints()): the physical engine's exciters and
+/// resonators
 struct PairedSourceEndpoints {
 	std::array<PairedSourceParams, 2> oscillators;
 	std::array<PairedSourceParams, 2> warpers;
@@ -87,10 +91,18 @@ struct PairedSourceEndpoints {
 
 /// Convert each final parameter row once, in vectors shared by virtual-analog ramps and physical endpoints.
 [[gnu::always_inline]] inline ParamValues convertParamRows(const ParamRows& values, const PairedSourceBlock& block) {
+	// Pulse width's and wave index's final values are hybrid params', ±2^30 at their menus' ends. In the virtual analog
+	// mode their menus are the bipolar timbre and colour (osc::PulseWidth, osc::source::WaveIndex), so −1 to 1 with 0
+	// in the middle: where a pulse width or wave index of 0, the usual, lands. (A sine's colour menu is the upper half,
+	// so 0 to 1: SineCore takes what's below as 0)
 	const Argon<float> oscillators = Argon<int32_t>::Load(values.oscillators).ConvertTo<float, 30>();
+	// A shape goes 0 to 1 across its menu, and no further however it's patched (the block's scales have 0 for an
+	// oscillator whose core doesn't use its shape)
 	const Argon<float> shapes =
 	    (Argon<int32_t>::Load(values.shapes).ConvertTo<float>() * Argon<float>::Load(block.shapeScales.data()))
 	        .Min(Argon<float>{1.f});
+	// A warper's timbre is its ratio times its pitch's patching (a factor, 2^24 for none), and its colour its level
+	// (warperLevelScale() in the virtual analog mode). Both are in the block's scales
 	const Argon<int32_t> warperValues{ArgonHalf<int32_t>::Load(values.warperPitches),
 	                                  ArgonHalf<int32_t>::Load(values.warperLevels)};
 	const Argon<float> warpers = warperValues.ConvertTo<float>() * Argon<float>::Load(block.warperScales.data());
@@ -159,7 +171,7 @@ struct PairedSourceEndpoints {
 	storeRamps(timbres.ZipWith(timbreEnds)[0], warpers[0].params.timbre, warpers[1].params.timbre);
 }
 
-/// Both oscillators' gains for a block into @p oscillators, ramped from the sources' amplitudes at its start (@p from)
+/// Both oscillators' gains for a block, ramped from the sources' amplitudes at its start (@p from)
 /// to those at its end (@p to). An amplitude is the gain the engine mixes at doubled: a wave at full scale (±1) comes
 /// out at half the amplitude, the level the subtractive mode's saw has
 [[gnu::always_inline]] inline std::array<BlockParams::Ramp, 2> sourceGainRamps(const int32_t* from, const int32_t* to) {
@@ -172,6 +184,7 @@ struct PairedSourceEndpoints {
 	return result;
 }
 
+/// sourceGainRamps() into @p oscillators' gains.
 [[gnu::always_inline]] inline void rampGains(const int32_t* from, const int32_t* to,
                                              std::array<OscillatorSetup, 2>& oscillators) {
 	const auto gains = sourceGainRamps(from, to);

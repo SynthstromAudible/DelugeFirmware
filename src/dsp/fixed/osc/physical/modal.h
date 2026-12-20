@@ -453,7 +453,7 @@ template <bool kInput, bool kAdd>
 
 	// One sample, @p x its input: the modes moved on, and the sample before's sum in a vector still to be added
 	// across. (The sample before's: added as the modes start their next sample, it's long since ready, where the one
-	// just worked out would hold the A9 up. So the output is a sample late, as the complex engine's is)
+	// just worked out would hold the A9 up. So the output is a sample late, as the virtual analog engine's is)
 	const auto step = [&](auto x) __attribute__((always_inline)) {
 		Argon<float> ya = ma2a * y2a;
 		Argon<float> yb = ma2b * y2b;

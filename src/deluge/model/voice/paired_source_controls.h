@@ -26,8 +26,8 @@
 
 class Sound;
 
-/// What a warper does (the Mod 1 and Mod 2 menus' type). The complex mode offers OFF to RING, the physical mode OFF
-/// and its resonators (kPhysicalWarpTypes); each takes the other's as OFF. Saved as warpTypeToString()
+/// What a warper does (the Mod 1 and Mod 2 menus' type). The virtual analog mode offers OFF to RING, the physical mode
+/// OFF and its resonators (kPhysicalWarpTypes); each takes the other's as OFF. Saved as warpTypeToString()
 enum class AnalogWarpType : uint8_t {
 	OFF,
 	FM,     ///< Phase modulates its target, while its level is up
@@ -38,7 +38,7 @@ enum class AnalogWarpType : uint8_t {
 	BELL,   ///< Physical: a bell's modes, a minor-third church bell's to a major-third one's
 	DRUM,   ///< Physical: a drum's modes, a membrane's to a timpani's
 };
-/// The complex mode's warp types, in its menu's order: the enum's first four
+/// The virtual analog mode's warp types, in its menu's order: the enum's first four
 inline constexpr int32_t kNumAnalogWarpTypes = 4;
 /// The physical mode's, in its menu's order
 inline constexpr std::array kPhysicalWarpTypes{AnalogWarpType::OFF, AnalogWarpType::STRING, AnalogWarpType::BAR,
@@ -173,11 +173,15 @@ struct PairedSourceControls {
 /// What every voice of a paired-source sound shares for a block: worked out once before its voices render
 /// (Sound::render), rather than by each voice
 struct PairedSourceBlock {
-	std::array<uint8_t, kNumSources> models; ///< Each oscillator's core (analog::Model, as its value)
-	/// Each warper's type (analog::WarpType, as its value) for a voice whose modulator's level is down, [0], and up,
-	/// [1]: FM and ring only warp while it's up
+	/// Each source's core, as its value: an analog::Model in the virtual analog mode, a physical::Exciter in the
+	/// physical mode
+	std::array<uint8_t, kNumSources> models;
+	/// Each warper's type, as its value, for a voice whose modulator's level is down, [0], and up, [1]. In the virtual
+	/// analog mode an analog::WarpType: FM and ring only warp while the level's up. In the physical mode both rows hold
+	/// the same physical::Resonator
 	std::array<std::array<uint8_t, kNumModulators>, 2> warpTypes;
-	uint32_t bandLimitAbove; ///< Band limit an oscillator whose increment is above this
+	/// Virtual analog mode: band limit an oscillator whose increment is above this. Unused in the physical mode
+	uint32_t bandLimitAbove;
 	/// What a shape param's final value is multiplied by for PairedSourceControls::shapes, in its order. 0 for an
 	/// oscillator whose core doesn't use its shape
 	std::array<float, 4> shapeScales;

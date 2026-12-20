@@ -377,8 +377,9 @@ template <class F>
 	return exciter == Exciter::NOISE ? 0.f : modal_internal::kPitchDrop[index];
 }
 
-/// A modal resonator's @p increment, its head stretched as far as its energy has it (modal_stretch(), as each block
-/// ends). Anything under a cent sharp is left at pitch, so the coefficients stay cached once it's settled
+/// A resonator's @p increment, pulled sharp by its stretch: a modal head's from modal_stretch(), a string's from
+/// string_stretch(), each as its last block ended. Anything under a cent sharp is left at pitch, so the coefficients
+/// stay cached once it's settled
 [[gnu::always_inline]] inline uint32_t stretched_increment(uint32_t increment, float depth,
                                                            const ResonatorState& resonator) {
 	if (depth <= 0.f) {
@@ -633,7 +634,7 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		bandwidth = coeffs.bandwidth;
 		constexpr float kQ31 = 1.f / 2147483648.f;
 		float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
-		// The modes take in a ./dbt strike's area where a string takes its height, and the area grows with the strike's
+		// The modes take in a strike's area where a string takes its height, and the area grows with the strike's
 		// length: brought back to the area of the 28-sample strike (timbre 0, where its height is 1), so a harder,
 		// shorter strike is louder on the modes as it is on the string
 		if (setup.exciter == Exciter::STRIKE && setup.resonator != Resonator::STRING) {

@@ -26,7 +26,8 @@
 #include <cstdint>
 
 /// @file
-/// @brief The string: a comb filter, Karplus-Strong style, in floats, four or eight samples at a time.
+/// @brief The string: a delay-line loop (a comb filter, Karplus-Strong style), in floats, four or eight samples at a
+/// time. From here on, "comb" means the strike-position comb (comb_excitation()).
 ///
 /// A sample is the input plus the samples a period back through a four tap FIR, which is both the loop's fractional
 /// delay (a cubic Lagrange interpolation: a linear one loses a few percent of a high note every period, which a note
@@ -42,7 +43,7 @@
 /// within half an LSB of y, so near a gain of 1 (a long decay) a quiet tail, or a DC, stops dying away; rounded
 /// toward 0 instead, every trip round takes half an LSB off and high notes die early.
 ///
-/// A real string has no DC, but a comb does: a mode at 0 Hz, which a strike's push sets going, and which the gain
+/// A real string has no DC, but the loop does: a mode at 0 Hz, which a strike's push sets going, and which the gain
 /// that makes up a high note's loss keeps going. So whatever an exciter puts in, its area comes back out again spread
 /// over the next period (ResonatorState::cancel): a constant for exactly a period is a DC and nothing at any of the
 /// string's harmonics. Nothing's measured and fed back, so there's nothing to go unstable.
@@ -135,11 +136,13 @@ inline void clear_unwritten(float* line, ResonatorState& state, uint32_t reach) 
 /// (Lagrange's taps and the dip's moments hold for any delay, not just 1 to 2): so a glide can pass through one from
 /// one whole to the next (part.cpp's plan_glide())
 ///
-/// The taps take something from the fundamental every time round (the tone's loss, and a little of the
-/// interpolation's), a lot for a high note, which goes round thousands of times a second: the loop gain makes that up,
-/// worked out from the taps' own response there, so the fundamental dies away in the T60 asked whatever the tone and
-/// pitch, as far as the gain allowed for the longest T60 (undamped, 20 s) can. And the tone eases off for high notes,
-/// so that at the fundamental it takes at most a T60 of 2.3 s's worth a second, which that gain can still make up
+/// The taps take something from the fundamental every time round: the tone's loss, and a little of the
+/// interpolation's. A high note goes round thousands of times a second, so it loses a lot. The loop gain makes up that
+/// loss. It's worked out from the taps' own response at the fundamental, so the fundamental dies away in the T60 asked,
+/// whatever the tone and pitch. But the gain is never above the longest T60's own gain (decay_rate(0), 8 s), which is
+/// under 1. So the make-up only works while the T60 asked is shorter than that by at least the loss. The tone eases
+/// off for high notes, so the loss is at most 3 nepers a second (a T60 of 2.3 s). An undamped high note gets both
+/// losses, so it rings for about 1.8 s.
 ///
 /// With an allpass (stiff_loop()), @p loop is the whole loop's period at the fundamental, taps and allpass: that's what
 /// the fundamental's response, the tone's limit and the T60 go by (the allpass passes everything at a gain of 1)
@@ -223,8 +226,8 @@ inline constexpr float kMaxStringStiffness = 0.5f;
 inline constexpr float kStiffestLoop = 44100.f / 130.81f;
 
 /// An undamped string's tone (string_coeffs(): 1 the brightest, its overtones ringing as long as its fundamental; 0
-/// the darkest). It darkens from there to 0 in a straight line across the damping's menu (part.cpp), so even a
-/// string that rings 20 s mellows as it goes
+/// the darkest). It darkens from there to 0 in a straight line across the damping's menu (part.cpp), so even the
+/// longest-ringing string mellows as it goes
 inline constexpr float kUndampedStringTone = 0.8f;
 
 /// A loop of @p loop samples (legal), made @p stiffness stiff (kMaxStringStiffness): its taps' period, and the
@@ -257,8 +260,9 @@ struct StiffLoop {
 	const auto coefficient = [](float k) {
 		return (1.f - k) * neon::reciprocal<2>(Argon<float>{1.f + k}).GetLane<0>();
 	};
-	// K, as for kStiffestLoop below its pitch
+	// K with no limit: what one allpass alone would need
 	const float whole_k = stiffness * neon::reciprocal<2>(Argon<float>{tangent}).GetLane<0>();
+	// K, as for kStiffestLoop below its pitch
 	const float k =
 	    Argon<float>{stiffness
 	                 * neon::reciprocal<2>(Argon<float>{tangent}.Max(Argon<float>{kStiffestTangent})).GetLane<0>()}

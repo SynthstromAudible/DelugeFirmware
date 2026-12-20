@@ -21,11 +21,12 @@
 
 /// Spare blocks of one size for the physical engine (string lines, and parts), so a note-on takes one instead of
 /// allocating. Spares are internal-RAM blocks only, on an intrusive free list: a free block's own storage holds its
-/// link and the time it was released. maintain(), from an idle task, keeps a few ready while a physical sound exists
-/// and gives back the ones beyond that once they've gone unused for a while.
+/// link and the time it was released. maintain(), from a low-priority repeating task (deluge.cpp's "physical pools"),
+/// keeps a few ready while a physical sound exists and gives back the ones beyond that once they've gone unused for a
+/// while.
 ///
 /// Times are audioSampleTimer values, which wrap: they're only ever compared by unsigned subtraction.
-/// Not locked: main-loop context only (note-ons, the render, the idle task), never an interrupt.
+/// Not locked: main-loop context only (note-ons, the render, that repeating task), never an interrupt.
 class PhysicalPool {
 public:
 	static constexpr size_t kMinSpares = 2; ///< Kept ready while a physical sound exists

@@ -25,8 +25,9 @@ class PhysicalPool;
 /// The parts' pool, shared by all physical voices: blocks a part fits in, aligned within them.
 PhysicalPool& physicalPartPool();
 
-/// The idle task's work: keep both pools' spares ready while a Sound's in the physical mode (physicalSoundCount()), and
-/// give back the ones not needed (PhysicalPool::maintain()). Main-loop context only.
+/// The work of a low-priority repeating task (deluge.cpp's "physical pools"): keep both pools' spares ready while a
+/// Sound's in the physical mode (physicalSoundCount()), and give back the ones not needed (PhysicalPool::maintain()).
+/// Main-loop context only.
 void maintainPhysicalPools();
 
 /// A physical voice's engine state (SynthMode::PHYSICAL): its two sources and the delay lines of selected strings.

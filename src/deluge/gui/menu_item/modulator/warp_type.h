@@ -80,7 +80,7 @@ public:
 			return {l10n::getView(STRING_FOR_OFF), l10n::getView(STRING_FOR_STRING), l10n::getView(STRING_FOR_BAR),
 			        l10n::getView(STRING_FOR_BELL), l10n::getView(STRING_FOR_DRUM)};
 		}
-		static_assert(kNumAnalogWarpTypes == 4, "an option per complex AnalogWarpType, in its order");
+		static_assert(kNumAnalogWarpTypes == 4, "an option per virtual analog AnalogWarpType, in its order");
 		return {l10n::getView(STRING_FOR_OFF), l10n::getView(STRING_FOR_FM), l10n::getView(STRING_FOR_SYNC),
 		        l10n::getView(STRING_FOR_RINGMOD)};
 	}

@@ -430,7 +430,8 @@ activenessDetermined:
 		}
 	}
 
-	// Prepare physical storage after source activity and base pitch are known; rendering must not grow it.
+	// Take the part and the lines this note's strings need now. Rendering takes one more line only if a held source is
+	// switched to String (PhysicalVoiceMemory::selectString()).
 	if (synth_mode::usesPhysicalModels(sound.synthMode)) {
 		PhysicalVoiceMemory::SourceRequests requests{};
 		for (int32_t s = 0; s < kNumSources; s++) {
@@ -1278,7 +1279,7 @@ skipAutoRelease: {}
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
 
-				// The complex and physical engines ramp a warper's level themselves (as its colour)
+				// The virtual analog and physical engines read a warper's level themselves (as its colour)
 				if (modulatorsActive[m] && !synth_mode::hasWarpers(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
@@ -1302,7 +1303,7 @@ skipAutoRelease: {}
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
 	}
 
-	// The complex and physical engines ramp the wave index themselves (as the oscillator's colour)
+	// The virtual analog and physical engines read the wave index themselves (as the oscillator's colour)
 	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::hasWarpers(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
@@ -1370,9 +1371,9 @@ skipAutoRelease: {}
 		anythingInOscBuffer = true;
 	}
 
-	// Otherwise, clear the buffer. Not for the complex and physical engines, whose first part writes over it instead
-	// (but with stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's own
-	// overhead
+	// Otherwise, clear the buffer. Not for the virtual analog and physical engines, whose first part writes over it
+	// instead (but with stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's
+	// own overhead
 	else if (!synth_mode::hasWarpers(synthMode) || stereoUnison) {
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
 	}

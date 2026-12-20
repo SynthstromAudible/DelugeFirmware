@@ -27,8 +27,8 @@
 /// @file
 /// @brief One unison part of the physical engine: two sources, each an exciter driving a resonator of its own.
 ///
-/// Set up as the complex engine is (analog/part.h): the oscillator type pad picks a source's exciter, the warper type
-/// pad its resonator, and they take the paired-source parameter endpoints. An exciter is
+/// Set up as the virtual analog engine is (analog/part.h): the oscillator type pad picks a source's exciter, the
+/// warper type pad its resonator, and they take the paired-source parameter endpoints. An exciter is
 /// worked out into a scratch block, which its resonator's loop then reads; a strike or pluck is over in milliseconds,
 /// and from then the resonator runs alone. A resonator that has died away with nothing coming in is skipped.
 namespace deluge::dsp::fixed::physical {
