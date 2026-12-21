@@ -34,7 +34,6 @@
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
 #include "io/debug/log.h"
@@ -3115,11 +3114,6 @@ void PlaybackHandler::scheduleNextEvent() {
 	}
 }
 
-bool PlaybackHandler::subModeAllowsRecording() {
-	return (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HORIZONTAL_ZOOM
-	        || currentUIMode == UI_MODE_HORIZONTAL_SCROLL);
-}
-
 bool PlaybackHandler::isCurrentlyRecording() {
 	return (playbackState && recording != RecordingMode::OFF);
 }
@@ -3146,10 +3140,6 @@ void PlaybackHandler::switchToArrangement() {
 	    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 	}
-
-	if (getCurrentUI() == &sessionView) {
-		PadLEDs::reassessGreyout();
-	}
 }
 
 void PlaybackHandler::switchToSession() {
@@ -3164,10 +3154,6 @@ void PlaybackHandler::switchToSession() {
 		session.setupPlayback();
 	}
 	stopOutputRecordingAtLoopEnd = false;
-
-	if (getCurrentUI() == &sessionView) {
-		PadLEDs::reassessGreyout();
-	}
 }
 
 int32_t PlaybackHandler::getActualArrangementRecordPos() {

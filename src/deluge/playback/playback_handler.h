@@ -259,8 +259,6 @@ public:
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();
 
-	bool subModeAllowsRecording();
-
 	float calculateBPM(float timePerInternalTick);
 	float getTempoBPMAtArrangementPos(int32_t pos);
 	void getTempoParamsAtArrangementPos(int32_t pos, int32_t* magnitude, int8_t* whichValue);

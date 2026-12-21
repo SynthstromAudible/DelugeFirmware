@@ -131,7 +131,6 @@ public:
 	};
 	void setupOverdubInPlace(OverDubType type);
 	virtual bool getCurrentlyRecordingLinearly() = 0;
-	virtual bool currentlyScrollableAndZoomable() = 0;
 	virtual void clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool clearAutomation,
 	                   bool clearSequenceAndMPE);
 

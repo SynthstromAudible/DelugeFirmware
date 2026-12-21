@@ -21,7 +21,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_writes.h"
@@ -112,14 +111,6 @@ bool Arrangement::endPlayback() {
 	// invalidating together.
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-
-	// Work-around. Our caller, PlaybackHandler::endPlayback(), sets this next anyway, and can't do it earlier,
-	// but we need it before reassessing sessionView's greyout.
-	playbackHandler.playbackState = 0;
-
-	if (getCurrentUI() == &sessionView) {
-		PadLEDs::reassessGreyout();
-	}
 
 	return false; // No song swap
 }

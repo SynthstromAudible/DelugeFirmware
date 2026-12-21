@@ -18,7 +18,6 @@ describe typed_notify("notify typed raisers", $ {
 		expect(notices().pop(out)).to_be_true();
 		expect(error_of(out)).to_equal(Error::INSUFFICIENT_RAM);
 		expect(notices().pop(out)).to_be_true();
-		expect(string_of(out)).to_equal(deluge::l10n::String::STRING_FOR_ERROR_SD_CARD);
 		expect(out.kind).to_equal(Notice::Kind::Console);
 	});
 });

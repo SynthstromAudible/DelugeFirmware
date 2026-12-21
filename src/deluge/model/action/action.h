@@ -104,7 +104,6 @@ public:
 
 	// And a few more snapshot-things here only store one state - at the time of the action, because the action could
 	// not change these things
-	uint8_t modKnobModeSongView{};
 	bool affectEntireSongView{};
 
 	bool tripletsOn{};

@@ -12,7 +12,6 @@ deluge_specs_driver(app_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/src/deluge/util/name_compare.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/storage/load/navigation_step.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/playback/clock_output_scheduler.cpp
-    ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/preset_tables.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/storage/DX7Cartridge.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/colour_seed.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/processing/render_scratch.cpp

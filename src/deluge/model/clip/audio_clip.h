@@ -92,7 +92,7 @@ public:
 	Error setOutput(ModelStackWithTimelineCounter* modelStack, Output* newOutput,
 	                AudioClip* favourClipForCloningParamManager = nullptr);
 	deluge::ui::gfx::Color getColour();
-	bool currentlyScrollableAndZoomable() override;
+	bool currentlyScrollableAndZoomable();
 	void getScrollAndZoomInSamples(int32_t xScroll, int32_t xZoom, int64_t* xScrollSamples, int64_t* xZoomSamples);
 	void clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool clearAutomation,
 	           bool clearSequenceAndMPE) override;

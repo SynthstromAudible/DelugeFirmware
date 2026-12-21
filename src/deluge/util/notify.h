@@ -68,11 +68,5 @@ inline void notice_clear_working() {
 inline ::Error error_of(const Notice& n) {
 	return static_cast<::Error>(n.error_code);
 }
-/// @brief The l10n string carried by a notice's string_id.
-/// @param n The notice; must have a non-zero string_id.
-/// @return The decoded string.
-inline deluge::l10n::String string_of(const Notice& n) {
-	return static_cast<deluge::l10n::String>(n.string_id);
-}
 
 } // namespace deluge::base::notify

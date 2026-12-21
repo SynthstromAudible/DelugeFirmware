@@ -22,7 +22,6 @@
 #include "definitions_cxx.hpp"
 #include "hid/led/indicator_leds.h"
 #include "model/sample/sample_recorder.h"
-#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/notify.h"
 import std.compat;
@@ -116,7 +115,6 @@ void slowRoutine() {
 		}
 		// Settled, not merely terminal: an aborted recorder may still be closing its file.
 		if (recorder->settled()) {
-			indicator_leds::setLedState(IndicatorLED::RECORD, (playbackHandler.recording == RecordingMode::NORMAL));
 			finishRecording();
 		}
 	}

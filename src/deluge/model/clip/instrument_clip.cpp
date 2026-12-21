@@ -4647,10 +4647,6 @@ useAlternativeLength:
 	lengthChanged(modelStack, oldLength);
 }
 
-bool InstrumentClip::currentlyScrollableAndZoomable() {
-	return !onKeyboardScreen || (getRootUI() == &sessionView && containsAnyNotes()); // Cheating a bit!
-}
-
 // Call this after setInstrument() / setAudioInstrument(). I forget exactly where setupPatching() fits into this
 // picture... Arranger view calls that before this...
 void InstrumentClip::setupAsNewKitClipIfNecessary(ModelStackWithTimelineCounter* modelStack) {

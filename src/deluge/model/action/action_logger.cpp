@@ -605,7 +605,6 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		currentSong->project.scale.key.mode = action->modeNotes[time];
 
 		// Other stuff
-		// currentSong->modKnobMode = action->modKnobModeSongView;
 		currentSong->persistentView.affectEntire = action->affectEntireSongView;
 		currentSong->persistentView.tripletsOn = action->tripletsOn;
 		currentSong->persistentView.tripletsLevel = action->tripletsLevel;
@@ -988,21 +987,13 @@ void ActionLogger::undo() {
 	// Ok, do the actual undo.
 	if (revert(BEFORE)) {
 displayUndoMessage:
-#ifdef undoLedX
-		indicator_leds::indicateAlertOnLed(undoLedX, undoLedY);
-#else
 		deluge::base::notify::notice("Undo", deluge::base::notify::Notice::Kind::Console);
-#endif
 	}
 }
 
 void ActionLogger::redo() {
 	if (revert(AFTER)) {
-#ifdef redoLedX
-		indicator_leds::indicateAlertOnLed(redoLedX, redoLedY);
-#else
 		deluge::base::notify::notice("Redo", deluge::base::notify::Notice::Kind::Console);
-#endif
 	}
 }
 

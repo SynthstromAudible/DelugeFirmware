@@ -137,8 +137,6 @@ int32_t getLookupIndexFromValue(int32_t value, const int32_t* table, int32_t max
 class Sound;
 using StereoSample = deluge::dsp::StereoSample;
 
-char const* getSourceDisplayName(PatchSource s);
-
 char const* sourceToString(PatchSource source);
 PatchSource stringToSource(char const* string);
 char const* sourceToStringShort(PatchSource source);
