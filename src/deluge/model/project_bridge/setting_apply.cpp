@@ -47,7 +47,6 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "storage/multi_range/multi_wave_table_range.h"
-#include "util/comparison.h"
 import std.compat;
 
 namespace deluge::bridge {
@@ -205,8 +204,9 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	const auto changed = [&](Part part) { return parts.test(std::to_underlying(part)); };
 	const auto slotPart = [](Part a, int32_t s) { return static_cast<Part>(std::to_underlying(a) + s); };
 	const auto playsFiles = [](OscType type) {
-		return util::one_of(
-		    type, {OscType::InputL, OscType::InputR, OscType::InputStereo, OscType::Sample, OscType::Wavetable});
+		return std::ranges::contains(
+		    std::array{OscType::InputL, OscType::InputR, OscType::InputStereo, OscType::Sample, OscType::Wavetable},
+		    type);
 	};
 
 	// Voices stop first, as each setting's menu stops them before it changes anything.
@@ -217,8 +217,8 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		// A source that becomes a sample or a wavetable gets a ranges array of that kind: the old one is freed.
 		reshapesRanges = reshapesRanges
 		                 || (changed(slotPart(Part::SourceAType, s))
-		                     && util::one_of(deluge::instruments::classic::source_type(after, id),
-		                                     {OscType::Sample, OscType::Wavetable}));
+		                     && std::ranges::contains(std::array{OscType::Sample, OscType::Wavetable},
+		                                              deluge::instruments::classic::source_type(after, id)));
 		const deluge::instruments::classic::SamplePlayback was =
 		    deluge::instruments::classic::sample_playback(before, id);
 		const deluge::instruments::classic::SamplePlayback now =

@@ -1,5 +1,5 @@
 # Gate snapshot-primitive-tsan:
-#     the publish spine's primitives (Published<T>, SpscRing<E,N>), the audio-owned list, the retire list and the
+#     the publish spine's primitives (Publication<T>, SpscRing<E,N>), the audio-owned list, the retire list and the
 #     containers the render walks must be race-free under concurrent stress, every compile and link under
 #     ThreadSanitizer, any report fatal
 #

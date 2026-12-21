@@ -30,8 +30,9 @@ src/                      directories and CMakeLists.txt only
   base/                   deluge::base       leaf utilities, standard library only; grouped by concern
     numeric/              bits, FPU division, limits, fixed point (deluge.base.fixed_point, which the project's
                           values and the knob math use as well as dsp)
-    containers/           fixed_vector, segmented_vector
-    concurrency/          the task↔audio publishing primitives (snapshot swap, SPSC ring)
+    containers/           segmented_vector (a module); fixed_vector as it is rewritten
+    concurrency/          the task↔audio publishing primitives, all modules: the publication slot, the SPSC ring,
+                          the render's epoch and its retire list
     text/                 number and text formatting
     notify/               the model→UI dirty-set and notice queue
     alloc/                allocator (crate)
@@ -132,8 +133,8 @@ Rules inside the layers:
 |---|---|---|
 | `base/` | `deluge::base` | the contract, `panic`, `error`, `function_ref`, the sample rate, timer counts |
 | `base/numeric/` | `deluge::base::numeric` | bits, FPU division, integer limits, small tables, fixed point; `util/`'s math as it leaves |
-| `base/containers/` | `deluge::base::containers` | `fixed_vector`, `segmented_vector`; `util/container`'s lists as they leave |
-| `base/concurrency/` | `deluge::base::concurrency` | `Published<T>` and `SpscRing` (`target_architecture.md` §4.2, mechanisms 1 and 2); the retire lists as they leave |
+| `base/containers/` | `deluge::base::containers` | `segmented_vector` (a module); `fixed_vector` and `util/container`'s lists as they leave |
+| `base/concurrency/` | `deluge::base::concurrency` | modules: `publication` and `spsc_ring` (`target_architecture.md` §4.2, mechanisms 1 and 2), `snapshot_domain` and `retire_list`; the model retire queue (`src/deluge/util/model_retire_queue.h`) as it leaves |
 | `base/text/` | `deluge::base::text` | number formatting; the pure-text part of `util/`'s string helpers as it leaves |
 | `base/alloc/`, `notify/`, `log/`, `site/`, `events/` | as named | the allocator (and `memory/`'s pools as they leave), notifications, call-site logging |
 

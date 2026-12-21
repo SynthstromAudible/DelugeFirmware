@@ -7,7 +7,8 @@ integer division through the FPU (`divide.h`), integer limits as constants (`int
 tables (`small_tables.h`), `fixed_vector`, `function_ref`, `constexpr_for`, `panic`, the firmware's error codes
 (`error.h`), the sample rate, timer counts and number formatting (`string_format`); and the libraries in its
 subdirectories: `alloc/` (the allocator, a crate), `notify/` (the model→UI dirty set and notice queue), `log/` and
-`site/` (`deluge.base.log`, `deluge.base.site`: call-site logging) and `events/` (the event stream's decoder, a crate).
+`site/` (`deluge.base.log`, `deluge.base.site`: call-site logging), `concurrency/` (the task↔audio publishing
+primitives) and `events/` (the event stream's decoder, a crate).
 
 Rules:
 - Base is the bottom layer: every library may include it, and it includes no other library of this tree. Its

@@ -5,6 +5,7 @@
 ///        level command's hash as sysex carries it.
 
 import std;
+import deluge.midi.seven_bit;
 
 namespace deluge::debug {
 
@@ -13,10 +14,10 @@ namespace deluge::debug {
 /// @return its length, or 0 when it does not fit @p out.
 std::size_t drainPacket(std::span<std::uint8_t> out, std::span<const std::uint8_t> frames);
 
-/// @brief The longest message drainPacket makes from @p frames bytes: the header, a high-bits byte per group of seven,
-///        the bytes, the terminator. Compile-time only, so its division never reaches the device.
+/// @brief The longest message drainPacket makes from @p frames bytes: the header, the packed frames, the terminator.
+///        Compile-time only, so its division never reaches the device.
 consteval std::size_t drainPacketMax(std::size_t frames) {
-	return 7 + ((frames + 6) / 7) + frames + 1;
+	return 7 + midi::seven_bit::packed_size(frames) + 1;
 }
 
 /// @brief The hash a level command carries in five 7-bit bytes, low bits first.

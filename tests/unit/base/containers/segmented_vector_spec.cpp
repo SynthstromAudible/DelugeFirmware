@@ -1,11 +1,10 @@
-#include "util/segmented_vector.h"
+// deluge.base.containers.segmented_vector: the growable vector whose elements never move.
+#include <cppspec.hpp>
 
-#include <cstddef>
-#include <new>
+import std;
+import deluge.base.containers.segmented_vector;
 
-#include "cppspec.hpp"
-
-using deluge::SegmentedVector;
+using deluge::base::containers::SegmentedVector;
 
 namespace {
 /// Lifetime-counting, move-only element: proves the container constructs on
@@ -46,10 +45,48 @@ struct MinimalAlloc {
 		return false;
 	}
 };
+
+/// An element whose construction throws once `budget` reaches zero.
+struct Fragile {
+	static inline int budget = 0;
+	Fragile() {
+		if (budget-- <= 0) {
+			throw std::runtime_error{"no more"};
+		}
+	}
+};
+
+/// MinimalAlloc's shape, counting what it holds: what a container leaks stays counted.
+template <typename U>
+struct CountingAlloc {
+	using value_type = U;
+	static inline int held = 0;
+
+	CountingAlloc() = default;
+	template <typename V>
+	CountingAlloc(const CountingAlloc<V>&) noexcept {} // NOLINT: allocator rebind ctor
+
+	[[nodiscard]] U* allocate(std::size_t n) {
+		++CountingAlloc<std::byte>::held;
+		return static_cast<U*>(::operator new(n * sizeof(U)));
+	}
+	void deallocate(U* p, std::size_t /*n*/) noexcept {
+		--CountingAlloc<std::byte>::held;
+		::operator delete(p);
+	}
+
+	template <typename V>
+	bool operator==(const CountingAlloc<V>&) const noexcept {
+		return true;
+	}
+};
+
+template <class T, std::size_t N>
+concept vector_ok = requires { typename SegmentedVector<T, N>; };
 } // namespace
 
 // clang-format off
-describe segmented_vector("SegmentedVector<T, N>", $ {
+describe segmented_vector("deluge.base.containers.SegmentedVector<T, N>", $ {
 	it("default-constructs empty", _{
 		Tracked::live = 0;
 		SegmentedVector<Tracked, 4> v;
@@ -162,6 +199,26 @@ describe segmented_vector("SegmentedVector<T, N>", $ {
 			expect(Tracked::live).to_equal(3);
 		}
 		expect(Tracked::live).to_equal(0); // destructor freed the rest via MinimalAlloc too
+	});
+
+	it("frees a new segment whose first element throws", _ {
+		CountingAlloc<std::byte>::held = 0;
+		{
+			SegmentedVector<Fragile, 4, CountingAlloc> v;
+			Fragile::budget = 4;
+			v.resize(4);
+			expect([&] {
+				v.resize(5);
+				return v.size();
+			}).template to_throw<std::runtime_error>();
+			expect(v.size()).to_equal(std::size_t{4});
+		}
+		expect(CountingAlloc<std::byte>::held).to_equal(0);
+	});
+
+	it("rejects at compile time a segment size that is not a power of two", _ {
+		static_assert(!vector_ok<int, 3>);
+		static_assert(vector_ok<int, 4>);
 	});
 });
 // clang-format on

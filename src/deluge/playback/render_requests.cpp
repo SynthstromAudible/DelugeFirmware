@@ -32,10 +32,10 @@
 #include "storage/load/instrument_load.h"
 #include "storage/load/song_loader.h"
 #include "util/notify.h"
-#include "util/spsc_ring.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.base.concurrency.spsc_ring;
 
 using namespace deluge::site::literals;
 
@@ -63,7 +63,7 @@ struct RenderRequest {
 /// counted. A job can span many blocks (an
 /// AudioEngine::awaitRetired() wait, a card wait), so the ring can fill; see g_requestsOverflowed for what a dropped
 /// request becomes.
-deluge::util::SpscRing<RenderRequest, 16> g_requests;
+deluge::base::concurrency::SpscRing<RenderRequest, 16> g_requests;
 /// [render] -> [interaction] Set when a request found the queue full and was dropped. The interaction tier can no
 /// longer tell what it named, so it does the conservative part of every request: it releases the gold knobs' focus,
 /// and forgets every MIDI follow stored clip not of the current song. A song swap is never lost this way: see

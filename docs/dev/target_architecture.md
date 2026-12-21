@@ -363,7 +363,10 @@ Exactly three sanctioned mechanisms, in order of preference:
    the audio path reads a consistent version for the whole render block.
    (Spark's `ArcSwap` routing table is the reference shape; ours is an
    app-owned retire list — freed only after the audio path has moved on —
-   since there's no GC.)
+   since there's no GC. The primitive is `Publication<T, Retire>`
+   (`src/base/concurrency/publication.cppm`): the current value, a successor
+   the render takes at its moment, and the displaced value it parks for the
+   interaction tier to retire, through the engine's retire list.)
 2. **Fixed-size lock-free SPSC queues** for flows: input events upward,
    transport requests / parameter writes downward to the engine, notification
    raises (§4.3). Sized at init, allocation-free at runtime.
@@ -458,7 +461,7 @@ Stated once, applying to all seventeen libraries.
 
 - **Exceptions never cross a public library API.** Internally a library may
   use what it likes; surfaces speak `Error` (the existing enum) or
-  `Try`/expected-style returns (`util/try.h` formalized into base).
+  `std::expected` returns, checked where they arrive.
 - Unrecoverable faults go to the diagnostics sink → freeze path with flight-
   recorder dump (§4.5); they do not render UI from deep code.
 - The current mixed regime (Error returns + `exceptions.h` + scattered
