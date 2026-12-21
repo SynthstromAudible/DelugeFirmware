@@ -31,6 +31,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_creator.h"
@@ -171,7 +172,7 @@ void InstrumentClipRootHooks::focus_regained() {
 }
 
 bool InstrumentClipRootHooks::pad_taken(int32_t /*x*/, int32_t /*y*/, int32_t /*velocity*/) {
-	return isUIModeActive(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES)
+	return deluge::gui::ui::loading_gate_held()
 	       && (getCurrentUI() == &instrumentClipRootView() || deluge::storage::load::randomizeDrums.inFlight());
 }
 

@@ -299,12 +299,10 @@ public:
 		return true;
 	}
 
-	[[nodiscard]] bool loading() const override {
-		return gui::ui::ui_mode_held(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
-	}
+	[[nodiscard]] bool loading() const override { return gui::ui::loading_gate_held(); }
 
 	bool randomize(project::ClipAddress clip) override {
-		if (current_kit_clip(clip) == nullptr || gui::ui::ui_mode_is(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES)) {
+		if (current_kit_clip(clip) == nullptr || gui::ui::loading_gate_is()) {
 			return false;
 		}
 		return randomize_drum_samples() == ActionResult::DEALT_WITH;

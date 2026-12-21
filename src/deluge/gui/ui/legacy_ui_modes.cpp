@@ -6,6 +6,7 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "hid/led/indicator_leds.h"
+#include "storage/load/song_loader.h"
 
 import std.compat;
 
@@ -30,6 +31,14 @@ bool ui_mode_held(uint32_t mode) {
 
 bool ui_mode_is(uint32_t mode) {
 	return currentUIMode == mode;
+}
+
+bool loading_gate_held() {
+	return isUIModeActive(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) && !deluge::storage::load::songLoader.arm_engaged();
+}
+
+bool loading_gate_is() {
+	return currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !deluge::storage::load::songLoader.arm_engaged();
 }
 
 void end_save_load_hold() {

@@ -109,20 +109,20 @@ std::string_view SongLoader::stagedName() const {
 
 void SongLoader::loadButtonAction(bool on) {
 	// Released with every essential sample loaded: the swap the load is waiting on can be armed.
-	if (!on && armState() == ArmState::Unarmed) {
+	if (!on && arm_state() == ArmState::Unarmed) {
 		// Not armable, because the song has already swapped...
 		if (!session.armForSongSwap()) {
-			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::NewSongPlaying});
+			armChanged(ArmState::NewSongPlaying);
 		}
 		else {
-			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::Armed});
+			armChanged(ArmState::Armed);
 			displayArmedPopup();
 		}
 	}
 }
 
 void SongLoader::armedSelectEncoderAction(int8_t offset) {
-	if (armState() != ArmState::Armed) {
+	if (arm_state() != ArmState::Armed) {
 		return;
 	}
 	session.numRepeatsTilLaunch = std::clamp<int32_t>(session.numRepeatsTilLaunch + offset, 1, 9999);
@@ -208,6 +208,7 @@ void SongLoader::endLoad(SongLoadOutcome outcome) {
 	loadPhase_ = LoadPhase::NONE;
 	loadToDelete_ = nullptr;
 	performingLoad = false;
+	arm_.reset();
 
 	// The backstop for the staged song: every way a load can end passes through here, so a buffer that
 	// survived an early return is freed exactly once and the next load starts from a clear path.
@@ -428,7 +429,7 @@ void SongLoader::runPhase() {
 		// The rest of the samples arrive WHILE the user decides, ticked here a walk at a time rather than run
 		// to completion up front.
 		tickRest();
-		if (armState() == ArmState::Armed || armState() == ArmState::Unarmed) {
+		if (arm_state() == ArmState::Armed || arm_state() == ArmState::Unarmed) {
 			return;
 		}
 		runFinishSegment();
@@ -659,14 +660,14 @@ void SongLoader::runArmSegment() {
 				return;
 			}
 
-			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::Armed});
+			armChanged(ArmState::Armed);
 			displayArmedPopup();
 		}
 
 		// Otherwise, set up so that the song-swap will be armed as soon as the user releases the load button
 		else {
 			deluge::outcome::raise(OutcomeKind::SongHeld);
-			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::Unarmed});
+			armChanged(ArmState::Unarmed);
 		}
 
 		// We're now waiting, either for the user to arm, or for the arming to launch the song-swap. Get loading all the
@@ -791,13 +792,14 @@ void SongLoader::displayArmedPopup() {
 }
 
 void SongLoader::displayLoopsRemainingPopup() {
-	if (armState() == ArmState::Armed) {
+	if (arm_state() == ArmState::Armed) {
 		deluge::outcome::raise(OutcomeKind::SongWillBegin, LoopsOutcome{session.numRepeatsTilLaunch});
 	}
 }
 
-ArmState SongLoader::armState() const {
-	return swapHost_->arm_state();
+void SongLoader::armChanged(ArmState state) {
+	arm_ = state;
+	deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{state});
 }
 
 /// @brief The completion of a load the user asked for: with LASTOPENED, record the song in the settings file.

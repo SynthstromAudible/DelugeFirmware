@@ -81,7 +81,6 @@ describe engine_host_outcomes("the engine host's arms", $ {
 		currentUIMode = UI_MODE_STUTTERING;
 		still(IndicatorLED::RECORD);
 		handle(OutcomeKind::GateChanged);
-		handle(OutcomeKind::SongArmChanged);
 		handle(OutcomeKind::RecordArmChanged);
 		handle(OutcomeKind::ViewFollowUp);
 		handle(OutcomeKind::OutputTypeBlink);

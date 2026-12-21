@@ -459,7 +459,7 @@ void step() {
 	case Stage::LoadingSecond:
 		// While playing, a load that has its essential samples arms a song swap for the end of the current loop and
 		// loads the rest meanwhile; it completes only once the swap happens. The arm is the end of the load proper.
-		if (currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
+		if (songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			sb_log::info("STREAM-BENCH-ARMED ms={ms}"_f, u32((nowUs() - g.stage_start) / 1000));
 			printLoadPhases();
 			enter(Stage::AfterLoad);

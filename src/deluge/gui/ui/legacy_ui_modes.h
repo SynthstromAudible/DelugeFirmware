@@ -17,6 +17,13 @@ void set_ui_mode(uint32_t mode);
 [[nodiscard]] bool ui_mode_held(uint32_t mode);
 /// @return Whether @p mode is the only mode on: `currentUIMode == mode`.
 [[nodiscard]] bool ui_mode_is(uint32_t mode);
+/// @return Whether the essential-samples gate is on and no song swap is under way (`isUIModeActive`): the loads that
+///         close it refuse the view's buttons and pads, as `main` did. While a loaded song waits for its arm, or has
+///         swapped, `main` held another mode, so the gate does not refuse.
+[[nodiscard]] bool loading_gate_held();
+/// @return Whether the essential-samples gate is the only mode on and no song swap is under way
+///         (`currentUIMode == mode`).
+[[nodiscard]] bool loading_gate_is();
 /// @brief A held SAVE or LOAD used up: no mode left on, and the held button's LED off.
 void end_save_load_hold();
 /// @brief A held SAVE used up: no mode left on, and SAVE's LED off.

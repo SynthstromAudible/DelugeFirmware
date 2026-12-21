@@ -17,6 +17,7 @@
 
 #include "playback/mode/session.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -2285,7 +2286,7 @@ bool Session::endPlayback() {
 
 	// If we were waiting for a launch event, we've now stopped so will never reach that point in time, so we'd better
 	// swap right now.
-	if (launchEventAtSwungTickCount || currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+	if (launchEventAtSwungTickCount || songLoader.arm_state() == deluge::base::notify::ArmState::Unarmed) {
 		cancelAllLaunchScheduling();
 
 		// A song still being loaded is not swapped in: the loader swaps it in itself once it is complete.

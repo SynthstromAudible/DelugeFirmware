@@ -75,37 +75,12 @@ HostLister& nextSongLister() {
 	return lister;
 }
 
-/// @brief The song swap's arm, kept in the UI mode the playback paths also read and write.
-class UiModeSwapHost final : public storage::load::SongSwapHost {
+/// @brief What the song load reads of the buttons while its swap waits.
+class ButtonSwapHost final : public storage::load::SongSwapHost {
 public:
-	[[nodiscard]] base::notify::ArmState arm_state() const override {
-		switch (currentUIMode) {
-		case UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED:
-			return base::notify::ArmState::Unarmed;
-		case UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED:
-			return base::notify::ArmState::Armed;
-		default:
-			// The swap waits on no arm: it has happened, or no load is waiting for one.
-			return base::notify::ArmState::NewSongPlaying;
-		}
-	}
 	[[nodiscard]] bool load_held() const override { return Buttons::isButtonPressed(hid::button::LOAD); }
 	[[nodiscard]] bool tempo_held() const override { return Buttons::isButtonPressed(hid::button::TEMPO_ENC); }
 };
-
-void onArmChanged(base::notify::ArmState state) {
-	switch (state) {
-	case base::notify::ArmState::Unarmed:
-		currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED;
-		return;
-	case base::notify::ArmState::Armed:
-		currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED;
-		return;
-	case base::notify::ArmState::NewSongPlaying:
-		currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
-		return;
-	}
-}
 
 void onGateChanged(const base::notify::GateOutcome& gate) {
 	using base::notify::GateOwner;
@@ -121,8 +96,9 @@ void onGateChanged(const base::notify::GateOutcome& gate) {
 		if (gate.closed) {
 			currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		}
-		// Clear-song and song-load close the same mode: only the load's or import's own is released.
-		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
+		// Clear-song and song-load close the same mode: only the load's or import's own is released, and never the
+		// song load's while its swap is under way.
+		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !storage::load::songLoader.arm_engaged()) {
 			currentUIMode = UI_MODE_NONE;
 		}
 		return;
@@ -322,11 +298,6 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		}
 		return;
 	}
-	case OutcomeKind::SongArmChanged:
-		if (const auto* arm = base::notify::payload_of<base::notify::ArmOutcome>(outcome)) {
-			onArmChanged(arm->state);
-		}
-		return;
 	case OutcomeKind::GateChanged:
 		if (const auto* gate = base::notify::payload_of<base::notify::GateOutcome>(outcome)) {
 			onGateChanged(*gate);
@@ -466,7 +437,7 @@ void show_pattern_read(const PatternRead& read, bool preview_only) {
 
 void installEngineHost() {
 	base::notify::set_outcome_host(&handleOutcome);
-	static UiModeSwapHost swapHost;
+	static ButtonSwapHost swapHost;
 	storage::load::songLoader.setLister(nextSongLister());
 	storage::load::songLoader.setSwapHost(swapHost);
 	storage::load::instrumentLoad.setLister(walkLister());

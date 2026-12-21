@@ -79,8 +79,6 @@ describe instrument_load_outcomes("what an instrument load shows, and the gate i
 
 	it("opens only the gate it closed", _ {
 		expect(mode_after_gate(false, UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES)).to_equal(uint32_t{UI_MODE_NONE});
-		expect(mode_after_gate(false, UI_MODE_LOADING_SONG_NEW_SONG_PLAYING))
-		    .to_equal(uint32_t{UI_MODE_LOADING_SONG_NEW_SONG_PLAYING});
 	});
 });
 // clang-format on

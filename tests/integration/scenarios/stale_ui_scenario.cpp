@@ -69,6 +69,7 @@
 ///     flag or the outgoing song's auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call
 ///     made on the audio tier, the globals are compared across each render block).
 
+#include "base/notify/outcome.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -327,7 +328,7 @@ constexpr int32_t kPlantedNote = 60;
 int32_t g_madeCurrentAtLegStart = 0;
 bool g_swapWorkChecked = false;
 int32_t g_staleFollowClips = 0;
-uint32_t g_modeAfterSwap = 0;
+bool g_armedAfterSwap = false;
 bool g_animationAfterSwap = false;
 /// swap_work: whether the load's own popup was up at the first interaction-tier entry after the swap.
 bool g_loadPopupAfterSwap = false;
@@ -528,7 +529,7 @@ void stepInertRun() {
 		}
 		deliverEverything();
 		// The armed swap's loop count is the select encoder's to change, whichever UI the load took down.
-		if (!g_repeatsTried && currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
+		if (!g_repeatsTried && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_repeatsTried = true;
 			const int32_t before = session.numRepeatsTilLaunch;
 			deluge::hid::encoders::functionEncoderAt(3).applyEdges(4);
@@ -648,7 +649,7 @@ void stepEditorRun() {
 		const bool swapped = currentSong != g_songBefore;
 		(swapped ? g_postSwapSteps : g_preSwapSteps)++;
 		// swap_work: while the load waits on the armed swap, an external keyboard plays the outgoing song's synth.
-		if (!swapped && !g_externalAuditioned && currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
+		if (!swapped && !g_externalAuditioned && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_externalAuditioned = auditionFromExternalMidi(g_clipBefore->output);
 		}
 		if (getCurrentUI() == &shellHostUI) {
@@ -662,7 +663,8 @@ void stepEditorRun() {
 		if (swapped && !g_swapWorkChecked) {
 			g_swapWorkChecked = true;
 			g_staleFollowClips = staleFollowClips();
-			g_modeAfterSwap = currentUIMode;
+			g_armedAfterSwap =
+			    songLoader.arm_engaged() && songLoader.arm_state() == deluge::base::notify::ArmState::NewSongPlaying;
 			g_animationAfterSwap = g_workingRaised;
 			g_loadPopupAfterSwap = loadingPopupUp();
 			g_madeCurrentAfterSwap =
@@ -692,7 +694,7 @@ void stepEditorRun() {
 	if (g_guestOnOldSong) {
 		g_report.fail("RETIRED the menu was left open on the song the load freed");
 	}
-	const bool loadingMode = g_modeAfterSwap == UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
+	const bool loadingMode = g_armedAfterSwap;
 	printf("SU-SWAPWORK checked=%d staleFollowClips=%d loadingMode=%d animation=%d loadPopup=%d "
 	       "madeCurrent=%d externalAudition=%d outgoingAuditioning=%d\n",
 	       g_swapWorkChecked ? 1 : 0, g_staleFollowClips, loadingMode ? 1 : 0, g_animationAfterSwap ? 1 : 0,
@@ -767,7 +769,7 @@ void stepAuditionRun() {
 	if (songLoader.loadInFlight() && stackEmpty()) {
 		if (currentSong == g_songBefore) {
 			if (g_auditionChecked && !g_dropAuditioned
-			    && currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
+			    && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 				g_dropAuditioned = auditionFromExternalMidi(g_auditioned);
 			}
 		}
@@ -861,7 +863,7 @@ void stepHoldStart() {
 
 void stepHoldRelease() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
-	if (!g_unarmedSeen && currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+	if (!g_unarmedSeen && songLoader.arm_state() == deluge::base::notify::ArmState::Unarmed) {
 		g_unarmedSeen = true;
 		(void)Buttons::buttonAction(deluge::hid::button::LOAD, false);
 	}
@@ -1004,13 +1006,13 @@ void report() {
 	const int32_t followWrites = renderInteractionWrites(InteractionOwned::MidiFollowStoredClips);
 	const int32_t animationWrites = renderInteractionWrites(InteractionOwned::LoadingAnimation);
 	const int32_t loadWrites = renderInteractionWrites(InteractionOwned::InstrumentLoadNotified);
-	const int32_t modeWrites = renderInteractionWrites(InteractionOwned::UiMode);
+	const int32_t armWrites = renderInteractionWrites(InteractionOwned::SongArm);
 	const int32_t flagWrites = renderInteractionWrites(InteractionOwned::LoadSongFlag);
 	const int32_t auditionWrites = renderInteractionWrites(InteractionOwned::Auditioning);
 	deluge::playback::watchRenderInteractionWrites(false);
-	printf("SU-SWAP renderWrites midiFollow=%d animation=%d instrumentLoad=%d uiMode=%d loadFlag=%d audition=%d\n",
-	       followWrites, animationWrites, loadWrites, modeWrites, flagWrites, auditionWrites);
-	if (followWrites + animationWrites + loadWrites + modeWrites + flagWrites + auditionWrites != 0) {
+	printf("SU-SWAP renderWrites midiFollow=%d animation=%d instrumentLoad=%d songArm=%d loadFlag=%d audition=%d\n",
+	       followWrites, animationWrites, loadWrites, armWrites, flagWrites, auditionWrites);
+	if (followWrites + animationWrites + loadWrites + armWrites + flagWrites + auditionWrites != 0) {
 		g_report.fail("SWAP the render wrote state only the interaction tier writes");
 	}
 	if (!g_scriptPath.empty()) {
