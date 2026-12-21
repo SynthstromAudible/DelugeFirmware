@@ -33,6 +33,8 @@ import deluge.ui.gfx.oled.icons;
 
 #if OLED_LOG_TIMING
 #include "hid/hid_log.h"
+
+using namespace deluge::site::literals;
 #endif
 
 namespace deluge::hid::display {

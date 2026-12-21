@@ -27,7 +27,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
@@ -123,6 +122,7 @@ import std.compat;
 #include <strings.h>
 
 #include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
+#include "model/model_log.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
@@ -133,6 +133,8 @@ import deluge.ui.gfx.color;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+
+using deluge::model::model_log;
 
 using deluge::ui::gfx::Color;
 
@@ -332,7 +334,7 @@ deleteClipAndGetOut:
 				// Invariant: a live source row is always bound. Its values live only in the DOM, so an
 				// unbound source is unrecoverable — loudly flag it (beta) and skip rather than emit wrong clone data.
 				if (ALPHA_OR_BETA_VERSION) {
-					D_PRINTLN("M3 clone: source note row unbound; cannot copy its DOM record");
+					model_log::warn("clone: source note row unbound, so its DOM record isn't copied"_f);
 				}
 				continue;
 			}
@@ -636,7 +638,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 						note_take_note_added(*this, *noteRow, 0);
 					}
 					if (!thisDrum->earlyNoteStillActive) {
-						D_PRINTLN("skipping next note");
+						model_log::debug("skipping next note"_f);
 
 						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
 						// note-ons until at least tick 1 to avoid double-playing that note
@@ -2766,12 +2768,12 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 		if (docClip_ != nullptr) {
 			for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 				if (noteRows[i].docNoteRow_ == nullptr) {
-					D_PRINTLN("owner-2: unbound noteRow docNoteRow_ at save (index %d)", i);
+					model_log::debug("owner-2: unbound noteRow docNoteRow_ at save (index {})"_f, i);
 				}
 			}
 			if (std::ssize(docClip_->note_rows) != std::ssize(noteRows)) {
-				D_PRINTLN("owner-2: DocNoteRow pool size %d != live noteRow count %d at save",
-				          (int32_t)std::ssize(docClip_->note_rows), (int32_t)std::ssize(noteRows));
+				model_log::debug("owner-2: DocNoteRow pool size {} != live noteRow count {} at save"_f,
+				                 (int32_t)std::ssize(docClip_->note_rows), (int32_t)std::ssize(noteRows));
 			}
 		}
 #endif
@@ -2886,7 +2888,6 @@ someError:
 	int32_t readAutomationUpToPos = loopLength() > 0 ? loopLength() : kMaxSequenceLength;
 
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		// D_PRINTLN(tagName); delayMS(30);
 
 		int32_t temp;
 

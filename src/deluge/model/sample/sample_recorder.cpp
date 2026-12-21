@@ -24,7 +24,6 @@
 #include "dsp/float/dynamics/level_detector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/stream.hpp"
 #include "libdeluge/channel.h"
@@ -42,6 +41,7 @@
 #include "model/sample/recorder_finalize_policy.h"
 #include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
+#include "model/sample/sample_log.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
@@ -58,6 +58,8 @@ import deluge.dsp.core;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
+
+using deluge::sample::sample_log;
 
 static_assert(std::atomic<int32_t>::is_always_lock_free,
               "recorder hand-off relies on a lock-free atomic index on this target");
@@ -77,7 +79,7 @@ void noteRecorderIo() {
 } // namespace
 
 SampleRecorder::~SampleRecorder() {
-	D_PRINTLN("~SampleRecorder()");
+	sample_log::debug("~SampleRecorder()"_f);
 	deluge_peaks_take_drop(takePeaks_);
 	if (file) {
 		// The stream's destructor closes it synchronously. A recorder freed with its file still open skipped
@@ -365,10 +367,10 @@ void SampleRecorder::setRecordingThreshold(RecorderConfig config) {
 	pendingLevels_.clear();
 
 	if (config.neverUseThreshold) {
-		D_PRINTLN("ignoring threshold");
+		sample_log::debug("ignoring threshold"_f);
 	}
 	else {
-		D_PRINTLN("following settings");
+		sample_log::debug("following settings"_f);
 	}
 	// don't use threshold recording if we're resampling internal input
 	if (config.neverUseThreshold || currentSong->thresholdRecordingMode == ThresholdRecordingMode::OFF
@@ -596,7 +598,7 @@ void SampleRecorder::finalizePrologueOnce() {
 		return;
 	}
 	finalizePrologueDone_ = true;
-	D_PRINTLN("finalizing");
+	sample_log::debug("finalizing"_f);
 
 	// In the very rare case where we've already got between 1 and 5 bytes overhanging the end of our current cluster,
 	// we need to allocate a new one right now
@@ -670,18 +672,18 @@ void SampleRecorder::finalizeDecide() {
 		else {
 			// If R is really quiet or is nearly identical to L, delete R
 			if (inputHasNoRightChannel() || recordSumLMinusR < (recordSumL >> 6)) {
-				D_PRINTLN("removing right channel");
+				sample_log::debug("removing right channel"_f);
 				action = MonitoringAction::REMOVE_RIGHT_CHANNEL;
 			}
 
 			// Or, if R is the differential signal of L, do that
 			else if (AudioEngine::isCodecInput(mode) && AudioEngine::lineInPluggedIn && inputLooksDifferential()) {
-				D_PRINTLN("subtracting right channel");
+				sample_log::debug("subtracting right channel"_f);
 				action = MonitoringAction::SUBTRACT_RIGHT_CHANNEL;
 			}
 
 			else {
-				D_PRINTLN("keeping right channel");
+				sample_log::debug("keeping right channel"_f);
 				action = MonitoringAction::NONE;
 			}
 		}
@@ -929,7 +931,7 @@ bool SampleRecorder::advanceAbort() {
 		if (unlinked || folderID == AudioRecordingFolder::CLIPS) {
 			if (audioFileManager.highestUsedAudioRecordingNumber[util::to_underlying(folderID)] == audioFileNumber) {
 				audioFileManager.highestUsedAudioRecordingNumber[util::to_underlying(folderID)]--;
-				D_PRINTLN("ticked file counter backwards");
+				sample_log::debug("ticked file counter backwards"_f);
 			}
 		}
 		filePathCreated.clear();
@@ -1834,7 +1836,7 @@ Error SampleRecorder::createNextCluster() {
 
 	// If couldn't allocate a buffer (would normally only happen if no SD card present so recording only to RAM)
 	if (!newBuffer) {
-		D_PRINTLN("SampleRecorder::createNextCluster() fail");
+		sample_log::warn("SampleRecorder::createNextCluster() fail"_f);
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -1919,7 +1921,7 @@ doFinishCapturing:
 					goto doFinishCapturing;
 				}
 				else if (error != Error::NONE) { // RAM error
-					D_PRINTLN("couldn't allocate RAM");
+					sample_log::warn("couldn't allocate RAM"_f);
 					abort();
 					return;
 				}
@@ -2116,7 +2118,7 @@ void SampleRecorder::endSyncedRecording(int32_t buttonLatencyForTempolessRecordi
 		    numSamplesExtraToCaptureAtEndSyncingWise - buttonLatencyForTempolessRecording;
 		int32_t numMoreSamplesToCapture = numMoreSamplesTilEndLoopPoint;
 
-		D_PRINTLN("buttonLatencyForTempolessRecording:  %d", buttonLatencyForTempolessRecording);
+		sample_log::debug("buttonLatencyForTempolessRecording:  {}"_f, buttonLatencyForTempolessRecording);
 
 		if (recordingExtraMargins) {
 			numMoreSamplesToCapture += kAudioClipMarginSizePostEnd; // Means we also have an audioClip
@@ -2129,7 +2131,7 @@ void SampleRecorder::endSyncedRecording(int32_t buttonLatencyForTempolessRecordi
 		if (numMoreSamplesToCapture <= 0) {
 			if (numMoreSamplesToCapture < 0) {
 				capturedTooMuch = true;
-				D_PRINTLN("captured too much.");
+				sample_log::debug("captured too much."_f);
 			}
 			finishCapturing();
 		}

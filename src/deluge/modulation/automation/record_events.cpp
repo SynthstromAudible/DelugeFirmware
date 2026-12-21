@@ -18,10 +18,10 @@
 #include "modulation/automation/record_events.h"
 
 #include "definitions.h"
-#include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/snapshot/param_snapshot.h"
@@ -40,6 +40,9 @@
 #include "project/version_capture.h"
 #include "util/spsc_ring.h"
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::modulation {
 
@@ -98,7 +101,7 @@ void reserveForRecordedWrite(project::ParamNodeVector& nodes) {
 	if (nodes.capacity() < nodes.size() + room) {
 		// Grown by at least its size, so a run of writes copies the nodes a logarithmic number of times.
 		if (!nodes.reserveExtra(static_cast<int32_t>(std::max(room, nodes.size())))) {
-			D_PRINTLN("no room reserved for a recorded write: the render grows the lane");
+			model_log::debug("no room reserved for a recorded write: the render grows the lane"_f);
 		}
 	}
 }

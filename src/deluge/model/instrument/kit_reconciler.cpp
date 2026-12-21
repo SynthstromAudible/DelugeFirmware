@@ -27,7 +27,6 @@
 #include "io/midi/mapping_index_stale.h"
 #include "model/project_bridge/topology_bridge.h"
 
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -35,6 +34,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/instrument/drum_build.h"
 #include "model/instrument/kit.h"
+#include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -47,6 +47,9 @@
 #include "project/topology/topology.h"
 
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::model::model_log;
 
 namespace deluge::model {
 
@@ -327,8 +330,8 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 		}
 		else {
 			// The row plays no drum; the next record write tries again
-			D_PRINTLN("reconcile_kit: no drum for kit row %u (error %d)", std::to_underlying(row.id),
-			          static_cast<int>(built.error()));
+			model_log::warn("reconcile_kit: no drum for kit row {} (error {})"_f, std::to_underlying(row.id),
+			                static_cast<int>(built.error()));
 		}
 		if (drum != nullptr) {
 			drum->kit = &kit;

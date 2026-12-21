@@ -1,7 +1,6 @@
 #include "model/edits/arp_setting_for.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "model/song/song.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/setting.h"
@@ -12,6 +11,7 @@
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/model_log.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/clip_iterators.h"
@@ -21,13 +21,17 @@
 
 import std.compat;
 
+using namespace deluge::log::literals;
+using deluge::model::model_log;
+
 namespace deluge::edits {
 
 using deluge::project::SettingGroupId;
 
 void clipArpSettingFor(::InstrumentClip& clip, std::string_view path, serialization::Value value) {
 	if (currentSong == nullptr) {
-		D_PRINTLN("setting refused, no song: %.*s", static_cast<int>(path.size()), path.data());
+		model_log::info("setting refused, no song: {}"_f,
+		                std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
 		return;
 	}
 	if (const std::optional<deluge::project::ClipAddress> address = deluge::bridge::clipAddressOf(clip, *currentSong)) {
@@ -40,13 +44,17 @@ void clipArpSettingFor(::InstrumentClip& clip, std::string_view path, serializat
 		return;
 	}
 	if (deluge::bridge::applyArpSetting(clip.arpSettings, {.clip = &clip}, *currentSong, path, value) != Error::NONE) {
-		D_PRINTLN("setting refused: %.*s = %s", static_cast<int>(path.size()), path.data(), value.str().c_str());
+		model_log::info("setting refused: {} = {}"_f,
+		                deluge::site::capped<40>(
+		                    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
+		                deluge::site::capped<40>(value.str().c_str()));
 	}
 }
 
 void laneArpSettingFor(::Drum& drum, std::string_view path, serialization::Value value) {
 	if (currentSong == nullptr) {
-		D_PRINTLN("setting refused, no song: %.*s", static_cast<int>(path.size()), path.data());
+		model_log::info("setting refused, no song: {}"_f,
+		                std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
 		return;
 	}
 	if (const std::optional<deluge::project::LaneAddress> lane = deluge::bridge::laneAddressOf(drum, *currentSong)) {
@@ -63,13 +71,17 @@ void laneArpSettingFor(::Drum& drum, std::string_view path, serialization::Value
 	}
 	if (deluge::bridge::applyArpSetting(drum.arpSettings, {.drum = &drum, .kit = drum.kit}, *currentSong, path, value)
 	    != Error::NONE) {
-		D_PRINTLN("setting refused: %.*s = %s", static_cast<int>(path.size()), path.data(), value.str().c_str());
+		model_log::info("setting refused: {} = {}"_f,
+		                deluge::site::capped<40>(
+		                    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
+		                deluge::site::capped<40>(value.str().c_str()));
 	}
 }
 
 void arpSettingFor(::ArpeggiatorSettings& arp, std::string_view path, serialization::Value value) {
 	if (currentSong == nullptr) {
-		D_PRINTLN("setting refused, no song: %.*s", static_cast<int>(path.size()), path.data());
+		model_log::info("setting refused, no song: {}"_f,
+		                std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
 		return;
 	}
 	for (::Clip* clip : AllClips::everywhere(currentSong)) {
@@ -94,7 +106,10 @@ void arpSettingFor(::ArpeggiatorSettings& arp, std::string_view path, serializat
 	// An arp no clip or kit row of the song holds takes the value on its own, with no owner to silence.
 	if (!settingRefused(SettingGroupId::CLIP_ARP, path, value)
 	    && deluge::bridge::applyArpSetting(arp, {}, *currentSong, path, value) != Error::NONE) {
-		D_PRINTLN("setting refused: %.*s = %s", static_cast<int>(path.size()), path.data(), value.str().c_str());
+		model_log::info("setting refused: {} = {}"_f,
+		                deluge::site::capped<40>(
+		                    std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))}),
+		                deluge::site::capped<40>(value.str().c_str()));
 	}
 }
 

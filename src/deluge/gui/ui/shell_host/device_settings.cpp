@@ -10,7 +10,6 @@
 #include "hid/display/screensaver.h"
 #include "hid/led/pad_leds.h"
 #include "instruments/classic/cables.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
@@ -32,11 +31,15 @@
 #include "util/value_scaling.h"
 
 #include "board_config.h"
+#include "gui/ui_log.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 import std.compat;
 
 import deluge.music.core;
+
+using namespace deluge::log::literals;
+using deluge::gui::ui_log;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -821,7 +824,8 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 				return std::move(*value);
 			}
 		}
-		D_PRINTLN("device setting %.*s has no home", static_cast<int>(row.path.size()), row.path.data());
+		ui_log::debug("device setting {} has no home"_f,
+		              std::string_view{row.path.data(), static_cast<std::size_t>(static_cast<int>(row.path.size()))});
 		return Value::make_integer(row.default_value);
 	}
 
@@ -835,7 +839,8 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 			}
 		}
 		// A row this host keeps nowhere: refused rather than dropped, so the write is seen not to have happened.
-		D_PRINTLN("device setting %.*s has no home", static_cast<int>(path.size()), path.data());
+		ui_log::debug("device setting {} has no home"_f,
+		              std::string_view{path.data(), static_cast<std::size_t>(static_cast<int>(path.size()))});
 		return DeviceWrite::REFUSED;
 	}
 };

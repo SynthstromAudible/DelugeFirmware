@@ -15,7 +15,6 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -80,6 +79,7 @@
 
 #include "base/error.h"
 #include "effects/state.h"
+#include "gui/ui_log.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
@@ -98,6 +98,9 @@
 #include "ui/scenes/bind/target.h"
 #include <etl/string.h>
 import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::gui::ui_log;
 
 // The input a new audio track starts on: unsaved song state (`model/song/song.cpp`), set by the audio-source menu.
 extern AudioInputChannel defaultAudioOutputInputChannel;
@@ -256,7 +259,7 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	    deluge::ui::scenes::bind::param_address(request.target, request.where);
 	if (!address) {
 		refusals_++;
-		D_PRINTLN("menu write refused: param %u has no owner", static_cast<unsigned>(request.target.param.value));
+		ui_log::info("menu write refused: param {} has no owner"_f, static_cast<unsigned>(request.target.param.value));
 		return;
 	}
 	const Addresses& where = request.where;
@@ -270,7 +273,7 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	        : deluge::model::control_write(*currentSong, write, {});
 	if (error != Error::NONE) {
 		refusals_++;
-		D_PRINTLN("menu write refused: param %u", static_cast<unsigned>(address->id.value));
+		ui_log::info("menu write refused: param {}"_f, static_cast<unsigned>(address->id.value));
 		return;
 	}
 	// MIDI follow's feedback for the param written, as legacy's param items send it after every write.
@@ -285,7 +288,8 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 	    deluge::ui::scenes::bind::param_address(request.target, request.where);
 	if (!address) {
 		refusals_++;
-		D_PRINTLN("menu write refused: cable %x has no owner", static_cast<unsigned>(request.target.param.value));
+		ui_log::info("menu write refused: cable {:x} has no owner"_f,
+		             static_cast<unsigned>(request.target.param.value));
 		return;
 	}
 	const instruments::classic::Polarity polarity = request.polarity;
@@ -488,8 +492,9 @@ void HostEditSink::apply(const WriteRequest& request) {
 	    deluge::ui::scenes::bind::setting_address(request.target, request.where);
 	if (kind == Kind::MODEL && !model) {
 		refusals_++;
-		D_PRINTLN("menu write refused: %.*s has no owner", static_cast<int>(request.target.path.size()),
-		          request.target.path.data());
+		ui_log::info("menu write refused: {} has no owner"_f,
+		             std::string_view{request.target.path.data(),
+		                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
 		return;
 	}
 	const std::span<const plugin::SettingInfo> table = model                  ? project::table_of(model->group)
@@ -500,8 +505,10 @@ void HostEditSink::apply(const WriteRequest& request) {
 	const auto stored = row != nullptr ? plugin::from_menu(*row, request.menu_value) : std::nullopt;
 	if (!stored) {
 		refusals_++;
-		D_PRINTLN("menu write refused: %.*s menu %d", static_cast<int>(request.target.path.size()),
-		          request.target.path.data(), static_cast<int>(request.menu_value));
+		ui_log::info("menu write refused: {} menu {}"_f,
+		             std::string_view{request.target.path.data(),
+		                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))},
+		             static_cast<int>(request.menu_value));
 		return;
 	}
 	// A run of writes of this setting, here: one undo step
@@ -515,15 +522,19 @@ void HostEditSink::apply(const WriteRequest& request) {
 			const std::optional<serialization::Value> file = value_of(on, value);
 			if (!file) {
 				refusals_++;
-				D_PRINTLN("menu write refused: %.*s has no word for %d", static_cast<int>(on.path.size()),
-				          on.path.data(), static_cast<int>(value));
+				ui_log::info(
+				    "menu write refused: {} has no word for {}"_f,
+				    std::string_view{on.path.data(), static_cast<std::size_t>(static_cast<int>(on.path.size()))},
+				    static_cast<int>(value));
 				return;
 			}
 			auto edit = edit_for(std::string(on.path), *file);
 			if (setting_apply(ctx, edit, run) != Error::NONE) {
 				refusals_++;
-				D_PRINTLN("menu write refused: %.*s = %d", static_cast<int>(on.path.size()), on.path.data(),
-				          static_cast<int>(value));
+				ui_log::info(
+				    "menu write refused: {} = {}"_f,
+				    std::string_view{on.path.data(), static_cast<std::size_t>(static_cast<int>(on.path.size()))},
+				    static_cast<int>(value));
 			}
 		};
 		commit(*row, stored->first);
@@ -552,8 +563,8 @@ void HostEditSink::apply(const WriteRequest& request) {
 		if (drum != nullptr && drum->type == DrumType::SOUND
 		    && !control_facts().allows_note_tails({project::SlotAddress::Kind::DRUM, lane.drum_id}, std::nullopt)) {
 			refusals_++;
-			D_PRINTLN("menu write refused: kit row %u cannot hold note tails for its kit's arp",
-			          static_cast<unsigned>(lane.drum_id));
+			ui_log::info("menu write refused: kit row {} cannot hold note tails for its kit's arp"_f,
+			             static_cast<unsigned>(lane.drum_id));
 			return;
 		}
 	}
@@ -601,8 +612,9 @@ void HostEditSink::apply(const WriteRequest& request) {
 	const auto apply_to = [&](project::SlotAddress slot) {
 		if (bridge::soundAt(*currentSong, slot) == nullptr) {
 			refusals_++;
-			D_PRINTLN("menu write refused: no sound at the slot for %.*s", static_cast<int>(request.target.path.size()),
-			          request.target.path.data());
+			ui_log::info("menu write refused: no sound at the slot for {}"_f,
+			             std::string_view{request.target.path.data(),
+			                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
 			return;
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
@@ -615,9 +627,10 @@ void HostEditSink::apply(const WriteRequest& request) {
 		Kit* kit = bridge::kitAt(*currentSong, *request.where.kit_output);
 		if (kit == nullptr) {
 			refusals_++;
-			D_PRINTLN("menu write refused: no kit with id %u for %.*s",
-			          static_cast<unsigned>(*request.where.kit_output), static_cast<int>(request.target.path.size()),
-			          request.target.path.data());
+			ui_log::info("menu write refused: no kit with id {} for {}"_f,
+			             static_cast<unsigned>(*request.where.kit_output),
+			             std::string_view{request.target.path.data(),
+			                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
 			return;
 		}
 		if (silences_kit_arp(request.target, *row, stored->first) && has_sound_drum(*kit)) {
@@ -644,8 +657,9 @@ void HostEditSink::apply(const WriteRequest& request) {
 		return;
 	}
 	refusals_++;
-	D_PRINTLN("menu write refused: %.*s has no slot or chain", static_cast<int>(request.target.path.size()),
-	          request.target.path.data());
+	ui_log::info("menu write refused: {} has no slot or chain"_f,
+	             std::string_view{request.target.path.data(),
+	                              static_cast<std::size_t>(static_cast<int>(request.target.path.size()))});
 }
 
 bool HostEditSink::knob_mode(project::KnobModeOwner owner, uint8_t mode) {

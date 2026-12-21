@@ -34,7 +34,6 @@
 #include "extern.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
-#include "io/debug/log.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/usb/usb_audio.h"
@@ -128,9 +127,12 @@ using namespace deluge::site::literals;
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "processing/audio_log.h"
 #include "processing/engines/render_domain.h"
 #include "util/model_retire_queue.h"
 import deluge.dsp.core;
+
+using deluge::audio::audio_log;
 
 namespace params = deluge::modulation::params;
 
@@ -864,7 +866,7 @@ void cullVoices(bool bypassed) {
 		return; // the render fits its period: no cull, and no need to count the voices
 	}
 	if (bypassed) {
-		D_PRINTLN("numSamples %d", voiceBudget.last_samples());
+		audio_log::debug("numSamples {}"_f, voiceBudget.last_samples());
 		logAction("skipped cull");
 		return;
 	}
@@ -934,7 +936,7 @@ inline void setDireness() {
 				cpuDireness = 0;
 			}
 			else {
-				D_PRINTLN("direness:  %d", cpuDireness);
+				audio_log::debug("direness:  {}"_f, cpuDireness);
 			}
 		}
 	}
@@ -1099,8 +1101,8 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 		static double lastWarnTime = 0.;
 		static uint32_t suppressedWarnings = 0;
 		if (current_time - lastWarnTime >= 1.0) {
-			D_PRINTLN("Audio routine latency high: %.3fms frames=%d (+%d more in the last second)",
-			          (current_time - last_call_time) * 1000., (int)frames, (int)suppressedWarnings);
+			audio_log::debug("Audio routine latency high: {}ms frames={} (+{} more in the last second)"_f,
+			                 (current_time - last_call_time) * 1000., (int)frames, (int)suppressedWarnings);
 			lastWarnTime = current_time;
 			suppressedWarnings = 0;
 		}
@@ -1210,19 +1212,19 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 				DelugeResourceStats st{};
 				deluge_resource_stats(mgr, &st);
 				if (st.queue_wait_samples != 0u || st.loader_depth_polls != 0u) {
-					D_PRINTLN("loader wait: n %d mean %d max %d | fill: n %d mean %d max %d (frames)",
-					          (int32_t)st.queue_wait_samples,
-					          (int32_t)(st.queue_wait_samples != 0u ? st.queue_wait_total / st.queue_wait_samples : 0u),
-					          (int32_t)st.queue_wait_max, (int32_t)st.fill_samples,
-					          (int32_t)(st.fill_samples != 0u ? st.fill_total / st.fill_samples : 0u),
-					          (int32_t)st.fill_max);
-					D_PRINTLN("loader depth: polls %d mean_x100 %d max %d | scans: resident %d/%d ptr %d/%d",
-					          (int32_t)st.loader_depth_polls,
-					          (int32_t)(st.loader_depth_polls != 0u
-					                        ? (st.loader_depth_total * 100u) / st.loader_depth_polls
-											: 0u),
-					          (int32_t)st.loader_depth_max, (int32_t)st.scan_resident_calls,
-					          (int32_t)st.scan_resident_slots, (int32_t)st.scan_ptr_calls, (int32_t)st.scan_ptr_slots);
+					audio_log::debug(
+					    "loader wait: n {} mean {} max {} | fill: n {} mean {} max {} (frames)"_f,
+					    (int32_t)st.queue_wait_samples,
+					    (int32_t)(st.queue_wait_samples != 0u ? st.queue_wait_total / st.queue_wait_samples : 0u),
+					    (int32_t)st.queue_wait_max, (int32_t)st.fill_samples,
+					    (int32_t)(st.fill_samples != 0u ? st.fill_total / st.fill_samples : 0u), (int32_t)st.fill_max);
+					audio_log::debug(
+					    "loader depth: polls {} mean_x100 {} max {} | scans: resident {}/{} ptr {}/{}"_f,
+					    (int32_t)st.loader_depth_polls,
+					    (int32_t)(st.loader_depth_polls != 0u ? (st.loader_depth_total * 100u) / st.loader_depth_polls
+						                                      : 0u),
+					    (int32_t)st.loader_depth_max, (int32_t)st.scan_resident_calls, (int32_t)st.scan_resident_slots,
+					    (int32_t)st.scan_ptr_calls, (int32_t)st.scan_ptr_slots);
 				}
 				deluge_resource_stats_reset(mgr); // per-interval, not cumulative (see above)
 			}
@@ -2037,14 +2039,14 @@ void dumpAudioLog() {
 	uint32_t timePassedUSA = (uint32_t)((currentTime - lastRoutineTime) * 1e6);
 	if (timePassedUSA > (2500)) {
 
-		D_PRINTLN("Audio log dump");
+		audio_log::debug("Audio log dump"_f);
 		for (int32_t i = 0; i < numAudioLogItems; i++) {
 			uint32_t timePassedUS = (uint32_t)((audioLogTimes[i] - lastRoutineTime) * 1e6);
-			logDebug(kDebugPrintModeNewlined, audioLogFiles[i], audioLogLines[i], 256, "\t %d us:  %s", timePassedUS,
-			         audioLogStrings[i]);
+			audio_log::debug("\t {} us: {} ({}:{})"_f, timePassedUS, deluge::site::capped<48>(audioLogStrings[i]),
+			                 deluge::site::capped<48>(audioLogFiles[i]), audioLogLines[i]);
 		}
 
-		D_PRINTLN("%d: end", timePassedUSA);
+		audio_log::debug("{}: end"_f, timePassedUSA);
 	}
 	lastRoutineTime = getSystemTime();
 	numAudioLogItems = 0;
@@ -2273,7 +2275,7 @@ void doRecorderCardRoutines() {
 
 		// If complete, discard it
 		if (recorder->status == RecorderStatus::AWAITING_DELETION) {
-			D_PRINTLN("deleting recorder");
+			audio_log::debug("deleting recorder"_f);
 			*prevPointer = recorder->next;
 			recorder->~SampleRecorder();
 			delugeDealloc(recorder);
@@ -2386,12 +2388,12 @@ errorAfterAllocation:
 
 	if (mode == AudioInputChannel::SPECIFIC_OUTPUT) {
 		if (!outputRecordingFrom) {
-			D_PRINTLN("Specific output recorder with no output provided");
+			audio_log::debug("Specific output recorder with no output provided"_f);
 			goto errorAfterAllocation;
 		}
 		bool success = outputRecordingFrom->addRecorder(newRecorder);
 		if (!success) {
-			D_PRINTLN("Tried to attach to an occupied output");
+			audio_log::debug("Tried to attach to an occupied output"_f);
 			goto errorAfterAllocation;
 		}
 	}
