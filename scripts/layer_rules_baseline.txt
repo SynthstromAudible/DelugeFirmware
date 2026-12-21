@@ -57,7 +57,6 @@ src/deluge/hid/led/pad_leds.cpp	notices-outside-ui	2
 src/deluge/io/midi/midi_engine.cpp	interaction-model-stacks	2
 src/deluge/io/midi/midi_engine.cpp	notices-outside-ui	1
 src/deluge/io/midi/midi_follow.cpp	interaction-model-stacks	21
-src/deluge/io/midi/midi_follow.cpp	model-calls-ui	2
 src/deluge/io/midi/midi_follow.cpp	no-param-kind-outside-runtime	3
 src/deluge/io/midi/midi_follow.cpp	notices-outside-ui	1
 src/deluge/io/midi/midi_follow.h	interaction-model-stacks	17
@@ -252,7 +251,7 @@ src/deluge/modulation/patch/patch_cable_set.cpp	no-new-model-stack-in-params	12
 src/deluge/modulation/patch/patch_cable_set.h	no-new-model-stack-in-params	10
 src/deluge/playback/mode/arrangement.cpp	notices-outside-ui	1
 src/deluge/playback/mode/session.cpp	model-calls-ui	3
-src/deluge/playback/playback_handler.cpp	model-calls-ui	18
+src/deluge/playback/playback_handler.cpp	model-calls-ui	8
 src/deluge/playback/playback_handler.cpp	notices-outside-ui	11
 src/deluge/playback/render_requests.cpp	notices-outside-ui	1
 src/deluge/processing/engines/audio_engine.cpp	notices-outside-ui	2

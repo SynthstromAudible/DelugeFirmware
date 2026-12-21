@@ -55,6 +55,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/while_recording.h"
 #include "storage/document_format.h"
 #include "storage/save/document_jobs.h"
 #include "storage/storage_manager.h"
@@ -111,7 +112,8 @@ int32_t a_step_off(int32_t baseline) {
 Error set_lpf(Song& song, const project::OwnerId& owner, const Clip* clip, int32_t value) {
 	const project::ParamAddress address{
 	    .owner = owner, .space = project::ParamSpace::ENGINE, .id = ip::kLpfFrequency, .clip_id = clip->id()};
-	deluge::edits::SetParamValue turn{address, value, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue turn{address, value, deluge::project::WhileRecording::Record,
+	                                  0,       0,     deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::Context ctx{song, song.project};
 	return deluge::edits::apply(ctx, turn);
 }

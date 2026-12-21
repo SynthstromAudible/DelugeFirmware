@@ -97,6 +97,7 @@
 #include "project/midi_settings.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
@@ -3397,6 +3398,11 @@ void set_ui_receivers(UiReceivers* receivers) {
 
 UiReceivers* ui_receivers() {
 	return installed_ui_receivers;
+}
+
+project::WhileRecording midi_while_recording() {
+	return installed_ui_receivers != nullptr ? installed_ui_receivers->while_recording()
+	                                         : project::WhileRecording::Record;
 }
 } // namespace deluge::control
 

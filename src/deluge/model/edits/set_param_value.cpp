@@ -224,7 +224,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 	}
 
 	// A scalar write while recording automation, and a lane not yet in the project tree: the engine's own setter.
-	automation::set_value_possibly_for_region(lane, newValue_, pos_, length_, interpolation_,
+	automation::set_value_possibly_for_region(lane, newValue_, pos_, length_, interpolation_, whileRecording_,
 	                                          mayDeleteNodesInLinearRun_);
 	settleCableDepth(lane);
 	return Error::NONE;

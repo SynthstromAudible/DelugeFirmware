@@ -44,6 +44,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "serialization/value.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
@@ -73,6 +74,7 @@ void setUpSoundParam(ModelStackWithThreeMainThings& owner, int32_t param, int32_
 	deluge::edits::SetParamValue edit{
 	    deluge::project::ParamAddress::of(sound->owner, deluge::project::engine_target(param), sound->clip_id),
 	    value,
+	    deluge::project::WhileRecording::Record, // a setup write records nothing
 	    0,
 	    0,
 	    deluge::edits::SetParamValue::Resolve::EXACT,
@@ -87,6 +89,7 @@ void setUpLane(const deluge::bridge::LaneTarget& lane, int32_t value) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::SetParamValue edit{*address,
 		                                  value,
+		                                  deluge::project::WhileRecording::Record, // a setup write records nothing
 		                                  0,
 		                                  0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT,

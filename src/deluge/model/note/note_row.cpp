@@ -71,6 +71,7 @@
 #include "project/param_address.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
@@ -3796,7 +3797,8 @@ needToDoIt:
 
 // Returns whether success.
 bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack, int32_t newValueBig,
-                                              int32_t expressionDimension, bool forDrum) {
+                                              int32_t expressionDimension, bool forDrum,
+                                              deluge::project::WhileRecording whileRecording) {
 
 	uint32_t livePos = modelStack->getLivePos();
 	if (livePos < ignoreNoteOnsBefore_) {
@@ -3833,7 +3835,8 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 		if (const std::optional<deluge::project::ParamAddress> address =
 		        deluge::edits::addressFor(*modelStackWithAutoParam)) {
 			deluge::edits::Context editCtx{*currentSong, currentSong->project};
-			deluge::edits::RecordExpressionValue edit{*address, newValueBig, static_cast<int32_t>(livePos), doMPEMode};
+			deluge::edits::RecordExpressionValue edit{*address, newValueBig, static_cast<int32_t>(livePos), doMPEMode,
+			                                          whileRecording};
 			deluge::edits::apply(editCtx, edit);
 		}
 	}

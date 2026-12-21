@@ -6,6 +6,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/dx7/algorithms.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
@@ -54,7 +55,8 @@ public:
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack =
 		    setupModelStackWithSong(memory, currentSong)->addTimelineCounter(getCurrentClip());
-		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, static_cast<int32_t>(value), stack);
+		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, static_cast<int32_t>(value), stack,
+		                                                         deluge::gui::ui::userWriteWhileRecording());
 	}
 
 	[[nodiscard]] DxColumnFacts dx() const override {

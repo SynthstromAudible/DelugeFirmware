@@ -54,6 +54,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/song.h"
+#include "project/while_recording.h"
 #include "synth/modulation/cable.h"
 #include "util/notify.h"
 
@@ -204,22 +205,23 @@ std::optional<Error> write_clip_value(::Song& song, const project::ParamAddress&
 }
 
 /// The lane edit each source makes outside Track Link, as its path made it before control_write.
-Error write_lane(::Song& song, const ControlWrite& write, const ControlContext& context) {
+Error write_lane(::Song& song, const ControlWrite& write, const ControlContext& context,
+                 project::WhileRecording while_recording) {
 	using Resolve = edits::SetParamValue::Resolve;
 	edits::Context ctx{song, song.project};
 	const int32_t value = narrowed(write.value);
 	switch (write.source) {
 	case ControlSource::CableMenu: {
 		edits::SetPatchCable edit{write.address, value,
-		                          write.polarity.value_or(instruments::classic::Polarity::Bipolar)};
+		                          write.polarity.value_or(instruments::classic::Polarity::Bipolar), while_recording};
 		return edits::apply(ctx, edit);
 	}
 	case ControlSource::Menu: {
-		edits::SetParamValue edit{write.address, value};
+		edits::SetParamValue edit{write.address, value, while_recording};
 		return edits::apply(ctx, edit);
 	}
 	case ControlSource::Performance: {
-		edits::SetParamValue edit{write.address, value, context.region_pos, context.region_length};
+		edits::SetParamValue edit{write.address, value, while_recording, context.region_pos, context.region_length};
 		return edits::apply(ctx, edit);
 	}
 	case ControlSource::Knob:
@@ -227,8 +229,9 @@ Error write_lane(::Song& song, const ControlWrite& write, const ControlContext& 
 	case ControlSource::Learned:
 	case ControlSource::Follow: {
 		const bool learned = write.source == ControlSource::Learned || write.source == ControlSource::Follow;
-		edits::SetParamValue edit{write.address, value, context.region_pos, context.region_length,
-		                          learned ? Resolve::LEARNED : Resolve::WRITE};
+		edits::SetParamValue edit{write.address,         value,
+		                          while_recording,       context.region_pos,
+		                          context.region_length, learned ? Resolve::LEARNED : Resolve::WRITE};
 		return edits::apply(ctx, edit);
 	}
 	}
@@ -272,7 +275,8 @@ int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, i
 
 } // namespace
 
-Error control_write(::Song& song, const ControlWrite& write, const ControlContext& context) {
+Error control_write(::Song& song, const ControlWrite& write, const ControlContext& context,
+                    project::WhileRecording while_recording) {
 	// Under Track Link the control moves its track's baseline, every clip following
 	if (const std::optional<project::BaselineAddress> baseline = linked_baseline(song, write, context)) {
 		const Error error = noticed(write_baseline(song, *baseline, write.value,
@@ -298,12 +302,12 @@ Error control_write(::Song& song, const ControlWrite& write, const ControlContex
 		}
 	}
 	// A route the set has no slot for says so, as under Track Link (#5425's displayError of the refusal)
-	const Error error = write_lane(song, write, context);
+	const Error error = write_lane(song, write, context, while_recording);
 	return error == Error::TooManyPatchCables ? noticed(error) : error;
 }
 
 Error control_write_kit(::Song& song, uint32_t kit_output, uint32_t clip_id, const ControlWrite& write,
-                        const ControlContext& context) {
+                        const ControlContext& context, project::WhileRecording while_recording) {
 	if (linked_baseline(song, write, context)) {
 		return noticed(write_kit_baselines(song, kit_output, clip_id, write.address.target(), write.value));
 	}
@@ -331,7 +335,7 @@ Error control_write_kit(::Song& song, uint32_t kit_output, uint32_t clip_id, con
 		}
 	}
 	edits::Context ctx{song, song.project};
-	edits::SetKitParamValue edit{kit_output, clip_id, write.address.target(), narrowed(write.value)};
+	edits::SetKitParamValue edit{kit_output, clip_id, write.address.target(), narrowed(write.value), while_recording};
 	return edits::apply(ctx, edit);
 }
 

@@ -19,6 +19,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "libdeluge/board.h"
@@ -30,8 +31,10 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/params/param.h"
 #include "modulation/sync.h" // NUM_SYNC_VALUES
+#include "playback/playback_handler.h"
 #include "plugin/types/param.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
@@ -39,6 +42,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "serialization/release_version.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -527,6 +531,17 @@ struct DirectCtx {
 	explicit DirectCtx(bool shift = false, uint32_t now_ms = 0)
 	    : ctx{held, pads, shift, false, now_ms, deluge_profile()} {}
 };
+
+/// @brief Whether SHIFT is held on the app's shell, the one its host writes read, for as long as this lives.
+struct AppShift {
+	explicit AppShift(bool on) { deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0); }
+	~AppShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	AppShift(const AppShift&) = delete;
+	AppShift& operator=(const AppShift&) = delete;
+};
+
+/// @brief Whether a lane holds automation.
+enum class Automation : uint8_t { None, Automated };
 
 } // namespace
 
@@ -2740,6 +2755,43 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			expect(r.shell.notices().last_popup_text()).not_().to_equal(deleted); // not an automation item
 		}
 		deluge::test::make_current(saved_song);
+	});
+
+	it("records a recording lane's menu turn with SHIFT up, and deletes its automation with the app's SHIFT held", _ {
+		select_language();
+		Song* const saved_song = currentSong;
+		Rig r;
+		deluge::test::make_current(r.song.song);
+		(void)r.open(nodes::lpf_freq);
+		r.shell.tick(0);
+		const deluge::project::ParamAddress lpf{
+		    .owner = deluge::project::OwnerId::instrument(*r.song.instrument->id()),
+		    .space = deluge::project::ParamSpace::ENGINE,
+		    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::Patched,
+		                                    deluge::modulation::params::LOCAL_LPF_FREQ),
+		    .clip_id = r.song.clip->id()};
+		const auto recording = playbackHandler.recording;
+		const auto state = playbackHandler.playbackState;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		r.song.clip->armedForRecording = true;
+		const auto turn = [&](bool shift, uint32_t at_ms) {
+			const AppShift held{shift};
+			r.turn(-1, at_ms);
+			r.shell.tick(at_ms + 10);
+			deluge::modulation::applyRecordEvents(*r.song.song); // the render's next block writes the recorded value
+			deluge::modulation::commitBeforeJob(*r.song.song);   // and the next job's commit carries it into the model
+			const deluge::project::DocAutoParam* lane = r.song.song->project.resolveParam(lpf);
+			return lane != nullptr && !lane->nodes().empty() ? Automation::Automated : Automation::None;
+		};
+		const Automation recorded = turn(false, 20);
+		const Automation deleted = turn(true, 40);
+		playbackHandler.recording = recording;
+		playbackHandler.playbackState = state;
+		actionLogger.deleteAllLogs();
+		deluge::test::make_current(saved_song);
+		expect(recorded).to_equal(Automation::Automated, "after a turn with SHIFT up");
+		expect(deleted).to_equal(Automation::None, "after a turn with SHIFT held");
 	});
 
 	it("a re-read of a Decimal takes the value again and leaves the cursor where the user put it", _ {

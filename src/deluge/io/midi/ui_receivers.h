@@ -19,6 +19,7 @@
 
 #include "control/midi_dispatch.h"
 #include "project/device_settings.h"
+#include "project/while_recording.h"
 
 import std.compat;
 import deluge.midi.device;
@@ -78,6 +79,9 @@ public:
 	virtual void mapping(const Target& target, Edge edge) = 0;
 	/// @return What MIDI follow reads of the screen.
 	[[nodiscard]] virtual FollowView& follow_view() = 0;
+	/// @return What a value a MIDI message moves does while its lane records: with SHIFT held, it deletes the lane's
+	///         automation.
+	[[nodiscard]] virtual project::WhileRecording while_recording() = 0;
 };
 
 /// @brief Install the UI's receivers.
@@ -87,5 +91,10 @@ void set_ui_receivers(UiReceivers* receivers);
 /// @brief The UI's receivers.
 /// @return The installed receivers, or nullptr.
 UiReceivers* ui_receivers();
+
+/// @brief What a value a MIDI message moves into an instrument's own lanes (its expression) does while the lane
+/// records, as the UI's receivers answer it.
+/// @return Their answer; with none installed, Record: no UI holds SHIFT.
+[[nodiscard]] project::WhileRecording midi_while_recording();
 
 } // namespace deluge::control

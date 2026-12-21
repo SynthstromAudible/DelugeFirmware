@@ -31,6 +31,7 @@
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "support/midi_out_tap.h"
 #include "support/song_fixture.h"
 
@@ -87,12 +88,14 @@ spec::SongFixture active(spec::SongFixture f) {
 /// @brief Move a lane as a user edit does, with no undo step.
 void set(ModelStackWithAutoParam* lane, int32_t value) {
 	lane->autoParam->setCurrentValueInResponseToUserInput(value, deluge::bridge::target_of(*lane, std::nullopt),
+	                                                      deluge::project::WhileRecording::Record,
 	                                                      /*shouldLogAction=*/false);
 }
 
 /// @copydoc set(ModelStackWithAutoParam*, int32_t)
 void set(const deluge::bridge::LaneTarget& lane, int32_t value) {
-	lane.auto_param->setCurrentValueInResponseToUserInput(value, lane, /*shouldLogAction=*/false);
+	lane.auto_param->setCurrentValueInResponseToUserInput(value, lane, deluge::project::WhileRecording::Record,
+	                                                      /*shouldLogAction=*/false);
 }
 
 /// @brief Hold @p note on @p f's instrument as an audition does, so per-note events find it.

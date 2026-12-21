@@ -23,6 +23,7 @@
 #include "project/param_automation.h"      // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"            // deluge::project::RegionWriteResult (projectRegionFromStore)
 #include "project/param_layers.h"
+#include "project/while_recording.h" // deluge::project::WhileRecording (a user write while recording)
 import std.compat;
 
 // model/action/action.h and storage/storage_manager.h are deliberately NOT included here: ActionType comes
@@ -75,7 +76,9 @@ class AutoParam {
 public:
 	void init(deluge::project::DocAutoParam& doc);
 
+	/// @brief deluge::automation::set_current_value_from_user() on @p lane.
 	void setCurrentValueInResponseToUserInput(int32_t value, const deluge::bridge::LaneTarget& lane,
+	                                          deluge::project::WhileRecording whileRecording,
 	                                          bool shouldLogAction = true, int32_t livePos = -1,
 	                                          bool mayDeleteNodesInLinearRun = true, bool isMPE = false);
 	/// @brief Model-first projection half of the scalar poke.
@@ -104,10 +107,6 @@ public:
 	/// @brief Write @p value over [@p pos, @p pos + @p length), joined to the lane around it as @p interpolation says.
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, const deluge::bridge::LaneTarget& lane,
 	                       deluge::project::Interpolation interpolation, ActionType actionType = ActionType::NOTE_EDIT);
-	/// @brief A region write (setValueForRegion with @p interpolation) where @p length is nonzero and the lane has a
-	/// timeline, else the user's scalar write.
-	void setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos, int32_t length,
-	                               deluge::project::Interpolation interpolation, bool mayDeleteNodesInLinearRun = true);
 	void setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed);
 	/// @brief Take the lane's value at @p pos (a playhead move): the player playing the set is told, and a value other
 	///        than @p before (what played) is notified with its values.

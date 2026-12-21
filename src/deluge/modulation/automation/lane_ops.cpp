@@ -29,7 +29,6 @@
 #include "project/lane_write_scope.h"
 
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "hid/buttons.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -65,6 +64,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "project/param_layers.h"
+#include "project/while_recording.h"
 #include "util/container/ordered_pos_vector.h"
 #include "util/notify.h"
 #include "util/played_automation.h"
@@ -180,8 +180,9 @@ void set_current_value_no_reversion(const bridge::LaneTarget& lane, int32_t valu
 // The main purpose of mayDeleteNodesInLinearRun is so that it can be prevented from happening for MPE recording - even
 // though MPE will normally interpolate for internal synths, we want to preserve the original MIDI as closely as
 // possible in case they later switch it from Synth to MIDI output.
-void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, bool shouldLogAction, int32_t livePos,
-                                 bool mayDeleteNodesInLinearRun, bool doMPEMode) {
+void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, project::WhileRecording while_recording,
+                                 bool shouldLogAction, int32_t livePos, bool mayDeleteNodesInLinearRun,
+                                 bool doMPEMode) {
 	if (lane.song != nullptr) {
 		deluge::modulation::commitRecording(*lane.song); // what this reads includes what was recorded
 	}
@@ -202,8 +203,8 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 		if (playbackHandler.recording != RecordingMode::OFF && lane.timeline != nullptr
 		    && lane.timeline->armedForRecording) {
 
-			// If in record mode and shift button held down, delete automation
-			if (Buttons::isShiftButtonPressed()) {
+			// The sender's SHIFT held: the write deletes the lane's automation instead
+			if (while_recording == project::WhileRecording::DeleteAutomation) {
 
 				if (is_automated(doc)) {
 					Action* action =
@@ -495,12 +496,13 @@ bool use_float_interpolation(const bridge::LaneTarget& lane) {
 }
 
 void set_value_possibly_for_region(const bridge::LaneTarget& lane, int32_t value, int32_t pos, int32_t length,
-                                   project::Interpolation interpolation, bool mayDeleteNodesInLinearRun) {
+                                   project::Interpolation interpolation, project::WhileRecording while_recording,
+                                   bool mayDeleteNodesInLinearRun) {
 	if (length && lane.timeline != nullptr) {
 		set_value_for_region(lane, pos, length, value, interpolation);
 	}
 	else {
-		set_current_value_from_user(lane, value, true, -1, mayDeleteNodesInLinearRun);
+		set_current_value_from_user(lane, value, while_recording, true, -1, mayDeleteNodesInLinearRun);
 	}
 }
 

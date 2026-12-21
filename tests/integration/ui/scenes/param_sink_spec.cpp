@@ -51,6 +51,7 @@
 #include "project/baselines.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 
 #include "support/song_fixture.h"
 
@@ -346,8 +347,8 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		                       .id = kSoundLpf.param,
 		                       .clip_id = synth.clip->id()};
 		deluge::edits::Context ctx{*synth.song, synth.song->project};
-		deluge::edits::SetParamValue early{lpf, 0x10000000, 0, 24};
-		deluge::edits::SetParamValue late{lpf, 0x70000000, 48, 24};
+		deluge::edits::SetParamValue early{lpf, 0x10000000, deluge::project::WhileRecording::Record, 0, 24};
+		deluge::edits::SetParamValue late{lpf, 0x70000000, deluge::project::WhileRecording::Record, 48, 24};
 		(void)deluge::edits::apply(ctx, early);
 		(void)deluge::edits::apply(ctx, late);
 		const deluge::ui::controls::Facts& facts = *deluge::gui::shell_host::host_ports().controls;

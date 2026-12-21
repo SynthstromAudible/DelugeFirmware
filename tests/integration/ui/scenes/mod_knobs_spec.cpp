@@ -36,6 +36,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/learned_midi.h"
 #include "model/lane_owner.h"
@@ -671,6 +672,21 @@ void report_indicators(const std::vector<std::string>& found) {
 	for (const std::string& why : found) {
 		std::fputs(("MOD-INDICATOR " + why + "\n").c_str(), stdout);
 	}
+}
+
+/// @brief Whether SHIFT is held on the app's shell, the one its host writes read, for as long as this lives.
+struct ShellShift {
+	explicit ShellShift(bool on) { deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0); }
+	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	ShellShift(const ShellShift&) = delete;
+	ShellShift& operator=(const ShellShift&) = delete;
+};
+
+/// @brief Whether a lane holds automation.
+enum class Automation : uint8_t { None, Automated };
+
+Automation automation_of(const deluge::project::DocAutoParam* lane) {
+	return lane != nullptr && !lane->nodes().empty() ? Automation::Automated : Automation::None;
 }
 
 } // namespace
@@ -1593,6 +1609,51 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
 		}
+	});
+
+	it("deletes a recording lane's automation on a turn with the shell's SHIFT held, and records a turn with it up", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		AudioEngine::audioSampleTimer = 0;
+		spec::SongFixture f = spec::make_synth_song();
+		auto* sound = static_cast<SoundInstrument*>(f.instrument);
+		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*sound->id()}, 6); // the stutter mode: its upper knob is the stutter rate
+		const deluge::project::ParamAddress stutter{
+		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
+		    .space = deluge::project::ParamSpace::ENGINE,
+		    .id = deluge::bridge::paramIdOf(Kind::UnpatchedSound, deluge::modulation::params::UNPATCHED_STUTTER_RATE),
+		    .clip_id = f.clip->id()};
+
+		KnobRig rig;
+		rig.set_song(f.song);
+		rig.set_target_with_timeline(f.clip, false);
+		rig.knobs.set_mod_region();
+		const auto recording = playbackHandler.recording;
+		const auto state = playbackHandler.playbackState;
+		const bool armed = f.clip->armedForRecording;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		f.clip->armedForRecording = true;
+		f.song->setCurrentClip(f.clip);
+		// A turn as the app makes it: SHIFT held on the shell is what the scene and the write both see
+		const auto turn = [&](bool shift, uint32_t now_ms) {
+			const ShellShift held{shift};
+			DirectCtx c{now_ms};
+			c.ctx.shift = shift;
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 5), c.ctx);
+			deluge::modulation::applyRecordEvents(*f.song); // the render's next block writes the recorded value
+			deluge::modulation::commitBeforeJob(*f.song);   // and the next job's commit carries it into the model
+			return automation_of(f.song->project.resolveParam(stutter));
+		};
+		const Automation recorded = turn(false, 1000);
+		const Automation deleted = turn(true, 2000);
+		playbackHandler.recording = recording;
+		playbackHandler.playbackState = state;
+		f.clip->armedForRecording = armed;
+		f.song->setCurrentClip(nullptr);
+		actionLogger.deleteAllLogs();
+
+		expect(recorded).to_equal(Automation::Automated, "after a turn with SHIFT up");
+		expect(deleted).to_equal(Automation::None, "after a turn with SHIFT held");
 	});
 
 	// #5425's b4d639e4a: a drum's stutter rate turned in the clip view is undone and redone, as in the automation

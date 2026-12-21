@@ -36,9 +36,11 @@
 #include "libdeluge/control_surface.h"
 #include "libdeluge/scheduler.h"             // getSystemTime()
 #include "processing/engines/audio_engine.h" // audioSampleTimer
+#include "project/while_recording.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -247,4 +249,8 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRuntime theShellRuntime{
 
 deluge::gui::ui::ShellRuntime& deluge::gui::ui::shellRuntime() {
 	return theShellRuntime;
+}
+
+deluge::project::WhileRecording deluge::gui::ui::userWriteWhileRecording() {
+	return deluge::project::while_recording(theShellRuntime.shell().lowering().shift());
 }

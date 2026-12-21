@@ -44,7 +44,7 @@ Error SetPatchCable::apply(Context& ctx) {
 	}
 	// The strength write binds the sound's cable set to the record where it is not yet, which copies the new cable, its
 	// polarity with it.
-	SetParamValue write{cable_, value_};
+	SetParamValue write{cable_, value_, whileRecording_};
 	return deluge::edits::apply(ctx, write);
 }
 

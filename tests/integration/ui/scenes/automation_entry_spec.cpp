@@ -38,6 +38,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 
 #include "support/note_edit_rig.h"
 
@@ -305,7 +306,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		clip->selectedParam = *depth;
 		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
 		    deluge::project::OwnerId::instrument(clip->output->id().value_or(0)), depth->target, clip->id());
-		deluge::edits::SetPatchCable strength{address, 0, deluge::instruments::classic::Polarity::Unipolar};
+		deluge::edits::SetPatchCable strength{address, 0, deluge::instruments::classic::Polarity::Unipolar, deluge::project::WhileRecording::Record};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		expect(deluge::edits::apply(ctx, strength)).to_equal(Error::NONE);
 		expect(deluge::edits::cables::index_of_depth(set->cableList(), depth->target.id).has_value()).to_be_false();

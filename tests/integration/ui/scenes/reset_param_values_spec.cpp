@@ -34,6 +34,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 #include "storage/document_format.h"
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
@@ -89,7 +90,7 @@ deluge::edits::Context context_of(Song& song) {
 
 Error set(Song& song, const ParamAddress& address, int32_t value) {
 	deluge::edits::Context ctx = context_of(song);
-	deluge::edits::SetParamValue edit{address, value};
+	deluge::edits::SetParamValue edit{address, value, deluge::project::WhileRecording::Record};
 	return deluge::edits::apply(ctx, edit);
 }
 
@@ -146,7 +147,8 @@ spec::SongFixture edited_synth() {
 	}
 	(void)set(*f.song, lpf_of(key_of(f)), kBaseline + 0x01000000);
 	deluge::edits::Context ctx = context_of(*f.song);
-	deluge::edits::SetPatchCable cable{resonance_cable(key_of(f)), 0x02000000, Polarity::Unipolar};
+	deluge::edits::SetPatchCable cable{resonance_cable(key_of(f)), 0x02000000, Polarity::Unipolar,
+	                                   deluge::project::WhileRecording::Record};
 	(void)deluge::edits::apply(ctx, cable);
 	deluge::modulation::followPendingStructure(*f.song).finish();
 	actionLogger.deleteAllLogs();

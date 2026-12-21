@@ -66,6 +66,7 @@
 #include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -825,6 +826,8 @@ public:
 	}
 
 	deluge::control::FollowView& follow_view() override { return follow_; }
+
+	deluge::project::WhileRecording while_recording() override { return userWriteWhileRecording(); }
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
 		const bool on = edge == Edge::Press;

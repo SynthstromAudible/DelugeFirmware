@@ -41,6 +41,7 @@
 #include "project/parts.h"
 #include "project/setting_group.h"
 #include "project/structure_codec.h"
+#include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
 
@@ -412,7 +413,7 @@ describe knob_records("the knob records, by Edit", ${
 		        *f.song, {.owner = deluge::project::OwnerId::clip(f.clip->id())}, 74, true)) {
 			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
 			deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, f.clip->loopLength() / 2,
-				                                                  deluge::project::Interpolation::step());
+				                                                  deluge::project::Interpolation::step(), deluge::project::WhileRecording::Record);
 		}
 		MIDIParamCollection* second_ccs = second->paramManager.getMIDIParamCollection();
 		// Made as the model makes a CC (edits::midi_ccs), the collection following its clip's list
@@ -484,7 +485,7 @@ describe knob_records("the knob records, by Edit", ${
 			if (lane && lane->auto_param != nullptr) {
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
 				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2,
-				                                                  deluge::project::Interpolation::step());
+				                                                  deluge::project::Interpolation::step(), deluge::project::WhileRecording::Record);
 			}
 			expect(automated(clip, 74)).to_be_true();
 		}

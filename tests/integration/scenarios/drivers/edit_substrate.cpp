@@ -120,6 +120,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
+#include "project/while_recording.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
@@ -215,7 +216,11 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 
 	// 1. Mutation: shown value + owner store scalar both updated; scalar path (length 0).
 	{
-		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), newValue, 0, 0,
+		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
+		                                  newValue,
+		                                  deluge::project::WhileRecording::Record,
+		                                  0,
+		                                  0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "pilot: apply succeeds");
 	}
@@ -235,7 +240,11 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	// 3. Coalescence + dedupe: a second turn of the same knob merges into the SAME Action and
 	//    does NOT re-snapshot (containsConsequenceParamChange dedupe) — pointer-equality pins both.
 	{
-		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), newValue + 100, 0, 0,
+		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
+		                                  newValue + 100,
+		                                  deluge::project::WhileRecording::Record,
+		                                  0,
+		                                  0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "pilot: second apply succeeds");
 	}
@@ -267,7 +276,11 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	//    pumps AudioEngine::routine, which this bare unit harness does not initialise; the redo-queue
 	//    Action is simply left to leak at process exit.)
 	{
-		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), deluge::players::shownValue(*ms), 0, 0,
+		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
+		                                  deluge::players::shownValue(*ms),
+		                                  deluge::project::WhileRecording::Record,
+		                                  0,
+		                                  0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		deluge::edits::apply(ctx, edit);
 	}
@@ -287,8 +300,13 @@ void testSetParamValueRegionAndFlag(deluge::edits::Context& ctx) {
 	ModelStackWithAutoParam* ms = songStack(buf, ctx.song, kParam);
 
 	int32_t target = deluge::players::shownValue(*ms) + 250;
-	deluge::edits::SetParamValue edit{
-	    *deluge::edits::addressFor(*ms), target, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT, false};
+	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
+	                                  target,
+	                                  deluge::project::WhileRecording::Record,
+	                                  0,
+	                                  0,
+	                                  deluge::edits::SetParamValue::Resolve::EXACT,
+	                                  false};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "region/flag: apply succeeds");
 	check(deluge::players::shownValue(*ms) == target, "region/flag: value applied");
 }
@@ -329,7 +347,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	    .id = deluge::bridge::paramIdOf(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ)};
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
-	deluge::edits::SetParamValue turn{address, 0x12345678};
+	deluge::edits::SetParamValue turn{address, 0x12345678, deluge::project::WhileRecording::Record};
 	check(deluge::edits::apply(ctx, turn) == Error::NONE, "by address: a turn applies");
 	Action* a = actionLogger.firstAction[BEFORE];
 	check(a != nullptr && a->type == ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE && a->nextAction == nullptr,
@@ -404,6 +422,7 @@ void testSetupWrite(deluge::edits::Context& ctx) {
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::SetParamValue edit{address,
 	                                  123456789,
+	                                  deluge::project::WhileRecording::Record,
 	                                  0,
 	                                  0,
 	                                  deluge::edits::SetParamValue::Resolve::EXACT,
@@ -467,7 +486,11 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 	// (a) SCALAR edit (length 0): the clip's lane is not in the project tree yet, so the write takes the engine's own
 	//     setter (setValuePossiblyForRegion -> setCurrentValueInResponseToUserInput); doc() then relocates it.
 	{
-		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), 0x40000000, 0, 0,
+		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
+		                                  0x40000000,
+		                                  deluge::project::WhileRecording::Record,
+		                                  0,
+		                                  0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/scalar: apply succeeds");
 	}
@@ -485,7 +508,11 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 	//     model-first, and must land the same nodes.
 
 	{
-		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), 0x20000000, 0, 96,
+		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms),
+		                                  0x20000000,
+		                                  deluge::project::WhileRecording::Record,
+		                                  0,
+		                                  96,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/region: apply succeeds");
 	}
@@ -578,7 +605,8 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	ms->autoParam->setBase(*store, ms->paramCollection->baselineOf(ms->paramId), 0x40000000);
 
 	{
-		deluge::edits::SetParamValue edit{addr, 0x20000000, 0, 96, deluge::edits::SetParamValue::Resolve::EXACT};
+		deluge::edits::SetParamValue edit{addr, 0x20000000, deluge::project::WhileRecording::Record,
+		                                  0,    96,         deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "region-flip: apply succeeds");
 	}
 	// Model-first: applyPatch homogenized [0,96); projectRegionFromStore told what plays (clock inactive).
@@ -619,7 +647,8 @@ void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	int32_t newValue = oldValue + 12345;
 
 	{
-		deluge::edits::SetParamValue edit{addr, newValue, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+		deluge::edits::SetParamValue edit{addr, newValue, deluge::project::WhileRecording::Record,
+		                                  0,    0,        deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "scalar-flip: apply succeeds");
 	}
 	// Model-first: applyPatch wrote the store; the value shown is the model's.

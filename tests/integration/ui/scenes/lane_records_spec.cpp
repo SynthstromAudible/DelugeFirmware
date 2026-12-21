@@ -72,6 +72,7 @@
 #include "project/note_probability.h"
 #include "project/param_node.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include <cstddef>
@@ -128,8 +129,8 @@ std::vector<LaneSeen> seen_all(Song& song, const std::vector<project::ParamAddre
 /// Automates @p address with two regions, as the editor writes them, outside any step.
 bool automate(Song& song, const project::ParamAddress& address, int32_t low, int32_t high) {
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetParamValue first{address, low, 0, 12};
-	deluge::edits::SetParamValue second{address, high, 30, 12};
+	deluge::edits::SetParamValue first{address, low, deluge::project::WhileRecording::Record, 0, 12};
+	deluge::edits::SetParamValue second{address, high, deluge::project::WhileRecording::Record, 30, 12};
 	const bool written =
 	    deluge::edits::apply(ctx, first) == Error::NONE && deluge::edits::apply(ctx, second) == Error::NONE;
 	actionLogger.deleteAllLogs();
@@ -151,7 +152,8 @@ std::vector<project::ParamAddress> automated_synth(spec::SongFixture& f) {
 	        classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kLpfFrequency)) {
 		const project::ParamAddress cable = synth_lane(f, {project::ParamSpace::ENGINE, *depth});
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::SetPatchCable make{cable, 1 << 28, classic::Polarity::Bipolar};
+		deluge::edits::SetPatchCable make{cable, 1 << 28, classic::Polarity::Bipolar,
+		                                  deluge::project::WhileRecording::Record};
 		if (deluge::edits::apply(ctx, make) == Error::NONE) {
 			lanes.push_back(cable);
 		}
@@ -200,8 +202,8 @@ Error multiply(spec::SongFixture& f) {
 /// Automates @p address with two short regions that end before tick 24, outside any step.
 bool automate_early(Song& song, const project::ParamAddress& address) {
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetParamValue first{address, 0x10000000, 0, 6};
-	deluge::edits::SetParamValue second{address, 0x30000000, 8, 6};
+	deluge::edits::SetParamValue first{address, 0x10000000, deluge::project::WhileRecording::Record, 0, 6};
+	deluge::edits::SetParamValue second{address, 0x30000000, deluge::project::WhileRecording::Record, 8, 6};
 	const bool written =
 	    deluge::edits::apply(ctx, first) == Error::NONE && deluge::edits::apply(ctx, second) == Error::NONE;
 	actionLogger.deleteAllLogs();
@@ -812,7 +814,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip));
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::SetPatchCable make{cable, 1 << 28, classic::Polarity::Bipolar};
+		deluge::edits::SetPatchCable make{cable, 1 << 28, classic::Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 		expect(automate(*f.song, cable, 0x10000000, 0x30000000)).to_equal(true);
 		// A depth of nothing under the automation: the clear leaves the cable nothing, and it goes
@@ -904,7 +906,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		// A step that snapshots the lane (a region write), then one that records it (the lane's delete)
-		deluge::edits::SetParamValue write{lanes[0], 0x20000000, 48, 12};
+		deluge::edits::SetParamValue write{lanes[0], 0x20000000, deluge::project::WhileRecording::Record, 48, 12};
 		expect(deluge::edits::apply(ctx, write)).to_equal(Error::NONE);
 		const LaneSeen written = seen(*f.song, lanes[0]);
 		deluge::edits::DeleteParamAutomation remove{lanes[0]};
@@ -975,9 +977,9 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		{
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetParamValue first{lpf, 0x28000000, 12, 4};
+			deluge::edits::SetParamValue first{lpf, 0x28000000, deluge::project::WhileRecording::Record, 12, 4};
 			expect(deluge::edits::apply(ctx, first)).to_equal(Error::NONE);
-			deluge::edits::SetParamValue second{lpf, 0x18000000, 36, 4};
+			deluge::edits::SetParamValue second{lpf, 0x18000000, deluge::project::WhileRecording::Record, 36, 4};
 			expect(deluge::edits::apply(ctx, second)).to_equal(Error::NONE);
 		}
 		note_at(f, 60, 12, 6);
@@ -1069,7 +1071,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		{
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetParamValue neighbour{lpf, 0x28000000, 13, 4};
+			deluge::edits::SetParamValue neighbour{lpf, 0x28000000, deluge::project::WhileRecording::Record, 13, 4};
 			expect(deluge::edits::apply(ctx, neighbour)).to_equal(Error::NONE);
 		}
 		note_at(f, 60, 12, 6);
@@ -1097,7 +1099,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const auto length = static_cast<int32_t>(f.clip->loopLength());
 		{
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetParamValue last{lpf, 0x28000000, length - 6, 5};
+			deluge::edits::SetParamValue last{lpf, 0x28000000, deluge::project::WhileRecording::Record, length - 6, 5};
 			expect(deluge::edits::apply(ctx, last)).to_equal(Error::NONE);
 		}
 		note_at(f, 60, 0, 6);

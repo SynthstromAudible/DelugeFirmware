@@ -72,6 +72,7 @@
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/while_recording.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -1088,8 +1089,8 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
-		deluge::edits::SetParamValue low{*address, -(1 << 29), 0, 4 * zoom, Resolve::EXACT};
-		deluge::edits::SetParamValue high{*address, 1 << 29, 4 * zoom, 4 * zoom, Resolve::EXACT};
+		deluge::edits::SetParamValue low{*address, -(1 << 29), deluge::project::WhileRecording::Record, 0, 4 * zoom, Resolve::EXACT};
+		deluge::edits::SetParamValue high{*address, 1 << 29, deluge::project::WhileRecording::Record, 4 * zoom, 4 * zoom, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, low);
 		(void)deluge::edits::apply(ctx, high);
 		deluge::gui::shell_host::set_mod_region(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
@@ -1115,8 +1116,8 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		expect(getCurrentClip()->loopLength()).to_equal(384, "the rig's synth clip");
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
-		deluge::edits::SetParamValue low{address, -(1 << 29), 0, 192, Resolve::EXACT};
-		deluge::edits::SetParamValue high{address, 1 << 29, 192, 192, Resolve::EXACT};
+		deluge::edits::SetParamValue low{address, -(1 << 29), deluge::project::WhileRecording::Record, 0, 192, Resolve::EXACT};
+		deluge::edits::SetParamValue high{address, 1 << 29, deluge::project::WhileRecording::Record, 192, 192, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, low);
 		(void)deluge::edits::apply(ctx, high);
 		const std::optional<bind::LaneFacts> lane =

@@ -33,6 +33,7 @@ import deluge.midi.device;
 #include "processing/players/sound_player.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/while_recording.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
@@ -128,8 +129,8 @@ public:
 	                        int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                        bool* doingMidiThru, InstrumentClip* clip);
 
-	void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue,
-	                                      ModelStackWithTimelineCounter* modelStack) override {}
+	void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue, ModelStackWithTimelineCounter* modelStack,
+	                                      deluge::project::WhileRecording whileRecording) override {}
 
 	void beenEdited(bool shouldMoveToEmptySlot = true) override;
 	void choke();

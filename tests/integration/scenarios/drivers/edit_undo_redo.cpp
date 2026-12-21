@@ -239,6 +239,7 @@
 #include "project/param_node.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
+#include "project/while_recording.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
 #include "serialization/schema/extras.h"
@@ -877,7 +878,8 @@ void laneOpsWithoutAddressTarget(Song* song) {
 	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: no address is looked up");
 	// A knob turned there: the user's write, unlogged as a sound being set up has no undo
 	const int32_t turned = value ^ 0x01000000;
-	deluge::automation::set_current_value_from_user(lane, turned, /*shouldLogAction=*/false);
+	deluge::automation::set_current_value_from_user(lane, turned, deluge::project::WhileRecording::Record,
+	                                                /*shouldLogAction=*/false);
 	std::fprintf(io.out, "LEG-RAN lane-ops-without-address-turn\n");
 	check(unpatched.findDocParamForKey(kId) != nullptr
 	          && base_value(unpatched.baselineOf(kId), *unpatched.findDocParamForKey(kId)) == turned,
@@ -1103,8 +1105,8 @@ void clearRevealsClipValueTarget(Song* song) {
 	const int32_t played_early = players::shownValue(*song, *address) ^ 0x01000000; // over the loop's start
 	const int32_t played_late = played_early ^ 0x02000000;                          // and over its end
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetParamValue early{*address, played_early, 0, 24};
-	deluge::edits::SetParamValue late{*address, played_late, 48, 24};
+	deluge::edits::SetParamValue early{*address, played_early, deluge::project::WhileRecording::Record, 0, 24};
+	deluge::edits::SetParamValue late{*address, played_late, deluge::project::WhileRecording::Record, 48, 24};
 	check(apply_checked(ctx, early) == Error::NONE && apply_checked(ctx, late) == Error::NONE,
 	      "clear-reveals-clip-value: the song's volume is automated");
 	play();
@@ -1179,7 +1181,8 @@ void rowMoveKeepsAddressTarget(Song* song) {
 	      "row-move: the index finds the moved row's lane by the same address");
 	const int32_t original = players::shownValue(*song, *address);
 	const int32_t value = original ^ 0x02000000;
-	deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+	                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "row-move: the edit by address applies");
 	{
 		AudioExcludedSection section;
@@ -1189,7 +1192,8 @@ void rowMoveKeepsAddressTarget(Song* song) {
 		check(drum->player().patched(p) == value, "row-move: the edit plays on the moved row's drum");
 	}
 	check(players::shownValue(*song, *address) == value, "row-move: the edit shows by address");
-	deluge::edits::SetParamValue back{*address, original, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue back{*address, original, deluge::project::WhileRecording::Record,
+	                                  0,        0,        deluge::edits::SetParamValue::Resolve::WRITE};
 	(void)deluge::edits::apply(ctx, back);
 	deluge::edits::MoveNoteRow moveBack{deluge::project::ClipId{clip->id()}, row, last};
 	check(deluge::edits::apply(ctx, moveBack, nullptr) == Error::NONE && clip->noteRows[last].drum == drum,
@@ -1430,7 +1434,8 @@ void scriptEditUndoRedo(const char* label, Song* song, ModelStackWithAutoParam* 
 
 	// (2) Forward: the Edit funnels the mutation and pre-logs its ConsequenceParamChange.
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetParamValue edit{*addr, newValue, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue edit{*addr, newValue, deluge::project::WhileRecording::Record,
+	                                  0,     0,        deluge::edits::SetParamValue::Resolve::EXACT};
 	check(apply_checked(ctx, edit) == Error::NONE, "apply succeeds");
 	checkLanesPublished(__LINE__);
 	Snapshot post = snapshotOf(msap);
@@ -1596,6 +1601,7 @@ void ccTarget(Song* song) {
 	deluge::edits::SetParamValue write{
 	    {.owner = owner.owner, .space = deluge::project::ParamSpace::MIDI_CC, .id = {cc}},
 	    1 << 28,
+	    deluge::project::WhileRecording::Record,
 	    0,
 	    0,
 	    deluge::edits::SetParamValue::Resolve::WRITE};
@@ -1836,8 +1842,9 @@ void cableTarget(Song* song) {
 	if (!depth) {
 		return;
 	}
-	deluge::edits::SetParamValue write{*deluge::edits::addressFor(*depth), 1 << 28, 0, 0,
-	                                   deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue write{
+	    *deluge::edits::addressFor(*depth),          1 << 28, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, write);
 	checkLanesPublished(__LINE__);
 	check(cables.records().size() == bare.size() + 1, "create-on-edit: one more record");
@@ -1862,8 +1869,9 @@ void cableTarget(Song* song) {
 	    || !zero->collection->findDocParamForKey(zero->param_id)->nodes().empty()) {
 		return;
 	}
-	deluge::edits::SetParamValue clear{*deluge::edits::addressFor(*zero), 0, 0, 0,
-	                                   deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue clear{
+	    *deluge::edits::addressFor(*zero),           0, deluge::project::WhileRecording::Record, 0, 0,
+	    deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, clear);
 	checkLanesPublished(__LINE__);
 	if (clip->isActiveOnOutput()) {
@@ -7679,7 +7687,8 @@ void playerSwitchTarget(Song* song) {
 			                                          .id = *depth,
 			                                          .clip_id = output->getActiveClip()->id()};
 			deluge::edits::Context ctx{*song, song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar,
+			                                  deluge::project::WhileRecording::Record};
 			if (deluge::edits::apply(ctx, make) == Error::NONE) {
 				deluge::modulation::publishDirtyLanes(true);
 				{
@@ -7841,7 +7850,8 @@ void expressionReactsOnceTarget(Song* song) {
 		const uint32_t expressionBefore = players::reactionCounts().expression;
 		const uint32_t playerBefore = players::playerReactions;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
@@ -8080,7 +8090,8 @@ void midiClipCCsTarget(Song* song) {
 		const int32_t value = players::shownValue(*lane) ^ 0x40000000;
 		const uint32_t sentBefore = deluge::output_trace::midi.count;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
@@ -8119,7 +8130,8 @@ void unplayedReactionsTarget(Song* song) {
 			return false;
 		}
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue e{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue e{*address, value, deluge::project::WhileRecording::Record,
+		                               0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		return deluge::edits::apply(ctx, e) == Error::NONE;
 	};
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
@@ -8248,7 +8260,11 @@ void laneChangedTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		const int32_t before = players::shownValue(*lane);
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue e{*address, before ^ 0x10000000, 0, 0,
+		deluge::edits::SetParamValue e{*address,
+		                               before ^ 0x10000000,
+		                               deluge::project::WhileRecording::Record,
+		                               0,
+		                               0,
 		                               deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, e) == Error::NONE) {
 			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
@@ -8329,8 +8345,8 @@ void regionOutsidePlayheadTarget(Song* song) {
 		const int32_t playing = players::shownValue(*lane);
 		deluge::edits::Context ctx{*song, song->project};
 		// A held region three quarters in: the playhead is at the clip's start
-		deluge::edits::SetParamValue edit{*address, 0x30000000, length * 3 / 4, length / 8,
-		                                  deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address,       0x30000000, deluge::project::WhileRecording::Record,
+		                                  length * 3 / 4, length / 8, deluge::edits::SetParamValue::Resolve::WRITE};
 		(void)deluge::edits::apply(ctx, edit);
 		std::fprintf(io.out, "LEG-RAN region-outside-playhead\n");
 		check(players::shownValue(*lane) == playing,
@@ -8403,7 +8419,8 @@ void overrideCarriesValueTarget(Song* song) {
 		}
 		constexpr int32_t kTurned = 0x30000000;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, kTurned, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, kTurned, deluge::project::WhileRecording::Record,
+		                                  0,        0,       deluge::edits::SetParamValue::Resolve::WRITE};
 		(void)deluge::edits::apply(ctx, edit);
 		std::fprintf(io.out, "LEG-RAN override-carries-value\n");
 		check(synth.player().patched(kKey) == kTurned,
@@ -8469,7 +8486,8 @@ void newCableDepthPlaysTarget(Song* song) {
 		    lane != nullptr && at != 255 ? deluge::edits::addressFor(*lane) : std::nullopt;
 		if (address) {
 			constexpr int32_t kDepth = 0x2345678;
-			deluge::edits::SetParamValue edit{*address, kDepth, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+			deluge::edits::SetParamValue edit{*address, kDepth, deluge::project::WhileRecording::Record,
+			                                  0,        0,      deluge::edits::SetParamValue::Resolve::WRITE};
 			(void)deluge::edits::apply(ctx, edit);
 			std::fprintf(io.out, "LEG-RAN new-cable-depth-plays\n");
 			check(base_value(cables.baselineOfCable(at), *cables.docForParam(at)) == kDepth,
@@ -8768,7 +8786,8 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		constexpr int32_t kTurned = 0x30000000;
 		AudioEngine::audioSampleTimer += 100;
 		lane->autoParam->setCurrentValueInResponseToUserInput(kTurned, deluge::bridge::target_of(*lane, std::nullopt),
-		                                                      true, length / 8, true, false);
+		                                                      deluge::project::WhileRecording::Record, true, length / 8,
+		                                                      true, false);
 		{
 			deluge::memory::RenderBlock block;
 			deluge::modulation::applyRecordEvents(*song);
@@ -8908,7 +8927,8 @@ void ccBindTakesModelBaseTarget(Song* song) {
 		const int32_t original = players::shownValue(*lane);
 		const int32_t value = original ^ 0x20000000;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		const uint32_t sentBeforeEdit = players::reactionCounts().cc_send;
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
@@ -9179,7 +9199,8 @@ void songParamsTarget(Song* song) {
 	const int32_t before = players::shownValue(*lane);
 	const int32_t value = before ^ 0x20000000;
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+	                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 	if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 		return;
 	}
@@ -9195,7 +9216,8 @@ void songParamsTarget(Song* song) {
 	}
 	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
 	      "song-params: the step keeps the player's unautomated value");
-	deluge::edits::SetParamValue back{*address, before, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue back{*address, before, deluge::project::WhileRecording::Record,
+	                                  0,        0,      deluge::edits::SetParamValue::Resolve::WRITE};
 	(void)deluge::edits::apply(ctx, back);
 	block();
 
@@ -9264,8 +9286,10 @@ void songTickPlaysFromPlayerTarget(Song* song) {
 	}
 	// Two regions, as a knob turned over each bar writes them
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetParamValue first{*address, kFirst, 0, bar, deluge::edits::SetParamValue::Resolve::WRITE};
-	deluge::edits::SetParamValue second{*address, kSecond, bar, bar, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue first{*address, kFirst, deluge::project::WhileRecording::Record,
+	                                   0,        bar,    deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue second{*address, kSecond, deluge::project::WhileRecording::Record,
+	                                    bar,      bar,     deluge::edits::SetParamValue::Resolve::WRITE};
 	if (deluge::edits::apply(ctx, first) != Error::NONE || deluge::edits::apply(ctx, second) != Error::NONE) {
 		check(false, "song-tick: the tempo regions are written");
 		return;
@@ -9408,7 +9432,8 @@ void playerReactionTarget(Song* song) {
 		const uint32_t lpfBefore = players::soundLpfReactions;
 		const uint32_t playerBefore = players::playerReactions;
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue edit{*address, value, deluge::project::WhileRecording::Record,
+		                                  0,        0,     deluge::edits::SetParamValue::Resolve::WRITE};
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
@@ -9539,8 +9564,9 @@ void sourceSilenceTarget(Song* song) {
 		int32_t applied = 0;
 		// Silent and unautomated, with a cable from the first local LFO into it: the cable is not usable
 		fresh();
-		deluge::edits::SetParamValue silence{*address, std::numeric_limits<int32_t>::min(), 0, 0,
-		                                     deluge::edits::SetParamValue::Resolve::EXACT};
+		deluge::edits::SetParamValue silence{
+		    *address, std::numeric_limits<int32_t>::min(),         deluge::project::WhileRecording::Record, 0,
+		    0,        deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, silence) == Error::NONE ? 1 : 0;
 		fresh();
 		const std::optional<deluge::bridge::LaneTarget> depth = deluge::edits::cableDepthLaneForEdit(
@@ -9548,8 +9574,9 @@ void sourceSilenceTarget(Song* song) {
 		if (!depth) {
 			return;
 		}
-		deluge::edits::SetParamValue cable{*deluge::edits::addressFor(*depth), 1 << 28, 0, 0,
-		                                   deluge::edits::SetParamValue::Resolve::EXACT};
+		deluge::edits::SetParamValue cable{
+		    *deluge::edits::addressFor(*depth),          1 << 28, deluge::project::WhileRecording::Record, 0, 0,
+		    deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, cable) == Error::NONE ? 1 : 0;
 		deluge::modulation::publishDirtyLanes(true);
 		const auto usable = [&] {
@@ -9559,7 +9586,11 @@ void sourceSilenceTarget(Song* song) {
 		check(!usable(), "source-silence: a cable into a silent source is not usable");
 		// Automated over a region, the source can sound: its cable becomes usable
 		fresh();
-		deluge::edits::SetParamValue region{*address, 0, 0, clip->loopLength() / 4,
+		deluge::edits::SetParamValue region{*address,
+		                                    0,
+		                                    deluge::project::WhileRecording::Record,
+		                                    0,
+		                                    clip->loopLength() / 4,
 		                                    deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, region) == Error::NONE ? 1 : 0;
 		deluge::modulation::publishDirtyLanes(true);
@@ -9894,7 +9925,8 @@ void basePublishedTarget(Song* song) {
 	}
 	deluge::edits::Context ctx{*song, song->project};
 	const int32_t edited = base_of(*lane) + 23456789;
-	deluge::edits::SetParamValue write{*address, edited, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue write{*address, edited, deluge::project::WhileRecording::Record,
+	                                   0,        0,      deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, write);
 	modulation::publishDirtyLanes(true);
 	const modulation::LaneSnapshot* published = collection.published();
@@ -9909,7 +9941,8 @@ void basePublishedTarget(Song* song) {
 	                            + (basesOf(collection).size() * sizeof(modulation::LaneSnapshot::Base));
 	deluge::memory::failNextAllocationOfSize(snapshotSize);
 	const int32_t again = edited + 1;
-	deluge::edits::SetParamValue retry{*address, again, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::SetParamValue retry{*address, again, deluge::project::WhileRecording::Record,
+	                                   0,        0,     deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, retry); // the operation's end publishes, and that build fails
 	check(collection.published() == published, "base-published: a failed build keeps the published snapshot");
 	check(modulation::publishFailures == failuresBefore + 1, "base-published: the failure is counted");
@@ -10162,7 +10195,8 @@ void recordExpressionTarget(Song* song) {
 		actionLogger.firstAction[BEFORE] = nullptr;
 		actionLogger.firstAction[AFTER] = nullptr;
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::RecordExpressionValue edit{*address, before + 1234567, 0, false};
+		deluge::edits::RecordExpressionValue edit{*address, before + 1234567, 0, false,
+		                                          deluge::project::WhileRecording::Record};
 		check(apply_checked(ctx, edit) == Error::NONE, "record-expression: applies");
 		checkLanesPublished(__LINE__);
 		check(deluge::players::shownValue(*lane) == before + 1234567, "record-expression: the lane takes the value");
@@ -10209,7 +10243,7 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			actionLogger.firstAction[BEFORE] = nullptr;
 			actionLogger.firstAction[AFTER] = nullptr;
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
-			deluge::edits::SetParamValue turn{*address, before + 12345678};
+			deluge::edits::SetParamValue turn{*address, before + 12345678, deluge::project::WhileRecording::Record};
 			check(apply_checked(ctx, turn) == Error::NONE, "undo-across-delete: the turn applies");
 			checkLanesPublished(__LINE__);
 			if (actionLogger.firstAction[BEFORE] != nullptr) {
@@ -10337,7 +10371,11 @@ void newShapesTarget(Song* song) {
 			actionLogger.firstAction[BEFORE] = nullptr;
 			actionLogger.firstAction[AFTER] = nullptr;
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
-			deluge::edits::SetParamValue edit{*address, before + 7654321, 0, 0,
+			deluge::edits::SetParamValue edit{*address,
+			                                  before + 7654321,
+			                                  deluge::project::WhileRecording::Record,
+			                                  0,
+			                                  0,
 			                                  deluge::edits::SetParamValue::Resolve::EXACT};
 			check(apply_checked(ctx, edit) == Error::NONE, "melodic row: the write applies");
 			checkLanesPublished(__LINE__);
@@ -11223,7 +11261,8 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 		std::fprintf(io.out, "# target cable-depth-create-and-undo\n");
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::SetParamValue turn{cable, 1 << 28, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		deluge::edits::SetParamValue turn{cable, 1 << 28, deluge::project::WhileRecording::Record,
+		                                  0,     0,       deluge::edits::SetParamValue::Resolve::WRITE};
 		check(deluge::edits::apply(ctx, turn) == Error::NONE, "cable-depth-create: the write applies");
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, cable);
@@ -11303,7 +11342,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		const std::vector<ParamNode> nodesBefore = nodes();
 
 		// A value edit
-		deluge::edits::SetParamValue value{volume, base ^ 0x10000000};
+		deluge::edits::SetParamValue value{volume, base ^ 0x10000000, deluge::project::WhileRecording::Record};
 		check(deluge::edits::apply(ctx, value) == Error::NONE, "param-undo-by-lane: the value edit applies");
 		actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 		const int32_t edited = base_value(0, *doc());
@@ -11315,7 +11354,8 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 
 		// A region edit
 		const int32_t quarter = clip->loopLength() / 4;
-		deluge::edits::SetParamValue region{volume, base ^ 0x20000000, quarter, quarter};
+		deluge::edits::SetParamValue region{volume, base ^ 0x20000000, deluge::project::WhileRecording::Record, quarter,
+		                                    quarter};
 		check(deluge::edits::apply(ctx, region) == Error::NONE, "param-undo-by-lane: the region edit applies");
 		actionLogger.closeAction(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->type
 		                                                                     : ActionType::NOTE_EDIT);
@@ -11388,7 +11428,8 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		constexpr int32_t kSent = 1 << 28;
-		instrument->processParamFromInputMIDIChannel(cc, kSent, setupModelStackWithTimelineCounter(memory, song, clip));
+		instrument->processParamFromInputMIDIChannel(cc, kSent, setupModelStackWithTimelineCounter(memory, song, clip),
+		                                             deluge::project::WhileRecording::Record);
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, address);
 		std::fprintf(io.out, "LEG-RAN learned-cc-creates-lane cc=%d\n", cc);
@@ -11413,7 +11454,8 @@ void learnedCcCreatesLaneTarget(Song* song) {
 			    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
 				                                         deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
 			deluge::edits::Context ctx{*song, song->project};
-			deluge::edits::SetParamValue turn{knob, kSent, 0, 0, deluge::edits::SetParamValue::Resolve::LEARNED};
+			deluge::edits::SetParamValue turn{knob, kSent, deluge::project::WhileRecording::Record,
+			                                  0,    0,     deluge::edits::SetParamValue::Resolve::LEARNED};
 			check(deluge::edits::apply(ctx, turn) == Error::NONE, "learned-cc-creates-lane: the learned knob applies");
 			actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 			const std::optional<bridge::LaneTarget> knobLane = bridge::lane_at(*song, knob);
@@ -11461,7 +11503,8 @@ void followReachesLaneByAddressTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		static_cast<MelodicInstrument*>(clip->output)
 		    ->processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, sent,
-			                                   setupModelStackWithTimelineCounter(memory, song, clip));
+			                                   setupModelStackWithTimelineCounter(memory, song, clip),
+			                                   deluge::project::WhileRecording::Record);
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*song, address);
 		std::fprintf(io.out, "LEG-RAN follow-reaches-lane-by-address %s\n",

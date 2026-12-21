@@ -25,6 +25,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
+#include "io/midi/ui_receivers.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/midi_cc_model.h"
@@ -209,7 +210,7 @@ void MIDIInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 
 	int32_t valueBig = (value - 64) << 25;
 
-	processParamFromInputMIDIChannel(cc, valueBig, modelStack);
+	processParamFromInputMIDIChannel(cc, valueBig, modelStack, deluge::control::midi_while_recording());
 }
 
 int32_t MIDIInstrument::getOutputMasterChannel() {

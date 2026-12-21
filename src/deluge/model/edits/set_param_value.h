@@ -5,6 +5,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "project/interpolation.h"
 #include "project/param_address.h"
+#include "project/while_recording.h"
 import std.compat;
 
 class Song;
@@ -39,6 +40,8 @@ public:
 
 	/// @param address                   The param's address.
 	/// @param newValue                  The value, as the engine stores it.
+	/// @param whileRecording            What the write does while the lane records: the sender's SHIFT held deletes the
+	///                                  lane's automation instead. A SETUP write never records, nor does a region.
 	/// @param pos                       The region's start, in ticks (a scalar turn: 0).
 	/// @param length                    The region's length, in ticks (a scalar turn: 0).
 	/// @param resolve                   How apply() finds the param.
@@ -47,12 +50,13 @@ public:
 	/// @param write                     How the value is written.
 	/// @param interpolation             How a region joins the lane around it: the param editor's own writes pass
 	///                                  theirs, every other write steps.
-	SetParamValue(project::ParamAddress address, int32_t newValue, int32_t pos = 0, int32_t length = 0,
-	              Resolve resolve = Resolve::READ, bool mayDeleteNodesInLinearRun = true, Write write = Write::USER,
+	SetParamValue(project::ParamAddress address, int32_t newValue, project::WhileRecording whileRecording,
+	              int32_t pos = 0, int32_t length = 0, Resolve resolve = Resolve::READ,
+	              bool mayDeleteNodesInLinearRun = true, Write write = Write::USER,
 	              project::Interpolation interpolation = project::Interpolation::step())
 	    : address_(address), newValue_(newValue), pos_(pos), length_(length),
 	      mayDeleteNodesInLinearRun_(mayDeleteNodesInLinearRun), resolve_(resolve), write_(write),
-	      interpolation_(interpolation) {}
+	      whileRecording_(whileRecording), interpolation_(interpolation) {}
 
 	/// @brief Write the value, then raise the reverb's recompute for a param the reverb's sidechain copies (a
 	/// sidechain's shape, the song's sidechain volume).
@@ -76,6 +80,7 @@ private:
 	bool mayDeleteNodesInLinearRun_;
 	Resolve resolve_;
 	Write write_;
+	project::WhileRecording whileRecording_;
 	/// How a region write joins its neighbours; a scalar write ignores it.
 	project::Interpolation interpolation_;
 };

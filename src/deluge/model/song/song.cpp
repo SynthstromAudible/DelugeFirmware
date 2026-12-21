@@ -145,6 +145,7 @@
 #include "project/song_codec.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/while_recording.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "storage/audio/audio_load_context.h"
@@ -3451,8 +3452,14 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 	// Scalar tempo edit (length 0 => the scalar branch's implicit livePos -1). recordUnautomatedParamChange
 	// early-returns for UNPATCHED_TEMPO (tempo has its own recordTempoChange), so this opens no Action;
 	// shouldLogAction is used below for setBPMInner. A held arranger pad makes it a region edit instead.
+	// Records while recording: the tempo encoder sets the tempo only with SHIFT up (SHIFT turns the swing), and a
+	// song's own setup and load hold none.
 	deluge::edits::Context editCtx{*this, this->project};
-	deluge::edits::SetParamValue edit{tempoAddress(), intTempo, pos, length,
+	deluge::edits::SetParamValue edit{tempoAddress(),
+	                                  intTempo,
+	                                  deluge::project::WhileRecording::Record,
+	                                  pos,
+	                                  length,
 	                                  deluge::edits::SetParamValue::Resolve::EXACT};
 	deluge::edits::apply(editCtx, edit);
 	setBPMInner(tempoBPM, shouldLogAction);
