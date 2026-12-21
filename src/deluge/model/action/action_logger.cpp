@@ -116,10 +116,12 @@ bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
 	// Exception for the scale list, whose change of scale moves the clips' notes
 	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
 	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
-	// Exception for a browser's preview (a preset or definition browser over its view): what it lands is its step
+	// Exception for a browser's preview (a preset or definition browser over its view): what it lands is its step, and
+	// only that kind of step opens under it
+	const bool previews_step = preview_open() && type == preview_type();
 	if ((getCurrentUI() != getRootUI()) && type != ActionType::RECORD && !from_menu
 	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen() && !preview_open()) {
+	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen() && !previews_step) {
 		return false;
 	}
 	// Recording the arrangement records no undo
