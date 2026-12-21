@@ -20,10 +20,15 @@
 #include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
+#include "hid/hid_log.h" // IWYU pragma: keep — the ENABLE_MATRIX_DEBUG lines log on its channel
 #include "hid/led/pad_leds.h"
 #include "processing/stem_export/stem_export.h"
 #include "util/functions.h"
 import std.compat;
+
+#if ENABLE_MATRIX_DEBUG
+using namespace deluge::log::literals;
+#endif
 
 MatrixDriver matrixDriver{};
 
@@ -52,7 +57,7 @@ ActionResult MatrixDriver::padAction(int32_t x, int32_t y, int32_t velocity) {
 
 	padStates[x][y] = velocity;
 #if ENABLE_MATRIX_DEBUG
-	D_PRINT("UI=%s,PAD_X=%d,PAD_Y=%d,VEL=%d", getCurrentUI()->getUIName(), x, y, velocity);
+	deluge::hid::hid_log::debug("pad ui={} x={} y={} velocity={}"_f, getCurrentUI()->getUIName(), x, y, velocity);
 #endif
 	getCurrentUI()->padAction(x, y, velocity);
 	return ActionResult::DEALT_WITH;

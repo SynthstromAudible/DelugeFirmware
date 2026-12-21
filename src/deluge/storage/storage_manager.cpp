@@ -19,7 +19,6 @@
 #include "arp/params.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "libdeluge/block_device.h"
 #include "libdeluge/file_io.h"
@@ -55,7 +54,11 @@
 #include "util/functions.h"
 #include <cstddef>
 import std.compat;
+#include "storage/storage_log.h"
 #include <string.h>
+
+using namespace deluge::log::literals;
+using deluge::storage::storage_log;
 
 // Transitional, removed by B: the legacy load and save hand documents over as Value trees until B.
 
@@ -109,7 +112,7 @@ Error StorageManager::checkSpaceOnCard() {
 	if (deluge_efatfs_stats(&freeClusters, &totalClusters) != DELUGE_OK) {
 		return Error::NONE;
 	}
-	D_PRINTLN("free clusters:  %d", freeClusters);
+	storage_log::debug("free clusters:  {}"_f, freeClusters);
 	return freeClusters ? Error::NONE : Error::SD_CARD_FULL;
 }
 
@@ -321,7 +324,7 @@ Error StorageManager::parseInstrumentDocument(deluge::storage::TreeDocument& doc
 	Instrument* newInstrument = createNewInstrument(outputType);
 
 	if (!newInstrument) {
-		D_PRINTLN("Allocating instrument file failed -  %d", name->c_str());
+		storage_log::warn("Allocating instrument file failed -  {}"_f, name->c_str());
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -338,10 +341,10 @@ Error StorageManager::parseInstrumentDocument(deluge::storage::TreeDocument& doc
 
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
-		D_PRINTLN("reading instrument file failed -  %s", name->c_str());
+		storage_log::warn("reading instrument file failed -  {}"_f, name->c_str());
 
 deleteInstrumentAndGetOut:
-		D_PRINTLN("abandoning load -  %s", name->c_str());
+		storage_log::debug("abandoning load -  {}"_f, name->c_str());
 		newInstrument->deleteBackedUpParamManagers(song);
 		void* toDealloc = dynamic_cast<void*>(newInstrument); // the allocation's start, not the Instrument base
 		newInstrument->~Instrument();
@@ -358,7 +361,7 @@ deleteInstrumentAndGetOut:
 		}
 		else {
 paramManagersMissing:
-			D_PRINTLN("creating param manager failed -  %s", name->c_str());
+			storage_log::warn("creating param manager failed -  {}"_f, name->c_str());
 			error = Error::FILE_CORRUPTED;
 			goto deleteInstrumentAndGetOut;
 		}
@@ -402,7 +405,7 @@ Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDoc
 
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
-		D_PRINTLN("reading midi device definition file failed -  %s", fileName->c_str());
+		storage_log::warn("reading midi device definition file failed -  {}"_f, fileName->c_str());
 		return error;
 	}
 	else if (updateFileName) {

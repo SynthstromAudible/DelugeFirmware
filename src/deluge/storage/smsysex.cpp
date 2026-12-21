@@ -1,7 +1,6 @@
 #include "storage/smsysex.h"
 #include "board_config.h"
 #include "hid/hid_sysex.h"
-#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"
@@ -23,7 +22,11 @@
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
+#include "storage/storage_log.h"
 #include <cstring>
+
+using namespace deluge::log::literals;
+using deluge::storage::storage_log;
 
 #define MAX_DIR_LINES 25
 
@@ -415,7 +418,7 @@ bool smSysex::deleteFile(deluge::midi::GroupRef from, JsonDeserializer& reader) 
 	if (path.empty()) {
 		return true; // nothing asked for; nothing to reply to
 	}
-	D_PRINTLN(path.c_str());
+	storage_log::debug("sysex delete {}"_f, path.c_str());
 
 	if (!deluge::storage::pathOpPending()) {
 		(void)deluge::storage::pathOpStart(deluge::storage::PathOp::Unlink, path.c_str(), nullptr, {});
@@ -461,7 +464,7 @@ bool smSysex::createDirectory(deluge::midi::GroupRef from, JsonDeserializer& rea
 	if (path.empty()) {
 		return true; // nothing asked for
 	}
-	D_PRINTLN(path.c_str());
+	storage_log::debug("sysex mkdir {}"_f, path.c_str());
 	auto timestamp = timestampFromWireDateTime(date, time);
 
 	// TWO operations in sequence, so this is the one handler that needs a stage. Stage 0 creates the
@@ -516,8 +519,8 @@ bool smSysex::rename(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 		return true; // nothing asked for
 	}
 	{
-		D_PRINTLN(fromName.c_str());
-		D_PRINTLN(toName.c_str());
+		storage_log::debug("sysex rename {} to {}"_f, deluge::site::capped<56>(fromName.c_str()),
+		                   deluge::site::capped<56>(toName.c_str()));
 		if (!deluge::storage::pathOpPending()) {
 			(void)deluge::storage::pathOpStart(deluge::storage::PathOp::Rename, fromName.c_str(), toName.c_str(), {});
 			return false;
@@ -766,7 +769,7 @@ bool smSysex::readBlock(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 
 	uint8_t working[8];
 	if (size == 0) {
-		D_PRINTLN("Read size 0");
+		storage_log::debug("Read size 0"_f);
 	}
 	for (uint32_t ix = 0; ix < size; ix += 7) {
 		int pktSize = 7;
@@ -820,11 +823,11 @@ bool smSysex::writeBlock(deluge::midi::GroupRef from, JsonDeserializer& reader) 
 
 	char aChar;
 	if (reader.peekChar(&aChar) && aChar != 0) {
-		D_PRINTLN("Missing Separater error in writeBlock");
+		storage_log::warn("Missing Separater error in writeBlock"_f);
 	}
 	// Without a buffer there's nowhere to decode the block to - report it rather than unpack through a null pointer
 	uint32_t decodedSize = writeBlockBuffer ? decodeDataFromReader(reader, writeBlockBuffer, size) : 0;
-	D_PRINTLN("Decoded block len: %d", decodedSize);
+	storage_log::debug("Decoded block len: {}"_f, decodedSize);
 
 	FsWireStatus errCode = FsWireStatus::Ok;
 	FILdata* fp = entryForFID(fileId);
@@ -1208,8 +1211,8 @@ bool smSysex::moveFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 		return true;
 	}
 
-	D_PRINTLN(params.fromName.c_str());
-	D_PRINTLN(params.toName.c_str());
+	storage_log::debug("sysex move {} to {}"_f, deluge::site::capped<56>(params.fromName.c_str()),
+	                   deluge::site::capped<56>(params.toName.c_str()));
 
 	// A sequence, so it uses the stage the way createDirectory does:
 	//   0  rename, which works when source and destination share a filesystem
@@ -1274,7 +1277,7 @@ bool smSysex::moveFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 		// For move operation, both copy and delete must succeed
 		if (*outcome != deluge::io::Status::OK) {
 			deleteResult = toWireStatus(*outcome);
-			D_PRINTLN("Move: copy succeeded but delete failed: %d", static_cast<uint8_t>(deleteResult));
+			storage_log::warn("Move: copy succeeded but delete failed: {}"_f, static_cast<uint8_t>(deleteResult));
 			// Clean up the destination file since move failed
 			(void)deluge::storage::pathOpStart(deluge::storage::PathOp::Unlink, params.getToPath(), nullptr, {});
 			deluge::storage::pathOpSetStage(4);

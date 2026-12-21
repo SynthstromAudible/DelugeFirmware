@@ -61,22 +61,15 @@
 #include "base/panic.h"
 #include "deluge_base_contract.h"
 #include "deluge_base_events.h"
+#include "io/debug/fault_log.h"
 #include "libdeluge/audio_io.h"
 #include "libdeluge/build_identity.h" // the commit, stamped into the crash dump
 #include "libdeluge/fault.h"
-#include <stddef.h>
-#include <stdint.h>
 
-// io/debug/log.h is C++ (it pulls in <cstddef>) and this translation unit is C, so
-// declare the logger's C-linkage entry point directly rather than including it. Same
-// signature as log.h's; kept in step by the shared symbol.
-enum DebugPrintMode { kDebugPrintModeDefault, kDebugPrintModeRaw, kDebugPrintModeNewlined };
-extern void logDebug(enum DebugPrintMode mode, const char* file, int line, size_t bufsize, const char* format, ...);
-#if ENABLE_TEXT_OUTPUT
-#define D_PRINTLN(...) logDebug(kDebugPrintModeNewlined, __FILE__, __LINE__, 256, __VA_ARGS__)
-#else
-#define D_PRINTLN(...)
-#endif
+import std.compat;
+
+using namespace deluge::log::literals;
+using deluge::debug::fault_log;
 
 /// Board bounds, fetched once per report (a fault vector is not a place to re-ask).
 static DelugeFaultRanges s_ranges;
@@ -117,9 +110,9 @@ static DelugeFaultRanges s_ranges;
 	drawByte(pointerValue >> 8, r, g, b);
 	drawByte(pointerValue, r, g, b);
 
-#if ENABLE_TEXT_OUTPUT
-	D_PRINTLN("fault PTR: 0x%08x (%d, %d, %d)", pointerValue, r, g, b);
-#endif
+	// Fault context: a log call is a masked copy into the event ring, so it is safe here; before the MMU is on it is
+	// dropped and counted.
+	fault_log::info("fault PTR {:x} ({}, {}, {})"_f, pointerValue, r, g, b);
 
 	return idxColumnPairStart;
 }
@@ -287,9 +280,7 @@ static uint32_t scanCodePointers(uint32_t sysSP, uint32_t sysLR, uint32_t faultP
 	uint8_t secondByte = (getHexCharValue(commitShort[2]) << 4) | getHexCharValue(commitShort[3]);
 	drawByte(secondByte, colour.r, colour.g, colour.b);
 
-#if ENABLE_TEXT_OUTPUT
-	D_PRINTLN("fault COMMIT: %s", commitShort);
-#endif
+	fault_log::info("fault COMMIT {}"_f, deluge::site::capped<16>(commitShort));
 
 	// Hand the transport to the board: push everything out and block until the wire is
 	// idle. Bounded there, so a wedged transmitter cannot swallow the crash report.
@@ -315,7 +306,7 @@ uint32_t deluge_fault_collect_pcs(uint32_t fault_pc, uint32_t sys_lr, uint32_t s
 	return count + scanCodePointers(sys_sp, sys_lr, fault_pc, out + count, max - count);
 }
 
-extern void rza1_cpu_fault_report(uint32_t fault_pc, DelugeCpuFault fault_type, uint32_t sys_lr, uint32_t sys_sp) {
+void rza1_cpu_fault_report(uint32_t fault_pc, DelugeCpuFault fault_type, uint32_t sys_lr, uint32_t sys_sp) {
 	// Re-entry guard. Drawing the pattern touches the pad transport, so a fault raised
 	// from inside that path (or a second fault while reporting the first) would recurse
 	// straight back to here and never draw anything at all. First one in wins; anyone

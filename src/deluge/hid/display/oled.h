@@ -32,7 +32,7 @@ import deluge.ui.gfx.oled.icons;
 #define OLED_LOG_TIMING (0 && ENABLE_TEXT_OUTPUT)
 
 #if OLED_LOG_TIMING
-#include "io/debug/log.h"
+#include "hid/hid_log.h"
 #endif
 
 namespace deluge::hid::display {
@@ -85,7 +85,7 @@ public:
 	static void markChanged() {
 #if OLED_LOG_TIMING
 		if (!needsSending) {
-			D_PRINTLN("Fresh dirty mark");
+			deluge::hid::hid_log::debug("Fresh dirty mark"_f);
 		}
 #endif
 		needsSending = true;

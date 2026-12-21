@@ -24,6 +24,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
+#include "hid/hid_log.h" // IWYU pragma: keep — the ENABLE_MATRIX_DEBUG lines log on its channel
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
@@ -33,6 +34,10 @@
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
 import std.compat;
+
+#if ENABLE_MATRIX_DEBUG
+using namespace deluge::log::literals;
+#endif
 
 #include "util/functions.h"
 #include "util/notify.h"
@@ -86,7 +91,8 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 // This is a debug feature that allows us to output SYSEX debug logging button presses
 // See contributing.md for more information
 #if ENABLE_MATRIX_DEBUG
-	D_PRINT("UI=%s, Button=%s, On=%d", getCurrentUI()->getUIName(), getButtonName(b), on);
+	deluge::hid::hid_log::debug("button ui={} button={} on={}"_f, deluge::site::capped<40>(getCurrentUI()->getUIName()),
+	                            deluge::site::capped<40>(getButtonName(b)), on);
 #endif
 	if (on) {
 		// If the user presses a different button while holding shift, don't consider the shift press for the purposes
