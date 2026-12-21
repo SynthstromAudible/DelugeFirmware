@@ -1686,22 +1686,13 @@ PLACE_SDRAM_BSS menu_item::midi::ProgramSubMenu midiProgramMenu{STRING_FOR_MIDI_
                                                                 2};
 
 // Root menu for MIDI / CV
-<<<<<<< HEAD
+PLACE_SDRAM_BSS midi::RouteToTranspose midiRouteToTransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_TRANSPOSE};
+
 PLACE_SDRAM_BSS Submenu soundEditorRootActionsMenuMIDIOrCV{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
-=======
-midi::RouteToTranspose midiRouteToTransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_TRANSPOSE};
-
-Submenu soundEditorRootActionsMenuMIDIOrCV{
-    STRING_FOR_ACTIONS,
-    {
-        &editNameMenu,
-        &reset_param_values_menu,
-        &track_link_menu,
         &midiRouteToTransposeMenu,
->>>>>>> 85c561e887 (Fix/transpose menu (#5507))
     },
 };
 
