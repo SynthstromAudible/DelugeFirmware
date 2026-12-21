@@ -1,0 +1,211 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "dsp/fixed/osc/physical/state.h"
+#include <argon.hpp> // NEON, or SIMDe's stand-in for it on a host
+#include <array>
+#include <cstdint>
+
+/// @file
+/// @brief The exciters: what sets a resonator going, worked out four samples at a time into a block of floats.
+///
+/// A strike or a pluck is over in a few milliseconds, after which it costs nothing: render() says there's nothing,
+/// and the resonator runs its loop with no input. Only noise goes on for the whole note.
+namespace deluge::dsp::fixed::physical {
+
+/// An exciter's settings for a block, worked out from its params (exciter_coeffs())
+struct ExciterCoeffs {
+	Exciter type;
+	uint32_t length; ///< A strike's or pluck's length in samples
+	float step;      ///< 1 / length: how far through it each sample goes
+	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more. 0 lets all through
+	uint32_t threshold;
+	float pole;  ///< The colour lowpass's pole (0 lets everything through)
+	float level; ///< The type's own level, so they come out about as loud as each other
+	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe). Two things
+	/// read it. A string's comb takes it as how much of the comb's dip near 0 Hz it meets (part.cpp's comb_makeup()).
+	/// The modes take it for their input weights, as how much of each mode's power their make-up counts (modal.h's
+	/// modal_input_coeffs(), through part.cpp's cached_modal_coeffs())
+	float bandwidth = 0.f;
+};
+
+namespace exciter_internal {
+
+/// The lowpass y += (1 − pole)(x − y), four samples at once: y = A·y_last + M·x, M lower triangular, its columns and
+/// A worked out once a block (with the block's gain in M, so the output comes out at it)
+struct Lowpass {
+	Argon<float> decay;                 ///< pole^1 .. pole^4
+	Argon<float> decay_far;             ///< pole^5 .. pole^8: the second vector of eight's, from the first's y_last
+	std::array<Argon<float>, 4> column; ///< Column j: gain·(1 − pole)·pole^(k − j) in lane k ≥ j, 0 above
+};
+
+[[gnu::always_inline]] inline Lowpass lowpass(float pole, float gain) {
+	const float g = (1.f - pole) * gain;
+	const float p2 = pole * pole;
+	const float p3 = p2 * pole;
+	const float p4 = p2 * p2;
+	return {
+	    .decay = Argon<float>{pole, p2, p3, p4},
+	    .decay_far = Argon<float>{pole, p2, p3, p4} * p4,
+	    .column = {Argon<float>{g, g * pole, g * p2, g * p3}, Argon<float>{0.f, g, g * pole, g * p2},
+	               Argon<float>{0.f, 0.f, g, g * pole}, Argon<float>{0.f, 0.f, 0.f, g}},
+	};
+}
+
+/// M·x for four samples of @p x: everything of the lowpass that doesn't wait on its last output. In two sums, so
+/// neither chain is long
+[[gnu::always_inline]] inline Argon<float> feed(const Lowpass& l, Argon<float> x) {
+	// (Multiply() by lane, where operator* would duplicate the lane into a vector first)
+	const Argon<float> first = l.column[0].Multiply(x.GetLane<0>()).MultiplyAdd(l.column[1], x.GetLane<1>());
+	const Argon<float> second = l.column[2].Multiply(x.GetLane<2>()).MultiplyAdd(l.column[3], x.GetLane<3>());
+	return first + second;
+}
+
+/// The next four random numbers, one per lane: multiplicative generators (state · 69069 mod 2^32, period 2^30 from
+/// an odd seed), whose top bits, all that's read, are good enough for noise. A multiply alone, where an LCG's add
+/// would need its constant copied in for every multiply-accumulate. Each stream's a chain of the A9's slow 32-bit
+/// multiplies, so a loop's two vectors have a stream each, and each loop makes the next one's noise
+[[gnu::always_inline]] inline Argon<uint32_t> next(Argon<uint32_t>& state) {
+	state = state * 69069u;
+	return state;
+}
+
+/// Random numbers as floats, −1 to 1
+[[gnu::always_inline]] inline Argon<float> bipolar(Argon<uint32_t> random) {
+	return random.As<int32_t>().ConvertTo<float, 31>();
+}
+
+/// Noise through the lowpass into @p out, eight samples a loop, for @p n samples rounded up to 8.
+///
+/// Every kind of noise goes through the one loop, so it costs the same however it's set:
+/// - @p threshold thins it to dust. A sample is let through only if its random number's size, Q31, is that or more,
+///   so the clicks are full size. (The generator's top bits, which this reads, are its best.) 0 lets all through.
+/// - It fades out in a straight line, by @p step a sample, from 1 at sample 0 down to 0. The block starts @p at
+///   samples in. A step of 0 never fades.
+///
+/// Both vectors' noise and everything of their lowpass that doesn't wait on its last output come first. Then each
+/// vector takes the last output, y_last, in one multiply-accumulate, the second through pole^5..8 (its own fed sum
+/// having the first's lane 3 added through pole^1..4).
+///
+/// The loop runs whole eights, on past the block's end, and each stream moves on four numbers a loop. So what's
+/// worked out past a block's end is dropped: a block that isn't whole eights leaves the next with different noise
+/// than it would have had. It's noise either way. The lowpass does carry on from the block's own last sample.
+[[gnu::always_inline]] inline void filtered(int32_t n, const Lowpass& colour, ExciterState& state, float* out,
+                                            uint32_t threshold, float at, float step) {
+	Argon<float> y{state.lowpass};
+	Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[0]);
+	Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[4]);
+	const Argon<int32_t> gate{static_cast<int32_t>(threshold)};
+	const Argon<float> fade{step};
+	Argon<float> position = Argon<float>{0.f, 1.f, 2.f, 3.f} + at;
+	// A stream's next four samples, thinned and faded
+	const auto noise = [&](Argon<uint32_t>& stream) __attribute__((always_inline)) {
+		const Argon<int32_t> random = next(stream).As<int32_t>();
+		const auto through = random.Absolute() >= gate; // (an odd seed's numbers are odd: never −2^31)
+		const Argon<float> level = Argon<float>{1.f}.MultiplySubtract(position, fade).Max(Argon<float>{0.f});
+		position = position + Argon<float>{4.f};
+		return through.Select(random.ConvertTo<float, 31>(), Argon<float>{0.f}) * level;
+	};
+	// Each loop makes the next one's noise: a stream's a chain of the A9's slow 32-bit multiplies
+	Argon<float> first_noise = noise(first_stream);
+	Argon<float> second_noise = noise(second_stream);
+	for (int32_t i = 0; i < n; i += 8) {
+		Argon<float> first = feed(colour, first_noise);
+		Argon<float> second = feed(colour, second_noise);
+		if (i + 8 < n) {
+			first_noise = noise(first_stream);
+			second_noise = noise(second_stream);
+		}
+		second = second.MultiplyAdd(colour.decay, first.GetLane<3>());
+		first.MultiplyAdd(colour.decay, y).StoreTo(out + i);
+		Argon<float> last = second.MultiplyAdd(colour.decay_far, y);
+		last.StoreTo(out + i + 4);
+		y = Argon<float>{last.GetLane<3>()};
+	}
+	first_stream.StoreTo(&state.noise[0]);
+	second_stream.StoreTo(&state.noise[4]);
+	if (n > 0) {
+		state.lowpass = out[n - 1];
+	}
+}
+
+} // namespace exciter_internal
+
+/// Whether an exciter's output is soft-clipped (saturate()) before its resonator takes it in
+inline constexpr bool kSaturateExciters = true;
+/// The most an exciter's output may reach, as a multiple of its gain: a hard strike's pulse is twice it, a held
+/// waveform at that gain peaks at it
+inline constexpr float kExciterCeiling = 1.f;
+
+/// Soft-clip @p n samples of @p out (rounded up to 4, which it must have room for) in place, so none goes past
+/// @p ceiling: y = 1.5c·(u − u³/3), u = x / 1.5c held to ±1. Under 0.3 dB down at half the ceiling, 1.4 dB at it, and
+/// smooth into it, so a hard strike stops getting louder and gets brighter instead
+[[gnu::always_inline]] inline void saturate(float* out, int32_t n, float ceiling) {
+	const Argon<float> scale{1.5f * ceiling};
+	const Argon<float> over_scale = neon::reciprocal<2>(scale);
+	const Argon<float> one{1.f};
+	const Argon<float> minus_one{-1.f};
+	for (int32_t i = 0; i < n; i += 4) {
+		const Argon<float> u = (Argon<float>::Load(out + i) * over_scale).Max(minus_one).Min(one);
+		const Argon<float> cubic = (u * u).Multiply(1.f / 3.f);
+		((u - (u * cubic)) * scale).StoreTo(out + i);
+	}
+}
+
+/// Render @p n samples of the exciter into @p out (which must have room for that rounded up to 8), at @p gain.
+/// Returns false, writing nothing, if there's nothing: a strike or pluck that's over.
+///
+/// The gain is the block's, not ramped across it: an exciter is noise or over in milliseconds, where a step a block
+/// can't be heard
+[[gnu::always_inline]] inline bool render_exciter(const ExciterCoeffs& coeffs, float gain, int32_t n,
+                                                  ExciterState& state, float* out) {
+	using namespace exciter_internal;
+	gain *= coeffs.level;
+	const bool goes_on = coeffs.type == Exciter::NOISE;
+	if (!goes_on && state.position >= coeffs.length) {
+		return false;
+	}
+	if (coeffs.type == Exciter::STRIKE) {
+		// 16·(u(1 − u))², u = position / length: one smooth hump, 0 once u reaches 1
+		Argon<float> u = (Argon<float>{0.f, 1.f, 2.f, 3.f} + static_cast<float>(state.position)) * coeffs.step;
+		const Argon<float> u_step{4.f * coeffs.step}; // (a vector: as a scalar it's loaded and duplicated every loop)
+		for (int32_t i = 0; i < n; i += 4) {
+			const Argon<float> clamped = u.Min(Argon<float>{1.f});
+			const Argon<float> hump = clamped.MultiplySubtract(clamped, clamped); // u − u²
+			((hump * hump) * (16.f * gain)).StoreTo(out + i);
+			u = u + u_step;
+		}
+	}
+	else {
+		// A pluck is noise fading out across its length, straight down to 0. Noise that goes on has a step of 0, so
+		// it never fades, and its threshold may thin it to dust. Wherever its position has got to, that times a
+		// step of 0 is 0
+		filtered(n, lowpass(coeffs.pole, gain), state, out, coeffs.threshold, static_cast<float>(state.position),
+		         coeffs.step);
+	}
+	if (goes_on) {
+		return true;
+	}
+	state.position += static_cast<uint32_t>(n);
+	if (state.position >= coeffs.length) {
+		state.position = ExciterState::kOver; // so the next block needn't even work out its coefficients
+	}
+	return true;
+}
+
+} // namespace deluge::dsp::fixed::physical

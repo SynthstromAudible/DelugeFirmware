@@ -26,28 +26,38 @@
 
 class Sound;
 
-/// What a virtual analog warper does (the Mod 1 and Mod 2 menus' type). Saved as warpTypeToString()
+/// What a warper does (the Mod 1 and Mod 2 menus' type). The virtual analog mode offers OFF to RING, the physical mode
+/// OFF and its resonators (kPhysicalWarpTypes); each takes the other's as OFF. Saved as warpTypeToString()
 enum class AnalogWarpType : uint8_t {
 	OFF,
-	FM,   ///< Phase modulates its target, while its level is up
-	SYNC, ///< Restarts its target's phase every cycle
-	RING, ///< Multiplies its target's output, while its level is up
+	FM,     ///< Phase modulates its target, while its level is up
+	SYNC,   ///< Restarts its target's phase every cycle
+	RING,   ///< Multiplies its target's output, while its level is up
+	STRING, ///< Physical: a string its exciter plucks or strikes or bows
+	BAR,    ///< Physical: a bar's modes, free to a marimba's
+	BELL,   ///< Physical: a bell's modes, a minor-third church bell's to a major-third one's
+	DRUM,   ///< Physical: a drum's modes, a membrane's to a timpani's
 };
+/// The virtual analog mode's warp types, in its menu's order: the enum's first four
 inline constexpr int32_t kNumAnalogWarpTypes = 4;
+/// The physical mode's, in its menu's order
+inline constexpr std::array kPhysicalWarpTypes{AnalogWarpType::OFF, AnalogWarpType::STRING, AnalogWarpType::BAR,
+                                               AnalogWarpType::BELL, AnalogWarpType::DRUM};
 
-/// A modulator's controls, as a virtual analog warper's: what its menus, its shortcut pads and its cables are for
+/// A modulator's controls, as a warper's: what its menus, its shortcut pads and its cables are for
 enum class WarperControl : uint8_t {
-	RATIO,    ///< Its transpose (its ratio, in the virtual analog mode)
+	RATIO,    ///< Its transpose (its ratio, in the virtual analog and physical modes)
 	LEVEL,    ///< Its level: a warper's colour
 	FEEDBACK, ///< Its feedback: a warper's shape
 	TIMBRE,   ///< Its pulse width: a warper's own timbre, which no warp reads yet
 	PHASE,    ///< Its retrigger phase: where a warper's own wave starts
 };
 
-/// Whether a warper of type @p type reads @p control, as the engine has it: FM and ring read a sine's ratio, depth and
-/// feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
-/// that starts where its retrigger phase says. A new warp type fails the build here (-Werror=switch) until its row is
-/// filled in
+/// Whether a warper of type @p type reads @p control, as the engines have it: FM and ring read a sine's ratio, depth
+/// and feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
+/// that starts where its retrigger phase says. A resonator reads its ratio, its damping and its stiffness or structure
+/// (physical/part.h). A resonator has no wave of its own, so it has no retrigger phase. A new warp type fails the build
+/// here (-Werror=switch) until its row is filled in
 constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 	using enum WarperControl;
 	switch (type) {
@@ -58,21 +68,30 @@ constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 		return control != TIMBRE;
 	case AnalogWarpType::SYNC:
 		return control == RATIO || control == PHASE;
+	case AnalogWarpType::STRING:
+	case AnalogWarpType::BAR:
+	case AnalogWarpType::BELL:
+	case AnalogWarpType::DRUM:
+		return control == RATIO || control == LEVEL || control == FEEDBACK;
 	}
 	return false;
 }
 
 /// Whether modulator control @p control applies to a sound of mode @p mode whose modulator is of type @p type: what its
 /// menu item and shortcut pad show for, and what a cable may go to. In the FM mode every control but the timbre,
-/// whatever the type; in the virtual analog mode what the type reads
+/// whatever the type. In the virtual analog and physical modes what the type reads. The other mode's types count as
+/// OFF, as the type menu shows them
 constexpr bool modulatorControlApplies(SynthMode mode, AnalogWarpType type, WarperControl control) {
 	if (!synth_mode::hasModulators(mode)) {
 		return false;
 	}
-	if (!synth_mode::usesAnalogOscillators(mode)) {
+	if (!synth_mode::hasPairedSources(mode)) {
 		return control != WarperControl::TIMBRE;
 	}
-	return warpUses(type, control);
+	const bool ownType = synth_mode::usesPhysicalModels(mode)
+	                         ? std::ranges::find(kPhysicalWarpTypes, type) != kPhysicalWarpTypes.end()
+	                         : static_cast<int32_t>(type) < kNumAnalogWarpTypes;
+	return ownType && warpUses(type, control);
 }
 
 constexpr char const* warpTypeToString(AnalogWarpType type) {
@@ -85,6 +104,14 @@ constexpr char const* warpTypeToString(AnalogWarpType type) {
 		return "sync";
 	case AnalogWarpType::RING:
 		return "ring";
+	case AnalogWarpType::STRING:
+		return "string";
+	case AnalogWarpType::BAR:
+		return "bar";
+	case AnalogWarpType::BELL:
+		return "bell";
+	case AnalogWarpType::DRUM:
+		return "drum";
 	}
 	return "fm";
 }
@@ -98,6 +125,18 @@ inline AnalogWarpType stringToWarpType(char const* string) {
 	}
 	if (!strcmp(string, "ring")) {
 		return AnalogWarpType::RING;
+	}
+	if (!strcmp(string, "string")) {
+		return AnalogWarpType::STRING;
+	}
+	if (!strcmp(string, "bar")) {
+		return AnalogWarpType::BAR;
+	}
+	if (!strcmp(string, "bell")) {
+		return AnalogWarpType::BELL;
+	}
+	if (!strcmp(string, "drum")) {
+		return AnalogWarpType::DRUM;
 	}
 	return AnalogWarpType::FM;
 }
@@ -125,12 +164,12 @@ constexpr bool analogColourIsOneWay(SynthMode mode, OscType type) {
 	return synth_mode::usesAnalogOscillators(mode) && type == OscType::SINE;
 }
 
-/// What the virtual analog engine reads from a voice's params for a block (see virtual_analog_setup.h). A voice keeps
+/// What a paired-source renderer reads from a voice's params for a block (see paired_source_setup.h). A voice keeps
 /// the last block's, so each block ramps from them. Four to a row, in the order their params come in, so a row is one
 /// vector from the params to here and on to the engine: a voice reads these every block, for every unit, and a float
 /// at a time that was most of what the mode cost a voice beyond its oscillators. Not initialised: a voice's copy is
 /// filled in whole at its first block.
-struct VirtualAnalogControls {
+struct PairedSourceControls {
 	/// Osc 1's timbre, osc 2's, osc 1's colour, osc 2's: about ±1
 	std::array<float, 4> oscillators;
 	/// Warper 1's shape, warper 2's, osc 1's, osc 2's: 0 to 1
@@ -141,20 +180,27 @@ struct VirtualAnalogControls {
 	std::array<float, 2> timbres;
 };
 
-/// What every voice of a virtual analog sound shares for a block: worked out once a block, before its voices render
+/// What every voice of a paired-source sound shares for a block: worked out once before its voices render
 /// (Sound::render), rather than by each voice
-struct VirtualAnalogBlock {
-	std::array<uint8_t, kNumSources> models; ///< Each oscillator's core (analog::Model, as its value)
-	/// Each warper's type (analog::WarpType, as its value) for a voice whose modulator's level is down, [0], and up,
-	/// [1]: FM and ring only warp while it's up
+struct PairedSourceBlock {
+	/// Each source's core, as its value: an analog::Model in the virtual analog mode, a physical::Exciter in the
+	/// physical mode
+	std::array<uint8_t, kNumSources> models;
+	/// Each warper's type, as its value, for a voice whose modulator's level is down, [0], and up, [1]. In the virtual
+	/// analog mode an analog::WarpType: FM and ring only warp while the level's up. In the physical mode both rows hold
+	/// the same physical::Resonator
 	std::array<std::array<uint8_t, kNumModulators>, 2> warpTypes;
-	uint32_t bandLimitAbove; ///< Band limit an oscillator whose increment is above this
-	/// What a shape param's final value is multiplied by for VirtualAnalogControls::shapes, in its order. 0 for an
+	/// Virtual analog mode: band limit an oscillator whose increment is above this. Unused in the physical mode
+	uint32_t bandLimitAbove;
+	/// What a shape param's final value is multiplied by for PairedSourceControls::shapes, in its order. 0 for an
 	/// oscillator whose core doesn't use its shape
 	std::array<float, 4> shapeScales;
-	/// The same for VirtualAnalogControls::warpers: the ratios, then the colours
+	/// The same for PairedSourceControls::warpers: the ratios, then the colours
 	std::array<float, 4> warperScales;
 };
 
-/// @p sound's VirtualAnalogBlock for the block about to render (voice_virtual_analog.cpp)
-VirtualAnalogBlock virtualAnalogBlock(const Sound& sound);
+/// A virtual analog @p sound's PairedSourceBlock for the block about to render (voice_virtual_analog.cpp)
+PairedSourceBlock virtualAnalogBlock(const Sound& sound);
+
+/// The same for a physical sound (voice_physical.cpp): its exciters for models, its resonators for warp types
+PairedSourceBlock physicalBlock(const Sound& sound);

@@ -21,6 +21,7 @@
 #include "gui/menu_item/submenu.h"
 #include "gui/ui/sound_editor.h"
 #include "model/song/song.h"
+#include "model/voice/physical_exciter_mapping.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/source.h"
@@ -48,8 +49,12 @@ public:
 
 	/// SynthMode::VIRTUAL_ANALOG offers only the waves its engine has a core for, in this order
 	static constexpr std::array kAnalogTypes{OscType::SINE, OscType::SQUARE, OscType::SAW};
+	/// SynthMode::PHYSICAL offers its exciters, each stored as one of those: pluck, strike, noise
+	static constexpr auto kPhysicalTypes = deluge::model::voice::kPhysicalOscillatorTypes;
 
-	static bool analog() { return synth_mode::usesAnalogOscillators(soundEditor.currentSound->synthMode); }
+	/// Whether the mode offers its own short list of types (kAnalogTypes or kPhysicalTypes)
+	static bool paired() { return synth_mode::hasPairedSources(soundEditor.currentSound->synthMode); }
+	static bool physical() { return synth_mode::usesPhysicalModels(soundEditor.currentSound->synthMode); }
 
 	/// Which of kAnalogTypes @p type plays as (the engine's own rule: see voice_virtual_analog.cpp)
 	static int32_t analogIndex(OscType type) {
@@ -64,9 +69,15 @@ public:
 		}
 	}
 
+	/// Which of kPhysicalTypes @p type plays as
+	static int32_t physicalIndex(OscType type) {
+		return static_cast<int32_t>(deluge::model::voice::physicalExciterFor(type));
+	}
+
 	void readCurrentValue() override {
-		if (analog()) {
-			setValue(analogIndex(soundEditor.currentSound->sources[sourceId_].oscType));
+		if (paired()) {
+			const OscType type = soundEditor.currentSound->sources[sourceId_].oscType;
+			setValue(physical() ? physicalIndex(type) : analogIndex(type));
 			return;
 		}
 		int32_t rawVal = static_cast<int32_t>(soundEditor.currentSound->sources[sourceId_].oscType);
@@ -77,9 +88,10 @@ public:
 	}
 	void writeCurrentValue() override {
 		OscType oldValue = soundEditor.currentSound->sources[sourceId_].oscType;
-		auto newValue =
-		    analog() ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)] : getValue<OscType>();
-		if (!analog() && !mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
+		auto newValue = physical() ? kPhysicalTypes[std::clamp<int32_t>(getValue(), 0, kPhysicalTypes.size() - 1)]
+		                : paired() ? kAnalogTypes[std::clamp<int32_t>(getValue(), 0, kAnalogTypes.size() - 1)]
+		                           : getValue<OscType>();
+		if (!paired() && !mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
 			newValue = static_cast<OscType>(static_cast<int32_t>(newValue) + 1);
 		}
 
@@ -110,7 +122,10 @@ public:
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		using enum l10n::String;
-		if (analog()) {
+		if (physical()) {
+			return {l10n::getView(STRING_FOR_PLUCK), l10n::getView(STRING_FOR_STRIKE), l10n::getView(STRING_FOR_NOISE)};
+		}
+		if (paired()) {
 			return {l10n::getView(STRING_FOR_SINE), l10n::getView(STRING_FOR_SQUARE), l10n::getView(STRING_FOR_SAW)};
 		}
 		deluge::vector options = {
@@ -164,7 +179,7 @@ public:
 		oled_canvas::Canvas& image = OLED::main;
 
 		const OscType osc_type = soundEditor.currentSound->sources[sourceId_].oscType;
-		if (osc_type == OscType::DX7) {
+		if (osc_type == OscType::DX7 || physical()) { // an exciter is a name, not a wave
 			const auto option = getOptions(OptType::FULL)[getValue()].data();
 			return image.drawStringCentered(option, slot.start_x, slot.start_y + kHorizontalMenuSlotYOffset + 5,
 			                                kTextTitleSpacingX, kTextTitleSizeY, slot.width);

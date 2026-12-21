@@ -16,48 +16,49 @@
  */
 #pragma once
 #include "definitions_cxx.hpp"
-#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
+#include "gui/menu_item/paired_sound.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc {
-/// In SynthMode::VIRTUAL_ANALOG this is the oscillator's timbre: bipolar like a pan, 0 (the plain wave) in the
-/// middle, which is where a pulse width of 0 lands
+/// In SynthMode::VIRTUAL_ANALOG and PHYSICAL this is the source's timbre: an oscillator's or an exciter's. It's
+/// bipolar like a pan, 0 in the middle, which is where a pulse width of 0 lands. A virtual analog oscillator plays its
+/// plain wave at 0
 class PulseWidth final : public source::PatchedParam, public FormattedTitle {
 public:
 	PulseWidth(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
 	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1),
-	      analog_title_(l10n::String::STRING_FOR_OSC_TIMBRE_MENU_TITLE, source_id + 1) {}
+	      paired_title_(l10n::String::STRING_FOR_OSC_TIMBRE_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
-		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_TIMBRE) : PatchedParam::getName();
+		return editingPairedSound() ? l10n::getView(l10n::String::STRING_FOR_TIMBRE) : PatchedParam::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+		return editingPairedSound() ? paired_title_.title() : FormattedTitle::title();
 	}
 
 	int32_t getFinalValue() override {
-		return editingAnalogSound() ? computeFinalValueForPan(this->getValue())
+		return editingPairedSound() ? computeFinalValueForPan(this->getValue())
 		                            : computeFinalValueForHalfPrecisionMenuItem(this->getValue());
 	}
 
 	void readCurrentValue() override {
 		const int32_t value = getControlValue();
-		this->setValue(editingAnalogSound() ? computeCurrentValueForPan(value)
+		this->setValue(editingPairedSound() ? computeCurrentValueForPan(value)
 		                                    : computeCurrentValueForHalfPrecisionMenuItem(value));
 	}
 
 	[[nodiscard]] int32_t getMinValue() const override {
-		return editingAnalogSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
+		return editingPairedSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
 	}
 	[[nodiscard]] int32_t getMaxValue() const override {
-		return editingAnalogSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
+		return editingPairedSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override {
-		return editingAnalogSound() ? PAN : PatchedParam::getRenderingStyle();
+		return editingPairedSound() ? PAN : PatchedParam::getRenderingStyle();
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
@@ -67,6 +68,9 @@ public:
 		}
 
 		const OscType oscType = sound->sources[source_id_].oscType;
+		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
+			return true; // every exciter's hardness or density (voice_physical.cpp)
+		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			return oscType != OscType::SINE; // the sine has no timbre (voice_virtual_analog.cpp)
 		}
@@ -80,7 +84,7 @@ public:
 	}
 
 	void renderInHorizontalMenu(const SlotPosition& slot) override {
-		if (editingAnalogSound()) { // a timbre, not a pulse: drawn as the bipolar value it is
+		if (editingPairedSound()) { // a timbre, not a pulse: drawn as the bipolar value it is
 			PatchedParam::renderInHorizontalMenu(slot);
 			return;
 		}
@@ -108,7 +112,7 @@ public:
 	}
 
 private:
-	FormattedTitle analog_title_;
+	FormattedTitle paired_title_;
 };
 
 } // namespace deluge::gui::menu_item::osc

@@ -1,4 +1,5 @@
-#include "model/voice/virtual_analog_setup.h"
+#include "model/voice/paired_source_setup.h"
+#include "model/voice/physical_exciter_mapping.h"
 
 #include "cppspec.hpp"
 
@@ -10,12 +11,13 @@
 #include <cstdlib>
 #include <random>
 
-// A virtual analog voice hands its params to the engine four at a time (virtual_analog_setup.h). These check that
+// A virtual analog voice hands its params to the engine four at a time (paired_source_setup.h). These check that
 // against each param worked out on its own, a float at a time, as the units' menus define them.
 
 namespace {
 
 namespace analog = deluge::dsp::fixed::analog;
+namespace paired_source_setup = ::paired_source_setup;
 using analog::BlockParams;
 using analog::OscillatorSetup;
 using analog::WarperSetup;
@@ -28,7 +30,7 @@ struct Values {
 	std::array<int32_t, 2> warperLevels;  ///< Modulator 1's volume, modulator 2's
 	std::array<int32_t, 2> warperTimbres; ///< Modulator 1's pulse width, modulator 2's
 
-	[[nodiscard]] virtual_analog_setup::ParamRows rows() const {
+	[[nodiscard]] paired_source_setup::ParamRows rows() const {
 		return {.oscillators = oscillators.data(),
 		        .shapes = shapes.data(),
 		        .warperPitches = warperPitches.data(),
@@ -46,7 +48,7 @@ struct Unit {
 
 /// A shape menu's value, 0 to 1 across its range
 float shape_of(int32_t value) {
-	return std::min(static_cast<float>(value) / virtual_analog_setup::kFullShape, 1.f);
+	return std::min(static_cast<float>(value) / paired_source_setup::kFullShape, 1.f);
 }
 
 /// Oscillator @p s's params, with @p shaped whether its core uses its shape
@@ -101,9 +103,9 @@ const std::array<float, 2> kRatios{1.f, 3.5f};
 
 /// A block's scales for a saw (which uses its shape) as osc 1 and a square (which doesn't) as osc 2, each warper of
 /// type @p warp
-VirtualAnalogBlock block(AnalogWarpType warp = AnalogWarpType::FM) {
-	using virtual_analog_setup::kShapeScale;
-	const float level = virtual_analog_setup::warperLevelScale(warp);
+PairedSourceBlock block(AnalogWarpType warp = AnalogWarpType::FM) {
+	using paired_source_setup::kShapeScale;
+	const float level = paired_source_setup::warperLevelScale(warp);
 	return {.models = {},
 	        .warpTypes = {},
 	        .bandLimitAbove = 0,
@@ -131,13 +133,13 @@ int32_t level_final(int32_t menu) {
 
 /// Warper 1's colour for a block at level param final value @p level, its warp @p warp
 float warper_colour(int32_t level, AnalogWarpType warp) {
-	const VirtualAnalogBlock shared = block(warp);
+	const PairedSourceBlock shared = block(warp);
 	const Values values{
 	    .oscillators = {}, .shapes = {}, .warperPitches = {}, .warperLevels = {level, 0}, .warperTimbres = {}};
-	VirtualAnalogControls last;
+	PairedSourceControls last;
 	std::array<OscillatorSetup, 2> oscillators;
 	std::array<WarperSetup, 2> warpers;
-	virtual_analog_setup::rampParams(values.rows(), shared, last, true, oscillators, warpers);
+	paired_source_setup::rampParams(values.rows(), shared, last, true, oscillators, warpers);
 	return warpers[0].params.colour.end;
 }
 
@@ -163,8 +165,8 @@ Values random_values(std::mt19937& random) {
 /// @p blocks blocks of one voice: every block ramps from the block before's, the first from its own
 double worst_over_blocks(int32_t blocks, uint32_t seed, bool shapes) {
 	std::mt19937 random{seed};
-	const VirtualAnalogBlock shared = block();
-	VirtualAnalogControls last;
+	const PairedSourceBlock shared = block();
+	PairedSourceControls last;
 	Values before{};
 	double furthest = 0;
 	for (int32_t i = 0; i < blocks; i++) {
@@ -172,7 +174,7 @@ double worst_over_blocks(int32_t blocks, uint32_t seed, bool shapes) {
 		const Values& from = (i == 0) ? now : before;
 		std::array<OscillatorSetup, 2> oscillators;
 		std::array<WarperSetup, 2> warpers;
-		virtual_analog_setup::rampParams(now.rows(), shared, last, i == 0, oscillators, warpers);
+		paired_source_setup::rampParams(now.rows(), shared, last, i == 0, oscillators, warpers);
 		for (int32_t unit = 0; unit < 2; unit++) {
 			const bool shaped = unit == 0;
 			furthest = std::max(
@@ -199,16 +201,16 @@ describe va_glue(
 
 	    it(
 	        "keeps a shape within 0 to 1 however far its param is patched", _ {
-		        const VirtualAnalogBlock shared = block();
+		        const PairedSourceBlock shared = block();
 		        const Values values{.oscillators = {},
 		                            .shapes = {INT32_MAX, 2 * 5931642, INT32_MAX, INT32_MAX},
 		                            .warperPitches = {},
 		                            .warperLevels = {},
 		                            .warperTimbres = {}};
-		        VirtualAnalogControls last;
+		        PairedSourceControls last;
 		        std::array<OscillatorSetup, 2> oscillators;
 		        std::array<WarperSetup, 2> warpers;
-		        virtual_analog_setup::rampParams(values.rows(), shared, last, true, oscillators, warpers);
+		        paired_source_setup::rampParams(values.rows(), shared, last, true, oscillators, warpers);
 		        expect(warpers[0].params.shape.end).to_equal(1.f);
 		        expect(warpers[1].params.shape.end).to_be_less_than(1.0000001f);
 		        expect(warpers[1].params.shape.end).to_be_greater_than(0.9999998f);
@@ -232,7 +234,7 @@ describe va_glue(
 
 	    it(
 	        "takes a ring warper's depth from 0 to exactly 1 across its level's menu, by the same square law", _ {
-		        expect(level_final(50)).to_equal(static_cast<int32_t>(virtual_analog_setup::kFullLevel));
+		        expect(level_final(50)).to_equal(static_cast<int32_t>(paired_source_setup::kFullLevel));
 		        expect(ring_depth(warper_colour(level_final(0), AnalogWarpType::RING))).to_equal(0.f);
 		        expect(ring_depth(warper_colour(level_final(50), AnalogWarpType::RING))).to_equal(1.f);
 		        float before = -1.f;
@@ -261,10 +263,13 @@ describe va_glue(
 		        const std::array<int32_t, 2> from{100000000, 3};
 		        const std::array<int32_t, 2> to{98520001, 262};
 		        std::array<OscillatorSetup, 2> oscillators;
-		        virtual_analog_setup::rampGains(from.data(), to.data(), oscillators);
+		        paired_source_setup::rampGains(from.data(), to.data(), oscillators);
+		        const auto physicalGains = paired_source_setup::sourceGainRamps(from.data(), to.data());
 		        for (int32_t s = 0; s < 2; s++) {
 			        expect(oscillators[s].gain.start).to_equal(static_cast<float>(from[s]) * 0.5f);
 			        expect(oscillators[s].gain.end).to_equal(static_cast<float>(to[s]) * 0.5f);
+			        expect(physicalGains[s].start).to_equal(oscillators[s].gain.start);
+			        expect(physicalGains[s].end).to_equal(oscillators[s].gain.end);
 		        }
 	        });
 
@@ -278,14 +283,82 @@ describe va_glue(
 		        };
 		        for (const Row r :
 		             {Row{T::OFF, false, false, false, false, false}, Row{T::FM, true, true, true, false, true},
-		              Row{T::RING, true, true, true, false, true}, Row{T::SYNC, true, false, false, false, true}}) {
+		              Row{T::RING, true, true, true, false, true}, Row{T::SYNC, true, false, false, false, true},
+		              Row{T::STRING, true, true, true, false, false}, Row{T::BAR, true, true, true, false, false},
+		              Row{T::BELL, true, true, true, false, false}, Row{T::DRUM, true, true, true, false, false}}) {
 			        expect(warpUses(r.type, RATIO)).to_equal(r.ratio);
 			        expect(warpUses(r.type, LEVEL)).to_equal(r.level);
 			        expect(warpUses(r.type, FEEDBACK)).to_equal(r.feedback);
 			        expect(warpUses(r.type, TIMBRE)).to_equal(r.timbre);
 			        expect(warpUses(r.type, PHASE)).to_equal(r.phase);
-			        // The virtual analog mode asks the type
-			        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, r.type, LEVEL)).to_equal(r.level);
+			        // Each warper mode asks the type, for its own types. OFF is both modes' own
+			        if (static_cast<int32_t>(r.type) < kNumAnalogWarpTypes) {
+				        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, r.type, LEVEL)).to_equal(r.level);
+				        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, r.type, PHASE)).to_equal(r.phase);
+			        }
+			        if (r.type == T::OFF || static_cast<int32_t>(r.type) >= kNumAnalogWarpTypes) {
+				        expect(modulatorControlApplies(SynthMode::PHYSICAL, r.type, LEVEL)).to_equal(r.level);
+				        expect(modulatorControlApplies(SynthMode::PHYSICAL, r.type, PHASE)).to_equal(r.phase);
+			        }
+		        }
+	        });
+
+	    it(
+	        "treats the other mode's warp types as off", _ {
+		        for (const WarperControl c : {WarperControl::RATIO, WarperControl::LEVEL, WarperControl::FEEDBACK,
+		                                      WarperControl::TIMBRE, WarperControl::PHASE}) {
+			        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, AnalogWarpType::STRING, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, AnalogWarpType::DRUM, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::FM, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::SYNC, c)).to_be_false();
+			        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::RING, c)).to_be_false();
+		        }
+		        expect(modulatorControlApplies(SynthMode::VIRTUAL_ANALOG, AnalogWarpType::SYNC, WarperControl::LEVEL))
+		            .to_be_false();
+		        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::BELL, WarperControl::FEEDBACK))
+		            .to_be_true();
+		        expect(modulatorControlApplies(SynthMode::PHYSICAL, AnalogWarpType::STRING, WarperControl::RATIO))
+		            .to_be_true();
+	        });
+
+	    it(
+	        "converts shared physical endpoints from the same vector parameter rows", _ {
+		        std::mt19937 random{17};
+		        const Values values = random_values(random);
+		        const paired_source_setup::PairedSourceEndpoints endpoints =
+		            paired_source_setup::sourceEndpoints(values.rows(), block());
+		        for (int32_t source = 0; source < 2; source++) {
+			        const Unit osc = oscillator(values, source, source == 0);
+			        const WarperUnit mod = warper(values, source, kRatios[source]);
+			        expect(ulps(endpoints.oscillators[source].timbre, osc.timbre)).to_be_less_than(1.1);
+			        expect(ulps(endpoints.oscillators[source].colour, osc.colour)).to_be_less_than(1.1);
+			        expect(ulps(endpoints.oscillators[source].shape, osc.shape)).to_be_less_than(1.1);
+			        expect(ulps(endpoints.ratios[source], mod.ratio)).to_be_less_than(1.1);
+			        // A resonator's timbre is its modulator's pulse width, exactly as the virtual analog warper's
+			        expect(endpoints.warpers[source].timbre).to_equal(mod.timbre);
+			        expect(ulps(endpoints.warpers[source].colour, mod.colour)).to_be_less_than(1.1);
+			        expect(ulps(endpoints.warpers[source].shape, mod.shape)).to_be_less_than(1.1);
+		        }
+	        });
+
+	    it(
+	        "gives a resonator the end of the virtual analog warper's ramps: the block's own values", _ {
+		        std::mt19937 random{23};
+		        const Values before = random_values(random);
+		        const Values now = random_values(random);
+		        const PairedSourceBlock shared = block();
+		        PairedSourceControls last;
+		        std::array<OscillatorSetup, 2> oscillators;
+		        std::array<WarperSetup, 2> warpers;
+		        paired_source_setup::rampParams(before.rows(), shared, last, true, oscillators, warpers);
+		        paired_source_setup::rampParams(now.rows(), shared, last, false, oscillators, warpers);
+		        const paired_source_setup::PairedSourceEndpoints endpoints =
+		            paired_source_setup::sourceEndpoints(now.rows(), shared);
+		        for (int32_t m = 0; m < 2; m++) {
+			        expect(endpoints.ratios[m]).to_equal(warpers[m].ratio.end);
+			        expect(endpoints.warpers[m].timbre).to_equal(warpers[m].params.timbre.end);
+			        expect(endpoints.warpers[m].colour).to_equal(warpers[m].params.colour.end);
+			        expect(endpoints.warpers[m].shape).to_equal(warpers[m].params.shape.end);
 		        }
 	        });
 
@@ -300,6 +373,29 @@ describe va_glue(
 			        expect(modulatorControlApplies(SynthMode::SUBTRACTIVE, t, WarperControl::LEVEL)).to_be_false();
 			        expect(modulatorControlApplies(SynthMode::RINGMOD, t, WarperControl::RATIO)).to_be_false();
 		        }
+	        });
+
+	    it(
+	        "maps physical oscillator choices and aliases through the shared table", _ {
+		        using deluge::dsp::fixed::physical::Exciter;
+		        using deluge::model::voice::physicalExciterFor;
+		        expect(physicalExciterFor(OscType::SAW) == Exciter::PLUCK).to_be_true();
+		        expect(physicalExciterFor(OscType::SINE) == Exciter::STRIKE).to_be_true();
+		        expect(physicalExciterFor(OscType::SQUARE) == Exciter::NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::ANALOG_SQUARE) == Exciter::NOISE).to_be_true();
+		        expect(physicalExciterFor(OscType::SAMPLE) == Exciter::PLUCK).to_be_true();
+	        });
+
+	    it(
+	        "saves and loads every warp type by its word, and a word it doesn't know as FM", _ {
+		        for (const AnalogWarpType type :
+		             {AnalogWarpType::OFF, AnalogWarpType::FM, AnalogWarpType::SYNC, AnalogWarpType::RING,
+		              AnalogWarpType::STRING, AnalogWarpType::BAR, AnalogWarpType::BELL, AnalogWarpType::DRUM}) {
+			        expect(stringToWarpType(warpTypeToString(type)) == type).to_be_true();
+		        }
+		        // "modal" was a draft's: draft files aren't kept working
+		        expect(stringToWarpType("modal") == AnalogWarpType::FM).to_be_true();
+		        expect(stringToWarpType("") == AnalogWarpType::FM).to_be_true();
 	        });
     });
 

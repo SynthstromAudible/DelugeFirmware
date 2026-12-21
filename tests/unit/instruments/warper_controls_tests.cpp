@@ -12,6 +12,7 @@ using params::LOCAL_MODULATOR_0_PHASE_WIDTH;
 using params::LOCAL_MODULATOR_0_PITCH_ADJUST;
 using params::LOCAL_MODULATOR_0_VOLUME;
 using params::LOCAL_MODULATOR_1_FEEDBACK;
+using params::LOCAL_MODULATOR_1_PHASE_WIDTH;
 using params::LOCAL_MODULATOR_1_PITCH_ADJUST;
 using params::LOCAL_MODULATOR_1_VOLUME;
 
@@ -27,6 +28,12 @@ void complexSynth(Instruments& world, AnalogWarpType type, int32_t level) {
 	     {LOCAL_MODULATOR_0_VOLUME, LOCAL_MODULATOR_1_VOLUME, LOCAL_MODULATOR_0_FEEDBACK, LOCAL_MODULATOR_1_FEEDBACK}) {
 		set.params[p].setCurrentValueBasicForSetup(level);
 	}
+}
+
+// A physical sound whose resonators are both of type @p type, their levels and feedbacks at @p level
+void physicalSynth(Instruments& world, AnalogWarpType type, int32_t level) {
+	complexSynth(world, type, level);
+	world.synth->synthMode = SynthMode::PHYSICAL;
 }
 
 PatchCableAcceptance acceptance(Instruments& world, int32_t p) {
@@ -122,4 +129,55 @@ TEST(WarperControlTests, ChangingAWarpersTypeSetsItsCablesUpAgain) {
 
 	world.synth->setAnalogWarpType(0, AnalogWarpType::FM, world.song);
 	CHECK_EQUAL(withFm, usableCables(world));
+}
+
+// A resonator reads its level (its damping), its ratio and its feedback (its stiffness or structure) at any value, and
+// the lowest damping rings longest: cables to them act with the level and feedback at their bottom
+TEST(WarperControlTests, AResonatorsCablesActAtAnyLevel) {
+	Instruments world;
+	physicalSynth(world, AnalogWarpType::STRING, kLow);
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_VOLUME));
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_1_VOLUME));
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_PITCH_ADJUST));
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_1_PITCH_ADJUST));
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_FEEDBACK));
+	CHECK_TRUE(allowed(world, LOCAL_MODULATOR_1_FEEDBACK));
+}
+
+// A modulator whose resonator is off reads nothing
+TEST(WarperControlTests, AnOffResonatorTakesNoCables) {
+	Instruments world;
+	physicalSynth(world, AnalogWarpType::OFF, kUp);
+	for (const int32_t p : {LOCAL_MODULATOR_0_VOLUME, LOCAL_MODULATOR_1_VOLUME, LOCAL_MODULATOR_0_PITCH_ADJUST,
+	                        LOCAL_MODULATOR_1_PITCH_ADJUST, LOCAL_MODULATOR_0_FEEDBACK, LOCAL_MODULATOR_1_FEEDBACK}) {
+		CHECK_TRUE(disallowed(world, p));
+	}
+}
+
+// No resonator reads its modulator's pulse width
+TEST(WarperControlTests, AResonatorsPulseWidthTakesNoCable) {
+	Instruments world;
+	physicalSynth(world, AnalogWarpType::STRING, kUp);
+	CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_0_PHASE_WIDTH));
+	CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_1_PHASE_WIDTH));
+}
+
+// A cable to a modulator's feedback acts once its resonator goes from off to a string, and stops again when it goes
+// back to off: the cable itself is kept
+TEST(WarperControlTests, ChangingAResonatorsTypeSetsItsCablesUpAgain) {
+	Instruments world;
+	physicalSynth(world, AnalogWarpType::OFF, kLow);
+	ParamDescriptor destination;
+	destination.setToHaveParamOnly(LOCAL_MODULATOR_0_FEEDBACK);
+	PatchCableSet& cables = *world.synth_clip->paramManager.getPatchCableSet();
+	CHECK(cables.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, destination, nullptr, true) != 255);
+	world.synth->setupPatchingForAllParamManagers(world.song);
+	const int32_t withOff = usableCables(world);
+
+	world.synth->setAnalogWarpType(0, AnalogWarpType::STRING, world.song);
+	CHECK_EQUAL(withOff + 1, usableCables(world));
+	CHECK(cables.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, destination) != 255);
+
+	world.synth->setAnalogWarpType(0, AnalogWarpType::OFF, world.song);
+	CHECK_EQUAL(withOff, usableCables(world));
 }

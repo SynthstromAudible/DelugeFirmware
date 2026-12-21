@@ -1,0 +1,125 @@
+---
+title: Physical Synth Mode
+banner:
+  content: |
+    <strong>Preview, out for feedback.</strong> The physical synth mode is likely to change: its controls, its sounds
+    and how it reads saved songs and presets. Sounds you make with it now may sound different in later versions.
+---
+
+import { Badge } from "@astrojs/starlight/components"
+
+<Badge text="c1.4 Feature" variant="tip" />
+
+`PHYSICAL` (`PHYS` on 7SEG) is a fifth synth mode. Each oscillator is an exciter, a pluck, a strike or a breath of
+noise, and each modulator is a resonator it sets ringing: a string, a bar, a bell or a drum.
+
+It's released early so people can try it and say what they think. Share your feedback on the
+[Deluge Community Discord](https://discord.gg/s2MnkFqZgj).
+
+## Turning it on
+
+The mode is behind a community feature setting, off by default:
+
+1. Open `SETTINGS > COMMUNITY FEATURES` and set `PHYSICAL ENGINE` (`PHYS` on 7SEG) to `ON`.
+2. Choose the mode in the sound's `MASTER` menu, `SYNTH MODE > PHYSICAL`, or with the `SYNTH MODE` shortcut pad.
+
+The setting only decides whether `PHYSICAL` can be chosen. Songs and presets that already use the mode load, play and
+can be edited with it off, and a sound in the mode can be switched to another mode as usual.
+
+## Description
+
+Each voice is two pairs:
+
+- `OSCILLATOR 1`, the exciter, sets `MODULATOR 1`, the resonator, ringing
+- `OSCILLATOR 2` does the same for `MODULATOR 2`
+
+A new physical sound is a plucked string on the first pair and a struck bar on the second, with the second pair's
+volume at 0. Each oscillator's volume is how hard its exciter drives its resonator. The resonator rings on after the
+exciter stops, so an envelope that keeps the volume up keeps driving it, for a bowed or blown sound.
+
+The menus are the same menus the complex mode uses, with these meanings:
+
+| Menu                             | In this mode                                              | Range         |
+| -------------------------------- | --------------------------------------------------------- | ------------- |
+| `OSCILLATOR 1 / 2 > TYPE`        | the exciter: `PLUCK`, `STRIKE` or `NOISE`                 |               |
+| `OSCILLATOR 1 / 2 > TIMBRE`      | how hard it plucks or strikes, or how dense the noise     | -25 to +25    |
+| `OSCILLATOR 1 / 2 > COLOUR`      | how bright a pluck or the noise is                        | -25 to +25    |
+| `OSCILLATOR 1 / 2 > POSITION`    | where along the resonator it plucks or strikes            | 0 to 50       |
+| `MODULATOR 1 / 2 > TYPE`         | the resonator: `OFF`, `STRING`, `BAR`, `BELL`, `DRUM`     |               |
+| `MODULATOR 1 / 2 > RATIO`        | the resonator's pitch as a multiple of the note's         | 0.01 to 32.00 |
+| `MODULATOR 1 / 2 > SHAPE`        | a string's stiffness, or the shape of a bar, bell or drum | 0 to 50       |
+| `OSC MIXER > MOD1 / MOD2 COLOUR` | the resonator's damping                                   | 0 to 50       |
+
+(The patch cable destinations keep their names from the other modes for now)
+
+### Switching into the mode
+
+- Velocity is patched to each exciter's `TIMBRE`, so harder notes pluck or strike harder, and to its `COLOUR` for a
+  pluck or noise, so they're brighter too. If a clip has no room for those patch cables (with Track Link, any clip
+  sharing the sound), the mode still changes and the Deluge says why the cables weren't added.
+- `POSITION` starts at 0.
+- The low-pass filter is set to `LOWPASS GATE` and the high-pass filter to `SVF BANDPASS`, as in the complex mode
+  (see [Complex Synth Mode](/features/complex_synth#filter)).
+- Unison isn't available in this mode yet: its menus are hidden and a sound switched into it plays one voice per note.
+
+## Exciters
+
+### Pluck
+
+A pluck, like a finger or plectrum on a string.
+
+- `TIMBRE` is how hard it's plucked: harder is louder and brighter.
+- `COLOUR` is how bright the pluck is.
+
+### Strike
+
+A hit, like a mallet.
+
+- `TIMBRE` is how hard it's struck: a harder strike is louder and brighter.
+- `COLOUR` isn't used.
+
+### Noise
+
+A burst of noise, or with the oscillator's volume held up, a steady breath or bow.
+
+- `TIMBRE` is how dense the noise is, from sparse crackle to a smooth hiss.
+- `COLOUR` is how bright the noise is.
+
+### Position
+
+`POSITION` is where along the resonator the exciter plucks or strikes it. At 0 it's at the end, the fullest sound. As it
+moves toward the middle at 50, the overtones that can't ring from that point drop out, for a hollower, softer sound,
+the way a guitar played over the neck sounds different to one played near the bridge.
+
+## Resonators
+
+`OSC MIXER > MOD1 / MOD2 COLOUR` damps each resonator. At 0 it rings for a long time and the envelope and lowpass gate
+end the note; turned up, it dies away faster, down to a short thud at 50. `RATIO` tunes the resonator against the
+note: at 1.00 it rings at the note's pitch.
+
+### Off
+
+No resonator: the exciter is heard on its own.
+
+### String
+
+A string. It rings with a clear pitch and its overtones fall away faster than its fundamental, so it gets darker as it
+rings, and more so the more it's damped.
+
+- `SHAPE` is the string's stiffness. At 0 its overtones are in tune with each other; turned up, the upper ones go
+  sharp, like a piano's or a thick metal string's.
+- A string played hard starts slightly sharp and settles back to pitch as it rings out.
+
+### Bar
+
+A struck bar. `SHAPE` moves from a free bar's ringing, clangy overtones (0) to a tuned marimba bar's (50).
+
+### Bell
+
+A bell. `SHAPE` moves from a minor-third church bell's beating, inharmonic peal (0) to a major-third bell's brighter ring (50).
+
+### Drum
+
+A drum head, its note over a low thud that dies away quickly. `SHAPE` moves from a plain drum head (0) to a timpani's
+more pitched tone (50). Hit hard, it starts sharp and drops back to pitch as it rings, more the harder it's driven, and
+even with `MOD1 / MOD2 COLOUR` at 0 it rings for only a few seconds, shorter than the other resonators.

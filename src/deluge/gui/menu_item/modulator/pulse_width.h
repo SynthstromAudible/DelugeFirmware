@@ -18,7 +18,7 @@
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/source/patched_param.h"
 #include "gui/menu_item/value_scaling.h"
-#include "model/voice/virtual_analog_controls.h"
+#include "model/voice/paired_source_controls.h"
 #include "processing/sound/sound.h"
 
 namespace deluge::gui::menu_item::modulator {

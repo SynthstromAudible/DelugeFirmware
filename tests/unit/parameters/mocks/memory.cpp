@@ -18,12 +18,15 @@ struct Allocation {
 	// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 	std::unique_ptr<std::byte[]> memory = nullptr;
 	uint32_t size = 0;
+	bool internal = false;
 };
 std::vector<Allocation> allocations;
 size_t attempts = 0;
 size_t frees = 0;
 size_t fail_at = std::numeric_limits<size_t>::max();
 size_t fail_until = 0; // One past the last attempt to fail.
+bool allocate_internal = false;
+std::vector<uint32_t> requested_sizes;
 uintptr_t addressValue(void const* address) {
 	// Comparing integer addresses avoids ordering unrelated allocation pointers.
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -33,12 +36,32 @@ auto findAllocation(void const* address) {
 	return std::ranges::find_if(allocations,
 	                            [address](auto const& allocation) { return allocation.memory.get() == address; });
 }
+void* allocate(uint32_t requiredSize, bool internal) {
+	size_t attempt = attempts++;
+	requested_sizes.push_back(requiredSize);
+	if (attempt >= fail_at && attempt < fail_until) {
+		return nullptr;
+	}
+	try {
+		// Byte-array new supplies storage aligned for the collection types, without
+		// zeroing it and masking missing initialization in production constructors.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
+		auto memory = std::make_unique_for_overwrite<std::byte[]>(requiredSize);
+		auto* address = memory.get();
+		allocations.push_back({.memory = std::move(memory), .size = requiredSize, .internal = internal});
+		return address;
+	} catch (std::bad_alloc const&) {
+		return nullptr;
+	}
+}
 } // namespace
 namespace parameter_test {
 void resetAllocator() {
 	attempts = frees = 0;
 	fail_at = std::numeric_limits<size_t>::max();
 	fail_until = 0;
+	allocate_internal = false;
+	requested_sizes.clear();
 }
 void failAllocationAfter(size_t successful_attempts) {
 	failAllocationsAfter(successful_attempts, 1);
@@ -66,6 +89,12 @@ bool contains(void const* address, size_t size) {
 		return value >= start && value - start <= allocation.size && size <= allocation.size - (value - start);
 	});
 }
+void allocateInternal(bool internal) {
+	allocate_internal = internal;
+}
+std::vector<uint32_t> const& requestedSizes() {
+	return requested_sizes;
+}
 } // namespace parameter_test
 MemoryRegion::MemoryRegion() : start(0), end(0), name(nullptr), cache_manager_(nullptr) {
 }
@@ -73,23 +102,9 @@ GeneralMemoryAllocator::GeneralMemoryAllocator() : lock(false) {
 }
 // These definitions implement the production allocator interface, which is not static.
 // NOLINTBEGIN(readability-convert-member-functions-to-static)
-void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool /*mayUseOnChipRam*/, bool /*makeStealable*/,
+void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool mayUseOnChipRam, bool /*makeStealable*/,
                                     void* /*thingNotToStealFrom*/) {
-	size_t attempt = attempts++;
-	if (attempt >= fail_at && attempt < fail_until) {
-		return nullptr;
-	}
-	try {
-		// Byte-array new supplies storage aligned for the collection types, without
-		// zeroing it and masking missing initialization in production constructors.
-		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
-		auto memory = std::make_unique_for_overwrite<std::byte[]>(requiredSize);
-		auto* address = memory.get();
-		allocations.push_back({.memory = std::move(memory), .size = requiredSize});
-		return address;
-	} catch (std::bad_alloc const&) {
-		return nullptr;
-	}
+	return allocate(requiredSize, mayUseOnChipRam && allocate_internal);
 }
 void GeneralMemoryAllocator::dealloc(void* address) {
 	if (address == nullptr) {
@@ -132,13 +147,18 @@ extern "C" void delugeDealloc(void* address) {
 
 // The firmware's String takes its memory from here, and checks a string it copies is in it.
 void* GeneralMemoryAllocator::allocExternal(uint32_t size) {
-	return alloc(size, false, false, nullptr);
+	return allocate(size, false);
 }
 // And frees what it gave, e.g. the deluge::vector a selection's getOptions() returns.
 void GeneralMemoryAllocator::deallocExternal(void* address) {
 	dealloc(address);
 }
+// Internal RAM only, with no fallback: what the physical pool tops its spares up with.
+void* GeneralMemoryAllocator::allocInternal(uint32_t size) {
+	return allocate(size, true);
+}
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
-int32_t GeneralMemoryAllocator::getRegion(void* /*address*/) {
-	return MEMORY_REGION_EXTERNAL;
+int32_t GeneralMemoryAllocator::getRegion(void* address) {
+	auto allocation = findAllocation(address);
+	return allocation != allocations.end() && allocation->internal ? MEMORY_REGION_INTERNAL : MEMORY_REGION_EXTERNAL;
 }
