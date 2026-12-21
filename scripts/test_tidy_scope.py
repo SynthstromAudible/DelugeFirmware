@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -23,6 +24,17 @@ from unittest import mock
 import check_tidy
 import tidy_scope as ts
 from test_check_layers import TABLE, Repo
+
+
+def make_modules(build: str) -> None:
+    """Every module file the maps under @p build name, made as a build would make them."""
+    for modmap in Path(build).rglob("*.modmap"):
+        for line in modmap.read_text().splitlines():
+            for arg in shlex.split(line):
+                if arg.startswith("-fmodule-file="):
+                    module = Path(build) / arg.split("=", 2)[2]
+                    module.parent.mkdir(parents=True, exist_ok=True)
+                    module.write_text("")
 
 
 class Scope(unittest.TestCase):
@@ -464,6 +476,7 @@ class Flags(unittest.TestCase):
             entry = self.module_entry(build, "Debug", "m.cpp")
             entry["arguments"][3:3] = ["-o", "app/Debug/m.cpp.o"]
             ts.built_modules.cache_clear()
+            make_modules(build)
             directory, flags = ts.flags_for([entry], self.config, "src/lib/m.cpp")
         self.assertEqual(directory, build)
         self.assertEqual(flags, ["-DDebug", "-fmodule-file=m=lib/Debug/m.pcm"])
@@ -503,6 +516,7 @@ class Flags(unittest.TestCase):
                     ],
                 }
             ]
+            make_modules(build)
             _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(
             flags,
@@ -536,6 +550,7 @@ class Flags(unittest.TestCase):
                     ],
                 }
             ]
+            make_modules(build)
             _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(
             flags,
@@ -566,6 +581,7 @@ class Flags(unittest.TestCase):
                 }
             ]
             ts.built_modules.cache_clear()
+            make_modules(build)
             _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-fmodule-file=std=thumb/std.bmi"])
 
@@ -614,6 +630,7 @@ class Flags(unittest.TestCase):
             (Path(build) / "compile_commands.json").write_text(json.dumps(db))
             ts.built_modules.cache_clear()
             ts.map_instruction_sets.cache_clear()
+            make_modules(build)
             _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-mthumb", "-fmodule-file=m=thumb_lib/m.bmi"])
 
@@ -629,8 +646,30 @@ class Flags(unittest.TestCase):
                 '-fmodule-file="n=libs/Debug/n.pcm"\n'
             )
             ts.built_modules.cache_clear()
+            make_modules(build)
             self.assertEqual(
                 ts.built_modules(build, "Debug"), ["-fmodule-file=m=lib/Debug/m.pcm"]
+            )
+
+    def test_a_module_no_build_has_made_is_passed_over_for_one_that_is_built(self):
+        # A synthesized target's own map (std's for a set of flags) names its BMI before anything has built it: a file
+        # that borrows takes the next map's copy of that module, one the build has made.
+        with tempfile.TemporaryDirectory() as build:
+            unbuilt = Path(build) / "base" / "std@synth_0.dir" / "Debug"
+            built = Path(build) / "base" / "std@synth_1.dir" / "Debug"
+            unbuilt.mkdir(parents=True)
+            built.mkdir(parents=True)
+            (unbuilt / "std.bmi.modmap").write_text(
+                '-fmodule-file="std=base/std@synth_0.dir/Debug/std.bmi"\n'
+            )
+            (built / "std.bmi.modmap").write_text(
+                '-fmodule-file="std=base/std@synth_1.dir/Debug/std.bmi"\n'
+            )
+            (built / "std.bmi").write_text("")
+            ts.built_modules.cache_clear()
+            self.assertEqual(
+                ts.built_modules(build, "Debug"),
+                ["-fmodule-file=std=base/std@synth_1.dir/Debug/std.bmi"],
             )
 
     def test_a_borrowed_entry_leaves_its_module_map_behind(self):
@@ -766,6 +805,51 @@ class ModuleBuild(unittest.TestCase):
                 build_ + ["--", "CMakeFiles/@std@synth_1.dir/Debug/a.bmi"],
                 build_ + ["--target", "m"],
             ],
+        )
+
+    def test_every_module_interface_of_the_configuration_is_compiled_once_first(self):
+        # A file that borrows an entry may import any module its configuration builds (built_modules()), not only those
+        # its entry's map names: on a fresh tree none is built until each module interface's object is compiled, which
+        # writes its BMI (ninja orders their imports itself).
+        with tempfile.TemporaryDirectory() as build:
+            self.tree(build)
+            x = self.entry(
+                build, "/r/src/lib/x.cpp", "lib/CMakeFiles/lib.dir/Debug/x.cpp.o"
+            )
+            y = self.entry(
+                build, "/r/src/lib/y.cpp", "lib/CMakeFiles/lib.dir/Debug/y.cpp.o"
+            )
+            calls = []
+
+            def run(command, **kwargs):
+                calls.append(command)
+                out = ""
+                if command[-1].endswith(".modmap"):
+                    path = Path(build) / command[-1]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(
+                        '-fmodule-file="m=m/CMakeFiles/m.dir/Debug/m.pcm"\n'
+                    )
+                if command[-3:] == ["-t", "targets", "all"]:
+                    out = (
+                        "m/CMakeFiles/m.dir/Debug/m.cppm.o: CXX_COMPILER\n"
+                        "m/CMakeFiles/m.dir/Debug/m-p.cppm.o: CXX_COMPILER\n"
+                        "m/CMakeFiles/m.dir/Release/m.cppm.o: CXX_COMPILER\n"
+                        "lib/CMakeFiles/lib.dir/Debug/x.cpp.o: CXX_COMPILER\n"
+                    )
+                return subprocess.CompletedProcess(command, 0, out, "")
+
+            self.assertIsNone(ts.build_modules([x], run))
+            self.assertIsNone(ts.build_modules([y], run))
+        build_ = ["/tools/cmake", "--build", build, "--config", "Debug"]
+        interfaces = build_ + [
+            "--",
+            "m/CMakeFiles/m.dir/Debug/m-p.cppm.o",
+            "m/CMakeFiles/m.dir/Debug/m.cppm.o",
+        ]
+        self.assertEqual(calls.count(interfaces), 1)
+        self.assertLess(
+            calls.index(interfaces), calls.index(build_ + ["--target", "m"])
         )
 
     def test_what_is_built_is_not_built_again(self):
