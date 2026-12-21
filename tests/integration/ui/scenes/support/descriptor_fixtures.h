@@ -2,8 +2,7 @@
 
 /// @file
 /// @brief The states of an owner the setting rows are checked in: each fixture's name, where it is, which families'
-///        rows it holds and how it is set up on top of `enter`'s. The applicability example and the menu oracle
-///        freezer share them, so the state a reference row was taken in is the state the port is asked in.
+///        rows it holds and how it is set up on top of `enter`'s.
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/words.h"
@@ -30,24 +29,6 @@
 #include "support/descriptor_cases.h"
 
 namespace descriptor_cases {
-
-/// Rows whose items are compared for where they show alone: a range or read no row holds whole.
-inline const std::vector<Case>& applicability_cases() {
-	static const std::vector<Case> cases{
-	    // Its menu shows one value over this level and the engine's sync type, which no song row holds.
-	    {.path = "reverb/compressor/syncLevel", .family = Family::SONG, .where = Where::SONG},
-	};
-	return cases;
-}
-
-/// Whether some case shows @p family's row @p path with an item of its own.
-inline bool has_item(Family family, std::string_view path) {
-	std::vector<const Case*> cases = all_name_cases();
-	for (const Case& c : applicability_cases()) {
-		cases.push_back(&c);
-	}
-	return std::ranges::any_of(cases, [&](const Case* c) { return c->family == family && c->path == path; });
-}
 
 /// One state of an owner, the families whose rows it holds, and how it is set up on top of `enter`'s.
 struct Fixture {
@@ -357,13 +338,6 @@ inline const std::vector<Fixture>& fixtures() {
 	     }},
 	};
 	return all;
-}
-
-/// Whether @p path is the partner of another row of @p family's table.
-inline bool is_partner(Family family, std::string_view path) {
-	return std::ranges::any_of(table_of(family), [&](const SettingInfo& row) {
-		return deluge::plugin::mapping_of(row).partner_path() == path;
-	});
 }
 
 } // namespace descriptor_cases

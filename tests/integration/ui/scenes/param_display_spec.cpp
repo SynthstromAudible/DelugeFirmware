@@ -12,14 +12,11 @@
 #include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 
-#include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param_mapping.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
-
-#include "support/oracle_tree.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -40,17 +37,6 @@ using deluge::plugin::ParamId;
 using deluge::plugin::ParamInfo;
 
 namespace {
-
-/// @brief A param a node binds that the check names rather than compares, with why.
-struct Exception {
-	params::Kind kind;       ///< the param's kind, with `index` its runtime address
-	uint8_t index;           ///< the param's index within its kind
-	std::string_view reason; ///< why no engine table row describes it
-};
-
-/// Nodes whose param no engine table describes: none today. A param of a host space (expression, MIDI CC) or a patch
-/// cable has no `ParamInfo` row, so a node binding one is named here.
-constexpr std::span<const Exception> kUnresolved{};
 
 /// @brief The scaling a node's reads and writes really use: its own, or Pan where it is one of legacy's two pan items.
 Scaling effective_scaling(const Node& node) {
@@ -96,22 +82,20 @@ MappingKind display_of(Scaling s) {
 	return MappingKind::Standard;
 }
 
-/// @brief The table row of the param @p ref names, or nullptr where no engine table has one.
+/// @brief The table row of the param @p ref names, in its owner's table; nullptr where the table has none.
 const ParamInfo* row_of(ParamRef ref) {
-	const ParamId id = deluge::bridge::paramIdOf(deluge::ui::scenes::spec::runtime_of(ref).kind,
-	                                             deluge::ui::scenes::spec::runtime_of(ref).index);
-	switch (deluge::ui::scenes::spec::runtime_of(ref).kind) {
-	case params::Kind::Patched:
-	case params::Kind::None:
-	case params::Kind::UnpatchedSound:
-		return deluge::plugin::find_param(deluge::instruments::classic::kParams, id);
-	case params::Kind::UnpatchedGlobal:
-		return deluge::plugin::find_param(deluge::host::chains::kParams, id);
-	case params::Kind::Arp:
-		return deluge::plugin::find_param(deluge::arp::kParamInfos, id);
-	default:
+	if (!ref.id) {
 		return nullptr;
 	}
+	switch (ref.table) {
+	case deluge::ui::scenes::bind::ParamTable::SOUND:
+		return deluge::plugin::find_param(deluge::instruments::classic::kParams, *ref.id);
+	case deluge::ui::scenes::bind::ParamTable::CHAIN:
+		return deluge::plugin::find_param(deluge::host::chains::kParams, *ref.id);
+	case deluge::ui::scenes::bind::ParamTable::ARP:
+		return deluge::plugin::find_param(deluge::arp::kParamInfos, *ref.id);
+	}
+	return nullptr;
 }
 
 void walk(const Node& node, std::set<const Node*>& seen, std::vector<const Node*>& out) {
@@ -149,16 +133,6 @@ std::vector<std::string> non_standard(std::span<const ParamInfo> table) {
 	return out;
 }
 
-bool named(ParamRef ref) {
-	for (const Exception& e : kUnresolved) {
-		if (e.kind == deluge::ui::scenes::spec::runtime_of(ref).kind
-		    && e.index == deluge::ui::scenes::spec::runtime_of(ref).index) {
-			return true;
-		}
-	}
-	return false;
-}
-
 } // namespace
 
 // clang-format off
@@ -169,8 +143,9 @@ describe param_display_spec_body("The param tables' display against the menu nod
 		for (const Node* node : nodes) {
 			const ParamRef ref = node->bind.param;
 			const ParamInfo* row = row_of(ref);
+			const std::string at = "param " + std::to_string(ref.id->value);
+			expect(at + (row != nullptr ? " has a row" : " has no row")).to_equal(at + " has a row");
 			if (row == nullptr) {
-				expect(named(ref)).to_be_true("param " + std::to_string(deluge::ui::scenes::spec::runtime_of(ref).index) + " has no row and is not named");
 				continue;
 			}
 			expect(display_name(row->mapping))
@@ -178,16 +153,15 @@ describe param_display_spec_body("The param tables' display against the menu nod
 		}
 	});
 	it("has nodes that agree with each other about each param", _ {
-		std::map<uint32_t, std::string_view> seen;
+		std::map<const ParamInfo*, std::string_view> seen;
 		for (const Node* node : param_nodes()) {
 			const ParamRef ref = node->bind.param;
 			const ParamInfo* row = row_of(ref);
 			if (row == nullptr) {
 				continue;
 			}
-			const uint32_t key = (static_cast<uint32_t>(deluge::ui::scenes::spec::runtime_of(ref).kind) << 8) | deluge::ui::scenes::spec::runtime_of(ref).index;
 			const std::string_view shown = display_name(display_of(effective_scaling(*node)));
-			const auto first = seen.emplace(key, shown);
+			const auto first = seen.emplace(row, shown);
 			if (!first.second) {
 				expect(shown).to_equal(first.first->second, std::string{row->file_name});
 			}

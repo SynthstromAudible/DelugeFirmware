@@ -1,6 +1,6 @@
 #pragma once
 /// @file
-/// @brief The songs the session's differential rigs play on: the boot song, and eight clips of every type over three
+/// @brief The songs the session's rigs play on: the boot song, and eight clips of every type over three
 ///        sections, built the same for the session view's rig and the performance view's.
 
 #include "arp/params.h"
@@ -210,11 +210,6 @@ inline std::string launch_log() {
 	return out;
 }
 
-/// @brief Whether `song_digest` carries the undo depth. Legacy's frozen frames predate the session's clone, delete and
-///        reorder becoming undo steps (P5-3b1), so the comparison against them leaves the depth out; `edit-undo-redo`
-///        and `session_edits_spec` hold the steps themselves.
-inline bool g_digest_undo = true;
-
 /// @brief The song as the session view edits it: each session clip's type, output and clip names, colour and section;
 ///        the sections' repeats that are set; the layout and its scroll; the undo depth.
 inline std::string song_digest() {
@@ -250,9 +245,7 @@ inline std::string song_digest() {
 	const auto& v = currentSong->persistentView;
 	out += std::format("layout={} yScroll={} grid={},{}", static_cast<int32_t>(v.sessionLayout), v.songViewYScroll,
 	                   v.songGridScrollX, v.songGridScrollY);
-	if (g_digest_undo) {
-		out += std::format(" undo={}", undo_steps());
-	}
+	out += std::format(" undo={}", undo_steps());
 	return out;
 }
 

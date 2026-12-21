@@ -17,7 +17,7 @@
 #include "project/clip_address.h"
 #include "serialization/value.h"
 #include "support/automation_rig.h"
-#include "support/differential/differential.h"
+#include "support/scene_steps.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
@@ -37,12 +37,12 @@
 
 import deluge.music.core;
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using namespace deluge::ui::test::automation_ledger;
+using namespace deluge::ui::test::automation_steps;
 
 namespace {
 

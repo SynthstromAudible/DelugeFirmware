@@ -1,17 +1,13 @@
 #pragma once
 
 /// @file
-/// @brief The fixtures and port-side predicates of the first menu tables: a synth clip, the seventeen subtree roots
-///        keyed as the reference rows key them, and the synth whose first source carries a chosen number of note
-///        ranges. The spec and the menu oracle freezer share them.
+/// @brief The fixtures and port-side predicates of the first menu tables: a synth clip, the seventeen subtree roots,
+///        and the synth whose first source carries a chosen number of note ranges.
 
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
-
-#include "gui/l10n/strings.h"
 
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
@@ -19,7 +15,6 @@
 #include "processing/sound/source_resources.h"
 
 #include "support/menu_context.h"
-#include "support/oracle_tree.h"
 #include "support/song_fixture.h"
 #include "support/tables_2_fixtures.h"
 
@@ -41,42 +36,6 @@ using deluge::ui::scenes::menu::Node;
 using tables2::install;
 using tables2::shown;
 using tables2::text_of;
-
-/// @brief Nodes whose name is built at render time, so no static name id can stand for it.
-///
-/// Two classes build theirs: a filter's MORPH item takes the filter mode's own morph name, and a source takes
-/// "OSC1"/"OSC2" from its index. Keyed on the name id these nodes carry; a `FormattedTitle` name is compared as shown,
-/// its `title_arg` filled in.
-inline bool has_dynamic_name(const Node& node) {
-	switch (node.name) {
-	case static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_LPF_MORPH):
-	case static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_HPF_MORPH):
-	case static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_OSCILLATOR_1):
-	case static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_OSCILLATOR_2):
-		return true;
-	default:
-		return false;
-	}
-}
-
-/// @brief The reference rows' label for the root at @p index of `nodes::kBatch1Roots`.
-inline std::string root_label(size_t index) {
-	return "b1/" + std::to_string(index);
-}
-
-/// @brief Every node under the seventeen roots, pre-order, root by root, as the reference rows key them.
-inline const std::vector<TreeEntry>& entries() {
-	static const std::vector<TreeEntry> list = [] {
-		std::vector<TreeEntry> all;
-		for (size_t i = 0; i < nodes::kBatch1Roots.size(); i++) {
-			for (TreeEntry& e : tree_entries(root_label(i), *nodes::kBatch1Roots[i])) {
-				all.push_back(std::move(e));
-			}
-		}
-		return all;
-	}();
-	return list;
-}
 
 /// @brief The synth clip every shape and value example runs against.
 struct Fixture {
@@ -134,16 +93,5 @@ struct RangeFixture {
 		deluge::edits::recordRanges(*sound, 0);
 	}
 };
-
-/// @brief Ranges described by their top notes, as the picker rows record them: each one's span, the first from
-///        `BOTTOM` and each later one from the note after the range below.
-inline std::vector<std::string> spans_of(std::span<const int32_t> tops) {
-	std::vector<std::string> out;
-	for (size_t i = 0; i < tops.size(); i++) {
-		out.push_back((i == 0 ? std::string{"BOTTOM"} : std::to_string(tops[i - 1] + 1)) + "-"
-		              + std::to_string(tops[i]));
-	}
-	return out;
-}
 
 } // namespace deluge::ui::scenes::spec::tables1

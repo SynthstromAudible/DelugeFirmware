@@ -29,8 +29,8 @@ class GlobTest(unittest.TestCase):
         self.assertTrue(ts.matches("**/*.md", "docs/a.md"))
         self.assertTrue(
             ts.matches(
-                "tests/golden/ui/menu_oracle/tables_?.tsv",
-                "tests/golden/ui/menu_oracle/tables_2.tsv",
+                "tests/golden/ui/menu/tables_?.tsv",
+                "tests/golden/ui/menu/tables_2.tsv",
             )
         )
 

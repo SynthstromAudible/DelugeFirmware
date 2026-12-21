@@ -1,7 +1,7 @@
 #pragma once
 /// @file
-/// @brief The session view's differential rig: a song of the case's kind, legacy's side of the differential driver,
-///        and the model digest and launch log both sides are compared on.
+/// @brief The session view's rig: a song of the case's kind, legacy's side that drives the view, and the model digest
+///        and launch log its examples assert.
 ///
 /// The digest and the launch log read the song, the playback handler and the session playback mode, never either
 /// side: each clip's place, type, names, colour and section, the sections' repeats, the layout and its scroll, the
@@ -16,11 +16,11 @@
 #include "gui/views/arranger_root.h"
 #include "hid/display/display.h"
 #include "libdeluge/control_surface.h"
-#include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 
@@ -117,7 +117,7 @@ using deluge::ui::shell::ButtonId;
 /// @brief The root view and the transition both sides hand the host: which view is the root (`s` session, `a`
 ///        arranger, `i` instrument clip, `u` audio clip, `t` automation, `k` keyboard, `p` performance), the pad
 ///        animation under way (legacy's transition modes, `-` for none; the arranger holding an instance handed over
-///        reads as legacy's arranger's hold mode, which the frozen frames carry here), and the song's current clip by
+///        reads as legacy's arranger's hold mode), and the song's current clip by
 ///        session index (`-1` for none or one outside the session).
 inline std::string view_digest() {
 	const RootUI* root = getRootUI();
@@ -151,7 +151,7 @@ inline std::string view_digest() {
 			anim = std::format("{}", mode);
 		}
 	}
-	// Legacy's arranger held an instance in a UI mode of its own, which the frozen frames record.
+	// Legacy's arranger held an instance in a UI mode of its own, which the digest carries as this value.
 	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
 	if (root == &arrangerView && arrangerHoldingInstance()) {
 		anim = std::format("{}", kLegacyArrangerInstanceHold);
@@ -212,8 +212,8 @@ inline std::string legacy_leds() {
 	auto add = [&](indicator_leds::LED led, std::string_view name, std::optional<ButtonId> button = std::nullopt) {
 		// A blink is legacy's blinker, or on the shared shell the root view's blink, which the shell drives by turning
 		// the indicator on and off. AFFECT ENTIRE, SESSION and CLIP blink on the shell under every root view the knobs
-		// declare them for, and legacy's UIs over it (`ModKnobs::leds`); a guest's are its own, which the frozen frames
-		// do not hold.
+		// declare them for, and legacy's UIs over it (`ModKnobs::leds`); a guest's are its own, which the digest leaves
+		// out.
 		const bool view_led =
 		    button && (*button == ButtonId::AffectEntire || *button == ButtonId::Session || *button == ButtonId::Clip)
 		    && getCurrentUI() != &shellHostUI;
@@ -442,6 +442,11 @@ public:
 	/// @brief Run after each entry, when a case sets it: the scene's own entry to the mode legacy's hook enters.
 	void (*after_enter)() = nullptr;
 
+	/// @brief The shell's MIDI learn, which a spec sends a note or CC to as the device's input would.
+	[[nodiscard]] deluge::ui::scenes::services::MidiLearn& learn() { return *services_->learn; }
+	/// @brief How many scenes the shell's stack holds: above one, a UI is open over the session.
+	[[nodiscard]] size_t stack_depth() { return shell_.stack().depth(); }
+
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
@@ -509,8 +514,8 @@ public:
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
@@ -741,8 +746,8 @@ public:
 		(void)root.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 		(void)root.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+		for (size_t y = 0; y < diff::kPadRows; ++y) {
+			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
 				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
 				out.pads[y][x] = {c.r, c.g, c.b};

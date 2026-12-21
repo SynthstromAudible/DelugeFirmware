@@ -2,8 +2,7 @@
 
 /// @file
 /// @brief The fixtures of the per-device MIDI page: two cables the page can be pointed at, the whole observable state
-///        of both as one string, and the asymmetric baseline every example starts from. The spec and the menu oracle
-///        freezer share them.
+///        of both as one string, and the asymmetric baseline every example starts from.
 
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/language.h"

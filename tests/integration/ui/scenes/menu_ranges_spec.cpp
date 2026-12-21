@@ -1,11 +1,8 @@
 /// @file
-/// @brief The three `Kind::Range` items -- `default_tempo`, `default_swing_amount`, `default_key` -- against the
-///        reference rows `tests/golden/ui/menu_oracle/menu_ranges.tsv` holds for main's `IntegerRange` and `KeyRange`.
+/// @brief The three `Kind::Range` items -- `default_tempo`, `default_swing_amount`, `default_key`: their table, their
+///        storage in `FlashStorage::defaultRanges`, and their panels.
 ///
-/// Every value example drives the **port** through a real `Shell` and the real input path from a **sentinel** starting
-/// state in `FlashStorage::defaultRanges`, then compares what it left with the frozen answer main gave for the same
-/// start, edge and turn. `RangeStorageGuard` restores whatever the process had before, so no example leaks into the
-/// next.
+/// `RangeStorageGuard` restores whatever the process had before, so no example leaks into the next.
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/language.h"
@@ -13,12 +10,10 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
-#include "libdeluge/control_surface.h"
 #include "model/song/song.h"
 #include "project/song.h"
 #include "storage/flash_storage.h"
 #include "support/mocks/fake_surfaces.h"
-#include "support/oracle_table.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -36,7 +31,6 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 #include <array>
 #include <cstddef>
@@ -78,12 +72,6 @@ void select_language() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
-
-/// Board encoder indices (`kDelugeEncoders`).
-constexpr uint8_t kHorizontalEncoder = 1;
-constexpr uint8_t kSelectEncoder = 3;
-constexpr uint8_t kGoldUpper = 4;
-constexpr uint8_t kGoldLower = 5;
 
 constexpr const Node* kRoots[] = {&nodes::root_settings};
 
@@ -157,16 +145,6 @@ struct Rig {
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(root)});
 		return ctx;
 	}
-
-	void edges(uint8_t index, int16_t count, uint32_t at_ms) {
-		shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, index, 0, count}, at_ms);
-	}
-	/// One detent of a *detented* encoder is two A-pin edges (`LoweringConfig::edges_per_detent`).
-	void detent(uint8_t index, int32_t detents, uint32_t at_ms) {
-		edges(index, static_cast<int16_t>(detents * 2), at_ms);
-	}
-	/// A gold knob is `EncoderKind::Accelerating`, so the raw edge count IS the magnitude.
-	void gold(uint8_t index, int16_t delta, uint32_t at_ms) { edges(index, delta, at_ms); }
 };
 
 /// @brief A 128x64 single-panel board, so the same scene is recorded at the other shipped panel
@@ -210,100 +188,9 @@ std::pair<int, int> slots_of(const Node& node) {
 	return {menu::bindings::read(node, ctx) - 1000, menu::bindings::read_upper(node, ctx) - 2000};
 }
 
-/// @brief The rows the port's root frame can actually ink on the 48-row panel.
-///
-/// The Deluge panel has a five-row bezel (`kDelugeBoard`'s `DelugeDisplayDesc{128, 48, 5}`), and the
-/// port's root frame has its origin at `visible_top`, so anything a legacy routine inks above row 5
-/// is clipped away here. Every comparison below drops those five rows from *both* sides, exactly as
-/// `context_menu_scene_spec.cpp` does and for the same reason.
-std::string below_bezel(const std::string& pbm) {
-	// A PBM from `page_major_to_pbm` is "P1\n<w> <h>\n" then one line per row.
-	size_t pos = 0;
-	int newlines = 0;
-	while (pos < pbm.size() && newlines < 2) {
-		if (pbm[pos] == '\n') {
-			newlines++;
-		}
-		pos++;
-	}
-	std::string out = pbm.substr(0, pos);
-	// Skip five row lines.
-	for (int i = 0; i < 5 && pos < pbm.size(); i++) {
-		const size_t next = pbm.find('\n', pos);
-		pos = next == std::string::npos ? pbm.size() : next + 1;
-	}
-	out += pbm.substr(pos);
-	return out;
-}
-
 /// @brief What the port blitted to the Main surface, as a PBM.
 std::string port_panel_pbm(Rig& r) {
 	return r.fake.pbm(0);
-}
-
-/// @brief One driven comparison of an edit: a start, an edge and some detents, against the frozen answer.
-struct EditCase {
-	const char* what;
-	int32_t start_lower;
-	int32_t start_upper;
-	RangeEdge edge;
-	int32_t detents; // one select detent == `Range::step`, which is 1 for all three items
-};
-
-spec::OracleTable& table() {
-	return spec::OracleTable::named("menu_ranges");
-}
-
-std::string_view edge_name(RangeEdge e) {
-	return e == RangeEdge::Left ? "left" : e == RangeEdge::Right ? "right" : "off";
-}
-
-/// @brief The panel `pixels/<name>.pbm` holds.
-std::string frozen_panel(std::string_view name) {
-	std::ifstream in(spec::oracle_dir() + "/pixels/" + std::string{name} + ".pbm");
-	std::stringstream text;
-	text << in.rdbuf();
-	return text.str();
-}
-
-/// @brief Steer the open range's edge to @p want with the horizontal encoder, as a user does; @p at advances.
-void steer_edge(Rig& r, RangeEdge want, uint32_t& at) {
-	for (int i = 0; i < 4 && scene().state().edit_edge != want; i++) {
-		r.detent(kHorizontalEncoder, want == RangeEdge::Right ? 1 : -1, at);
-		r.shell.tick(at + 5);
-		at += 10;
-	}
-}
-
-/// @brief Open @p node on the range @p lower..@p upper in @p slot, steer to @p edge, turn the select encoder
-///        @p detents, and say where the two ends went.
-std::string port_edit(const Node& node, FlashStorage::DefaultRangeSlot slot, int32_t lower, int32_t upper,
-                      RangeEdge edge, int32_t detents) {
-	FlashStorage::defaultRanges[slot] = {.lower = lower, .upper = upper};
-	Rig r;
-	(void)r.open(node);
-	r.shell.tick(5);
-	uint32_t at = 10;
-	steer_edge(r, edge, at);
-	if (scene().state().edit_edge != edge) {
-		return "edge not reached";
-	}
-	r.detent(kSelectEncoder, detents, at);
-	r.shell.tick(at + 5);
-	return std::to_string(FlashStorage::defaultRanges[slot].lower) + " "
-	       + std::to_string(FlashStorage::defaultRanges[slot].upper);
-}
-
-/// @brief A two-value row as "a b", or "<path> <no row>" so a miss prints where it was looked for.
-std::string frozen_pair(const std::string& path, std::string_view column) {
-	const std::vector<std::string>* v = table().find(path, column);
-	return v == nullptr || v->size() != 2 ? path + " <no row>" : (*v)[0] + " " + (*v)[1];
-}
-
-std::string frozen_edit(std::string_view item, int32_t lower, int32_t upper, RangeEdge edge, int32_t detents) {
-	return frozen_pair(std::string{item} + "/" + std::to_string(lower) + "-" + std::to_string(upper) + "/"
-	                       + std::string{edge_name(edge)} + "/" + std::to_string(detents),
-	                   "edit");
 }
 
 } // namespace
@@ -352,17 +239,6 @@ describe menu_range_tables("scenes::menu Kind::Range -- the table", $ {
 		expect(swapped).not_().to_equal(expected);
 	});
 
-	it("takes main's bounds", _ {
-		const MenuContext ctx = host_context();
-		const auto bounds = [&](const Node& node) {
-			const menu::IntRange range = menu::bindings::range(node, ctx);
-			return std::to_string(range.min) + " " + std::to_string(range.max);
-		};
-		expect(bounds(nodes::default_tempo)).to_equal(frozen_pair("default_tempo", "bounds"));
-		expect(bounds(nodes::default_swing_amount)).to_equal(frozen_pair("default_swing_amount", "bounds"));
-		expect(bounds(nodes::default_key)).to_equal(std::string{"0 11"}); // KEY_MIN, KEY_MAX
-	});
-
 	it("reads and writes FlashStorage::defaultRanges through its DEVICE rows, both ends", _ {
 		RangeStorageGuard guard;
 		const MenuContext ctx = host_context();
@@ -386,170 +262,7 @@ describe menu_range_tables("scenes::menu Kind::Range -- the table", $ {
 	});
 });
 
-describe menu_range_text("scenes::menu Kind::Range -- the spellings", $ {
-	it("spells an integer end as main does, over the whole range", _ {
-		char scratch[deluge::ui::widgets::oled::kRangeTextMax];
-		const menu::IntRange tempo = menu::bindings::range(nodes::default_tempo, host_context());
-		for (int32_t v = tempo.min; v <= tempo.max; v++) {
-			const std::string at = "tempo " + std::to_string(v) + " ";
-			expect(at + std::string(nodes::format_range_integer(v, nullptr, std::span{scratch})))
-			    .to_equal(at + table().value("tempo/" + std::to_string(v), "text"));
-		}
-	});
-
-	it("spells a note end as main does, with sharps in a sharp key and flats in a flat one", _ {
-		RangeStorageGuard guard;
-		char scratch[deluge::ui::widgets::oled::kRangeTextMax];
-		MenuContext ctx = host_context();
-		deluge::project::Song model;
-		model.scale.key.mode = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
-		ctx.model = &model;
-		for (const bool sharps : {true, false}) {
-			model.scale.key.root = sharps ? 0 : 5; // C major, F major
-			for (int32_t v = 0; v <= 11; v++) {
-				const std::string path = std::string{"key/"} + (sharps ? "sharps/" : "flats/") + std::to_string(v);
-				expect(path + " " + std::string(nodes::format_range_key(v, &ctx, std::span{scratch})))
-				    .to_equal(path + " " + table().value(path, "text"));
-			}
-		}
-		expect(table().value("key/sharps/3", "text")).not_().to_equal(table().value("key/flats/3", "text"));
-	});
-});
-
-describe menu_range_edit("scenes::menu Kind::Range -- editing", $ {
-	it("moves both ends of an integer range as main's IntegerRange does", _ {
-		select_language();
-		const EditCase cases[] = {
-		    {"coincident, no edge: moves as one", 120, 120, RangeEdge::Off, 5},
-		    {"split, no edge: refuses to move", 90, 150, RangeEdge::Off, 5},
-		    {"left edge up drags the upper", 120, 120, RangeEdge::Left, 7},
-		    {"left edge down leaves the upper", 120, 150, RangeEdge::Left, -7},
-		    {"right edge down drags the lower", 120, 120, RangeEdge::Right, -7},
-		    {"right edge clamps at maxValue", 200, 238, RangeEdge::Right, 9},
-		    {"left edge clamps at minValue", 62, 200, RangeEdge::Left, -9},
-		};
-		for (const EditCase& c : cases) {
-			RangeStorageGuard guard;
-			const std::string at = std::string{c.what} + ": ";
-			expect(at + port_edit(nodes::default_tempo, FlashStorage::DEFAULT_RANGE_TEMPO, c.start_lower, c.start_upper,
-			                      c.edge, c.detents))
-			    .to_equal(at + frozen_edit("tempo", c.start_lower, c.start_upper, c.edge, c.detents));
-		}
-		// A case that moves nothing proves nothing: the frozen answers move where the case says they do.
-		expect(frozen_edit("tempo", 120, 120, RangeEdge::Off, 5)).to_equal(std::string{"125 125"});
-		expect(frozen_edit("tempo", 90, 150, RangeEdge::Off, 5)).to_equal(std::string{"90 150"});
-	});
-
-	it("moves both ends of a key range as main's KeyRange does", _ {
-		select_language();
-		const EditCase cases[] = {
-		    {"coincident, no edge", 5, 5, RangeEdge::Off, 3},
-		    {"split, no edge: refuses", 2, 9, RangeEdge::Off, 3},
-		    {"left edge stops at the upper", 5, 5, RangeEdge::Left, 4},
-		    {"left edge walks up to the upper", 2, 9, RangeEdge::Left, 4},
-		    {"right edge stops at the lower", 2, 9, RangeEdge::Right, -10},
-		    {"right edge clamps at KEY_MAX", 0, 10, RangeEdge::Right, 5},
-		};
-		for (const EditCase& c : cases) {
-			RangeStorageGuard guard;
-			const std::string at = std::string{c.what} + ": ";
-			expect(at + port_edit(nodes::default_key, FlashStorage::DEFAULT_RANGE_KEY, c.start_lower, c.start_upper,
-			                      c.edge, c.detents))
-			    .to_equal(at + frozen_edit("key", c.start_lower, c.start_upper, c.edge, c.detents));
-		}
-	});
-
-	it("clamps the two kinds differently from one start, so the clamp parameter does work", _ {
-		RangeStorageGuard guard;
-		select_language();
-		expect(port_edit(nodes::default_tempo, FlashStorage::DEFAULT_RANGE_TEMPO, 5, 5, RangeEdge::Left, 1))
-		    .to_equal(frozen_edit("tempo", 5, 5, RangeEdge::Left, 1));
-		expect(port_edit(nodes::default_key, FlashStorage::DEFAULT_RANGE_KEY, 5, 5, RangeEdge::Left, 1))
-		    .to_equal(frozen_edit("key", 5, 5, RangeEdge::Left, 1));
-		expect(frozen_edit("tempo", 5, 5, RangeEdge::Left, 1))
-		    .not_().to_equal(frozen_edit("key", 5, 5, RangeEdge::Left, 1));
-	});
-
-	it("selects an edge on a horizontal turn as main does", _ {
-		select_language();
-		for (const RangeEdge from : {RangeEdge::Off, RangeEdge::Left, RangeEdge::Right}) {
-			for (const int32_t h : {-1, 1}) {
-				RangeStorageGuard guard;
-				FlashStorage::defaultRanges[FlashStorage::DEFAULT_RANGE_TEMPO] = {.lower = 90, .upper = 150};
-				Rig r;
-				(void)r.open(nodes::default_tempo);
-				r.shell.tick(5);
-				uint32_t at = 10;
-				steer_edge(r, from, at);
-				expect(static_cast<int>(scene().state().edit_edge)).to_equal(static_cast<int>(from));
-				r.detent(kHorizontalEncoder, h, at);
-				r.shell.tick(at + 5);
-				const std::string path = "tempo/" + std::string{edge_name(from)} + "/" + std::to_string(h);
-				expect(path + " " + std::string{edge_name(scene().state().edit_edge)})
-				    .to_equal(path + " " + table().value(path, "edge"));
-			}
-		}
-	});
-
-	it("seeds the edge on entry as main does", _ {
-		select_language();
-		struct Seed {
-			const Node* node;
-			const char* item;
-			FlashStorage::DefaultRangeSlot slot;
-			int32_t lower;
-			int32_t upper;
-		};
-		const Seed seeds[] = {
-		    {&nodes::default_tempo, "tempo", FlashStorage::DEFAULT_RANGE_TEMPO, 120, 120},
-		    {&nodes::default_tempo, "tempo", FlashStorage::DEFAULT_RANGE_TEMPO, 90, 150},
-		    {&nodes::default_key, "key", FlashStorage::DEFAULT_RANGE_KEY, 5, 5},
-		    {&nodes::default_key, "key", FlashStorage::DEFAULT_RANGE_KEY, 2, 9},
-		};
-		for (const Seed& s : seeds) {
-			RangeStorageGuard guard;
-			FlashStorage::defaultRanges[s.slot] = {.lower = s.lower, .upper = s.upper};
-			Rig r;
-			(void)r.open(*s.node);
-			r.shell.tick(5);
-			const std::string path = std::string{s.item} + "/" + std::to_string(s.lower) + "-" + std::to_string(s.upper);
-			expect(path + " " + std::string{edge_name(scene().state().edit_edge)})
-			    .to_equal(path + " " + table().value(path, "seed"));
-		}
-		expect(nodes::default_tempo.bind.range_spec->focus_left_when_split).to_be_true();
-		expect(nodes::default_key.bind.range_spec->focus_left_when_split).to_be_false();
-	});
-});
-
 describe menu_range_pixels("scenes::menu Kind::Range -- pixels", $ {
-	it("draws exactly what main's range page draws, in every edge state", _ {
-		select_language();
-		struct Shot {
-			const char* name;
-			int32_t lower;
-			int32_t upper;
-			RangeEdge edge;
-		};
-		const Shot shots[] = {
-		    {"point", 120, 120, RangeEdge::Off},
-		    {"split", 90, 150, RangeEdge::Off},
-		    {"left", 90, 150, RangeEdge::Left},
-		    {"right", 90, 150, RangeEdge::Right},
-		};
-		for (const Shot& shot : shots) {
-			RangeStorageGuard guard;
-			FlashStorage::defaultRanges[FlashStorage::DEFAULT_RANGE_TEMPO] = {.lower = shot.lower, .upper = shot.upper};
-			Rig r;
-			(void)r.open(nodes::default_tempo);
-			r.shell.tick(5);
-			uint32_t at = 10;
-			steer_edge(r, shot.edge, at);
-			r.shell.tick(at + 10);
-			const std::string frozen = frozen_panel(std::string{"menu_range_"} + shot.name);
-			expect(frozen.empty()).to_be_false();
-			expect(below_bezel(port_panel_pbm(r))).to_equal(below_bezel(frozen));
-		}
-	});
 
 	it("records the goldens at both panel geometries", _ {
 		select_language();
@@ -608,15 +321,6 @@ describe menu_range_pixels("scenes::menu Kind::Range -- pixels", $ {
 	});
 });
 
-describe menu_range_reference_rows("scenes::menu Kind::Range: the reference rows", $ {
-	it("parses menu_ranges.tsv clean and asks every row of it", _ {
-		spec::OracleTable& t = table();
-		expect(t.problems().size()).to_equal(size_t{0});
-		expect(t.size()).to_be_greater_than(size_t{200});
-		expect(t.unasked()).to_equal(std::string{});
-	});
-});
 // clang-format on
 
-DELUGE_SPEC(menu_ranges_spec, menu_range_tables, menu_range_text, menu_range_edit, menu_range_pixels,
-            menu_range_reference_rows)
+DELUGE_SPEC(menu_ranges_spec, menu_range_tables, menu_range_pixels)

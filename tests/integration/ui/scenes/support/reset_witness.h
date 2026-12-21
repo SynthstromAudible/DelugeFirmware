@@ -77,31 +77,6 @@ inline constexpr ResetWitness kPerturbed{
     /*drum_randomizer=*/static_cast<uint32_t>(RuntimeFeatureStateToggle::Off), // ...On
 };
 
-/// @brief The reference table's column for each witness field, in `witness_values` order.
-inline constexpr std::array<std::string_view, 5> kWitnessColumns{"midi_thru", "analog_in_ppqn", "follow_root_note",
-                                                                 "follow_display_param", "drum_randomizer"};
-
-/// @brief @p w as the table's numbers, in `kWitnessColumns` order; a flag is 0 or 1.
-inline std::array<uint32_t, kWitnessColumns.size()> witness_values(const ResetWitness& w) {
-	return {w.midi_thru ? 1u : 0u, w.analog_in_ppqn, w.follow_root_note, w.follow_display_param ? 1u : 0u,
-	        w.drum_randomizer};
-}
-
-/// @brief The witness the table's numbers @p v stand for, in `kWitnessColumns` order.
-inline ResetWitness witness_of(const std::array<uint32_t, kWitnessColumns.size()>& v) {
-	return ResetWitness{v[0] != 0, v[1], static_cast<uint8_t>(v[2]), v[3] != 0, v[4]};
-}
-
-/// @brief @p text as a whole unsigned number; nothing when any of it is not one.
-inline std::optional<uint32_t> number_of(std::string_view text) {
-	uint32_t v = 0;
-	const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), v);
-	if (ec != std::errc{} || end != text.data() + text.size() || text.empty()) {
-		return std::nullopt;
-	}
-	return v;
-}
-
 /// @brief The globals the confirmation window's drawing reads, pinned to their defaults: the language, the menu
 ///        highlighting the label's x and the inversion follow, and rounded corners.
 inline void pin_panel_globals() {

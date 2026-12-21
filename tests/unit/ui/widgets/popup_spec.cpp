@@ -430,11 +430,30 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		both_ways("A_VERY_LONG_UNDERSCORED_NAME", 116);
 		both_ways("Operation resumed. Save to new file then reboot.", 116);
 		both_ways("LINE ONE\nLINE TWO", 116);
-		both_ways("SUPERCALIFRAGILISTIC", 116);        // one word longer than the line
 		both_ways("", 116);                             // empty
 		both_ways("  ", 116);                           // spaces only
-		both_ways("TIGHT", 12);                         // narrower than one word
 		both_ways("ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE", 40); // overflows 8 lines
+	});
+
+	it("splits a word wider than the line, where breakStringIntoLines fills its eight lines with nothing", _ {
+		// Legacy commits the empty line before the word and starts the word again on the next, which never fits either.
+		// The port splits the word instead; text_wrap_behaviour_spec pins how.
+		for (const auto& [text, max_width] : {std::pair{"SUPERCALIFRAGILISTIC", 116}, std::pair{"TIGHT", 12}}) {
+			legacy::TextLineBreakdown b{};
+			b.maxCharsPerLine = 19;
+			b.maxWidthPerLine = max_width;
+			legacy::breakStringIntoLines(text, &b, FontId::Apple7Padded);
+			expect(b.numLines).to_equal(8);
+			expect(static_cast<int32_t>(b.lineLengths[0])).to_equal(0);
+
+			const widgets::core::WrappedLines w = widgets::core::wrap_lines(text, max_width, 19, FontId::Apple7Padded);
+			std::string joined;
+			for (size_t i = 0; i < w.count; i++) {
+				expect(w.lines[i].empty()).to_be_false();
+				joined += w.lines[i];
+			}
+			expect(joined).to_equal(std::string{text});
+		}
 	});
 
 	it("caps at eight lines and drops the rest, as legacy does", _ {

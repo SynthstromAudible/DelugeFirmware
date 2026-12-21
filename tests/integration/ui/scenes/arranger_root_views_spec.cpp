@@ -32,7 +32,7 @@
 #include "ui/scenes/session/session_scene.h"
 
 #include "support/arranger_rig.h"
-#include "support/differential/differential.h"
+#include "support/scene_steps.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>

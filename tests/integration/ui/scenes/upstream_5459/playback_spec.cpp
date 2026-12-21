@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "support/automation_ledger.h"
+#include "support/automation_steps.h"
 #include "upstream_5459/main_editor.h"
 #include "upstream_5459/playback.h"
 
@@ -26,7 +26,7 @@ namespace {
 /// @brief The synth's editor on the low-pass filter, as `main`'s `ParamEditor` opens it.
 void on_lpf(RootRun& run) {
 	main_clip();
-	run.feed(deluge::ui::test::automation_ledger::editor(K::SYNTH));
+	run.feed(deluge::ui::test::automation_steps::editor(K::SYNTH));
 	run.settle();
 }
 

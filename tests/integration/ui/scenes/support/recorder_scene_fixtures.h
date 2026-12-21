@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief The recorder's fixtures, which `recorder_scene_spec` and the menu oracle freezer share: a synth whose source
+/// @brief The recorder's fixtures, which `recorder_scene_spec` holds: a synth whose source
 ///        0 has one range for a take to land in, with a `Shell` over it, and the guards every example holds the
 ///        process's globals with.
 

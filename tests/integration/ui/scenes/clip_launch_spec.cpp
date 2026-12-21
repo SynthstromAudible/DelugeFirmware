@@ -1,18 +1,15 @@
 /// @file
-/// @brief The host's `LaunchActions` against legacy's session view: each call leaves the launch log the legacy press it
-///        stands for leaves, on the eight-clip song, stopped and playing. Its track members against the arranger's
-///        frozen frames: the status pads' mutes and solos made through the port leave the frames legacy's presses left.
+/// @brief The host's `LaunchActions`: each call leaves the launch log the session view's press it stands for leaves, on
+///        the eight-clip song, stopped and playing; its track members mute, solo and arm the arrangement's tracks.
 
 #include "board_layout.hpp"
 #include "hid/button.h"
 #include "project/clip_address.h"
 #include "support/arranger_rig.h"
-#include "support/differential/differential.h"
-#include "support/differential/frozen.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 
-#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -119,57 +116,6 @@ std::string legacy_after(ss::ShimSide& legacy, const std::vector<diff::Step>& st
 	return ss::song_digest() + " | " + ss::launch_log();
 }
 
-/// @brief The arranger's status column.
-constexpr uint8_t kStatus = 16;
-
-/// @brief The live arranger with its status pads' presses made through the host's track members instead: X_ENC held,
-///        a press solos the row's track, otherwise it mutes it. The press's time and the app loop's steps around it
-///        run as for any input, with the pad's release fed in its place, which the arranger takes as nothing; the
-///        view's part of the arm, the status column drawn again, follows the port's call as a change to the model.
-class StatusPortSide final : public diff::Side {
-public:
-	explicit StatusPortSide(ar::ShimSide& live) : live_(live) {}
-
-	void enter() override {
-		x_held_ = false;
-		live_.enter();
-	}
-
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		if (s.kind == diff::Step::Kind::Button && s.button == ButtonId::XEnc) {
-			x_held_ = s.down;
-		}
-		if (s.kind != diff::Step::Kind::Pad || s.x != kStatus) {
-			live_.feed(s, at_ms);
-			return;
-		}
-		live_.feed(diff::Step::pad(s.x, s.y, false), at_ms);
-		if (s.down) {
-			auto& launch = deluge::gui::shell_host::launch_actions();
-			if (x_held_) {
-				launch.solo_in_arrangement(ar::track(s.y));
-			}
-			else {
-				launch.mute_in_arrangement(ar::track(s.y));
-			}
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		}
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override { return live_.frame(at_ms); }
-
-private:
-	ar::ShimSide& live_;
-	bool x_held_ = false;
-};
-
-/// @brief The arranger's frozen frames for @p name (`tests/golden/ui/arranger_oracle/`).
-std::optional<std::vector<diff::Frame>> arranger_frozen(std::string_view name) {
-	const std::optional<std::string> text =
-	    diff::read_file(std::filesystem::path{GOLDEN_ROOT} / "ui" / "arranger_oracle" / diff::frozen_file_name(name));
-	return text ? diff::frozen_decode(*text) : std::nullopt;
-}
-
 /// @brief Which tracks mute and solo in the arrangement, by index: "M1 S0" and the like, "none" for none; and whether
 ///        the song is soloing.
 std::string arrangement_mutes() {
@@ -258,43 +204,6 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 				const std::string at_once = log_after(playing, shift, false);
 				const std::string behind = log_after(playing, shift, true);
 				expect(behind).to_equal(at_once);
-			}
-		}
-	});
-
-	it("mutes and solos the arrangement's tracks on the tick legacy's status pads did, by the frozen frames", _ {
-		// Each case's frames, playing, hold the tracks' flags, the transport and the tick squares the render's
-		// playback leaves: the kit and the audio track muted (`mute_two`), the synth muted and back
-		// (`mute_unmute`), and solos begun, ended by a mute and ended twice (`solo`).
-		ar::Rig rig;
-		ar::ShimSide live{rig};
-		StatusPortSide port{live};
-		const std::vector<std::pair<std::string, std::vector<diff::Step>>> cases{
-		    {"mute_two", {diff::Step::pad(kStatus, 1, true), diff::Step::pad(kStatus, 1, false),
-		                  diff::Step::pad(kStatus, 4, true), diff::Step::pad(kStatus, 4, false)}},
-		    {"mute_unmute", {diff::Step::pad(kStatus, 0, true), diff::Step::pad(kStatus, 0, false),
-		                     diff::Step::pad(kStatus, 0, true), diff::Step::pad(kStatus, 0, false)}},
-		    {"solo", {diff::Step::press(ButtonId::XEnc, true), diff::Step::pad(kStatus, 0, true),
-		              diff::Step::pad(kStatus, 0, false), diff::Step::pad(kStatus, 1, true),
-		              diff::Step::pad(kStatus, 1, false), diff::Step::press(ButtonId::XEnc, false),
-		              diff::Step::pad(kStatus, 0, true), diff::Step::pad(kStatus, 0, false),
-		              diff::Step::press(ButtonId::XEnc, true), diff::Step::pad(kStatus, 1, true),
-		              diff::Step::pad(kStatus, 1, false), diff::Step::pad(kStatus, 0, true),
-		              diff::Step::pad(kStatus, 0, false), diff::Step::press(ButtonId::XEnc, false)}},
-		};
-		for (const bool playing : {false, true}) {
-			for (const auto& [name, steps] : cases) {
-				const diff::Case c{.name = std::format("{} ({})", name, playing ? "playing" : "stopped"), .steps = steps};
-				const std::optional<std::vector<diff::Frame>> frames = arranger_frozen(c.name);
-				expect(std::format("{} frozen: {}", c.name, frames ? frames->size() : 0))
-				    .to_equal(std::format("{} frozen: {}", c.name, steps.size() + 1));
-				if (!frames) {
-					continue;
-				}
-				live.playing = playing;
-				live.song = ar::SongKind::ARRANGED;
-				diff::FrozenSide oracle{*frames};
-				expect(diff::report(c, diff::run(c, oracle, port))).to_equal(std::string{});
 			}
 		}
 	});

@@ -1,7 +1,7 @@
 /// @file
 /// @brief `bind::DrumCreator`, the host's port over the clip view's kit song: each member's result asserted on the
 ///        clip's rows, the kit's drums, the selection, the undo log and the UI's mode. The gestures that reach it are
-///        `instrument_clip_scene_spec`'s; their comparison with legacy is the frozen oracle's (`kKitWalks`).
+///        `instrument_clip_scene_spec`'s.
 ///
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
@@ -28,8 +28,8 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
 
-#include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include <cstdint>
 #include <format>

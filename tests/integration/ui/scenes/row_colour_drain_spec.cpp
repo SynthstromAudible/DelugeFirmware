@@ -7,9 +7,9 @@
 #include "model/edits/scale_change_request.h"
 #include "project/note_params.h"
 #include "support/clip_note_rig.h"
-#include "support/differential/differential.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/scene_steps.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
@@ -131,13 +131,13 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		                                     .up(16, k.r0)
 		                                     .up(17, k.r0)
 		                                     .idle(200));
-		expect(diff::describe_pads(dragged, {})).not_().to_equal(diff::describe_pads(before, {}), "the drag moves rows");
+		expect(diff::describe_pads(dragged)).not_().to_equal(diff::describe_pads(before), "the drag moves rows");
 		const diff::Frame undone = play(cn::Steps{}.back().idle(500));
 		// The same rows drawn again from colours worked out afresh.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		uiNeedsRendering(&instrumentClipRootView());
 		const diff::Frame fresh = play(cn::Steps{}.idle(100));
-		expect(diff::describe_pads(undone, {})).to_equal(diff::describe_pads(fresh, {}));
+		expect(diff::describe_pads(undone)).to_equal(diff::describe_pads(fresh));
 	});
 });
 // clang-format on

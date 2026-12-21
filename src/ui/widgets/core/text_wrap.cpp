@@ -32,21 +32,29 @@ bool add_character_to_line(char c, int32_t max_width_px, gfx::oled::FontId font,
 	return line_width <= max_width_px;
 }
 
-// Ports legacy `findLineSplitPoint`, returning an index instead of a pointer.
+// Ports legacy `findLineSplitPoint`, returning an index instead of a pointer. It also reports, in `word_width` and
+// `word_length`, the line through the word's last glyph that fits (without the gap after it): the whole word when only
+// the separator after it overruns, or the part that fits when the word itself does.
 size_t find_line_split_point(std::string_view text, size_t word_start, int32_t max_width_px, gfx::oled::FontId font,
-                             int32_t& line_width, int32_t& line_length, int32_t& char_spacing) {
+                             int32_t& line_width, int32_t& line_length, int32_t& char_spacing, int32_t& word_width,
+                             int32_t& word_length) {
 	size_t space = word_start;
 	while (true) {
 		const char c = at(text, space);
 		if (c == '\n' || c == ' ' || c == '\0' || c == '_') {
 			break; // end of a word
 		}
+		const int32_t width_before = line_width - char_spacing;
 		if (!add_character_to_line(c, max_width_px, font, line_width, line_length, char_spacing)) {
+			word_width = width_before;
+			word_length = line_length - 1;
 			return space; // this character took us over the line width
 		}
 		space++;
 	}
 
+	word_width = line_width - char_spacing;
+	word_length = line_length;
 	// The separator that ended the word joins the line it ended.
 	const char c = at(text, space);
 	if (c == '_' || c == ' ') {
@@ -85,6 +93,8 @@ WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unu
 	int32_t line_width_before_this_word = 0;
 	int32_t line_length_before_this_word = 0;
 	int32_t char_spacing = 0; // pixels added after the last character
+	int32_t word_width = 0;   // the line through the last word that fit, without the gap after it
+	int32_t word_length = 0;
 
 	// Ports legacy `breakStringIntoLines`; its `goto findNextStringSplitPoint` is this loop, and
 	// its two `return`s are the two `break`s below.
@@ -92,8 +102,8 @@ WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unu
 		line_width_before_this_word = line_width;
 		line_length_before_this_word = line_length;
 
-		const size_t space =
-		    find_line_split_point(text, word_start, max_width_px, font, line_width, line_length, char_spacing);
+		const size_t space = find_line_split_point(text, word_start, max_width_px, font, line_width, line_length,
+		                                           char_spacing, word_width, word_length);
 
 		if (line_width <= max_width_px) {
 			const char c = at(text, space);
@@ -110,19 +120,39 @@ WrappedLines wrap_lines(std::string_view text, int32_t max_width_px, [[maybe_unu
 			}
 			word_start = space + 1;
 		}
+		else if (at(text, space) == ' ') {
+			// The word fits and only the space after it overruns: the word stays on this line and the space, which
+			// would start the next one, is dropped.
+			add_line(out, text, line_start, word_width, word_length);
+			if (out.count == kWrapMaxLines) {
+				break;
+			}
+			word_start = line_start = space + 1;
+			line_width = 0;
+			line_length = 0;
+			char_spacing = 0;
+		}
+		else if (line_length_before_this_word <= 0) {
+			// The word alone is wider than the line: it is split, keeping on this line the part that fits (at least one
+			// character, so the wrap always advances), at that part's own width.
+			const int32_t length = word_length > 0 ? word_length : 1;
+			const int32_t width = word_length > 0 ? word_width : std::min(line_width, max_width_px);
+			add_line(out, text, line_start, width, length);
+			if (out.count == kWrapMaxLines) {
+				break;
+			}
+			word_start = line_start = line_start + static_cast<size_t>(length);
+			line_width = 0;
+			line_length = 0;
+			char_spacing = 0;
+		}
 		else {
 			line_width_before_this_word -= char_spacing;
 			add_line(out, text, line_start, line_width_before_this_word, line_length_before_this_word);
 			if (out.count == kWrapMaxLines) {
 				break;
 			}
-			if (at(text, space) == ' ') {
-				// A space at the break point is dropped rather than starting the next line.
-				word_start = line_start = space + 1;
-			}
-			else {
-				line_start = word_start; // the whole word moves down
-			}
+			line_start = word_start; // the whole word moves down
 			line_width = 0;
 			line_length = 0;
 			char_spacing = 0;

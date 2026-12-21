@@ -2,8 +2,7 @@
 
 /// @file
 /// @brief The fixtures of the two output items (the specific-output selector and the MIDI device-definition link): an
-///        audio clip recording from a specific track in a song of four outputs, a MIDI clip, and the walks and cases
-///        both the spec and the menu oracle freezer run.
+///        audio clip recording from a specific track in a song of four outputs, and a MIDI clip.
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
@@ -122,52 +121,5 @@ struct MidiRig {
 		                    /*kit_global_fx=*/false);
 	}
 };
-
-/// @brief One linked-definition state of the MIDI instrument: the case's name and the file name set on it.
-struct LinkedCase {
-	const char* name;
-	const char* path;
-};
-
-/// @brief The three states `Linked::readCurrentValue` is asked in, in order: nothing, a file, nothing again.
-inline constexpr std::array<LinkedCase, 3> kLinkedCases{{
-    {"empty", ""},
-    {"device1", "MIDI_DEVICES/DEFINITION/DEVICE1.XML"},
-    {"empty_again", ""},
-}};
-
-/// @brief Which output the edited track records from before a walk starts.
-enum class Start : uint8_t { None, SynthA, SynthB };
-
-/// @brief One walk of the selector: where it starts and the select-encoder detents it takes, one at a time.
-struct Walk {
-	const char* name;
-	Start start;
-	bool extra_synths; ///< Two more synths after the fixture's four outputs (C, D), so five steps fit.
-	int32_t detents;   ///< Signed; the walk takes `|detents|` single detents in that direction.
-};
-
-/// @brief The walks both sides take, in the spec's order.
-inline constexpr std::array<Walk, 5> kWalks{{
-    {"skip", Start::SynthA, false, 1},
-    {"shift", Start::SynthA, true, 5},
-    {"end", Start::SynthA, false, 5},
-    {"bottom", Start::SynthA, false, -3},
-    {"back", Start::SynthB, false, -1},
-}};
-
-/// @brief Put @p rig's stored source on @p start.
-inline void store_source(ClipRig& rig, Start start) {
-	const deluge::project::LaneWriteScope seed2{
-	    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
-	Output* from = nullptr;
-	if (start == Start::SynthA) {
-		from = rig.synth_a;
-	}
-	else if (start == Start::SynthB) {
-		from = rig.synth_b;
-	}
-	rig.song.output->setOutputRecordingFrom(from);
-}
 
 } // namespace deluge::ui::scenes::spec::outputitems

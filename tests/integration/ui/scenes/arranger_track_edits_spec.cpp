@@ -1,8 +1,7 @@
 /// @file
 /// @brief `TrackEdits`' track-addressed members over the running app, on a song of four tracks: a type change, a
 ///        preset step, a conversion to audio, a move, a deletion and a new track, each leaving the literals below,
-///        which the base's arranger's own gestures (before its arms called the host) left too; the gestures on the
-///        arranger are pinned by its frozen frames (`arranger_differential_spec`). On
+///        which the base's arranger's own gestures (before its arms called the host) left too. On
 ///        `tests/fixtures/card-preset-load.card`.
 
 #include "board_layout.hpp"

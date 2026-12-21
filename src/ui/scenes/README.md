@@ -665,8 +665,7 @@ opened on the item alone (the drum creator's) leaves the menu.
 `ParamPopupScene` (the mod-encoder value popup) is an input-transparent grid overlay. The record count-in digit is
 no scene: `services::GlobalControls` shows it as a persistent popup over whatever screen is up. `ScreensaverScene` is the drawing half of legacy's `Screensaver`; the policy half (idle
 deadline, wake on input, the inhibitors) is `shell::Screensaver`. `Rainfall` and `Starfield` live in
-`ui/widgets/oled/`, and `tests/integration/ui/scenes/support/oracle_*` compare them frame by frame against a
-transcription of legacy's.
+`ui/widgets/oled/`, and `screensaver_scene_spec.cpp` compares them frame by frame with legacy's own `Screensaver`.
 
 ### The timeline state (`timeline/`)
 
@@ -744,15 +743,6 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 * **SHIFT shows the shortcut overview** over the main pads while the overlay setting is "menu and clip", greying every
   column at once; the colours are the host's (`RootViews::clip_shortcut_overview`).
 
-**Legacy's side is frozen** (`tests/golden/ui/audio_clip_oracle/`, `support/audio_clip_answers.h`): the specs compare the
-scene with `AudioClipView`'s answers and frames as they were before the view was deleted. **A spec that compares a
-rendered grid against them must make the comparison non-vacuous.** With no
-card mounted the waveform scan fails on most arms and both sides draw black, so a pad-for-pad match
-proves nothing. `expect_pads_match` takes a `PadExpectation` with no default (`waveform(n)`,
-`waveform_with_cursor(n)`, `waveform_without_cursor(n)`, `.and_column(x, colour)`) and asserts its
-non-black floor before comparing; fold that assertion into any new comparison rather than asking
-callers to precede it.
-
 ### The performance view (`performance/`)
 
 `PerformanceScene` is the performance view: `performanceView` is a `gui::ui::ShellRootView` over it
@@ -778,9 +768,9 @@ callers to precede it.
   transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
   view goes back (the peek: `performanceViewOpenedByKeyboard`); any KEYBOARD press ends the peek.
 * **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it.
-* **Legacy's side is frozen** (`tests/golden/ui/performance_oracle/`): the frames of every differential case, the layout
-  files legacy wrote, and its answers to outside writes and exits; `performance_differential_spec.cpp` compares the
-  scene with them on its own shell and through the root view.
+* **Its specs**: `performance_behaviour_spec.cpp` asserts its pads, rows and editing modes and the layout files it
+  reads, saves and loads, through its ports; `performance_differential_spec.cpp` asserts the sidebars beneath it, its
+  layout file's reader and undo following its columns, on its own shell and through the root view.
 
 ### The keyboard view (`keyboard/`)
 
@@ -813,8 +803,6 @@ library, velocity drums, norns) beside two sidebar columns, each showing one of 
   (`frame_driven`).
 * **The code outside the view** calls `keyboard_root.h`'s functions: the layout refresh and the instrument change act
   on the current clip whichever view is the root, the rest only while the keyboard is.
-* **Legacy's side is frozen** (`tests/golden/ui/keyboard_oracle/`); `keyboard_differential_spec.cpp` compares the scene
-  with it on its own shell and through the root view.
 
 ### The session view (`session/`)
 
@@ -843,8 +831,8 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
   LEDs of a held clip, not it.
 * **The code outside the view** calls `session_root.h`'s functions (rendering, the playback's layout reads, the MIDI
   learn and macros modes, the transitions).
-* **Legacy's side is frozen** (`tests/golden/ui/session_oracle/`); `session_differential_spec.cpp` compares the scene
-  with it on its own shell and through the root view. Its accepted differences from `main`: the song macros window shows
+* **Its spec**, `session_differential_spec.cpp`, asserts the scene on its own shell and through the root view. Its
+  differences from `main`: the song macros window shows
   a selected slot's kind at once, and a pending overdub's row shows dim red from the moment it is armed, where `main`
   redraws neither until its next draw.
 
@@ -881,9 +869,7 @@ across the main pads, and its status and audition pads beside them.
 * **Beneath the performance view** the scene draws and takes the sidebar (see the performance view above).
 * **The code outside the view** calls `arranger_root.h`'s functions (the rows' refill, the follow, the playback's
   start and end, the transitions, the hold handed over from the session).
-* **Legacy's side is frozen** (`tests/golden/ui/arranger_oracle/` and `arranger_oracle_facts.txt`);
-  `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. Its
-  differences from `main`: the instance pads shade slightly apart while a zoom slides, and a track's audition pad let go
+* **Its differences from `main`:** the instance pads shade slightly apart while a zoom slides, and a track's audition pad let go
   under the preset browser it opened ends its hold, where `main`'s stays held until a pad is next pressed.
 
 ### The instrument clip view (`instrument_clip/`)
@@ -920,8 +906,6 @@ row's mute and audition pads in the sidebar.
   - the tempo encoder goes through the UI.
 
   A model, engine or IO caller that needs a root view is inverted the same way. It is never given a root function.
-* **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`). `instrument_clip_differential_spec.cpp`
-  compares the scene with it. The scene's differences from `main` are pinned by that spec and its flows.
 
 ### The automation view (`automation/`)
 
@@ -965,8 +949,7 @@ note editor is the instrument clip's alone.
     `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
   - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
     `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
-* **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`).
-  `tests/integration/ui/scenes/automation_differential_spec.cpp` compares the scene with it, and
+* **Its specs**: `tests/integration/ui/scenes/automation_differential_spec.cpp` asserts the scene, and
   `velocity_edits_spec.cpp` covers the velocity editor's writes. Its differences from `main` are pinned by those specs.
 
 ### The waveform views
@@ -1299,9 +1282,7 @@ What a user can see differ from `main` today, beyond the features below that the
 ## Features `main` has that the scenes do not
 
 `main` is the truth the scenes match (read with `git show origin/main:<path>`); every way they differ is fixed or
-accepted by Kate and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here, and the specs
-over the frozen legacy rows pin each divergence by identity (`tests/integration/ui/scenes/support/known_differences.h`),
-so porting it fails that spec until the pin goes.
+accepted and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here.
 
 | `main` | gap | what porting it takes |
 |---|---|---|

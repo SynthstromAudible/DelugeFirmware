@@ -1,8 +1,8 @@
 #pragma once
 
 /// @file
-/// @brief What the DX7 specs and the menu oracle freezer share: a synth in DX7 mode, the menu
-///        over it on a `Shell` over the fake surfaces, and the panel readers the pixel examples compare.
+/// @brief What the DX7 specs share: a synth in DX7 mode, the menu over it on a `Shell` over the fake surfaces, and
+///        the panel readers the pixel examples compare.
 ///
 /// For the spec files only: it names `gui/` objects, which the scenes library may not.
 
@@ -38,7 +38,6 @@
 
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
-#include "support/oracle_table.h"
 #include "support/song_fixture.h"
 
 #include <cstddef>
@@ -88,28 +87,6 @@ inline void select_language() {
 	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
-}
-
-/// @brief The panel `pixels/<name>.pbm` of the reference tables holds, or nothing where there is no such file.
-inline std::string frozen_panel(std::string_view name) {
-	std::ifstream in(oracle_dir() + "/pixels/" + std::string{name} + ".pbm");
-	std::stringstream text;
-	text << in.rdbuf();
-	return text.str();
-}
-
-/// @brief @p pbm without the five rows above the 48-row panel's visible top, which the port's root frame cannot ink.
-inline std::string below_bezel(const std::string& pbm) {
-	size_t pos = 0;
-	for (int newlines = 0; pos < pbm.size() && newlines < 2; pos++) {
-		newlines += pbm[pos] == '\n' ? 1 : 0;
-	}
-	std::string out = pbm.substr(0, pos);
-	for (int i = 0; i < 5 && pos < pbm.size(); i++) {
-		const size_t next = pbm.find('\n', pos);
-		pos = next == std::string::npos ? pbm.size() : next + 1;
-	}
-	return out + pbm.substr(pos);
 }
 
 /// @brief How many pixels @p pbm (a P1 panel) inks on its rows from @p first_row down: none on a page that draws its

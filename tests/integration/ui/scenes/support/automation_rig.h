@@ -1,8 +1,7 @@
 #pragma once
 /// @file
-/// @brief The automation view's differential rig: a song for each of the view's contexts, the live side that drives
-///        the automation view (the scene's root view) through legacy's hooks, and the digests it and the frozen frames
-///        are compared on.
+/// @brief The automation view's rig: a song for each of the view's contexts, the live side that drives the automation
+///        view (the scene's root view) through legacy's hooks, and the digests its examples assert.
 ///
 /// The rig stands on the note-editing rig (`note_edit_rig.h`): its songs (an instrument clip with notes on three rows,
 /// an audio clip after it in the session), its live side (the device's hooks, held buttons, due timers, the root's
@@ -26,10 +25,10 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
-#include "support/differential/differential.h"
 #include "support/knob_indicators.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -536,9 +535,8 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		// The UI timers and the transport's ticks due by the frame run first; then the shell's popups are recorded and
-		// taken down (the frozen frames draw none), and the screen drawn again at the frame, as the frozen frames hold
-		// the view's screen drawn afresh for each frame: a value read at the play position is the frame's, not a
-		// tick's before.
+		// taken down (a frame's screen carries none), and the screen drawn again at the frame, so each frame holds the
+		// view's screen drawn afresh: a value read at the play position is the frame's, not a tick's before.
 		const diff::Frame first = live_.frame(at_ms);
 		take_shell_popups();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
@@ -625,38 +623,6 @@ private:
 	ne::LiveSide live_;
 	deluge::ui::scenes::spec::PopupCapture* shared_popups_ = nullptr;
 	bool screens_over_ = false;
-};
-
-/// @brief A side whose frames list the popups raised and no cancel: the frozen frames legacy recorded hold a cancel for
-///        each popup it took down, up or not (it takes down whatever may be up as it opens a UI or changes a row),
-///        where the shared shell takes its popups down itself and records none. The frames' screens leave popups out,
-///        so a cancel shows nothing they compare.
-class NoCancels final : public diff::Side {
-public:
-	explicit NoCancels(diff::Side& inner) : inner_(inner) {}
-
-	void enter() override { inner_.enter(); }
-	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		diff::Frame out = inner_.frame(at_ms);
-		std::string kept;
-		size_t at = 0;
-		while (at < out.popups.size()) {
-			const size_t end = out.popups.find('\n', at);
-			const std::string_view line{out.popups.data() + at,
-			                            (end == std::string::npos ? out.popups.size() : end) - at};
-			at = end == std::string::npos ? out.popups.size() : end + 1;
-			if (line != "cancel") {
-				kept += line;
-				kept += '\n';
-			}
-		}
-		out.popups = std::move(kept);
-		return out;
-	}
-
-private:
-	diff::Side& inner_;
 };
 
 /// @brief The editor's param type as `lane_digest` names it: `V` in the note editor, `P` elsewhere.

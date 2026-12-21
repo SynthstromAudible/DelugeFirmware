@@ -19,8 +19,6 @@ configure_file(${CMAKE_CURRENT_LIST_DIR}/entries.cpp.in ${CMAKE_CURRENT_BINARY_D
 
 # The examples' shared support: the screensaver oracles and the harness's state-line writer.
 set(_support_sources
-    support/oracle_rainfall.cpp
-    support/oracle_starfield.cpp
     ${REPO_ROOT}/tests/harness/snapshot.cpp)
 
 if(NOT TARGET deluge_ui_scenes_fakes)

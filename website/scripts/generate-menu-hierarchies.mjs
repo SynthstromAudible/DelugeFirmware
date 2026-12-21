@@ -137,14 +137,17 @@ export function fillSlot(name, index, count) {
   return name.replace("**", n.padStart(2, "0")).replace("*", n)
 }
 
+/** The dump's fields the reference does not show: ids, availability, a number's bounds and spelling, a root's pads. */
+const UNSHOWN = new Set(["id", "available_when", "range", "format", "shortcuts"])
+
 /**
- * What a reader of the reference sees of a dump node: its subtree without ids and availability. Two siblings with
- * the same shape are the same row to a reader (the menu lists one variant per kind of owner and shows the one that
- * applies), so the reference lists it once.
+ * What a reader of the reference sees of a dump node: its subtree without the fields it does not show (UNSHOWN). Two
+ * siblings with the same shape are the same row to a reader (the menu lists one variant per kind of owner and shows
+ * the one that applies), so the reference lists it once.
  */
 function shapeOf(node) {
   return JSON.stringify(node, (field, value) =>
-    field === "id" || field === "available_when" ? undefined : value,
+    UNSHOWN.has(field) ? undefined : value,
   )
 }
 

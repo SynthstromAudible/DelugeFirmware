@@ -4,8 +4,8 @@
 #include "definitions_cxx.hpp"
 #include "project/lane_write_scope.h"
 #include "project/track_kind.h"
-#include "support/differential/differential.h"
 #include "support/popup_capture.h"
+#include "support/scene_steps.h"
 #include "support/session_rig.h"
 
 #include "gui/ui/shell_host/session_facts.h"
