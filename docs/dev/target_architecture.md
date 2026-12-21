@@ -429,7 +429,7 @@ in, clock, block device); the disciplines that keep the invariant true:
 
 On top of the invariant, the **flight recorder**: a small ring buffer in
 deluge-app logging recent input events + clock deltas + seed, dumped on
-`freezeWithError` (and on demand via the companion protocol). A community bug
+a contract violation's halt (and on demand via the companion protocol). A community bug
 report becomes a replayable sim session. This is the highest-leverage
 debugging feature the architecture buys, and it costs only the discipline
 above plus a few KB of RAM.

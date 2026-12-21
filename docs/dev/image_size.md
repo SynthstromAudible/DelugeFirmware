@@ -134,7 +134,7 @@ Three small definitions:
   `eyalroz_printf`. A production version could instead set `PRINTF_ALIAS_STANDARD_FUNCTION_NAMES_HARD` in
   `third_party/printf/printf.h`.
 
-In production, the traps should report through `FREEZE_WITH_ERROR`, not `__builtin_trap`.
+In production, the traps should report through `deluge::contract`, not `__builtin_trap`.
 
 ### Exceptions
 

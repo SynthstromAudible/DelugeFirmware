@@ -149,76 +149,10 @@ pub unsafe extern "C" fn deluge_display_draw_now(pixels: *const u8) {
     critical_section::with(|_| oled::draw_blocking(&fb));
 }
 
-/// Draws a framebuffer synchronously, bypassing the render task, then blocks until the user
-/// presses the select knob. On host, aborts the process instead.
-///
-/// The block is the point of `FREEZE_WITH_ERROR`: returning would let a failed assertion run on
-/// into the corruption it guards against.
-///
-/// Polls the PIC receive ring directly rather than awaiting [`control`](super::control)'s queue:
-/// callers are mid-assertion, and on the fault-vector path no executor is running.
-///
-/// # Safety
-///
-/// `pixels` must be valid for reads of [`oled::FRAME_BYTES`] bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn deluge_display_freeze(pixels: *const u8) {
-    /// PIC byte for a select-knob press — the resume gesture.
-    const PIC_SELECT_KNOB_PRESS: u8 = 175;
-    /// PIC prefix byte marking the following button code as a release, not a press.
-    #[cfg_attr(not(target_os = "none"), allow(dead_code))]
-    const PIC_NEXT_PAD_OFF: u8 = 252;
-
-    // The draw masks interrupts for itself only; the wait below reads the receive ring, which its DMA fills with
-    // interrupts masked or not.
-    // SAFETY: the caller's bound.
-    unsafe { deluge_display_draw_now(pixels) };
-
-    // The PIC's receive DMA keeps filling its ring with no interrupt or task, so polling it works
-    // from a fault context. Releases carry the press's code after PIC_NEXT_PAD_OFF; skipping them
-    // keeps a freeze triggered by a select press from being dismissed by its own release.
-    #[cfg(target_os = "none")]
-    {
-        // SAFETY: a freeze runs with the thread executor blocked in this call, from an
-        // interrupt-priority executor (the audio render on SGI 8) that preempted it, or from a fault
-        // with interrupts masked. Either way the PIC task (suspended mid-read, holding its
-        // receiver) can't read the ring meanwhile, and its `try_read` masks interrupts across its
-        // update, so it can't be preempted halfway. The stolen receiver shares its read position,
-        // so the bytes read here, the resume press included, don't reach the app afterwards.
-        let mut pic_rx = unsafe { deluge_bsp::uart::steal_pic_rx() };
-        let mut next_is_release = false;
-        loop {
-            // A receive error (overrun, framing) is just a lost byte here: keep waiting.
-            if let Some(byte) = pic_rx.as_mut().and_then(|rx| rx.try_read().ok().flatten()) {
-                if byte == PIC_NEXT_PAD_OFF {
-                    next_is_release = true;
-                    continue;
-                }
-                if byte == PIC_SELECT_KNOB_PRESS && !next_is_release {
-                    return;
-                }
-                next_is_release = false;
-            }
-            core::hint::spin_loop();
-        }
-    }
-
-    // Host builds have no PIC and no user; blocking would hang a batch render. The abort is what
-    // makes a freeze observable: the harnesses detect it by the nonzero exit, whether or not this
-    // log line is compiled in (deluge-bsp's `log` keeps `release_max_level_info`, so it is).
-    #[cfg(not(target_os = "none"))]
-    {
-        let _ = PIC_SELECT_KNOB_PRESS;
-        log::error!("deluge-rust: display freeze (assertion) — no PIC on this build, aborting");
-        std::process::abort();
-    }
-}
-
 abi_pin!(
     deluge_display_blit_oled,
     deluge_display_blit_oled_n,
     deluge_display_busy_n,
     deluge_display_draw_now,
-    deluge_display_freeze,
     deluge_display_init,
 );

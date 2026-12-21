@@ -18,9 +18,9 @@ namespace {
 void on_halt(const DelugeContractHalt* halt) {
 	// Silence first: the rest can take milliseconds, and the codec would loop the last block meanwhile.
 	deluge_audio_fade_out();
-	// The pad report, legible with no probe attached: a Rust panic's commit drawn orange, a violation's as a freeze's.
+	// The pad report, legible with no probe attached: a Rust panic's commit drawn orange, a violation's yellow.
 	const DelugeCpuFault kind =
-	    halt->site == DELUGE_EVENTS_SITE_PANIC ? DELUGE_CPU_FAULT_RUST_PANIC : DELUGE_CPU_FAULT_FREEZE;
+	    halt->site == DELUGE_EVENTS_SITE_PANIC ? DELUGE_CPU_FAULT_RUST_PANIC : DELUGE_CPU_FAULT_CONTRACT;
 	deluge_fault_pattern_draw(0, kind, halt->lr, halt->sp);
 	if (display != nullptr) {
 		const std::uint8_t* id = nullptr;

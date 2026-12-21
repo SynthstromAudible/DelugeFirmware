@@ -85,14 +85,6 @@ void noteSongStageTick() {
 }
 } // namespace AudioEngine
 
-// FREEZE_WITH_ERROR's landing pad: the deserializers assert on malformed documents. On the device this
-// halts with a code on the display; in a test it must be loud and immediate, because carrying on past a
-// tripped assertion is how a corrupt parse gets mistaken for a decoded one.
-extern "C" void freezeWithError(char const* error) {
-	std::fprintf(stderr, "freezeWithError(%s)\n", error);
-	std::abort();
-}
-
 // The deserializer objects the firmware places in SDRAM from storage_manager.cpp, which the host tests
 // cannot link (it builds Songs, Kits, Sounds and Drums). Plain host storage instead; the objects are
 // the production ones.

@@ -1223,29 +1223,6 @@ checkTimeTilTimeout:
 	markChanged();
 }
 
-void OLED::freezeWithError(char const* text) {
-	OLED::clearMainImage();
-	int32_t yPixel = OLED_MAIN_TOPMOST_PIXEL;
-	main.drawString("Error:", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-	main.drawString(text, kTextSpacingX * 7, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	yPixel += kTextSpacingY;
-	main.drawString("Press select knob to", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	yPixel += kTextSpacingY;
-	main.drawString("attempt resume. Then", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	yPixel += kTextSpacingY;
-	main.drawString("save to new file.", 0, yPixel, kTextSpacingX, kTextSizeYUpdated, 0, OLED_MAIN_WIDTH_PIXELS);
-
-	// Synchronously blit the error screen and block until the user resumes. The
-	// raw DMA/PIC/cache transfer for this fault path lives in the BSP.
-	deluge_display_freeze((const uint8_t*)&OLED::main.hackGetImageStore()[0][0]);
-
-	clearMainImage();
-	OLED::popupText("Operation resumed. Save to new file then reboot.", false, PopupType::GENERAL);
-}
-
 void OLED::showHalt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context) {
 	OLED::clearMainImage();
 	int32_t yPixel = OLED_MAIN_TOPMOST_PIXEL;

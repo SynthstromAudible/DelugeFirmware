@@ -132,7 +132,6 @@ struct SpyDisplay final : deluge::hid::Display {
 	void popupText(char const*, PopupType) override {}
 	void popupTextTemporary(char const*, PopupType) override {}
 	void cancelPopup() override {}
-	void freezeWithError(char const* /*text*/) override {}
 	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
 	}
 	void displayError(Error) override {}

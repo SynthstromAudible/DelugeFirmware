@@ -180,7 +180,7 @@ static FaultColour faultColour(DelugeCpuFault type) {
 		return (FaultColour){.r = 255, .g = 0, .b = 255}; // magenta
 	case DELUGE_CPU_FAULT_RUST_PANIC:
 		return (FaultColour){.r = 255, .g = 128, .b = 0}; // orange
-	case DELUGE_CPU_FAULT_FREEZE:
+	case DELUGE_CPU_FAULT_CONTRACT:
 		return (FaultColour){.r = 255, .g = 255, .b = 0}; // yellow
 	case DELUGE_CPU_FAULT_SVC:
 		return (FaultColour){.r = 0, .g = 255, .b = 255}; // cyan
@@ -224,7 +224,7 @@ static uint32_t scanCodePointers(uint32_t sysSP, uint32_t sysLR, uint32_t faultP
 	uint32_t currentColumnPairIndex = 0;
 
 	// The faulting instruction itself, as the fault vector worked it out. Not a code address when the fault was a
-	// call through a null pointer (the PC is then near zero), and absent for a freeze.
+	// call through a null pointer (the PC is then near zero), and absent for a contract halt.
 	if (isCodePointer(faultPC)) {
 		currentColumnPairIndex = drawPointer(currentColumnPairIndex, faultPC, 255, 0, 255);
 	}
@@ -238,7 +238,7 @@ static uint32_t scanCodePointers(uint32_t sysSP, uint32_t sysLR, uint32_t faultP
 	// Every address drawn below is a return address: subtract 2 so it lands in the previous instruction, the call
 	// itself. 4 overshoots in Thumb mode.
 
-	// The interrupted code's LR: the call that went wrong, or for a freeze the function that froze
+	// The interrupted code's LR: the call that went wrong, or for a contract halt the function that checked
 	if (isCodePointer(sysLR) && sysLR != faultPC) {
 		currentColumnPairIndex = drawPointer(currentColumnPairIndex, sysLR - 2, 0, 0, 255);
 	}
@@ -301,10 +301,6 @@ void deluge_fault_pattern_draw(uint32_t fault_pc, DelugeCpuFault fault_type, uin
 	const uint32_t dataAddress =
 	    (fault_type == DELUGE_CPU_FAULT_DATA_ABORT) ? (uint32_t)deluge_fault_data_address() : 0;
 	printPointers(fault_pc, fault_type, dataAddress, sys_lr, sys_sp);
-}
-
-extern void fault_handler_print_freeze_pointers(uint32_t lr, uint32_t sp) {
-	deluge_fault_pattern_draw(0, DELUGE_CPU_FAULT_FREEZE, lr, sp);
 }
 
 extern void rza1_cpu_fault_report(uint32_t fault_pc, DelugeCpuFault fault_type, uint32_t sys_lr, uint32_t sys_sp) {

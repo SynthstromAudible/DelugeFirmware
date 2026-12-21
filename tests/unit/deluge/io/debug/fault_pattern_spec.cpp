@@ -262,8 +262,8 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 		expect(pointerAt(pairs, 1).value).to_equal(uint32_t{0});
 	});
 
-	it("draws a freeze from its caller, with no faulting instruction", _{
-		fault_handler_print_freeze_pointers(0x2001, 0);
+	it("draws a contract halt from its caller, with no faulting instruction", _{
+		deluge_fault_pattern_draw(0, DELUGE_CPU_FAULT_CONTRACT, 0x2001, 0);
 
 		auto pairs = columnPairs();
 		expect(pointerAt(pairs, 0).value).to_equal(uint32_t{0x1fff});
@@ -279,7 +279,7 @@ describe fault_pattern("deluge_fault_pattern_draw", $ {
 		for (Case const& c : {Case{DELUGE_CPU_FAULT_UNDEFINED, "green"}, Case{DELUGE_CPU_FAULT_PREFETCH_ABORT, "blue"},
 		                      Case{DELUGE_CPU_FAULT_DATA_ABORT, "red"}, Case{DELUGE_CPU_FAULT_RESERVED, "magenta"},
 		                      Case{DELUGE_CPU_FAULT_RUST_PANIC, "orange"},
-		                      Case{DELUGE_CPU_FAULT_FREEZE, "yellow"}, Case{DELUGE_CPU_FAULT_SVC, "cyan"}}) {
+		                      Case{DELUGE_CPU_FAULT_CONTRACT, "yellow"}, Case{DELUGE_CPU_FAULT_SVC, "cyan"}}) {
 			reset();
 			deluge_fault_pattern_draw(0, c.type, 0, 0);
 			expect(commit(columnPairs()).colour).to_equal(c.colour);

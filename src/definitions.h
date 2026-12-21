@@ -1,5 +1,4 @@
 #pragma once
-#include "base/panic.h" // IWYU pragma: export — freezeWithError + FREEZE_WITH_ERROR (src/base)
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -44,9 +43,6 @@
 #else
 #define ENABLE_SEQUENTIALITY_TESTS 0
 #endif
-
-// freezeWithError() + the FREEZE_WITH_ERROR macro now live in <base/panic.h>
-// (src/base), pulled in above.
 
 #define RUNTIME_FEATURE_SETTING_MAX_OPTIONS 9
 

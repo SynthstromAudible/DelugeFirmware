@@ -58,7 +58,7 @@ struct Target {
 	/// @brief `RenameUI::canRename()` -- may the editor open on this context at all?
 	///
 	/// Legacy has exactly one real override (`RenameMidiCCUI::canRename`, the `MidiCc` target's), but
-	/// two of the other targets also `FREEZE_WITH_ERROR` when their model is missing
+	/// two of the other targets also freeze when their model is missing
 	/// (`RenameDrumUI::getCurrentName`'s `RN01`). Refusing to open is the survivable spelling of
 	/// that, and it is what `RenameUI::opened()` already does with `canRename()`.
 	bool (*can)(const menu::MenuContext&);

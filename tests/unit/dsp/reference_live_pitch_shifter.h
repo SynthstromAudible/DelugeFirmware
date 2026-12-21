@@ -921,7 +921,7 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 
 	// D_PRINTLN("");
 	if (crossfade_progress < kMaxSampleValue) {
-		// if (ALPHA_OR_BETA_VERSION) FREEZE_WITH_ERROR("FADE");
+		// if (ALPHA_OR_BETA_VERSION) deluge::contract::fail("FADE"_f);
 	}
 	// D_PRINTLN(phaseIncrement);
 

@@ -771,8 +771,8 @@ extern "C" void deluge_app_init(const DelugeBoard* board) noexcept {
 		// The BSP's audio tier starts rendering once this returns.
 		AudioEngine::renderDrivenByTier.store(true, std::memory_order_release);
 	} catch (...) {
-		// A boot that ran out of memory cannot go on; freeze with a code rather than terminate silently. The throw may
-		// come before the display exists, which freezeWithError() handles.
+		// A boot that ran out of memory cannot go on; halt with a code rather than terminate silently. The throw may
+		// come before the display exists, which the halt hook allows for.
 		deluge::contract::fail("BOOT"_f);
 	}
 }

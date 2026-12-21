@@ -97,13 +97,12 @@ foreach(library deluge_storage_audio_stream_kernels deluge_storage_sample_conver
   deluge_test_neon(${library})
 endforeach()
 
-# The app's code the DSP library reaches outside itself, and the panic contract: the lookup tables, the noise stream, and a
-# freeze that records rather than halts. On the device these are app objects; here they are one archive, so a driver
-# pulls in only what its code reaches. Nothing in it depends on a library.
+# The app's code the DSP library reaches outside itself: the lookup tables and the noise stream. On the device these are
+# app objects; here they are one archive, so a driver pulls in only what its code reaches. Nothing in it depends on a
+# library.
 add_library(deluge_test_dsp_closure STATIC EXCLUDE_FROM_ALL
   ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
-  ${DELUGE_REPO_ROOT}/src/deluge/util/synth_noise.cpp
-  ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_panic.cpp)
+  ${DELUGE_REPO_ROOT}/src/deluge/util/synth_noise.cpp)
 target_include_directories(deluge_test_dsp_closure PRIVATE
   ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/tests/support/mocks)
 set_target_properties(deluge_test_dsp_closure PROPERTIES

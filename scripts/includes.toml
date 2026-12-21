@@ -90,10 +90,6 @@ header = "src/effects/compressor.h"
 reason = "the UI shows the compressor through the effect: its DSP display functions and the Q values they take"
 
 [[facade]]
-header = "src/definitions.h"
-reason = "the legacy tree reaches freezeWithError and FREEZE_WITH_ERROR through it"
-
-[[facade]]
 header = "src/deluge/util/functions.h"
 reason = "the legacy tree's helpers, split into cfunctions.h and name_compare.h without changing their includers"
 

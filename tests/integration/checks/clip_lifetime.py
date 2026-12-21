@@ -112,7 +112,7 @@ after it:
                     (AudioEngine::retire(SoundDrum*)) instead of destroying it on the spot. This leg does not reproduce
                     a real precondition; it proves only that the retire hand-off is wired correctly. Its real safety
                     value is on release builds: the hasActiveVoices() check that would otherwise catch a drum with
-                    genuinely active voices (FREEZE_WITH_ERROR("E176")) is ALPHA_OR_BETA_VERSION-only, and retire()'s
+                    genuinely active voices (contract check "E176") is ALPHA_OR_BETA_VERSION-only, and retire()'s
                     let-go kills a drum's voices unconditionally before it is freed, whichever build this runs on.
     CL-RESULT       fixtures that could not be built, or a clock that never ran.
 
@@ -122,8 +122,8 @@ moved over the leg. A leg reporting more than 0 is a red leg.
 
 ## Aborts
 
-A leg whose deletion, or the render reading what it left dangling, ends the process -- a firmware freeze
-(FREEZE_WITH_ERROR aborts on the host BSP), a std::terminate or a SIGSEGV -- still prints its line, marked aborted=1
+A leg whose deletion, or the render reading what it left dangling, ends the process -- a contract violation
+(which aborts on the host), a std::terminate or a SIGSEGV -- still prints its line, marked aborted=1
 with the step it died in, and a CL-RESULT. That is a red leg, not a failure of the run: this module records it and
 starts a new run at the next leg (CLIP_LIFETIME_FROM), so one crashing path does not hide the others. The lines of
 every run are checked together, and where a leg printed its line in more than one run, its last line counts.

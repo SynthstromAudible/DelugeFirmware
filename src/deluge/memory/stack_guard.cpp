@@ -56,8 +56,8 @@ void checkStack(char const* caller) {
 	// audio render also runs from the audio interrupt-executor, which executes in SYS
 	// mode on the *preempted* context's stack, which need not be the main program stack. There `&a` lies far outside
 	// [program_stack_start, program_stack_end], so the distance is meaningless and would false-trigger E338 every
-	// render (logged as a huge/negative "bytes in stack" + COLLISION, then a freezeWithError blit from interrupt
-	// context that corrupts the display). Only run the guard when the live SP is actually on the main stack.
+	// render (logged as a huge/negative "bytes in stack" + COLLISION, then a halt on a false
+	// collision). Only run the guard when the live SP is actually on the main stack.
 	uintptr_t sp = (uintptr_t)&a;
 	if (sp < (uintptr_t)&program_stack_start || sp > (uintptr_t)&program_stack_end) {
 		return;

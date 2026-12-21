@@ -49,7 +49,6 @@ struct PopupEvent {
 		WORKING,             ///< The working animation, with its text.
 		CLEAR_WORKING,       ///< The working animation taken down.
 		CONSOLE,             ///< A console line.
-		FREEZE,              ///< `freezeWithError`.
 	};
 	/// The way it reached the screen.
 	enum class Route : uint8_t { DISPLAY, NOTICE, ACTION };
@@ -76,7 +75,6 @@ struct QuietDisplay final : deluge::hid::Display {
 	void popupText(char const* /*text*/, PopupType /*type*/) override {}
 	void popupTextTemporary(char const* /*text*/, PopupType /*type*/) override {}
 	void cancelPopup() override {}
-	void freezeWithError(char const* /*text*/) override {}
 	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
 	}
 	void displayError(Error /*error*/) override {}
@@ -226,9 +224,6 @@ private:
 		void cancelPopup() override {
 			shown_.reset();
 			capture_->add(PopupEvent::Kind::CANCEL, "", PopupEvent::Route::DISPLAY);
-		}
-		void freezeWithError(char const* text) override {
-			capture_->add(PopupEvent::Kind::FREEZE, text != nullptr ? text : "", PopupEvent::Route::DISPLAY);
 		}
 		void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/,
 		              DelugeTier /*context*/) override {}

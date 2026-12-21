@@ -129,7 +129,7 @@ bool output_write(const menu::MenuContext& ctx, std::string_view name) {
 
 bool drum_can(const menu::MenuContext& ctx) {
 	// `RenameDrumUI` has no `canRename` override either; instead `getCurrentName` and `trySetName` each
-	// `FREEZE_WITH_ERROR("RN01"/"RN02")` when there is no kit or no selected drum. The same condition refuses the entry
+	// freeze (`RN01`/`RN02`) when there is no kit or no selected drum. The same condition refuses the entry
 	// here, which `RenameUI::opened()` already has an arm for.
 	return ctx.is_kit && name_in(ctx, project::SettingGroupId::LANE).has_value();
 }

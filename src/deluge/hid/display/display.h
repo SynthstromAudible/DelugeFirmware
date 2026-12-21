@@ -55,7 +55,6 @@ public:
 	virtual void popupTextTemporary(char const* text, PopupType type = PopupType::GENERAL) = 0;
 
 	virtual void cancelPopup() = 0;
-	virtual void freezeWithError(char const* text) = 0;
 	/// @brief Draws the halt screen (`halt_screen.h`) straight to the panel and returns: the halt hook's last step,
 	///        from any context, after which the device stops.
 	virtual void showHalt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context) = 0;

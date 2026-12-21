@@ -205,6 +205,6 @@ void free_chunk(void* chunk);
 /// The single reason-drop entry point for the computed/cached chunk role; forwards to
 /// release_lease().
 /// @param chunk The resident ComputedChunk to drop a lease on.
-/// @param error_code FREEZE_WITH_ERROR code reported (ALPHA/BETA only) if `chunk` had zero leases.
+/// @param error_code The contract violation's message (ALPHA/BETA only) if `chunk` had zero leases.
 void remove_reason(ComputedChunk& chunk, char const* error_code);
 } // namespace deluge::cluster

@@ -5,12 +5,10 @@
 //! the PIC, and saying which addresses are code or stack.
 //!
 //! Everything here runs from a CPU fault vector (no executor, a possibly wrecked heap, interrupts
-//! masked) or from FREEZE_WITH_ERROR, whose freeze the user can resume. The transport is therefore
-//! a bare FIFO poll, under its own critical section; [`control`](super::control)'s queue and
-//! `deluge_bsp::pic`'s async senders need a live executor and would hang. It leaves the PIC's TX
-//! DMA channel set up, so those senders work again after a resumed freeze, unless a wedged transfer
-//! had to be stopped: that releases the channel's request route, and the PIC transmitter stays
-//! down until reboot.
+//! masked) or from a contract violation's halt, from any context, on its way to stopping the core.
+//! The transport is therefore a bare FIFO poll, under its own critical section;
+//! [`control`](super::control)'s queue and `deluge_bsp::pic`'s async senders need a live executor
+//! and would hang.
 
 use crate::sys::DelugeFaultRanges;
 
@@ -82,7 +80,7 @@ pub extern "C" fn deluge_fault_data_address() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_fault_pad_write(byte: u8) {
     // SAFETY: one reporter at a time: `rza1_cpu_fault_report` admits one and parks every later
-    // arrival, and a freeze runs on the app's task with nothing else drawing a pattern.
+    // arrival, and the contract's halt runs its hook once (its halting flag), with nothing else drawing a pattern.
     unsafe {
         let n = STAGED;
         if n < STAGE_CAP {
@@ -108,7 +106,7 @@ pub extern "C" fn deluge_fault_pad_flush() {
     /// even at the PIC's 31 250 baud power-on rate, and this allows several times that.
     const DMA_DRAIN_LIMIT: u32 = 16 * SPIN_LIMIT;
 
-    // A freeze arrives with interrupts on. Mask them for the flush, so no sender starts a DMA
+    // A contract halt can arrive with interrupts on. Mask them for the flush, so no sender starts a DMA
     // transfer between the drain and the FIFO writes; a fault vector has them masked already, and
     // this restores whichever state it found.
     critical_section::with(|_| {
@@ -145,7 +143,7 @@ pub extern "C" fn deluge_fault_pad_flush() {
                 spins = 0;
             }
 
-            // Let the last FIFO load reach the PIC before the caller parks or resumes.
+            // Let the last FIFO load reach the PIC before the caller parks or halts.
             for _ in 0..SPIN_LIMIT {
                 core::hint::spin_loop();
             }

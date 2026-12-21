@@ -59,12 +59,6 @@ void deluge_display_init(void) DELUGE_NOEXCEPT;
 /// [task] [audio] [isr]
 void deluge_display_draw_now(const uint8_t* pixels) DELUGE_NOEXCEPT;
 
-/// Synchronously blit a 1-bpp OLED framebuffer to the panel and block until the
-/// user requests resume. Used by the fault handler to show an error screen from
-/// a frozen context, bypassing the normal async transfer queue. `pixels` is the
-/// full framebuffer (`OLED_MAIN_WIDTH*HEIGHT/8` bytes). [task]
-void deluge_display_freeze(const uint8_t* pixels) DELUGE_NOEXCEPT;
-
 #ifdef __cplusplus
 }
 #endif
